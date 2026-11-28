@@ -295,7 +295,7 @@ launch() {
   if [[ "$RENDER" == off ]]; then
     # No console window at all (CREATE_NO_WINDOW); the game window is hidden once the instance is ready.
     pid="$(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$REPO/scripts/win/launch-noconsole.ps1")" \
-      -Exe "$exe" -WorkDir "$wd" -CmdArgs "$args" -EnvName "$envn" -EnvValue "$envv" 2>&1 | tr -d '\r' | tail -1)"
+      -Exe "$exe" -WorkDir "$wd" -CmdArgs "$args" 2>&1 | tr -d '\r' | tail -1)"
   else
     pid="$(cd /mnt/c && powershell.exe -NoProfile -Command "$psenv\$p = Start-Process -FilePath '$exe' -WorkingDirectory '$wd' -WindowStyle $winstyle -PassThru -ArgumentList 'tModLoader.dll','-tmlsavedirectory','\"$idir_win\"','-llmport','$port','-llmrender','$RENDER','-llmtimescale','$TIMESCALE'; \$p.Id" 2>&1 | tr -d '\r')"
   fi
