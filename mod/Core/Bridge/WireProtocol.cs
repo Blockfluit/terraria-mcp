@@ -20,8 +20,34 @@ public static class WireProtocol
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DictionaryKeyPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = false,
-        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+        Converters =
+        {
+            new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower),
+            new FiniteDoubleConverter(), new FiniteFloatConverter(),
+        },
     };
+
+    /// <summary>NaN / ±Infinity aren't valid JSON: written as null instead of throwing. Seen in game: a task tick
+    /// failed again and again with "positive and negative infinity cannot be written as valid JSON".</summary>
+    public sealed class FiniteDoubleConverter : System.Text.Json.Serialization.JsonConverter<double>
+    {
+        public override double Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o) =>
+            r.TokenType == JsonTokenType.Null ? double.NaN : r.GetDouble();
+        public override void Write(Utf8JsonWriter w, double v, JsonSerializerOptions o)
+        {
+            if (double.IsFinite(v)) w.WriteNumberValue(v); else w.WriteNullValue();
+        }
+    }
+
+    public sealed class FiniteFloatConverter : System.Text.Json.Serialization.JsonConverter<float>
+    {
+        public override float Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o) =>
+            r.TokenType == JsonTokenType.Null ? float.NaN : r.GetSingle();
+        public override void Write(Utf8JsonWriter w, float v, JsonSerializerOptions o)
+        {
+            if (float.IsFinite(v)) w.WriteNumberValue(v); else w.WriteNullValue();
+        }
+    }
 
     private static readonly JsonElement EmptyObject = JsonDocument.Parse("{}").RootElement.Clone();
 

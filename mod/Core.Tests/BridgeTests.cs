@@ -200,4 +200,11 @@ public class CommandRegistryTests
         reg.Clear();
         Assert.Contains("unknown_method", reg.Handle(1, "a", P("{}")));
     }
+
+    [Fact]
+    public void NonFiniteNumbers_AreWrittenAsNull()
+    {
+        string json = WireProtocol.Serialize(new { A = double.PositiveInfinity, B = float.NaN, C = 1.5, D = 2f });
+        Assert.Equal("{\"a\":null,\"b\":null,\"c\":1.5,\"d\":2}", json);
+    }
 }
