@@ -214,7 +214,10 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
     public static Result RunCase(Case c, Action<string>? log = null, Queue<string>? trace = null)
     {
         var g = Grid(c.Fixture);
-        var sim = new MiniPhysics(g, c.Start) { PickPower = 35, Platforms = Platforms };
+        // FUZZ_BLOCKS=1 (diagnostic, not asserted): build with blocks only (dirt), as a walk does once the platforms
+        // left are the reserve (BuildReserve).
+        bool blocks = Environment.GetEnvironmentVariable("FUZZ_BLOCKS") == "1";
+        var sim = new MiniPhysics(g, c.Start) { PickPower = 35, Platforms = blocks ? 0 : Platforms, Blocks = blocks ? Platforms : 0 };
         var move = new MoveToSim(g, sim, c.Goal, Profile(), new PathOptions(), log: log, fog: Fog(g, c.Start, c.Goal))
         {
             LogTicks = log != null && Environment.GetEnvironmentVariable("FUZZ_TICKS") == "1",

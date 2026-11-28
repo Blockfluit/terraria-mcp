@@ -68,7 +68,9 @@ public class WetPitClimbTests(ITestOutputHelper output)
         // A jump too low to get the feet above the water's top row plus a dry platform cell: the first platform has
         // to be placed into a water cell (vanilla displaces the liquid).
         var (g, s, goal) = Pit(depth, byLeftWall);
-        var r = Find(g, s, goal, new MovementProfile(MaxJumpUp: depth + 1, PickPower: 35, BuildItemCount: 50), new PathOptions());
+        // A weak water jump too: from the deeper water beside the stand a strong one would pillar up from the bottom
+        // (DeepPitClimbTests), with no platform in the water.
+        var r = Find(g, s, goal, new MovementProfile(MaxJumpUp: depth + 1, MaxWaterJumpUp: depth + 1, PickPower: 35, BuildItemCount: 50), new PathOptions());
         Assert.True(r.Success, r.FailureReason);
         var first = r.Steps.First(st => st.Kind == MoveKind.BuildPlatform);
         Assert.Equal(TileKind.Water, g.Get(first.WorkTile!.Value).Kind);
@@ -83,13 +85,28 @@ public class WetPitClimbTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Planner_SubmergedHead_DoesNotBuildFromTheBottom()
+    public void Planner_SubmergedHead_PillarsDuringTheWaterJump()
     {
-        // Three rows of water: the head is under, the rule (head dry) doesn't apply; no platform goes in from there.
+        // Three rows of water: the head is under. The water jump off the bottom is long and slow; the platform goes
+        // under the feet on the way up (DeepPitClimbTests: the engine test "climb out of a flooded pit").
         var (g, s, goal) = Pit(3);
         var r = Find(g, s, goal, Real(), new PathOptions());
-        if (r.Success)
-            Assert.DoesNotContain(r.Steps.Take(1), st => st.Kind == MoveKind.BuildPlatform);
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Contains(r.Steps, st => st.Kind == MoveKind.BuildPlatform);
+    }
+
+    [Fact]
+    public void Sim_SubmergedHead_WalksOut()
+    {
+        var (g, s, goal) = Pit(3);
+        var sim = new MiniPhysics(g, s) { PickPower = 35, Platforms = 50 };
+        var move = new MoveToSim(g, sim, goal, Real(), new PathOptions(), tolerance: 0, log: output.WriteLine);
+        var outcome = move.Run(6000);
+        if (outcome != MoveOutcome.Arrived)
+            foreach (var l in move.Trace) output.WriteLine(l);
+        Assert.Equal(MoveOutcome.Arrived, outcome);
+        Assert.Null(sim.Hurt);
+        Assert.Equal(0, sim.Misuse);
     }
 
     [Theory]

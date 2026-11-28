@@ -1,0 +1,76 @@
+{
+ "name": "build out of a flooded shaft with blocks only (platform reserve)",
+ "why": "seen in play (instance 0): 'stuck at BuildPlatform (3921,923)/(3969,950) (repeatedly)' on walks with only blocks above the 20-platform reserve. The fuzz with blocks showed the climb follower holding jump after placing: the rise overshot (a water jump ~8 tiles whatever the climb needed) and the slow sink back outlasted the no-progress limit",
+ "anchor": {
+  "dx": -800
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 50,
+    "y2": 24,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 40,
+    "y2": 20,
+    "tile": "Stone"
+   },
+   {
+    "x1": 18,
+    "y1": 0,
+    "x2": 21,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": 18,
+    "y1": 4,
+    "x2": 21,
+    "y2": 16,
+    "liquid": "water"
+   }
+  ],
+  "x": 19,
+  "y": 16,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 60
+   }
+  ]
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 32,
+    "y": -1,
+    "allow_dig": false
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 32,
+   "y": -1,
+   "tol": 1
+  },
+  "alive": true
+ }
+}

@@ -86,7 +86,9 @@ public static class StandFinder
                 if (grid.Get(s.X + dx, s.Y - dy).BlocksBody) return false;
         var under = new TilePoint(s.X, s.Y + 1);
         var u = grid.Get(under);
-        if (u.Kind != TileKind.Air || u.Occupied) return false;
+        // Into air, or water / honey with no tile in it (vanilla places tiles into liquid): a platform at a pool's
+        // surface row is a dry stand over the water.
+        if (u.Kind is not (TileKind.Air or TileKind.Water or TileKind.Honey) || u.Occupied) return false;
         // Vanilla anchoring: a tile on one of the 4 sides, or a background wall behind it.
         return u.Wall || grid.Get(under.X - 1, under.Y).IsStandable || grid.Get(under.X + 1, under.Y).IsStandable
                || grid.Get(under.X, under.Y + 1).IsStandable;
@@ -100,9 +102,15 @@ public static class StandFinder
     /// straight above the body (falling sand/debris). Null if nothing qualifies.
     /// </summary>
     /// <param name="buildSupport">Also accept spots with nothing underfoot when a platform can be placed there (plain
-    /// air under the left foot next to a solid tile or platform): move_to builds it. Costs extra; use as a fallback.</param>
+    /// air or liquid under the left foot next to a solid tile or platform): move_to builds it. Costs extra; use as a
+    /// fallback.</param>
+    /// <param name="headUnderOk">Spots with the head in water / honey are fine (the player swims or breathes there).
+    /// False for a non-swimmer: move_to refuses such a goal (it would drown there), so the spot is useless. Seen in the
+    /// engine test "collect a Life Crystal ... in water": the only stand picked was the pool floor, 4 rows under water,
+    /// and collect failed with goal_not_standable.</param>
     public static TilePoint? Best(ITileGrid grid, TilePoint player, TilePoint target, ReachSpec reach,
-        IReadOnlySet<TilePoint>? pending = null, float margin = 1f, int searchRadius = 8, bool buildSupport = false)
+        IReadOnlySet<TilePoint>? pending = null, float margin = 1f, int searchRadius = 8, bool buildSupport = false,
+        bool headUnderOk = true)
     {
         TilePoint? best = null;
         int bestCost = int.MaxValue;
@@ -111,6 +119,7 @@ public static class StandFinder
             {
                 var s = new TilePoint(x, y);
                 if (!Reach.FromStand(s, target, reach, margin)) continue;
+                if (!headUnderOk && (InLiquid(grid.Get(x, y - 2)) || InLiquid(grid.Get(x + 1, y - 2)))) continue;
                 bool built = false;
                 if (!Pathfinder.CanStand(grid, s))
                 {
@@ -126,6 +135,8 @@ public static class StandFinder
             }
         return best;
     }
+
+    private static bool InLiquid(TileInfo t) => t.Kind is TileKind.Water or TileKind.Honey or TileKind.Lava;
 
     private static bool RestsOnlyOnPending(ITileGrid grid, TilePoint s, TilePoint target, IReadOnlySet<TilePoint>? pending)
     {
@@ -175,5 +186,26 @@ public static class GrabMath
     {
         int l = pLeft - grabRange, t = pTop - grabRange, r = pLeft + pWidth + grabRange, b = pTop + pHeight + grabRange;
         return l < iLeft + iWidth && iLeft < r && t < iTop + iHeight && iTop < b;
+    }
+
+    /// <summary>Standing positions (feet-left tiles, the hitbox centred in the 2-wide body, feet on the row top) from
+    /// which an item (pixel rectangle) is inside the grab range, with <paramref name="marginPx"/> to spare. A goal set
+    /// for walking to an item the body can't stand on (e.g. at the bottom of a pool: <see cref="Nav.PathOptions.EndSubmergedOk"/>).
+    /// Only positions are listed; whether the body fits there is the planner's business.</summary>
+    public static HashSet<TilePoint> Stands(int iLeft, int iTop, int iWidth, int iHeight, int grabRange, int marginPx = 4)
+    {
+        var set = new HashSet<TilePoint>();
+        int g = Math.Max(0, grabRange - marginPx);
+        int tx0 = (iLeft - g) / Nav.PlayerPhysics.TilePx - 3, tx1 = (iLeft + iWidth + g) / Nav.PlayerPhysics.TilePx + 3;
+        int ty0 = (iTop - g) / Nav.PlayerPhysics.TilePx - 1, ty1 = (iTop + iHeight + g) / Nav.PlayerPhysics.TilePx + 4;
+        for (int y = ty0; y <= ty1; y++)
+            for (int x = tx0; x <= tx1; x++)
+            {
+                int left = (int)((x + Nav.PlayerPhysics.CenterOffset) * Nav.PlayerPhysics.TilePx);
+                int top = (y + 1) * Nav.PlayerPhysics.TilePx - Nav.PlayerPhysics.HitboxHeightPx;
+                if (InGrabRange(left, top, Nav.PlayerPhysics.HitboxWidthPx, Nav.PlayerPhysics.HitboxHeightPx, g, iLeft, iTop, iWidth, iHeight))
+                    set.Add(new TilePoint(x, y));
+            }
+        return set;
     }
 }

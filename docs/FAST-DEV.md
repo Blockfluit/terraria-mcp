@@ -133,7 +133,20 @@ client anyway, which is what a test instance with `render off` is.
   `PressurePlates`, `Torches`, `WoodBlock`); `clear` removes tile, wall and liquid; liquids `water|lava|honey|shimmer`.
   Max 40 000 tiles per call.
 - Items by display or internal name; ammo goes into ammo slots. Time: `dawn|noon|dusk|midnight|H:MM`.
-- It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, position, life}`.
+- `shape` on a tile entry: `half`, `down-left`, `down-right`, `up-left`, `up-right`, or the map glyphs `_ \ / r q`
+  (so a fixture crop converts 1:1; scenario 06 is one).
+- `boss: "Eater of Worlds"` (or a list): summoned the way the game does it, not a bare NewNPC: `NPC.SpawnOnPlayer`
+  (what Suspicious Looking Eye, Slime Crown, Worm Food, Bloody Spine, Abeemination, Deer Thing and the mechanical
+  summons call: off screen near the player, worms build their segments, the Brain its creepers),
+  `NPC.SpawnSkeletron` (the Old Man's curse: night only) and `NPC.SpawnWOF` (underworld only). Known names and aliases:
+  `DevSetup.Summons` (EoC, King Slime, EoW, BoC, Queen Bee, Skeletron, Deerclops, WoF, Queen Slime, The Twins, The
+  Destroyer, Skeletron Prime, Plantera, Golem, Duke Fishron, Empress of Light). The reply lists what spawned or why not.
+- `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
+  refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
+  bossDamageDealt, seconds}` (reset by `god: true`; off again on entering a world). For combat benchmarks.
+- `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
+- It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
+  position, life}`.
 
 `scripts/engine-test.sh [-i 1,2] [--start] [--filter TEXT] [files]` runs scenario files
 (`scripts/engine-test/scenarios/*.json`) through `scripts/engine-test/run.mjs`, one scenario at a time per instance,
@@ -155,11 +168,18 @@ instances in parallel. A scenario:
   doesn't depend on the world's terrain.
 - Steps call bridge methods (the same names and params as the MCP tools). `timeout_s` and `run_s` are **game**
   seconds (polled through `dev_status.fastDev.gameUpdateCount`), so a scenario means the same at any time scale.
-- Deaths are detected through `get_state.lastDeaths`. Exit code 0 = all passed.
+- Deaths are detected through `get_state.lastDeaths` (compared without `secondsAgo`). Exit code 0 = all passed.
+- A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
+  spawn off screen.
+- `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
+  counters, the last task's outcome, the bosses left) and switches god mode off. Scenario 08 (Eater of Worlds, 60 s,
+  god mode) is one: it passes unless a step errors; read the numbers.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
-The five scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake
-with Water Walking, collect a Life Crystal next to a pressure plate under water, survive King Slime for 30 s.
+The scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake
+with Water Walking, collect a Life Crystal next to a pressure plate under water, survive King Slime for 30 s, jump out
+of a narrow V shaft past a ceiling slope (a fair-vision crop from instance 0), build out of a flooded shaft with blocks
+only (platform reserve), plus the Eater of Worlds benchmark.
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

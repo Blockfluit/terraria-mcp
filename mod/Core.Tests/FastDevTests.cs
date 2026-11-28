@@ -207,4 +207,35 @@ public class FastDevTests
     [InlineData("noonish")]
     [InlineData("12")]
     public void Setup_BadTime(string s) => Assert.False(DevSetup.TryParseTime(s, out _, out _));
+
+    [Fact]
+    public void Setup_ParsesTileShapes()
+    {
+        var ops = DevSetup.ParseTiles(J("""
+            {"place_tiles":[{"x1":0,"y1":0,"tile":"Stone","shape":"q"},{"x1":1,"y1":0,"tile":"Stone","shape":"half"},
+                            {"x1":2,"y1":0,"tile":"Stone","shape":"\\"},{"x1":3,"y1":0,"tile":"Stone"}]}
+            """));
+        Assert.Equal(LlmPlayer.Core.Grid.TileSlope.UpRight, ops[0].Slope);
+        Assert.True(ops[1].Half);
+        Assert.Equal(LlmPlayer.Core.Grid.TileSlope.DownLeft, ops[2].Slope);
+        Assert.Equal(LlmPlayer.Core.Grid.TileSlope.None, ops[3].Slope);
+        Assert.Throws<CommandError>(() => DevSetup.ParseTiles(J("""{"place_tiles":[{"x1":0,"y1":0,"tile":"Stone","shape":"round"}]}""")));
+    }
+
+    [Fact]
+    public void Setup_ParsesBossesAndBuffs()
+    {
+        var one = Assert.Single(DevSetup.ParseBosses(J("""{"boss":"Eater of Worlds"}""")));
+        Assert.Equal(SummonKind.OnPlayer, one.Kind);
+        Assert.Equal(new[] { "EaterofWorldsHead" }, one.Npcs);
+        var two = DevSetup.ParseBosses(J("""{"boss":["eoc","the twins"]}"""));
+        Assert.Equal(new[] { "Retinazer", "Spazmatism" }, two[1].Npcs);
+        Assert.Equal(SummonKind.Skeletron, DevSetup.FindBoss("Skeletron")!.Kind);
+        Assert.Equal("bad_params", Assert.Throws<CommandError>(() => DevSetup.ParseBosses(J("""{"boss":"Moon Lord"}"""))).Code);
+        Assert.Empty(DevSetup.ParseBosses(J("{}")));
+
+        var buffs = DevSetup.ParseBuffs(J("""{"buffs":[{"name":"Ironskin","seconds":120},{"name":"Swiftness"}]}"""));
+        Assert.Equal(new[] { new BuffSpec("Ironskin", 120), new BuffSpec("Swiftness", 300) }, buffs);
+        Assert.Throws<CommandError>(() => DevSetup.ParseBuffs(J("""{"buffs":[{"name":"Ironskin","seconds":0}]}""")));
+    }
 }

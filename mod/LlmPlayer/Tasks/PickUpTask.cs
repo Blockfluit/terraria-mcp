@@ -41,6 +41,11 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     private readonly int _radius, _timeoutTicks;
     private readonly Func<int, bool>? _filter;
     private readonly HashSet<int> _skipped = new();
+    /// <summary>Targets whose plain walk failed and that get one more try through <see cref="GrabStands"/>.</summary>
+    private readonly HashSet<int> _viaStands = new();
+    /// <summary>Walking back to the dry start after a pickup left the head under water (non-swimmer).</summary>
+    private MoveToTask? _return;
+    private bool _returned;
     private TilePoint? _centre;
     private MoveToTask? _move;
     private int _target = -1, _targetType, _elapsed, _waitTicks, _pickedUp;
@@ -76,9 +81,9 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         foreach (int b in blocked) madeRoom |= InventorySpace.Notice(p, b);
         Progress = $"picked up {_pickedUp}, {candidates.Count} left in range" + (blocked.Count > 0 ? $", {blocked.Count} don't fit (inventory full)" : "");
         if (madeRoom) return GameTaskStatus.Running; // a junk stack was trashed: the item fits now
-        if (candidates.Count == 0) return Finish(ctx, GameTaskStatus.Succeeded, null);
+        if (candidates.Count == 0) return ReturnThenFinish(ctx, null);
         if (++_elapsed > _timeoutTicks)
-            return Finish(ctx, GameTaskStatus.Succeeded, $"time limit ({_timeoutTicks / 60} s) reached with {candidates.Count} items left");
+            return ReturnThenFinish(ctx, $"time limit ({_timeoutTicks / 60} s) reached with {candidates.Count} items left");
 
         if (_target < 0 || !candidates.Contains(_target))
         {
@@ -99,19 +104,65 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         }
         _waitTicks = 0;
 
-        _move ??= new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
+        _move ??= _viaStands.Contains(_target)
+            ? GrabStands(p, item)
+            : new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
         var s = _move.Tick(ctx);
         if (s == GameTaskStatus.Running) return GameTaskStatus.Running;
         _move = null;
         ControlState.Pending = default;
-        // Reached it but it didn't come in, or couldn't reach it: try the others.
+        // Reached it but it didn't come in, or couldn't reach it: one more try through any spot within grab range (it
+        // may lie where the body can't stop, e.g. at the bottom of a pool), then try the others.
         if (Main.item[_target].active && Main.item[_target].type == _targetType && !InGrabRange(p, Main.item[_target]))
+        {
+            if (_viaStands.Add(_target)) return GameTaskStatus.Running;
             SkipTarget(ctx);
+        }
         return GameTaskStatus.Running;
+    }
+
+    /// <summary>A walk to any standing spot whose grab range covers the item, which may be under water (the player
+    /// walks back out afterwards: <see cref="ReturnThenFinish"/>). Seen in the engine test "collect a Life Crystal ...
+    /// in water": the crystal dropped onto the pool floor beside a pressure plate, and the walk to the item itself was
+    /// goal_not_standable (head under water), so collect ended with nothing picked up.</summary>
+    private MoveToTask GrabStands(Player p, Item it)
+    {
+        var stands = GrabMath.Stands((int)it.position.X, (int)it.position.Y, it.width, it.height, p.GetItemGrabRange(it));
+        var (x, y) = EntityReader.TileOf(it);
+        return new MoveToTask(new TilePoint(x, y), allowDig: false, allowBuild: true, tolerance: 0, name: Name)
+        {
+            GoalSet = stands, EndSubmergedOk = true,
+        };
+    }
+
+    /// <summary>Finish, but first walk back to where the task started if the player is left with the head under water
+    /// and can't swim or breathe there (it started dry: it walked in to grab something).</summary>
+    private GameTaskStatus ReturnThenFinish(GameCtx ctx, string? reason)
+    {
+        var p = ctx.Player;
+        if (!_returned && _return == null)
+        {
+            bool stuckUnder = Collision.DrownCollision(p.position, p.width, p.height, p.gravDir)
+                              && !Nav.ProfileBuilder.CanSwim(p) && !Reflexes.CanBreatheInLiquid(p);
+            if (!stuckUnder) return Finish(ctx, GameTaskStatus.Succeeded, reason);
+            StopMove(ctx);
+            _return = new MoveToTask(_centre!.Value, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
+        }
+        if (_return != null)
+        {
+            Progress = $"picked up {_pickedUp}; walking back out of the water";
+            if (_return.Tick(ctx) == GameTaskStatus.Running) return GameTaskStatus.Running;
+            _return = null;
+            _returned = true;
+            ControlState.Pending = default;
+        }
+        return Finish(ctx, GameTaskStatus.Succeeded, reason);
     }
 
     public void OnCancel(GameCtx ctx)
     {
+        _return?.OnCancel(ctx);
+        _return = null;
         StopMove(ctx);
         ControlState.Pending = default;
     }

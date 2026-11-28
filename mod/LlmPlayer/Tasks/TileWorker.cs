@@ -127,12 +127,17 @@ internal sealed class TileWorker
             var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
             var here = NavMath.StandingTile(k, ctx.Grid);
             // Prefer a spot with reach to spare; fall back to the exact edge of reach before giving up on stands.
-            var stand = StandFinder.Best(ctx.Grid, here, _target, reach, _pending, _approachMargin)
-                        ?? (_approachMargin > 1f ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending) : null)
-                        ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: 0f)
-                        // Nowhere to stand (e.g. ore beside a 2-wide shaft): a spot whose floor move_to can build.
-                        ?? (HeldItemLease.BuildItemCount(p) > 0
-                            ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: 0f, buildSupport: true)
+            // A non-swimmer can't use a spot with the head under water (move_to refuses it: it would drown).
+            bool headUnderOk = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
+            bool canBuild = HeldItemLease.BuildItemCount(p) > 0;
+            var stand = StandFinder.Best(ctx.Grid, here, _target, reach, _pending, _approachMargin, headUnderOk: headUnderOk)
+                        ?? (_approachMargin > 1f ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, headUnderOk: headUnderOk) : null)
+                        ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: 0f, headUnderOk: headUnderOk)
+                        // Nowhere to stand (e.g. ore beside a 2-wide shaft, loot at the bottom of a pool): a spot whose
+                        // floor move_to can build, with reach to spare if there is one.
+                        ?? (canBuild
+                            ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, _approachMargin, buildSupport: true, headUnderOk: headUnderOk)
+                              ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: 0f, buildSupport: true, headUnderOk: headUnderOk)
                             : null);
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
             // A stand spot is exact: it can sit at the very edge of reach, and stopping a tile short (tolerance 1)
