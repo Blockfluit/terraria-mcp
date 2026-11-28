@@ -176,6 +176,13 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
                 Progress = $"mining the platform at {target}";
                 return Use(p, HeldItemLease.BestPickaxe(p), target, "pickaxe", ctx);
             }
+            // Natural decoration (oasis plants, piles, vines…) isn't protected: mine it like a player would (seen in
+            // game: an Oasis Plant on a desert lake shore made the shelter fail at dusk).
+            if (!Main.tileSolid[tile.TileType] && !LlmPlayer.Safety.Protection.IsProtected(target.X, target.Y))
+            {
+                Progress = $"clearing {TileName(tile.TileType)} at {target}";
+                return Use(p, HeldItemLease.BestPickaxe(p), target, "pickaxe", ctx);
+            }
             return Finish(ctx, GameTaskStatus.Failed,
                 $"{TileName(tile.TileType)} at {target} is in the way (mine it or shelter elsewhere)");
         }
