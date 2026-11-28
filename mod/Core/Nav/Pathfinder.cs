@@ -62,10 +62,15 @@ public static class Pathfinder
     private const float WalkCost = 1f, StepUpCost = 1.5f, JumpBase = 2f, DropCost = 1.5f;
     private const float FallBase = 1f, FallPerTile = 0.2f, DigPerTile = 3f, BuildCost = 4f;
     private const float SwimCost = 2f, SwimDiagCost = 2.5f, UnknownPenalty = 2f, DoorCost = 2f;
-    /// <summary>Extra cost per cactus tile cut on the way (<see cref="TileInfo.Cactus"/>): a last resort, so walking,
-    /// jumping, a detour or a few platforms always win when there is one (a cactus 5 tall costs 200; seen in game: boxed
-    /// in by cacti in a desert thicket, explore failed with "unreachable: searched 6 nodes").</summary>
-    public const float CactusChopCost = 40f;
+    /// <summary>Extra cost of a step that cuts a cactus (<see cref="TileInfo.Cactus"/>), once per step: all the cactus
+    /// tiles a step cuts are in one column (beside the body for walks and step-ups, anywhere in reach before a jump:
+    /// ChopJumps), and cutting the lowest brings the whole column down (vanilla), so it is one cut, about a second of
+    /// work. Walking, jumping, a short detour or up to 2 platforms (4 each) still win; a pillar of 3 or more loses. It
+    /// used to be 40 per cactus tile (120 for a 3-row body column) and only beside the body: seen in the engine
+    /// (35-cactus-box) and in game (a column of 13 platforms beside a small hill with a cactus), walks pillared up and
+    /// over tall cacti instead of cutting one (and boxed in by cacti in a desert thicket, explore failed with
+    /// "unreachable: searched 6 nodes" before cutting existed).</summary>
+    public const float CactusChopCost = 12f;
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
     /// is preferred).</summary>
     private const float SubmergedPenalty = 4f;
@@ -791,6 +796,7 @@ public static class Pathfinder
             StepUp(ni, x, y, builds, -1);
             StepUp(ni, x, y, builds, +1);
             Jumps(ni, x, y, builds);
+            ChopJumps(ni, x, y, builds);
             DropThrough(ni, x, y, builds, built && _p.BuildIsPlatform(builds)); // a placed block can't be dropped through
             if (!built) DigDown(ni, x, y, builds);
             BuildUp(ni, x, y, builds);
@@ -833,7 +839,7 @@ public static class Pathfinder
                 // vanilla never lifts the body onto a platform from below (seen in game: "stuck at Walk", repeatedly,
                 // walking off a slope's low side onto a pillar's platform). A jump does it.
                 if (!PlatformOnlySupport(tx, y) || !SunkBelowStep(x, y, dx))
-                    Add(ni, tx, y, builds, false, WalkCost + DigPerTile * _digs.Count + CactusChopCost * chops, MoveKind.Walk, withDigs: true);
+                    Add(ni, tx, y, builds, false, WalkCost + DigCost(chops), MoveKind.Walk, withDigs: true);
                 return;
             }
             if (_digs.Count > 0) return;
@@ -883,8 +889,12 @@ public static class Pathfinder
             // than vanilla's auto step-up lifts (16 px); a jump covers it (seen on the fuzz's desert fixture: the
             // player stood still against the step until Stuck, five times over).
             if (SunkBelowStep(x, y, dx)) return;
-            Add(ni, tx, ty, builds, false, StepUpCost + DigPerTile * _digs.Count + CactusChopCost * chops, MoveKind.StepUp, withDigs: true);
+            Add(ni, tx, ty, builds, false, StepUpCost + DigCost(chops), MoveKind.StepUp, withDigs: true);
         }
+
+        /// <summary>Cost of the work in <see cref="_digs"/>, <paramref name="chops"/> of them cactus tiles (one cut,
+        /// <see cref="CactusChopCost"/>), the rest mined (<see cref="DigPerTile"/> each).</summary>
+        private float DigCost(int chops) => DigPerTile * (_digs.Count - chops) + (chops > 0 ? CactusChopCost : 0f);
 
         /// <summary>The cactus tiles among <see cref="_digs"/>: counted, and put bottom first in the slots they hold
         /// (cutting a cactus segment brings down every segment above it). Returns how many there are.</summary>
@@ -1082,8 +1092,56 @@ public static class Pathfinder
                         if (((ss >> (ty + 1 - top)) & 1) == 0) continue;
                         if ((ll & Bits(ty - 2, ty, top)) != 0) continue;
                         // 2 + |dx|: a jump never undercuts walking the same distance.
-                        Add(ni, tx, ty, builds, false, JumpBase + k + extra, MoveKind.Jump);
+                        if (_chop != null)
+                        {
+                            // ChopJumps: cut the cactus column first (Dig steps from here), then jump where it stood.
+                            _digs.Clear();
+                            _digs.AddRange(_chop);
+                            Add(ni, tx, ty, builds, false, JumpBase + k + extra + CactusChopCost, MoveKind.Jump, withDigs: true);
+                        }
+                        else Add(ni, tx, ty, builds, false, JumpBase + k + extra, MoveKind.Jump);
                     }
+                }
+            }
+        }
+
+        /// <summary>The cactus column ChopJumps is planning to cut before a jump (bottom first), else null.</summary>
+        private List<TilePoint>? _chop;
+        private readonly List<TilePoint> _chopBuf = new();
+
+        /// <summary>Tool reach for cutting a cactus from a stand, in tiles beyond the body (vanilla tileRangeX 5 /
+        /// tileRangeY 4 from the hitbox; one less to be safe).</summary>
+        private const int ChopReachX = 4, ChopReachUp = 3, ChopReachDown = 3;
+
+        /// <summary>
+        /// Jumps that first cut a cactus within reach (<see cref="MovementProfile.CanChopCactus"/>): from the stand, the
+        /// lowest cactus tile of a column in reach is cut (vanilla brings down everything above it) and the jump is
+        /// planned as if the column were gone. Walks and step-ups only cut the column right beside the body, so a cactus on
+        /// a hill's edge, which a jump onto the hill would land in, could only be pillared over (seen in game: a column of
+        /// 13 platforms left beside a small hill with a cactus). Costs <see cref="CactusChopCost"/> more than the jump.
+        /// </summary>
+        private void ChopJumps(int ni, int x, int y, int builds)
+        {
+            if (!_p.CanChopCactus || (_t.Seen & TileCache.Choppable) == 0) return;
+            for (int cx = x - ChopReachX; cx <= x + 1 + ChopReachX; cx++)
+            {
+                if (cx == x || cx == x + 1) continue;
+                for (int cy = y + ChopReachDown; cy >= y - 2 - ChopReachUp; cy--)
+                {
+                    if ((_t.F(cx, cy) & TileCache.Choppable) == 0 || RecentlyDug(cx, cy)) continue;
+                    // The lowest cactus tile in reach: cut it, the rest of the column above comes down with it.
+                    _chopBuf.Clear();
+                    for (int r = cy; (_t.F(cx, r) & TileCache.Choppable) != 0 && _chopBuf.Count < 64; r--)
+                        _chopBuf.Add(new TilePoint(cx, r));
+                    foreach (var t in _chopBuf) AddRecentDig(t);
+                    _chop = _chopBuf;
+                    try { Jumps(ni, x, y, builds); }
+                    finally
+                    {
+                        _chop = null;
+                        CollectRecentDigs(ni); // drop the pretend digs
+                    }
+                    break;
                 }
             }
         }
@@ -1152,7 +1210,7 @@ public static class Pathfinder
             {
                 int c = dir > 0 ? x + 2 + j : x - 1 - j;
                 for (int r = r0; r <= r1; r++)
-                    if (!InSource(c, r) && (_t.F(c, r) & flags) != 0 && !(flags == TileCache.Block && RecentlyDug(c, r))) return false;
+                    if (!InSource(c, r) && (_t.F(c, r) & flags) != 0 && !RecentlyDug(c, r)) return false; // (a cut cactus is gone)
             }
             return true;
         }
@@ -1172,7 +1230,7 @@ public static class Pathfinder
             // Something stood in the way below level a: a hazard right under the crossing row?
             int c0 = dir > 0 ? x + 2 : x - k, c1 = dir > 0 ? x + 1 + k : x - 1;
             for (int c = c0; c <= c1; c++)
-                if ((_t.F(c, y - a + 1) & TileCache.Deadly) != 0)
+                if ((_t.F(c, y - a + 1) & TileCache.Deadly) != 0 && !RecentlyDug(c, y - a + 1))
                     return a + 1 <= rise && across[a + 1] >= k ? a + 1 : int.MaxValue;
             return a;
         }
@@ -1465,21 +1523,22 @@ public static class Pathfinder
             for (int i = _nodes[ni].DigCount > 0 ? ni : _nodes[ni].DigAnc; i > 0 && depth - _nodes[i].Depth < DugLookback; i = _nodes[i].DigAnc)
             {
                 ref var n = ref _nodes[i];
-                for (int j = 0; j < n.DigCount; j++)
-                {
-                    var t = _digPool[n.DigStart + j];
-                    _recentDigs.Add(t);
-                    if (_t.TryIndex(t.X, t.Y, out int wi))
-                    {
-                        _dugStamp ??= NewStamps();
-                        _dugStamp[wi] = _digStamp;
-                    }
-                    _rdX0 = Math.Min(_rdX0, t.X);
-                    _rdX1 = Math.Max(_rdX1, t.X);
-                    _rdY0 = Math.Min(_rdY0, t.Y);
-                    _rdY1 = Math.Max(_rdY1, t.Y);
-                }
+                for (int j = 0; j < n.DigCount; j++) AddRecentDig(_digPool[n.DigStart + j]);
             }
+        }
+
+        private void AddRecentDig(TilePoint t)
+        {
+            _recentDigs.Add(t);
+            if (_t.TryIndex(t.X, t.Y, out int wi))
+            {
+                _dugStamp ??= NewStamps();
+                _dugStamp[wi] = _digStamp;
+            }
+            _rdX0 = Math.Min(_rdX0, t.X);
+            _rdX1 = Math.Max(_rdX1, t.X);
+            _rdY0 = Math.Min(_rdY0, t.Y);
+            _rdY1 = Math.Max(_rdY1, t.Y);
         }
 
         private int[] NewStamps()

@@ -77,7 +77,8 @@ export const PROMPTS: PromptDef[] = [
         "3. Gear: the best armor equipped (equip), a ranged weapon with plenty of ammo (hundreds of arrows) or a strong " +
           "melee weapon, healing potions (Lesser Healing Potions at least), and buff potions if you have them.",
         "4. Arena: a flat, open space near the summon spot. build_platforms 2-3 rows 60-100 tiles long with spacing ~5 " +
-          "so you can jump between rows; 80+ tiles wide and flat for King Slime. Stand on it before summoning.",
+          "so you can jump between rows; 80+ tiles wide and flat for King Slime. Check the whole arena with get_map " +
+          "x1,y1,x2,y2 (up to 160x100 tiles). Stand on it before summoning.",
         "5. Timing: check get_state time (e.g. the Eye of Cthulhu is summoned at night and flees at dawn).",
         "6. Just before: drink buffs with use_item (queue several, then one wait_for_task), select the weapon.",
         "7. Summon with use_item, then attack target \"boss\" with YOUR choice of weapon, ammo and strategy (e.g. kite " +

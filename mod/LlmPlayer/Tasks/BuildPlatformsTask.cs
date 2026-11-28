@@ -14,7 +14,7 @@ namespace LlmPlayer.Tasks;
 
 /// <summary>What build_platforms reports in the task's <c>result</c>.</summary>
 public sealed record BuildResult(string Item, int Placed, int Remaining, int Skipped, Dictionary<string, int> SkippedReasons,
-    List<SkippedTile> SkippedTiles);
+    List<SkippedTile> SkippedTiles, int SupportPlaced = 0);
 
 /// <summary>
 /// build_platforms: place one or more horizontal rows of platforms (or blocks) — bridges, floors, stairs-free
@@ -29,15 +29,23 @@ public sealed record BuildResult(string Item, int Placed, int Remaining, int Ski
 /// tile itself and lets the pathfinder build its way up.</item>
 /// <item>Every tile within reach is placed before moving on: after a placement, the next tile is aimed at in the same
 /// tick, still holding "use".</item>
+/// <item>A row with nothing to attach to anywhere (an upper row in the open sky) gets a support column first: from the
+/// row's end nearest the player straight down to the first tile (the row below, the ground; at most
+/// <see cref="MaxSupport"/> tiles), placed bottom-up with the same item, the way a player pillars up to it. Reported as
+/// supportPlaced. Without one the row is skipped ("nothing to attach to").</item>
 /// <item>Skipped (reported, not fatal): tiles already occupied, inside a housed town NPC's room, with nothing to attach
 /// to, refused by the game after <see cref="MaxAttempts"/> attempts, or out of reach after <see cref="MaxMoves"/>
 /// walks. Three unreachable tiles in a row fail the task (the rest is probably unreachable too).</item>
-/// <item>Fails cleanly when the item runs out, with placed/remaining counts. The pathfinder's own build steps use the
-/// same building items.</item>
+/// <item>Fails cleanly when the item runs out, with placed/remaining counts.</item>
+/// <item>The walks build with the requested item only (<see cref="MoveToTask.BuildOnly"/>; any platform without an
+/// item): a walk along the row bridges ahead on the row itself, so those tiles are the requested item too and count as
+/// placed. Seen in game: build_platforms with Stone Block in the open sky placed 2 blocks, the walk bridged the rest
+/// of the row with Wood Platforms and every later tile was skipped as "occupied".</item>
 /// </list>
 /// </summary>
 public sealed class BuildPlatformsTask : IGameTask<GameCtx>
 {
+    public const int MaxSupport = 50;
     public const int MaxAttempts = 3, AttemptTicks = 20, MaxMoves = 3, MaxUnreachableInARow = 3, HoldTimeoutTicks = 300;
 
     private readonly int _itemType;
@@ -55,13 +63,20 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private MoveToTask? _move;
     private int _moves, _attempts, _attemptTick, _holdTicks, _placed, _unreachableInARow;
     private bool _attempting;
+    /// <summary>Row tiles that held a tile before the task started: only those are "occupied"; one of ours that
+    /// appears later was placed by a walk of this task.</summary>
+    private HashSet<TilePoint>? _preOccupied;
+    /// <summary>Support column tiles still to place (bottom first), the current target being one, and how many were.</summary>
+    private readonly Queue<TilePoint> _support = new();
+    private bool _targetIsSupport;
+    private int _supportPlaced, _supportTriedRow = -1;
 
     public string Name => "build_platforms";
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
 
     public object? Result => new BuildResult(_itemName, _placed, Math.Max(0, _total - _placed - _skips.Count), _skips.Count,
-        _skips.ByReason, _skips.Examples);
+        _skips.ByReason, _skips.Examples, _supportPlaced);
 
     /// <param name="anyPlatform">Use any platform item (the first found) rather than only <paramref name="itemType"/>.</param>
     public BuildPlatformsTask(int itemType, bool anyPlatform, string itemName, int x1, int x2, int y, int rows, int spacing)
@@ -80,6 +95,13 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     {
         var p = ctx.Player;
         if (p.noBuilding) return Finish(ctx, GameTaskStatus.Failed, "building isn't possible here (noBuilding)");
+        if (_preOccupied == null)
+        {
+            _preOccupied = new HashSet<TilePoint>();
+            foreach (int ry in _rowYs)
+                for (int x = _x1; x <= _x2; x++)
+                    if (WorldGen.InWorld(x, ry, 10) && Main.tile[x, ry].HasTile && !Main.tileCut[Main.tile[x, ry].TileType]) _preOccupied.Add(new TilePoint(x, ry));
+        }
 
         // A few passes per tick: a placement (or skip) moves straight on to the next tile.
         for (int pass = 0; pass < 4; pass++)
@@ -91,7 +113,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
             var tile = Main.tile[t.X, t.Y];
             if (tile.HasTile && !Main.tileCut[tile.TileType])
             {
-                if (_attempting && IsOurTile(tile.TileType)) _placed++;
+                if (_targetIsSupport) { if (IsOurTile(tile.TileType)) _supportPlaced++; }
+                else if (PlacedByUs(t, tile.TileType)) _placed++;
                 else _skips.Add(t, "occupied");
                 NextTarget(ctx);
                 continue;
@@ -124,6 +147,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 if (p.itemAnimation > 0) return Aim(t, use: false); // finish the swing before walking
                 if (_moves >= MaxMoves)
                 {
+                    if (AbandonSupport(ctx)) continue;
                     _skips.Add(t, "out of reach");
                     if (++_unreachableInARow >= MaxUnreachableInARow)
                         return Finish(ctx, GameTaskStatus.Failed, $"couldn't get within reach of {MaxUnreachableInARow} tiles in a row (last {t}): " + Summary("stopped"));
@@ -151,6 +175,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 _attemptTick = 0;
                 if (++_attempts >= MaxAttempts)
                 {
+                    if (AbandonSupport(ctx)) continue;
                     _skips.Add(t, "game refused to place");
                     NextTarget(ctx);
                     continue;
@@ -186,8 +211,9 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 _remaining = new List<TilePoint>();
                 foreach (var t in PlatformPlan.SweepRow(_x1, _x2, _rowYs[_rowIdx], px))
                 {
-                    if (SkipReason(t.X, t.Y) is { } why) _skips.Add(t, why);
-                    else _remaining.Add(t);
+                    if (SkipReason(t.X, t.Y) is not { } why) _remaining.Add(t);
+                    else if (Main.tile[t.X, t.Y].HasTile && PlacedByUs(t, Main.tile[t.X, t.Y].TileType)) _placed++;
+                    else _skips.Add(t, why);
                 }
             }
             if (_remaining.Count == 0)
@@ -196,7 +222,24 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 _remaining = null;
                 continue;
             }
+            if (_support.Count > 0)
+            {
+                _target = _support.Dequeue();
+                _targetIsSupport = true;
+                _moves = _attempts = _attemptTick = _holdTicks = 0;
+                _attempting = false;
+                return true;
+            }
             int i = PlatformPlan.NextIndex(_remaining, t => IsAnchored(t.X, t.Y));
+            if (i < 0 && _supportTriedRow != _rowIdx)
+            {
+                _supportTriedRow = _rowIdx;
+                if (SupportColumn(_remaining[0]) is { } col0 && (_remaining.Count == 1 || SupportColumn(_remaining[^1]) is not { } col1 || col0.Count <= col1.Count))
+                    foreach (var c in col0) _support.Enqueue(c);
+                else if (_remaining.Count > 1 && SupportColumn(_remaining[^1]) is { } col)
+                    foreach (var c in col) _support.Enqueue(c);
+                if (_support.Count > 0) continue;
+            }
             if (i < 0)
             {
                 foreach (var t in _remaining) _skips.Add(t, "nothing to attach to");
@@ -204,12 +247,49 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 continue;
             }
             _target = _remaining[i];
+            _targetIsSupport = false;
             _remaining.RemoveAt(i);
             _moves = _attempts = _attemptTick = _holdTicks = 0;
             _attempting = false;
             return true;
         }
         return false;
+    }
+
+    /// <summary>The support column under row tile <paramref name="t"/>, bottom first: the empty cells from right under it
+    /// down to the first one that can be placed (a tile below, beside or a wall behind); null if there is none within
+    /// <see cref="MaxSupport"/> rows or a cell on the way is occupied by something that doesn't anchor.</summary>
+    private static List<TilePoint>? SupportColumn(TilePoint t)
+    {
+        for (int d = 1; d <= MaxSupport; d++)
+        {
+            int y = t.Y + d;
+            if (!WorldGen.InWorld(t.X, y, 10)) return null;
+            if (SkipReason(t.X, y) != null)
+            {
+                if (d == 1 || !Anchors(t.X, y)) return null;
+                return Column(t.X, t.Y + 1, y - 1);
+            }
+            if (IsAnchored(t.X, y)) return Column(t.X, t.Y + 1, y);
+        }
+        return null;
+    }
+
+    private static List<TilePoint> Column(int x, int top, int bottom)
+    {
+        var list = new List<TilePoint>();
+        for (int y = bottom; y >= top; y--) list.Add(new TilePoint(x, y));
+        return list;
+    }
+
+    /// <summary>The support tile can't be placed or reached: drop the rest of the column (the row then has nothing to
+    /// attach to). True when the target was a support tile.</summary>
+    private bool AbandonSupport(GameCtx ctx)
+    {
+        if (!_targetIsSupport) return false;
+        _support.Clear();
+        NextTarget(ctx);
+        return true;
     }
 
     private void NextTarget(GameCtx ctx)
@@ -225,12 +305,15 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var here = NavMath.StandingTile(k, ctx.Grid);
         var upcoming = new List<TilePoint> { t };
-        if (_remaining != null) upcoming.AddRange(_remaining);
+        if (_targetIsSupport) upcoming.AddRange(_support);
+        else if (_remaining != null) upcoming.AddRange(_remaining);
         var reach = new ReachSpec(Player.tileRangeX + p.blockRange, Player.tileRangeY + p.blockRange, item.tileBoost);
         var stand = PlatformPlan.BestStand(ctx.Grid, here, upcoming, reach, solid);
+        // The walk builds with the requested item only, so where it bridges along the row the row is that item.
+        bool platforms = _anyPlatform || TileID.Sets.Platforms[Math.Max(0, item.createTile)];
         _move = stand is { } s
-            ? new MoveToTask(s, allowDig: true, allowBuild: true, tolerance: 1, name: Name)
-            : new MoveToTask(t, allowDig: true, allowBuild: true, tolerance: 3, name: Name);
+            ? new MoveToTask(s, allowDig: true, allowBuild: true, tolerance: 1, name: Name) { BuildOnly = Qualifies, BuildOnlyPlatforms = platforms }
+            : new MoveToTask(t, allowDig: true, allowBuild: true, tolerance: 3, name: Name) { BuildOnly = Qualifies, BuildOnlyPlatforms = platforms };
         ControlState.Pending = default;
     }
 
@@ -242,6 +325,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
 
     private string Summary(string verb) =>
         $"{verb}: placed {_placed}/{_total}, {Math.Max(0, _total - _placed - _skips.Count)} remaining" +
+        (_supportPlaced > 0 ? $", {_supportPlaced} support tiles" : "") +
         (_skips.Count > 0 ? $", skipped {_skips.Count} ({_skips.Summary()})" : "");
 
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string reason)
@@ -253,6 +337,11 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     }
 
     // ---- game facts --------------------------------------------------------------------------------------------
+
+    /// <summary>The tile at <paramref name="t"/> is the requested kind and was placed during this task (by the attempt
+    /// at it, or by a walk bridging along the row).</summary>
+    private bool PlacedByUs(TilePoint t, int type) =>
+        IsOurTile(type) && (_attempting && _target == t || _preOccupied?.Contains(t) == false);
 
     private bool IsOurTile(int type) =>
         _anyPlatform ? TileID.Sets.Platforms[type] : new Item(_itemType).createTile == type;

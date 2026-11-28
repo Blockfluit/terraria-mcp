@@ -51,9 +51,49 @@ public static class Nearest
         items.OrderBy(distance).Take(Math.Max(0, max)).ToList();
 }
 
-public readonly record struct FindCandidate(string Name, int X, int Y);
+/// <param name="Aliases">Other names the candidate answers to in a name filter ('|'-separated), e.g. a block's tile
+/// names when <paramref name="Name"/> is its item name ("Pink Brick" | "PinkDungeonBrick").</param>
+/// <param name="Tile">Reported alongside the name when it differs (a block's tile name, as inspect shows it).</param>
+public readonly record struct FindCandidate(string Name, int X, int Y, string? Aliases = null, string? Tile = null);
 
-public sealed record FindResult(string Name, int X, int Y, double Distance);
+public sealed record FindResult(string Name, int X, int Y, double Distance,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Tile = null);
+
+/// <summary>
+/// Name filters the way players type them: case, spaces and punctuation don't matter ("pink brick" = "PinkBrick" =
+/// "Pink Brick"), the query may be any part of a name ("Dungeon Brick" or "dungeon" matches the tile names
+/// "BlueDungeonBrick", "GreenDungeonBrick", "PinkDungeonBrick") and a trailing plural 's' is ignored ("bricks").
+/// Seen in game: find block "Pink Brick" returned nothing next to the Dungeon (its tile is named "PinkDungeonBrick").
+/// </summary>
+public static class NameMatch
+{
+    public static string Normalize(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (char c in s)
+            if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+        return sb.ToString();
+    }
+
+    /// <summary>Does <paramref name="query"/> match <paramref name="name"/> or one of the '|'-separated
+    /// <paramref name="aliases"/>? An empty query matches everything.</summary>
+    public static bool Matches(string? query, string name, string? aliases = null)
+    {
+        var q = Normalize(query ?? "");
+        if (q.Length == 0) return true;
+        string? singular = q.Length > 3 && q.EndsWith('s') ? q[..^1] : null;
+        bool one(string n)
+        {
+            var x = Normalize(n);
+            return x.Contains(q) || (singular != null && x.Contains(singular));
+        }
+        if (one(name)) return true;
+        if (aliases != null)
+            foreach (var a in aliases.Split('|'))
+                if (a.Length > 0 && one(a)) return true;
+        return false;
+    }
+}
 
 public static class FindSelector
 {
@@ -63,7 +103,8 @@ public static class FindSelector
     /// Nearest candidates to (<paramref name="originX"/>, <paramref name="originY"/>), at most <paramref name="max"/>.
     /// A candidate is skipped if an already-picked one with the same name lies within
     /// <paramref name="clusterRadius"/> tiles (Chebyshev), so one ore vein counts once.
-    /// <paramref name="name"/>, if given, filters by case-insensitive substring.
+    /// <paramref name="name"/>, if given, filters by <see cref="NameMatch"/> (name or aliases; case, spaces and a plural
+    /// 's' don't matter).
     /// </summary>
     public static List<FindResult> Select(IEnumerable<FindCandidate> candidates, int originX, int originY,
         int max = MaxResults, int clusterRadius = 0, string? name = null)
@@ -71,14 +112,15 @@ public static class FindSelector
         var picked = new List<FindResult>();
         var filtered = string.IsNullOrWhiteSpace(name)
             ? candidates
-            : candidates.Where(c => c.Name.Contains(name.Trim(), StringComparison.OrdinalIgnoreCase));
+            : candidates.Where(c => NameMatch.Matches(name, c.Name, c.Aliases));
         foreach (var c in filtered.OrderBy(c => Dist(c.X - originX, c.Y - originY)))
         {
             if (picked.Count >= max) break;
             if (clusterRadius > 0 && picked.Any(p => p.Name == c.Name
                     && Math.Abs(p.X - c.X) <= clusterRadius && Math.Abs(p.Y - c.Y) <= clusterRadius))
                 continue;
-            picked.Add(new FindResult(c.Name, c.X, c.Y, Math.Round(Dist(c.X - originX, c.Y - originY), 1)));
+            picked.Add(new FindResult(c.Name, c.X, c.Y, Math.Round(Dist(c.X - originX, c.Y - originY), 1),
+                c.Tile != null && c.Tile != c.Name ? c.Tile : null));
         }
         return picked;
     }

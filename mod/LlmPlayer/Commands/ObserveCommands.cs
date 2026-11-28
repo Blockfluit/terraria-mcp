@@ -67,13 +67,17 @@ public static class ObserveCommands
             };
         }, isAction: false);
 
+        // A square around the player (radius) or around any x,y, or a rectangle x1,y1..x2,y2 up to 160x100: e.g. a planned
+        // arena far off. Fair vision as everywhere: only map-revealed / visible / touching tiles, the rest '?'.
         CommandRouter.Register("get_map", p =>
         {
-            int radius = Params.Int(p, "radius", 20);
+            int? Opt(string n) => Params.Has(p, n) ? Params.Int(p, n) : null;
             var player = Main.LocalPlayer;
             var (x, y) = StateReader.StandingTile(player);
             var me = new TilePoint(x, y);
-            return new { Map = MapRenderer.Render(new GameTileGrid(player), me, radius, me, Markers(player), MarkerNames) };
+            var w = MapWindow.Resolve(me, Opt("radius"), Opt("x"), Opt("y"), Opt("x1"), Opt("y1"), Opt("x2"), Opt("y2"), out var err)
+                    ?? throw new CommandError(ErrorCodes.BadParams, err!);
+            return new { Map = MapRenderer.RenderRect(new GameTileGrid(player), w.Left, w.Top, w.Width, w.Height, me, Markers(player), MarkerNames) };
         }, isAction: false);
 
         CommandRouter.Register("get_entities", p =>
@@ -96,7 +100,7 @@ public static class ObserveCommands
     private static Dictionary<TilePoint, char> Markers(Player player)
     {
         var markers = new Dictionary<TilePoint, char>();
-        foreach (var e in EntityReader.ReadAll(player, MapRenderer.MaxRadius * 2))
+        foreach (var e in EntityReader.ReadAll(player, MapRenderer.MaxWidth)) // only visible ones (on screen)
         {
             char c = e.Kind switch
             {

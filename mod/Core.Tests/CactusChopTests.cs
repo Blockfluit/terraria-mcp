@@ -85,8 +85,10 @@ public class CactusChopTests(ITestOutputHelper output)
     [Fact]
     public void ACactusWithAWalkAround_IsNotCut()
     {
-        // A tall cactus on a ledge row the path can drop below and climb out of again: the detour wins.
-        var (g, m) = new GridBuilder(30, 16).Fill(0, 12, 29, 15, '#').Fill(12, 12, 17, 13, '.').Fill(14, 2, 14, 11, 'Y')
+        // A tall cactus over a pit the path can drop into, walk under it and jump out of again: the detour wins. (The
+        // pit is 3 deep, so the body fits under the cactus; at 2 deep the "detour" meant digging under it, and one cut
+        // is no worse than that.)
+        var (g, m) = new GridBuilder(30, 16).Fill(0, 12, 29, 15, '#').Fill(12, 12, 17, 14, '.').Fill(14, 2, 14, 11, 'Y')
             .Put(3, 11, 'S').Put(25, 11, 'G').Parse();
         var r = Plan(g, m['S'], m['G'], Real(), new PathOptions(AllowBuild: false));
         Assert.True(r.Success, r.FailureReason);

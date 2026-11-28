@@ -122,6 +122,43 @@ public class FindSelectorTests
         Assert.Equal("Tin Ore", res[0].Name);
     }
 
+    [Theory]
+    [InlineData("Pink Brick", true)]
+    [InlineData("pinkbrick", true)]
+    [InlineData("PINK  brick", true)]
+    [InlineData("Dungeon Brick", true)]
+    [InlineData("dungeon bricks", true)]
+    [InlineData("dungeon", true)]
+    [InlineData("PinkDungeonBrick", true)]
+    [InlineData("Blue Brick", false)]
+    public void NameFilter_MatchesItemOrTileName_IgnoringCaseSpacesAndPlural(string query, bool hit)
+    {
+        // Seen in game: find block "Pink Brick" found nothing beside the Dungeon; the tile is named "PinkDungeonBrick".
+        var cands = new[] { new FindCandidate("Pink Brick", 5, 0, "PinkDungeonBrick", "PinkDungeonBrick") };
+        var res = FindSelector.Select(cands, 0, 0, max: 10, clusterRadius: 0, name: query);
+        Assert.Equal(hit, res.Count == 1);
+        if (hit) Assert.Equal(("Pink Brick", "PinkDungeonBrick"), (res[0].Name, res[0].Tile));
+    }
+
+    [Fact]
+    public void DungeonBrick_MatchesAllThreeColours()
+    {
+        var cands = new[]
+        {
+            new FindCandidate("Blue Brick", 1, 0, "BlueDungeonBrick"), new FindCandidate("Green Brick", 2, 0, "GreenDungeonBrick"),
+            new FindCandidate("Pink Brick", 3, 0, "PinkDungeonBrick"), new FindCandidate("Gray Brick", 4, 0, "GrayBrick"),
+        };
+        var res = FindSelector.Select(cands, 0, 0, max: 10, clusterRadius: 0, name: "Dungeon Brick");
+        Assert.Equal(new[] { "Blue Brick", "Green Brick", "Pink Brick" }, res.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void TileIsOmittedWhenItEqualsTheName()
+    {
+        var res = FindSelector.Select(new[] { new FindCandidate("Copper Ore", 1, 0, null, "Copper Ore") }, 0, 0);
+        Assert.Null(res[0].Tile);
+    }
+
     [Fact]
     public void DistanceRoundedToOneDecimal()
     {

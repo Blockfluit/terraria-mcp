@@ -37,7 +37,8 @@ public enum ExploreDirection { Left, Right, Down, Up }
 /// with gear legs may end on it; with the potion's limited buff only the far shore is a target, legs reach
 /// <see cref="WaterWalkLegReach"/> tiles and the planner refuses crossings longer than the buff lasts).</item>
 /// </list>
-/// Result: <see cref="ExploreResult"/> {covered, dug, torchesPlaced, stoppedBecause?}.
+/// Result: <see cref="ExploreResult"/> {covered, dug, torchesPlaced, stoppedBecause?, platformsUsed, blocksUsed,
+/// platformsLeft} (what the walks built with: summed over the legs' <see cref="MoveToResult"/>s).
 /// </summary>
 public sealed class ExploreTask : IGameTask<GameCtx>
 {
@@ -76,7 +77,22 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     public string Name => "explore";
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
-    public object? Result => new ExploreResult(_covered, _dug, _torchesPlaced, _stopped);
+    public object? Result => new ExploreResult(_covered, _dug, _torchesPlaced, _stopped, _platformsUsed + LegUsed().Platforms,
+        _blocksUsed + LegUsed().Blocks, HeldItemLease.PlatformCount(Main.LocalPlayer));
+
+    /// <summary>Build items placed by the legs that finished; the running leg's come from <see cref="LegUsed"/>.</summary>
+    private int _platformsUsed, _blocksUsed;
+
+    private (int Platforms, int Blocks) LegUsed() =>
+        _leg?.Result is MoveToResult r ? (r.PlatformsUsed, r.BlocksUsed) : (0, 0);
+
+    /// <summary>Add the leg's build items to the totals (before the leg is dropped).</summary>
+    private void CountLeg()
+    {
+        var (p, b) = LegUsed();
+        _platformsUsed += p;
+        _blocksUsed += b;
+    }
 
     public ExploreTask(ExploreDirection dir, int distance, bool allowDig = true, bool torches = true, bool surface = false)
     {
@@ -270,6 +286,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             if (WantsAutoTorch(ctx, here, out int slot, out var spot))
             {
                 _leg!.OnCancel(ctx);
+                CountLeg();
                 _leg = null;
                 StartTorch(ctx.Player, slot, spot, forDark: false);
                 return GameTaskStatus.Running;
@@ -279,6 +296,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
         string? legReason = _leg.Reason;
         if (st == GameTaskStatus.Failed) _failedTargets.Add(_legTarget);
+        CountLeg();
         _leg = null;
         bool progressed = _bestAlong > _stallBest;
         if (!progressed) _digNext = true;
@@ -503,6 +521,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     private void CancelSubTasks(GameCtx ctx)
     {
         _leg?.OnCancel(ctx);
+        CountLeg();
         _mine?.OnCancel(ctx);
         _torch?.OnCancel(ctx);
         if (_mineTiles != null) _dug += _mineTiles.Count(t => !MineTask.HasMinableTile(t.X, t.Y));

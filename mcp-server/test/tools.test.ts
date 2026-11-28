@@ -85,6 +85,21 @@ describe("registerTools", () => {
     expect(SERVER_INSTRUCTIONS).toContain("Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').");
   });
 
+  it("get_map forwards a centre or a rectangle and refuses bad windows without calling the mod", async () => {
+    const conn = new FakeConn(() => ({ map: "origin: x=0 y=0\n" }));
+    const client = await setup(conn);
+    expect((await call(client, "get_map", { x: 900, y: 400, radius: 10 })).isError).toBeFalsy();
+    expect((await call(client, "get_map", { x1: 859, y1: 380, x2: 1018, y2: 399 })).isError).toBeFalsy();
+    expect(conn.calls).toEqual([
+      { method: "get_map", params: { x: 900, y: 400, radius: 10 } },
+      { method: "get_map", params: { x1: 859, y1: 380, x2: 1018, y2: 399 } },
+    ]);
+    for (const bad of [{ x: 5 }, { x1: 1, y1: 1, x2: 5 }, { x1: 0, y1: 0, x2: 160, y2: 10 }, { x1: 0, y1: 0, x2: 10, y2: 100 },
+      { x1: 0, y1: 0, x2: 10, y2: 10, radius: 5 }])
+      expect((await call(client, "get_map", bad)).isError).toBe(true);
+    expect(conn.calls).toHaveLength(2);
+  });
+
   it("get_entities passes optional entity fields through unchanged", async () => {
     const entity = { id: 2003, name: "Slime Spike", kind: "projectile", x: 10, y: 20, distance: 4.1, vx: -7.5, vy: 1.2, damage: 18 };
     const conn = new FakeConn(() => ({ entities: [entity] }));

@@ -54,7 +54,11 @@ public static class ProfileBuilder
 
     /// <param name="platformReserve">Platforms the plan may not use (<see cref="Core.Build.BuildReserve.Budget"/>);
     /// 0 = everything.</param>
-    public static MovementProfile From(Player p, bool allowDig = true, bool allowBuild = true, int platformReserve = 0)
+    /// <param name="buildOnly">Build with nothing but these items (build_platforms with an item: its walk bridges with that
+    /// item, so the row it walks along ends up made of it): their count, and whether they are platforms. Replaces the
+    /// platform/block budget.</param>
+    public static MovementProfile From(Player p, bool allowDig = true, bool allowBuild = true, int platformReserve = 0,
+        (int Count, bool Platforms)? buildOnly = null)
     {
         var phys = Physics(p);
         var ww = WaterWalkState(p);
@@ -69,12 +73,12 @@ public static class ProfileBuilder
             NoFallDamage = p.noFallDmg || p.equippedWings != null,
             PickPower = allowDig ? HeldItemLease.PickPower(p) : 0,
             CanChopCactus = allowDig && ChopTreeTask.BestAxe(p) >= 0,
-            BuildItemCount = allowBuild
-                ? Core.Build.BuildReserve.Budget(HeldItemLease.PlatformCount(p), HeldItemLease.BlockCount(p), platformReserve, released: platformReserve <= 0)
-                : 0,
-            BuildPlatformCount = allowBuild
-                ? Core.Build.BuildReserve.PlatformBudget(HeldItemLease.PlatformCount(p), platformReserve, released: platformReserve <= 0)
-                : 0,
+            BuildItemCount = !allowBuild ? 0
+                : buildOnly is { } only ? only.Count
+                : Core.Build.BuildReserve.Budget(HeldItemLease.PlatformCount(p), HeldItemLease.BlockCount(p), platformReserve, released: platformReserve <= 0),
+            BuildPlatformCount = !allowBuild ? 0
+                : buildOnly is { } o ? (o.Platforms ? o.Count : 0)
+                : Core.Build.BuildReserve.PlatformBudget(HeldItemLease.PlatformCount(p), platformReserve, released: platformReserve <= 0),
             MaxSubmergedSteps = BreathMath.MaxSubmergedSteps(p.breathMax, p.breathCDMax),
             WaterBreathing = Tasks.Reflexes.CanBreatheInLiquid(p),
             CanSwim = CanSwim(p),

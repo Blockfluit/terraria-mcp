@@ -23,7 +23,8 @@ public static class Finder
         var cat = category.Trim().ToLowerInvariant();
         if (Array.IndexOf(Categories, cat) < 0)
             throw new CommandError(ErrorCodes.BadParams, $"category must be one of {string.Join(", ", Categories)}");
-        // Blocks are everywhere (dirt, stone…): only searched by name, e.g. "Stone Block", "Sand", "Clay".
+        // Blocks are everywhere (dirt, stone…): only searched by name, e.g. "Stone Block", "Sand", "Clay". A block answers
+        // to its item's name ("Pink Brick") and its tile names ("PinkDungeonBrick"; "Dungeon Brick" = all three colours).
         if (cat == "block" && string.IsNullOrWhiteSpace(name))
             throw new CommandError(ErrorCodes.BadParams, "category block needs a name, e.g. 'Stone', 'Sand', 'Clay', 'Mud'");
         radius = Math.Clamp(radius, 0, MaxRadius);
@@ -79,7 +80,8 @@ public static class Finder
                 "chest" => TileClass.IsContainer(type),
                 "station" => TileClass.IsStation(type),
                 "bed" => LlmPlayer.Interact.BedAccess.IsBed(type),
-                "block" => Main.tileSolid[type] && !TileClass.IsOre(type) && !TileClass.IsTree(type)
+                // Ores too: a name is required, so "Gold Ore" finds ore tiles here as well.
+                "block" => Main.tileSolid[type] && !TileClass.IsTree(type)
                            && !TileClass.IsContainer(type) && !TileClass.IsStation(type),
                 "plant" => PlantName(tile) != null,
                 _ => false,
@@ -88,9 +90,22 @@ public static class Finder
             int rx = x, ry = y;
             if (cat is "chest" or "station" or "bed") (rx, ry) = TileClass.ObjectOrigin(x, y, tile);
             if (!seen.Add((rx, ry))) continue;
-            list.Add(new FindCandidate(cat == "plant" ? PlantName(tile)! : TileClass.Name(type), rx, ry));
+            list.Add(cat switch
+            {
+                "plant" => new FindCandidate(PlantName(tile)!, rx, ry),
+                "block" => BlockCandidate(type, rx, ry),
+                _ => new FindCandidate(TileClass.Name(type), rx, ry, TileClass.InternalName(type)),
+            });
         }
         return list;
+    }
+
+    /// <summary>A block by its item's name ("Pink Brick", "Stone Block"), answering to its tile names too.</summary>
+    private static FindCandidate BlockCandidate(int type, int x, int y)
+    {
+        string tile = TileClass.Name(type);
+        string? item = TileClass.ItemNameFor(type), internalName = TileClass.InternalName(type);
+        return new FindCandidate(item ?? tile, x, y, tile + "|" + internalName, tile);
     }
 
     private static readonly string[] HerbNames = { "Daybloom", "Moonglow", "Blinkroot", "Deathweed", "Waterleaf", "Fireblossom", "Shiverthorn" };

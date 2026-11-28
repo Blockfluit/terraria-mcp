@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, deathKey, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
+import { translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -109,4 +109,17 @@ test("expandRuns with benchmark.step merges into that step only", () => {
 test("anchorFor below_surface", () => {
   assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600 }, { dx: -700, below_surface: 80 }), { x: 3500, y: 680 });
   assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600 }, { dx: -700 }), { x: 3500, y: 270 });
+});
+
+test("buildItemsOf counts platforms and cheap blocks; formatMetrics shows what was used", () => {
+  const inv = { inventory: [{ name: "Wood Platform", stack: 80 }, { name: "Ebonwood Platform", stack: 5 }, { name: "Dirt Block", stack: 12 }, { name: "Torch", stack: 9 }, null], ammo: [] };
+  assert.deepEqual(buildItemsOf(inv), { platforms: 85, blocks: 12 });
+  assert.match(formatMetrics({ ...metricsOf(null, []), used: { platforms: 3, blocks: 0 } }), /used 3 platforms, 0 blocks/);
+});
+
+test("check compares fields of the last task's result", () => {
+  const report = { name: "build_platforms", status: "succeeded", result: { placed: 58, skipped: 0 } };
+  assert.deepEqual(check({ result: { placed: ">=58", skipped: 0 } }, { report, state: {}, inventory: {} }), []);
+  assert.deepEqual(check({ result: { placed: ">=60", remaining: 0 } }, { report, state: {}, inventory: {} }),
+    ["result.placed = 58, expected >=60", "result.remaining = missing, expected 0"]);
 });

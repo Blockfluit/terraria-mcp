@@ -1,6 +1,6 @@
 {
  "name": "cactus box: move_to out (axe + platforms)",
- "why": "seen in game: boxed in by cacti in a desert thicket, explore left surface failed with 'unreachable: searched 6 nodes' and tunnel with 'hazard (spikes)'; the floor is obsidian (the Copper Pickaxe can't dig out under the cacti); with an axe the walk cuts the cactus beside it. Read metrics hits (<= 1)",
+ "why": "seen in game: boxed in by cacti in a desert thicket, explore left surface failed with 'unreachable: searched 6 nodes' and tunnel with 'hazard (spikes)'; the floor is obsidian (the Copper Pickaxe can't dig out under the cacti); with an axe the walk cuts the cactus beside it. Read metrics hits (<= 1); with platforms it used to pillar 14 up and over the 9-tall cactus instead of cutting it (now at most a couple for the 6-tall one)",
  "anchor": {
   "dx": 500
  },
@@ -96,6 +96,12 @@
    "y": -1,
    "min": 8
   },
-  "task": "succeeded"
+  "task": "succeeded",
+  "inventory": {
+   "Wood Platform": ">=97"
+  },
+  "result": {
+   "platformsUsed": "<=3"
+  }
  }
 }

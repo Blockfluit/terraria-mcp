@@ -1,0 +1,89 @@
+{
+ "name": "cactus on a hill's edge: explore surface right (axe + platforms)",
+ "why": "seen in game: explore surface over desert left a column of 13 platforms beside a small hill with a cactus on it (and used ~200 platforms over ~3000 tiles). A cactus taller than the jump on the hill's near edge: cut it from below (one cut fells the column) and jump up, never pillar over it",
+ "anchor": {
+  "dx": 560
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 58,
+    "y2": 8,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": 16,
+    "y1": -3,
+    "x2": 30,
+    "y2": -1,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": 16,
+    "y1": -3,
+    "x2": 30,
+    "y2": -3,
+    "tile": "Sand"
+   },
+   {
+    "x1": 16,
+    "y1": -10,
+    "x2": 16,
+    "y2": -4,
+    "tile": "Cactus"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 3,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Axe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   }
+  ],
+  "life": 100,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 2,
+ "report": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 40,
+    "surface": true
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "result": {
+   "platformsUsed": "<=2"
+  },
+  "inventory": {
+   "Wood Platform": ">=98"
+  }
+ }
+}

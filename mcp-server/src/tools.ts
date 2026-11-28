@@ -90,9 +90,27 @@ const TOOLS: ToolDef[] = [
   {
     name: "get_map",
     description:
-      "ASCII map centred on the player with a legend and the top-left corner's coordinates. '@' player, '#' solid, '.' air, '=' platform, '~' water, 'L' lava, 'T' tree, 'C' chest, 'W' crafting station, 'D' closed door (move_to opens and closes doors on its way), lowercase letters = ores (see legend), 'E' enemy, 'N' town NPC, 'i' dropped item, '?' unknown (not yet seen — may be anything). Row r, column c is tile (left+c, top+r)." +
+      "ASCII map with a legend and the top-left corner's coordinates. '@' player, '#' solid, '.' air, '=' platform, '~' water, 'L' lava, 'T' tree, 'C' chest, 'W' crafting station, 'D' closed door (move_to opens and closes doors on its way), lowercase letters = ores (see legend), 'E' enemy, 'N' town NPC, 'i' dropped item, '?' unknown (not yet seen — may be anything). Row r, column c is tile (left+c, top+r). " +
+      "Window: by default a square of `radius` around the player; give x,y to centre it on any tile instead (e.g. somewhere you explored earlier), or a rectangle x1,y1,x2,y2 (inclusive, up to 160 wide x 100 tall) to see a whole area at once, e.g. a planned arena or bridge. Same fair vision everywhere: tiles you have revealed on the map show what you saw there, everything else stays '?'; enemies/NPCs/items are marked only while on screen." +
       COORDS,
-    shape: { radius: int().min(1).max(40).optional().describe("Half-width in tiles, default 20, max 40") },
+    shape: {
+      radius: int().min(1).max(40).optional().describe("Half-width in tiles, default 20, max 40 (square around the player, or around x,y)"),
+      x: tileX().optional().describe("Centre tile x (with y); default the player"),
+      y: tileY().optional().describe("Centre tile y (with x)"),
+      x1: tileX().optional().describe("Rectangle corner x (with y1, x2, y2; instead of radius/x/y)"),
+      y1: tileY().optional().describe("Rectangle corner y"),
+      x2: tileX().optional().describe("Opposite corner x (at most 160 columns wide)"),
+      y2: tileY().optional().describe("Opposite corner y (at most 100 rows tall)"),
+    },
+    check: (a) => {
+      const rect = [a.x1, a.y1, a.x2, a.y2].filter((v) => v !== undefined).length;
+      if (rect > 0 && rect < 4) return "a rectangle needs all of x1, y1, x2, y2";
+      if (rect === 4 && (a.x !== undefined || a.y !== undefined || a.radius !== undefined)) return "give either x1,y1,x2,y2 or x,y/radius, not both";
+      if ((a.x === undefined) !== (a.y === undefined)) return "give both x and y for the centre";
+      const [x1, y1, x2, y2] = [a.x1, a.y1, a.x2, a.y2] as number[];
+      if (rect === 4 && (Math.abs(x2 - x1) + 1 > 160 || Math.abs(y2 - y1) + 1 > 100)) return "rectangle is at most 160 wide x 100 tall";
+      return undefined;
+    },
     readOnly: true,
   },
   {
@@ -105,11 +123,11 @@ const TOOLS: ToolDef[] = [
   {
     name: "find",
     description:
-      "Nearest visible things of a category (max 10, nearest first): ores, trees, chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name, e.g. 'Stone', 'Sand', 'Clay': get_map shows every solid tile as '#'), or valuable: cave loot and landmarks — 'Life Crystal' (collect it: +20 max life), 'Life Fruit', 'Pot' (collect: coins, potions, torches), chests by their in-game name ('Gold Chest', 'Locked Gold Chest' = dungeon, opens with a Golden Key in the inventory), 'Enchanted Sword (in stone)' / 'Sword in Stone (maybe a decoy)' (collect), 'Demon Altar' / 'Crimson Altar' (crafting station for boss summons, e.g. Suspicious Looking Eye; can't be broken), 'Shadow Orb (don't break)' / 'Crimson Heart (don't break)' (breaking one has world effects; the third summons a boss — never broken by the AI) and 'Fallen Star' items on the ground; or plant: harvestable herbs and mushrooms ('Daybloom', 'Moonglow', 'Blinkroot', 'Deathweed', 'Waterleaf', 'Fireblossom', 'Shiverthorn', '… (blooming)' = also drops seeds, 'Mushroom', 'Vile Mushroom' (Vile Powder → Worm Food), 'Vicious Mushroom', 'Glowing Mushroom'): harvest one with mine at its x,y. Objects report their top-left tile. Only searches tiles the player has seen; explore / explore_caves to reveal more." +
+      "Nearest visible things of a category (max 10, nearest first): ores, trees, chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, e.g. 'Stone Block', 'Sand Block', 'Clay Block', 'Pink Brick', 'Gold Ore', or the tile name as inspect shows it, e.g. 'PinkDungeonBrick'; 'Dungeon Brick' / 'dungeon' = all three Dungeon brick colours; get_map shows every solid tile as '#'; a block result has name = the item name and tile = the tile name when they differ), or valuable: cave loot and landmarks — 'Life Crystal' (collect it: +20 max life), 'Life Fruit', 'Pot' (collect: coins, potions, torches), chests by their in-game name ('Gold Chest', 'Locked Gold Chest' = dungeon, opens with a Golden Key in the inventory), 'Enchanted Sword (in stone)' / 'Sword in Stone (maybe a decoy)' (collect), 'Demon Altar' / 'Crimson Altar' (crafting station for boss summons, e.g. Suspicious Looking Eye; can't be broken), 'Shadow Orb (don't break)' / 'Crimson Heart (don't break)' (breaking one has world effects; the third summons a boss — never broken by the AI) and 'Fallen Star' items on the ground; or plant: harvestable herbs and mushrooms ('Daybloom', 'Moonglow', 'Blinkroot', 'Deathweed', 'Waterleaf', 'Fireblossom', 'Shiverthorn', '… (blooming)' = also drops seeds, 'Mushroom', 'Vile Mushroom' (Vile Powder → Worm Food), 'Vicious Mushroom', 'Glowing Mushroom'): harvest one with mine at its x,y. Objects report their top-left tile. Only searches tiles the player has seen; explore / explore_caves to reveal more." +
       COORDS,
     shape: {
       category: z.enum(["ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant"]),
-      name: z.string().optional().describe("Name filter, e.g. 'Copper Ore', 'Work Bench', 'Guide'; required for block ('Stone', 'Sand')"),
+      name: z.string().optional().describe("Name filter: any part of the name, ignoring case, spaces and a plural 's' (e.g. 'Copper Ore', 'work bench', 'Guide'); required for block ('Stone Block', 'Pink Brick', 'Dungeon Brick')"),
       radius: int().min(1).optional().describe("Search radius in tiles, default 60"),
     },
     readOnly: true,
@@ -212,7 +230,8 @@ const TOOLS: ToolDef[] = [
       "Dark tiles: it places a torch from your inventory and looks again (\"too dark: no torches\" without any); with torches on it also lights dark spots underground about every 10 tiles. " +
       "With Water Walking (potion via use_item first, or Water Walking Boots) a lake ahead counts as floor and is walked over (with the potion only when the far shore is in view and the buff lasts the crossing). " +
       "surface (left/right): follow the ground's surface over hills and valleys instead of keeping the current height: each leg walks to the farthest visible surface point, then looks again; it never tunnels (stops with \"no visible surface\" when nothing ahead is known). A leg never ends inside a chasm or narrow pit (floor or ledge more than 6 rows below the ground within 12 columns on both sides, or with the far rim out of sight): it stops at the rim, then bridges with platforms or jumps across. Cacti, bumps and tree stumps up to the jump height are jumped over (no digging under them); a cactus that blocks the way and can't be passed otherwise is cut with your best axe from beside it (allow_dig; walking, jumping or a detour always win). " +
-      "Progress shows walking/digging; result: {covered, dug, torchesPlaced, stoppedBecause?}." +
+      "Building on the way (bridges over chasms and ponds, a few platforms to get over a tall cactus) follows move_to's platform reserve; a cactus too tall to jump that boxes you in is cut (one cut brings the whole cactus down) rather than pillared over. " +
+      "Progress shows walking/digging; result: {covered, dug, torchesPlaced, stoppedBecause?, platformsUsed, blocksUsed, platformsLeft}." +
       STARTS_TASK,
     shape: {
       direction: z.enum(["left", "right", "down", "up"]),
@@ -349,7 +368,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "build_platforms",
     description:
-      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; uses real placement (needs something to attach to: an adjacent block/platform or a wall). Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported. Stops when the item runs out. report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles}." +
+      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); uses real placement (needs something to attach to: an adjacent block/platform or a wall). A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported. Stops when the item runs out. report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced}." +
       COORDS +
       STARTS_TASK,
     shape: {

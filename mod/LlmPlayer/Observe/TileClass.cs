@@ -17,7 +17,41 @@ public static class TileClass
     {
         _stations = null;
         Names.Clear();
+        _placedBy = null;
     }
+
+    private static Dictionary<int, string>? _placedBy;
+
+    /// <summary>Display name of the item that places tile <paramref name="type"/> (the lowest item id whose createTile it
+    /// is: "Pink Brick" for PinkDungeonBrick, "Stone Block" for Stone, "Wood" for WoodBlock), or null. Players and
+    /// recipes use these names, not the tile's.</summary>
+    public static string? ItemNameFor(int type)
+    {
+        if (_placedBy == null)
+        {
+            var map = new Dictionary<int, string>();
+            try
+            {
+                for (int i = 1; i < ItemLoader.ItemCount; i++)
+                {
+                    if (!ContentSamples.ItemsByType.TryGetValue(i, out var it) || it.createTile < 0 || map.ContainsKey(it.createTile)) continue;
+                    var n = Lang.GetItemNameValue(i);
+                    if (!string.IsNullOrWhiteSpace(n)) map[it.createTile] = n;
+                }
+            }
+            catch (Exception)
+            {
+                // Content not loaded yet: try again next time.
+                return null;
+            }
+            _placedBy = map;
+        }
+        return _placedBy.TryGetValue(type, out var name) ? name : null;
+    }
+
+    /// <summary>The tile's internal TileID / ModTile name ("PinkDungeonBrick"), or null.</summary>
+    public static string? InternalName(int type) =>
+        TileLoader.GetTile(type)?.Name ?? (TileID.Search.TryGetName(type, out var s) ? s : null);
 
     public static bool IsTree(int type) => TileID.Sets.IsATreeTrunk[type] || type == TileID.MushroomTrees;
 
