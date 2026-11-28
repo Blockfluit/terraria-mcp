@@ -290,7 +290,15 @@ launch() {
   # game window (unless drawing is on) and hand the foreground back (scripts/win/focus.ps1, detached).
   local fg focus_ps; focus_ps="$(wslpath -w "$REPO/scripts/win/focus.ps1")"
   fg="$(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$focus_ps" save 2>/dev/null | tr -d '\r')"
-  pid="$(cd /mnt/c && powershell.exe -NoProfile -Command "$psenv\$p = Start-Process -FilePath '$exe' -WorkingDirectory '$wd' -WindowStyle $winstyle -PassThru -ArgumentList 'tModLoader.dll','-tmlsavedirectory','\"$idir_win\"','-llmport','$port','-llmrender','$RENDER','-llmtimescale','$TIMESCALE'; \$p.Id" 2>&1 | tr -d '\r')"
+  local envn="" envv=""; (( NOAUDIO )) && envn="SDL_AUDIODRIVER" envv="dummy"
+  local args="tModLoader.dll -tmlsavedirectory \"$idir_win\" -llmport $port -llmrender $RENDER -llmtimescale $TIMESCALE"
+  if [[ "$RENDER" == off ]]; then
+    # No console window at all (CREATE_NO_WINDOW); the game window is hidden once the instance is ready.
+    pid="$(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$REPO/scripts/win/launch-noconsole.ps1")" \
+      -Exe "$exe" -WorkDir "$wd" -CmdArgs "$args" -EnvName "$envn" -EnvValue "$envv" 2>&1 | tr -d '\r' | tail -1)"
+  else
+    pid="$(cd /mnt/c && powershell.exe -NoProfile -Command "$psenv\$p = Start-Process -FilePath '$exe' -WorkingDirectory '$wd' -WindowStyle $winstyle -PassThru -ArgumentList 'tModLoader.dll','-tmlsavedirectory','\"$idir_win\"','-llmport','$port','-llmrender','$RENDER','-llmtimescale','$TIMESCALE'; \$p.Id" 2>&1 | tr -d '\r')"
+  fi
   [[ "$pid" =~ ^[0-9]+$ ]] || die "launch failed: $pid"
   echo "$pid" > "$(pid_file "$N")"
   if [[ "$fg" =~ ^[0-9]+$ ]]; then
@@ -332,6 +340,9 @@ do_start() {
   launch
   (( WAIT )) || { log "--no-wait: done (port: $0 port $N)"; return; }
   wait_ready
+  if [[ "$RENDER" == off ]]; then
+    log "windows: $(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$REPO/scripts/win/hide-dev-windows.ps1")" 2>&1 | tr -d '\r' | tail -1)"
+  fi
   if (( CONTROL )); then
     log "request_control: $(bridge_call "$PORT" request_control '{}' || echo 'no reply')"
   fi
