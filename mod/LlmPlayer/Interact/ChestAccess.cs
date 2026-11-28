@@ -136,11 +136,61 @@ public static class ChestAccess
         return TileClass.Name(c.Type);
     }
 
+    /// <summary>
+    /// The key that unlocks a locked chest, by its style (vanilla's right-click on a locked chest): Locked Gold Chest →
+    /// Golden Key, Locked Shadow Chest → Shadow Key, Lihzahrd Chest → Temple Key, the biome chests → their biome keys.
+    /// 0 when unknown.
+    /// </summary>
+    public static int KeyFor(ContainerRef c)
+    {
+        var t = Main.tile[c.X, c.Y];
+        if (t.TileType != TileID.Containers) return 0;
+        return (t.TileFrameX / 36) switch
+        {
+            2 => ItemID.GoldenKey,
+            4 => ItemID.ShadowKey,
+            16 => ItemID.TempleKey,
+            23 => ItemID.JungleKey,
+            24 => ItemID.CorruptionKey,
+            25 => ItemID.CrimsonKey,
+            26 => ItemID.HallowedKey,
+            27 => ItemID.FrozenKey,
+            _ => 0,
+        };
+    }
+
+    /// <summary>
+    /// Unlock a locked chest with the key from the inventory, as vanilla's right-click does: <c>Chest.Unlock</c> (which
+    /// refuses e.g. biome chests before Plantera), then one key is used up (the Shadow Key is kept). Null when unlocked.
+    /// </summary>
+    private static string? Unlock(Player p, ContainerRef c)
+    {
+        int key = KeyFor(c);
+        int slot = key > 0 ? p.FindItem(key) : -1;
+        if (slot < 0) return $"locked: {NameOf(c)} at ({c.X},{c.Y}) needs a key";
+        if (!Chest.Unlock(c.X, c.Y)) return $"locked: {NameOf(c)} at ({c.X},{c.Y}) can't be unlocked yet (vanilla refuses: e.g. biome chests need Plantera dead)";
+        if (key != ItemID.ShadowKey)
+        {
+            var it = p.inventory[slot];
+            if (--it.stack <= 0) it.TurnToAir();
+        }
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+            NetMessage.SendData(MessageID.LockAndUnlock, -1, -1, null, p.whoAmI, 1f, c.X, c.Y);
+        return null;
+    }
+
     /// <summary>Why this container can't be opened by the AI right now (locked, rigged, in use), or null.</summary>
     public static string? Refusal(Player p, ContainerRef c)
     {
         if ((c.Kind is ContainerKind.Chest or ContainerKind.Modded) && Chest.IsLocked(c.X, c.Y))
-            return $"locked: {NameOf(c)} at ({c.X},{c.Y}) is locked (vanilla unlocks it with the matching key, which is not done automatically)";
+        {
+            int key = KeyFor(c);
+            if (key <= 0)
+                return $"locked: {NameOf(c)} at ({c.X},{c.Y}) is locked and its key isn't known to the mod";
+            if (!p.HasItem(key))
+                return $"locked: {NameOf(c)} at ({c.X},{c.Y}) needs a {Lang.GetItemNameValue(key)} in the inventory (opening it then unlocks it, like vanilla)";
+            // With the key the chest opens (Open unlocks it first, as vanilla's right-click does).
+        }
         if (WorldGen.IsChestRigged(c.X, c.Y))
             return $"rigged: {NameOf(c)} at ({c.X},{c.Y}) is a trapped Dead Man's Chest (opening it sets off explosives); refused";
         if (c.Kind is ContainerKind.Chest or ContainerKind.Dresser)
@@ -183,6 +233,8 @@ public static class ChestAccess
     public static string? Open(Player p, ContainerRef c, int clickX, int clickY)
     {
         if (Refusal(p, c) is { } why) return why;
+        if ((c.Kind is ContainerKind.Chest or ContainerKind.Modded) && Chest.IsLocked(c.X, c.Y) && Unlock(p, c) is { } lockWhy)
+            return lockWhy;
         if (IsOpenContainer(p, c)) return null;
         bool invWasOpen = Main.playerInventory || p.chest != -1;
 
