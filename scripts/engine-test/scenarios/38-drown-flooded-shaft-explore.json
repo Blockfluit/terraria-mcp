@@ -1,0 +1,84 @@
+{
+ "name": "explore down at the bottom of a flooded 2-wide shaft doesn't drown",
+ "why": "a 2-wide shaft full of water (20 rows, deeper than a water jump): the task (explore down) runs, the surfacing reflex pauses it and must get to air by building/digging up, since there is nothing to wade to",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -30,
+    "x2": 75,
+    "y2": 70,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 59,
+    "y2": 60,
+    "tile": "Stone"
+   },
+   {
+    "x1": 30,
+    "y1": 0,
+    "x2": 31,
+    "y2": 22,
+    "clear": true
+   },
+   {
+    "x1": 30,
+    "y1": 3,
+    "x2": 31,
+    "y2": 22,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "x": 30,
+  "y": 22,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Dirt Block",
+    "count": 50
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 30
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ }
+}

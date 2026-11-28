@@ -154,6 +154,9 @@ client anyway, which is what a test instance with `render off` is.
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
+- `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
+  walks, shafts, tunnels) and travel trails — so a scenario about something found on the way (a dark water pocket
+  under a shaft) or a discovery benchmark doesn't start with an earlier run's knowledge of the same spot.
 - It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
   position, life}`.
 
@@ -172,7 +175,8 @@ instances in parallel. A scenario:
 ```
 
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
-  `report.result`. A `"report": true` scenario's metrics also show `used N platforms, M blocks` (inventory before the
+  `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
+  `"print_result": true` prints the last task's `report.result` JSON after the scenario line. A `"report": true` scenario's metrics also show `used N platforms, M blocks` (inventory before the
   steps minus after: any "… Platform", and the cheap blocks walks build with).
 
 - The anchor is `spawnX + dx`, `y = 0.45 * worldSurface` (from `dev_status.world`, test instances only): sky above
@@ -219,6 +223,12 @@ cacti too tall to jump on an obsidian floor; with a Copper Axe move_to / explore
 (metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-field-ledge-move-to`: on a 2-wide ledge among tall cacti the nearest cut is 3 tiles aside and 3 rows below the feet, out of a Copper Axe's reach (tileBoost -1: 2 rows below the feet); move_to must plan cuts it can make and walk off without stalling (it used to swing at air until the 20 s watchdog). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
 with Eaters of Souls; variants god, mortal (Wooden Sword, 100 life) and mortal-bow (Platinum Bow, 140 life); a fatal
 fall shows as a worst hit of hundreds, deaths prevented in god mode).
+`38-drown-*`: no drowning — idle at the bottom of a deep steep-walled pond without flippers, explore down at the
+bottom of a flooded 2-wide shaft, explore down over a dark water pocket found only on the way (`forget_map`), idle in
+a water tunnel under a dirt ceiling (the surfacing reflex walks out: builds up or digs up through the ceiling).
+`39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
+obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
+revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

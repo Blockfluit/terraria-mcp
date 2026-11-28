@@ -1,0 +1,116 @@
+using LlmPlayer.Core.Grid;
+
+namespace LlmPlayer.Core.Nav;
+
+/// <summary>
+/// The surfacing reflex's second way out (pure): when no known air can be swum or waded to (<see cref="Surfacer"/>'s
+/// search found none: a non-swimmer at the bottom of a pond deeper than a water jump with steep walls, a flooded
+/// shaft, a water tunnel under a ceiling) or the swim isn't working (breath below <see cref="EscapeBelow"/>), the
+/// reflex walks out instead: a move_to with building and digging to the nearest of <see cref="Stands"/> (pillar up on
+/// platforms or blocks, dig up through soft rock), planned without the usual breath cap. Seen in play: "Bot is shark
+/// food." beside a jungle pond with 200 platforms and a pickaxe in the inventory, the reflex jumping in place.
+/// </summary>
+public static class AirEscape
+{
+    /// <summary>How far (Chebyshev, tiles) air stands are looked for.</summary>
+    public const int Radius = 20;
+
+    /// <summary>Swimming/wading toward air that still leaves the head under below this fraction of breathMax: walk out.</summary>
+    public const float EscapeBelow = 0.3f;
+
+    /// <summary>After a walk-out failed, swim/jump for this long before planning another.</summary>
+    public const int RetryTicks = 60;
+
+    /// <summary>A walk out (or dig up) running longer than this is dropped (the swim/jump steering takes over until the
+    /// next try): it must never hold the controls indefinitely.</summary>
+    public const int MaxTicks = 20 * 60;
+
+    /// <summary>Walk out (build/dig) instead of steering the swim?</summary>
+    /// <param name="wayFound">The swim/wade search found known air (<see cref="SurfaceChoice.Found"/>).</param>
+    public static bool Wanted(bool wayFound, int breath, int breathMax) =>
+        breathMax > 0 && (!wayFound || breath < EscapeBelow * breathMax);
+
+    /// <summary>Body positions (feet-left, 2x3) within <paramref name="radius"/> where the player could breathe: every
+    /// body cell known and free of solid tiles, lava and hazards, the head row free of water/honey. The walk's planner
+    /// decides which of them it can stand at (on ground, or on a platform/block it places).</summary>
+    public static HashSet<TilePoint> Stands(ITileGrid g, TilePoint body, int radius = Radius)
+    {
+        var set = new HashSet<TilePoint>();
+        for (int y = body.Y - radius; y <= body.Y + radius; y++)
+            for (int x = body.X - radius; x <= body.X + radius; x++)
+                if (Breathable(g, new TilePoint(x, y))) set.Add(new TilePoint(x, y));
+        return set;
+    }
+
+    /// <summary>The stand to steer the walk by: the nearest one (Chebyshev), higher ones first on ties.</summary>
+    public static TilePoint? Nearest(IEnumerable<TilePoint> stands, TilePoint body)
+    {
+        TilePoint? best = null;
+        int bd = int.MaxValue;
+        foreach (var s in stands)
+        {
+            int d = Math.Max(Math.Abs(s.X - body.X), Math.Abs(s.Y - body.Y));
+            if (d < bd || (d == bd && best is { } b && s.Y < b.Y))
+            {
+                bd = d;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Rows above the head <see cref="DigUp"/> looks at (about vanilla's pick reach from under water).</summary>
+    public const int DigUpRows = 5;
+
+    /// <summary>
+    /// When the walk out finds no route (a water tunnel under a ceiling: the planner can't dig upward out of water):
+    /// the solid tiles straight above the head (both body columns, lowest first) up to the first open row, so the next
+    /// water jump puts the head into a dry hole and the next walk can climb it. Null when that isn't possible or safe:
+    /// a tile the pickaxe can't break or that is protected, lava or a hazard in the way, liquid right above the hole
+    /// (it would pour in), or unknown tiles before any rock to dig. Empty when the column above is already open.
+    /// At most <paramref name="maxRows"/> rows (the rest on the next try, from higher up).
+    /// </summary>
+    public static List<TilePoint>? DigUp(ITileGrid g, TilePoint body, int pickPower, int maxRows = DigUpRows)
+    {
+        if (pickPower <= 0) return null;
+        var tiles = new List<TilePoint>();
+        for (int r = 1; r <= maxRows; r++)
+        {
+            int y = body.Y - 2 - r;
+            bool open = true;
+            for (int x = body.X; x <= body.X + 1; x++)
+            {
+                var t = g.Get(x, y);
+                switch (t.Kind)
+                {
+                    case TileKind.Solid:
+                        if (t.Protected || t.PickPowerRequired > pickPower) return null;
+                        tiles.Add(new TilePoint(x, y));
+                        open = false;
+                        break;
+                    case TileKind.Water or TileKind.Honey:
+                        if (tiles.Count > 0) return null; // a pool above the rock: digging would pour it in
+                        break;                            // still in the player's own water
+                    case TileKind.Lava or TileKind.Hazard:
+                        return null;
+                    case TileKind.Unknown:
+                        return tiles.Count > 0 ? tiles : null;
+                }
+            }
+            if (open && tiles.Count > 0) return tiles;
+        }
+        return tiles;
+    }
+
+    private static bool Breathable(ITileGrid g, TilePoint p)
+    {
+        for (int y = p.Y - 2; y <= p.Y; y++)
+            for (int x = p.X; x <= p.X + 1; x++)
+            {
+                var k = g.Get(x, y).Kind;
+                if (k is TileKind.Solid or TileKind.Lava or TileKind.Hazard or TileKind.Unknown) return false;
+                if (y == p.Y - 2 && SurfaceDirection.IsLiquid(k)) return false;
+            }
+        return true;
+    }
+}

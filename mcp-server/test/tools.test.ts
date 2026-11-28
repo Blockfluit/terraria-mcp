@@ -563,11 +563,12 @@ describe("registerTools", () => {
     it("explore_caves forwards stop_on, collect_pots and limits, and rejects unknown kinds", async () => {
       const conn = new FakeConn(() => ({ started: true, task: "explore_caves" }));
       const client = await setup(conn);
-      const args = { radius: 60, max_seconds: 90, stop_on: ["life_crystal", "chest"], collect_pots: true };
+      const args = { radius: 60, max_seconds: 90, stop_on: ["life_crystal", "chest"], collect_pots: true, max_platforms: 10 };
       expect((await call(client, "explore_caves", args)).isError).toBeFalsy();
       expect((await call(client, "explore_caves", { stop_on: [] })).isError).toBeFalsy();
       expect((await call(client, "explore_caves", { stop_on: ["diamonds"] })).isError).toBe(true);
       expect((await call(client, "explore_caves", { radius: 500 })).isError).toBe(true);
+      expect((await call(client, "explore_caves", { max_platforms: -1 })).isError).toBe(true);
       expect(conn.calls).toEqual([
         { method: "explore_caves", params: args },
         { method: "explore_caves", params: { stop_on: [] } },
@@ -582,7 +583,7 @@ describe("registerTools", () => {
         "relocates", "relocations", "failedTunnels", "remembered across calls"])
         expect(tool?.description).toContain(s);
       expect(Object.keys((tool?.inputSchema as { properties: object }).properties).sort()).toEqual(
-        ["collect_pots", "max_seconds", "radius", "stop_on", "torches"],
+        ["collect_pots", "max_platforms", "max_seconds", "radius", "stop_on", "torches"],
       );
     });
 

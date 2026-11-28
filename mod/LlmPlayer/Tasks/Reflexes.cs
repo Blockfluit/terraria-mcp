@@ -150,10 +150,12 @@ public static class Reflexes
         float healAt = HealThreshold;
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
         bool headWet = HeadInLiquid(p);
+        bool trapped = headWet && Trapped(p);
         var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, engaged, p.statLife, p.statLifeMax2,
             healAt, p.HasBuff(BuffID.PotionSickness) || p.potionDelay > 0,
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
-            HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p)));
+            HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p),
+            Trapped: trapped, Escaping: _escape != null || _escapeDig != null));
 
         if (d.QuickHeal) QuickHeal(p);
         if (d.DefendEnded) EndDefense(p);
@@ -413,7 +415,37 @@ public static class Reflexes
     /// <summary>Gills (potion, Neptune's Shell / merfolk form) stop vanilla's breath loss.</summary>
     public static bool CanBreatheInLiquid(Player p) => p.gills || p.merman;
 
-    /// <summary>Swim/jump to the nearest known air (fair-vision grid); the task is paused.</summary>
+    // Trapped (no swim/wade way to air): checked every TrappedCheckTicks while the head is under and breath is below
+    // the trapped threshold, so surfacing can start early enough to build/dig out.
+    private const int TrappedCheckTicks = 15;
+    private static int _trappedCheckIn;
+    private static bool _trapped;
+
+    private static bool Trapped(Player p)
+    {
+        if (Arbiter.Surfacing || CanBreatheInLiquid(p) || p.breathMax <= 0 || p.breath >= ReflexArbiter.TrappedSurfaceBelow * p.breathMax)
+        {
+            _trappedCheckIn = 0;
+            return _trapped = false;
+        }
+        if (--_trappedCheckIn > 0) return _trapped;
+        _trappedCheckIn = TrappedCheckTicks;
+        var grid = new Observe.GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        return _trapped = !SurfaceDirection.Choose(grid, NavMath.StandingTile(k, grid), canSwim: Nav.ProfileBuilder.CanSwim(p)).Found;
+    }
+
+    // The walk out (AirEscape): a move_to to the nearest air stand, building and digging, while swimming can't do it.
+    private static MoveToTask? _escape;
+    private static MineTask? _escapeDig;
+    private static int _escapeRetry, _escapeTicks;
+
+    /// <summary>Walk-outs of water started / that reached air since the game started.</summary>
+    public static int Escapes { get; private set; }
+    public static int EscapesSucceeded { get; private set; }
+
+    /// <summary>Swim/jump to the nearest known air (fair-vision grid); the task is paused. When there is no such way
+    /// (or it isn't working: <see cref="AirEscape.Wanted"/>), walk out instead: build up / dig up to the nearest air.</summary>
     private static bool Surface(Player p, IGameTask<GameCtx>? task, bool started)
     {
         var grid = new Observe.GameTileGrid(p);
@@ -425,22 +457,95 @@ public static class Reflexes
             ControlState.Pending = default;
         }
         var intent = Surfacer.Tick(grid, k);
-        if (started)
+        if (_escapeRetry > 0) _escapeRetry--;
+        if (_escapeDig != null)
         {
-            var c = Surfacer.Choice;
-            Report(new
-            {
-                Kind = "surface", Breath = p.breath, BreathMax = p.breathMax, Paused = task?.Name,
-                Air = c?.Air is { } a ? new { a.X, a.Y } : null,
-            }, $"reflex: surfacing for air (breath {p.breath}/{p.breathMax})" + (task != null ? $" (paused {task.Name})" : "")
-               + (c?.Found == false ? " - no known air nearby, jumping up" : ""));
+            // Digging up out of a water tunnel's ceiling (the walk found no route): then walk out again at once.
+            var ds = ++_escapeTicks > AirEscape.MaxTicks ? GameTaskStatus.Failed : _escapeDig.Tick(GameCtx.ForLocalPlayer());
+            if (ds == GameTaskStatus.Running) return true;
+            if (_escapeTicks > AirEscape.MaxTicks) _escapeDig.OnCancel(GameCtx.ForLocalPlayer());
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_dig_end", Ok = ds == GameTaskStatus.Succeeded, Reason = _escapeDig.Reason });
+            _escapeDig = null;
+            _escapeRetry = ds == GameTaskStatus.Succeeded ? 0 : AirEscape.RetryTicks;
         }
+        if (_escape == null && _escapeRetry <= 0 && AirEscape.Wanted(Surfacer.Choice?.Found == true, p.breath, p.breathMax))
+            StartEscape(p, grid, NavMath.StandingTile(k, grid), task);
+        if (_escape != null)
+        {
+            bool timedOut = ++_escapeTicks > AirEscape.MaxTicks;
+            var st = timedOut ? GameTaskStatus.Failed : _escape.Tick(GameCtx.ForLocalPlayer());
+            if (timedOut) _escape.OnCancel(GameCtx.ForLocalPlayer());
+            if (st == GameTaskStatus.Running)
+            {
+                if (started) ReportSurface(p, task);
+                return true; // the walk wrote the controls
+            }
+            bool ok = st == GameTaskStatus.Succeeded;
+            if (ok) EscapesSucceeded++;
+            else _escapeRetry = AirEscape.RetryTicks;
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_escape_end", Ok = ok, Reason = _escape.Reason, Breath = p.breath, BreathMax = p.breathMax });
+            string? why = _escape.Reason;
+            _escape = null;
+            // No route out (under a ceiling: the planner doesn't dig upward out of water): dig straight up through it.
+            if (!ok && AirEscape.DigUp(grid, NavMath.StandingTile(k, grid), HeldItemLease.PickPower(p)) is { Count: > 0 } up)
+            {
+                _escapeDig = new MineTask(up, name: "surface");
+                _escapeTicks = 0;
+                Report(new { Kind = "surface_dig", Tiles = up.Count, Breath = p.breath, BreathMax = p.breathMax },
+                    $"reflex: digging up through {up.Count} tiles above the head to get out of the water");
+                return true;
+            }
+            if (!ok) RecentEvents.Add($"reflex: couldn't build/dig out of the water ({why}); swimming up instead");
+        }
+        if (started) ReportSurface(p, task);
         ControlState.Pending = intent;
         return true;
     }
 
+    private static void ReportSurface(Player p, IGameTask<GameCtx>? task)
+    {
+        var c = Surfacer.Choice;
+        Report(new
+        {
+            Kind = "surface", Breath = p.breath, BreathMax = p.breathMax, Paused = task?.Name,
+            Air = c?.Air is { } a ? new { a.X, a.Y } : null, Escape = _escape != null,
+        }, $"reflex: surfacing for air (breath {p.breath}/{p.breathMax})" + (task != null ? $" (paused {task.Name})" : "")
+           + (_escape != null ? " - no way to swim up: building/digging out" : c?.Found == false ? " - no known air nearby, jumping up" : ""));
+    }
+
+    private static void StartEscape(Player p, Observe.GameTileGrid grid, TilePoint body, IGameTask<GameCtx>? task)
+    {
+        var stands = AirEscape.Stands(grid, body);
+        if (AirEscape.Nearest(stands, body) is not { } goal)
+        {
+            _escapeRetry = AirEscape.RetryTicks;
+            return;
+        }
+        Escapes++;
+        _escapeTicks = 0;
+        _escape = new MoveToTask(goal, allowDig: true, allowBuild: true, tolerance: 0, name: "surface")
+        {
+            GoalSet = stands, EscapeBreath = true, PlatformReserve = 0,
+        };
+        Report(new { Kind = "surface_escape", Goal = new { goal.X, goal.Y }, Breath = p.breath, BreathMax = p.breathMax, Paused = task?.Name },
+            $"reflex: no way to swim up from ({body.X},{body.Y}): building/digging out toward ({goal.X},{goal.Y})");
+    }
+
+    private static void CancelEscape()
+    {
+        if (Main.LocalPlayer is { active: true })
+        {
+            _escape?.OnCancel(GameCtx.ForLocalPlayer());
+            _escapeDig?.OnCancel(GameCtx.ForLocalPlayer());
+        }
+        _escape = null;
+        _escapeDig = null;
+        _escapeRetry = 0;
+    }
+
     private static void EndSurfacing(Player p)
     {
+        CancelEscape();
         Surfacer.Reset();
         ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_end", Breath = p.breath, BreathMax = p.breathMax,
@@ -451,6 +556,9 @@ public static class Reflexes
     public static void Reset(Player? p)
     {
         Arbiter.Reset();
+        CancelEscape();
+        _trapped = false;
+        _trappedCheckIn = 0;
         Surfacer.Reset();
         _healOwner = null;
         if (p != null)

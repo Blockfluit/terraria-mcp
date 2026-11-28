@@ -33,6 +33,9 @@ public sealed class TravelMemory : ModSystem
 
     public override void Unload() => Worlds.Clear();
 
+    /// <summary>Forget every trail (dev_setup forget_map, test instances only).</summary>
+    public static void ForgetAll() => Worlds.Clear();
+
     public override void OnWorldUnload()
     {
         if (Worlds.TryGetValue(ExploreCavesTask.WorldKey, out var g)) g.Break();

@@ -25,7 +25,13 @@ public sealed record FoundThing(string Kind, string Name, int X, int Y);
 public sealed record ExploreCavesResult(int RevealedTiles, List<FoundThing> Found, int TorchesPlaced, int PotsBroken,
     int Legs, int Descended, int Tunnels, int Tunnelled, List<FoundThing> LifeCrystals, string StoppedBecause,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FoundThing? StoppedAt = null,
-    int FailedTunnels = 0, int Relocations = 0, int Relocated = 0);
+    int FailedTunnels = 0, int Relocations = 0, int Relocated = 0,
+    int PlatformsUsed = 0, int BlocksUsed = 0, int PlatformsLeft = 0, int MaxPlatforms = 0, BuiltFor? Built = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlatformNote = null, int Deferred = 0);
+
+/// <summary>Build items explore_caves' walks placed, by use: bridges over gaps, climbs (pillars/stairs up to a ledge),
+/// descents (platform by platform down a deep drop).</summary>
+public sealed record BuiltFor(int BridgePlatforms, int ClimbPlatforms, int DescentPlatforms, int BridgeBlocks, int ClimbBlocks, int DescentBlocks);
 
 /// <summary>
 /// Explore caves through their open space, frontier by frontier (<see cref="CaveFrontier"/>): walk (a
@@ -121,12 +127,41 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     public string Name => "explore_caves";
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
-    public object? Result => new ExploreCavesResult(_revealed, _found, _torchesPlaced, _potsBroken, _legs,
-        _descended, _tally.Counted, _tally.Tiles, _lifeCrystals, _stopped ?? "running", _stopHit,
-        _tally.Wasted, _relocations, _relocated);
-
-    public ExploreCavesTask(int radius, int maxSeconds, IEnumerable<ValuableKind> stopOn, bool collectPots, bool torches)
+    public object? Result
     {
+        get
+        {
+            var p = Main.LocalPlayer;
+            int plat = p != null ? HeldItemLease.PlatformCount(p) : 0, blocks = p != null ? HeldItemLease.BlockCount(p) : 0;
+            var b = MoveToTask.Builds.Since(_buildsAtStart ?? MoveToTask.Builds);
+            return new ExploreCavesResult(_revealed, _found, _torchesPlaced, _potsBroken, _legs,
+                _descended, _tally.Counted, _tally.Tiles, _lifeCrystals, _stopped ?? "running", _stopHit,
+                _tally.Wasted, _relocations, _relocated,
+                _startPlatforms < 0 ? 0 : Math.Max(0, _startPlatforms - plat), _startPlatforms < 0 ? 0 : Math.Max(0, _startBlocks - blocks),
+                plat, _budget.Limit,
+                new BuiltFor(b.BridgePlatforms, b.ClimbPlatforms, b.DescentPlatforms, b.BridgeBlocks, b.ClimbBlocks, b.DescentBlocks),
+                _budget.Exhausted ? $"platform budget used up ({_budget.Limit}, max_platforms): walks built with blocks only after that; "
+                                    + "openings that need platforms were skipped" : null, _deferrals);
+        }
+    }
+
+    /// <summary>Default max_platforms: platforms one call may place.</summary>
+    public const int DefaultMaxPlatforms = 30;
+    private readonly Core.Build.PlatformBudget _budget;
+    private int _startPlatforms = -1, _startBlocks;
+    private Core.Build.BuildTally? _buildsAtStart;
+
+    /// <summary>A walk of this task: under the call's platform budget, blocks before platforms for bridges and climbs.</summary>
+    private MoveToTask Walk(TilePoint to, int tolerance) =>
+        new(to, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name) { Budget = _budget, PreferBlocks = true };
+
+    private ExploreTask Explore(ExploreDirection dir, int distance) =>
+        new(dir, distance, allowDig: true, torches: _torches) { Budget = _budget, PreferBlocks = true };
+
+    public ExploreCavesTask(int radius, int maxSeconds, IEnumerable<ValuableKind> stopOn, bool collectPots, bool torches,
+        int maxPlatforms = DefaultMaxPlatforms)
+    {
+        _budget = new Core.Build.PlatformBudget(maxPlatforms);
         _radius = radius;
         _maxTicks = maxSeconds * 60;
         _stopOn = stopOn.ToHashSet();
@@ -140,6 +175,13 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         var p = ctx.Player;
         var here = Here(p);
         _origin ??= here;
+        if (_startPlatforms < 0)
+        {
+            _startPlatforms = HeldItemLease.PlatformCount(p);
+            _startBlocks = HeldItemLease.BlockCount(p);
+            _buildsAtStart = MoveToTask.Builds;
+        }
+        _budget.Used = Math.Max(0, _startPlatforms - HeldItemLease.PlatformCount(p));
         if (!_seeded)
         {
             _seeded = true;
@@ -169,7 +211,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             int down = CaveTunnel.DescentDistance(here.Y, Main.worldSurface);
             if (down > 0)
             {
-                _descend = new ExploreTask(ExploreDirection.Down, down, allowDig: true, torches: _torches);
+                _descend = Explore(ExploreDirection.Down, down);
                 _corridors.Add((here, TunnelDir.Down, down));
                 _mode = $"going underground ({down} tiles down)";
                 return GameTaskStatus.Running;
@@ -208,6 +250,11 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         int power = HeldItemLease.PickPower(ctx.Player);
         var pick = _pocketExhausted ? null
             : CaveFrontier.Pick(ctx.Grid, here, _origin!.Value, _radius, IsRejected, power, ignoreFrontier: IgnoreFrontier);
+        if (pick == null && _deferred.Count > 0 && !_buildTolerant && !_pocketExhausted)
+        {
+            _buildTolerant = true; // only openings that need building are left: take them now
+            return GameTaskStatus.Running;
+        }
         if (pick == null)
         {
             // Nothing known to walk to: light up where we stand once (toward the nearest dark opening, if any), then
@@ -262,9 +309,10 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _legTicks = 0;
         _revealedAtLegStart = _revealed;
         _legs++;
-        _leg = new MoveToTask(pick.Stand, allowDig: true, allowBuild: true, tolerance: 1, name: Name);
+        _leg = Walk(pick.Stand, tolerance: 1);
         _legBest = int.MaxValue;
         _legStallTicks = 0;
+        _legChecked = false;
         _mode = $"walking to {pick.Stand}";
         return GameTaskStatus.Running;
     }
@@ -287,7 +335,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _breakCheckIn = BreakCheckTicks;
         _triedRelocs.Add((r.Start, r.Dir));
         _corridors.Add((r.Start, r.Dir, r.Distance));
-        _relocTask = new ExploreTask(ToExplore(r.Dir), r.Distance, allowDig: true, torches: _torches);
+        _relocTask = Explore(ToExplore(r.Dir), r.Distance);
         _mode = $"relocating {DirName(r.Dir)} {r.Distance} tiles from {r.Start} (unexplored region {r.RegionAt} tiles away, {r.UnknownShare}% unknown)";
     }
 
@@ -331,7 +379,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _corridors.Add((choice.Start, choice.Dir, CaveTunnel.MaxTiles));
         if (choice.Start != here)
         {
-            _tunnelWalk = new MoveToTask(choice.Start, allowDig: true, allowBuild: true, tolerance: 0, name: Name);
+            _tunnelWalk = Walk(choice.Start, tolerance: 0);
             _mode = $"walking to {choice.Start} to tunnel {DirName(choice.Dir)}";
         }
         else BeginDigging(choice);
@@ -339,7 +387,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
 
     private void BeginDigging(TunnelChoice choice)
     {
-        _tunnel = new ExploreTask(ToExplore(choice.Dir), CaveTunnel.MaxTiles, allowDig: true, torches: _torches);
+        _tunnel = Explore(ToExplore(choice.Dir), CaveTunnel.MaxTiles);
         _mode = $"tunnelling {DirName(choice.Dir)} from {choice.Start} (unexplored space ~{choice.ToUnknown + 1} tiles away)";
     }
 
@@ -431,6 +479,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     private GameTaskStatus Resume(TilePoint here, string mode)
     {
         _origin = here;
+        _deferred.Clear();
+        _buildTolerant = false;
         _stalls = 0;
         _darkFixAt = null;
         _pocketExhausted = false;
@@ -445,7 +495,15 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
 
     private bool IsRejected(TilePoint s) =>
         _rejected.Any(r => CaveFrontier.Chebyshev(r, s) <= NearRejected) || _visited.Any(v => CaveFrontier.Chebyshev(v, s) <= NearRejected)
-        || Memory.StandBlocked(s, Now);
+        || (!_buildTolerant && _deferred.Contains(s)) || Memory.StandBlocked(s, Now);
+
+    /// <summary>Openings whose walk needs more than <see cref="FreeBuilds"/> platforms/blocks are put off while openings
+    /// that need no building are left (seen in game: 200 Wood Platforms to 18 in about a game day of explore_caves);
+    /// when none is left they are taken after all (<see cref="_buildTolerant"/>).</summary>
+    public const int FreeBuilds = 8;
+    private readonly HashSet<TilePoint> _deferred = new();
+    private bool _buildTolerant, _legChecked;
+    private int _deferrals;
 
     private bool TryStartPot(GameCtx ctx, TilePoint here)
     {
@@ -495,11 +553,29 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         else _legStallTicks++;
         bool giveUp = ++_legTicks > LegTimeoutTicks || _legStallTicks > LegStallTicks;
         var st = giveUp ? GameTaskStatus.Failed : _leg!.Tick(ctx);
+        if (st == GameTaskStatus.Running && !_legChecked && _leg!.PlannedBuilds is { } builds)
+        {
+            _legChecked = true;
+            if (builds > FreeBuilds && !_buildTolerant)
+            {
+                // Put this opening off while others need no building (picked again once none of those is left).
+                _leg.OnCancel(ctx);
+                _leg = null;
+                _legs--;
+                _deferred.Add(_legStand);
+                _deferrals++;
+                ControlState.Pending = default;
+                return null;
+            }
+        }
         if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
         if (giveUp) _leg!.OnCancel(ctx);
         _leg = null;
         ControlState.Pending = default;
         bool revealedSomething = _revealed > _revealedAtLegStart;
+        // New openings may need no building: back to putting off the ones that do (those already put off stay so
+        // until nothing else is left; re-planning them after every reveal cost more time than it saved).
+        if (revealedSomething) _buildTolerant = false;
         if (st == GameTaskStatus.Succeeded) _visited.Add(_legStand);
         else
         {

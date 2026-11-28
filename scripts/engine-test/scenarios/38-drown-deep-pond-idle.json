@@ -1,0 +1,76 @@
+{
+ "name": "idle at the bottom of a deep steep-walled pond (no flippers) gets out",
+ "why": "seen in play (instance 0, surface jungle): 'Bot is shark food.' (drowning) during explore down by a pond. Without swimming gear a pond deeper than the water jump with steep walls has no way to air the surfacing reflex could swim or wade: it jumped in place until it drowned, with 200 platforms and a pickaxe in the inventory. It now builds/digs out (a move_to to the nearest air)",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -30,
+    "x2": 75,
+    "y2": 70,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 59,
+    "y2": 60,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 10,
+    "y1": 0,
+    "x2": 30,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": 10,
+    "y1": 1,
+    "x2": 30,
+    "y2": 12,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "x": 20,
+  "y": 12,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Dirt Block",
+    "count": 50
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ }
+}

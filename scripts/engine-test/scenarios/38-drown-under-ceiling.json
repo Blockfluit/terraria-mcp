@@ -1,0 +1,76 @@
+{
+ "name": "under a ceiling in a water-filled tunnel with no air in reach digs up to air",
+ "why": "a 3-tall water tunnel, 50 long, closed at both ends under 3 rows of dirt: no air the surfacing reflex can swim or wade to; it digs up through the soft ceiling (building a step) to the open sky",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -30,
+    "x2": 75,
+    "y2": 70,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 59,
+    "y2": 12,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 5,
+    "y1": 4,
+    "x2": 54,
+    "y2": 6,
+    "clear": true
+   },
+   {
+    "x1": 5,
+    "y1": 4,
+    "x2": 54,
+    "y2": 6,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "x": 29,
+  "y": 6,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Dirt Block",
+    "count": 50
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ }
+}

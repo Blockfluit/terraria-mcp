@@ -102,6 +102,14 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _blocksUsed += b;
     }
 
+    /// <summary>explore_caves' platform cap and blocks-first rule, handed to every walk of this task
+    /// (<see cref="MoveToTask.Budget"/>, <see cref="MoveToTask.PreferBlocks"/>).</summary>
+    public Core.Build.PlatformBudget? Budget { get; init; }
+    public bool PreferBlocks { get; init; }
+
+    private MoveToTask Walk(TilePoint to, bool allowDig, int tolerance = 1) =>
+        new(to, allowDig: allowDig, tolerance: tolerance, name: "explore") { Budget = Budget, PreferBlocks = PreferBlocks };
+
     public ExploreTask(ExploreDirection dir, int distance, bool allowDig = true, bool torches = true, bool surface = false)
     {
         _surface = surface;
@@ -184,7 +192,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             // A drier column elsewhere (ShaftSite): walk over there first, then plan again from its stand.
             if (++_shaftWalks > MaxShaftWalks) return Fail($"walked to {MaxShaftWalks} shaft columns without getting down{LastDigStop}");
             _shaftWalkTo = plan.Stand;
-            _shaftWalk = new MoveToTask(plan.Stand, allowDig: false, tolerance: 0, name: "explore");
+            _shaftWalk = Walk(plan.Stand, allowDig: false, tolerance: 0);
             _mode = $"walking to a shaft column at {plan.Stand}";
             return GameTaskStatus.Running;
         }
@@ -236,7 +244,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             }
             _shaftTop = _shaftStand = null;
             _shaftWalkTo = shaftTop;
-            _shaftWalk = new MoveToTask(shaftTop, allowDig: false, tolerance: 0, name: "explore");
+            _shaftWalk = Walk(shaftTop, allowDig: false, tolerance: 0);
             _mode = $"climbing out of the shaft to {shaftTop}";
             return GameTaskStatus.Running;
         }
@@ -329,7 +337,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     {
         _legTarget = target;
         _stallBest = Math.Max(_stallBest, _bestAlong);
-        _leg = new MoveToTask(target, allowDig: _allowDig, name: "explore");
+        _leg = Walk(target, allowDig: _allowDig);
         _mode = "walking";
         return GameTaskStatus.Running;
     }

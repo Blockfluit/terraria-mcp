@@ -84,9 +84,11 @@ public static class CaveCommands
             int seconds = Params.Int(p, "max_seconds", DefaultSeconds);
             if (seconds < 5 || seconds > MaxSeconds) throw new CommandError(ErrorCodes.BadParams, $"max_seconds must be 5..{MaxSeconds}");
             var stopOn = StopOn(p);
-            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true));
+            int maxPlatforms = Params.Int(p, "max_platforms", ExploreCavesTask.DefaultMaxPlatforms);
+            if (maxPlatforms < 0 || maxPlatforms > 9999) throw new CommandError(ErrorCodes.BadParams, "max_platforms must be 0..9999");
+            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Radius = radius, MaxSeconds = seconds, StopOn = stopOn.Select(Valuables.Key) };
+            return new { Started = true, Task = task.Name, Radius = radius, MaxSeconds = seconds, StopOn = stopOn.Select(Valuables.Key), MaxPlatforms = maxPlatforms };
         }, isAction: true);
     }
 
