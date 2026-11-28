@@ -22,9 +22,8 @@ next step when the current one is done. Fix or add tools when play shows a real 
   `sync-mod.sh`, `dev-reload.sh` or start/stop the game, and they commit on their branch without pushing.
 - The main session owns the play instance (instance 0): it plays, tests in game, merges agent branches into `feat/v1`,
   runs all checks, commits and pushes.
-- Checks before every commit:
-  `export PATH="$HOME/.dotnet:$PATH"; dotnet test mod/Core.Tests`,
-  `cd mcp-server && npm test && npm run build`, `scripts/check-mod.sh main`.
+- Checks before every commit: `scripts/check-all.sh [checkmod-name]` (Core tests with one flake retry, MCP tests,
+  build and generated-docs check, engine-test lib tests, script tests, mod compile, merge-conflict marker scan).
 - Deploy to the game: `scripts/dev-reload.sh` (saves and exits the running game, builds, relaunches through Steam,
   auto-loads the same character and world, takes control; ~25 s). Needs `DevCommands` on in the mod config.
 - Logs: `C:\Program Files (x86)\Steam\steamapps\common\tModLoader\tModLoader-Logs\client.log` (with test instances
