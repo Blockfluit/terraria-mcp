@@ -176,7 +176,7 @@ public sealed class PathFollower
         var t = grid.Get(w);
         return s.Kind switch
         {
-            MoveKind.Dig => !t.IsSolid,
+            MoveKind.Dig => !t.IsSolid && !t.IsCactus, // a cactus (cut with an axe) is a hazard, not solid
             MoveKind.OpenDoor => !t.BlocksBody,
             MoveKind.CloseDoor => t.BlocksBody,
             _ => t.IsStandable,

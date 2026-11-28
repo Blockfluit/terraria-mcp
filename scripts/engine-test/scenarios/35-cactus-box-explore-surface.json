@@ -1,0 +1,98 @@
+{
+ "name": "cactus box: explore surface right (axe)",
+ "why": "seen in game: boxed in by cacti in a desert thicket, explore left surface failed with 'unreachable: searched 6 nodes' and tunnel with 'hazard (spikes)'; the floor is obsidian (the Copper Pickaxe can't dig out under the cacti); with an axe the walk cuts the cactus beside it. Read metrics hits (<= 1)",
+ "anchor": {
+  "dx": 500
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 45,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 42,
+    "y2": 8,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 42,
+    "y2": 0,
+    "tile": "Sand"
+   },
+   {
+    "x1": 1,
+    "y1": -9,
+    "x2": 1,
+    "y2": -1,
+    "tile": "Cactus"
+   },
+   {
+    "x1": 4,
+    "y1": -9,
+    "x2": 4,
+    "y2": -1,
+    "tile": "Cactus"
+   },
+   {
+    "x1": -2,
+    "y1": -7,
+    "x2": -2,
+    "y2": -1,
+    "tile": "Cactus"
+   },
+   {
+    "x1": 8,
+    "y1": -6,
+    "x2": 8,
+    "y2": -1,
+    "tile": "Cactus"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Axe"
+   }
+  ],
+  "life": 100,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 2,
+ "report": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 20,
+    "surface": true
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "moved": {
+   "x": 2,
+   "y": -1,
+   "min": 8
+  },
+  "task": "succeeded"
+ }
+}

@@ -118,14 +118,14 @@ export function validate(sc) {
 /** Benchmark numbers of a "report" scenario: dev_status.god counters and get_state's bosses (life left of each). */
 export function metricsOf(god, bosses) {
   const m = {};
-  if (god) Object.assign(m, { hits: god.hits, damageTaken: god.damageTaken, worstHit: god.worstHit, deathsPrevented: god.deathsPrevented, bossDamageDealt: god.bossDamageDealt, seconds: god.seconds });
+  if (god) Object.assign(m, { hits: god.hits, damageTaken: god.damageTaken, worstHit: god.worstHit, deathsPrevented: god.deathsPrevented, bossDamageDealt: god.bossDamageDealt, seconds: god.seconds, hitsBy: god.hitsBy || undefined });
   m.bosses = (bosses ?? []).map((b) => ({ name: b.name, life: b.life, lifeMax: b.lifeMax, ...(b.segments ? { segments: b.segments } : {}) }));
   return m;
 }
 
 export function formatMetrics(m) {
   const parts = [];
-  if (m.hits !== undefined) parts.push(`hits ${m.hits}, damage taken ${m.damageTaken} (worst ${m.worstHit}), deaths prevented ${m.deathsPrevented}, boss damage dealt ${m.bossDamageDealt} in ${m.seconds} s`);
+  if (m.hits !== undefined) parts.push(`hits ${m.hits}, damage taken ${m.damageTaken} (worst ${m.worstHit}), deaths prevented ${m.deathsPrevented}, boss damage dealt ${m.bossDamageDealt} in ${m.seconds} s${m.hitsBy ? ` [hit by: ${m.hitsBy}]` : ""}`);
   if (m.task) parts.push(`last task: ${m.task}`);
   parts.push(m.bosses.length ? "bosses left: " + m.bosses.map((b) => `${b.name} ${b.life}/${b.lifeMax}${b.segments ? ` (${b.segments} segments)` : ""}`).join(", ") : "no boss alive");
   return parts.join("; ");

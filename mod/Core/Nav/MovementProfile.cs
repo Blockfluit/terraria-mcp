@@ -34,6 +34,8 @@ namespace LlmPlayer.Core.Nav;
 /// rest are blocks (dirt, stone …). Walks place platforms first (BuildReserve.Pick), so build number k along a path is
 /// a platform when k ≤ this. A block is solid: it can't be dropped through, and vanilla won't place it where it would
 /// overlap the player's hitbox. Default: every build item is a platform.</param>
+/// <param name="CanChopCactus">The player has an axe and may break tiles (allow_dig): the pathfinder may cut a cactus
+/// from beside it as a last resort (<see cref="Grid.TileInfo.Cactus"/>; costly, so walking or jumping past wins).</param>
 public sealed record MovementProfile(
     int MaxJumpUp = 5,
     int MaxJumpGap = 6,
@@ -52,7 +54,8 @@ public sealed record MovementProfile(
     float MaxRunSpeed = 3f,
     int BuildPlatformCount = int.MaxValue,
     IReadOnlyList<float>? ArcU = null,
-    IReadOnlyList<float>? ArcRise = null)
+    IReadOnlyList<float>? ArcRise = null,
+    bool CanChopCactus = false)
 {
     /// <summary>Build number <paramref name="k"/> (1-based along a path) places a platform, not a block.</summary>
     public bool BuildIsPlatform(int k) => k <= Math.Min(BuildPlatformCount, BuildItemCount);

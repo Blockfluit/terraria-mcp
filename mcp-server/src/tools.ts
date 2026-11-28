@@ -211,7 +211,7 @@ const TOOLS: ToolDef[] = [
       "It only digs tiles it can see and stops with a reason before lava/water next to the hole, protected tiles, tiles too hard for the pickaxe (\"needs pick power N at (x,y)\") or an unsafe drop. " +
       "Dark tiles: it places a torch from your inventory and looks again (\"too dark: no torches\" without any); with torches on it also lights dark spots underground about every 10 tiles. " +
       "With Water Walking (potion via use_item first, or Water Walking Boots) a lake ahead counts as floor and is walked over (with the potion only when the far shore is in view and the buff lasts the crossing). " +
-      "surface (left/right): follow the ground's surface over hills and valleys instead of keeping the current height: each leg walks to the farthest visible surface point, then looks again; it never tunnels (stops with \"no visible surface\" when nothing ahead is known). A leg never ends inside a chasm or narrow pit (floor or ledge more than 6 rows below the ground within 12 columns on both sides, or with the far rim out of sight): it stops at the rim, then bridges with platforms or jumps across. Cacti, bumps and tree stumps up to the jump height are jumped over (no digging under them). " +
+      "surface (left/right): follow the ground's surface over hills and valleys instead of keeping the current height: each leg walks to the farthest visible surface point, then looks again; it never tunnels (stops with \"no visible surface\" when nothing ahead is known). A leg never ends inside a chasm or narrow pit (floor or ledge more than 6 rows below the ground within 12 columns on both sides, or with the far rim out of sight): it stops at the rim, then bridges with platforms or jumps across. Cacti, bumps and tree stumps up to the jump height are jumped over (no digging under them); a cactus that blocks the way and can't be passed otherwise is cut with your best axe from beside it (allow_dig; walking, jumping or a detour always win). " +
       "Progress shows walking/digging; result: {covered, dug, torchesPlaced, stoppedBecause?}." +
       STARTS_TASK,
     shape: {
@@ -264,7 +264,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "chop_tree",
     description:
-      "Chop down a tree with the best axe and collect the wood. Give the trunk's x,y, or omit both for the nearest visible tree that may be chopped: trees near spawn or in NPC houses (protected) and trees whose trunk base isn't visible are skipped (the reply says how many: skipped, skippedReasons), and if the chosen tree can't be reached it moves on to the next nearest (up to 3 trees; the report names the unreachable ones)." +
+      "Chop down a tree with the best axe and collect the wood. Give the trunk's x,y, or omit both for the nearest visible tree that may be chopped: trees near spawn or in NPC houses (protected) and trees whose trunk base isn't visible are skipped (the reply says how many: skipped, skippedReasons), and if the chosen tree can't be reached it moves on to the next nearest (up to 3 trees; the report names the unreachable ones). With x,y it also cuts a cactus (cutting it brings down the segments above; it hurts on touch, so the walk stays beside it)." +
       COORDS +
       STARTS_TASK,
     shape: { x: tileX().optional(), y: tileY().optional() },

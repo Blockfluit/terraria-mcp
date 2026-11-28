@@ -199,7 +199,7 @@ public sealed class MoveToSim
 
         var tool = o.Current?.Kind switch
         {
-            MoveKind.Dig => SimTool.Pickaxe,
+            MoveKind.Dig => o.Current?.WorkTile is { } w && _g.Get(w).IsCactus ? SimTool.Axe : SimTool.Pickaxe,
             // Like BuildReserve.Pick (no reserve here): platforms first, then blocks.
             MoveKind.BuildPlatform or MoveKind.BuildDown => _sim.Platforms > 0 || _sim.Blocks <= 0 ? SimTool.Platform : SimTool.Block,
             _ => SimTool.None,

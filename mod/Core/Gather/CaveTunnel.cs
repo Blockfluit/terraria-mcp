@@ -123,7 +123,7 @@ public static class CaveTunnel
                     case TileKind.Lava:
                         return (null, $"lava in the way at {c}");
                     case TileKind.Hazard:
-                        return (null, $"hazard (spikes) at {c}");
+                        return (null, DigStop.HazardText(t.Name, c));
                 }
                 if (t.Protected || t.IsClosedDoor) return (null, $"protected tile at {c}");
                 if (t.PickPowerRequired == int.MaxValue) return (null, $"unbreakable tile at {c}");

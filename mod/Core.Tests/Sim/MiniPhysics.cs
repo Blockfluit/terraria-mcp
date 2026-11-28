@@ -4,7 +4,7 @@ using LlmPlayer.Core.Nav;
 namespace LlmPlayer.Core.Tests.Sim;
 
 /// <summary>What the player holds while UseItem is pressed (the task picks it from the follower's current step).</summary>
-public enum SimTool { None, Pickaxe, Platform, Block }
+public enum SimTool { None, Pickaxe, Platform, Block, Axe }
 
 /// <summary>
 /// A small deterministic stand-in for vanilla player movement, written independently of the follower and of
@@ -449,6 +449,19 @@ public sealed class MiniPhysics
                 _g.Set(t.X, t.Y, TileInfo.Air);
                 _digProgress.Remove(t);
                 Mined.Add(t);
+                return;
+            case SimTool.Axe:
+                if (!info.IsCactus) return; // only cacti here (trees are passable air in the grid)
+                int a = _digProgress.GetValueOrDefault(t) + 1;
+                _digProgress[t] = a;
+                if (a < DigTicks) return;
+                // Vanilla: cutting a cactus segment brings down every segment above it.
+                for (int y = t.Y; _g.Get(t.X, y).IsCactus; y--)
+                {
+                    _g.Set(t.X, y, TileInfo.Air);
+                    Mined.Add(new TilePoint(t.X, y));
+                }
+                _digProgress.Remove(t);
                 return;
             case SimTool.Platform:
                 if (info.Kind is TileKind.Solid or TileKind.Platform)

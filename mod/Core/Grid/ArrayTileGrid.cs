@@ -27,11 +27,13 @@ public sealed class ArrayTileGrid : ITileGrid
 
     public static readonly TileInfo ClosedDoor = new(TileKind.Solid, int.MaxValue, Protected: true, Glyph: 'D', Name: "Door", Door: true);
 
+    public static readonly TileInfo Cactus = new(TileKind.Hazard, int.MaxValue, Name: "Cactus", Cactus: true);
+
     private const string MarkerLetters = "SGABCD";
 
     /// <summary>
     /// Parse ASCII rows (origin 0,0, row 0 = top). Glyphs: '#' solid, 'X' unbreakable,
-    /// 'P' protected solid, '=' platform, '.' air, '~' water, 'L' lava, '^' hazard,
+    /// 'P' protected solid, '=' platform, '.' air, '~' water, 'L' lava, '^' hazard (spikes, thorns), 'Y' cactus (a hazard an axe can cut),
     /// '?' unknown, '|' closed door (protected solid that can be opened); any of "SGABCD" is air recorded as a marker.
     /// Shaped solid blocks: '/' floor slope high at the right (SlopeDownRight, the surface rises left to right),
     /// '\' floor slope high at the left (SlopeDownLeft), '_' half block, 'r' / 'q' ceiling slopes UpLeft / UpRight.
@@ -64,6 +66,7 @@ public sealed class ArrayTileGrid : ITileGrid
                     'L' => new TileInfo(TileKind.Lava),
                     'h' => new TileInfo(TileKind.Honey),
                     '^' => new TileInfo(TileKind.Hazard),
+                    'Y' => Cactus,
                     '?' => new TileInfo(TileKind.Unknown),
                     '|' => ClosedDoor,
                     '/' => new TileInfo(TileKind.Solid, Slope: TileSlope.DownRight),
@@ -111,7 +114,7 @@ public sealed class ArrayTileGrid : ITileGrid
             TileKind.Water => '~',
             TileKind.Honey => 'h',
             TileKind.Lava => 'L',
-            TileKind.Hazard => '^',
+            TileKind.Hazard => t.Cactus ? 'Y' : '^',
             TileKind.Unknown => '?',
             _ => '.',
         };

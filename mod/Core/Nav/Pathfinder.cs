@@ -30,7 +30,11 @@ namespace LlmPlayer.Core.Nav;
 /// dropping) sinks. So a non-swimmer crosses water only along its bottom, and a lake deeper than breath and the water
 /// jump allow is impassable except over a platform bridge (platforms may be placed into liquid).</item>
 /// <item>Dig: stand still at Pos (= the previous position) and mine WorkTile. A run of Dig steps
-/// is always followed by the move whose body needs those tiles cleared.</item>
+/// is always followed by the move whose body needs those tiles cleared. A cactus WorkTile
+/// (<see cref="TileInfo.IsCactus"/>, only with <see cref="MovementProfile.CanChopCactus"/>) is cut with an axe; it is
+/// always beside the standing body (walks and step-ups only), never under it, and the cactus tiles of one column come
+/// bottom first (vanilla: cutting a segment brings down everything above it, so the later ones are usually done
+/// already).</item>
 /// <item>BuildPlatform: place a platform at WorkTile, which ends up directly under Pos. Either
 /// bridging (Pos is one tile sideways, WorkTile under it at the current feet+1 row) or climbing
 /// (Pos is straight up 1..3 tiles: jump, place WorkTile below the feet near the apex, land).</item>
@@ -58,6 +62,10 @@ public static class Pathfinder
     private const float WalkCost = 1f, StepUpCost = 1.5f, JumpBase = 2f, DropCost = 1.5f;
     private const float FallBase = 1f, FallPerTile = 0.2f, DigPerTile = 3f, BuildCost = 4f;
     private const float SwimCost = 2f, SwimDiagCost = 2.5f, UnknownPenalty = 2f, DoorCost = 2f;
+    /// <summary>Extra cost per cactus tile cut on the way (<see cref="TileInfo.Cactus"/>): a last resort, so walking,
+    /// jumping, a detour or a few platforms always win when there is one (a cactus 5 tall costs 200; seen in game: boxed
+    /// in by cacti in a desert thicket, explore failed with "unreachable: searched 6 nodes").</summary>
+    public const float CactusChopCost = 40f;
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
     /// is preferred).</summary>
     private const float SubmergedPenalty = 4f;
@@ -208,7 +216,7 @@ public static class Pathfinder
         private TilePoint _goal;
         private readonly MovementProfile _p;
         private readonly PathOptions _o;
-        private readonly bool _canDig, _canBuild;
+        private readonly bool _canDig, _canBuild, _canChop;
         private readonly int _buildCap, _maxFallScan, _maxSub;
         private readonly bool _trackBreath, _swim;
         private readonly int _waterRise;
@@ -235,8 +243,9 @@ public static class Pathfinder
         {
             _canDig = o.AllowDig && p.PickPower > 0;
             _canBuild = o.AllowBuild && p.BuildItemCount > 0;
+            _canChop = o.AllowDig && p.CanChopCactus;
             _buildCap = Math.Min(p.BuildItemCount, MaxBuildsTracked);
-            _t = new TileCache(grid, start, goal, _canDig ? p.PickPower : 0, p.WaterWalk, p.LavaWalk);
+            _t = new TileCache(grid, start, goal, _canDig ? p.PickPower : 0, p.WaterWalk, p.LavaWalk, _canChop);
             int usable = p.WaterWalk || p.LavaWalk ? LiquidWalk.UsableTicks(p) : int.MaxValue;
             _surfaceTicks = usable == int.MaxValue ? float.PositiveInfinity : usable;
             _ticksPerTile = LiquidWalk.TicksPerTile(p);
@@ -701,12 +710,20 @@ public static class Pathfinder
             return (f & flag) != 0;
         }
 
-        /// <summary>1 = must dig (recorded in _digs), 0 = clear, -1 = impassable.</summary>
-        private int Classify(int x, int y)
+        /// <summary>1 = must dig (recorded in _digs), 0 = clear, -1 = impassable. <paramref name="chop"/>: a cactus may be
+        /// cut here (only for cells beside the standing body: walks and step-ups).</summary>
+        private int Classify(int x, int y, bool chop = false)
         {
             if (InSource(x, y)) return 0;
             ushort f = _t.F(x, y);
-            if ((f & TileCache.Deadly) != 0) return -1;
+            if ((f & TileCache.Deadly) != 0)
+            {
+                if (!chop || (f & TileCache.Choppable) == 0) return -1;
+                if (_recentDigs.Count > 0 && RecentlyDug(x, y)) return 0; // cut earlier on this path
+                var c = new TilePoint(x, y);
+                if (!_digs.Contains(c)) _digs.Add(c);
+                return 1;
+            }
             if ((f & TileCache.Block) == 0) return 0;
             if (_recentDigs.Count > 0 && RecentlyDug(x, y)) return 0; // mined earlier on this path
             if (!_canDig || (f & TileCache.Diggable) == 0) return -1;
@@ -793,8 +810,9 @@ public static class Pathfinder
                     doorRow = r;
                     continue;
                 }
-                if (Classify(col, r) < 0) return;
+                if (Classify(col, r, chop: true) < 0) return;
             }
+            int chops = OrderChops();
 
             if (doorRow != int.MinValue)
             {
@@ -815,7 +833,7 @@ public static class Pathfinder
                 // vanilla never lifts the body onto a platform from below (seen in game: "stuck at Walk", repeatedly,
                 // walking off a slope's low side onto a pillar's platform). A jump does it.
                 if (!PlatformOnlySupport(tx, y) || !SunkBelowStep(x, y, dx))
-                    Add(ni, tx, y, builds, false, WalkCost + DigPerTile * _digs.Count, MoveKind.Walk, withDigs: true);
+                    Add(ni, tx, y, builds, false, WalkCost + DigPerTile * _digs.Count + CactusChopCost * chops, MoveKind.Walk, withDigs: true);
                 return;
             }
             if (_digs.Count > 0) return;
@@ -845,8 +863,11 @@ public static class Pathfinder
             _digs.Clear();
             // Head room above the current body, then the target body.
             if (Classify(x, y - 3) < 0 || Classify(x + 1, y - 3) < 0) return;
+            // Only the column beside the body may hold a cactus to cut (the other target column is the body's own).
+            int side = dx > 0 ? x + 2 : x - 1;
             for (int r = ty - 2; r <= ty; r++)
-                if (Classify(tx, r) < 0 || Classify(tx + 1, r) < 0) return;
+                if (Classify(tx, r, chop: tx == side) < 0 || Classify(tx + 1, r, chop: tx + 1 == side) < 0) return;
+            int chops = OrderChops();
             if (BodyHas(tx, ty, TileCache.Liquid) || !HasSupport(tx, ty)) return;
             // Vanilla auto-steps onto solid blocks; onto a platform only while Up is held (the follower does) and
             // never when another platform sits right above it.
@@ -862,7 +883,27 @@ public static class Pathfinder
             // than vanilla's auto step-up lifts (16 px); a jump covers it (seen on the fuzz's desert fixture: the
             // player stood still against the step until Stuck, five times over).
             if (SunkBelowStep(x, y, dx)) return;
-            Add(ni, tx, ty, builds, false, StepUpCost + DigPerTile * _digs.Count, MoveKind.StepUp, withDigs: true);
+            Add(ni, tx, ty, builds, false, StepUpCost + DigPerTile * _digs.Count + CactusChopCost * chops, MoveKind.StepUp, withDigs: true);
+        }
+
+        /// <summary>The cactus tiles among <see cref="_digs"/>: counted, and put bottom first in the slots they hold
+        /// (cutting a cactus segment brings down every segment above it). Returns how many there are.</summary>
+        private int OrderChops()
+        {
+            int n = 0;
+            for (int i = 0; i < _digs.Count; i++)
+                if ((_t.F(_digs[i].X, _digs[i].Y) & TileCache.Choppable) != 0) n++;
+            if (n < 2) return n;
+            Span<int> slots = stackalloc int[n];
+            Span<TilePoint> cut = stackalloc TilePoint[n];
+            int k = 0;
+            for (int i = 0; i < _digs.Count; i++)
+                if ((_t.F(_digs[i].X, _digs[i].Y) & TileCache.Choppable) != 0) { slots[k] = i; cut[k++] = _digs[i]; }
+            // Bottom first (insertion sort: a column has at most a handful).
+            for (int i = 1; i < n; i++)
+                for (int j = i; j > 0 && cut[j].Y > cut[j - 1].Y; j--) (cut[j], cut[j - 1]) = (cut[j - 1], cut[j]);
+            for (int i = 0; i < n; i++) _digs[slots[i]] = cut[i];
+            return n;
         }
 
         /// <summary>The body at (x, y) rests only on half blocks / floor slopes that keep its feet below the row top on
@@ -1572,20 +1613,24 @@ public static class Pathfinder
             // floor slope whose surface climbs toward the right (vanilla SlopeDownRight) / the left (SlopeDownLeft).
             LowTop = 2048, RisesRight = 4096, RisesLeft = 8192,
             // Water walking: the topmost cell of a walkable liquid (also Stand; still Liquid / Deadly for the body).
-            Surface = 16384;
+            Surface = 16384,
+            // A cactus the player may cut with its axe (still Deadly: never entered while it stands).
+            Choppable = 32768;
         private const int Margin = 128, MaxDim = 1024;
 
         private readonly ITileGrid _g;
         private readonly int _x0, _y0, _w, _h, _pick;
-        private readonly bool _waterWalk, _lavaWalk;
+        private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
 
         /// <summary>OR of the flags of every tile classified so far.</summary>
         public int Seen;
 
-        public TileCache(ITileGrid g, TilePoint start, TilePoint goal, int pickPower, bool waterWalk = false, bool lavaWalk = false)
+        public TileCache(ITileGrid g, TilePoint start, TilePoint goal, int pickPower, bool waterWalk = false, bool lavaWalk = false,
+            bool chopCactus = false)
         {
             _g = g;
+            _chop = chopCactus;
             _pick = pickPower;
             _waterWalk = waterWalk;
             _lavaWalk = lavaWalk;
@@ -1715,8 +1760,11 @@ public static class Pathfinder
                     // pressure plate in a pool next to a Life Crystal; the plan passed one tile beside the plate).
                     if (HazardBeside(x, y)) b |= Deadly;
                     break;
-                case TileKind.Lava:
-                case TileKind.Hazard: b |= Deadly; break;
+                case TileKind.Lava: b |= Deadly; break;
+                case TileKind.Hazard:
+                    b |= Deadly;
+                    if (_chop && t.Cactus && !t.Protected) b |= Choppable;
+                    break;
                 case TileKind.Unknown: b |= Unknown; break;
             }
             if (t.Wall) b |= Wall;

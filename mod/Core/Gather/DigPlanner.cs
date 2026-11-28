@@ -32,7 +32,7 @@ public sealed record DigStop(DigStopKind Kind, TilePoint At, int Need = 0)
         DigStopKind.Dark => $"too dark to see {At}",
         DigStopKind.Lava => $"lava {Where} at {At}",
         DigStopKind.Liquid => $"liquid {Where} at {At} would flood the hole",
-        DigStopKind.Hazard => $"hazard (spikes) at {At}",
+        DigStopKind.Hazard => HazardText(What, At),
         DigStopKind.Protected => $"protected tile at {At}",
         DigStopKind.TooHard => $"needs pick power {Need} at {At} (best pickaxe has {pickPower})",
         DigStopKind.Unbreakable => $"unbreakable tile at {At}",
@@ -43,6 +43,14 @@ public sealed record DigStop(DigStopKind Kind, TilePoint At, int Need = 0)
 
     /// <summary>"below"/"ahead"/"next to the hole", set by the planner for liquid stops.</summary>
     public string Where { get; init; } = "next to the hole";
+
+    /// <summary>The hazard's tile name (<see cref="TileInfo.Name"/>), null = unknown (spikes).</summary>
+    public string? What { get; init; }
+
+    /// <summary>"hazard (Cactus) at (x,y): cut it with chop_tree x,y (an axe) …" / "hazard (spikes) at (x,y)".</summary>
+    public static string HazardText(string? name, TilePoint at) => name == "Cactus"
+        ? $"hazard (Cactus) at {at}: a pickaxe can't dig it; cut it with chop_tree x={at.X} y={at.Y} (axe), or explore surface / move_to (they cut a cactus in the way with an axe)"
+        : $"hazard ({name ?? "spikes"}) at {at}";
 }
 
 /// <summary>
@@ -147,7 +155,7 @@ public static class DigPlanner
             var f = g.Get(floor);
             if (f.Kind == TileKind.Unknown) return new DigPlan(stand, tiles, new DigStop(DigStopKind.Dark, floor));
             if (LiquidStop(f.Kind, floor, "below") is { } ls) return new DigPlan(stand, tiles, ls);
-            if (f.Kind == TileKind.Hazard) return new DigPlan(stand, tiles, new DigStop(DigStopKind.Hazard, floor));
+            if (f.Kind == TileKind.Hazard) return new DigPlan(stand, tiles, new DigStop(DigStopKind.Hazard, floor) { What = f.Name });
             if (!f.IsStandable && !prevFloor) return new DigPlan(stand, tiles, new DigStop(DigStopKind.NoFloor, floor));
             prevFloor = f.IsStandable;
 
@@ -169,7 +177,7 @@ public static class DigPlanner
         {
             case TileKind.Unknown: return new DigStop(DigStopKind.Dark, t);
             case TileKind.Air: return null;
-            case TileKind.Hazard: return new DigStop(DigStopKind.Hazard, t);
+            case TileKind.Hazard: return new DigStop(DigStopKind.Hazard, t) { What = info.Name };
             case TileKind.Lava or TileKind.Water or TileKind.Honey: return LiquidStop(info.Kind, t, where);
         }
         // Solid or platform: break it.

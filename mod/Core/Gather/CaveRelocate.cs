@@ -98,7 +98,7 @@ public static class CaveRelocate
                 switch (t.Kind)
                 {
                     case TileKind.Lava: return $"lava in the way at {c}";
-                    case TileKind.Hazard: return $"hazard (spikes) at {c}";
+                    case TileKind.Hazard: return DigStop.HazardText(t.Name, c);
                     case TileKind.Solid:
                         if (t.Protected || t.IsClosedDoor) return $"protected tile at {c}";
                         if (t.PickPowerRequired == int.MaxValue) return $"unbreakable tile at {c}";

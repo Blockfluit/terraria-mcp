@@ -12,8 +12,9 @@ namespace LlmPlayer.Core.Tests.Sim;
 /// </summary>
 public class FollowerIntegrationTests(ITestOutputHelper output)
 {
-    private static MovementProfile Real(int pick = 0, int builds = 0, int platforms = int.MaxValue) =>
-        JumpModel.Apply(new MovementProfile(PickPower: pick, BuildItemCount: builds, BuildPlatformCount: platforms), PlayerPhysics.Vanilla);
+    private static MovementProfile Real(int pick = 0, int builds = 0, int platforms = int.MaxValue, bool axe = false) =>
+        JumpModel.Apply(new MovementProfile(PickPower: pick, BuildItemCount: builds, BuildPlatformCount: platforms, CanChopCactus: axe),
+            PlayerPhysics.Vanilla);
 
     internal sealed record Scenario(string Name, GridBuilder Grid, MovementProfile Profile, PathOptions Options, int MaxTicks,
         int PickPower = 35, int Platforms = 100, int Blocks = 0);
@@ -42,6 +43,18 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
         new("cactus_3_jump_over_with_dig_allowed",
             new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(14, 7, 14, 9, '^').Put(3, 9, 'S').Put(25, 9, 'G'),
             Real(pick: 35, builds: 20), new(), 500),
+        // Seen in game: boxed in by cacti too tall to jump in a desert thicket ("unreachable: searched 6 nodes"). With an
+        // axe the walk cuts the cactus beside it (bottom first: the rest of the column comes down) and walks out.
+        new("cactus_box_cut_out",
+            new GridBuilder(24, 14).Fill(0, 12, 23, 13, '#').Fill(4, 2, 4, 11, 'Y').Fill(7, 2, 7, 11, 'Y').Put(5, 11, 'S').Put(16, 11, 'G'),
+            Real(pick: 35, axe: true), new(AllowBuild: false), 900),
+        new("cactus_box_cut_out_with_platforms",
+            new GridBuilder(24, 14).Fill(0, 12, 23, 13, '#').Fill(4, 2, 4, 11, 'Y').Fill(7, 2, 7, 11, 'Y').Put(5, 11, 'S').Put(16, 11, 'G'),
+            Real(pick: 35, builds: 30, axe: true), new(), 1500),
+        // A cactus the player can jump: jumped, never cut, even with an axe.
+        new("cactus_3_jump_over_with_axe",
+            new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(14, 7, 14, 9, 'Y').Put(3, 9, 'S').Put(25, 9, 'G'),
+            Real(pick: 35, builds: 20, axe: true), new(), 500),
         new("bump_3x3_jump_over",
             new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(13, 7, 15, 9, '#').Put(3, 9, 'S').Put(25, 9, 'G'),
             Real(pick: 35, builds: 20), new(), 500),
@@ -344,6 +357,7 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
             goal = goal with { X = goal.X - 1 };
         }
         var protectedTiles = AllTiles(g).Where(p => g.Get(p).Protected).ToHashSet();
+        var cactusTiles = AllTiles(g).Where(p => g.Get(p).IsCactus).ToHashSet();
 
         var plan = Plan(g, start, goal, sc);
         var plannedDigs = new HashSet<TilePoint>();
@@ -377,7 +391,7 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
             }
             var tool = o.Current?.Kind switch
             {
-                MoveKind.Dig => SimTool.Pickaxe,
+                MoveKind.Dig => o.Current?.WorkTile is { } wt && g.Get(wt).IsCactus ? SimTool.Axe : SimTool.Pickaxe,
                 // BuildReserve.Pick without a reserve: platforms first, then blocks.
                 MoveKind.BuildPlatform or MoveKind.BuildDown => sim.Platforms > 0 || sim.Blocks <= 0 ? SimTool.Platform : SimTool.Block,
                 _ => SimTool.None,
@@ -393,7 +407,9 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
         Assert.Null(sim.Hurt);
         Assert.Equal(plan.Steps.Count > 0 ? plan.Steps[^1].Pos : sim.StandingTile, sim.StandingTile);
         Assert.Equal(0, sim.Misuse);
-        Assert.All(sim.Mined, t => Assert.Contains(t, plannedDigs));
+        // (A cut cactus brings down the segments above it too.)
+        Assert.All(sim.Mined.Where(t => !cactusTiles.Contains(t)), t => Assert.Contains(t, plannedDigs));
+        Assert.All(sim.Mined.Where(cactusTiles.Contains), t => Assert.Contains(plannedDigs, d => d.X == t.X && d.Y >= t.Y));
         Assert.All(sim.Mined, t => Assert.DoesNotContain(t, protectedTiles));
         if (doorsPlanned)
         {

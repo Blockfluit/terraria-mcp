@@ -15,6 +15,9 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// Slope / HalfBlock: the shape of a solid block (vanilla Tile.Slope / Tile.IsHalfBlock). Kind stays Solid; the
 /// planner treats shaped blocks as full blocks for body clearance (conservative) and only the follower / sim care
 /// that the player's feet ride on a floor slope or half block up to (almost) a tile lower.
+/// Cactus: a <see cref="TileKind.Hazard"/> that is a cactus (vanilla TileID.Cactus), not spikes or thorns: it hurts on
+/// touch but an axe cuts it from beside it (cutting a segment brings down everything above it). The pathfinder may cut
+/// one as a last resort (<see cref="Nav.MovementProfile.CanChopCactus"/>); every other hazard is never entered or broken.
 /// </summary>
 public readonly record struct TileInfo(
     TileKind Kind,
@@ -26,7 +29,8 @@ public readonly record struct TileInfo(
     bool Wall = false,
     bool Occupied = false,
     TileSlope Slope = TileSlope.None,
-    bool HalfBlock = false)
+    bool HalfBlock = false,
+    bool Cactus = false)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);
@@ -35,6 +39,8 @@ public readonly record struct TileInfo(
     public bool IsStandable => Kind is TileKind.Solid or TileKind.Platform;
     public bool BlocksBody => Kind == TileKind.Solid;
     public bool IsClosedDoor => Door && Kind == TileKind.Solid;
+    /// <summary>A cactus tile (an axe cuts it; see <see cref="Cactus"/>).</summary>
+    public bool IsCactus => Cactus && Kind == TileKind.Hazard;
 
     /// <summary>A solid block whose top surface lies below the tile's top: a half block or a floor slope
     /// (DownLeft/DownRight). The player walks over these without jumping and its feet sink into the tile's row.</summary>
