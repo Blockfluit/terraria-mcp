@@ -1,0 +1,22 @@
+{
+ "name": "explore down with water under all reachable ground fails with a clear reason",
+ "why": "the water pocket fills the whole sky island under the surface (dirt walls at both ends): no shaft column within reach is dry, so explore down must say so (and name the nearest liquid-free column it rejected) instead of digging into the water",
+ "anchor": {"dx": -600},
+ "setup": {
+  "place_tiles": [
+   {"x1": -25, "y1": -30, "x2": 65, "y2": 40, "clear": true},
+   {"x1": 0, "y1": 0, "x2": 39, "y2": 29, "tile": "Dirt"},
+   {"x1": 1, "y1": 3, "x2": 38, "y2": 6, "clear": true},
+   {"x1": 1, "y1": 3, "x2": 38, "y2": 6, "liquid": "water"}
+  ],
+  "clear_hostiles": true, "clear_items": true, "time": "noon",
+  "x": 19, "y": -1,
+  "clear_inventory": true,
+  "items": [{"name": "Copper Pickaxe"}, {"name": "Torch", "count": 30}]
+ },
+ "settle_s": 2,
+ "steps": [
+  {"method": "explore", "params": {"direction": "down", "distance": 28}, "timeout_s": 60}
+ ],
+ "expect": {"task": "failed", "reason_contains": "no shaft column within 20 tiles works", "alive": true, "near": {"x": 19, "y": -1, "tol": 20}}
+}

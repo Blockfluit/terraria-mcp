@@ -1,0 +1,72 @@
+{
+ "name": "explore down: a shaft beside a pond's unlit edge climbs out and digs elsewhere",
+ "why": "the pond (x 8..30, rows 12..15) is only partly in view from the surface: the first dry-looking column ends up next to water once lit. Explore climbs back to the shaft top, remembers the column as failed and digs a drier one, instead of failing (or digging into the water)",
+ "anchor": {
+  "dx": -600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -30,
+    "x2": 65,
+    "y2": 40,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 39,
+    "y2": 29,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 8,
+    "y1": 12,
+    "x2": 30,
+    "y2": 15,
+    "clear": true
+   },
+   {
+    "x1": 8,
+    "y1": 12,
+    "x2": 30,
+    "y2": 15,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "x": 19,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ]
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 28
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "result": {
+   "covered": ">=27"
+  },
+  "alive": true
+ }
+}
