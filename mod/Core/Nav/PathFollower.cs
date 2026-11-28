@@ -1,3 +1,4 @@
+using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Nav;
@@ -30,7 +31,11 @@ public readonly record struct FollowerOutput(ControlIntent Intent, FollowerStatu
 /// <item>Jump (|dx| ≥ 2): run to the support edge (or a wall) and take off there, hold jump to the apex, steer and
 /// brake in the air. |dx| ≤ 1: take off near the source. Landing back on the source retries (3 attempts); landing
 /// anywhere else reports NeedsReplan.</item>
-/// <item>Dig: hold the centred stance (so a dug-out floor drops the whole hitbox) and mine WorkTile.</item>
+/// <item>Dig: hold the centred stance (so a dug-out floor drops the whole hitbox) and mine WorkTile. With the tools'
+/// reach given (<c>digReach</c> / <c>cutReach</c>), it swings only while the real hitbox reaches WorkTile
+/// (<see cref="Reach.FromKinematics"/>); standing centred and still out of reach for <see cref="OutOfReachPatience"/>
+/// ticks it reports NeedsReplan with <see cref="UnreachableWork"/> set (it used to swing at air until the stall
+/// watchdog, seen in game at a cactus 3 rows below the feet).</item>
 /// <item>BuildPlatform bridging: stop at the source, place, walk on. Climbing: stand centred, jump, place WorkTile
 /// once the feet are fully above it (a block can't overlap the hitbox), land on it.</item>
 /// <item>BuildDown: stand still at the source and place WorkTile (below the feet), then drop through the platform
@@ -85,15 +90,29 @@ public sealed class PathFollower
     private int _closeTicks;
     private ITileGrid? _grid;
     private readonly bool _canSwim, _waterWalk, _lavaWalk;
+    private readonly ReachSpec? _digReach, _cutReach;
+    private int _outOfReach;
+
+    /// <summary>Ticks standing centred at a Dig step with its WorkTile out of the tool's reach before giving up on the
+    /// step (NeedsReplan, <see cref="UnreachableWork"/>).</summary>
+    public const int OutOfReachPatience = 20;
+
+    /// <summary>Set with NeedsReplan when a Dig step's WorkTile was out of the tool's real reach from its stand: the
+    /// next plan should not count on working it from there (<see cref="PathOptions.NoWork"/>).</summary>
+    public TilePoint? UnreachableWork { get; private set; }
 
     /// <param name="start">Where the path starts (the planner's start); defaults to the standing tile on the first tick.</param>
     /// <param name="physics">Run constants; braking distances are planned with RunSlowdown.</param>
     /// <param name="canSwim">The player can swim up in mid-water (<see cref="MovementProfile.CanSwim"/>).</param>
     /// <param name="waterWalk">Liquid surfaces of water/honey hold the player (<see cref="MovementProfile.WaterWalk"/>).</param>
     /// <param name="lavaWalk">The lava surface holds the player (<see cref="MovementProfile.LavaWalk"/>).</param>
+    /// <param name="digReach">The pickaxe's reach (null: not checked, every Dig step swings).</param>
+    /// <param name="cutReach">The axe's reach, for Dig steps at a cactus (null: not checked).</param>
     public PathFollower(IReadOnlyList<PathStep> steps, int stuckTicks = 90, TilePoint? start = null, PlayerPhysics? physics = null,
-        bool canSwim = false, bool waterWalk = false, bool lavaWalk = false)
+        bool canSwim = false, bool waterWalk = false, bool lavaWalk = false, ReachSpec? digReach = null, ReachSpec? cutReach = null)
     {
+        _digReach = digReach;
+        _cutReach = cutReach;
         _canSwim = canSwim;
         _waterWalk = waterWalk;
         _lavaWalk = lavaWalk;
@@ -164,11 +183,15 @@ public sealed class PathFollower
         _shaft = null;
         _shaftCleared = false;
         _closeTicks = 0;
+        _outOfReach = 0;
     }
 
     private static float Tx(TilePoint p) => p.X + PlayerPhysics.CenterOffset;
     private static bool IsWork(MoveKind kind) => kind is MoveKind.Dig or MoveKind.BuildPlatform or MoveKind.BuildDown or MoveKind.OpenDoor;
     private static bool IsDoor(MoveKind kind) => kind is MoveKind.OpenDoor or MoveKind.CloseDoor;
+
+    /// <summary>The reach of the tool a Dig step at <paramref name="w"/> uses (an axe for a cactus), null if unknown.</summary>
+    private ReachSpec? WorkReach(ITileGrid grid, TilePoint w) => grid.Get(w).IsCactus ? _cutReach : _digReach;
 
     private static bool WorkDone(PathStep s, ITileGrid grid)
     {
@@ -288,6 +311,18 @@ public sealed class PathFollower
 
             case MoveKind.Dig:
                 Steer(Tx(prev), k, ref intent);
+                if (step.WorkTile is { } w && WorkReach(grid, w) is { } reach && !Reach.FromKinematics(k, w, reach))
+                {
+                    // A swing from here would do nothing (vanilla IsTargetTileInItemRange): get centred, and if the tile
+                    // is still out of reach there, the plan was wrong about it.
+                    if (k.OnGround && Aligned(Tx(prev), k) && ++_outOfReach >= OutOfReachPatience)
+                    {
+                        UnreachableWork = w;
+                        return FollowerStatus.NeedsReplan;
+                    }
+                    return null;
+                }
+                _outOfReach = 0;
                 intent.UseItem = true;
                 intent.CursorTile = step.WorkTile;
                 return null;

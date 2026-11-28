@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Gather;
 
 namespace LlmPlayer.Core.Nav;
 
@@ -250,7 +251,7 @@ public static class Pathfinder
             _canBuild = o.AllowBuild && p.BuildItemCount > 0;
             _canChop = o.AllowDig && p.CanChopCactus;
             _buildCap = Math.Min(p.BuildItemCount, MaxBuildsTracked);
-            _t = new TileCache(grid, start, goal, _canDig ? p.PickPower : 0, p.WaterWalk, p.LavaWalk, _canChop);
+            _t = new TileCache(grid, start, goal, _canDig ? p.PickPower : 0, p.WaterWalk, p.LavaWalk, _canChop, o.NoWork);
             int usable = p.WaterWalk || p.LavaWalk ? LiquidWalk.UsableTicks(p) : int.MaxValue;
             _surfaceTicks = usable == int.MaxValue ? float.PositiveInfinity : usable;
             _ticksPerTile = LiquidWalk.TicksPerTile(p);
@@ -1109,10 +1110,6 @@ public static class Pathfinder
         private List<TilePoint>? _chop;
         private readonly List<TilePoint> _chopBuf = new();
 
-        /// <summary>Tool reach for cutting a cactus from a stand, in tiles beyond the body (vanilla tileRangeX 5 /
-        /// tileRangeY 4 from the hitbox; one less to be safe).</summary>
-        private const int ChopReachX = 4, ChopReachUp = 3, ChopReachDown = 3;
-
         /// <summary>
         /// Jumps that first cut a cactus within reach (<see cref="MovementProfile.CanChopCactus"/>): from the stand, the
         /// lowest cactus tile of a column in reach is cut (vanilla brings down everything above it) and the jump is
@@ -1123,12 +1120,19 @@ public static class Pathfinder
         private void ChopJumps(int ni, int x, int y, int builds)
         {
             if (!_p.CanChopCactus || (_t.Seen & TileCache.Choppable) == 0) return;
-            for (int cx = x - ChopReachX; cx <= x + 1 + ChopReachX; cx++)
+            // The axe's real reach from this stand (Reach.CanHit, vanilla IsTargetTileInItemRange): fixed "4 beside, 3
+            // below" boxes planned cuts a Copper Axe (tileBoost -1, 2 rows below the feet at most) can't reach (seen in
+            // game: it swung at a cactus 3 rows below the feet until the stall watchdog).
+            var reach = _p.CutReachOrWeakest;
+            int spanX = Math.Max(0, reach.RangeX + reach.TileBoost) + 1, spanY = Math.Max(0, reach.RangeY + reach.TileBoost) + 1;
+            var stand = new TilePoint(x, y);
+            for (int cx = x - spanX; cx <= x + 1 + spanX; cx++)
             {
                 if (cx == x || cx == x + 1) continue;
-                for (int cy = y + ChopReachDown; cy >= y - 2 - ChopReachUp; cy--)
+                for (int cy = y + spanY; cy >= y - 2 - spanY; cy--)
                 {
                     if ((_t.F(cx, cy) & TileCache.Choppable) == 0 || RecentlyDug(cx, cy)) continue;
+                    if (!Reach.CanHit(stand, new TilePoint(cx, cy), reach)) continue;
                     // The lowest cactus tile in reach: cut it, the rest of the column above comes down with it.
                     _chopBuf.Clear();
                     for (int r = cy; (_t.F(cx, r) & TileCache.Choppable) != 0 && _chopBuf.Count < 64; r--)
@@ -1681,14 +1685,16 @@ public static class Pathfinder
         private readonly int _x0, _y0, _w, _h, _pick;
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
+        private readonly IReadOnlySet<TilePoint>? _noWork;
 
         /// <summary>OR of the flags of every tile classified so far.</summary>
         public int Seen;
 
         public TileCache(ITileGrid g, TilePoint start, TilePoint goal, int pickPower, bool waterWalk = false, bool lavaWalk = false,
-            bool chopCactus = false)
+            bool chopCactus = false, IReadOnlySet<TilePoint>? noWork = null)
         {
             _g = g;
+            _noWork = noWork is { Count: > 0 } ? noWork : null;
             _chop = chopCactus;
             _pick = pickPower;
             _waterWalk = waterWalk;
@@ -1793,6 +1799,8 @@ public static class Pathfinder
             return b;
         }
 
+        private bool NoWork(int x, int y) => _noWork != null && _noWork.Contains(new TilePoint(x, y));
+
         private bool HazardBeside(int x, int y) =>
             _g.Get(x - 1, y).Kind == TileKind.Hazard || _g.Get(x + 1, y).Kind == TileKind.Hazard
             || _g.Get(x, y - 1).Kind == TileKind.Hazard || _g.Get(x, y + 1).Kind == TileKind.Hazard;
@@ -1804,7 +1812,7 @@ public static class Pathfinder
             {
                 case TileKind.Solid:
                     b |= Block | Stand;
-                    if (_pick > 0 && !t.Protected && t.PickPowerRequired <= _pick) b |= Diggable;
+                    if (_pick > 0 && !t.Protected && t.PickPowerRequired <= _pick && !NoWork(x, y)) b |= Diggable;
                     if (t.Door) b |= Door;
                     if (t.IsLowTop) b |= LowTop;
                     if (t.Slope == TileSlope.DownRight) b |= RisesRight;
@@ -1822,7 +1830,7 @@ public static class Pathfinder
                 case TileKind.Lava: b |= Deadly; break;
                 case TileKind.Hazard:
                     b |= Deadly;
-                    if (_chop && t.Cactus && !t.Protected) b |= Choppable;
+                    if (_chop && t.Cactus && !t.Protected && !NoWork(x, y)) b |= Choppable;
                     break;
                 case TileKind.Unknown: b |= Unknown; break;
             }

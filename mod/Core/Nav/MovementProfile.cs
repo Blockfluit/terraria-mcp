@@ -1,3 +1,5 @@
+using LlmPlayer.Core.Gather;
+
 namespace LlmPlayer.Core.Nav;
 
 /// <summary>Player movement capabilities. Defaults are conservative vanilla values;
@@ -36,6 +38,8 @@ namespace LlmPlayer.Core.Nav;
 /// overlap the player's hitbox. Default: every build item is a platform.</param>
 /// <param name="CanChopCactus">The player has an axe and may break tiles (allow_dig): the pathfinder may cut a cactus
 /// from beside it as a last resort (<see cref="Grid.TileInfo.Cactus"/>; costly, so walking or jumping past wins).</param>
+/// <param name="CutReach">The axe's reach (tileRange + its tileBoost, <see cref="Reach.CanHit"/>): how far from a
+/// stand the planner may cut a cactus. Null = the weakest tools' (<see cref="ReachSpec.WeakTool"/>, tileBoost -1).</param>
 public sealed record MovementProfile(
     int MaxJumpUp = 5,
     int MaxJumpGap = 6,
@@ -55,8 +59,12 @@ public sealed record MovementProfile(
     int BuildPlatformCount = int.MaxValue,
     IReadOnlyList<float>? ArcU = null,
     IReadOnlyList<float>? ArcRise = null,
-    bool CanChopCactus = false)
+    bool CanChopCactus = false,
+    ReachSpec? CutReach = null)
 {
+    /// <summary><see cref="CutReach"/>, or the weakest tools' reach.</summary>
+    public ReachSpec CutReachOrWeakest => CutReach ?? ReachSpec.WeakTool;
+
     /// <summary>Build number <paramref name="k"/> (1-based along a path) places a platform, not a block.</summary>
     public bool BuildIsPlatform(int k) => k <= Math.Min(BuildPlatformCount, BuildItemCount);
 

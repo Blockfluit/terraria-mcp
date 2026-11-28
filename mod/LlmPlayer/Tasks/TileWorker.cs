@@ -19,6 +19,9 @@ namespace LlmPlayer.Tasks;
 /// <see cref="MaxApproaches"/> approaches per tile.</item>
 /// <item>In reach → stand still, hold the tool (<see cref="HeldItemLease"/>, owned by the caller and restored when
 /// its task ends), swing. Fails if the tile survives <see cref="SwingTimeoutTicks"/> of swinging.</item>
+/// <item>Swings that do no damage (<see cref="SwingProgress"/>: <see cref="SwingProgress.MaxIdleSwings"/> whole swings
+/// and the tile's recorded damage unchanged) mean the reach model was wrong here: step closer (one more tile of reach
+/// to spare, up to <see cref="MaxCloser"/>), then give up with a reason instead of swinging until the timeout.</item>
 /// </list>
 /// </summary>
 internal sealed class TileWorker
@@ -31,6 +34,11 @@ internal sealed class TileWorker
     private readonly string _toolName;
     private readonly HeldItemLease _lease;
     private readonly float _approachMargin;
+
+    /// <summary>Times the worker steps closer after swings that did nothing.</summary>
+    public const int MaxCloser = 2;
+    private readonly SwingProgress _swings = new();
+    private int _closer;
 
     private TilePoint _target;
     private IReadOnlySet<TilePoint>? _pending;
@@ -69,7 +77,8 @@ internal sealed class TileWorker
         StopMove(ctx);
         _target = target;
         _pending = pending;
-        _approaches = _swingTicks = _settleWait = 0;
+        _approaches = _swingTicks = _settleWait = _closer = 0;
+        _swings.Reset();
         _working = false;
         Reason = null;
     }
@@ -93,7 +102,7 @@ internal sealed class TileWorker
         // still on the ground nothing drifts, so the exact vanilla reach counts: tiles at the very edge of reach
         // (e.g. two rows below the feet with a copper/tin pickaxe, tileBoost -1) were otherwise never worked.
         bool settled = p.velocity.X == 0f && p.velocity.Y == 0f;
-        float margin = _working || settled ? 0f : 0.25f;
+        float margin = (_working || settled ? 0f : 0.25f) + _closer;
         bool inReach = Reach.InRange(p.position.X / 16f, p.position.Y / 16f, p.width / 16f, p.height / 16f, _target, reach, margin);
 
         if (inReach)
@@ -107,11 +116,22 @@ internal sealed class TileWorker
             }
             if (++_swingTicks > SwingTimeoutTicks)
                 return Fail(ctx, $"{_target} didn't break after {SwingTimeoutTicks / 60} s of swinging");
+            if (_swings.Observe(_target, p.itemAnimation, ToolReach.TileDamage(p, _target.X, _target.Y)))
+            {
+                // The game ignores these swings: out of its real reach after all, or the tool can't work this tile.
+                if (++_closer > MaxCloser)
+                    return Fail(ctx, $"swinging the {_toolName} at {_target} did nothing (no damage after {SwingProgress.MaxIdleSwings} swings, even from closer)");
+                _swings.Reset();
+                _working = false;
+                ControlState.Pending = default;
+                return GameTaskStatus.Running; // next tick: out of reach with the bigger margin → approach closer
+            }
             ControlState.Pending = new ControlIntent { UseItem = true, CursorTile = _target };
             return GameTaskStatus.Running;
         }
 
         _working = false;
+        _swings.Reset();
         // Just arrived: while still sliding the 0.25-tile margin applies, so a tile at the very edge of reach looks
         // out of reach for a few ticks. Re-approaching then "arrived" instantly and burned every approach within a
         // few ticks of stopping (seen in game). Wait for the player to settle first.
@@ -130,14 +150,15 @@ internal sealed class TileWorker
             // A non-swimmer can't use a spot with the head under water (move_to refuses it: it would drown).
             bool headUnderOk = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
             bool canBuild = HeldItemLease.BuildItemCount(p) > 0;
-            var stand = StandFinder.Best(ctx.Grid, here, _target, reach, _pending, _approachMargin, headUnderOk: headUnderOk)
-                        ?? (_approachMargin > 1f ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, headUnderOk: headUnderOk) : null)
-                        ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: 0f, headUnderOk: headUnderOk)
+            float approach = _approachMargin + _closer;
+            var stand = StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, headUnderOk: headUnderOk)
+                        ?? (approach > 1f ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, Math.Max(1f, _closer), headUnderOk: headUnderOk) : null)
+                        ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: _closer, headUnderOk: headUnderOk)
                         // Nowhere to stand (e.g. ore beside a 2-wide shaft, loot at the bottom of a pool): a spot whose
                         // floor move_to can build, with reach to spare if there is one.
                         ?? (canBuild
-                            ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, _approachMargin, buildSupport: true, headUnderOk: headUnderOk)
-                              ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: 0f, buildSupport: true, headUnderOk: headUnderOk)
+                            ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, buildSupport: true, headUnderOk: headUnderOk)
+                              ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: _closer, buildSupport: true, headUnderOk: headUnderOk)
                             : null);
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
             // A stand spot is exact: it can sit at the very edge of reach, and stopping a tile short (tolerance 1)

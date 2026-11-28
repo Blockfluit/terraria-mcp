@@ -44,6 +44,9 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
         public readonly int BuffType = item.buffType;
         public readonly TilePoint? Aim = aim;
         public int PressTicks, AnimTicks, HoldTicks, GraceTicks, StackBefore, LifeBefore;
+        /// <summary>A pickaxe/axe aimed at a tile that is there: the tile and its recorded damage at the press.</summary>
+        public bool ToolOnTile;
+        public int TileTypeBefore, DamageBefore;
         public bool Started, Ended;
     }
 
@@ -145,6 +148,12 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
             }
             u.StackBefore = u.Item.stack;
             u.LifeBefore = p.statLife;
+            if (u.Aim is { } a && (u.Item.pick > 0 || u.Item.axe > 0) && WorldGen.InWorld(a.X, a.Y) && Main.tile[a.X, a.Y].HasTile)
+            {
+                u.ToolOnTile = true;
+                u.TileTypeBefore = Main.tile[a.X, a.Y].TileType;
+                u.DamageBefore = ToolReach.TileDamage(p, a.X, a.Y);
+            }
         }
 
         if (++u.PressTicks > StartTimeoutTicks)
@@ -164,9 +173,16 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
     {
         int idx = u.BuffType > 0 ? p.FindBuffIndex(u.BuffType) : -1;
         int stackAfter = u.Item.IsAir ? 0 : u.Item.stack; // the same Item object: vanilla decrements it (air at 0)
+        ToolTileOutcome? tile = null;
+        if (u.ToolOnTile && u.Aim is { } a)
+        {
+            var t = Main.tile[a.X, a.Y];
+            tile = new ToolTileOutcome(a.X, a.Y, !t.HasTile || t.TileType != u.TileTypeBefore, u.DamageBefore,
+                ToolReach.TileDamage(p, a.X, a.Y));
+        }
         return new UseObservation(u.Name, u.Consumable, u.StackBefore, stackAfter, u.BuffType, idx >= 0,
             idx >= 0 ? p.buffTime[idx] / 60 : 0, u.BuffType > 0 ? Lang.GetBuffName(u.BuffType) : null,
-            u.LifeBefore, p.statLife, u.Started);
+            u.LifeBefore, p.statLife, u.Started, tile);
     }
 
     private static TilePoint InFront(Player p) =>

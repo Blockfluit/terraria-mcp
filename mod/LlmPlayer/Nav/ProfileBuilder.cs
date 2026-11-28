@@ -73,6 +73,8 @@ public static class ProfileBuilder
             NoFallDamage = p.noFallDmg || p.equippedWings != null,
             PickPower = allowDig ? HeldItemLease.PickPower(p) : 0,
             CanChopCactus = allowDig && ChopTreeTask.BestAxe(p) >= 0,
+            // How far the axe really reaches (tileBoost: -1 for Copper/Tin), so planned cuts are ones it can make.
+            CutReach = Tasks.ToolReach.Of(p, ChopTreeTask.BestAxe(p)),
             BuildItemCount = !allowBuild ? 0
                 : buildOnly is { } only ? only.Count
                 : Core.Build.BuildReserve.Budget(HeldItemLease.PlatformCount(p), HeldItemLease.BlockCount(p), platformReserve, released: platformReserve <= 0),

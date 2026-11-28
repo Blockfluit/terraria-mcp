@@ -116,6 +116,14 @@ public static class InventoryCommands
                 bool places = item.createTile >= 0 || item.createWall > 0;
                 if ((breaks && Protection.IsProtected(t.X, t.Y)) || (places && IsProtectedObject(t.X, t.Y)))
                     throw new CommandError(ErrorCodes.ProtectedTile, $"{t} is protected (house, spawn area, furniture or station)");
+                // Vanilla ignores a tool swung at a tile beyond its reach (IsTargetTileInItemRange; blockRange counted to be
+                // lenient): say so instead of animating a swing that does nothing. Seen in game: six "used Copper Axe" at
+                // a cactus 3 rows below the feet, none of which hit.
+                if (breaks && !LlmPlayer.Tasks.ToolReach.InReach(pl, slot, t.X, t.Y, pl.blockRange))
+                    throw new CommandError(ErrorCodes.OutOfReach,
+                        $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body, " +
+                        $"{Player.tileRangeY + item.tileBoost - 1} rows below the feet, {Player.tileRangeY + item.tileBoost + 1} rows above them; " +
+                        $"tileBoost {item.tileBoost}): move closer first (mine / chop_tree walk into reach themselves)");
                 aim = t;
             }
             else if (item.pick > 0 || item.axe > 0 || item.hammer > 0 || item.createTile >= 0 || item.createWall > 0)

@@ -4,6 +4,7 @@ namespace LlmPlayer.Core.Inventory;
 /// <param name="Consumable">The item is used up on use (potions, Life Crystals, summon items…).</param>
 /// <param name="BuffType">The buff the item gives (vanilla <c>Item.buffType</c>), 0 = none.</param>
 /// <param name="Started">The game started the use animation (itemAnimation/itemTime went up from 0 after the press).</param>
+/// <param name="Tile">A pickaxe/axe swung at a tile: what happened to it (null for other uses).</param>
 public readonly record struct UseObservation(
     string Item,
     bool Consumable,
@@ -15,7 +16,12 @@ public readonly record struct UseObservation(
     string? BuffName,
     int LifeBefore,
     int LifeAfter,
-    bool Started);
+    bool Started,
+    ToolTileOutcome? Tile = null);
+
+/// <summary>A pickaxe/axe swing at a tile: is the tile gone (or changed), and the damage the game recorded on it
+/// (vanilla <c>Player.hitTile</c>, 0..100) before and after.</summary>
+public sealed record ToolTileOutcome(int X, int Y, bool Broke, int DamageBefore, int DamageAfter);
 
 /// <summary>One use_item outcome: did the use really happen, and what it did.</summary>
 public sealed record UseResult(string Item, bool Ok, string Detail);
@@ -45,6 +51,16 @@ public static class UseOutcome
                 : o.BuffType > 0 ? $"the game didn't use {o.Item} (no {o.BuffName ?? "buff"} buff)"
                 : $"the game didn't use {o.Item}";
             return new UseResult(o.Item, false, why);
+        }
+        if (o.Tile is { } t)
+        {
+            // A swing the game ignored (out of the tool's real reach, or the wrong tool / too weak) still animates:
+            // "used" would hide that nothing happened (seen in game: six "used Copper Axe" at a cactus out of reach).
+            if (t.Broke) return new UseResult(o.Item, true, $"used {o.Item}: broke ({t.X},{t.Y})");
+            if (t.DamageAfter > t.DamageBefore)
+                return new UseResult(o.Item, true, $"used {o.Item}: hit ({t.X},{t.Y}), damage {t.DamageAfter}%");
+            return new UseResult(o.Item, false,
+                $"swung {o.Item} but ({t.X},{t.Y}) took no damage (out of the tool's reach, or the tool can't work that tile)");
         }
         var parts = new List<string>();
         if (o.BuffType > 0)

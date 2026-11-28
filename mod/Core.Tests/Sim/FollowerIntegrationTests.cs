@@ -64,6 +64,14 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
             new GridBuilder(44, 22).Fill(0, 20, 43, 21, 'X').Fill(16, 17, 30, 19, 'X').Fill(16, 10, 16, 16, 'Y')
                 .Put(4, 19, 'S').Put(38, 19, 'G'),
             Real(pick: 35, builds: 30, axe: true), new(), 1500, MaxPlaced: 2),
+        // Seen in game (desert cactus field, "stuck: no progress for 20 s"): standing on a 2-wide ledge among tall cacti,
+        // the plan cut the nearest column 3 tiles to the side at the row 3 below the feet, which a Copper Axe
+        // (tileBoost -1) can't reach from there (2 rows below the feet is its limit): it swung at air until the watchdog.
+        // Every cut must be within the real tool reach (MiniPhysics: tileBoost -1) from where it is swung.
+        new("cactus_field_ledge_far_cut_below_feet",
+            new GridBuilder(40, 24).Fill(0, 22, 39, 23, 'X').Fill(18, 17, 19, 21, 'X').Fill(22, 12, 22, 21, 'Y')
+                .Fill(15, 12, 15, 21, 'Y').Fill(26, 13, 26, 21, 'Y').Fill(12, 12, 12, 21, 'Y').Put(18, 16, 'S').Put(34, 21, 'G'),
+            Real(pick: 35, axe: true), new(AllowBuild: false), 2000),
         // A cactus the player can jump: jumped, never cut, even with an axe.
         new("cactus_3_jump_over_with_axe",
             new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(14, 7, 14, 9, 'Y').Put(3, 9, 'S').Put(25, 9, 'G'),
@@ -383,7 +391,9 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
         NotePlan(plan);
 
         var sim = new MiniPhysics(g, start) { PickPower = sc.PickPower, Platforms = sc.Platforms, Blocks = sc.Blocks };
-        var follower = new PathFollower(plan.Steps, start: start);
+        // The sim's tools have tileBoost -1 (Copper/Tin): the follower checks the same reach before every swing.
+        var reach = Gather.ReachSpec.Vanilla(sim.TileBoost);
+        var follower = new PathFollower(plan.Steps, start: start, digReach: reach, cutReach: reach);
         var trace = new Queue<string>();
         FollowerOutput o = default;
         int tick = 0, replans = 0;
@@ -398,7 +408,7 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
                 output.WriteLine($"replan #{replans} at tick {tick} from {sim.StandingTile}: {Describe(o)}");
                 plan = Plan(g, sim.StandingTile, goal, sc);
                 NotePlan(plan);
-                follower = new PathFollower(plan.Steps, start: sim.StandingTile);
+                follower = new PathFollower(plan.Steps, start: sim.StandingTile, digReach: reach, cutReach: reach);
                 o = follower.Tick(sim.Kinematics, g);
                 if (o.Status == FollowerStatus.Arrived) break;
             }

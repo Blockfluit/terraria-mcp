@@ -1,0 +1,38 @@
+{
+ "name": "cactus field: move_to off a ledge (Copper Axe reach)",
+ "why": "seen in game (desert cactus field): standing on a 2-wide ledge among tall cacti, move_to planned to cut the nearest column 3 tiles to the side and 3 rows below the feet, out of the Copper Axe's real reach (tileBoost -1: 2 rows below the feet); it swung at it ('used Copper Axe', no damage) until 'stuck: no progress for 20 s'. Planned cuts now use the axe's real reach; the follower and move_to notice swings that do nothing. Read metrics hits (<= 1)",
+ "anchor": {
+  "dx": 560
+ },
+ "setup": {
+  "place_tiles": [
+   {"x1": -16, "y1": -30, "x2": 26, "y2": 8, "clear": true},
+   {"x1": -14, "y1": 0, "x2": 24, "y2": 8, "tile": "Obsidian"},
+   {"x1": -14, "y1": 0, "x2": 24, "y2": 0, "tile": "Sand"},
+   {"x1": 0, "y1": -5, "x2": 1, "y2": -1, "tile": "Obsidian"},
+   {"x1": -6, "y1": -10, "x2": -6, "y2": -1, "tile": "Cactus"},
+   {"x1": -3, "y1": -10, "x2": -3, "y2": -1, "tile": "Cactus"},
+   {"x1": 4, "y1": -10, "x2": 4, "y2": -1, "tile": "Cactus"},
+   {"x1": 8, "y1": -9, "x2": 8, "y2": -1, "tile": "Cactus"}
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 0,
+  "y": -6,
+  "clear_inventory": true,
+  "items": [{"name": "Copper Pickaxe"}, {"name": "Copper Axe"}],
+  "life": 100,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 2,
+ "report": true,
+ "steps": [
+  {"method": "move_to", "params": {"x": 16, "y": -1}, "timeout_s": 60}
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {"x": 16, "y": -1, "tol": 1}
+ }
+}

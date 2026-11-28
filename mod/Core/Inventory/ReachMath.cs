@@ -11,10 +11,8 @@ public static class ReachMath
     /// </summary>
     public static bool InItemRange(float posX, float posY, int width, int height, int rangeX, int rangeY, int tileBoost,
         int tx, int ty) =>
-        posX / 16f - rangeX - tileBoost <= tx
-        && (posX + width) / 16f + rangeX + tileBoost - 1f >= tx
-        && posY / 16f - rangeY - tileBoost <= ty
-        && (posY + height) / 16f + rangeY + tileBoost - 2f >= ty;
+        Gather.Reach.InRange(posX / 16f, posY / 16f, width / 16f, height / 16f, new TilePoint(tx, ty),
+            new Gather.ReachSpec(rangeX, rangeY, tileBoost));
 
     /// <summary>Does tile (tx,ty) intersect the player's hitbox? (Solid tiles can't be placed there.)</summary>
     public static bool OverlapsBody(float posX, float posY, int width, int height, int tx, int ty)
