@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, check, validate, metricsOf, formatMetrics, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
+import { translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -103,6 +103,7 @@ async function runScenario(b, sc) {
   await waitGame(b, sc.settle_s ?? 1); // liquids settle, lighting catches up, the player lands
 
   let report = null;
+  const itemsBefore = sc.report ? buildItemsOf(await b.ok("get_inventory")) : null;
   const notes = []; // benchmark: steps whose task didn't succeed (e.g. a shelter that failed), shown on the BENCH line
   const startUpdate = (await b.ok("dev_status")).fastDev.gameUpdateCount;
   for (const [i, raw] of sc.steps.entries()) {
@@ -151,7 +152,8 @@ async function runScenario(b, sc) {
   const endStatus = await b.ok("dev_status");
   const gameS = (endStatus.fastDev.gameUpdateCount - startUpdate) / 60;
   // Benchmarks ("report": true): what god mode counted and the bosses' life left (docs/FAST-DEV.md).
-  const metrics = sc.report ? { ...metricsOf(endStatus.god, state.boss), task: report ? `${report.name} ${report.status}${report.reason ? `: ${report.reason}` : ""}` : undefined } : undefined;
+  const metrics = sc.report ? { ...metricsOf(endStatus.god, state.boss), task: report ? `${report.name} ${report.status}${report.reason ? `: ${report.reason}` : ""}` : undefined,
+    used: itemsBefore ? ((after) => ({ platforms: itemsBefore.platforms - after.platforms, blocks: itemsBefore.blocks - after.blocks }))(buildItemsOf(inventory)) : undefined } : undefined;
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
   await b.call("dev_setup", { clear_hostiles: true });

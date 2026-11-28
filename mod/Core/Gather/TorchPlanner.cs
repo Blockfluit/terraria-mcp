@@ -64,5 +64,9 @@ public static class TorchPlanner
 /// <param name="Dug">Tiles broken while digging.</param>
 /// <param name="TorchesPlaced">Torches placed.</param>
 /// <param name="StoppedBecause">Why it stopped short (null on success).</param>
+/// <param name="PlatformsUsed">Platforms its walks placed (bridges, climbs, build-downs).</param>
+/// <param name="BlocksUsed">Cheap blocks (dirt, stone…) its walks placed.</param>
+/// <param name="PlatformsLeft">Platforms in the inventory at the end.</param>
 public sealed record ExploreResult(int Covered, int Dug, int TorchesPlaced,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StoppedBecause = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StoppedBecause = null,
+    int PlatformsUsed = 0, int BlocksUsed = 0, int PlatformsLeft = 0);

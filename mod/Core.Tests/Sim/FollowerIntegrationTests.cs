@@ -17,7 +17,7 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
             PlayerPhysics.Vanilla);
 
     internal sealed record Scenario(string Name, GridBuilder Grid, MovementProfile Profile, PathOptions Options, int MaxTicks,
-        int PickPower = 35, int Platforms = 100, int Blocks = 0);
+        int PickPower = 35, int Platforms = 100, int Blocks = 0, int MaxPlaced = int.MaxValue);
 
     private static readonly Dictionary<string, Scenario> Scenarios = new Scenario[]
     {
@@ -51,6 +51,19 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
         new("cactus_box_cut_out_with_platforms",
             new GridBuilder(24, 14).Fill(0, 12, 23, 13, '#').Fill(4, 2, 4, 11, 'Y').Fill(7, 2, 7, 11, 'Y').Put(5, 11, 'S').Put(16, 11, 'G'),
             Real(pick: 35, builds: 30, axe: true), new(), 1500),
+        // The engine's 35-cactus-box layout: an undiggable floor (obsidian), cacti 9, 9, 7 and 6 tall around the player.
+        // Seen there: with platforms it pillared 14 up and over the 9-tall cactus instead of cutting it (40 per cactus
+        // tile then); now it cuts that one and spends at most a couple of platforms on the 6-tall one.
+        new("cactus_box_hard_floor_with_platforms",
+            new GridBuilder(40, 16).Fill(0, 14, 39, 15, 'X').Fill(13, 5, 13, 13, 'Y').Fill(16, 5, 16, 13, 'Y')
+                .Fill(10, 7, 10, 13, 'Y').Fill(20, 8, 20, 13, 'Y').Put(14, 13, 'S').Put(32, 13, 'G'),
+            Real(pick: 35, builds: 30, axe: true), new(), 1500, MaxPlaced: 3),
+        // Seen in game (a column of 13 platforms left beside a small hill with a cactus): a hill 3 tall with a 7-tall
+        // cactus on its near edge, an undiggable floor. Cut the cactus (or a couple of platforms), never a tall pillar.
+        new("hill_with_tall_cactus_on_its_edge",
+            new GridBuilder(44, 22).Fill(0, 20, 43, 21, 'X').Fill(16, 17, 30, 19, 'X').Fill(16, 10, 16, 16, 'Y')
+                .Put(4, 19, 'S').Put(38, 19, 'G'),
+            Real(pick: 35, builds: 30, axe: true), new(), 1500, MaxPlaced: 2),
         // A cactus the player can jump: jumped, never cut, even with an axe.
         new("cactus_3_jump_over_with_axe",
             new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(14, 7, 14, 9, 'Y').Put(3, 9, 'S').Put(25, 9, 'G'),
@@ -407,6 +420,7 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
         Assert.Null(sim.Hurt);
         Assert.Equal(plan.Steps.Count > 0 ? plan.Steps[^1].Pos : sim.StandingTile, sim.StandingTile);
         Assert.Equal(0, sim.Misuse);
+        Assert.True(sim.Placed.Count <= sc.MaxPlaced, $"placed {sim.Placed.Count} tiles, at most {sc.MaxPlaced} expected");
         // (A cut cactus brings down the segments above it too.)
         Assert.All(sim.Mined.Where(t => !cactusTiles.Contains(t)), t => Assert.Contains(t, plannedDigs));
         Assert.All(sim.Mined.Where(cactusTiles.Contains), t => Assert.Contains(plannedDigs, d => d.X == t.X && d.Y >= t.Y));

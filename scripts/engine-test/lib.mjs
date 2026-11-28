@@ -39,6 +39,23 @@ export function countItem(inv, name) {
   return n;
 }
 
+/** Build items a walk can place, from a get_inventory result: {platforms (any "... Platform"), blocks (the cheap blocks
+ * walks build with: dirt, mud, stone, ash, clay, wood)}. A report scenario's metrics show how many it used. */
+export function buildItemsOf(inv) {
+  const blocks = ["dirt block", "mud block", "stone block", "ash block", "clay block", "wood"];
+  let platforms = 0, b = 0;
+  for (const v of Object.values(inv ?? {})) {
+    if (!Array.isArray(v)) continue;
+    for (const s of v) {
+      if (!s || typeof s.name !== "string") continue;
+      const n = s.name.toLowerCase();
+      if (n.endsWith(" platform")) platforms += s.stack ?? 1;
+      else if (blocks.includes(n)) b += s.stack ?? 1;
+    }
+  }
+  return { platforms, blocks: b };
+}
+
 /** ">=1", "<=0", "==3", ">2", "<5" or a bare number (= equality) against n. */
 export function compare(spec, n) {
   if (typeof spec === "number") return n === spec;
@@ -64,6 +81,11 @@ export function check(expect = {}, seen) {
   if (expect.task !== undefined) {
     const st = report?.status ?? "none";
     if (st !== expect.task) f.push(`task ${report?.name ?? "?"} ${st}${report?.reason ? ` (${report.reason})` : ""}, expected ${expect.task}`);
+  }
+  for (const [key, spec] of Object.entries(expect.result ?? {})) {
+    // result: {field: comparison} on the last task's report.result, e.g. {"placed": ">=58", "platformsUsed": "<=3"}.
+    const v = report?.result?.[key];
+    if (typeof v !== "number" || !compare(spec, v)) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
   }
   if (expect.reason_contains !== undefined && !(report?.reason ?? "").includes(expect.reason_contains))
     f.push(`reason '${report?.reason ?? ""}' does not contain '${expect.reason_contains}'`);
@@ -127,6 +149,7 @@ export function formatMetrics(m) {
   const parts = [];
   if (m.hits !== undefined) parts.push(`hits ${m.hits}, damage taken ${m.damageTaken} (worst ${m.worstHit}), deaths prevented ${m.deathsPrevented}, boss damage dealt ${m.bossDamageDealt} in ${m.seconds} s${m.hitsBy ? ` [hit by: ${m.hitsBy}]` : ""}`);
   if (m.task) parts.push(`last task: ${m.task}`);
+  if (m.used) parts.push(`used ${m.used.platforms} platforms, ${m.used.blocks} blocks`);
   parts.push(m.bosses.length ? "bosses left: " + m.bosses.map((b) => `${b.name} ${b.life}/${b.lifeMax}${b.segments ? ` (${b.segments} segments)` : ""}`).join(", ") : "no boss alive");
   return parts.join("; ");
 }

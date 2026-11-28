@@ -236,6 +236,9 @@
   }
  ],
  "expect": {
-  "alive": true
+  "alive": true,
+  "result": {
+   "platformsUsed": "<=12"
+  }
  }
 }
