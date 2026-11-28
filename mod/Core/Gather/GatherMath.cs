@@ -4,9 +4,25 @@ using LlmPlayer.Core.Nav;
 namespace LlmPlayer.Core.Gather;
 
 /// <summary>Tool reach: <c>Player.tileRangeX/Y</c> (vanilla 5/4) plus the held tool's <c>Item.tileBoost</c>.</summary>
-public readonly record struct ReachSpec(int RangeX, int RangeY, int TileBoost);
+public readonly record struct ReachSpec(int RangeX, int RangeY, int TileBoost)
+{
+    /// <summary>Vanilla <c>Player.tileRangeX/Y</c>.</summary>
+    public const int VanillaRangeX = 5, VanillaRangeY = 4;
 
-/// <summary>Can the player's tool reach a tile? Mirrors vanilla <c>Player.IsTargetTileInItemRange</c> (1.4.4).</summary>
+    /// <summary>Vanilla ranges with a tool's tileBoost.</summary>
+    public static ReachSpec Vanilla(int tileBoost) => new(VanillaRangeX, VanillaRangeY, tileBoost);
+
+    /// <summary>The shortest-reaching early tools (Copper/Tin Pickaxe and Axe: tileBoost -1). Checked in game (instance
+    /// 2): a Copper Axe swung from the ground cuts a cactus 2 rows below the feet but not 3.</summary>
+    public static ReachSpec WeakTool => Vanilla(-1);
+}
+
+/// <summary>
+/// Can the player's tool hit a tile? THE reach check for pickaxes, axes and hammers (and item placement): mirrors
+/// vanilla <c>Player.IsTargetTileInItemRange</c> (1.4.4), the hitbox grown by tileRange + tileBoost. Used by the
+/// planner's dig/cut steps (<see cref="CanHit"/> from a stand), the path follower and TileWorker (<see cref="InRange"/>
+/// on the real hitbox), use_item and placing.
+/// </summary>
 public static class Reach
 {
     private const float HitboxHeight = PlayerPhysics.HitboxHeightPx / (float)PlayerPhysics.TilePx;
@@ -16,9 +32,15 @@ public static class Reach
     /// <c>left - rx - boost ≤ tx ≤ right + rx + boost - 1</c> and <c>top - ry - boost ≤ ty ≤ bottom + ry + boost - 2</c>.
     /// <paramref name="margin"/> (tiles) shrinks the reach on every side, to tolerate imprecise stopping.
     /// </summary>
-    public static bool InRange(float left, float top, float width, float height, TilePoint target, ReachSpec r, float margin = 0f)
+    public static bool InRange(float left, float top, float width, float height, TilePoint target, ReachSpec r, float margin = 0f) =>
+        InRange(left, top, width, height, target, r, margin, margin);
+
+    /// <summary><see cref="InRange(float,float,float,float,TilePoint,ReachSpec,float)"/> with separate sideways and
+    /// vertical margins.</summary>
+    public static bool InRange(float left, float top, float width, float height, TilePoint target, ReachSpec r,
+        float marginX, float marginY)
     {
-        float rx = r.RangeX + r.TileBoost - margin, ry = r.RangeY + r.TileBoost - margin;
+        float rx = r.RangeX + r.TileBoost - marginX, ry = r.RangeY + r.TileBoost - marginY;
         return left - rx <= target.X
             && left + width + rx - 1f >= target.X
             && top - ry <= target.Y
@@ -29,6 +51,23 @@ public static class Reach
     public static bool FromStand(TilePoint stand, TilePoint target, ReachSpec r, float margin = 0f) =>
         InRange(stand.X + PlayerPhysics.CenterOffset, stand.Y + 1f - HitboxHeight, PlayerPhysics.HitboxWidth, HitboxHeight,
             target, r, margin);
+
+    /// <summary>Sideways slack a planned swing keeps (<see cref="CanHit"/>): the follower holds the hitbox within
+    /// 0.2 tiles of the stand's centre while it works.</summary>
+    public const float StandSlackX = 0.25f;
+
+    /// <summary>
+    /// Can a tool swung from standing at rest on <paramref name="stand"/> (feet-left tile, hitbox centred) hit
+    /// <paramref name="target"/>? Exact vertically (the feet rest on the floor row), with <paramref name="marginX"/>
+    /// tiles to spare sideways. The planner's dig and cactus-cut steps use it.
+    /// </summary>
+    public static bool CanHit(TilePoint stand, TilePoint target, ReachSpec r, float marginX = StandSlackX) =>
+        InRange(stand.X + PlayerPhysics.CenterOffset, stand.Y + 1f - HitboxHeight, PlayerPhysics.HitboxWidth, HitboxHeight,
+            target, r, marginX, 0f);
+
+    /// <summary>The real hitbox (kinematics: hitbox left edge and feet row in tiles) reaches <paramref name="target"/>.</summary>
+    public static bool FromKinematics(PlayerKinematics k, TilePoint target, ReachSpec r, float margin = 0f) =>
+        InRange(k.X, k.Y + 1f - HitboxHeight, PlayerPhysics.HitboxWidth, HitboxHeight, target, r, margin);
 }
 
 /// <summary>

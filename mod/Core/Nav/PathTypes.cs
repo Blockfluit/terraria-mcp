@@ -24,6 +24,8 @@ public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? 
 /// <param name="EndSubmergedOk">A <see cref="GoalSet"/> member may end the path with the head under water, standing on
 /// the bottom (not afloat): for grabbing an item lying under water, where the caller walks back out right after. Without
 /// it a non-swimmer's path never ends with the head under (it would be left there to drown).</param>
+/// <param name="NoWork">Tiles the plan may not dig or cut (they stay solid / hazards): ones a swing was seen to do
+/// nothing to this walk (out of the real reach, or harder than they looked), so the next plan finds another way.</param>
 public sealed record PathOptions(
     bool AllowDig = true,
     bool AllowBuild = true,
@@ -34,7 +36,8 @@ public sealed record PathOptions(
     bool DigToGoal = false,
     bool BestEffort = false,
     IReadOnlySet<TilePoint>? GoalSet = null,
-    bool EndSubmergedOk = false);
+    bool EndSubmergedOk = false,
+    IReadOnlySet<TilePoint>? NoWork = null);
 
 /// <param name="ResolvedGoal">Where the search actually aimed: the requested goal, or the nearest standable cell
 /// when the requested one wasn't (snapped up to <see cref="Pathfinder.GoalSearchRadius"/> tiles). A successful

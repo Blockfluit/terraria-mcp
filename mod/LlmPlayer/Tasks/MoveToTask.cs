@@ -106,6 +106,11 @@ public sealed class MoveToTask : IGameTask<GameCtx>
 
     private PlanJob? _job;
     private PathFollower? _follower;
+    /// <summary>Dig/cut tiles this walk's swings did nothing to (out of the real reach, or tougher than planned):
+    /// later plans leave them alone (<see cref="PathOptions.NoWork"/>).</summary>
+    private readonly HashSet<TilePoint> _noWork = new();
+    private readonly SwingProgress _swings = new();
+    public const int MaxNoWorkTiles = 32;
     private bool _partial, _pathCrossesUnknown;
     private TilePoint? _resolvedGoal;
     private ProgressGuard _progress = new(maxStalls: 3);
@@ -249,6 +254,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             case FollowerStatus.NeedsReplan:
                 bool progressed = _stepsAtPlan - _follower.RemainingSteps > 0;
                 string what = o.Status == FollowerStatus.Stuck ? "stuck" : "path changed";
+                if (_follower.UnreachableWork is { } far)
+                {
+                    // The plan counted on working a tile from a stand the tool doesn't reach it from.
+                    NoteNoWork(far);
+                    what = $"{far} out of tool reach";
+                }
                 _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}";
                 DropFollower();
                 ControlState.Pending = default;
@@ -267,6 +278,19 @@ public sealed class MoveToTask : IGameTask<GameCtx>
 
         var intent = o.Intent;
         if (!HoldToolFor(p, o.Current)) intent.UseItem = false; // wait for the right item before swinging
+        if (SwingsDoNothing(p, o.Current, intent))
+        {
+            // Swinging at a tile that takes no damage (seen in game: a cactus out of the axe's real reach, swung at
+            // until the 20 s stall watchdog): plan again without working that tile.
+            var w = o.Current!.Value.WorkTile!.Value;
+            NoteNoWork(w);
+            _lastFailure = $"swings did nothing to {w}";
+            DropFollower();
+            ControlState.Pending = default;
+            if (++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
+            StartPlan(p, here);
+            return GameTaskStatus.Running;
+        }
         UseDoor(p, intent, o.Current);
         ControlState.Pending = intent;
         return GameTaskStatus.Running;
@@ -390,7 +414,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         // The search started from the normalized start (FindPath): the follower's first "previous position" must match.
         _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(ctx.Grid, job.Start), physics: ProfileBuilder.Physics(ctx.Player),
-            canSwim: ProfileBuilder.CanSwim(ctx.Player), waterWalk: job.Profile.WaterWalk, lavaWalk: job.Profile.LavaWalk);
+            canSwim: ProfileBuilder.CanSwim(ctx.Player), waterWalk: job.Profile.WaterWalk, lavaWalk: job.Profile.LavaWalk,
+            digReach: ToolReach.Of(ctx.Player, HeldItemLease.BestPickaxe(ctx.Player)),
+            cutReach: ToolReach.Of(ctx.Player, ChopTreeTask.BestAxe(ctx.Player)));
+        _swings.Reset();
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(ctx.Grid, r.Steps);
         _ticksSincePlan = 0;
@@ -423,10 +450,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         bool onTrail = Trail.Target != null;
         // Replans stick to the current partial target unless a clearly better one appears (no ping-pong between two).
         var hint = _route.BeforePlan(here, target);
-        _job = new PlanJob(here, target, profile, onTrail
+        var options = onTrail
             ? new PathOptions(_allowDig, _allowBuild, GoalTolerance: TrailTravel.ReachedRadius)
             : new PathOptions(_allowDig, _allowBuild, GoalTolerance: _tolerance, DigToGoal: DigToGoal && _allowDig, GoalSet: _goalSet,
-                EndSubmergedOk: EndSubmergedOk && _goalSet != null), hint);
+                EndSubmergedOk: EndSubmergedOk && _goalSet != null);
+        // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
+        if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
+        _job = new PlanJob(here, target, profile, options, hint);
     }
 
     /// <summary>The trail started or ended: the progress measure changed meaning, so start a fresh guard.</summary>
@@ -456,6 +486,23 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         if (_goal == default(TilePoint) && _follower == null && _job == null) _goal = t;
         else if (Chebyshev(t, _goal) > 2 && _ticksSincePlan >= EntityReplanTicks) _goal = t;
         return true;
+    }
+
+    private void NoteNoWork(TilePoint t)
+    {
+        if (_noWork.Count < MaxNoWorkTiles) _noWork.Add(t);
+    }
+
+    /// <summary>A Dig step's swings (the tool held, "use" pressed) have done no damage to its tile for
+    /// <see cref="SwingProgress.MaxIdleSwings"/> whole swings.</summary>
+    private bool SwingsDoNothing(Player p, PathStep? step, ControlIntent intent)
+    {
+        if (step is not { Kind: MoveKind.Dig, WorkTile: { } w } || !intent.UseItem)
+        {
+            _swings.Reset();
+            return false;
+        }
+        return _swings.Observe(w, p.itemAnimation, ToolReach.TileDamage(p, w.X, w.Y));
     }
 
     private bool HoldToolFor(Player p, PathStep? step)
