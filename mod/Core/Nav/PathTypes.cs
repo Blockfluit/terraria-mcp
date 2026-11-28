@@ -26,6 +26,11 @@ public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? 
 /// it a non-swimmer's path never ends with the head under (it would be left there to drown).</param>
 /// <param name="NoWork">Tiles the plan may not dig or cut (they stay solid / hazards): ones a swing was seen to do
 /// nothing to this walk (out of the real reach, or harder than they looked), so the next plan finds another way.</param>
+/// <param name="DigUnknown">Unknown tiles count as rock the pickaxe can dig (and stand on): the worst case for cost, and
+/// the one every unseen tile can be handled as (a dug tile that turns out open is skipped by the follower, and plans
+/// crossing Unknown are redone as tiles come into view). Only the fallback when the known tiles hold no route
+/// (<see cref="Pathfinder.FindPathOrDigUnknown"/>): unseen tiles otherwise count as open air nothing stands on, which
+/// can't be climbed through (no platform into an unseen cell, nothing to stand on to dig from). Needs AllowDig.</param>
 public sealed record PathOptions(
     bool AllowDig = true,
     bool AllowBuild = true,
@@ -37,7 +42,8 @@ public sealed record PathOptions(
     bool BestEffort = false,
     IReadOnlySet<TilePoint>? GoalSet = null,
     bool EndSubmergedOk = false,
-    IReadOnlySet<TilePoint>? NoWork = null);
+    IReadOnlySet<TilePoint>? NoWork = null,
+    bool DigUnknown = false);
 
 /// <param name="ResolvedGoal">Where the search actually aimed: the requested goal, or the nearest standable cell
 /// when the requested one wasn't (snapped up to <see cref="Pathfinder.GoalSearchRadius"/> tiles). A successful
@@ -48,4 +54,9 @@ public sealed record PathResult(
     IReadOnlyList<PathStep> Steps,
     string? FailureReason,
     int NodesExpanded,
-    TilePoint? ResolvedGoal = null);
+    TilePoint? ResolvedGoal = null)
+{
+    /// <summary>The search classified Unknown tiles (a failure there may have a route through unseen ground:
+    /// <see cref="Pathfinder.ShouldDigUnknown"/>).</summary>
+    public bool SawUnknown { get; init; }
+}

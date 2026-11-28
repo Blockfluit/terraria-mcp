@@ -125,6 +125,11 @@ public sealed class PlanJob
 
     public void Cancel() => _cancelled = true;
 
+    /// <summary>The search is the second one, through unseen tiles as rock (<see cref="PathOptions.DigUnknown"/>), after
+    /// the known tiles held no route.</summary>
+    private bool _digUnknown;
+    private PathResult? _knownFailure;
+
     /// <summary>Advance the job; true once <see cref="Result"/> is set. Call on the thread that owns `source`.</summary>
     public bool Step(ITileGrid source)
     {
@@ -153,7 +158,8 @@ public sealed class PlanJob
         {
             SealEdges();
             var snapshot = new ArrayTileGrid(_x0, _y0, _tiles);
-            _search = Task.Run(() => Search(snapshot));
+            var options = _digUnknown ? _options with { DigUnknown = true } : _options;
+            _search = Task.Run(() => Search(snapshot, options));
             return false;
         }
         if (!_search.IsCompleted) return false;
@@ -164,7 +170,19 @@ public sealed class PlanJob
         else
         {
             var (result, goal, partial) = _search.Result;
-            if (!result.Success && result.FailureReason?.StartsWith("unreachable") == true && Widen()) return false;
+            if (_digUnknown && !result.Success && _knownFailure is { } known) result = known; // report the known-tiles failure
+            else if (!result.Success && result.FailureReason?.StartsWith("unreachable") == true && Widen()) return false;
+            else if (!_digUnknown && Pathfinder.ShouldDigUnknown(result, _profile, _options) && !_cancelled)
+            {
+                // No route over the known tiles even in the widest window: once more digging through the unseen ones
+                // (Pathfinder.FindPathOrDigUnknown), against the same snapshot.
+                _digUnknown = true;
+                _knownFailure = result;
+                var snapshot = new ArrayTileGrid(_x0, _y0, _tiles);
+                var options = _options with { DigUnknown = true };
+                _search = Task.Run(() => Search(snapshot, options));
+                return false;
+            }
             Result = result;
             PlannedGoal = goal;
             IsPartial = partial;
@@ -201,22 +219,22 @@ public sealed class PlanJob
     public const int MaxPartialCandidates = 5;
     private const int CandidateSpacing = 6;
 
-    private (PathResult, TilePoint, bool) Search(ArrayTileGrid g)
+    private (PathResult, TilePoint, bool) Search(ArrayTileGrid g, PathOptions options)
     {
         var goal = RequestedGoal;
         if (Inside(goal, EdgeKeepOut))
         {
-            var direct = Pathfinder.FindPath(g, Start, goal, _profile, _options);
+            var direct = Pathfinder.FindPath(g, Start, goal, _profile, options);
             // Out of search budget on a long trip (not a dead end: the search simply ran out of nodes, typical where
             // digging makes every tile an option): get as close as the search got and replan from there, like a goal
             // beyond the window. Seen in the real-terrain fuzz: 60-150 tile trips through caves failed outright
             // ("unreachable: searched 20000 nodes") although each half of them planned fine.
-            if (direct.Success || direct.NodesExpanded < _options.MaxNodes) return (direct, goal, false);
-            return Hinted(g, double.MaxValue) ?? Closest(g) ?? (direct, goal, false);
+            if (direct.Success || direct.NodesExpanded < options.MaxNodes) return (direct, goal, false);
+            return Hinted(g, double.MaxValue, options) ?? Closest(g, options) ?? (direct, goal, false);
         }
 
         var candidates = KnownStandableTowardGoal(g, goal, MaxPartialCandidates);
-        if (Hinted(g, candidates.Count > 0 ? Distance(candidates[0], goal) : double.MaxValue) is { } kept) return kept;
+        if (Hinted(g, candidates.Count > 0 ? Distance(candidates[0], goal) : double.MaxValue, options) is { } kept) return kept;
         if (candidates.Count == 0)
             return (new PathResult(false, Array.Empty<PathStep>(),
                 $"unreachable: no known standable ground toward {RequestedGoal} within the planning window", 0), RequestedGoal, false);
@@ -224,25 +242,25 @@ public sealed class PlanJob
         foreach (var c in candidates)
         {
             if (_cancelled) break;
-            var r = Pathfinder.FindPath(g, Start, c, _profile, _options with { GoalSet = null }); // an intermediate target: it ends the search
+            var r = Pathfinder.FindPath(g, Start, c, _profile, options with { GoalSet = null }); // an intermediate target: it ends the search
             if (r.Success) return (r, c, true);
             last = r;
         }
         // Every candidate sits somewhere unreachable (seen in game: all five in one sealed pocket): head for the
         // reachable spot closest to the goal and replan from there.
-        return Closest(g) ?? (last!, candidates[0], true);
+        return Closest(g, options) ?? (last!, candidates[0], true);
     }
 
     /// <summary>A partial plan to the hinted target (the previous plan's), or null: no hint, the target can't be stood on
     /// any more, a candidate <paramref name="bestDistance"/> from the goal beats it by more than the hint's margin, or
     /// no path leads there now.</summary>
-    private (PathResult, TilePoint, bool)? Hinted(ArrayTileGrid g, double bestDistance)
+    private (PathResult, TilePoint, bool)? Hinted(ArrayTileGrid g, double bestDistance, PathOptions options)
     {
         if (_hint is not { } h || _cancelled) return null;
         var t = h.Target;
         if (!Inside(t, EdgeKeepOut) || !Pathfinder.CanStand(g, t, _profile)) return null;
         if (bestDistance < Distance(t, RequestedGoal) - h.SwitchMargin) return null;
-        var r = Pathfinder.FindPath(g, Start, t, _profile, _options with { GoalSet = null });
+        var r = Pathfinder.FindPath(g, Start, t, _profile, options with { GoalSet = null });
         return r.Success ? (r, t, true) : null;
     }
 
@@ -251,16 +269,16 @@ public sealed class PlanJob
     /// <summary>A partial plan to the reachable spot closest to the goal, or null. Known routes first (no digging):
     /// digging made "straight down toward the goal" look cheapest and the player dug a new shaft into unlit rock instead
     /// of taking the known shaft and tunnels (seen in game).</summary>
-    private (PathResult, TilePoint, bool)? Closest(ArrayTileGrid g)
+    private (PathResult, TilePoint, bool)? Closest(ArrayTileGrid g, PathOptions options)
     {
-        if (!_cancelled && _options.AllowDig)
+        if (!_cancelled && options.AllowDig)
         {
-            var walk = Pathfinder.FindPath(g, Start, RequestedGoal, _profile, _options with { BestEffort = true, AllowDig = false });
+            var walk = Pathfinder.FindPath(g, Start, RequestedGoal, _profile, options with { BestEffort = true, AllowDig = false });
             if (walk.Success && walk.Steps.Count > 0 && walk.ResolvedGoal is { } wend) return (walk, wend, true);
         }
         if (!_cancelled)
         {
-            var best = Pathfinder.FindPath(g, Start, RequestedGoal, _profile, _options with { BestEffort = true });
+            var best = Pathfinder.FindPath(g, Start, RequestedGoal, _profile, options with { BestEffort = true });
             if (best.Success && best.Steps.Count > 0 && best.ResolvedGoal is { } end) return (best, end, true);
         }
         return null;

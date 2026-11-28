@@ -127,6 +127,19 @@ public static class ExploreTargets
         return null;
     }
 
+    /// <summary>Rows one dig-up leg of explore up climbs at most.</summary>
+    public const int DigUpChunk = 15;
+
+    /// <summary>
+    /// explore up with no visible ground above (or walking there stalled): the next leg's goal, straight above the body
+    /// <see cref="DigUpChunk"/> rows (less when fewer remain), for a walk that may dig to a goal inside rock
+    /// (<see cref="Nav.PathOptions.DigToGoal"/>). The planner digs the way: a staircase or a platform pillar through
+    /// rock, platforms through open air, unseen tiles as rock (<see cref="Nav.PathOptions.DigUnknown"/>). Seen in game:
+    /// deep in a cavern under dark caves, explore up failed "digging upward isn't supported" and nothing else climbed.
+    /// </summary>
+    public static TilePoint DigUp(TilePoint here, int remaining) =>
+        new(here.X, here.Y - Math.Clamp(remaining, 1, DigUpChunk));
+
     /// <summary>Within 2 tiles of a spot a walk already failed to reach.</summary>
     private static bool NearFailed(TilePoint p, IReadOnlyCollection<TilePoint> failed)
     {
