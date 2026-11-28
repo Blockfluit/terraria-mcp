@@ -7,8 +7,10 @@ public enum TunnelDir { Down, Left, Right }
 /// <summary>A tunnel explore_caves digs once its cave pocket is exhausted: walk to <see cref="Start"/>, then dig
 /// <see cref="Dir"/> (a 2-wide shaft down, or a 3-tall tunnel sideways). <see cref="ToUnknown"/>: tiles of known
 /// rock/open space before the first Unknown tile in the corridor; <see cref="UnknownMass"/>: Unknown tiles in the
-/// window beyond it.</summary>
-public sealed record TunnelChoice(TunnelDir Dir, TilePoint Start, int ToUnknown, int UnknownMass, int Score);
+/// window beyond it; <see cref="Length"/>: how far to dig (<see cref="CaveTunnel.MaxTiles"/>, less where explore_caves'
+/// bounds end sooner).</summary>
+public sealed record TunnelChoice(TunnelDir Dir, TilePoint Start, int ToUnknown, int UnknownMass, int Score,
+    int Length = CaveTunnel.MaxTiles);
 
 /// <summary>A direction (from a start) that was ruled out, and why (e.g. "lava near the tunnel at (10,20)").</summary>
 public sealed record TunnelRefusal(TunnelDir Dir, TilePoint Start, string Why);
@@ -36,7 +38,9 @@ public sealed record TunnelDecision(TunnelChoice? Choice, IReadOnlyList<TunnelRe
 /// the window beyond it (<see cref="LookBeyond"/> deep, <see cref="LookSide"/> to each side): a large unrevealed
 /// region, where the caves are.</item>
 /// <item>Score (lowest wins): 2 x tiles to the unknown + half the walk to the start + <see cref="SidePenalty"/> for
-/// sideways (deeper is better: Life Crystals and the cavern layer are below) − a bonus for a larger unknown mass.</item>
+/// sideways (deeper is better: Life Crystals and the cavern layer are below) − a bonus for a larger unknown mass,
+/// plus the <see cref="ExploreSteer"/> adjustment (direction bonus/penalty; bounds shorten the corridor and hide
+/// unknown cells outside them).</item>
 /// </list>
 /// </summary>
 public static class CaveTunnel
@@ -44,18 +48,26 @@ public static class CaveTunnel
     public const int MaxTiles = 40, LavaMargin = 3, MinUnknownMass = 30, LookBeyond = 12, LookSide = 8;
     public const int SidePenalty = 8, StartsPerDir = 4;
 
+    /// <summary>A tunnel the bounds would cut shorter than this isn't worth digging.</summary>
+    public const int MinBoundedTiles = 4;
+
     public static TunnelDecision Choose(ITileGrid g, TilePoint here, TilePoint origin, int radius, int pickPower,
-        Func<TunnelDir, TilePoint, bool>? tried = null, int maxTiles = MaxTiles)
+        Func<TunnelDir, TilePoint, bool>? tried = null, int maxTiles = MaxTiles, ExploreSteer? steer = null)
     {
         var refused = new List<TunnelRefusal>();
         if (pickPower <= 0) return new TunnelDecision(null, refused);
-        var dist = CaveFrontier.Flood(g, here, origin, radius, pickPower);
-        var stands = dist.Keys.Where(s => CaveFrontier.IsStand(g, s)).ToList();
+        var dist = CaveFrontier.Flood(g, here, origin, radius, pickPower, steer: steer);
+        var stands = dist.Keys.Where(s => CaveFrontier.IsStand(g, s) && (steer?.Bounds == null || steer.Bounds.ContainsBody(s))).ToList();
         if (!stands.Contains(here) && CaveFrontier.IsStand(g, here)) { stands.Add(here); dist[here] = 0; }
 
         TunnelChoice? best = null;
         foreach (var dir in new[] { TunnelDir.Down, TunnelDir.Left, TunnelDir.Right })
         {
+            if (steer?.Refuses(dir) is { } no)
+            {
+                refused.Add(new TunnelRefusal(dir, here, no));
+                continue;
+            }
             Func<TilePoint, int> outward = dir switch
             {
                 TunnelDir.Down => s => s.Y,
@@ -76,7 +88,7 @@ public static class CaveTunnel
                     refused.Add(new TunnelRefusal(dir, s, "already tried from here"));
                     continue;
                 }
-                var (choice, why) = Evaluate(g, s, dir, pickPower, maxTiles, dist.GetValueOrDefault(s));
+                var (choice, why) = Evaluate(g, s, dir, pickPower, maxTiles, dist.GetValueOrDefault(s), steer);
                 if (choice == null)
                 {
                     refused.Add(new TunnelRefusal(dir, s, why!));
@@ -89,7 +101,7 @@ public static class CaveTunnel
             // doesn't model jump heights, and a failed walk to the start wasted a whole tunnel).
             if (!starts.Contains(here) && CaveFrontier.IsStand(g, here) && (tried == null || !tried(dir, here)))
             {
-                var (own, _) = Evaluate(g, here, dir, pickPower, maxTiles, 0);
+                var (own, _) = Evaluate(g, here, dir, pickPower, maxTiles, 0, steer);
                 if (own != null && (best == null || own.Score < best.Score)) best = own;
             }
         }
@@ -98,8 +110,14 @@ public static class CaveTunnel
 
     /// <summary>One direction from one start: a choice, or why not.</summary>
     public static (TunnelChoice? Choice, string? Why) Evaluate(ITileGrid g, TilePoint start, TunnelDir dir, int pickPower,
-        int maxTiles = MaxTiles, int walk = 0)
+        int maxTiles = MaxTiles, int walk = 0, ExploreSteer? steer = null)
     {
+        if (steer != null)
+        {
+            int room = steer.Room(start, dir);
+            if (room < MinBoundedTiles) return (null, $"the bounds end {Math.Max(0, room)} tiles that way");
+            maxTiles = Math.Min(maxTiles, room);
+        }
         int? firstUnknown = null;
         for (int k = 1; k <= maxTiles; k++)
         {
@@ -134,10 +152,12 @@ public static class CaveTunnel
                 if (g.Get(c).Kind is TileKind.Water or TileKind.Honey) return (null, $"water next to the tunnel at {c} would flood it");
         }
         if (firstUnknown is not { } fu) return (null, $"no unexplored space within {maxTiles} tiles");
-        int mass = UnknownMass(g, start, dir, fu);
-        if (mass < MinUnknownMass) return (null, $"only {mass} unknown tiles that way");
-        int score = 2 * fu + walk / 2 + (dir == TunnelDir.Down ? 0 : SidePenalty) - Math.Min(mass, 200) / 20;
-        return (new TunnelChoice(dir, start, fu - 1, mass, score), null);
+        int mass = UnknownMass(g, start, dir, fu, steer?.Bounds);
+        if (mass < MinUnknownMass) return (null, $"only {mass} unknown tiles that way" + (steer?.Bounds != null ? " (inside the bounds)" : ""));
+        if (steer?.TooFarBack(start, dir, maxTiles) is { } back) return (null, back);
+        int score = 2 * fu + walk / 2 + (dir == TunnelDir.Down ? 0 : SidePenalty) - Math.Min(mass, 200) / 20
+                    + (steer?.TunnelAdjust(dir) ?? 0);
+        return (new TunnelChoice(dir, start, fu - 1, mass, score, maxTiles), null);
     }
 
     /// <summary>The corridor cells k tiles out from the stand.</summary>
@@ -165,7 +185,7 @@ public static class CaveTunnel
         _ => c.Y >= start.Y - 2 - margin && c.Y <= start.Y + margin && c.X >= start.X && c.X <= start.X + 1 + length,
     };
 
-    private static int UnknownMass(ITileGrid g, TilePoint s, TunnelDir dir, int from)
+    private static int UnknownMass(ITileGrid g, TilePoint s, TunnelDir dir, int from, ExploreBounds? bounds)
     {
         int n = 0;
         for (int k = from; k < from + LookBeyond; k++)
@@ -177,7 +197,7 @@ public static class CaveTunnel
                     TunnelDir.Left => new TilePoint(s.X - k, s.Y - 1 + l),
                     _ => new TilePoint(s.X + 1 + k, s.Y - 1 + l),
                 };
-                if (g.Get(c).Kind == TileKind.Unknown) n++;
+                if (g.Get(c).Kind == TileKind.Unknown && (bounds == null || bounds.Contains(c))) n++;
             }
         return n;
     }

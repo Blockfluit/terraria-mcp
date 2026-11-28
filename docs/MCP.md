@@ -104,7 +104,7 @@ The index below is generated; do not edit between the markers.
 |---|---|---|
 | [`move_to`](MCP-tools.md#move_to) | async task | A\* walk to a tile or entity: jumps, drops, swims, digs, builds platforms, opens doors, lights tunnels. |
 | [`explore`](MCP-tools.md#explore) | async task | Travel a distance in a direction, digging a shaft or tunnel when nothing visible is walkable. |
-| [`explore_caves`](MCP-tools.md#explore_caves) | async task | Systematic cave exploration frontier by frontier; stops when loot such as a Life Crystal comes into view. |
+| [`explore_caves`](MCP-tools.md#explore_caves) | async task | Systematic cave exploration frontier by frontier; stops when loot such as a Life Crystal comes into view; direction/bias and x_min..y_max bounds steer it. |
 | [`door`](MCP-tools.md#door) | instant action | Open or close a door within reach. |
 
 **Gathering and mining**

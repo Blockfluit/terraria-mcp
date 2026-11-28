@@ -583,8 +583,21 @@ describe("registerTools", () => {
         "relocates", "relocations", "failedTunnels", "remembered across calls"])
         expect(tool?.description).toContain(s);
       expect(Object.keys((tool?.inputSchema as { properties: object }).properties).sort()).toEqual(
-        ["collect_pots", "max_platforms", "max_seconds", "radius", "stop_on", "torches"],
+        ["bias", "collect_pots", "direction", "max_platforms", "max_seconds", "radius", "stop_on", "torches",
+          "x_max", "x_min", "y_max", "y_min"],
       );
+      for (const s of ["Steering", "legsToward", "progress", "inside the bounds", "default 0.7"]) expect(tool?.description).toContain(s);
+    });
+
+    it("explore_caves forwards direction, bias and bounds, and rejects bad ones", async () => {
+      const conn = new FakeConn(() => ({ started: true, task: "explore_caves" }));
+      const client = await setup(conn);
+      const args = { direction: "right", bias: 0.9, x_min: 100, x_max: 900, y_min: 300, y_max: 800 };
+      expect((await call(client, "explore_caves", args)).isError).toBeFalsy();
+      expect((await call(client, "explore_caves", { direction: "east" })).isError).toBe(true);
+      expect((await call(client, "explore_caves", { direction: "left", bias: 1.5 })).isError).toBe(true);
+      expect((await call(client, "explore_caves", { x_min: 1.5 })).isError).toBe(true);
+      expect(conn.calls).toEqual([{ method: "explore_caves", params: args }]);
     });
 
     it("wait_for_task passes loot and exploration results through", async () => {

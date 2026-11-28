@@ -1,6 +1,8 @@
 using System.Text.Json;
 using LlmPlayer.Bridge;
 using LlmPlayer.Core.Bridge;
+using LlmPlayer.Core.Gather;
+using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Observe;
 using LlmPlayer.Interact;
 using LlmPlayer.Observe;
@@ -86,11 +88,28 @@ public static class CaveCommands
             var stopOn = StopOn(p);
             int maxPlatforms = Params.Int(p, "max_platforms", ExploreCavesTask.DefaultMaxPlatforms);
             if (maxPlatforms < 0 || maxPlatforms > 9999) throw new CommandError(ErrorCodes.BadParams, "max_platforms must be 0..9999");
-            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms);
+            var (steer, err) = ExploreSteer.FromParams(Params.StringOrNull(p, "direction"),
+                Params.Has(p, "bias") ? Params.Float(p, "bias") : null,
+                OptInt(p, "x_min"), OptInt(p, "x_max"), OptInt(p, "y_min"), OptInt(p, "y_max"), radius);
+            if (err != null) throw new CommandError(ErrorCodes.BadParams, err);
+            if (steer!.Bounds is { } bounds)
+            {
+                var pl = Main.LocalPlayer;
+                var at = NavMath.StandingTile(NavMath.FromPixels(pl.position.X, pl.position.Y, pl.velocity.X, pl.velocity.Y, pl.height));
+                if (!bounds.Contains(at))
+                    throw new CommandError(ErrorCodes.BadParams, $"you are at ({at.X},{at.Y}), outside the bounds ({bounds}): move_to inside them first");
+            }
+            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms, steer);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Radius = radius, MaxSeconds = seconds, StopOn = stopOn.Select(Valuables.Key), MaxPlatforms = maxPlatforms };
+            return new
+            {
+                Started = true, Task = task.Name, Radius = radius, MaxSeconds = seconds, StopOn = stopOn.Select(Valuables.Key), MaxPlatforms = maxPlatforms,
+                Steer = steer.IsNone ? null : steer.ToString(),
+            };
         }, isAction: true);
     }
+
+    private static int? OptInt(JsonElement p, string name) => Params.Has(p, name) ? Params.Int(p, name) : null;
 
     /// <summary>stop_on: an array of kind keys (default <see cref="Valuables.DefaultStopOn"/>; [] = never stop early).</summary>
     private static List<ValuableKind> StopOn(JsonElement p)

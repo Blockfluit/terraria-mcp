@@ -27,16 +27,20 @@ public sealed record RelocateDecision(RelocateChoice? Choice, IReadOnlyList<Tunn
 /// <item>Safety (known cells along the whole corridor; the digging re-checks every tile with DigPlanner): no known
 /// lava within <see cref="CaveTunnel.LavaMargin"/>, no lava/spikes in it, no protected, unbreakable or too-hard tile,
 /// no water/honey where rock is to be dug (it would flood the tunnel). Open caves on the way are fine (walked).</item>
-/// <item>Score (lowest wins): travel distance − a bonus for a more unknown region. <c>blocked</c>: (direction, start)
-/// pairs already tried.</item>
+/// <item>Score (lowest wins): travel distance − a bonus for a more unknown region + the <see cref="ExploreSteer"/>
+/// adjustment (direction bonus/penalty; bounds cut the trip at their edge and hide unknown country outside them).
+/// <c>blocked</c>: (direction, start) pairs already tried.</item>
 /// </list>
 /// </summary>
 public static class CaveRelocate
 {
     public const int Along = 40, Across = 30, MinShare = 85, MaxScan = 240, MaxTravel = 250, MinAway = 20;
 
+    /// <summary>A relocation the bounds would cut shorter than this isn't worth it.</summary>
+    public const int MinBoundedTravel = 10;
+
     public static RelocateDecision Choose(ITileGrid g, TilePoint here, int pickPower,
-        Func<TunnelDir, TilePoint, bool>? blocked = null, int maxScan = MaxScan)
+        Func<TunnelDir, TilePoint, bool>? blocked = null, int maxScan = MaxScan, ExploreSteer? steer = null)
     {
         var refused = new List<TunnelRefusal>();
         RelocateChoice? best = null;
@@ -48,7 +52,12 @@ public static class CaveRelocate
                 refused.Add(new TunnelRefusal(dir, here, "already tried from here"));
                 continue;
             }
-            var (choice, why) = Evaluate(g, here, dir, pickPower, maxScan);
+            if (steer?.Refuses(dir) is { } no)
+            {
+                refused.Add(new TunnelRefusal(dir, here, no));
+                continue;
+            }
+            var (choice, why) = Evaluate(g, here, dir, pickPower, maxScan, steer);
             if (choice == null)
             {
                 refused.Add(new TunnelRefusal(dir, here, why!));
@@ -60,13 +69,20 @@ public static class CaveRelocate
     }
 
     public static (RelocateChoice? Choice, string? Why) Evaluate(ITileGrid g, TilePoint here, TunnelDir dir, int pickPower,
-        int maxScan = MaxScan)
+        int maxScan = MaxScan, ExploreSteer? steer = null)
     {
+        // Bounds: the trip ends at their edge, and unknown country outside them doesn't count.
+        int room = steer?.Room(here, dir) ?? int.MaxValue;
+        var bounds = steer?.Bounds;
+        if (room < MinBoundedTravel) return (null, $"the bounds end {Math.Max(0, room)} tiles that way");
         // Unknown cells per slice k tiles out (a slice: Across cells across the corridor).
         var slice = new int[maxScan + Along + 1];
         for (int k = 1; k < slice.Length; k++)
             for (int l = 0; l < Across; l++)
-                if (g.Get(Cell(here, dir, k, l)).Kind == TileKind.Unknown) slice[k]++;
+            {
+                var c = Cell(here, dir, k, l);
+                if (g.Get(c).Kind == TileKind.Unknown && (bounds == null || bounds.Contains(c))) slice[k]++;
+            }
 
         int window = 0, regionAt = -1, share = 0;
         for (int k = 1; k <= Along; k++) window += slice[k];
@@ -76,11 +92,12 @@ public static class CaveRelocate
             int pct = window * 100 / (Along * Across);
             if (pct >= MinShare) { regionAt = k; share = pct; break; }
         }
-        if (regionAt < 0) return (null, $"no large unexplored region within {maxScan} tiles");
+        if (regionAt < 0) return (null, $"no large unexplored region within {maxScan} tiles" + (bounds != null ? " inside the bounds" : ""));
 
-        int distance = Math.Min(regionAt + Along / 2, MaxTravel);
+        int distance = Math.Min(Math.Min(regionAt + Along / 2, MaxTravel), room);
+        if (steer?.TooFarBack(here, dir, distance) is { } back) return (null, back);
         if (CorridorProblem(g, here, dir, distance, pickPower) is { } problem) return (null, problem);
-        int score = distance - (share - MinShare) / 3;
+        int score = distance - (share - MinShare) / 3 + (steer?.RelocateAdjust(dir) ?? 0);
         return (new RelocateChoice(dir, here, distance, regionAt, share, score), null);
     }
 
