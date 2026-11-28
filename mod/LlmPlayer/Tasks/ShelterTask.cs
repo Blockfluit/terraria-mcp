@@ -95,6 +95,16 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             throw new CommandError(ErrorCodes.BadParams,
                 $"can't build a shelter here: nothing for blocks to attach to at {string.Join(", ", layout.Unanchored)} (stand on wider ground or next to a wall)");
         int need = layout.ToPlace.Count;
+        if (need > have && itemName == null)
+        {
+            int better = BlockSlot(p, null, out _, need);
+            if (better >= 0 && CountOf(p, p.inventory[better].type) >= need)
+            {
+                slot = better;
+                block = p.inventory[slot];
+                have = CountOf(p, block.type);
+            }
+        }
         if (need > have)
             throw new CommandError(ErrorCodes.MissingItem, $"a {Lower(mode)} here needs {need} blocks, only {have} {block.Name} in the inventory");
         if (layout.ToPlace.Any(t => grid.Get(t).Kind == TileKind.Platform) && HeldItemLease.BestPickaxe(p) < 0)
@@ -258,7 +268,9 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     /// <summary>The block to build with: <paramref name="itemName"/> if given (a plain solid block), else the cheapest
     /// plain block in the inventory.</summary>
-    public static int BlockSlot(Player p, string? itemName, out string? why)
+    /// <param name="minCount">Auto choice only: prefer a block type the player has at least this many of (seen in game:
+    /// it picked 6 Dirt Block over 300 Stone Block and refused "only 6 Dirt Block").</param>
+    public static int BlockSlot(Player p, string? itemName, out string? why, int minCount = 0)
     {
         why = null;
         if (itemName != null)
@@ -279,6 +291,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             var it = p.inventory[i];
             if (!IsPlainBlock(it)) continue;
             int rank = Array.IndexOf(PreferredBlocks, it.type) is var r and >= 0 ? r : PreferredBlocks.Length;
+            if (minCount > 0 && CountOf(p, it.type) < minCount) rank += 1000; // enough of it beats the preference
             if (rank < bestRank) { best = i; bestRank = rank; }
         }
         if (best < 0) why = "no blocks to build with (dirt, stone, mud, wood, ...): mine some first, or go home";
