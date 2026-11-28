@@ -17,7 +17,11 @@ public enum ExploreDirection { Left, Right, Down, Up }
 /// <list type="bullet">
 /// <item><b>Walking</b>: each leg is a <see cref="MoveToTask"/> to the visible standable tile farthest along the
 /// direction (fair vision: Unknown tiles are never picked) within a window ahead.</item>
-/// <item><b>Digging</b> (<c>allowDig</c>, needs a pickaxe; not upward): when no visible ground ahead exists or the
+/// <item><b>Digging up</b> (<c>allowDig</c>, a pickaxe): when no visible ground above exists or the last leg made no
+/// progress, a walk to the spot <see cref="ExploreTargets.DigUpChunk"/> rows straight above that may dig to a goal in
+/// rock (<see cref="MoveToTask.DigToGoal"/>): the planner digs a staircase or a platform pillar, builds through open air,
+/// and counts unseen tiles as rock when nothing known leads up.</item>
+/// <item><b>Digging</b> (<c>allowDig</c>, needs a pickaxe; down, left, right): when no visible ground ahead exists or the
 /// last leg made no progress, dig a chunk planned by <see cref="DigPlanner"/>: a 2-wide shaft under the body (down;
 /// the player drops as the floor goes, after lining its hitbox up over the two columns) or a 3-tall tunnel (left/right,
 /// walked into by the next leg). Tiles are broken by <see cref="MineTask"/> (real swings, vanilla reach and pick
@@ -166,9 +170,11 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     {
         bool hasTarget = PickTarget(ctx, here, out var target);
         int power = HeldItemLease.PickPower(ctx.Player);
-        bool canDig = _allowDig && power > 0 && _dir != ExploreDirection.Up && !Surface;
+        bool canDig = _allowDig && power > 0 && !Surface;
 
         if (hasTarget && (!_digNext || !canDig)) return StartLeg(target, Along(here - _origin!.Value));
+        // Up: no visible ground above, or walking there made no progress: a walk that digs its way up.
+        if (canDig && _dir == ExploreDirection.Up) return StartDigUp(here);
         // Tunnel mode on the surface: before digging a tunnel at this height (through every hill, under trees and
         // cacti: user feedback), try once per stall to walk on over the visible surface.
         if (canDig && _digNext && !_surfaceTried && _dir is ExploreDirection.Left or ExploreDirection.Right
@@ -180,7 +186,6 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         if (!canDig)
         {
             string why = Surface ? " (surface mode follows the visible ground and doesn't tunnel; without surface it digs a tunnel)"
-                : _dir == ExploreDirection.Up ? "; digging upward isn't supported (move_to a spot above builds platforms)"
                 : !_allowDig ? " (allow_dig is off)"
                 : " and no pickaxe to dig with";
             return Fail($"no visible {(Surface ? "surface" : "ground")} further {DirName} (covered {_covered}/{_distance} tiles){why}");
@@ -332,6 +337,23 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     /// unreachable spot across a gap and gave up with "no floor to walk on", while move_to crossed it).</summary>
     private readonly HashSet<TilePoint> _failedTargets = new();
     private TilePoint _legTarget;
+
+    /// <summary>explore up's digging leg: a walk to the spot <see cref="ExploreTargets.DigUp"/> rows straight above, which
+    /// may dig to a goal inside rock (the planner climbs with a staircase or a platform pillar, unseen tiles as rock).</summary>
+    private GameTaskStatus StartDigUp(TilePoint here)
+    {
+        int remaining = Math.Max(1, _distance - Along(here - _origin!.Value));
+        var goal = ExploreTargets.DigUp(here, remaining);
+        _digNext = false;
+        _legTarget = goal;
+        _stallBest = Math.Max(_stallBest, _bestAlong);
+        _leg = new MoveToTask(goal, allowDig: true, tolerance: ArrivalTolerance, name: "explore")
+        {
+            Budget = Budget, PreferBlocks = PreferBlocks, DigToGoal = true,
+        };
+        _mode = "digging up";
+        return GameTaskStatus.Running;
+    }
 
     private GameTaskStatus StartLeg(TilePoint target, int along)
     {
