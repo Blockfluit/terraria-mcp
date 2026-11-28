@@ -10,21 +10,27 @@ namespace LlmPlayer.Dev;
 /// switch it on, and leaving the world switches it off). Hits land as usual (knockback, immunity frames, the mod's own
 /// damage events), but life and breath are refilled every tick and death is cancelled, so long combat tests run to the
 /// end. It counts what would have been taken, and the damage the player dealt to bosses (segments included), for
-/// dev_status.god: combat benchmarks measure hits instead of surviving.
+/// dev_status.god: combat benchmarks measure hits instead of surviving. The counters (hits, damage, potions, kills)
+/// also run with god mode off, so a benchmark that may end in a death (dev_setup <c>god: false</c> resets them) still
+/// reports what was taken.
 /// </summary>
 public sealed class DevGodPlayer : ModPlayer
 {
     public static bool On { get; private set; }
     private static int _hits, _saves;
     private static long _damageTaken, _bossDamage, _ticks;
-    private static int _worstHit;
+    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset;
+    private static readonly Dictionary<string, int> HitsBy = new();
 
-    /// <summary>Switch god mode; true also resets the counters.</summary>
+    /// <summary>Switch god mode and reset the counters.</summary>
     public static void Set(bool on)
     {
         On = on;
-        if (on) _hits = _saves = _worstHit = 0;
-        if (on) _damageTaken = _bossDamage = _ticks = 0;
+        _hits = _saves = _worstHit = _kills = 0;
+        _damageTaken = _bossDamage = _ticks = 0;
+        HitsBy.Clear();
+        _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
+        _dodgesAtReset = LlmPlayer.Tasks.Reflexes.Dodges;
     }
 
     public static object Status() => new
@@ -36,16 +42,25 @@ public sealed class DevGodPlayer : ModPlayer
         DeathsPrevented = _saves,
         BossDamageDealt = _bossDamage,
         Seconds = Math.Round(_ticks / 60.0, 1),
+        Kills = _kills,
+        PotionsUsed = LlmPlayer.Tasks.Reflexes.PotionsUsed - _potionsAtReset,
+        DefendDodges = LlmPlayer.Tasks.Reflexes.Dodges - _dodgesAtReset,
+        HitsBy = HitsBy.Count == 0 ? null : string.Join(", ", HitsBy.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
     };
 
     public override void OnEnterWorld() => On = false;
 
     public override void OnHurt(Player.HurtInfo info)
     {
-        if (!On || Player.whoAmI != Main.myPlayer) return;
+        if (Player.whoAmI != Main.myPlayer) return;
         _hits++;
         _damageTaken += info.Damage;
         _worstHit = Math.Max(_worstHit, info.Damage);
+        var src = info.DamageSource;
+        string by = src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs ? Main.npc[src.SourceNPCIndex].TypeName
+            : src.SourceProjectileType > 0 ? "projectile " + Lang.GetProjectileName(src.SourceProjectileType).Value
+            : "other";
+        HitsBy[by] = HitsBy.GetValueOrDefault(by) + 1;
     }
 
     public override bool PreKill(double damage, int hitDirection, bool pvp, ref bool playSound, ref bool genDust,
@@ -59,15 +74,17 @@ public sealed class DevGodPlayer : ModPlayer
 
     public override void PostUpdate()
     {
-        if (!On || Player.whoAmI != Main.myPlayer) return;
+        if (Player.whoAmI != Main.myPlayer) return;
         _ticks++;
+        if (!On) return;
         Player.statLife = Player.statLifeMax2;
         Player.breath = Player.breathMax;
     }
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
-        if (!On || Player.whoAmI != Main.myPlayer) return;
+        if (Player.whoAmI != Main.myPlayer) return;
+        if (target.life <= 0 && !target.townNPC && !target.friendly) _kills++;
         if (EntityReader.IsBoss(target) || target.type is Terraria.ID.NPCID.EaterofWorldsHead or Terraria.ID.NPCID.EaterofWorldsBody
                 or Terraria.ID.NPCID.EaterofWorldsTail)
             _bossDamage += damageDone;

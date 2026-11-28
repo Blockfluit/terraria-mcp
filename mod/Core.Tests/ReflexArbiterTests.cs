@@ -371,6 +371,26 @@ public class ThreatRulesTests
         Assert.False(ThreatRules.IsThreat(WeaponStyle.Ranged, 15f, 5f, Never, lineOfSight: false));
         Assert.True(ThreatRules.IsThreat(WeaponStyle.Ranged, 15f, 5f, Never, lineOfSight: true));
         Assert.True(ThreatRules.IsThreat(WeaponStyle.Ranged, 15f, 1f, 5, lineOfSight: false));
-        Assert.False(ThreatRules.IsThreat(WeaponStyle.Ranged, 15f, CombatStance.RangedMaxTiles + 0.1f, 5, lineOfSight: true));
+        Assert.False(ThreatRules.IsThreat(WeaponStyle.Ranged, 15f, ThreatRules.RangedDefendTiles + 0.1f, 5, lineOfSight: true));
+    }
+
+    [Fact]
+    public void Ranged_EngagesBeyondTheAttackBand()
+    {
+        Assert.True(ThreatRules.IsThreat(WeaponStyle.Ranged, 15f, 22f, Never, lineOfSight: true));
+    }
+
+    [Fact]
+    public void Priority_FastApproachingFlyer_BeatsNearerSlowWalker()
+    {
+        float flyer = ThreatRules.Priority(15f, ThreatRules.ClosingSpeed(15f, -3f, -0.4f, 0.08f));
+        float zombie = ThreatRules.Priority(8f, ThreatRules.ClosingSpeed(8f, 0f, -0.05f, 0f));
+        Assert.True(flyer < zombie);
+    }
+
+    [Fact]
+    public void Priority_MovingAway_CountsAsStill()
+    {
+        Assert.Equal(10f, ThreatRules.Priority(10f, ThreatRules.ClosingSpeed(10f, 0f, 0.3f, 0f)));
     }
 }

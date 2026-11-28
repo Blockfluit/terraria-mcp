@@ -143,7 +143,9 @@ client anyway, which is what a test instance with `render off` is.
   Destroyer, Skeletron Prime, Plantera, Golem, Duke Fishron, Empress of Light). The reply lists what spawned or why not.
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
-  bossDamageDealt, seconds}` (reset by `god: true`; off again on entering a world). For combat benchmarks.
+  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy}` (reset by any `god` value; the counters also
+  run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
+  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player). For combat benchmarks.
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
 - It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
   position, life}`.
@@ -181,10 +183,14 @@ instances in parallel. A scenario:
   per variant and repeat; a variant's `params` are merged into every `attack` step (or only into `steps[i]` with
   `step`), its `setup` into the setup. Runs don't pass or fail: each prints a `BENCH` line (killed or boss life left,
   died, fight time, damage taken, potions, dodges) and the run ends with a Markdown table per scenario + variant
-  (kills, deaths, mean kill time, damage, potions, boss life left). `--filter` also matches a variant label. A run
+  (kills, deaths, mean kill time, damage, hits, potions, enemies killed, boss life left). Without an `attack` step
+  (e.g. an idle `wait`) damage, hits, potions, kills and dodges come from `dev_status.god`. A benchmark run whose player
+  died stops its remaining steps. `--filter` also matches a variant label. A run
   that ended in a death waits for the respawn before the next scene. Boss benchmarks: `1[0-7]-queen-bee-*.json`
   (results in [bosses/queen-bee.md](bosses/queen-bee.md)), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
-  (results in [bosses/skeletron.md](bosses/skeletron.md)). Running without files runs every scenario, benchmarks
+  (results in [bosses/skeletron.md](bosses/skeletron.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
+  platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
+  natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
 - The bridge serves ONE client: any other connection to the same port (call.mjs, `instance.sh status`) drops the
   runner's; the runner then fails that scenario and reconnects for the next. Don't poke an instance mid-run. Polls

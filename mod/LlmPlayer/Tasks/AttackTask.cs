@@ -469,11 +469,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     public void OnCancel(GameCtx ctx) => Cleanup(ctx);
 
-    /// <summary>The target's hitbox and motion for <see cref="ContactPredictor"/>, in tiles. Slimes and King Slime
-    /// lose 20% of their horizontal speed per tick on the ground (vanilla slime AI), so a landing doesn't slide on.</summary>
-    private static EnemyMotion Motion(NPC n) =>
-        new(n.Center.X / 16f, n.Center.Y / 16f, n.width / 32f, n.height / 32f, n.velocity.X / 16f, n.velocity.Y / 16f,
-            n.noGravity ? 0f : NpcGravityPx / 16f, GroundFriction: n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? 0.8f : 1f);
+    private static EnemyMotion Motion(NPC n) => CombatKit.Motion(n);
 
     /// <summary>Run away from the visible hostiles (no attacking), then fail with "low life".</summary>
     private GameTaskStatus TickRetreat(GameCtx ctx)

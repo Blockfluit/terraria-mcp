@@ -103,6 +103,7 @@ async function runScenario(b, sc) {
   await waitGame(b, sc.settle_s ?? 1); // liquids settle, lighting catches up, the player lands
 
   let report = null;
+  const notes = []; // benchmark: steps whose task didn't succeed (e.g. a shelter that failed), shown on the BENCH line
   const startUpdate = (await b.ok("dev_status")).fastDev.gameUpdateCount;
   for (const [i, raw] of sc.steps.entries()) {
     const step = T(raw);
@@ -114,6 +115,8 @@ async function runScenario(b, sc) {
       continue;
     }
     const r = await b.call(step.method, step.params ?? {});
+    // A benchmark run that ended in a death stops here (the remaining steps can't run while dead); it is counted.
+    if (r.error && sc.benchmark && ((await b.call("get_state")).result?.life ?? 1) <= 0) break;
     if (r.error) {
       if (step.expect_error && r.error.code === step.expect_error) continue;
       return { failures: [`step ${i} ${step.method}: ${r.error.code}: ${r.error.message}`], wallS: (Date.now() - t0) / 1000 };
@@ -133,6 +136,7 @@ async function runScenario(b, sc) {
       const how = await waitGame(b, step.timeout_s ?? 120, done);
       const t = await b.ok("get_task");
       report = t.current ?? t.lastFinished;
+      if (sc.benchmark && r.result?.started && report && report.status !== "succeeded") notes.push(`${report.name} ${report.status}: ${report.reason ?? ""}`);
       if (how !== "done") {
         await b.call("cancel_task");
         return { failures: [`step ${i} ${step.method}: still running after ${step.timeout_s ?? 120} game s (${report?.progress ?? ""})`], report };
@@ -152,7 +156,7 @@ async function runScenario(b, sc) {
   await b.call("cancel_task");
   await b.call("dev_setup", { clear_hostiles: true });
   return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics,
-    bench: sc.benchmark ? benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS }) : undefined };
+    bench: sc.benchmark ? { ...benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS, god: endStatus.god }), notes } : undefined };
 }
 
 const files = argv.length ? argv : fs.readdirSync(path.join(HERE, "scenarios")).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(HERE, "scenarios", f));
@@ -187,7 +191,7 @@ await Promise.all(ports.map(async (port) => {
         try { await b.connect(); } catch (e) { console.log(`port ${port}: reconnect failed: ${e.message ?? e}`); results.push({ name: sc.name, port, ...r }); return; }
       }
       results.push({ name: sc.name, port, ...r });
-      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : `boss ${r.bench.bossLeftPct ?? "?"}% left`}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
+      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
       else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
     }
   } finally { b.close(); }

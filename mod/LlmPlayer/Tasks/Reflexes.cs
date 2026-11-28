@@ -2,6 +2,7 @@ using LlmPlayer.Bridge;
 using LlmPlayer.Config;
 using LlmPlayer.Control;
 using LlmPlayer.Core.Combat;
+using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Observe;
@@ -29,7 +30,12 @@ namespace LlmPlayer.Tasks;
 /// default the best one) (or just touched the player and is one tile beyond it,
 /// <see cref="ThreatRules"/>). <see cref="Tick"/> then returns true: reflexes own <see cref="ControlState.Pending"/>
 /// this tick and TaskHost does not tick the task (it is paused, not cancelled, and resumes ~1/3 s after the last
-/// threat, once the defender's swing has ended). The defender stands its ground, aims and swings/shoots; it switches
+/// threat, once the defender's swing has ended). Ranged weapons engage from <see cref="ThreatRules.RangedDefendTiles"/>,
+/// and the target is the one that will be nearest a moment later (<see cref="ThreatRules.Priority"/>: a diving Eater of
+/// Souls before a shuffling zombie). A visible hostile within <see cref="ThreatRules.DangerTiles"/> also keeps the
+/// defence on when it can't be hit (a Devourer in the ground). The defender stands its ground unless the contact
+/// forecast (<see cref="Evasion"/> over every hostile within <see cref="CombatKit.DodgeTiles"/>) says one will touch it:
+/// then it steps or jumps out of the way (safe columns only, never dropping through the floor). It aims and swings/shoots; it switches
 /// to its weapon only after a tool swing in progress ends (<see cref="HeldItemLease.Hold"/> waits; meanwhile "use" is
 /// released, so the swing does end). The previously held item comes back (<see cref="EndDefense"/>) before the task
 /// ticks again, so a task lease that swapped a main-inventory tool into the hotbar finds it where it left it.</item>
@@ -63,7 +69,12 @@ public static class Reflexes
     private static WeaponLoadout NewLoadout(Item? weapon, Item? ammo) =>
         new(weapon, ammo, fallback: true, AttackStrategy.Hold, who: "auto-defend");
     private static int _targetId = -1;
-    private static bool _lastUse;
+    private static bool _lastUse, _lastJump;
+    private static readonly Evasion _evasion = new();
+    private const int MaxDodgeOthers = 12;
+
+    /// <summary>Dodges auto-defend started since the game started.</summary>
+    public static int Dodges { get; private set; }
 
     private static Surfacer Surfacer = new();
 
@@ -105,16 +116,21 @@ public static class Reflexes
         var phase = PhaseOf(task);
 
         NPC? threat = null;
+        CombatKit.DefendView view = default;
         if (cfg.AutoDefend && phase != TaskPhase.Busy)
         {
             _weapon = _loadout.Tick(p, 0, applyAmmo: false);
-            if (_weapon != null) threat = CombatKit.NearestThreat(p, _weapon);
+            if (_weapon != null)
+            {
+                view = CombatKit.DefendScan(p, _weapon);
+                threat = view.Target;
+            }
         }
 
         float healAt = HealThreshold;
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
         bool headWet = HeadInLiquid(p);
-        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, threat != null, p.statLife, p.statLifeMax2,
+        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, threat != null || view.Danger, p.statLife, p.statLifeMax2,
             healAt, p.HasBuff(BuffID.PotionSickness) || p.potionDelay > 0,
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p)));
@@ -132,8 +148,9 @@ public static class Reflexes
                 $"reflex: auto-defend vs {threat.GivenOrTypeName}" + (task != null ? $" (paused {task.Name})" : ""));
         }
 
-        // Stand still; aim and use the weapon at the threat (during the release grace period just hold still).
-        ControlIntent intent = default;
+        // Hold the ground unless a contact is coming (Evasion against every hostile nearby: step / jump out of the
+        // way, never into an unsafe column, never dropping through the floor); aim and use the weapon at the target.
+        ControlIntent intent = Dodge(p, threat, view.Nearby);
         if (threat != null && _weapon is { } w)
         {
             _loadout.ApplyAmmo(p);
@@ -142,6 +159,52 @@ public static class Reflexes
         }
         ControlState.Pending = intent;
         return true;
+    }
+
+    /// <summary>Movement while defending: none, unless the contact forecast (<see cref="Evasion"/>, plan = stand still)
+    /// says a hostile will touch the player soon; then the best dodge maneuver.</summary>
+    private static ControlIntent Dodge(Player p, NPC? target, List<NPC>? nearby)
+    {
+        ControlIntent intent = default;
+        var main = target ?? Nearest(p, nearby);
+        if (main == null || p.mount.Active || p.grappling[0] >= 0)
+        {
+            _evasion.Reset();
+            _lastJump = false;
+            return intent;
+        }
+        var grid = new Observe.GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var (sx, sy) = StateReader.StandingTile(p);
+        var stand = new TilePoint(sx, sy);
+        var others = new List<EnemyMotion>();
+        foreach (var n in nearby!)
+            if (n.whoAmI != main.whoAmI && others.Count < MaxDodgeOthers) others.Add(CombatKit.Motion(n));
+        var dodge = _evasion.Tick(new EvasionInputs(k, CombatKit.Motion(main), _weapon?.Style ?? WeaponStyle.Ranged, 0, false,
+            ContactPredictor.FloorBelow(grid, k), StepSafety.IsSafe(grid, stand, -1), StepSafety.IsSafe(grid, stand, 1),
+            Others: others));
+        if (dodge.Started) Dodges++;
+        if (!dodge.Evading)
+        {
+            _lastJump = false;
+            return intent;
+        }
+        if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump);
+        else intent.Jump = JumpPulse.Next(dodge.Jump, k.OnGround, p.velocity.Y, ref _lastJump);
+        return intent;
+    }
+
+    private static NPC? Nearest(Player p, List<NPC>? list)
+    {
+        NPC? best = null;
+        float bd = float.MaxValue;
+        if (list == null) return null;
+        foreach (var n in list)
+        {
+            float d = CombatKit.Offset(p, n).Length();
+            if (d < bd) { bd = d; best = n; }
+        }
+        return best;
     }
 
     /// <summary>Vanilla's drown check: the head is in water/honey (the player's own body; fair).</summary>
@@ -199,7 +262,8 @@ public static class Reflexes
         _loadout = NewLoadout(_defendWeapon, _defendAmmo);
         _weapon = null;
         _targetId = -1;
-        _lastUse = false;
+        _lastUse = _lastJump = false;
+        _evasion.Reset();
     }
 
     private static void EndDefense(Player p)
@@ -207,7 +271,8 @@ public static class Reflexes
         _loadout.Restore(p);
         _lease.Restore(p);
         _targetId = -1;
-        _lastUse = false;
+        _lastUse = _lastJump = false;
+        _evasion.Reset();
         ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_end", Resumed = TaskHost.Runner.Current?.Name });
     }

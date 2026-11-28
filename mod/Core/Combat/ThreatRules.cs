@@ -4,8 +4,9 @@ namespace LlmPlayer.Core.Combat;
 /// When a visible attackable NPC counts as a threat auto-defend should answer. Distances are in tiles from the
 /// player's centre to the nearest point of the NPC's hitbox.
 /// <list type="bullet">
-/// <item>Melee: within the weapon's reach. Ranged: within <see cref="CombatStance.RangedMaxTiles"/> with line of
-/// sight.</item>
+/// <item>Melee: within the weapon's reach. Ranged: within <see cref="RangedDefendTiles"/> with line of sight: farther
+/// than an attack's firing band, so fast flyers (Eaters of Souls, Demon Eyes) take arrows on the way in instead of only
+/// once they're close.</item>
 /// <item>Contact: an NPC that hurt the player by touching it within the last <see cref="ContactMemoryTicks"/> also
 /// counts within reach + <see cref="ContactExtraTiles"/> (melee) and needs no line of sight (it was touching us), so a
 /// zombie whose hitbox reaches just past the computed swing reach still gets fought.</item>
@@ -16,6 +17,30 @@ public static class ThreatRules
     public const int ContactMemoryTicks = 60;
     public const float ContactExtraTiles = 1f;
 
+    /// <summary>How far auto-defend shoots with a ranged weapon (line of sight needed).</summary>
+    public const float RangedDefendTiles = 25f;
+
+    /// <summary>Any visible hostile this close keeps auto-defend active even when it can't be hit (a worm in the
+    /// ground, a flyer behind a block): the defender then only dodges.</summary>
+    public const float DangerTiles = 6f;
+
+    /// <summary>Target priority looks this far ahead: the threat that will be nearest then comes first.</summary>
+    public const int PriorityLookaheadTicks = 30;
+
+    /// <summary>Lower = attack first: the distance the threat will have after <see cref="PriorityLookaheadTicks"/> at
+    /// its current closing speed (tiles/tick, positive = approaching; moving away counts as standing still). A fast
+    /// flyer diving in from 15 tiles beats a zombie shuffling at 8.</summary>
+    public static float Priority(float distance, float closingTilesPerTick) =>
+        distance - MathF.Max(0f, closingTilesPerTick) * PriorityLookaheadTicks;
+
+    /// <summary>Closing speed (tiles/tick, positive = approaching) of a threat at offset (dx, dy) from the player
+    /// moving with relative velocity (vx, vy) (threat minus player).</summary>
+    public static float ClosingSpeed(float dx, float dy, float vx, float vy)
+    {
+        float d = MathF.Sqrt(dx * dx + dy * dy);
+        return d < 1e-4f ? 0f : -(dx * vx + dy * vy) / d;
+    }
+
     /// <param name="ticksSinceContact">Ticks since this NPC last hit the player by contact; negative or
     /// <see cref="int.MaxValue"/> when it never did.</param>
     public static bool RecentContact(int ticksSinceContact) => ticksSinceContact is >= 0 and <= ContactMemoryTicks;
@@ -23,7 +48,7 @@ public static class ThreatRules
     /// <summary>How far away (tiles) the NPC may be and still count as a threat.</summary>
     public static float Range(WeaponStyle style, float weaponReach, int ticksSinceContact)
     {
-        if (style == WeaponStyle.Ranged) return CombatStance.RangedMaxTiles;
+        if (style == WeaponStyle.Ranged) return RangedDefendTiles;
         return RecentContact(ticksSinceContact) ? weaponReach + ContactExtraTiles : weaponReach;
     }
 
