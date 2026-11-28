@@ -21,6 +21,9 @@ public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? 
 /// is that position) and nowhere else: the goal and GoalTolerance only steer it, and a goal the body can't occupy is no
 /// failure. For "anywhere within talk range of an NPC" (TalkStands). Partial plans to intermediate targets
 /// (PlanJob) drop it.</param>
+/// <param name="EndSubmergedOk">A <see cref="GoalSet"/> member may end the path with the head under water, standing on
+/// the bottom (not afloat): for grabbing an item lying under water, where the caller walks back out right after. Without
+/// it a non-swimmer's path never ends with the head under (it would be left there to drown).</param>
 public sealed record PathOptions(
     bool AllowDig = true,
     bool AllowBuild = true,
@@ -30,7 +33,8 @@ public sealed record PathOptions(
     bool CloseDoorsBehind = true,
     bool DigToGoal = false,
     bool BestEffort = false,
-    IReadOnlySet<TilePoint>? GoalSet = null);
+    IReadOnlySet<TilePoint>? GoalSet = null,
+    bool EndSubmergedOk = false);
 
 /// <param name="ResolvedGoal">Where the search actually aimed: the requested goal, or the nearest standable cell
 /// when the requested one wasn't (snapped up to <see cref="Pathfinder.GoalSearchRadius"/> tiles). A successful

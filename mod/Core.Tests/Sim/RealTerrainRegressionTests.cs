@@ -251,3 +251,55 @@ public class ReplanGuardTests
         Assert.True(g.Record(here, "path changed at Jump (28, 125)"));
     }
 }
+
+/// <summary>
+/// Seen in game (instance 0): move_to out of a narrow V shaft, "stuck at Jump (4174,721) (repeatedly)". The fair-vision
+/// crop is Fixtures/RealTerrain/stuck_jump_4174_726.txt (origin 4144,696). The plan starts at (4173,726) (the body at
+/// the player's tile (4174,726) overlaps a ceiling slope 'q' at (4175,724)) and jumps one column right to (4174,721).
+/// The follower took off anywhere within 0.6 of the source and drifted right while rising: the hitbox entered column
+/// 4175 under the 'q' and the head bonked on the slope's underside. ShaftLaunch skipped the edge take-off because it
+/// counted the slope beside the head as a wall the hitbox can't drift into.
+/// </summary>
+public class StuckJumpVShaftTests
+{
+    private static ArrayTileGrid Fixture()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "RealTerrain", "stuck_jump_4174_726.txt");
+        // The first line is a comment ("# fair-vision map ..."); every other line is a glyph row (some start with '#').
+        var rows = File.ReadAllLines(path).Skip(1).Where(l => l.Length > 0).ToArray();
+        var (g, _) = ArrayTileGrid.Parse(rows);
+        var tiles = new TileInfo[g.Width, g.Height];
+        for (int y = 0; y < g.Height; y++)
+            for (int x = 0; x < g.Width; x++)
+                tiles[x, y] = g.Get(x, y);
+        return new ArrayTileGrid(4144, 696, tiles);
+    }
+
+    [Fact]
+    public void Fixture_HasTheCeilingSlopeBesideTheHead()
+    {
+        var g = Fixture();
+        Assert.Equal(TileSlope.UpRight, g.Get(4175, 724).Slope);
+        Assert.Equal(new TilePoint(4173, 726), Pathfinder.NormalizeStart(g, new TilePoint(4174, 726)));
+    }
+
+    [Fact]
+    public void JumpPastACeilingSlope_TakesOffAtTheSourceEdge_NotDriftingUnderIt()
+    {
+        var g = Fixture();
+        var s = new TilePoint(4173, 726);
+        var f = new PathFollower(new[] { new PathStep(new TilePoint(4174, 721), MoveKind.Jump) }, start: s);
+        // Standing with the hitbox 0.5 right of centre (the old take-off window was 0.6): its right edge is in column
+        // 4175, under the slope.
+        var k = new PlayerKinematics(s.X + PlayerPhysics.CenterOffset + 0.5f, s.Y, 0, 0, true);
+        var o = f.Tick(k, g);
+        Assert.False(o.Intent.Jump);
+        Assert.True(o.Intent.Left); // back inside the source columns first
+        // At the edge inside the source columns: jump, and keep the hitbox there while rising.
+        k = new PlayerKinematics(s.X + 2f - PlayerPhysics.HitboxWidth - 0.15f, s.Y, 0, 0, true);
+        o = f.Tick(k, g);
+        Assert.True(o.Intent.Jump);
+        o = f.Tick(k with { Y = s.Y - 1.5f, VelY = -0.3f, OnGround = false }, g);
+        Assert.False(o.Intent.Right && k.X + PlayerPhysics.HitboxWidth > 4175f);
+    }
+}

@@ -151,6 +151,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         _retarget = true;
     }
 
+    /// <summary><see cref="PathOptions.EndSubmergedOk"/>: a goal-set stand may be under water (item pickup).</summary>
+    public bool EndSubmergedOk { get; init; }
+
     private bool InGoalSet(TilePoint t) => _goalSet != null && _goalSet.Contains(t);
 
     public GameTaskStatus Tick(GameCtx ctx)
@@ -414,7 +417,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         var hint = _route.BeforePlan(here, target);
         _job = new PlanJob(here, target, profile, onTrail
             ? new PathOptions(_allowDig, _allowBuild, GoalTolerance: TrailTravel.ReachedRadius)
-            : new PathOptions(_allowDig, _allowBuild, GoalTolerance: _tolerance, DigToGoal: DigToGoal && _allowDig, GoalSet: _goalSet), hint);
+            : new PathOptions(_allowDig, _allowBuild, GoalTolerance: _tolerance, DigToGoal: DigToGoal && _allowDig, GoalSet: _goalSet,
+                EndSubmergedOk: EndSubmergedOk && _goalSet != null), hint);
     }
 
     /// <summary>The trail started or ended: the progress measure changed meaning, so start a fresh guard.</summary>

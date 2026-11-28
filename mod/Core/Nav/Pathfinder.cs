@@ -287,7 +287,8 @@ public static class Pathfinder
                 if (_goalSet != null)
                 {
                     // Only members end the search: the goal merely steers it.
-                    if (_goalSet.Contains(new TilePoint(n.X, n.Y)) && CanEnd(n))
+                    if (_goalSet.Contains(new TilePoint(n.X, n.Y))
+                        && (CanEnd(n) || (_o.EndSubmergedOk && n.Rise == 0 && (n.Built || !Afloat(n.X, n.Y)) && !EndsOnLiquid(n.X, n.Y))))
                     {
                         var end = new TilePoint(n.X, n.Y);
                         return Success(ni, expanded) with { ResolvedGoal = end };
@@ -321,7 +322,7 @@ public static class Pathfinder
         /// <summary>A path may end here: a non-swimmer can't stay in liquid with nothing underfoot (it sinks) and,
         /// unless it breathes water, mustn't be left with the head under (only swimmers can come up anywhere).</summary>
         private bool CanEnd(in Node n) =>
-            (_swim || n.Rise == 0 && (!_trackBreath || !HeadWet(n.X, n.Y)) || n.Built) && !EndsOnLiquid(n.X, n.Y);
+            (_swim || n.Rise == 0 && (!_trackBreath || !HeadWet(n.X, n.Y))) && !EndsOnLiquid(n.X, n.Y);
 
         /// <summary>With a time-limited water-walking buff, the body at (x, y) would wait on a liquid surface.</summary>
         private bool EndsOnLiquid(int x, int y) => !float.IsPositiveInfinity(_surfaceTicks) && SurfaceOnly(x, y);
@@ -347,7 +348,7 @@ public static class Pathfinder
         }
 
         /// <summary>The body fits and something holds it: ground, liquid, or — when building is allowed — a plain,
-        /// anchored air tile under the left foot where a platform can go (mid-shaft spots the search reaches by
+        /// anchored air (or tile-free liquid) cell under the left foot where a platform can go (mid-shaft spots the search reaches by
         /// climbing with platforms; e.g. a stand to mine ore beside a shaft).
         /// Without <see cref="MovementProfile.CanSwim"/> liquid holds nobody, and a goal with the head under water is
         /// refused (the player would be left there to drown) unless it breathes water.</summary>
@@ -357,7 +358,7 @@ public static class Pathfinder
             bool wet = BodyHas(x, y, TileCache.Liquid);
             if (!_swim && wet && _trackBreath && HeadWet(x, y)) return false;
             return (HasSupport(x, y) && !EndsOnLiquid(x, y)) || (wet && _swim)
-                   || (_canBuild && _buildCap > 0 && PlainAir(x, y + 1) && Anchored(x, y + 1));
+                   || (_canBuild && _buildCap > 0 && PlainAirOrLiquid(x, y + 1) && Anchored(x, y + 1));
         }
 
         private PathResult Success(int ni, int expanded)
@@ -605,6 +606,9 @@ public static class Pathfinder
 
             if (BodyHas(x, y, TileCache.Liquid))
             {
+                // A platform this path placed under a wet body (a pillar out of deep water, see BuildUp) holds it like
+                // the bottom does.
+                bool supported = HasSupport(x, y) || built;
                 if (_swim)
                 {
                     Swim(ni, x, y, builds);
@@ -612,21 +616,25 @@ public static class Pathfinder
                 }
                 else
                 {
-                    Wade(ni, x, y, builds, n.Rise);
+                    // Not from a platform placed in the water: the water jump's sideways drift is half speed (Wade's
+                    // diagonal rise overstates it), and from mid-pool the next pillar platform or a jump to dry land is
+                    // the reliable way on (seen in the fuzz: a water jump planned 8 tiles diagonally off such a platform
+                    // fell short and sank into lava).
+                    if (!built) Wade(ni, x, y, builds, n.Rise, supported);
                     // Jumping needs the bottom under the feet (vanilla: velocity.Y == 0).
-                    if (HasSupport(x, y)) Jumps(ni, x, y, builds);
+                    if (supported) Jumps(ni, x, y, builds);
                 }
                 // Standing on the bottom of shallow liquid (e.g. one body column in a pool's edge): the feet have real
                 // ground, so every land move works as well. Without this a wet start whose only way on is walking off
                 // an edge, stepping up, digging or building had no moves at all ("unreachable: searched 2 nodes").
                 // (Wet positions are never Built: platforms only go under dry bodies.)
-                if (!HasSupport(x, y)) return;
+                if (!supported) return;
                 Horizontal(ni, x, y, builds, -1);
                 Horizontal(ni, x, y, builds, +1);
                 StepUp(ni, x, y, builds, -1);
                 StepUp(ni, x, y, builds, +1);
-                DropThrough(ni, x, y, builds, false);
-                DigDown(ni, x, y, builds);
+                DropThrough(ni, x, y, builds, built && _p.BuildIsPlatform(builds));
+                if (!built) DigDown(ni, x, y, builds);
                 BuildUp(ni, x, y, builds);
                 return;
             }
@@ -932,11 +940,21 @@ public static class Pathfinder
             // tiles (MiniPhysics), more than the 3 a climb needs; one row less than dry keeps a weaker profile honest.
             // Seen in game: a non-swimmer on rock at the bottom of a flooded Ebonstone pit, water in the feet rows, no
             // ledge within reach: "unreachable" because the climb platform had to go into plain air.
-            bool wet = BodyHas(x, y, TileCache.Liquid);
+            bool wet = BodyHas(x, y, TileCache.Liquid), deep = false;
             if (wet)
             {
-                if (HeadWet(x, y)) return;
-                maxK = Math.Min(maxK, _p.MaxJumpUp - 1);
+                if (HeadWet(x, y))
+                {
+                    // Head under (deep water, non-swimmer): the water jump off the bottom (or a platform placed
+                    // earlier) rises ~8 tiles at half speed, slow enough to place a platform under the feet anywhere on
+                    // the way. The landing may still be under water: the next climb starts from that platform. Two
+                    // tiles under the jump's top keep the placement well before the apex. Seen in the engine test
+                    // "climb out of a flooded pit": 11 rows of water in a 13-deep shaft, "unreachable".
+                    if (_swim) return; // swimmers swim up
+                    deep = true;
+                    maxK = Math.Min(_waterRise - 2, MaxDeepBuildUp);
+                }
+                else maxK = Math.Min(maxK, _p.MaxJumpUp - 1);
             }
             // A platform above (or in) the body would be risen through and land the player on it instead: the
             // jump's apex must stay below it, yet get the feet above the new platform (follower: ApexAbove).
@@ -958,8 +976,9 @@ public static class Pathfinder
                     return;
                 }
                 int ty = y - k, wy = ty + 1;
-                // The landing body must be dry: wet positions are never Built (the wet branch of Expand ignores it).
-                if (HasSupport(x, ty) || BodyHas(x, ty, TileCache.Liquid)) continue;
+                // The landing body must be dry, except on a climb out of deep water (the wet branch of Expand counts
+                // the new platform as support).
+                if (HasSupport(x, ty) || (!deep && BodyHas(x, ty, TileCache.Liquid))) continue;
                 // Into plain air, or (from a wet stand, see above) into a liquid cell with no tile in it. Under either
                 // body column: vanilla places a platform only next to a tile on one of its 4 sides or in front of a
                 // background wall, and in a pit only one side may have a wall (the other: deeper water).
@@ -977,6 +996,9 @@ public static class Pathfinder
         /// <summary>Extra cost of a climb that starts standing in liquid: a last resort (the jump off the bottom is the
         /// least certain part of a climb), so routes that only wade on keep their old shape.</summary>
         private const float WetBuildPenalty = 12f;
+
+        /// <summary>Most rows one climb out of deep water rises (see BuildUp).</summary>
+        private const int MaxDeepBuildUp = 6;
 
         /// <summary>BuildUp by one row after digging the head-room row <paramref name="r"/> (see BuildUp).</summary>
         private void ClimbDigging(int ni, int x, int y, int builds, int r)
@@ -1230,12 +1252,12 @@ public static class Pathfinder
         /// down and diagonally down, sideways only onto ground. Targets must be in liquid or have ground under them
         /// (the shore). Breath is capped by <see cref="Add"/> as for any submerged step.
         /// </summary>
-        private void Wade(int ni, int x, int y, int builds, int rise)
+        private void Wade(int ni, int x, int y, int builds, int rise, bool onGround)
         {
             // A water jump off a half block / floor slope starts with the feet sunk up to half a tile: one tile less of
             // the jump (seen in the real-terrain fuzz: an 8-row rise from a slope in a flooded cave fell short, "stuck
             // at Swim" over and over).
-            if (HasSupport(x, y)) rise = LowTopUnder(x, y) && !FlatUnder(x, y) ? 1 : 0;
+            if (onGround) rise = HasSupport(x, y) && LowTopUnder(x, y) && !FlatUnder(x, y) ? 1 : 0;
             for (int dy = -1; dy <= 1; dy++)
                 for (int dx = -1; dx <= 1; dx++)
                 {

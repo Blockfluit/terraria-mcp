@@ -408,7 +408,11 @@ public sealed class PathFollower
         {
             _airborne = true;
             _ceiling ??= Pathfinder.JumpPlatformCeiling(grid, s, step.Pos, 30);
-            intent.Jump = _jumpHeld && k.VelY < 0 && !ApexAbove(k, s, _ceiling.Value);
+            // Placed: let go (the rest of the rise is overshoot to fall back from). Holding on, a water jump carried the
+            // body ~8 tiles up whatever the climb needed and the slow sink back onto the new tile outlasted the
+            // follower's no-progress limit: "stuck at BuildPlatform" over and over (seen in the real-terrain fuzz
+            // building with blocks in a flooded cave).
+            intent.Jump = _jumpHeld && k.VelY < 0 && !done && !ApexAbove(k, s, _ceiling.Value);
             Steer(txs, k, ref intent);
             // Place it once the feet are above the work tile, then land on it. Clear of its top even after this tick's
             // move: a block (dirt, stone; unlike a platform) isn't placed where it would overlap the hitbox.
@@ -498,8 +502,11 @@ public sealed class PathFollower
         for (int x = cx0; x <= cx1; x++)
             for (int r = s.Y - launch - 2; r <= s.Y; r++)
                 if (Deadly(grid.Get(x, r))) return launch;
+        // A wall right beside: the hitbox can't drift into it. Not a ceiling slope: its open lower corner lets the
+        // hitbox in, and rising there the head bonks on its underside (seen in game: "stuck at Jump (4174,721)
+        // (repeatedly)" in a narrow V shaft, the jump clipping a 'slope up-right (ceiling)' beside the head).
         for (int r = s.Y - 2; r <= s.Y; r++)
-            if (grid.Get(c, r).BlocksBody) return 0; // a wall right beside: the hitbox can't drift into it
+            if (grid.Get(c, r) is { BlocksBody: true } w && w.Slope is not (TileSlope.UpLeft or TileSlope.UpRight)) return 0;
         for (int r = s.Y - launch - 2; r <= s.Y - 3; r++)
             if (grid.Get(c, r).BlocksBody) return launch;
         return 0;
