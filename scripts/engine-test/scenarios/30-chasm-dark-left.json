@@ -1,0 +1,314 @@
+{
+ "name": "explore surface left over dark chasms",
+ "why": "seen in play (instance 0): explore left surface:true on the corrupt surface fell ~140 tiles into a corruption chasm and died. Two dark chasms (ebonstone walls keep the sun out), 7 and 10 wide, 126 deep, with 1-tile ledges on their walls",
+ "anchor": {
+  "dx": 300
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -40,
+    "x2": 112,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 110,
+    "y2": 130,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 0,
+    "x2": 46,
+    "y2": 126,
+    "clear": true
+   },
+   {
+    "x1": 70,
+    "y1": 0,
+    "x2": 79,
+    "y2": 126,
+    "clear": true
+   },
+   {
+    "x1": 40,
+    "y1": 1,
+    "x2": 46,
+    "y2": 126,
+    "wall": "EbonstoneUnsafe"
+   },
+   {
+    "x1": 70,
+    "y1": 1,
+    "x2": 79,
+    "y2": 126,
+    "wall": "EbonstoneUnsafe"
+   },
+   {
+    "x1": 40,
+    "y1": 12,
+    "x2": 40,
+    "y2": 12,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 19,
+    "x2": 46,
+    "y2": 19,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 12,
+    "x2": 71,
+    "y2": 12,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 19,
+    "x2": 79,
+    "y2": 19,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 27,
+    "x2": 40,
+    "y2": 27,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 34,
+    "x2": 46,
+    "y2": 34,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 27,
+    "x2": 71,
+    "y2": 27,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 34,
+    "x2": 79,
+    "y2": 34,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 42,
+    "x2": 40,
+    "y2": 42,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 49,
+    "x2": 46,
+    "y2": 49,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 42,
+    "x2": 71,
+    "y2": 42,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 49,
+    "x2": 79,
+    "y2": 49,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 57,
+    "x2": 40,
+    "y2": 57,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 64,
+    "x2": 46,
+    "y2": 64,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 57,
+    "x2": 71,
+    "y2": 57,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 64,
+    "x2": 79,
+    "y2": 64,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 72,
+    "x2": 40,
+    "y2": 72,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 79,
+    "x2": 46,
+    "y2": 79,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 72,
+    "x2": 71,
+    "y2": 72,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 79,
+    "x2": 79,
+    "y2": 79,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 87,
+    "x2": 40,
+    "y2": 87,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 94,
+    "x2": 46,
+    "y2": 94,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 87,
+    "x2": 71,
+    "y2": 87,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 94,
+    "x2": 79,
+    "y2": 94,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 102,
+    "x2": 40,
+    "y2": 102,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 109,
+    "x2": 46,
+    "y2": 109,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 102,
+    "x2": 71,
+    "y2": 102,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 109,
+    "x2": 79,
+    "y2": 109,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 40,
+    "y1": 117,
+    "x2": 40,
+    "y2": 117,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 46,
+    "y1": 124,
+    "x2": 46,
+    "y2": 124,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 70,
+    "y1": 117,
+    "x2": 71,
+    "y2": 117,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 79,
+    "y1": 124,
+    "x2": 79,
+    "y2": 124,
+    "tile": "Ebonstone"
+   }
+  ],
+  "x": 105,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   },
+   {
+    "name": "Wooden Sword"
+   }
+  ],
+  "life": 100,
+  "god": true
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 100,
+    "surface": true
+   },
+   "timeout_s": 150
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

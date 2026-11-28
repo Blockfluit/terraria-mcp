@@ -48,12 +48,47 @@ public static class ExploreTargets
     public static TilePoint? Surface(ITileGrid g, TilePoint here, int sign, int reach, MovementProfile stand,
         IReadOnlyCollection<TilePoint> failed)
     {
+        // Surfaces of the columns from PitHalfWidth behind the body to PitHalfWidth past the reach (index a + PitHalfWidth).
+        int n = reach + 2 * PitHalfWidth + 1;
+        var surf = new int?[n];
+        for (int i = 0; i < n; i++)
+            surf[i] = SurfaceAt(g, here.X + sign * (i - PitHalfWidth), here.Y, stand)?.Y;
+        surf[PitHalfWidth] ??= here.Y; // the body's own column: where it stands
         for (int a = reach; a >= 2; a--)
         {
-            var s = SurfaceAt(g, here.X + sign * a, here.Y, stand);
-            if (s is { } p && !NearFailed(p, failed)) return p;
+            if (surf[a + PitHalfWidth] is not { } y) continue;
+            var p = new TilePoint(here.X + sign * a, y);
+            if (InPit(surf, a + PitHalfWidth, y) || NearFailed(p, failed)) continue;
+            return p;
         }
         return null;
+    }
+
+    /// <summary>A pit is at most 2 * <see cref="PitHalfWidth"/> wide and its floor more than <see cref="PitDepth"/> rows
+    /// below the ground beside it.</summary>
+    public const int PitHalfWidth = 6, PitDepth = 6;
+
+    /// <summary>
+    /// The surface <paramref name="y"/> of column <paramref name="i"/> is the floor (or a ledge) of a narrow pit: within
+    /// <see cref="PitHalfWidth"/> columns on the near side the ground is more than <see cref="PitDepth"/> rows higher,
+    /// and on the far side too, or nothing is known there (a chasm whose far rim is still out of sight). Seen in game:
+    /// surface explore over the corrupt surface took a ledge inside a chasm as "the surface" (the first floor below
+    /// within 25 rows), dropped in and died falling ~140 tiles. A wide valley (or the foot of a cliff further than
+    /// PitHalfWidth on) is still a target.
+    /// </summary>
+    private static bool InPit(int?[] surf, int i, int y)
+    {
+        bool higher(int j) => surf[j] is { } s && y - s > PitDepth;
+        bool nearHigher = false;
+        for (int j = Math.Max(0, i - PitHalfWidth); j < i && !nearHigher; j++) nearHigher = higher(j);
+        if (!nearHigher) return false;
+        bool farKnown = false;
+        for (int j = i + 1; j <= Math.Min(surf.Length - 1, i + PitHalfWidth); j++)
+        {
+            if (higher(j)) return true;
+            if (surf[j] != null) farKnown = true;
+        }
+        return !farKnown;
     }
 
     /// <summary>

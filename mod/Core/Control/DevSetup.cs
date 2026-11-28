@@ -5,7 +5,7 @@ using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Control;
 
-public enum TileOpKind { Clear, Tile, Liquid }
+public enum TileOpKind { Clear, Tile, Liquid, Wall }
 
 /// <summary>One <c>place_tiles</c> entry of dev_setup, normalized (X1 ≤ X2, Y1 ≤ Y2). <see cref="Name"/>: the tile
 /// name (Tile) or water/lava/honey (Liquid). <see cref="Slope"/> / <see cref="Half"/>: the block's shape (Tile only;
@@ -77,10 +77,16 @@ public static class DevSetup
             bool clear = Params.Bool(e, "clear", false);
             string? tile = Params.Has(e, "tile") ? Params.String(e, "tile") : null;
             string? liquid = Params.Has(e, "liquid") ? Params.String(e, "liquid").Trim().ToLowerInvariant() : null;
-            int kinds = (clear ? 1 : 0) + (tile != null ? 1 : 0) + (liquid != null ? 1 : 0);
-            if (kinds != 1) throw Bad($"place_tiles[{i}] needs exactly one of clear: true, tile or liquid");
+            string? wall = Params.Has(e, "wall") ? Params.String(e, "wall").Trim() : null;
+            int kinds = (clear ? 1 : 0) + (tile != null ? 1 : 0) + (liquid != null ? 1 : 0) + (wall != null ? 1 : 0);
+            if (kinds != 1) throw Bad($"place_tiles[{i}] needs exactly one of clear: true, tile, liquid or wall");
             TileOp op;
             if (clear) op = new TileOp(TileOpKind.Clear, x1, y1, x2, y2, null);
+            else if (wall != null)
+            {
+                if (wall.Length == 0) throw Bad($"place_tiles[{i}].wall is empty");
+                op = new TileOp(TileOpKind.Wall, x1, y1, x2, y2, wall);
+            }
             else if (tile != null)
             {
                 if (tile.Trim().Length == 0) throw Bad($"place_tiles[{i}].tile is empty");
