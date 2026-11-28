@@ -210,7 +210,9 @@ of a narrow V shaft past a ceiling slope (a fair-vision crop from instance 0), b
 only (platform reserve), plus the Eater of Worlds benchmark. Travel: `30-chasm-dark-*` (explore surface over two dark
 chasms 7 and 10 wide, 126 deep, with ledges; one with Eaters of Souls: the instance-0 death "forgot their happy
 thought"), `31-chasm-real*` (the corruption_chasm fixture, both ways; its `^` are spikes here) and `32-course-*`
-(explore tunnel / surface and move_to over trees, cacti, bumps, a hill, gaps and a pond).
+(explore tunnel / surface and move_to over trees, cacti, bumps, a hill, gaps and a pond). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
+with Eaters of Souls; variants god, mortal (Wooden Sword, 100 life) and mortal-bow (Platinum Bow, 140 life); a fatal
+fall shows as a worst hit of hundreds, deaths prevented in god mode).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

@@ -219,7 +219,7 @@ since the previous call. Events the mod sends:
 | `control_changed` | `driver: "user"\|"ai", reason` | Insert pressed, `request_control`, leaving the world |
 | `player_died` | `text, killer, x, y` | The player died (the running task is cancelled; control stays with the AI) |
 | `took_damage` | `amount, source, life, lifeMax` | Each hit taken |
-| `reflex` | `kind: "auto_defend"` (`target, name, paused`), `"auto_defend_end"` (`resumed`), `"quick_heal"` (`item, lifeBefore, life, lifeMax`), `"surface"` / `"surface_end"` (`breath, breathMax, paused`/…), `"auto_trash"` (`trashed, count, slot, for`) | A reflex fired |
+| `reflex` | `kind: "auto_defend"` (`target, name, paused`), `"auto_defend_end"` (`resumed`), `"rim_back_off"` (`dir, edgeLeft, edgeRight, paused`: walking away from a fatal drop before fighting), `"rim_recover"` (`dir, paused`: steering against knockback over a fatal drop), `"quick_heal"` (`item, lifeBefore, life, lifeMax`), `"surface"` / `"surface_end"` (`breath, breathMax, paused`/…), `"auto_trash"` (`trashed, count, slot, for`) | A reflex fired |
 | `weapon_switch` | `by, from, to, message` | The chosen weapon/ammo became unusable (fallback) or works again |
 | `inventory_full` | `item, stack, x, y, freeSlots, suggestion` | A drop could not be picked up |
 

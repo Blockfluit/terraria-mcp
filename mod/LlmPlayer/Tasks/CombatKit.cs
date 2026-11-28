@@ -79,7 +79,9 @@ public static class CombatKit
     /// <see cref="ThreatRules.Priority"/> (nearest after a short look-ahead, so a diving flyer comes first). Null if none.</param>
     /// <param name="Danger">A visible hostile is within <see cref="ThreatRules.DangerTiles"/> (hittable or not).</param>
     /// <param name="Nearby">Every visible hostile within <see cref="DodgeTiles"/>, for evasion (the target included).</param>
-    public readonly record struct DefendView(NPC? Target, bool Danger, List<NPC> Nearby);
+    /// <param name="NearestFlyer">Distance (tiles) to the nearest visible flying hostile (noGravity), +∞ if none: near a
+    /// fatal drop a flyer can reach the player mid-jump over it (<see cref="RimGuard.FlyerAlertTiles"/>).</param>
+    public readonly record struct DefendView(NPC? Target, bool Danger, List<NPC> Nearby, float NearestFlyer = float.PositiveInfinity);
 
     /// <summary>Hostiles this close (tiles) are forecast by auto-defend's evasion.</summary>
     public const float DodgeTiles = 16f;
@@ -92,6 +94,7 @@ public static class CombatKit
         NPC? best = null;
         float bestScore = float.MaxValue;
         bool danger = false;
+        float flyer = float.PositiveInfinity;
         var nearby = new List<NPC>();
         foreach (var n in Main.npc)
         {
@@ -99,6 +102,7 @@ public static class CombatKit
             var off = Offset(p, n);
             float d = off.Length();
             if (d <= DodgeTiles) nearby.Add(n);
+            if (n.noGravity && d < flyer) flyer = d;
             if (d <= ThreatRules.DangerTiles) danger = true;
             int sinceContact = TicksSinceContact(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact)) continue;
@@ -109,7 +113,7 @@ public static class CombatKit
             best = n;
             bestScore = score;
         }
-        return new DefendView(best, danger, nearby);
+        return new DefendView(best, danger, nearby, flyer);
     }
 
     /// <summary>The target's hitbox and motion for <see cref="ContactPredictor"/>, in tiles. Slimes and King Slime
@@ -119,6 +123,13 @@ public static class CombatKit
             n.noGravity ? 0f : AttackTask.NpcGravityPx / 16f, GroundFriction: n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? 0.8f : 1f);
 
     // ---- contact hits -------------------------------------------------------------------------------------------
+
+    /// <summary>The game tick the local player last took a hit (any source; its knockback starts then). 0 = never.</summary>
+    public static uint LastHurtTick { get; internal set; }
+
+    /// <summary>Ticks since the local player last took a hit, or int.MaxValue.</summary>
+    public static int TicksSinceHurt =>
+        LastHurtTick == 0 || LastHurtTick > Main.GameUpdateCount ? int.MaxValue : (int)Math.Min(int.MaxValue, Main.GameUpdateCount - LastHurtTick);
 
     private static readonly (int Type, uint Tick)[] LastContact = new (int, uint)[Main.maxNPCs];
 
@@ -350,6 +361,11 @@ public sealed class CombatContactTracker : ModPlayer
     public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo)
     {
         if (Player.whoAmI == Main.myPlayer) CombatKit.RecordContact(npc);
+    }
+
+    public override void PostHurt(Player.HurtInfo info)
+    {
+        if (Player.whoAmI == Main.myPlayer) CombatKit.LastHurtTick = Main.GameUpdateCount;
     }
 }
 

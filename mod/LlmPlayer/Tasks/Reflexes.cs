@@ -39,6 +39,11 @@ namespace LlmPlayer.Tasks;
 /// to its weapon only after a tool swing in progress ends (<see cref="HeldItemLease.Hold"/> waits; meanwhile "use" is
 /// released, so the swing does end). The previously held item comes back (<see cref="EndDefense"/>) before the task
 /// ticks again, so a task lease that swapped a main-inventory tool into the hotbar finds it where it left it.</item>
+/// <item>Rim safety (<see cref="RimGuard"/>): within <see cref="RimGuard.SafeTiles"/> of a fatal drop with a hostile
+/// within <see cref="RimGuard.AlertTiles"/> (a flyer within <see cref="RimGuard.FlyerAlertTiles"/>), auto-defend
+/// takes over even without a target in reach and walks away from the edge first (<c>rim_back_off</c>); dodges never go
+/// toward an edge closer than <see cref="RimGuard.DodgeRoomTiles"/>. In the air after a hit (or a defence's hop), when
+/// the trajectory would end in a fatal fall, it steers against the knockback (<c>rim_recover</c>), over every task.</item>
 /// <item>attack (and a use_item that already pressed "use") keeps the controls.</item>
 /// </list>
 /// Each firing emits <c>reflex {kind, …}</c> and is noted in get_state's recent events. Main thread only.
@@ -127,10 +132,14 @@ public static class Reflexes
             }
         }
 
+        // Rim safety (RimGuard): near a fatal drop with a hostile about, back off from the edge before fighting.
+        var rim = RimScan(p, view.Nearby, view.NearestFlyer);
+        bool rimAlert = rim.Alert && cfg.AutoDefend && phase != TaskPhase.Busy;
+
         float healAt = HealThreshold;
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
         bool headWet = HeadInLiquid(p);
-        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, threat != null || view.Danger, p.statLife, p.statLifeMax2,
+        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, threat != null || view.Danger || rimAlert, p.statLife, p.statLifeMax2,
             healAt, p.HasBuff(BuffID.PotionSickness) || p.potionDelay > 0,
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p)));
@@ -139,7 +148,13 @@ public static class Reflexes
         if (d.DefendEnded) EndDefense(p);
         if (d.SurfaceEnded) EndSurfacing(p);
         if (d.Surface) return Surface(p, task, d.SurfaceStarted);
-        if (!d.Defend) return false;
+        int? recover = AirRecovery(p, task);
+        if (!d.Defend)
+        {
+            if (recover is not { } rd) return false;
+            ControlState.Pending = new ControlIntent { Left = rd < 0, Right = rd > 0 };
+            return true;
+        }
 
         if (threat != null && (d.DefendStarted || threat.whoAmI != _targetId))
         {
@@ -150,7 +165,22 @@ public static class Reflexes
 
         // Hold the ground unless a contact is coming (Evasion against every hostile nearby: step / jump out of the
         // way, never into an unsafe column, never dropping through the floor); aim and use the weapon at the target.
-        ControlIntent intent = Dodge(p, threat, view.Nearby);
+        ControlIntent intent = Dodge(p, threat, view.Nearby, rim);
+        // Off the rim first: walking away from the edge beats any dodge there (a dodge hop on the rim is what the next
+        // hit's knockback throws over it).
+        if (rim.BackOff != 0 && recover == null)
+        {
+            if (!_backingOff)
+            {
+                _backingOff = true;
+                RimBackOffs++;
+                Report(new { Kind = "rim_back_off", Dir = rim.BackOff, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
+                    $"reflex: backing off a fatal drop ({(rim.BackOff < 0 ? "left" : "right")}) before fighting");
+            }
+            intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, rim.BackOff);
+        }
+        else if (rim.BackOff == 0) _backingOff = false;
+        if (recover is { } r) intent = intent with { Left = r < 0, Right = r > 0, Jump = false };
         if (threat != null && _weapon is { } w)
         {
             _loadout.ApplyAmmo(p);
@@ -161,9 +191,102 @@ public static class Reflexes
         return true;
     }
 
+    /// <summary>What <see cref="RimGuard"/> sees around the player standing on the ground: floor tiles to the nearest
+    /// fatal drop on each side, whether a hostile is near enough to back off from a rim first, and which way.</summary>
+    private readonly record struct RimView(int Left, int Right, bool Alert, int BackOff)
+    {
+        public static readonly RimView None = new(int.MaxValue, int.MaxValue, false, 0);
+    }
+
+    private static bool _backingOff;
+    private static bool _recovering;
+
+    /// <summary>Times auto-defend backed off a rim / steered against knockback over a fatal drop since the game started.</summary>
+    public static int RimBackOffs { get; private set; }
+    public static int RimRecoveries { get; private set; }
+
+    private static int SafeFall(Player p) => Math.Max(0, 25 + p.extraFall - 5);
+    private static bool NoFallDamage(Player p) => p.noFallDmg || p.equippedWings != null;
+    private static int? Cap(int edge) => edge == int.MaxValue ? null : edge;
+
+    // The edges seen from the last tile stood on: in the air (a hop, a knockback) they are carried along by the
+    // distance moved since, so the alert and the back-off don't drop out mid-jump.
+    private static (int Left, int Right, int X, uint Tick) _groundEdges;
+    private const int AirEdgesTicks = 90;
+
+    private static RimView RimScan(Player p, List<NPC>? nearby, float nearestFlyer)
+    {
+        if (nearby == null || NoFallDamage(p) || p.mount.Active) return RimView.None;
+        var (sx, sy) = StateReader.StandingTile(p);
+        int l, r;
+        if (p.velocity.Y == 0f)
+        {
+            (l, r) = RimGuard.Edges(new Observe.GameTileGrid(p), new TilePoint(sx, sy), SafeFall(p));
+            _groundEdges = (l, r, sx, Main.GameUpdateCount);
+        }
+        else if (_groundEdges.Tick != 0 && Main.GameUpdateCount - _groundEdges.Tick <= AirEdgesTicks)
+        {
+            int dx = sx - _groundEdges.X;
+            l = Shift(_groundEdges.Left, dx);
+            r = Shift(_groundEdges.Right, -dx);
+        }
+        else return RimView.None;
+        if (nearby.Count == 0 && nearestFlyer > RimGuard.FlyerAlertTiles) return new RimView(l, r, false, 0);
+        bool alert = nearestFlyer <= RimGuard.FlyerAlertTiles;
+        foreach (var n in nearby)
+            if (!alert && CombatKit.Offset(p, n).Length() <= RimGuard.AlertTiles) { alert = true; break; }
+        bool near = RimGuard.NearRim(l, r);
+        int back = near ? RimGuard.BackOffDir(l, r) : 0;
+        // Nowhere to back off to (a ledge against the chasm wall): don't hold the task there, it is what climbs out.
+        if (back != 0 && p.velocity.Y == 0f)
+        {
+            var grid = new Observe.GameTileGrid(p);
+            var st = new TilePoint(sx, sy);
+            if (StepSafety.WallAhead(grid, st, back) || !StepSafety.IsSafe(grid, st, back)) return new RimView(l, r, false, 0);
+        }
+        return new RimView(l, r, alert && near, alert && near ? back : 0);
+    }
+
+    private static int Shift(int edge, int by) => edge == int.MaxValue ? edge : Math.Max(0, edge + by);
+
+    /// <summary>Walk away from a rim: the run key only (no jump: a hop would leave the ground the scan stands on),
+    /// never into an unsafe column (<see cref="StepSafety"/>).</summary>
+    private static ControlIntent BackOff(ControlIntent intent, Player p, int dir)
+    {
+        var (sx, sy) = StateReader.StandingTile(p);
+        if (p.velocity.Y == 0f && !StepSafety.IsSafe(new Observe.GameTileGrid(p), new TilePoint(sx, sy), dir)) return intent;
+        return intent with { Left = dir < 0, Right = dir > 0 };
+    }
+
+    /// <summary>In the air after a hit (or during a defence's dodge jump): steer against a knockback that would end in
+    /// a fatal fall (<see cref="RimGuard.Recover"/>). Sticks until the player lands.</summary>
+    private static int? AirRecovery(Player p, IGameTask<GameCtx>? task)
+    {
+        if (p.velocity.Y == 0f || NoFallDamage(p) || p.mount.Active || p.grappling[0] >= 0 || p.wet)
+        {
+            _recovering = false;
+            return null;
+        }
+        if (!_recovering && CombatKit.TicksSinceHurt > 45 && !Arbiter.Defending) return null;
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        float fallStartRow = p.fallStart + p.height / 16f - 1f;
+        int? dir = RimGuard.Recover(new Observe.GameTileGrid(p), k, ProfileBuilderPhysics(p), SafeFall(p), fallStartRow);
+        if (dir != null && !_recovering)
+        {
+            _recovering = true;
+            RimRecoveries++;
+            Report(new { Kind = "rim_recover", Dir = dir, Paused = task?.Name },
+                "reflex: steering against knockback over a fatal drop");
+        }
+        return _recovering ? dir : null;
+    }
+
+    private static PlayerPhysics ProfileBuilderPhysics(Player p) => Nav.ProfileBuilder.Physics(p);
+
     /// <summary>Movement while defending: none, unless the contact forecast (<see cref="Evasion"/>, plan = stand still)
-    /// says a hostile will touch the player soon; then the best dodge maneuver.</summary>
-    private static ControlIntent Dodge(Player p, NPC? target, List<NPC>? nearby)
+    /// says a hostile will touch the player soon; then the best dodge maneuver (never toward a fatal drop closer than
+    /// <see cref="RimGuard.SafeTiles"/>).</summary>
+    private static ControlIntent Dodge(Player p, NPC? target, List<NPC>? nearby, RimView rim)
     {
         ControlIntent intent = default;
         var main = target ?? Nearest(p, nearby);
@@ -181,8 +304,10 @@ public static class Reflexes
         foreach (var n in nearby!)
             if (n.whoAmI != main.whoAmI && others.Count < MaxDodgeOthers) others.Add(CombatKit.Motion(n));
         var dodge = _evasion.Tick(new EvasionInputs(k, CombatKit.Motion(main), _weapon?.Style ?? WeaponStyle.Ranged, 0, false,
-            ContactPredictor.FloorBelow(grid, k), StepSafety.IsSafe(grid, stand, -1), StepSafety.IsSafe(grid, stand, 1),
-            Others: others));
+            ContactPredictor.FloorBelow(grid, k),
+            StepSafety.IsSafe(grid, stand, -1) && RimGuard.DodgeAllowed(-1, rim.Left, rim.Right),
+            StepSafety.IsSafe(grid, stand, 1) && RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
+            Others: others, LeftOk: RimGuard.DodgeAllowed(-1, rim.Left, rim.Right), RightOk: RimGuard.DodgeAllowed(1, rim.Left, rim.Right)));
         if (dodge.Started) Dodges++;
         if (!dodge.Evading)
         {
@@ -263,6 +388,7 @@ public static class Reflexes
         _weapon = null;
         _targetId = -1;
         _lastUse = _lastJump = false;
+        _backingOff = _recovering = false;
         _evasion.Reset();
     }
 
