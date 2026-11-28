@@ -201,4 +201,267 @@ public class ShelterPlanTests
         Assert.Empty(l.Unanchored);
         Assert.Equal(new[] { new TilePoint(2, 3), new TilePoint(3, 3) }, l.ToPlace);
     }
+
+    /// <summary>Every cell of the order touches an anchor (solid, platform not being replaced, wall) or a cell placed
+    /// before it, exactly as vanilla checks one placement at a time.</summary>
+    private static void AssertChain(ArrayTileGrid g, ShelterLayout l)
+    {
+        var placed = new HashSet<TilePoint>();
+        var toClose = new HashSet<TilePoint>(l.ToPlace);
+        bool Anchor(TilePoint p)
+        {
+            if (placed.Contains(p)) return true;
+            var t = g.Get(p);
+            return t.Kind == TileKind.Solid || (t.Kind == TileKind.Platform && !toClose.Contains(p));
+        }
+        foreach (var c in l.ToPlace)
+        {
+            Assert.DoesNotContain(c, l.Cavity);
+            Assert.False(g.Get(c).IsSolid, $"{c} is solid already");
+            bool ok = Anchor(new TilePoint(c.X - 1, c.Y)) || Anchor(new TilePoint(c.X + 1, c.Y))
+                || Anchor(new TilePoint(c.X, c.Y - 1)) || Anchor(new TilePoint(c.X, c.Y + 1));
+            Assert.True(ok, $"{c} has nothing to attach to when it is placed");
+            placed.Add(c);
+        }
+    }
+
+    /// <summary>The finished box (existing solids plus the placed cells) seals every orthogonal neighbour of the cavity.</summary>
+    private static void AssertSealed(ArrayTileGrid g, ShelterLayout l)
+    {
+        var placed = new HashSet<TilePoint>(l.ToPlace);
+        var cav = new HashSet<TilePoint>(l.Cavity);
+        foreach (var c in l.Cavity)
+            foreach (var n in new[] { new TilePoint(c.X - 1, c.Y), new TilePoint(c.X + 1, c.Y), new TilePoint(c.X, c.Y - 1), new TilePoint(c.X, c.Y + 1) })
+                if (!cav.Contains(n)) Assert.True(placed.Contains(n) || g.Get(n).IsSolid, $"{n} stays open");
+    }
+
+    [Fact]
+    public void Box_OnAOneWidePillar_UnderOneFoot_BuildsAFootingFirst()
+    {
+        // Seen in game (5767..5771, 1092..1095): the left foot over air, the right one on a 1-wide stone pillar;
+        // "nothing for blocks to attach to" because the helper blocks went next to other unanchored cells.
+        var (g, s) = Scene(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "...S......",
+            "....#.....",
+            "....#.....",
+            "....#.....",
+            "..........");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Null(l.Refusal);
+        Assert.Empty(l.Unanchored);
+        Assert.Contains(new TilePoint(3, 5), l.Cavity); // the air floor cell joins the cavity
+        AssertChain(g, l);
+        AssertSealed(g, l);
+        Assert.InRange(l.ToPlace.Count, 11, 16);
+    }
+
+    [Fact]
+    public void Box_OnAOneWidePillar_UnderTheLeftFoot_HoleRefusesButAutoBuildsABox()
+    {
+        var (g, s) = Scene(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "...S......",
+            "...#......",
+            "...#......",
+            "...#......",
+            "...#......",
+            "..........");
+        Assert.Contains("gap under the feet", ShelterPlan.HoleDig(g, s, 35).Refusal);
+        var c = ShelterPlan.Choose(g, s, ShelterMode.Auto, 35, 100);
+        Assert.True(c.Ok, c.Refusal);
+        Assert.Equal(ShelterMode.Box, c.Mode);
+        AssertChain(g, c.Layout!);
+        AssertSealed(g, c.Layout!);
+    }
+
+    [Fact]
+    public void Box_OnANarrowLedgeOverAGap_HangsTheSidesOnTheLedge()
+    {
+        var (g, s) = Scene(
+            "........",
+            "........",
+            "........",
+            "........",
+            "...S....",
+            "...##...",
+            "........",
+            "........",
+            "........");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Null(l.Refusal);
+        Assert.Empty(l.Unanchored);
+        AssertChain(g, l);
+        AssertSealed(g, l);
+        // The first blocks go beside the ledge (the supporting floor), the walls after them.
+        Assert.Contains(l.ToPlace[0], new[] { new TilePoint(2, 5), new TilePoint(5, 5) });
+    }
+
+    [Fact]
+    public void Box_OnAPlatformBridgeInTheAir_MinesNeighboursAndHangsOnThePlatform()
+    {
+        var (g, s) = Scene(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "....S.....",
+            "==========",
+            "..........",
+            "..........",
+            "..........");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Null(l.Refusal);
+        Assert.Empty(l.Unanchored);
+        Assert.Contains(new TilePoint(4, 5), l.Cavity);
+        Assert.Contains(new TilePoint(3, 5), l.ToPlace); // the bridge's platforms beside the feet become blocks
+        Assert.Contains(new TilePoint(6, 5), l.ToPlace);
+        AssertChain(g, l);
+        AssertSealed(g, l);
+    }
+
+    [Fact]
+    public void Box_OnALonePlatformPairInTheAir_UsesThePlatformAsAnchor()
+    {
+        var (g, s) = Scene(
+            "........",
+            "........",
+            "........",
+            "........",
+            "...S....",
+            "...==...",
+            "........",
+            "........",
+            "........");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Null(l.Refusal);
+        Assert.Empty(l.Unanchored);
+        AssertChain(g, l);
+        AssertSealed(g, l);
+    }
+
+    [Fact]
+    public void Box_OnACaveLedgeAgainstAWall_NeedsOnlyTheOpenSide()
+    {
+        var (g, s) = Scene(
+            "#.......",
+            "#.......",
+            "#.......",
+            "#.......",
+            "#S......",
+            "###.....",
+            "#.......",
+            "#.......");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Null(l.Refusal);
+        Assert.Empty(l.Unanchored);
+        AssertChain(g, l);
+        AssertSealed(g, l);
+        Assert.DoesNotContain(l.ToPlace, t => t.X == 0);
+        Assert.Contains(new TilePoint(3, 5), l.ToPlace); // footing beside the ledge for the right wall
+    }
+
+    [Fact]
+    public void Auto_PrefersBox_ThenHole_WhenTooFewBlocksForABox()
+    {
+        var (g, s) = Scene("......", "......", "......", "..S...", "######", "######", "######", "######", "######");
+        var box = ShelterPlan.Choose(g, s, ShelterMode.Auto, 35, 50);
+        Assert.Equal(ShelterMode.Box, box.Mode);
+        Assert.Null(box.Fallback);
+        var hole = ShelterPlan.Choose(g, s, ShelterMode.Auto, 35, 3);
+        Assert.True(hole.Ok, hole.Refusal);
+        Assert.Equal(ShelterMode.Hole, hole.Mode);
+        Assert.Equal(8, hole.Dig.Count);
+        Assert.Contains("box:", hole.Fallback);
+    }
+
+    [Fact]
+    public void Auto_FallsBackToAPillbox_RoofFirst_WithTooFewBlocksAndNoPickaxe()
+    {
+        var (g, s) = Scene("......", "......", "......", "......", "..S...", "######");
+        // A box needs 9 (3 + 3 sides, corner, 2 roof); 6 is the shortest chain that still covers the roof.
+        var c = ShelterPlan.Choose(g, s, ShelterMode.Auto, 0, 6);
+        Assert.True(c.Ok, c.Refusal);
+        Assert.Equal(ShelterMode.Pillbox, c.Mode);
+        Assert.Contains("box:", c.Fallback);
+        Assert.Contains("hole:", c.Fallback);
+        var l = c.Layout!;
+        Assert.Equal(6, l.ToPlace.Count);
+        AssertChain(g, l);
+        Assert.Contains(new TilePoint(2, 1), l.ToPlace); // roof
+        Assert.Contains(new TilePoint(3, 1), l.ToPlace);
+        Assert.Equal(new[] { new TilePoint(4, 2), new TilePoint(4, 3), new TilePoint(4, 4) }, l.Open.OrderBy(t => t.Y));
+    }
+
+    [Fact]
+    public void Pillbox_LeavesProtectedCellsOpen_WhereABoxRefuses()
+    {
+        var (g, s) = Scene("......", "......", "......", "......", "..S...", "######");
+        bool Prot(TilePoint t) => t.X == 4; // e.g. an NPC house wall on the right
+        Assert.Contains("protected", ShelterPlan.Enclose(g, s, Prot).Refusal);
+        var c = ShelterPlan.Choose(g, s, ShelterMode.Auto, 0, 50, Prot);
+        Assert.True(c.Ok, c.Refusal);
+        Assert.Equal(ShelterMode.Pillbox, c.Mode);
+        Assert.All(c.Layout!.ToPlace, t => Assert.NotEqual(4, t.X));
+        Assert.Contains(new TilePoint(4, 3), c.Layout.Open);
+        AssertChain(g, c.Layout);
+    }
+
+    [Fact]
+    public void Auto_RefusesWithEveryReason_InTheAirWithNoFloor()
+    {
+        var (g, s) = Scene("....", "....", "....", ".S..", "....", "....");
+        var c = ShelterPlan.Choose(g, s, ShelterMode.Auto, 35, 50);
+        Assert.False(c.Ok);
+        Assert.Contains("box: no floor", c.Refusal);
+        Assert.Contains("hole:", c.Refusal);
+        Assert.Contains("pillbox:", c.Refusal);
+    }
+
+    [Fact]
+    public void Box_Explicit_RefusesTooFewBlocks_AsMissingItem()
+    {
+        var (g, s) = Scene("......", "......", "......", "......", "..S...", "######");
+        var c = ShelterPlan.Choose(g, s, ShelterMode.Box, 35, 4);
+        Assert.False(c.Ok);
+        Assert.Equal(ShelterRefusalKind.MissingItem, c.Kind);
+        Assert.Contains("needs 9 blocks", c.Refusal);
+    }
+
+    [Fact]
+    public void Box_PlatformNeighboursWithoutAPickaxe_IsRefused()
+    {
+        var (g, s) = Scene("........", "........", "........", "........", "...S....", "========");
+        var c = ShelterPlan.Choose(g, s, ShelterMode.Box, 0, 50);
+        Assert.False(c.Ok);
+        Assert.Contains("no pickaxe", c.Refusal);
+    }
+
+    [Fact]
+    public void LandingWait_PlansOnceSettled()
+    {
+        var w = new LandingWait();
+        Assert.Equal(LandingStep.Wait, w.Step(false));
+        Assert.Equal(LandingStep.Wait, w.Step(true));
+        Assert.Equal(LandingStep.Wait, w.Step(false)); // apex of a jump: not settled
+        Assert.Equal(LandingStep.Wait, w.Step(true));
+        Assert.Equal(LandingStep.Wait, w.Step(true));
+        Assert.Equal(LandingStep.Landed, w.Step(true));
+    }
+
+    [Fact]
+    public void LandingWait_GivesUpAfterAboutOneAndAHalfSeconds()
+    {
+        var w = new LandingWait();
+        for (int i = 1; i < LandingWait.MaxTicks; i++) Assert.Equal(LandingStep.Wait, w.Step(false));
+        Assert.Equal(LandingStep.GaveUp, w.Step(false));
+        Assert.Contains("in the air", LandingWait.GaveUpReason(false));
+        Assert.Contains("grappling hook", LandingWait.GaveUpReason(true));
+    }
 }

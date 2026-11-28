@@ -53,7 +53,7 @@ export const PROMPTS: PromptDef[] = [
         "- Plan only the next step toward the goal; plan the one after that once it is done.",
         "- You decide weapon, ammo and strategy (attack weapon/ammo/strategy, set_reflexes); the mod only does sub-second control.",
         "- Safety: carry healing potions, set_reflexes quick_heal_threshold, keep torches, platforms and ~20 dirt/stone blocks; at low life head for shelter.",
-        "- Night: before night in the wild, use shelter (box, or hole in diggable ground) or go home instead of waiting in the open (Eaters of Souls, Demon Eyes and zombies keep coming); inside it set_reflexes weapon to a sword (arrows can't leave the shelter, a sword hits Devourers digging through the blocks), then wait until morning and leave as its result says. Never idle at night on a bridge or next to a Corruption.",
+        "- Night: before night in the wild, use shelter (mode auto picks box, hole or a partial pillbox) or go home instead of waiting in the open (Eaters of Souls, Demon Eyes and zombies keep coming); inside it set_reflexes weapon to a sword (arrows can't leave the shelter, a sword hits Devourers digging through the blocks), then wait until morning and leave as its result says. Never idle at night on a bridge or next to a Corruption.",
         "- After a death (player_died event, or a new lastDeaths entry), handle it like the after_death prompt before continuing.",
         "- When a task fails, read its reason and change the approach instead of repeating the same call.",
         "- Report progress briefly every few steps, and stop with a summary when the goal is reached or blocked.",

@@ -7,7 +7,7 @@ using Terraria;
 
 namespace LlmPlayer.Commands;
 
-/// <summary>shelter {mode: "box"|"hole", item?}: block the player in where it stands (ShelterTask). Refuses at once
+/// <summary>shelter {mode: "auto"|"box"|"hole"|"pillbox", item?}: block the player in where it stands (ShelterTask). Refuses at once
 /// with the reason when it can't be done (no blocks, protected area, no floor, nothing to attach to, ...).</summary>
 [CommandGroup]
 public static class ShelterCommands
@@ -16,18 +16,20 @@ public static class ShelterCommands
     {
         CommandRouter.Register("shelter", p =>
         {
-            string modeName = Params.Has(p, "mode") ? Params.String(p, "mode") : "box";
+            string modeName = Params.Has(p, "mode") ? Params.String(p, "mode") : "auto";
             var mode = modeName.ToLowerInvariant() switch
             {
+                "auto" => ShelterMode.Auto,
                 "box" => ShelterMode.Box,
                 "hole" => ShelterMode.Hole,
-                _ => throw new CommandError(ErrorCodes.BadParams, "mode must be box or hole"),
+                "pillbox" => ShelterMode.Pillbox,
+                _ => throw new CommandError(ErrorCodes.BadParams, "mode must be auto, box, hole or pillbox"),
             };
             string? item = Params.Has(p, "item") ? Params.String(p, "item") : null;
             var pl = Main.LocalPlayer;
             var task = ShelterTask.Create(pl, new GameTileGrid(pl), mode, item);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Mode = modeName.ToLowerInvariant() };
+            return new { Started = true, Task = task.Name, Mode = task.ModeName, task.Fallback, task.Progress };
         }, isAction: true);
     }
 }

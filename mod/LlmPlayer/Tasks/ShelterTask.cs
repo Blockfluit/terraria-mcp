@@ -17,107 +17,177 @@ namespace LlmPlayer.Tasks;
 /// <summary>
 /// shelter: make a safe spot right where the player stands, with real controls (<see cref="ShelterPlan"/>):
 /// <list type="bullet">
-/// <item>box: block in the 2×3 body (8 blocks on flat ground; fewer against a wall; a platform floor is sealed from
-/// below, and the bridge's neighbouring platforms are mined and replaced by blocks).</item>
+/// <item>auto (default): box, else hole, else pillbox (<see cref="ShelterPlan.Choose"/>).</item>
+/// <item>box: block in the 2×3 body (8-9 blocks on flat ground; fewer against a wall; a platform floor is sealed from
+/// below, and the bridge's neighbouring platforms are mined and replaced by blocks). Cells with nothing to attach to
+/// get a footing chain first (on a 1-wide pillar, a narrow ledge, a lone platform).</item>
 /// <item>hole: dig <see cref="ShelterPlan.HoleDepth"/> rows down with the best pickaxe, drop in, and put the roof
 /// back (2 blocks).</item>
+/// <item>pillbox: the part of a box that can be built (roof first), leaving protected/unanchorable cells open.</item>
 /// </list>
-/// The player never walks: it centres itself in its two columns (so no wall cell overlaps the hitbox), then holds the
-/// pickaxe or block and aims at each cell from where it stands (all within vanilla reach). Vanilla decides every
-/// placement. It is uninterruptible (<see cref="IUninterruptibleTask"/>): auto-defend can't pull the player out
-/// half-way; quick-heal still works. Blocks: the given item, else the cheapest plain block (dirt, stone, mud, ...).
+/// Started in the air (a jump, knockback, an auto-defend dodge) it first waits up to ~1.5 s for the landing
+/// (<see cref="LandingWait"/>), still defendable meanwhile, then plans. The player never walks: it centres itself in
+/// its two columns (so no wall cell overlaps the hitbox), then holds the pickaxe or block and aims at each cell from
+/// where it stands (all within vanilla reach). Vanilla decides every placement. Once planned it is uninterruptible
+/// (<see cref="IUninterruptibleTask"/>): auto-defend can't pull the player out half-way; quick-heal still works.
+/// Blocks: the given item, else the cheapest plain block (dirt, stone, mud, ...) the player has enough of.
 /// </summary>
 public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
 {
     public const int DigTimeoutTicks = 8 * 60, PlaceAttemptTicks = 20, MaxPlaceAttempts = 4, MaxTicks = 40 * 60,
         CenterTicks = 60, LandTimeoutTicks = 3 * 60;
 
-    private readonly ShelterMode _mode;
-    private readonly int _blockType;
-    private readonly string _blockName;
+    /// <summary>What <see cref="Plan"/> decided.</summary>
+    private sealed record Planned(ShelterMode Mode, int BlockType, string BlockName, List<TilePoint> Dig, int Have,
+        ShelterLayout Layout, string? Fallback);
+
+    private readonly ShelterMode _requested;
+    private readonly string? _itemName;
+    private ShelterMode _mode;
+    private int _blockType;
+    private string _blockName = "blocks";
     private readonly HeldItemLease _lease = new();
-    private readonly List<TilePoint> _dig;
+    private List<TilePoint> _dig = new();
     private readonly Dictionary<TilePoint, int> _attempts = new();
     private readonly Dictionary<TilePoint, TileInfo> _known = new();
-    private readonly int _blocksAtStart;
+    private int _blocksAtStart;
     private int _digIdx, _digTicks, _ticks, _centerTicks, _landTicks, _attemptTick;
     private TilePoint? _target;
     private ShelterLayout? _layout;
+    private List<TilePoint>? _pillbox;
+    private IReadOnlyList<TilePoint> _open = Array.Empty<TilePoint>();
+    private LandingWait? _landing;
 
     public string Name => "shelter";
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
     public object? Result { get; private set; }
-    public bool Uninterruptible => true;
+    /// <summary>Not while waiting to land: auto-defend may still fight then.</summary>
+    public bool Uninterruptible => _landing == null;
+    /// <summary>The mode in use ("auto" until a plan is made after landing).</summary>
+    public string ModeName => _landing != null ? ShelterPlan.Name(_requested) : ShelterPlan.Name(_mode);
+    public string? Fallback { get; private set; }
 
-    private ShelterTask(ShelterMode mode, int blockType, string blockName, List<TilePoint> dig, int blocksAtStart)
+    private ShelterTask(ShelterMode requested, string? itemName)
     {
-        _blocksAtStart = blocksAtStart;
-        _mode = mode;
-        _blockType = blockType;
-        _blockName = blockName;
-        _dig = dig;
-        Progress = mode == ShelterMode.Hole ? "digging" : "building";
+        _requested = requested;
+        _itemName = itemName;
+        _mode = requested;
     }
 
-    /// <summary>Check everything and plan; throws a <see cref="CommandError"/> with the reason when it can't be done.</summary>
+    private void Apply(Planned pl)
+    {
+        _mode = pl.Mode;
+        _blockType = pl.BlockType;
+        _blockName = pl.BlockName;
+        _dig = pl.Dig;
+        _blocksAtStart = pl.Have;
+        _layout = pl.Layout;
+        Fallback = pl.Fallback;
+        _open = pl.Layout.Open;
+        if (pl.Mode == ShelterMode.Pillbox) _pillbox = pl.Layout.ToPlace.ToList();
+        Progress = pl.Mode == ShelterMode.Hole ? "digging" : "building";
+    }
+
+    /// <summary>Check everything and plan; throws a <see cref="CommandError"/> with the reason when it can't be done.
+    /// In the air the plan waits for the landing (the task fails with the reason then).</summary>
     public static ShelterTask Create(Player p, GameTileGrid grid, ShelterMode mode, string? itemName)
+    {
+        Precheck(p, itemName);
+        var task = new ShelterTask(mode, itemName);
+        if (Airborne(p))
+        {
+            task._landing = new LandingWait();
+            task.Progress = "waiting to land";
+        }
+        else task.Apply(Plan(p, grid, mode, itemName));
+        return task;
+    }
+
+    private static bool Airborne(Player p) => p.velocity.Y != 0f || p.grappling[0] >= 0;
+
+    private static void Precheck(Player p, string? itemName)
     {
         if (p.dead) throw new CommandError(ErrorCodes.BadParams, "the player is dead");
         if (p.noBuilding) throw new CommandError(ErrorCodes.ProtectedTile, "building isn't possible here (noBuilding)");
         if (p.mount.Active) throw new CommandError(ErrorCodes.BadParams, "dismount first");
-        if (p.velocity.Y != 0f || p.grappling[0] >= 0)
-            throw new CommandError(ErrorCodes.BadParams, "stand on the ground first (the player is in the air)");
         if (p.lavaWet) throw new CommandError(ErrorCodes.BadParams, "the player is in lava");
+        if (BlockSlot(p, itemName, out string? why) < 0) throw new CommandError(ErrorCodes.MissingItem, why!);
+    }
 
+    private static Planned Plan(Player p, GameTileGrid grid, ShelterMode mode, string? itemName)
+    {
         int slot = BlockSlot(p, itemName, out string? why);
         if (slot < 0) throw new CommandError(ErrorCodes.MissingItem, why!);
-        var block = p.inventory[slot];
-        int have = CountOf(p, block.type);
+        int blocks = itemName != null ? CountOf(p, p.inventory[slot].type) : MaxPlainBlocks(p);
 
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
-        bool AreaProtected(TilePoint t) => Protection.IsProtectedArea(t.X, t.Y);
-        var dig = new List<TilePoint>();
-        ShelterLayout layout;
-        if (mode == ShelterMode.Hole)
+        var choice = ShelterPlan.Choose(grid, stand, mode, HeldItemLease.PickPower(p), blocks,
+            t => Protection.IsProtectedArea(t.X, t.Y), t => Protection.IsProtected(t.X, t.Y));
+        if (!choice.Ok)
         {
-            var (d, refusal) = ShelterPlan.HoleDig(grid, stand, HeldItemLease.PickPower(p),
-                t => Protection.IsProtected(t.X, t.Y));
-            if (refusal != null) throw new CommandError(refusal.Contains("protected") ? ErrorCodes.ProtectedTile : ErrorCodes.BadParams, "can't dig a hole: " + refusal);
-            dig.AddRange(d);
-            layout = ShelterPlan.Enclose(ShelterPlan.AfterDig(grid, d), ShelterPlan.HoleBottom(stand), AreaProtected);
+            string code = choice.Kind switch
+            {
+                ShelterRefusalKind.Protected => ErrorCodes.ProtectedTile,
+                ShelterRefusalKind.MissingItem => ErrorCodes.MissingItem,
+                _ => ErrorCodes.BadParams,
+            };
+            throw new CommandError(code, "can't build a shelter here: " + choice.Refusal);
         }
-        else layout = ShelterPlan.Enclose(grid, stand, AreaProtected);
-        if (layout.Refusal != null)
-            throw new CommandError(layout.Refusal.Contains("protected") ? ErrorCodes.ProtectedTile : ErrorCodes.BadParams, "can't build a shelter here: " + layout.Refusal);
-        if (layout.Unanchored.Count > 0)
-            throw new CommandError(ErrorCodes.BadParams,
-                $"can't build a shelter here: nothing for blocks to attach to at {string.Join(", ", layout.Unanchored)} (stand on wider ground or next to a wall)");
-        int need = layout.ToPlace.Count;
-        if (need > have && itemName == null)
+        int need = choice.BlocksNeeded;
+        if (itemName == null)
         {
             int better = BlockSlot(p, null, out _, need);
-            if (better >= 0 && CountOf(p, p.inventory[better].type) >= need)
-            {
-                slot = better;
-                block = p.inventory[slot];
-                have = CountOf(p, block.type);
-            }
+            if (better >= 0) slot = better;
         }
-        if (need > have)
-            throw new CommandError(ErrorCodes.MissingItem, $"a {Lower(mode)} here needs {need} blocks, only {have} {block.Name} in the inventory");
-        if (layout.ToPlace.Any(t => grid.Get(t).Kind == TileKind.Platform) && HeldItemLease.BestPickaxe(p) < 0)
-            throw new CommandError(ErrorCodes.MissingItem, "the platforms next to the spot must be mined first and there is no pickaxe (step off the bridge)");
-        return new ShelterTask(mode, block.type, block.Name, dig, have);
+        var block = p.inventory[slot];
+        return new Planned(choice.Mode, block.type, block.Name, choice.Dig.ToList(), CountOf(p, block.type), choice.Layout!,
+            choice.Fallback);
     }
 
-    private static string Lower(ShelterMode m) => m == ShelterMode.Hole ? "hole" : "box";
+    private static int MaxPlainBlocks(Player p)
+    {
+        var counts = new Dictionary<int, int>();
+        for (int i = 0; i < 58; i++)
+            if (IsPlainBlock(p.inventory[i]))
+                counts[p.inventory[i].type] = counts.GetValueOrDefault(p.inventory[i].type) + p.inventory[i].stack;
+        return counts.Count == 0 ? 0 : counts.Values.Max();
+    }
+
+    private static string Lower(ShelterMode m) => ShelterPlan.Name(m);
 
     public GameTaskStatus Tick(GameCtx ctx)
     {
         var p = ctx.Player;
         if (++_ticks > MaxTicks) return Finish(ctx, GameTaskStatus.Failed, $"not done after {MaxTicks / 60} s");
+
+        // 0. Started in the air: wait for the landing (auto-defend may still pause us), then plan.
+        if (_landing != null)
+        {
+            ControlState.Pending = default;
+            switch (_landing.Step(!Airborne(p)))
+            {
+                case LandingStep.Wait:
+                    Progress = $"waiting to land ({_landing.Ticks / 60.0:0.0} s)";
+                    return GameTaskStatus.Running;
+                case LandingStep.GaveUp:
+                    _landing = null;
+                    return Finish(ctx, GameTaskStatus.Failed, LandingWait.GaveUpReason(p.grappling[0] >= 0));
+            }
+            try
+            {
+                Precheck(p, _itemName);
+                Apply(Plan(p, ctx.Grid, _requested, _itemName));
+            }
+            catch (CommandError e)
+            {
+                _landing = null;
+                return Finish(ctx, GameTaskStatus.Failed, e.Message);
+            }
+            _landing = null;
+            return GameTaskStatus.Running;
+        }
 
         // 1. Hole: dig the cells under the feet, top row first; the player drops in as they open.
         if (_digIdx < _dig.Count)
@@ -157,13 +227,20 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             return GameTaskStatus.Running;
         }
 
-        // 4. Close every open neighbour of the cavity (re-planned each time: what is built counts).
+        // 4. Close every open neighbour of the cavity (re-planned each time: what is built counts). A pillbox keeps
+        // the cells it chose (its block budget is spent as planned).
         var stand = new TilePoint(sx, sy);
-        _layout = ShelterPlan.Enclose(Learnt(ctx.Grid), stand, t => Protection.IsProtectedArea(t.X, t.Y));
-        if (_layout.Refusal != null) return Finish(ctx, GameTaskStatus.Failed, _layout.Refusal);
-        var todo = _layout.ToPlace.Concat(_layout.Unanchored).ToList();
+        List<TilePoint> todo;
+        var learnt = Learnt(ctx.Grid);
+        if (_pillbox != null)
+            todo = _pillbox.Where(c => !learnt.Get(c).IsSolid).ToList();
+        else
+        {
+            _layout = ShelterPlan.Enclose(learnt, stand, t => Protection.IsProtectedArea(t.X, t.Y));
+            if (_layout.Refusal != null) return Finish(ctx, GameTaskStatus.Failed, _layout.Refusal);
+            todo = _layout.ToPlace.Concat(_layout.Unanchored).ToList();
+        }
         if (todo.Count == 0) return Finish(ctx, GameTaskStatus.Succeeded, Summary(p));
-
         if (_target is not { } target || !todo.Contains(target))
         {
             target = todo.FirstOrDefault(c => BuildPlatformsTask.IsAnchored(c.X, c.Y) || Main.tile[c.X, c.Y].HasTile, new TilePoint(int.MinValue, 0));
@@ -257,11 +334,17 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             Leave = _mode == ShelterMode.Hole
                 ? $"mine the roof at ({cav.Min(c => c.X)},{y1}) and ({cav.Min(c => c.X) + 1},{y1}) and jump out, or just move_to (it digs)"
                 : $"mine a wall block, e.g. ({exit.X},{exit.Y}) and ({exit.X},{exit.Y - 1}), or just move_to (it digs through)",
-            Note = "safe from walkers and flyers; diggers (Devourers, worms) and some projectiles still pass blocks, and "
+            Open = _open.Count > 0 ? _open.Select(c => new { c.X, c.Y }).ToArray() : null,
+            Fallback,
+            Note = (_open.Count > 0
+                       ? $"pillbox: {_open.Count} cell(s) stay open (listed in open: protected, nothing to attach to or too few blocks), so enemies can still get in there; "
+                       : "safe from walkers and flyers; ")
+                   + "diggers (Devourers, worms) and some projectiles still pass blocks, and "
                    + "arrows/bullets can't leave the shelter: a sword as auto-defend weapon (set_reflexes) hits through "
                    + "blocks. wait until morning (dawn 4:30 AM), then leave.",
         };
-        return $"{Lower(_mode)} shelter done (blocks {x1}..{x2}, rows {y1}..{y2})";
+        return $"{Lower(_mode)} shelter done (blocks {x1}..{x2}, rows {y1}..{y2}"
+               + (_open.Count > 0 ? $", {_open.Count} open" : "") + ")" + (Fallback != null ? $" [auto fallback: {Fallback}]" : "");
     }
 
     private static string TileName(int type) => TileID.Search.TryGetName(type, out var n) ? n : $"tile {type}";

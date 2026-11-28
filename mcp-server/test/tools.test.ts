@@ -369,6 +369,22 @@ describe("registerTools", () => {
     expect(bad.isError).toBe(true);
   });
 
+  it("shelter defaults to auto, accepts pillbox and documents the landing wait and fallback", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "shelter", mode: "pillbox", fallback: "box: ...; hole: ..." }));
+    const client = await setup(conn);
+    const res = await call(client, "shelter", { mode: "pillbox" });
+    expect(res.isError).toBeFalsy();
+    expect(conn.calls.at(-1)).toEqual({ method: "shelter", params: { mode: "pillbox" } });
+    expect((await call(client, "shelter", { mode: "auto" })).isError).toBeFalsy();
+    await call(client, "shelter", {});
+    expect(conn.calls.at(-1)).toEqual({ method: "shelter", params: {} });
+    const tool = (await client.listTools()).tools.find((t) => t.name === "shelter");
+    const desc = tool?.description ?? "";
+    for (const w of ["auto", "pillbox", "fallback", "open", "1.5 s", "in the air", "pillar"]) expect(desc).toContain(w);
+    const mode = (tool?.inputSchema.properties as Record<string, { enum?: string[] }>).mode;
+    expect(mode.enum).toEqual(["auto", "box", "hole", "pillbox"]);
+  });
+
   it("build_platforms forwards row parameters", async () => {
     const conn = new FakeConn(() => ({ started: true, task: "build_platforms" }));
     const client = await setup(conn);
