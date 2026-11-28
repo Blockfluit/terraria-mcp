@@ -1,14 +1,17 @@
 using System.Globalization;
 using System.Text.Json;
 using LlmPlayer.Core.Bridge;
+using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Control;
 
 public enum TileOpKind { Clear, Tile, Liquid }
 
 /// <summary>One <c>place_tiles</c> entry of dev_setup, normalized (X1 ≤ X2, Y1 ≤ Y2). <see cref="Name"/>: the tile
-/// name (Tile) or water/lava/honey (Liquid).</summary>
-public sealed record TileOp(TileOpKind Kind, int X1, int Y1, int X2, int Y2, string? Name)
+/// name (Tile) or water/lava/honey (Liquid). <see cref="Slope"/> / <see cref="Half"/>: the block's shape (Tile only;
+/// Slope as vanilla SlopeType, 0 = none).</summary>
+public sealed record TileOp(TileOpKind Kind, int X1, int Y1, int X2, int Y2, string? Name, TileSlope Slope = TileSlope.None,
+    bool Half = false)
 {
     public long Count => (long)(X2 - X1 + 1) * (Y2 - Y1 + 1);
 }
@@ -17,15 +20,38 @@ public sealed record ItemSpec(string Name, int Count);
 
 public sealed record SpawnSpec(string Npc, int X, int Y);
 
+/// <summary>A buff to apply (dev_setup <c>buffs</c>): display or internal name, duration in seconds.</summary>
+public sealed record BuffSpec(string Name, int Seconds);
+
+/// <summary>How the game itself summons a boss (what its summon item / event calls), for dev_setup <c>boss</c>.</summary>
+public enum SummonKind
+{
+    /// <summary><c>NPC.SpawnOnPlayer</c> (Suspicious Looking Eye, Slime Crown, Worm Food, Bloody Spine, Abeemination,
+    /// Deer Thing, mechanical summons, ...): off screen near the player, as vanilla.</summary>
+    OnPlayer,
+    /// <summary><c>NPC.SpawnSkeletron</c>: the Old Man's curse (needs night and the Old Man).</summary>
+    Skeletron,
+    /// <summary><c>NPC.SpawnWOF</c>: the Guide Voodoo Doll in lava (needs the underworld).</summary>
+    WallOfFlesh,
+}
+
+/// <summary>A boss summon: the NPCs (TileID-style internal names, NPCID.Search) the game's summon spawns.</summary>
+public sealed record BossSummon(string Display, SummonKind Kind, IReadOnlyList<string> Npcs);
+
 /// <summary>
 /// Parsing and validation for the test-only <c>dev_setup</c> command (docs/FAST-DEV.md). Pure: the mod applies it.
 /// <code>
 /// {"x":..,"y":..,                      teleport (feet-left standing tile, like get_state)
 ///  "clear_inventory":true, "items":[{"name":"Wooden Bow","count":1}],
 ///  "life":100, "time":"noon"|"dusk"|"midnight"|"dawn"|"HH:MM", "clear_hostiles":true, "clear_items":true,
-///  "place_tiles":[{"x1":..,"y1":..,"x2":..,"y2":..,"clear":true} | {..,"tile":"Stone"} | {..,"liquid":"water"}],
-///  "spawn":[{"npc":"King Slime","x":..,"y":..}]}
+///  "place_tiles":[{"x1":..,"y1":..,"x2":..,"y2":..,"clear":true} | {..,"tile":"Stone","shape":"q"} | {..,"liquid":"water"}],
+///  "spawn":[{"npc":"King Slime","x":..,"y":..}],
+///  "boss":"Eater of Worlds" | ["The Twins", ...],   summoned the way the game does (<see cref="Summons"/>)
+///  "god":true|false,                                 life (and breath) refilled every tick, death prevented; hits counted
+///  "buffs":[{"name":"Ironskin","seconds":300}]}
 /// </code>
+/// Tile shapes (<c>shape</c>): "half", "down-left", "down-right", "up-left", "up-right", or the map glyphs '_', '\', '/',
+/// 'r', 'q' (ArrayTileGrid.Parse), so fixture rows convert directly.
 /// </summary>
 public static class DevSetup
 {
@@ -58,7 +84,11 @@ public static class DevSetup
             else if (tile != null)
             {
                 if (tile.Trim().Length == 0) throw Bad($"place_tiles[{i}].tile is empty");
-                op = new TileOp(TileOpKind.Tile, x1, y1, x2, y2, tile.Trim());
+                var slope = TileSlope.None;
+                bool half = false;
+                if (Params.Has(e, "shape") && !TryShape(Params.String(e, "shape"), out slope, out half))
+                    throw Bad($"place_tiles[{i}].shape must be half, down-left, down-right, up-left, up-right (or _ \\ / r q)");
+                op = new TileOp(TileOpKind.Tile, x1, y1, x2, y2, tile.Trim(), slope, half);
             }
             else
             {
@@ -71,6 +101,87 @@ public static class DevSetup
             i++;
         }
         return ops;
+    }
+
+    public static bool TryShape(string s, out TileSlope slope, out bool half)
+    {
+        slope = TileSlope.None;
+        half = false;
+        switch (s.Trim().ToLowerInvariant())
+        {
+            case "half": case "_": half = true; return true;
+            case "down-left": case "\\": slope = TileSlope.DownLeft; return true;
+            case "down-right": case "/": slope = TileSlope.DownRight; return true;
+            case "up-left": case "r": slope = TileSlope.UpLeft; return true;
+            case "up-right": case "q": slope = TileSlope.UpRight; return true;
+            case "none": case "": return true;
+            default: return false;
+        }
+    }
+
+    public static List<BuffSpec> ParseBuffs(JsonElement p)
+    {
+        var list = new List<BuffSpec>();
+        if (!Params.Has(p, "buffs")) return list;
+        var arr = p.GetProperty("buffs");
+        if (arr.ValueKind != JsonValueKind.Array) throw Bad("buffs must be an array");
+        foreach (var e in arr.EnumerateArray())
+        {
+            var name = Params.String(e, "name").Trim();
+            int seconds = Params.Int(e, "seconds", 300);
+            if (name.Length == 0) throw Bad("buffs: empty name");
+            if (seconds < 1 || seconds > 3600 * 24) throw Bad("buffs: seconds must be 1..86400");
+            list.Add(new BuffSpec(name, seconds));
+        }
+        if (list.Count > MaxItems) throw Bad($"at most {MaxItems} buffs");
+        return list;
+    }
+
+    /// <summary>Bosses by display name or alias, with the summon the game uses for each.</summary>
+    public static readonly IReadOnlyList<(string[] Names, BossSummon Summon)> Summons = new (string[], BossSummon)[]
+    {
+        (new[] { "eye of cthulhu", "eoc", "eyeofcthulhu" }, new("Eye of Cthulhu", SummonKind.OnPlayer, new[] { "EyeofCthulhu" })),
+        (new[] { "king slime", "kingslime" }, new("King Slime", SummonKind.OnPlayer, new[] { "KingSlime" })),
+        (new[] { "eater of worlds", "eow", "eaterofworlds", "eaterofworldshead" }, new("Eater of Worlds", SummonKind.OnPlayer, new[] { "EaterofWorldsHead" })),
+        (new[] { "brain of cthulhu", "boc", "brainofcthulhu" }, new("Brain of Cthulhu", SummonKind.OnPlayer, new[] { "BrainofCthulhu" })),
+        (new[] { "queen bee", "queenbee" }, new("Queen Bee", SummonKind.OnPlayer, new[] { "QueenBee" })),
+        (new[] { "skeletron", "skeletronhead" }, new("Skeletron", SummonKind.Skeletron, new[] { "SkeletronHead" })),
+        (new[] { "deerclops" }, new("Deerclops", SummonKind.OnPlayer, new[] { "Deerclops" })),
+        (new[] { "wall of flesh", "wof", "wallofflesh" }, new("Wall of Flesh", SummonKind.WallOfFlesh, new[] { "WallofFlesh" })),
+        (new[] { "queen slime", "queenslime", "queenslimeboss" }, new("Queen Slime", SummonKind.OnPlayer, new[] { "QueenSlimeBoss" })),
+        (new[] { "the twins", "twins" }, new("The Twins", SummonKind.OnPlayer, new[] { "Retinazer", "Spazmatism" })),
+        (new[] { "the destroyer", "destroyer", "thedestroyer" }, new("The Destroyer", SummonKind.OnPlayer, new[] { "TheDestroyer" })),
+        (new[] { "skeletron prime", "skeletronprime" }, new("Skeletron Prime", SummonKind.OnPlayer, new[] { "SkeletronPrime" })),
+        (new[] { "plantera" }, new("Plantera", SummonKind.OnPlayer, new[] { "Plantera" })),
+        (new[] { "golem" }, new("Golem", SummonKind.OnPlayer, new[] { "Golem" })),
+        (new[] { "duke fishron", "dukefishron" }, new("Duke Fishron", SummonKind.OnPlayer, new[] { "DukeFishron" })),
+        (new[] { "empress of light", "empress", "hallowboss" }, new("Empress of Light", SummonKind.OnPlayer, new[] { "HallowBoss" })),
+    };
+
+    public static BossSummon? FindBoss(string name)
+    {
+        var n = name.Trim().ToLowerInvariant();
+        foreach (var (names, summon) in Summons)
+            if (Array.IndexOf(names, n) >= 0) return summon;
+        return null;
+    }
+
+    /// <summary><c>boss</c>: one name or a list. Unknown names are bad_params (with the known ones).</summary>
+    public static List<BossSummon> ParseBosses(JsonElement p)
+    {
+        var list = new List<BossSummon>();
+        if (!Params.Has(p, "boss")) return list;
+        var v = p.GetProperty("boss");
+        var names = v.ValueKind switch
+        {
+            JsonValueKind.String => new List<string> { v.GetString()! },
+            JsonValueKind.Array => v.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.String ? e.GetString()! : "").ToList(),
+            _ => throw Bad("boss must be a name or a list of names"),
+        };
+        foreach (var n in names)
+            list.Add(FindBoss(n) ?? throw Bad($"unknown boss '{n}' (one of: {string.Join(", ", Summons.Select(s => s.Summon.Display))})"));
+        if (list.Count > 4) throw Bad("at most 4 bosses");
+        return list;
     }
 
     public static List<ItemSpec> ParseItems(JsonElement p)

@@ -53,6 +53,11 @@ public static class DevSetupCommands
         var tiles = DevSetup.ParseTiles(p);
         var items = DevSetup.ParseItems(p);
         var spawns = DevSetup.ParseSpawns(p);
+        var buffs = DevSetup.ParseBuffs(p);
+        var bosses = DevSetup.ParseBosses(p);
+        bool? god = Params.Has(p, "god") ? Params.Bool(p, "god", false) : null;
+        var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
+        var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
         double time = 0;
         if (Params.Has(p, "time"))
@@ -123,6 +128,8 @@ public static class DevSetupCommands
             Main.dayTime = dd;
             Main.time = time;
         }
+        foreach (var (spec, type) in buffTypes) pl.AddBuff(type, spec.Seconds * 60);
+        if (god is { } gd) DevGodPlayer.Set(gd);
 
         var spawned = new List<object>();
         foreach (var (spec, type) in npcTypes)
@@ -130,6 +137,9 @@ public static class DevSetupCommands
             int id = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("LlmPlayer dev_setup"), spec.X * 16 + 8, (spec.Y + 1) * 16, type);
             spawned.Add(new { Npc = Lang.GetNPCNameValue(type), Id = id < Main.maxNPCs ? id : -1 });
         }
+
+        var summoned = new List<object>();
+        foreach (var (summon, types) in bossTypes) summoned.Add(Summon(pl, summon, types));
 
         var (sx, sy) = LlmPlayer.Observe.StateReader.StandingTile(pl);
         return new
@@ -140,9 +150,52 @@ public static class DevSetupCommands
             HostilesCleared = cleared,
             Items = given,
             Spawned = spawned,
+            Bosses = summoned,
+            Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
+            God = DevGodPlayer.On,
             Position = new { X = sx, Y = sy },
             Life = pl.statLife,
         };
+    }
+
+    /// <summary>Summon a boss as the game does (<see cref="SummonKind"/>): the same call its summon item / event makes,
+    /// so it spawns where vanilla puts it (off screen) and runs its own AI from the start (worm segments, creepers ...).
+    /// Reports which of its NPCs became active.</summary>
+    private static object Summon(Player pl, BossSummon summon, List<int> types)
+    {
+        var before = new HashSet<int>(Enumerable.Range(0, Main.maxNPCs).Where(i => Main.npc[i].active));
+        string? note = null;
+        switch (summon.Kind)
+        {
+            case SummonKind.OnPlayer:
+                foreach (int t in types)
+                {
+                    if (NPC.AnyNPCs(t)) { note = "already alive"; continue; }
+                    NPC.SpawnOnPlayer(pl.whoAmI, t);
+                }
+                break;
+            case SummonKind.Skeletron:
+                if (Main.dayTime) note = "Skeletron is summoned at night (set time: midnight)";
+                else NPC.SpawnSkeletron(pl.whoAmI);
+                break;
+            case SummonKind.WallOfFlesh:
+                NPC.SpawnWOF(pl.position);
+                break;
+        }
+        var spawned = Enumerable.Range(0, Main.maxNPCs)
+            .Where(i => Main.npc[i].active && !before.Contains(i) && types.Contains(Main.npc[i].type))
+            .Select(i => new { Id = i, Name = Main.npc[i].GivenOrTypeName, Main.npc[i].life })
+            .ToList();
+        if (spawned.Count == 0 && note == null) note = "nothing spawned (the game's own conditions refused it)";
+        return new { Boss = summon.Display, Spawned = spawned, Note = note };
+    }
+
+    private static int BuffType(string name)
+    {
+        if (BuffID.Search.TryGetId(name.Replace(" ", ""), out int id)) return id;
+        for (int i = 1; i < BuffLoader.BuffCount; i++)
+            if (string.Equals(Lang.GetBuffName(i), name, StringComparison.OrdinalIgnoreCase)) return i;
+        throw new CommandError(ErrorCodes.BadParams, $"no buff named '{name}'");
     }
 
     private static int Apply(TileOp op, int tileType, List<string> failed)
@@ -189,6 +242,16 @@ public static class DevSetupCommands
             }
         }
         WorldGen.RangeFrame(op.X1 - 1, op.Y1 - 1, op.X2 + 1, op.Y2 + 1);
+        // Shapes after framing (framing doesn't reshape blocks, but set them last anyway).
+        if (op.Kind == TileOpKind.Tile && (op.Slope != Core.Grid.TileSlope.None || op.Half))
+            for (int x = op.X1; x <= op.X2; x++)
+            for (int y = op.Y1; y <= op.Y2; y++)
+            {
+                var t = Main.tile[x, y];
+                if (!t.HasTile) continue;
+                t.IsHalfBlock = op.Half;
+                t.Slope = (Terraria.ID.SlopeType)(byte)op.Slope;
+            }
         return n;
     }
 

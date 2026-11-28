@@ -90,9 +90,34 @@ export function validate(sc) {
   if (!Array.isArray(sc.steps) || sc.steps.length === 0) p.push("steps missing");
   else
     sc.steps.forEach((s, i) => {
-      if (typeof s.method !== "string") p.push(`steps[${i}].method missing`);
+      if (s.await !== undefined) {
+        if (s.await !== "boss_visible") p.push(`steps[${i}].await must be boss_visible`);
+      } else if (typeof s.method !== "string") p.push(`steps[${i}].method missing`);
       if (s.run_s !== undefined && !(s.run_s > 0)) p.push(`steps[${i}].run_s must be > 0`);
     });
   if (!sc.expect || typeof sc.expect !== "object") p.push("expect missing");
   return p;
+}
+
+/** Benchmark numbers of a "report" scenario: dev_status.god counters and get_state's bosses (life left of each). */
+export function metricsOf(god, bosses) {
+  const m = {};
+  if (god) Object.assign(m, { hits: god.hits, damageTaken: god.damageTaken, worstHit: god.worstHit, deathsPrevented: god.deathsPrevented, bossDamageDealt: god.bossDamageDealt, seconds: god.seconds });
+  m.bosses = (bosses ?? []).map((b) => ({ name: b.name, life: b.life, lifeMax: b.lifeMax, ...(b.segments ? { segments: b.segments } : {}) }));
+  return m;
+}
+
+export function formatMetrics(m) {
+  const parts = [];
+  if (m.hits !== undefined) parts.push(`hits ${m.hits}, damage taken ${m.damageTaken} (worst ${m.worstHit}), deaths prevented ${m.deathsPrevented}, boss damage dealt ${m.bossDamageDealt} in ${m.seconds} s`);
+  if (m.task) parts.push(`last task: ${m.task}`);
+  parts.push(m.bosses.length ? "bosses left: " + m.bosses.map((b) => `${b.name} ${b.life}/${b.lifeMax}${b.segments ? ` (${b.segments} segments)` : ""}`).join(", ") : "no boss alive");
+  return parts.join("; ");
+}
+
+/** Identity of a get_state.lastDeaths entry across calls: everything but secondsAgo (which grows between calls, so a
+ * death seen before the scenario counted as a new one). */
+export function deathKey(d) {
+  const { secondsAgo, ...rest } = d ?? {};
+  return JSON.stringify(rest);
 }

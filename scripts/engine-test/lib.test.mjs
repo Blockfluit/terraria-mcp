@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, countItem, compare, check, validate } from "./lib.mjs";
+import { translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, deathKey } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -41,4 +41,19 @@ test("every scenario file is valid", () => {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
   assert.ok(files.length >= 5);
   for (const f of files) assert.deepEqual(validate(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))), [], f);
+});
+
+test("metrics of a benchmark scenario", () => {
+  const m = metricsOf({ on: true, hits: 3, damageTaken: 45, worstHit: 20, deathsPrevented: 0, bossDamageDealt: 900, seconds: 60 },
+    [{ name: "Eater of Worlds", life: 5000, lifeMax: 9000, segments: 40 }]);
+  assert.equal(m.hits, 3);
+  assert.equal(m.bosses[0].segments, 40);
+  assert.match(formatMetrics(m), /hits 3, damage taken 45 .*Eater of Worlds 5000\/9000 \(40 segments\)/);
+  assert.match(formatMetrics(metricsOf(null, [])), /no boss alive/);
+});
+
+test("deathKey ignores secondsAgo", () => {
+  const a = { text: "Bot fell", killer: "fall", x: 1, y: 2, time: "day 1:00 PM", secondsAgo: 5 };
+  assert.equal(deathKey(a), deathKey({ ...a, secondsAgo: 50 }));
+  assert.notEqual(deathKey(a), deathKey({ ...a, time: "day 1:01 PM" }));
 });

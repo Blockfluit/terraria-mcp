@@ -277,7 +277,7 @@ The mod registers these commands on the bridge; the MCP server deliberately does
 | `dev_plan {x, y, tolerance?}` | `DevCommands`, in a world | The path `move_to` would plan from the player's tile to (x,y) plus the follower's first tick: navigation debugging |
 | `dev_timescale {factor: 1..8\|"max"}` | test instance only (`not_test_instance` elsewhere) | Game updates per 1/60 s of wall time; see [FAST-DEV.md](FAST-DEV.md) |
 | `dev_render {mode: "full"\|"minimal"\|"off"}` | test instance only | How much is drawn; `off` keeps camera, lighting and map reveal running |
-| `dev_setup {...}` | test instance only, in a world | Build a test scene: teleport, items, life, time, clear/spawn NPCs, place tiles. Cheating by design, for `scripts/engine-test.sh` |
+| `dev_setup {...}` | test instance only, in a world | Build a test scene: teleport, items, life, time, clear/spawn NPCs, place tiles (with shapes), summon bosses as the game does, god mode, buffs. Cheating by design, for `scripts/engine-test.sh` |
 
 `DevCommands` is off by default because anyone who can reach the bridge port could close the game. The dev commands
 are not actions (`user_has_control` does not apply), which is why they must stay out of the MCP tool list: `dev_dump`

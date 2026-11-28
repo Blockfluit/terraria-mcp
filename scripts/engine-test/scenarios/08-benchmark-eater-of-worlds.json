@@ -1,0 +1,83 @@
+{
+ "name": "benchmark: Eater of Worlds for 60 s (god mode)",
+ "why": "combat benchmark, not pass/fail on survival: god mode keeps the player alive and counts the hits it would have taken; the report prints damage taken and the boss damage dealt. The arena floor is Ebonstone (a corruption biome for the scene, so the worm isn't out of its biome) and 60 rows thick for the worm to burrow (in open air the worm falls away and despawns). The summon spawns it off screen like Worm Food does: wait until it comes into view before attacking. Walls at both ends: knocked off a sky arena the player fell ~250 tiles (one 1185-damage hit in a trial run)",
+ "anchor": {
+  "dx": -1200
+ },
+ "report": true,
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -45,
+    "x2": 115,
+    "y2": 62,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 100,
+    "y2": 60,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": -2,
+    "y1": -25,
+    "x2": -1,
+    "y2": 0,
+    "tile": "Ebonstone"
+   },
+   {
+    "x1": 101,
+    "y1": -25,
+    "x2": 102,
+    "y2": 0,
+    "tile": "Ebonstone"
+   }
+  ],
+  "x": 50,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Gold Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   }
+  ],
+  "time": "midnight",
+  "god": true,
+  "boss": "Eater of Worlds"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Gold Bow",
+    "ammo": "Jester's Arrow",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 3,
+     "x2": 97
+    }
+   },
+   "run_s": 60,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {}
+}

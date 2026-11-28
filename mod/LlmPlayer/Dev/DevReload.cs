@@ -42,6 +42,8 @@ public static class DevCommands
             Pid = Environment.ProcessId,
             // Test instances (docs/FAST-DEV.md): gate result, time scale, render mode, measured updates/draws per second.
             FastDev = FastDevSystem.Status(),
+            // Test instances: dev_setup god mode and what it counted (hits taken, damage dealt to bosses).
+            God = DevGodPlayer.On || InWorld && FastDevSystem.Gate().Allowed ? DevGodPlayer.Status() : null,
             // Test instances only: where scenario scripts may build (scripts/engine-test).
             World = InWorld && FastDevSystem.Gate().Allowed
                 ? new { SpawnX = Main.spawnTileX, SpawnY = Main.spawnTileY, Main.maxTilesX, Main.maxTilesY, WorldSurface = (int)Main.worldSurface }

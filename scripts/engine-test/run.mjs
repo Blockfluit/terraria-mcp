@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, check, validate } from "./lib.mjs";
+import { translate, anchorFor, check, validate, metricsOf, formatMetrics, deathKey } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -97,6 +97,13 @@ async function runScenario(b, sc) {
   const startUpdate = (await b.ok("dev_status")).fastDev.gameUpdateCount;
   for (const [i, raw] of sc.steps.entries()) {
     const step = T(raw);
+    if (step.await) {
+      // Runner-side wait, no bridge action: e.g. until a summoned boss comes into view (it spawns off screen).
+      const seen = async () => step.await === "boss_visible" && ((await b.ok("get_state")).boss ?? []).some((x) => x.x !== undefined);
+      const how = await waitGame(b, step.timeout_s ?? 30, seen);
+      if (how !== "done") return { failures: [`step ${i} await ${step.await}: not within ${step.timeout_s ?? 30} game s`] };
+      continue;
+    }
     const r = await b.call(step.method, step.params ?? {});
     if (r.error) {
       if (step.expect_error && r.error.code === step.expect_error) continue;
@@ -124,13 +131,17 @@ async function runScenario(b, sc) {
   }
   const state = await b.ok("get_state");
   const inventory = await b.ok("get_inventory");
-  const before = new Set(JSON.parse(deathsBefore).map((d) => JSON.stringify(d)));
-  const deathsAfter = (state.lastDeaths ?? []).filter((d) => !before.has(JSON.stringify(d))).length;
+  const before = new Set(JSON.parse(deathsBefore).map(deathKey));
+  const deathsAfter = (state.lastDeaths ?? []).filter((d) => !before.has(deathKey(d))).length;
   const failures = check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter });
-  const gameS = ((await b.ok("dev_status")).fastDev.gameUpdateCount - startUpdate) / 60;
+  const endStatus = await b.ok("dev_status");
+  const gameS = (endStatus.fastDev.gameUpdateCount - startUpdate) / 60;
+  // Benchmarks ("report": true): what god mode counted and the bosses' life left (docs/FAST-DEV.md).
+  const metrics = sc.report ? { ...metricsOf(endStatus.god, state.boss), task: report ? `${report.name} ${report.status}${report.reason ? `: ${report.reason}` : ""}` : undefined } : undefined;
+  if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
   await b.call("dev_setup", { clear_hostiles: true });
-  return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y } };
+  return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics };
 }
 
 const files = argv.length ? argv : fs.readdirSync(path.join(HERE, "scenarios")).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(HERE, "scenarios", f));
@@ -152,7 +163,7 @@ await Promise.all(ports.map(async (port) => {
       let r;
       try { r = await runScenario(b, sc); } catch (e) { r = { failures: [String(e.message ?? e)] }; }
       results.push({ name: sc.name, port, ...r });
-      if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}`);
+      if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
     }
   } finally { b.close(); }
 }));
