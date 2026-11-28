@@ -81,6 +81,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     /// <summary>Platforms this walk keeps unless no route fits without them (<see cref="BuildReserve"/>).</summary>
     public int PlatformReserve { get; init; } = DefaultPlatformReserve;
 
+    /// <summary>Build with nothing but the items this accepts (build_platforms with an item: the walk's bridges along
+    /// the row become that item instead of platforms that then "occupy" the row), whether they are platforms or blocks;
+    /// null = the usual platforms-then-cheap-blocks pick with the reserve. <see cref="BuildOnlyPlatforms"/> tells the
+    /// planner which.</summary>
+    public Func<Item, bool>? BuildOnly { get; init; }
+    public bool BuildOnlyPlatforms { get; init; }
+
     private bool _reserveReleased;
     private int _startPlatforms = -1, _startBlocks;
     private int EffectiveReserve => _reserveReleased ? 0 : PlatformReserve;
@@ -409,7 +416,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     private void StartPlan(Player p, TilePoint here)
     {
         _job?.Cancel();
-        var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve);
+        var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
+            BuildOnly != null ? (OnlyCount(p), BuildOnlyPlatforms) : null);
         // Far goals hop along the travel memory's trail while there is one (Core TrailLeg decides).
         var target = Trail.PlanGoal(here, _goal);
         bool onTrail = Trail.Target != null;
@@ -456,15 +464,33 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         {
             // A cactus is cut with an axe (vanilla Main.tileAxe), everything else mined with the pickaxe.
             MoveKind.Dig => step.Value.WorkTile is { } w && ChopTreeTask.IsCactusTile(w.X, w.Y) ? ChopTreeTask.BestAxe(p) : HeldItemLease.BestPickaxe(p),
-            MoveKind.BuildPlatform or MoveKind.BuildDown => HeldItemLease.BuildItemFor(p, step.Value.Kind == MoveKind.BuildDown, EffectiveReserve),
+            MoveKind.BuildPlatform or MoveKind.BuildDown => BuildOnly != null ? OnlySlot(p)
+                : HeldItemLease.BuildItemFor(p, step.Value.Kind == MoveKind.BuildDown, EffectiveReserve),
             _ => -2,
         };
         if (slot == -2) return true;
         return slot >= 0 && _lease.Hold(p, slot);
     }
 
+    private int OnlyCount(Player p)
+    {
+        int n = 0;
+        for (int i = 0; i < 58; i++)
+            if (!p.inventory[i].IsAir && BuildOnly!(p.inventory[i])) n += p.inventory[i].stack;
+        return n;
+    }
+
+    private int OnlySlot(Player p)
+    {
+        if (!p.inventory[p.selectedItem].IsAir && BuildOnly!(p.inventory[p.selectedItem])) return p.selectedItem;
+        for (int i = 0; i < 58; i++)
+            if (!p.inventory[i].IsAir && BuildOnly!(p.inventory[i])) return i;
+        return -1;
+    }
+
     private bool TryReleaseReserve(Player p, string? failure)
     {
+        if (BuildOnly != null) return false; // no reserve: it builds with the given items only
         if (!BuildReserve.ShouldRelease(_reserveReleased, _allowBuild, HeldItemLease.PlatformCount(p), HeldItemLease.BlockCount(p),
                 PlatformReserve, failure))
             return false;

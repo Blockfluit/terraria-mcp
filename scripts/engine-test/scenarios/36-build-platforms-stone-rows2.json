@@ -1,0 +1,73 @@
+{
+ "anchor": {
+  "dx": 700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 75,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -6,
+    "y1": 0,
+    "x2": 2,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": -2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 300
+   }
+  ],
+  "life": 100,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 1,
+ "report": true,
+ "name": "build_platforms: two stone rows in the sky (rows 2)",
+ "why": "seen in game: build_platforms {x1:859, x2:963, y:394, item:'Stone Block'} in the open sky placed 2 stone blocks: the walk bridged ahead on the same row with Wood Platforms and every later tile was 'occupied'. The walk must build with the requested item, so the whole row is stone and no platform is used; with rows 2 the upper row too (the climb to it may use stone, never platforms)",
+ "steps": [
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 3,
+    "x2": 40,
+    "y": 0,
+    "item": "Stone Block",
+    "rows": 2,
+    "spacing": 6
+   },
+   "timeout_s": 180
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "result": {
+   "placed": ">=76"
+  },
+  "inventory": {
+   "Wood Platform": 100,
+   "Stone Block": "<=224"
+  }
+ }
+}

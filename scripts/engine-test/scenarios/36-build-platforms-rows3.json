@@ -1,0 +1,63 @@
+{
+ "anchor": {
+  "dx": 700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 75,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -6,
+    "y1": 0,
+    "x2": 2,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": -2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   }
+  ],
+  "life": 100,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 1,
+ "report": true,
+ "name": "build_platforms: three platform rows in the sky (rows 3, spacing 8, no item)",
+ "why": "a boss arena in the open sky: rows above the first have nothing to attach to; a support column from the row below makes them buildable (before: every upper tile was skipped as 'nothing to attach to')",
+ "steps": [
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 3,
+    "x2": 40,
+    "y": 0,
+    "rows": 3
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "result": {
+   "placed": ">=114"
+  }
+ }
+}
