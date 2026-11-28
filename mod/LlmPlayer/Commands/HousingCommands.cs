@@ -45,9 +45,6 @@ public static class HousingCommands
             string? doorParam = Params.StringOrNull(p, "door")?.Trim().ToLowerInvariant();
             if (doorParam is not (null or "left" or "right")) throw new CommandError(ErrorCodes.BadParams, "door must be 'left' or 'right'");
             bool placeBed = Params.Bool(p, "place_bed", false);
-            if (placeBed && HouseItems.SlotFor(pl, HousePart.Bed) < 0)
-                throw new CommandError(ErrorCodes.MissingItem,
-                    "place_bed needs a Bed in your inventory (craft one at a Sawmill: 15 Wood + 5 Silk; Silk is 7 Cobweb at a Loom)");
 
             var (px, py) = StateReader.StandingTile(pl);
             HouseLayout layout;
@@ -115,6 +112,11 @@ public static class HousingCommands
             if (site.Flatten is { Count: > 0 } && HouseItems.BestHammer(pl) < 0)
                 throw new CommandError(ErrorCodes.MissingItem,
                     $"{site.Flatten.Count} frame block(s) are half blocks or slopes (first {site.Flatten.First()}): furniture and doors can't stand on them and you have no hammer to flatten them");
+
+            // A bed already in the house (rerun) is kept: only a new one needs the item.
+            if (placeBed && !site.Existing.Bed && HouseItems.SlotFor(pl, HousePart.Bed) < 0)
+                throw new CommandError(ErrorCodes.MissingItem,
+                    "place_bed needs a Bed in your inventory (craft one at a Sawmill: 15 Wood + 5 Silk; Silk is 7 Cobweb at a Loom)");
 
             // Bill of materials, up front: fail with exact counts rather than run out half-way. Parts already standing
             // (a rerun after a partial build: its own door, furniture) are kept and not needed again.

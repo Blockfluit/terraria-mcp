@@ -493,7 +493,7 @@ public sealed class BuildHouseTask : IGameTask<GameCtx>
         foreach (var t in _l.DoorTiles)
         {
             var tile = Main.tile[t.X, t.Y];
-            if (tile.HasTile && TileID.Sets.CloseDoorID[tile.TileType] != -1 && DoorActions.InReach(p, t.X, t.Y))
+            if (tile.HasTile && TileClass.IsOpenDoor(tile.TileType) && DoorActions.InReach(p, t.X, t.Y))
             {
                 DoorActions.TryClose(p, t.X, t.Y);
                 return;
