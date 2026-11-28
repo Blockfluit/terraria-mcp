@@ -59,7 +59,14 @@ public static class TileClass
 
     public static bool IsContainer(int type) => Main.tileContainer[type];
 
-    public static bool IsDoor(int type) => TileID.Sets.OpenDoorID[type] != -1 || TileID.Sets.CloseDoorID[type] != -1;
+    /// <summary>A door, open or closed. tModLoader leaves <c>TileID.Sets.OpenDoorID/CloseDoorID</c> at -1 for vanilla
+    /// doors (TileLoader resolves them itself), so vanilla's Closed/Open Door types are checked by id (seen in game:
+    /// build_house took its own door for "another object" and the door tool said "no door").</summary>
+    public static bool IsDoor(int type) =>
+        type is TileID.ClosedDoor or TileID.OpenDoor || TileID.Sets.OpenDoorID[type] != -1 || TileID.Sets.CloseDoorID[type] != -1;
+
+    /// <summary>An open door (vanilla's or a modded one): one that can be closed.</summary>
+    public static bool IsOpenDoor(int type) => type == TileID.OpenDoor || TileID.Sets.CloseDoorID[type] != -1;
 
     /// <summary>Any tile some recipe lists as a required crafting station.</summary>
     public static bool IsStation(int type)

@@ -111,7 +111,10 @@ Everything the MCP server exposes (tools, events, error codes, environment varia
   blocks (Wood first), a door, background walls on every inside tile, a table, a chair and a torch. Without `x,y` it
   picks the nearest flat, clear spot it can see. Before it starts it works out the full bill of materials, crafts what
   it can (walls 4 per block, door, chair and table at a Work Bench in range; torches from Gel), and fails with exact
-  counts if anything is still short. It builds from inside, walks out through the door, then runs vanilla's housing
+  counts if anything is still short (no Work Bench in range: it places one on the new floor inside, where it doubles as
+  the table). When no spot fits it names the cheapest fix (lay a floor with `build_platforms`, chop these trees).
+  Reruns at the same `x,y` keep what is already built and place only what is missing; `place_bed: true` adds the bed
+  and sets the spawn point. It builds from inside, walks out through the door, then runs vanilla's housing
   query and reports valid or vanilla's reason. `check_housing` runs that same query on any room, lists which town NPCs
   live in the world and which are homeless, and says which useful NPCs (Merchant, Nurse, Arms Dealer,
   Demolitionist, Dryad…) could move in now, or what they still need. `get_state` shows homeless NPCs and NPCs ready

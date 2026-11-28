@@ -640,6 +640,18 @@ describe("registerTools", () => {
       ]);
     });
 
+    it("build_house forwards place_bed and documents reruns, the inside work bench and fix suggestions", async () => {
+      const conn = new FakeConn(() => ({ started: true }));
+      const client = await setup(conn);
+      await call(client, "build_house", { x: 100, y: 250, place_bed: true });
+      expect(conn.calls).toEqual([{ method: "build_house", params: { x: 100, y: 250, place_bed: true } }]);
+      expect((await call(client, "build_house", { place_bed: "yes" })).isError).toBe(true);
+      const tool = (await client.listTools()).tools.find((t) => t.name === "build_house")!;
+      for (const word of ["place_bed", "Reruns are safe", "on the new floor inside", "cheapest fix", "build_platforms {x1, x2, y", "chop_tree {x, y}", "replaced by a full block", "spawnSet"])
+        expect(tool.description).toContain(word);
+      expect(Object.keys((tool.inputSchema as { properties: object }).properties)).toContain("place_bed");
+    });
+
     it("build_house validates size and door side before calling the mod", async () => {
       const conn = new FakeConn();
       const client = await setup(conn);

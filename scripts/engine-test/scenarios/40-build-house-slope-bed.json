@@ -1,0 +1,96 @@
+{
+ "anchor": {
+  "dx": 1060
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 40,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 20,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 9,
+    "y1": 0,
+    "x2": 9,
+    "y2": 0,
+    "tile": "WoodBlock",
+    "shape": "down-right"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": -4,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wooden Hammer"
+   },
+   {
+    "name": "Wood",
+    "count": 120
+   },
+   {
+    "name": "Stone Block",
+    "count": 300
+   },
+   {
+    "name": "Gel",
+    "count": 20
+   },
+   {
+    "name": "Bed"
+   }
+  ],
+  "life": 100,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 1,
+ "report": true,
+ "name": "build_house in the sky on a stone floor with a sloped floor block, own bench inside, place_bed sets spawn",
+ "why": "seen in game (jungle base): no Work Bench in range refused; a WoodBlock slope in the floor 'couldn't hammer flat' and the table refused; rerun refused its own door. place_bed is new. Step 1 reruns at the same spot (its own door left open outward, bed already inside): nothing is placed again and the spawn is set at the kept bed",
+ "steps": [
+  {
+   "method": "build_house",
+   "params": {
+    "x": 0,
+    "y": 0,
+    "width": 12,
+    "place_bed": true
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "build_house",
+   "params": {
+    "x": 0,
+    "y": 0,
+    "width": 12,
+    "place_bed": true
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "reason_contains": "this bed is already your spawn point",
+  "result": {
+   "skipped": "0"
+  }
+ }
+}

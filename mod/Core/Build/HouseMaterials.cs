@@ -14,6 +14,17 @@ public sealed record BlockStock(int ItemType, string Name, int Count, WallSource
 public sealed record HouseStock(int Doors, int Tables, int Chairs, int Torches, int Walls, IReadOnlyList<BlockStock> Blocks,
     int Gel, bool WorkBenchNear, int WorkBenchItems = 0);
 
+/// <summary>Where build_house puts the work bench it needs to craft at (no Work Bench in range).</summary>
+public enum BenchPlacement
+{
+    /// <summary>Next to the house: the table is still needed.</summary>
+    Outside,
+    /// <summary>Inside on the new floor at the table's spot: the bench is the house's table.</summary>
+    Inside,
+    /// <summary>One already stands in the house (an earlier partial build): walk to it, nothing to place.</summary>
+    Existing,
+}
+
 /// <summary>Craft <paramref name="Item"/> <paramref name="Times"/> times (each craft yields the recipe's stack).</summary>
 public readonly record struct CraftOrder(string Item, int Times);
 
@@ -79,8 +90,12 @@ public static class HouseMaterials
 
     private enum Role { Door, Chair, Table, WorkBench, Torch }
 
-    public static HouseBill Plan(int frameBlocks, int backWalls, HouseStock s)
+    /// <param name="have">Parts already standing on the site (a rerun): not needed again.</param>
+    /// <param name="bench">Where a work bench goes if one must be placed (<see cref="BenchPlacement"/>).</param>
+    public static HouseBill Plan(int frameBlocks, int backWalls, HouseStock s, HouseHave? have = null,
+        BenchPlacement bench = BenchPlacement.Outside)
     {
+        have ??= HouseHave.None;
         var missing = new List<MissingItem>();
         var counts = s.Blocks.Select(b => b.Count).ToArray();
         var woods = Enumerable.Range(0, s.Blocks.Count)
@@ -90,15 +105,26 @@ public static class HouseMaterials
         int shortWalls = Math.Max(0, backWalls - s.Walls);
         int wallCrafts = (shortWalls + WallsPerBlock - 1) / WallsPerBlock;
 
-        bool needDoor = s.Doors < 1, needChair = s.Chairs < 1;
+        bool needDoor = s.Doors < 1 && !have.Door, needChair = s.Chairs < 1 && !have.Chair;
         bool needStation = needDoor || needChair || wallCrafts > 0;
         bool placeBench = needStation && !s.WorkBenchNear;
-        int tables = s.Tables;
+        int tables = s.Tables + (have.Table ? 1 : 0);
         bool craftBench = false;
         if (placeBench)
         {
-            if (s.WorkBenchItems > 0) tables--; // that bench becomes the crafting station, not the house's table
-            else craftBench = true;
+            switch (bench)
+            {
+                case BenchPlacement.Existing:
+                    break; // walk to it and craft there
+                case BenchPlacement.Inside:
+                    if (s.WorkBenchItems <= 0) craftBench = true;
+                    tables = Math.Max(tables, 1); // the bench on the table's spot is the house's table
+                    break;
+                default:
+                    if (s.WorkBenchItems > 0) tables--; // that bench becomes the crafting station, not the house's table
+                    else craftBench = true;
+                    break;
+            }
         }
         bool benchAvailable = s.WorkBenchNear || placeBench;
 
@@ -108,7 +134,7 @@ public static class HouseMaterials
         if (tables < 1) wanted.Add(benchAvailable ? (Role.Table, TableWood) : (Role.WorkBench, WorkBenchWood));
         if (needDoor) wanted.Add((Role.Door, DoorWood));
         if (needChair) wanted.Add((Role.Chair, ChairWood));
-        if (s.Torches < 1)
+        if (s.Torches < 1 && !have.Torch)
         {
             if (s.Gel < 1) missing.Add(new MissingItem("Torch", 1, "bring a torch, or 1 Gel (kill a slime) + 1 Wood to craft 3"));
             else wanted.Add((Role.Torch, 1));
