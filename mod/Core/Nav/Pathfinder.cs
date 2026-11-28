@@ -69,12 +69,16 @@ public static class Pathfinder
     /// <see cref="FatalJumpMargin"/> tile of its modelled reach costs this much more: a platform bridge (or a detour)
     /// wins whenever there is one, a jump with reach to spare is unaffected, and without platforms the jump stays possible
     /// (the reach model is already pessimistic: standing start).</summary>
-    private const float TightFatalJumpPenalty = 30f;
+    private const float TightFatalJumpPenalty = 15f;
     public const int FatalJumpMargin = 1;
     /// <summary>A fall/drop/jump of more than <see cref="LedgeDropRows"/> rows that lands beside a fatal drop costs this
     /// much more (see Add).</summary>
     private const float FatalLedgeLandingPenalty = 100f;
     private const int LedgeDropRows = 3;
+    /// <summary>A BuildDown step whose lone platform has a fatal drop beside it (building down inside a chasm: a hit
+    /// there knocks the player off) costs this much more, so a bridge over the chasm or a detour wins. Seen in the
+    /// engine: a walk built down 16 rows into a dark chasm to reach a ledge.</summary>
+    private const float FatalBuildDownPenalty = 6f;
     /// <summary>A CloseDoor step is only added while the door is at most this many tiles from the body.</summary>
     private const int CloseDoorReach = 3;
     /// <summary>A goal the body can't occupy snaps to the nearest standable cell within this many tiles.</summary>
@@ -505,6 +509,11 @@ public static class Pathfinder
                 if (old.Closed || g >= old.G) return;
             }
             // (After the cheap check: the penalty only adds.)
+            if (!_p.NoFallDamage && kind == MoveKind.BuildDown && (FatalAt(x - 1, y) || FatalAt(x + 1, y)))
+            {
+                g += FatalBuildDownPenalty;
+                if (idx >= 0 && g >= _nodes[idx].G) return;
+            }
             if (!_p.NoFallDamage && !built && FatalDropBeside(x, y) && !Afloat(x, y))
             {
                 g += FatalEdgePenalty;

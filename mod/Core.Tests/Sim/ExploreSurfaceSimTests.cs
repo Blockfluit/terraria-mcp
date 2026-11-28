@@ -140,4 +140,29 @@ public class ExploreSurfaceSimTests(ITestOutputHelper output)
             Assert.True(r.MaxFall <= MaxDrop, $"fell {r.MaxFall} tiles");
         }
     }
+
+    /// <summary>Engine scenario 30 (scripts/engine-test/scenarios/30-chasm-dark-*.json) offline: two chasms 7 and 10
+    /// wide with ledges. Seen in the engine: a leg's target was a 1-wide ledge 19 rows down inside the 10-wide chasm
+    /// (the pit test only looked 6 columns for the rim), so the walk built down into it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Surface_explore_over_scenario_30_chasms_stays_on_top(bool mirrored)
+    {
+        var b = new GridBuilder(140, 200).Fill(0, 40, 139, 170, 'X').Fill(50, 40, 56, 166, '.').Fill(80, 40, 89, 166, '.');
+        for (int y = 12; y < 120; y += 15)
+        {
+            b.Put(50, 40 + y, 'X');
+            b.Put(56, 40 + y + 7, 'X');
+            b.Fill(80, 40 + y, 81, 40 + y, 'X');
+            b.Put(89, 40 + y + 7, 'X');
+        }
+        var rows = mirrored ? b.Rows.Select(FollowerIntegrationTests.Mirror).ToArray() : b.Rows;
+        var g = ArrayTileGrid.Parse(rows).Grid;
+        var r = Run(g, new TilePoint(mirrored ? 125 : 13, 39), mirrored ? -1 : 1, 100, null, output.WriteLine, platforms: 100);
+        output.WriteLine($"{r}");
+        Assert.Null(r.Hurt);
+        Assert.True(r.Covered >= 99, $"covered {r.Covered}");
+        Assert.True(r.MaxFall <= 6, $"fell {r.MaxFall} tiles (flat ground: only jump arcs, nothing to fall into but the chasms)");
+    }
 }

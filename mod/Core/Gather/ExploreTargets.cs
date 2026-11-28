@@ -66,7 +66,7 @@ public static class ExploreTargets
 
     /// <summary>A pit is at most 2 * <see cref="PitHalfWidth"/> wide and its floor more than <see cref="PitDepth"/> rows
     /// below the ground beside it.</summary>
-    public const int PitHalfWidth = 6, PitDepth = 6;
+    public const int PitHalfWidth = 12, PitDepth = 6;
 
     /// <summary>
     /// The surface <paramref name="y"/> of column <paramref name="i"/> is the floor (or a ledge) of a narrow pit: within

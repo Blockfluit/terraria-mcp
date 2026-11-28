@@ -2,6 +2,7 @@ using LlmPlayer.Bridge;
 using LlmPlayer.Config;
 using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Control;
+using LlmPlayer.Tasks;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -47,6 +48,10 @@ public static class DevCommands
             // Test instances only: where scenario scripts may build (scripts/engine-test).
             World = InWorld && FastDevSystem.Gate().Allowed
                 ? new { SpawnX = Main.spawnTileX, SpawnY = Main.spawnTileY, Main.maxTilesX, Main.maxTilesY, WorldSurface = (int)Main.worldSurface }
+                : null,
+            // Test instances only: the steps the running walk still has to follow (navigation debugging).
+            Path = InWorld && FastDevSystem.Gate().Allowed && PathOverlayState.Follower is { } f
+                ? f.Remaining.Take(16).Select(s => $"{s.Kind}({s.Pos.X},{s.Pos.Y})" + (s.WorkTile is { } w ? $"w({w.X},{w.Y})" : "")).ToArray()
                 : null,
         }, isAction: false, requiresWorld: false);
 
