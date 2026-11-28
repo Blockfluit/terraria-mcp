@@ -462,7 +462,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "set_reflexes",
     description:
-      "Configure automatic behaviour while you drive: auto_defend (hit hostile enemies in reach, or that just hit you, while idle, waiting, moving, exploring, chopping, mining, placing, picking up or walking to an NPC: the task pauses and resumes after the fight; attack and an item use already under way keep the controls), quick_heal_threshold (quick-heal below this life fraction), pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; \"auto\" = the best weapon by damage per second and vanilla's ammo order, the default; a chosen weapon that becomes unusable falls back to the best other one, with a weapon_switch event, and comes back once usable), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; default 20, 0 = use all), trash_when_full (junk item names, default [] = never: when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, never favorited, goes to the trash slot (gone for good) so it fits; at most 5 per task, each with a reflex {kind: \"auto_trash\"} event; e.g. [\"Ebonstone Block\", \"Dirt Block\", \"Stone Block\", \"Mud Block\"]; valuable names are refused). Omitted fields keep their value; returns the current settings." +
+      "Configure automatic behaviour while you drive: auto_defend (hit hostile enemies in reach, or that just hit you, while idle, waiting, moving, exploring, chopping, mining, placing, picking up or walking to an NPC: the task pauses and resumes after the fight; attack and an item use already under way keep the controls; a ranged weapon engages from 25 tiles with line of sight, the enemy that will be nearest soonest first (a diving Eater of Souls before a slow zombie), and it steps or jumps out of the way of a predicted contact instead of standing still; arrows and bullets don't pass blocks, a sword does), quick_heal_threshold (quick-heal below this life fraction), pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; \"auto\" = the best weapon by damage per second and vanilla's ammo order, the default; a chosen weapon that becomes unusable falls back to the best other one, with a weapon_switch event, and comes back once usable), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; default 20, 0 = use all), trash_when_full (junk item names, default [] = never: when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, never favorited, goes to the trash slot (gone for good) so it fits; at most 5 per task, each with a reflex {kind: \"auto_trash\"} event; e.g. [\"Ebonstone Block\", \"Dirt Block\", \"Stone Block\", \"Mud Block\"]; valuable names are refused). Omitted fields keep their value; returns the current settings." +
       INSTANT_ACTION,
     shape: {
       auto_defend: z.boolean().optional(),
@@ -482,8 +482,21 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "wait",
-    description: "Stand still for N seconds (max 60), with reflexes still active — e.g. to let night pass near shelter." + STARTS_TASK,
+    description:
+      "Stand still for N seconds (max 60), with reflexes still active (auto-defend shoots and dodges, quick-heal heals). report.result is {damageTaken, potionsUsed, life, lifeMax}: if a wait cost life, don't just wait again. At night in the wild don't wait in the open (flyers such as Eaters of Souls and Demon Eyes keep coming): build a shelter first (shelter) or go home, then wait until morning (dawn = 4:30 AM)." +
+      STARTS_TASK,
     shape: { seconds: z.number().positive().max(60) },
+  },
+
+  {
+    name: "shelter",
+    description:
+      'Make a safe spot right where you stand, with real controls, e.g. before waiting out a night away from home: mode "box" (default) blocks in your 2x3 body (8 blocks on flat ground, fewer against a wall; on a platform bridge it also seals under the platform and mines the neighbouring platforms to replace them with blocks); mode "hole" digs 4 rows down with your best pickaxe, drops in and puts 2 blocks back as the roof (needs diggable ground: no liquid or gap under the feet). Walkers cannot reach you and flyers cannot pass blocks; diggers (Devourers, worms) and some projectiles still can, and arrows/bullets cannot leave the shelter: set_reflexes weapon to a sword while inside (it hits through blocks; in tests this halved the damage Devourers did). Uses item (a plain solid block) or the cheapest one you carry (dirt, stone, mud, ash, clay, ebonstone, wood...); never platforms, sand, ores or gems. Refused at once with the reason when impossible: no blocks / too few, no pickaxe for a hole, in the air, no floor, nothing for blocks to attach to, lava, protected area (spawn, NPC houses). Uninterruptible while building (a few seconds); quick-heal still works. report.result: {mode, block, blocksUsed, dug, shell: {x1,y1,x2,y2}, leave (how to get out: mine a wall/roof block, or just move_to, which digs), note}. Then wait (repeatedly) until morning.' +
+      STARTS_TASK,
+    shape: {
+      mode: z.enum(["box", "hole"]).optional().describe('"box" (default): wall yourself in; "hole": dig down 4 and roof over'),
+      item: z.string().min(1).optional().describe("Block to build with, e.g. 'Dirt Block' (default: the cheapest plain block)"),
+    },
   },
 
   // NPCs

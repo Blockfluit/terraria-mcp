@@ -71,6 +71,15 @@ test("expandRuns merges variant params into attack steps and repeats", () => {
   assert.equal(expandRuns({ name: "plain", setup: {}, steps: [] }).length, 1);
 });
 
+test("benchRow without an attack report takes god's counters", () => {
+  const r = benchRow("w", { report: { name: "wait", result: { damageTaken: 5, potionsUsed: 0 } }, god: { damageTaken: 90, hits: 7, potionsUsed: 3, kills: 12 }, deathsBefore: 0, deathsAfter: 1, gameS: 120 });
+  assert.equal(r.damage, 90);
+  assert.equal(r.potions, 3);
+  assert.equal(r.hits, 7);
+  assert.equal(r.kills, 12);
+  assert.equal(r.died, true);
+});
+
 test("benchRow and summarize", () => {
   const a = benchRow("k", { report: { result: { bossKilled: true, durationS: 60, damageTaken: 100, potionsUsed: 2 } }, deathsBefore: 0, deathsAfter: 0 });
   const b = benchRow("k", { report: { result: { bossKilled: false, bossLifeLeftPct: 40, durationS: 30, damageTaken: 300 } }, deathsBefore: 0, deathsAfter: 1 });

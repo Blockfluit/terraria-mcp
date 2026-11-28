@@ -154,18 +154,24 @@ export function expandRuns(sc) {
   return runs;
 }
 
-/** One benchmark row from what a run saw: the attack report's result, deaths, life at the end. */
+/** One benchmark row from what a run saw: the attack report's result, deaths, life at the end. Without an attack
+ * report (e.g. a `wait` scenario: its report covers only the last step) damage and potions come from dev_status.god's counters (`seen.god`), which count
+ * with god mode off too (reset by dev_setup `god`). */
 export function benchRow(label, seen) {
-  const r = seen.report?.result ?? {};
+  const r = seen.report?.name && seen.report.name !== "attack" ? {} : (seen.report?.result ?? {});
+  const g = seen.god ?? {};
   const died = seen.deathsAfter > seen.deathsBefore;
   return {
     label,
     killed: !!r.bossKilled,
     died,
     timeS: r.durationS ?? seen.gameS ?? null,
-    damage: r.damageTaken ?? null,
-    potions: r.potionsUsed ?? 0,
-    dodges: r.dodges ?? 0,
+    damage: r.damageTaken ?? g.damageTaken ?? null,
+    potions: r.potionsUsed ?? g.potionsUsed ?? 0,
+    hits: g.hits ?? null,
+    kills: r.killed ?? g.kills ?? null,
+    hitsBy: g.hitsBy ?? null,
+    dodges: r.dodges ?? g.defendDodges ?? 0,
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
     life: seen.state?.life ?? null,
     reason: seen.report?.reason ?? "",
@@ -189,6 +195,8 @@ export function summarize(rows) {
     killTimeS: mean(rs.filter((r) => r.killed && r.timeS != null).map((r) => r.timeS)),
     damage: mean(rs.filter((r) => r.damage != null).map((r) => r.damage)),
     potions: mean(rs.map((r) => r.potions)),
+    hits: mean(rs.filter((r) => r.hits != null).map((r) => r.hits)),
+    enemyKills: mean(rs.filter((r) => r.kills != null).map((r) => r.kills)),
     bossLeftPct: mean(rs.filter((r) => r.bossLeftPct != null).map((r) => r.bossLeftPct)),
   }));
 }
@@ -196,7 +204,7 @@ export function summarize(rows) {
 /** The summary as a Markdown table. */
 export function summaryTable(sum) {
   const f = (v, d = 0) => (v == null ? "-" : v.toFixed(d));
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | potions | boss life left % |", "|---|---|---|---|---|---|---|---|"];
-  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.potions, 1)} | ${f(s.bossLeftPct)} |`);
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % |", "|---|---|---|---|---|---|---|---|---|---|"];
+  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} |`);
   return lines.join("\n");
 }

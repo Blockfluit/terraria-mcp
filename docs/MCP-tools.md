@@ -175,7 +175,7 @@ Parameters: none.
 
 Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
 
-Stand still for N seconds (max 60), with reflexes still active — e.g. to let night pass near shelter. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+Stand still for N seconds (max 60), with reflexes still active (auto-defend shoots and dodges, quick-heal heals). report.result is {damageTaken, potionsUsed, life, lifeMax}: if a wait cost life, don't just wait again. At night in the wild don't wait in the open (flyers such as Eaters of Souls and Demon Eyes keep coming): build a shelter first (shelter) or go home, then wait until morning (dawn = 4:30 AM). Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -372,6 +372,17 @@ Build a valid town-NPC house (Merchant, Nurse, Demolitionist, Arms Dealer… nee
 | `height` | `integer` | no | ≥ 5, ≤ 7 |  | Outer height incl. frame, default 6 |
 | `door` | `"left" \| "right"` | no |  |  | Side wall for the door; default a side with room to stand outside (2 wide, 3 high), the one facing the player first |
 
+### shelter
+
+Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
+
+Make a safe spot right where you stand, with real controls, e.g. before waiting out a night away from home: mode "box" (default) blocks in your 2x3 body (8 blocks on flat ground, fewer against a wall; on a platform bridge it also seals under the platform and mines the neighbouring platforms to replace them with blocks); mode "hole" digs 4 rows down with your best pickaxe, drops in and puts 2 blocks back as the roof (needs diggable ground: no liquid or gap under the feet). Walkers cannot reach you and flyers cannot pass blocks; diggers (Devourers, worms) and some projectiles still can, and arrows/bullets cannot leave the shelter: set_reflexes weapon to a sword while inside (it hits through blocks; in tests this halved the damage Devourers did). Uses item (a plain solid block) or the cheapest one you carry (dirt, stone, mud, ash, clay, ebonstone, wood...); never platforms, sand, ores or gems. Refused at once with the reason when impossible: no blocks / too few, no pickaxe for a hole, in the air, no floor, nothing for blocks to attach to, lava, protected area (spawn, NPC houses). Uninterruptible while building (a few seconds); quick-heal still works. report.result: {mode, block, blocksUsed, dug, shell: {x1,y1,x2,y2}, leave (how to get out: mine a wall/roof block, or just move_to, which digs), note}. Then wait (repeatedly) until morning. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `mode` | `"box" \| "hole"` | no |  |  | "box" (default): wall yourself in; "hole": dig down 4 and roof over |
+| `item` | `string` | no | non-empty |  | Block to build with, e.g. 'Dirt Block' (default: the cheapest plain block) |
+
 ## Crafting and inventory
 
 ### craft
@@ -483,7 +494,7 @@ YOU choose the weapon, ammo and strategy (get_inventory shows damage, useTime, a
 
 Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
 
-Configure automatic behaviour while you drive: auto_defend (hit hostile enemies in reach, or that just hit you, while idle, waiting, moving, exploring, chopping, mining, placing, picking up or walking to an NPC: the task pauses and resumes after the fight; attack and an item use already under way keep the controls), quick_heal_threshold (quick-heal below this life fraction), pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; "auto" = the best weapon by damage per second and vanilla's ammo order, the default; a chosen weapon that becomes unusable falls back to the best other one, with a weapon_switch event, and comes back once usable), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; default 20, 0 = use all), trash_when_full (junk item names, default [] = never: when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, never favorited, goes to the trash slot (gone for good) so it fits; at most 5 per task, each with a reflex {kind: "auto_trash"} event; e.g. ["Ebonstone Block", "Dirt Block", "Stone Block", "Mud Block"]; valuable names are refused). Omitted fields keep their value; returns the current settings. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+Configure automatic behaviour while you drive: auto_defend (hit hostile enemies in reach, or that just hit you, while idle, waiting, moving, exploring, chopping, mining, placing, picking up or walking to an NPC: the task pauses and resumes after the fight; attack and an item use already under way keep the controls; a ranged weapon engages from 25 tiles with line of sight, the enemy that will be nearest soonest first (a diving Eater of Souls before a slow zombie), and it steps or jumps out of the way of a predicted contact instead of standing still; arrows and bullets don't pass blocks, a sword does), quick_heal_threshold (quick-heal below this life fraction), pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; "auto" = the best weapon by damage per second and vanilla's ammo order, the default; a chosen weapon that becomes unusable falls back to the best other one, with a weapon_switch event, and comes back once usable), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; default 20, 0 = use all), trash_when_full (junk item names, default [] = never: when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, never favorited, goes to the trash slot (gone for good) so it fits; at most 5 per task, each with a reflex {kind: "auto_trash"} event; e.g. ["Ebonstone Block", "Dirt Block", "Stone Block", "Mud Block"]; valuable names are refused). Omitted fields keep their value; returns the current settings. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -612,7 +623,8 @@ Play my Terraria character toward this goal: <goal>. Time budget: <time_budget>;
 - Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next.
 - Plan only the next step toward the goal; plan the one after that once it is done.
 - You decide weapon, ammo and strategy (attack weapon/ammo/strategy, set_reflexes); the mod only does sub-second control.
-- Safety: carry healing potions, set_reflexes quick_heal_threshold, keep torches and platforms; at night or low life head for shelter.
+- Safety: carry healing potions, set_reflexes quick_heal_threshold, keep torches, platforms and ~20 dirt/stone blocks; at low life head for shelter.
+- Night: before night in the wild, use shelter (box, or hole in diggable ground) or go home instead of waiting in the open (Eaters of Souls, Demon Eyes and zombies keep coming); inside it set_reflexes weapon to a sword (arrows can't leave the shelter, a sword hits Devourers digging through the blocks), then wait until morning and leave as its result says. Never idle at night on a bridge or next to a Corruption.
 - After a death (player_died event, or a new lastDeaths entry), handle it like the after_death prompt before continuing.
 - When a task fails, read its reason and change the approach instead of repeating the same call.
 - Report progress briefly every few steps, and stop with a summary when the goal is reached or blocked.

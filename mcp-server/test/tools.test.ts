@@ -55,7 +55,7 @@ describe("registerTools", () => {
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
-        "build_house", "check_housing",
+        "build_house", "check_housing", "shelter",
       ].sort(),
     );
   });
@@ -340,6 +340,18 @@ describe("registerTools", () => {
 
     const again = JSON.parse((await call(client, "get_state")).content[0].text);
     expect(again).toEqual({ x: 5, y: 6 });
+  });
+
+  it("shelter forwards mode and item and tells how to use it at night", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "shelter", mode: "hole" }));
+    const client = await setup(conn);
+    const res = await call(client, "shelter", { mode: "hole", item: "Dirt Block" });
+    expect(res.isError).toBeFalsy();
+    expect(conn.calls.at(-1)).toEqual({ method: "shelter", params: { mode: "hole", item: "Dirt Block" } });
+    const desc = (await client.listTools()).tools.find((t) => t.name === "shelter")?.description ?? "";
+    for (const w of ["box", "hole", "Devourers", "leave", "wait"]) expect(desc).toContain(w);
+    const bad = await call(client, "shelter", { mode: "tent" });
+    expect(bad.isError).toBe(true);
   });
 
   it("build_platforms forwards row parameters", async () => {

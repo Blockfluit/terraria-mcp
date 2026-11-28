@@ -49,6 +49,7 @@ describe("registerPrompts", () => {
     expect(t).toContain("toward this goal: beat the Eye of Cthulhu.");
     expect(t).not.toContain("Time budget");
     for (const w of ["request_control", "set_nameplate", "Insert", "wait_for_task", "lastDeaths", "Fair play"]) expect(t).toContain(w);
+    for (const w of ["shelter", "night"]) expect(t).toContain(w);
     expect(await text(client, "play", { goal: "x", time_budget: "20 minutes" })).toContain("Time budget: 20 minutes;");
   });
 

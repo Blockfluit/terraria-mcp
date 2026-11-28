@@ -74,6 +74,50 @@ public static class CombatKit
         return best;
     }
 
+    /// <summary>What auto-defend sees this tick (<see cref="DefendScan"/>).</summary>
+    /// <param name="Target">The threat to shoot/swing at: in reach (<see cref="ThreatRules"/>), lowest
+    /// <see cref="ThreatRules.Priority"/> (nearest after a short look-ahead, so a diving flyer comes first). Null if none.</param>
+    /// <param name="Danger">A visible hostile is within <see cref="ThreatRules.DangerTiles"/> (hittable or not).</param>
+    /// <param name="Nearby">Every visible hostile within <see cref="DodgeTiles"/>, for evasion (the target included).</param>
+    public readonly record struct DefendView(NPC? Target, bool Danger, List<NPC> Nearby);
+
+    /// <summary>Hostiles this close (tiles) are forecast by auto-defend's evasion.</summary>
+    public const float DodgeTiles = 16f;
+
+    /// <summary>Auto-defend's view of the visible hostiles (fair vision): which one to attack, whether one is close
+    /// enough to dodge even without a shot, and the ones nearby for the contact forecast.</summary>
+    public static DefendView DefendScan(Player p, Weapon w)
+    {
+        var screen = Visibility.Screen;
+        NPC? best = null;
+        float bestScore = float.MaxValue;
+        bool danger = false;
+        var nearby = new List<NPC>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || !TargetRules.IsAttackable(Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var off = Offset(p, n);
+            float d = off.Length();
+            if (d <= DodgeTiles) nearby.Add(n);
+            if (d <= ThreatRules.DangerTiles) danger = true;
+            int sinceContact = TicksSinceContact(n);
+            if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact)) continue;
+            float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
+            float score = ThreatRules.Priority(d, closing);
+            if (score >= bestScore) continue;
+            if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
+            best = n;
+            bestScore = score;
+        }
+        return new DefendView(best, danger, nearby);
+    }
+
+    /// <summary>The target's hitbox and motion for <see cref="ContactPredictor"/>, in tiles. Slimes and King Slime
+    /// lose 20% of their horizontal speed per tick on the ground (vanilla slime AI), so a landing doesn't slide on.</summary>
+    public static EnemyMotion Motion(NPC n) =>
+        new(n.Center.X / 16f, n.Center.Y / 16f, n.width / 32f, n.height / 32f, n.velocity.X / 16f, n.velocity.Y / 16f,
+            n.noGravity ? 0f : AttackTask.NpcGravityPx / 16f, GroundFriction: n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? 0.8f : 1f);
+
     // ---- contact hits -------------------------------------------------------------------------------------------
 
     private static readonly (int Type, uint Tick)[] LastContact = new (int, uint)[Main.maxNPCs];
