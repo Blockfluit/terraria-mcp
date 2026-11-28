@@ -20,7 +20,7 @@ namespace LlmPlayer.Observe;
 /// <item>Solid blocks carry their shape (<see cref="TileInfo.Slope"/>, <see cref="TileInfo.HalfBlock"/>).</item>
 /// <item>Hazard: tiles that hurt on touch (<c>TileID.Sets.TouchDamageImmediate</c> &gt; 0: spikes, wooden spikes,
 /// thorns, cactus…). Hot tiles (hellstone, meteorite) aren't hazards; they only hurt without fire immunity.</item>
-/// <item>Liquid at least half full in a non-solid cell → Water / Lava / Honey. Shimmer → Hazard (it drops you
+/// <item>Liquid at least half full in a non-solid cell → Water / Honey; lava at any amount → Lava. Shimmer → Hazard (it drops you
 /// through blocks).</item>
 /// <item>PickPowerRequired: vanilla <see cref="PickPowerTable"/>, modded <c>ModTile.MinPick</c>; hammer-only
 /// tiles → int.MaxValue. Protected: <see cref="Protection.IsProtected"/>, or locked right now
@@ -130,7 +130,9 @@ public sealed class GameTileGrid : ITileGrid
             // Non-solid decoration (plants, torches, vines): passable; falls through to the liquid check.
         }
 
-        if (tile.LiquidAmount >= 128)
+        // Lava burns at any depth: a thin layer left by a mined Hellstone tile (half a tile spreading out) still sets the
+        // player on fire when the feet touch it, so any lava counts. Other liquids from half full (swimming, drowning).
+        if (tile.LiquidAmount >= 128 || (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava))
         {
             return tile.LiquidType switch
             {

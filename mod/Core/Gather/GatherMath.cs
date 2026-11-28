@@ -143,13 +143,15 @@ public static class StandFinder
     /// <param name="buildSupport">Also accept spots with nothing underfoot when a platform can be placed there (plain
     /// air or liquid under the left foot next to a solid tile or platform): move_to builds it. Costs extra; use as a
     /// fallback.</param>
+    /// <param name="avoid">Spots never to pick (e.g. <see cref="LavaRisk.Endangers"/>: lava from the tile would reach
+    /// them).</param>
     /// <param name="headUnderOk">Spots with the head in water / honey are fine (the player swims or breathes there).
     /// False for a non-swimmer: move_to refuses such a goal (it would drown there), so the spot is useless. Seen in the
     /// engine test "collect a Life Crystal ... in water": the only stand picked was the pool floor, 4 rows under water,
     /// and collect failed with goal_not_standable.</param>
     public static TilePoint? Best(ITileGrid grid, TilePoint player, TilePoint target, ReachSpec reach,
         IReadOnlySet<TilePoint>? pending = null, float margin = 1f, int searchRadius = 8, bool buildSupport = false,
-        bool headUnderOk = true)
+        bool headUnderOk = true, Func<TilePoint, bool>? avoid = null)
     {
         TilePoint? best = null;
         int bestCost = int.MaxValue;
@@ -158,6 +160,7 @@ public static class StandFinder
             {
                 var s = new TilePoint(x, y);
                 if (!Reach.FromStand(s, target, reach, margin)) continue;
+                if (avoid != null && avoid(s)) continue;
                 if (!headUnderOk && (InLiquid(grid.Get(x, y - 2)) || InLiquid(grid.Get(x + 1, y - 2)))) continue;
                 bool built = false;
                 if (!Pathfinder.CanStand(grid, s))

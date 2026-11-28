@@ -61,7 +61,7 @@ public sealed class MineTask : IGameTask<GameCtx>
         foreach (var t in tiles)
             if (WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
         Name = name;
-        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches };
+        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true };
         Progress = $"mined 0/{tiles.Count}";
     }
 
@@ -97,7 +97,9 @@ public sealed class MineTask : IGameTask<GameCtx>
                 if (_skips == null) return Finish(ctx, GameTaskStatus.Failed, _worker.Reason);
                 _skips.Add(t, ShortReason(_worker.Reason));
                 _lastFailure = _worker.Reason;
-                if (++_failsInARow >= MaxFailsInARow)
+                // A lava-risk skip is a decision, not a failure: it doesn't count toward giving up.
+                bool lava = _worker.Reason?.StartsWith(TileWorker.LavaRiskReason) == true;
+                if (!lava && ++_failsInARow >= MaxFailsInARow)
                     return Finish(ctx, GameTaskStatus.Failed, $"{MaxFailsInARow} tiles in a row failed; last: {_worker.Reason}");
                 _mined--; // Next counts the tile as done
                 Next(ctx);
