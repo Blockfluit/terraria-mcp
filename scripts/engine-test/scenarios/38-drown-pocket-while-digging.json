@@ -1,0 +1,99 @@
+{
+ "name": "explore down into a dark water pocket found only while digging doesn't drown",
+ "why": "the pocket (rows 8..16, the whole island's width) is unlit and unseen from the surface: the shaft finds it only on the way down. The shaft must stop above it (DigPlanner keeps the wall), walks must never dig into it (pathfinder: no digging a tile touching liquid), and nothing may leave the player in the water",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -30,
+    "x2": 75,
+    "y2": 70,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 59,
+    "y2": 40,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 0,
+    "y1": 2,
+    "x2": 59,
+    "y2": 40,
+    "wall": "DirtUnsafe"
+   },
+   {
+    "x1": 2,
+    "y1": 8,
+    "x2": 57,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": 2,
+    "y1": 8,
+    "x2": 57,
+    "y2": 16,
+    "wall": "DirtUnsafe"
+   },
+   {
+    "x1": 2,
+    "y1": 8,
+    "x2": 57,
+    "y2": 16,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "x": 29,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Dirt Block",
+    "count": 50
+   }
+  ],
+  "forget_map": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 35
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ }
+}

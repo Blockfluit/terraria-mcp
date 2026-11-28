@@ -29,7 +29,8 @@ namespace LlmPlayer.Core.Nav;
 /// sinking (down, diagonally down, or sideways onto ground). Entering liquid from above (walking off a shore, falling,
 /// dropping) sinks. So a non-swimmer crosses water only along its bottom, and a lake deeper than breath and the water
 /// jump allow is impassable except over a platform bridge (platforms may be placed into liquid).</item>
-/// <item>Dig: stand still at Pos (= the previous position) and mine WorkTile. A run of Dig steps
+/// <item>Dig: stand still at Pos (= the previous position) and mine WorkTile. A tile with known water, honey or lava
+/// right above or beside it is never dug (the liquid would flow into the hole onto the player). A run of Dig steps
 /// is always followed by the move whose body needs those tiles cleared. A cactus WorkTile
 /// (<see cref="TileInfo.IsCactus"/>, only with <see cref="MovementProfile.CanChopCactus"/>) is cut with an axe; it is
 /// always beside the standing body (walks and step-ups only), never under it, and the cactus tiles of one column come
@@ -1307,7 +1308,7 @@ public static class Pathfinder
                     // Rock overhead: dig the two tiles above the head first, then climb one row (a platform pillar
                     // through rock). Without it a cave with a flat ceiling and no step to stair-dig from was a dead
                     // end ("unreachable" with a pocket a few tiles overhead, seen in the real-terrain fuzz).
-                    if (k == 1 && _canDig) ClimbDigging(ni, x, y, builds, r);
+                    if (k == 1 && _canDig) ClimbDigging(ni, x, y, builds, r, wet);
                     return;
                 }
                 int ty = y - k, wy = ty + 1;
@@ -1335,18 +1336,22 @@ public static class Pathfinder
         /// <summary>Most rows one climb out of deep water rises (see BuildUp).</summary>
         private const int MaxDeepBuildUp = 6;
 
-        /// <summary>BuildUp by one row after digging the head-room row <paramref name="r"/> (see BuildUp).</summary>
-        private void ClimbDigging(int ni, int x, int y, int builds, int r)
+        /// <summary>BuildUp by one row after digging the head-room row <paramref name="r"/> (see BuildUp). With
+        /// <paramref name="wet"/> (a non-swimmer standing in liquid: a water tunnel under a ceiling, seen in the engine
+        /// test "under a ceiling in a water-filled tunnel"): the platform goes into the liquid feet cell and the body
+        /// rising onto it may stay wet; the dug rows let the head out of the water, one row per climb.</summary>
+        private void ClimbDigging(int ni, int x, int y, int builds, int r, bool wet = false)
         {
             _digs.Clear();
             if (Classify(x, r) < 0 || Classify(x + 1, r) < 0 || _digs.Count == 0) return;
             int ty = y - 1, wy = y;
             // The feet-row cell is clear: plain air, or rock this path dug out (the body stands in it).
-            bool clear = PlainAir(x, wy) || (InSource(x, wy) && (_t.F(x, wy) & (TileCache.Liquid | TileCache.Plat)) == 0);
+            bool clear = PlainAir(x, wy) || (wet && PlainAirOrLiquid(x, wy))
+                         || (InSource(x, wy) && (_t.F(x, wy) & (TileCache.Liquid | TileCache.Plat)) == 0);
             bool anchored = AnchoredFrom(ni, x, wy);
             if (!clear || !anchored) return;
-            if (HasSupport(x, ty) || BodyHas(x, ty, TileCache.Liquid)) return;
-            Add(ni, x, ty, builds + 1, true, BuildCost + DigPerTile * _digs.Count, MoveKind.BuildPlatform,
+            if (HasSupport(x, ty) || (!wet && BodyHas(x, ty, TileCache.Liquid))) return;
+            Add(ni, x, ty, builds + 1, true, BuildCost + DigPerTile * _digs.Count + (wet ? WetBuildPenalty : 0f), MoveKind.BuildPlatform,
                 withDigs: true, wx: x, wy: wy, hasWork: true);
         }
 
@@ -1793,6 +1798,14 @@ public static class Pathfinder
             return b;
         }
 
+        /// <summary>Known liquid above or beside the tile: mining it lets the liquid flow into the hole, onto the
+        /// player in it (a walk that dug down into a dark water pocket under a jungle pond drowned there). Liquid
+        /// below doesn't rise into it.</summary>
+        private bool LiquidBeside(int x, int y) =>
+            IsLiquidKind(_g.Get(x, y - 1).Kind) || IsLiquidKind(_g.Get(x - 1, y).Kind) || IsLiquidKind(_g.Get(x + 1, y).Kind);
+
+        private static bool IsLiquidKind(TileKind k) => k is TileKind.Water or TileKind.Honey or TileKind.Lava;
+
         private bool HazardBeside(int x, int y) =>
             _g.Get(x - 1, y).Kind == TileKind.Hazard || _g.Get(x + 1, y).Kind == TileKind.Hazard
             || _g.Get(x, y - 1).Kind == TileKind.Hazard || _g.Get(x, y + 1).Kind == TileKind.Hazard;
@@ -1804,7 +1817,7 @@ public static class Pathfinder
             {
                 case TileKind.Solid:
                     b |= Block | Stand;
-                    if (_pick > 0 && !t.Protected && t.PickPowerRequired <= _pick) b |= Diggable;
+                    if (_pick > 0 && !t.Protected && t.PickPowerRequired <= _pick && !LiquidBeside(x, y)) b |= Diggable;
                     if (t.Door) b |= Door;
                     if (t.IsLowTop) b |= LowTop;
                     if (t.Slope == TileSlope.DownRight) b |= RisesRight;

@@ -88,6 +88,28 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     public Func<Item, bool>? BuildOnly { get; init; }
     public bool BuildOnlyPlatforms { get; init; }
 
+    /// <summary>Plan as if breath were no limit (<see cref="BreathMath.MaxSteps"/> submerged steps in a row): the
+    /// surfacing reflex's walk out of water that can't be swum out of (<see cref="AirEscape"/>), where any way out
+    /// beats none.</summary>
+    public bool EscapeBreath { get; init; }
+
+    /// <summary>A cap on the platforms this walk may place, shared with the other walks of one call (explore_caves'
+    /// max_platforms). At 0 bridges, climbs and descents use blocks only.</summary>
+    public PlatformBudget? Budget { get; init; }
+
+    /// <summary>Bridges and climbs use cheap blocks (dirt, stone … dug on the way) before any platform; platforms only
+    /// when no route fits with blocks alone (then as usual). explore_caves' walks: platforms are what descents need.</summary>
+    public bool PreferBlocks { get; init; }
+    private bool _blocksFirstReleased;
+    private bool BlocksFirst => PreferBlocks && !_blocksFirstReleased && BuildOnly == null;
+
+    /// <summary>Every walk's build items by use since the game started (explore_caves reports its share).</summary>
+    public static BuildTally Builds { get; private set; } = new();
+    private int _tallyPlatforms = -1, _tallyBlocks;
+    private BuildUse? _buildUse;
+    private PathStep? _tallyStep;
+    private int _tallyStepFromY;
+
     private bool _reserveReleased;
     private int _startPlatforms = -1, _startBlocks;
     private int EffectiveReserve => _reserveReleased ? 0 : PlatformReserve;
@@ -142,6 +164,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>
 
     public TilePoint Goal => _goal;
 
+    /// <summary>Build steps (platforms/blocks to place) in the first plan, once it is made; null before.</summary>
+    public int? PlannedBuilds { get; private set; }
+
     private IReadOnlySet<TilePoint>? _goalSet;
     private bool _retarget;
 
@@ -173,6 +198,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             _startPlatforms = HeldItemLease.PlatformCount(p);
             _startBlocks = HeldItemLease.BlockCount(p);
         }
+        TallyBuilds(p);
 
         if (_entityId is { } id && !UpdateEntityGoal(id, here, out var why)) return Finish(ctx, GameTaskStatus.Failed, why);
 
@@ -372,7 +398,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>
                 _retryIn = 0;
                 return GameTaskStatus.Running;
             }
-            if (deterministic || ++_failures >= MaxConsecutiveFailures)
+            // The walk out of water has no time for retries: the reflex digs up or swims instead.
+            if (deterministic || EscapeBreath || ++_failures >= MaxConsecutiveFailures)
             {
                 if (!deterministic && Trail.TryRescue(here, _goal))
                 {
@@ -385,6 +412,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             _retryIn = RetryDelayTicks;
             return GameTaskStatus.Running;
         }
+        PlannedBuilds ??= r.Steps.Count(st => st.Kind is MoveKind.BuildPlatform or MoveKind.BuildDown);
         _partial = job.IsPartial || job.RequestedGoal != _goal; // a trail waypoint is an intermediate target too
         _resolvedGoal = r.ResolvedGoal;
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
@@ -418,6 +446,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         _job?.Cancel();
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
             BuildOnly != null ? (OnlyCount(p), BuildOnlyPlatforms) : null);
+        if (EscapeBreath) profile = profile with { MaxSubmergedSteps = BreathMath.MaxSteps };
+        if (_allowBuild && BuildOnly == null && (Budget != null || BlocksFirst))
+        {
+            // Platforms the plan may place: none while blocks go first, at most what the call's budget has left.
+            int plat = Math.Min(profile.BuildPlatformCount, profile.BuildItemCount);
+            int capped = BlocksFirst ? 0 : Budget?.Cap(plat) ?? plat;
+            profile = profile with { BuildItemCount = profile.BuildItemCount - (plat - capped), BuildPlatformCount = capped };
+        }
         // Far goals hop along the travel memory's trail while there is one (Core TrailLeg decides).
         var target = Trail.PlanGoal(here, _goal);
         bool onTrail = Trail.Target != null;
@@ -464,12 +500,44 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         {
             // A cactus is cut with an axe (vanilla Main.tileAxe), everything else mined with the pickaxe.
             MoveKind.Dig => step.Value.WorkTile is { } w && ChopTreeTask.IsCactusTile(w.X, w.Y) ? ChopTreeTask.BestAxe(p) : HeldItemLease.BestPickaxe(p),
-            MoveKind.BuildPlatform or MoveKind.BuildDown => BuildOnly != null ? OnlySlot(p)
-                : HeldItemLease.BuildItemFor(p, step.Value.Kind == MoveKind.BuildDown, EffectiveReserve),
+            MoveKind.BuildPlatform or MoveKind.BuildDown => BuildOnly != null ? OnlySlot(p) : BuildSlot(p, step.Value.Kind == MoveKind.BuildDown),
             _ => -2,
         };
+        if (step != _tallyStep)
+        {
+            // Where the body stood when this step began: a climb's stand is above it, a bridge's level with it.
+            _tallyStep = step;
+            _tallyStepFromY = StateReader.StandingTile(p).Y;
+        }
+        if (step is { Kind: MoveKind.BuildPlatform or MoveKind.BuildDown } s)
+            _buildUse = BuildTally.Classify(s.Kind == MoveKind.BuildDown, s.Pos.Y, _tallyStepFromY);
         if (slot == -2) return true;
         return slot >= 0 && _lease.Hold(p, slot);
+    }
+
+    /// <summary>The build item for a step: the usual reserve pick (<see cref="BuildReserve.Pick"/>), except that with
+    /// blocks first (<see cref="PreferBlocks"/>) bridges and climbs take a block while there is one, and with the call's
+    /// <see cref="Budget"/> used up no platform at all.</summary>
+    private int BuildSlot(Player p, bool buildDown)
+    {
+        bool platformsOk = Budget is not { Exhausted: true };
+        if (!platformsOk || (BlocksFirst && !buildDown))
+        {
+            int block = HeldItemLease.BlockSlot(p);
+            if (block >= 0 || !platformsOk) return block;
+        }
+        return HeldItemLease.BuildItemFor(p, buildDown, EffectiveReserve);
+    }
+
+    /// <summary>Count platforms/blocks that left the inventory since the last tick toward the build step being held
+    /// (<see cref="Builds"/>). Pickups in between hide some; good enough for a report.</summary>
+    private void TallyBuilds(Player p)
+    {
+        int plat = HeldItemLease.PlatformCount(p), blocks = HeldItemLease.BlockCount(p);
+        if (_tallyPlatforms >= 0 && _buildUse is { } use && (plat < _tallyPlatforms || blocks < _tallyBlocks))
+            Builds = Builds.Add(use, Math.Max(0, _tallyPlatforms - plat), Math.Max(0, _tallyBlocks - blocks));
+        _tallyPlatforms = plat;
+        _tallyBlocks = blocks;
     }
 
     private int OnlyCount(Player p)
@@ -491,6 +559,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     private bool TryReleaseReserve(Player p, string? failure)
     {
         if (BuildOnly != null) return false; // no reserve: it builds with the given items only
+        if (BlocksFirst && _allowBuild && HeldItemLease.PlatformCount(p) > 0 && Budget is not { Exhausted: true }
+            && failure?.StartsWith("goal_not_standable") != true)
+        {
+            _blocksFirstReleased = true; // no route with blocks alone: platforms too (reserve and budget still apply)
+            _progress = new ProgressGuard(maxStalls: 3);
+            return true;
+        }
         if (!BuildReserve.ShouldRelease(_reserveReleased, _allowBuild, HeldItemLease.PlatformCount(p), HeldItemLease.BlockCount(p),
                 PlatformReserve, failure))
             return false;

@@ -121,6 +121,15 @@ public sealed class HeldItemLease
         return -1;
     }
 
+    /// <summary>Inventory slot of a cheap block a walk builds with (dirt first, <see cref="CheapBlocks"/> order), or -1.</summary>
+    public static int BlockSlot(Player p)
+    {
+        foreach (int type in CheapBlocks)
+            for (int i = 0; i < 58; i++)
+                if (!p.inventory[i].IsAir && p.inventory[i].type == type) return i;
+        return -1;
+    }
+
     public static int PlatformCount(Player p)
     {
         int n = 0;

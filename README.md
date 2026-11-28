@@ -129,7 +129,10 @@ Everything the MCP server exposes (tools, events, error codes, environment varia
   `use_bed` sets your spawn point at a bed, with the game's housing rules and failure messages.
 - **Survive while thinking.** Reflexes auto-attack nearby hostiles and quick-heal while the LLM
   thinks. Under water they surface for air when breath drops below 45% (even mid-attack) and
-  resume the task once breath is back; routes never stay under water for more than ~11 tiles in
+  resume the task once breath is back; where no air can be swum or waded to (a non-swimmer in a deep
+  steep pond, a flooded shaft, a water tunnel under rock) they start at 80% and build up (platforms
+  or blocks) or dig up through the rock to the nearest air instead; walks never dig a tile with
+  water, honey or lava above or beside it; routes never stay under water for more than ~11 tiles in
   a row (no limit with gills), and `get_state` shows `breath` while it isn't full. You can optionally pause the world while the AI is idle.
 - **Keep playing unfocused.** While the AI drives, the game keeps running when the Terraria window
   isn't focused, so you can type in your terminal.

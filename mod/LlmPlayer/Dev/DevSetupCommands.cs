@@ -87,6 +87,18 @@ public static class DevSetupCommands
         var failed = new List<string>();
         for (int i = 0; i < tiles.Count; i++) changed += Apply(tiles[i], tileTypes[i], failed);
 
+        // Forget what the player knows: the whole map, explore memory, travel trails. A scenario about something found
+        // only on the way (a dark water pocket under a shaft) or a discovery benchmark must not start with an earlier
+        // run's knowledge of the same spot.
+        bool forgot = Params.Bool(p, "forget_map", false);
+        if (forgot)
+        {
+            Main.Map.Clear();
+            Main.refreshMap = true;
+            Tasks.ExploreCavesTask.Memory.Clear(); // failed walks/shafts/tunnels remembered by explore/explore_caves
+            Nav.TravelMemory.ForgetAll();
+        }
+
         int cleared = 0;
         if (Params.Bool(p, "clear_hostiles", false))
         {

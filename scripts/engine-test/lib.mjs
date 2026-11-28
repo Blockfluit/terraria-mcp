@@ -89,6 +89,9 @@ export function check(expect = {}, seen) {
   }
   if (expect.reason_contains !== undefined && !(report?.reason ?? "").includes(expect.reason_contains))
     f.push(`reason '${report?.reason ?? ""}' does not contain '${expect.reason_contains}'`);
+  // breath_full: the scenario ended with the player breathing (get_state.breath only shows while below max).
+  if (expect.breath_full && state.breath && state.breath.now < state.breath.max)
+    f.push(`breath ${state.breath.now}/${state.breath.max} at the end (head under water?), expected full`);
   if (expect.near) {
     const { x, y, tol = 1 } = expect.near;
     const dx = Math.abs(state.x - x), dy = Math.abs(state.y - y);
