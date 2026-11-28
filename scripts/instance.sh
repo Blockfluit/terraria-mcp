@@ -53,7 +53,7 @@ case "$CMD" in
 esac
 
 PLAYER="" WORLD="" FRESH=0 MODSRC="" RES="" ALLMODS=0 CONTROL=1 WAIT=1 FORCE=0 LAUNCH=1
-RENDER="off" TIMESCALE="max" NOAUDIO=0 SPEED_SET=""
+RENDER="off" TIMESCALE="max" NOAUDIO=1 SPEED_SET=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --player) [[ $# -ge 2 && -n "$2" ]] || { echo "--player needs a name" >&2; exit 2; }; PLAYER="$2"; shift 2 ;;
@@ -72,6 +72,7 @@ while [[ $# -gt 0 ]]; do
               TIMESCALE="$2"; SPEED_SET+=t; shift 2 ;;
     --watch) RENDER="full"; TIMESCALE="1"; SPEED_SET+=rt; shift ;;
     --no-audio) NOAUDIO=1; shift ;;
+    --audio) NOAUDIO=0; shift ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
@@ -224,7 +225,13 @@ for p in (dst, src):
         except Exception: pass
 cfg.update({"DisplayWidth": w, "DisplayHeight": h, "Fullscreen": False, "WindowMaximized": False,
             "WindowBorderless": False, "VolumeSound": 0.0, "VolumeAmbient": 0.0, "VolumeMusic": 0.0,
-            "BackgroundEnabled": False, "UseStormEffect": False, "UseHeatDistortion": False, "WaveQuality": 0})
+            "BackgroundEnabled": False, "UseStormEffect": False, "UseHeatDistortion": False, "WaveQuality": 0,
+            # Bare minimum for dev instances (nothing is drawn anyway): no gore/particles, parallax, item text,
+            # highlights, 4K buffers, intense effects or mod-menu popups. LightingMode and MapEnabled stay as in the
+            # main game: fair vision reads the lighting and the map.
+            "GoreVisualsAllowed": False, "BackgroundParallax": 0, "ShowItemText": False, "HighlightNewItems": False,
+            "Support4K": False, "DisableIntenseVisualEffects": True, "GraphicsQuality": 3,
+            "ShowModMenuNotifications": False, "ShowNewUpdatedModsInfo": False})
 json.dump(cfg, open(dst, "w", encoding="utf-8"), indent=2)
 EOF
   # The test-instance marker: together with -tmlsavedirectory and a port other than 7878 it unlocks the test-only dev
@@ -279,9 +286,18 @@ launch() {
   (( NOAUDIO )) && psenv="\$env:SDL_AUDIODRIVER='dummy'; "
   # Dev instances need no UI: no console or game window unless drawing is on (--watch / --render full|minimal).
   local winstyle=Hidden; [[ "$RENDER" != off ]] && winstyle=Normal
+  # Don't steal the user's focus: remember their foreground window, and after the launch hide the dev instance's
+  # game window (unless drawing is on) and hand the foreground back (scripts/win/focus.ps1, detached).
+  local fg focus_ps; focus_ps="$(wslpath -w "$REPO/scripts/win/focus.ps1")"
+  fg="$(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$focus_ps" save 2>/dev/null | tr -d '\r')"
   pid="$(cd /mnt/c && powershell.exe -NoProfile -Command "$psenv\$p = Start-Process -FilePath '$exe' -WorkingDirectory '$wd' -WindowStyle $winstyle -PassThru -ArgumentList 'tModLoader.dll','-tmlsavedirectory','\"$idir_win\"','-llmport','$port','-llmrender','$RENDER','-llmtimescale','$TIMESCALE'; \$p.Id" 2>&1 | tr -d '\r')"
   [[ "$pid" =~ ^[0-9]+$ ]] || die "launch failed: $pid"
   echo "$pid" > "$(pid_file "$N")"
+  if [[ "$fg" =~ ^[0-9]+$ ]]; then
+    local hide=""; [[ "$RENDER" != off ]] && hide="-NoHide"
+    (cd /mnt/c && exec setsid -f powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$focus_ps" restore \
+      -Hwnd "$fg" -HidePid "$pid" -WaitSec 180 $hide </dev/null >/dev/null 2>&1)
+  fi
   log "launched instance $N: pid $pid, save dir $idir_win, requested port $port, render $RENDER, timescale $TIMESCALE"
 }
 

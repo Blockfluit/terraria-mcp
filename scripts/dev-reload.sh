@@ -144,6 +144,10 @@ fi
 (( LAUNCH )) || { log "--no-launch: done"; exit 0; }
 
 # --- (c) launch -----------------------------------------------------------------------------------
+# Remember the user's foreground window: once the world is loaded it gets the focus back (the game window stays
+# visible behind it), so a reload doesn't interrupt what the user is doing.
+FOCUS_PS="$(wslpath -w "$REPO/scripts/win/focus.ps1")"
+USER_FG="$(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$FOCUS_PS" save 2>/dev/null | tr -d '\r')"
 log "launching tModLoader through Steam"
 (cd /mnt/c && cmd.exe /c start "" "steam://rungameid/1281930" >/dev/null 2>&1) || die "could not start tModLoader through Steam"
 # Seen in play: after a clean exit the Steam launch sometimes started nothing (no process, no log line) and the
@@ -185,6 +189,11 @@ printf '%s\n' "$STATE"
 
 if [[ -n "${SHOW_WINDOW:-}" ]]; then
   log "game window: $(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$REPO/scripts/win/show-game-window.ps1")" 2>&1 | tr -d '\r' | tr '\n' ' ')"
+fi
+
+if [[ "$USER_FG" =~ ^[0-9]+$ ]]; then
+  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$FOCUS_PS" restore -Hwnd "$USER_FG" \
+    </dev/null >/dev/null 2>&1) || true
 fi
 
 # --- (e) hand control to the AI (the mod refuses if the user took control back with the hotkey) ----

@@ -22,7 +22,7 @@ expect 0 "control=0 wait=0" reload 3 --no-control --no-wait
 expect 0 "cmd=stop n=1" stop 1 --force
 expect 0 "force=1" stop 1 --force
 expect 0 "launch=0" start 1 --no-launch
-expect 0 "render=off timescale=max noaudio=0" start 1
+expect 0 "render=off timescale=max noaudio=1" start 1
 expect 0 "render=minimal timescale=3 noaudio=1" start 1 --render minimal --timescale 3 --no-audio
 expect 0 "render=full timescale=1" reload 1 --watch
 expect 0 "cmd=speed n=2 " speed 2 --timescale max
