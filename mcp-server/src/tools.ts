@@ -207,7 +207,7 @@ const TOOLS: ToolDef[] = [
     description:
       "Travel roughly `distance` tiles in a direction, revealing the map as it goes. Good for finding ores, trees and caves. " +
       "Walks toward the farthest visible ground; when there is none (e.g. solid ground below or a wall ahead) and allow_dig is on, it digs with your best pickaxe: " +
-      "down = a 2-wide shaft under you (you drop as the floor goes; move_to climbs back out with platforms), left/right = a 3-tall tunnel. Digging up isn't supported. " +
+      "down = a 2-wide shaft under you (you drop as the floor goes; move_to climbs back out with platforms), left/right = a 3-tall tunnel (in the surface layer it first tries once to walk on over the visible surface, like surface mode, before tunnelling at the current height). Digging up isn't supported. " +
       "It only digs tiles it can see and stops with a reason before lava/water next to the hole, protected tiles, tiles too hard for the pickaxe (\"needs pick power N at (x,y)\") or an unsafe drop. " +
       "Dark tiles: it places a torch from your inventory and looks again (\"too dark: no torches\" without any); with torches on it also lights dark spots underground about every 10 tiles. " +
       "With Water Walking (potion via use_item first, or Water Walking Boots) a lake ahead counts as floor and is walked over (with the potion only when the far shore is in view and the buff lasts the crossing). " +
