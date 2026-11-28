@@ -32,6 +32,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
     tools: {
       get_control: "Who drives the character right now: the user or the AI.",
       request_control: "Switch AI mode on; refused after the user took control back with Insert, or while dead.",
+      set_nameplate: "Name tag above the character while the AI drives (your model name); purely visual, kept across reloads.",
     },
   },
   {

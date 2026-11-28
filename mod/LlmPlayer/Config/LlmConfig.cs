@@ -39,6 +39,14 @@ public sealed class LlmConfig : ModConfig
     [DefaultValue(true)]
     public bool ShowPathOverlay = true;
 
+    /// <summary>While the AI drives, draw a name tag above the character (set_nameplate; purely visual).</summary>
+    [DefaultValue(true)]
+    public bool ShowNameplate = true;
+
+    /// <summary>The name tag's text until the AI calls set_nameplate (the last label set is kept across reloads).</summary>
+    [DefaultValue("AI")]
+    public string NameplateDefaultText = "AI";
+
     /// <summary>
     /// Allow the developer bridge command dev_save_and_exit (scripts/dev-reload.sh): save the player and world, then
     /// exit the game. Off by default: anyone who can reach the bridge port could close the game (it always saves first).

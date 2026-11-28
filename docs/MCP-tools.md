@@ -18,6 +18,7 @@ You control the user's own Terraria character through the LlmPlayer mod.
 - Actions start asynchronous tasks and return immediately. Only one task runs at a time; starting a new one cancels the old. Follow an action with wait_for_task (blocks until done) or get_task (poll).
 - Suggested loop: get_state -> get_map -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
 - Never breaks protected tiles (furniture, chests, doors, stations, NPC houses, spawn area), never attacks town NPCs/critters, never teleports or spawns items.
+- Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').
 ```
 
 ## Control
@@ -37,6 +38,17 @@ Kind: **action** · annotations: readOnlyHint=false, destructiveHint=false
 Switch AI mode on so action tools work: {driver, granted, reason?}. Refused (granted false, with the reason) after the user took control back with Insert — then only the user can hand it over again, so ask them — and while the player is dead.
 
 Parameters: none.
+
+### set_nameplate
+
+Kind: **action** · annotations: readOnlyHint=false, destructiveHint=false
+
+Set the name tag drawn above the character while the AI drives: {text, subtitle?} -> {text, subtitle, saved, shown}. Call it once with your own model name (e.g. text 'Claude Opus 5.5'); it is kept across game reloads. Below the text it shows the subtitle if given, else the current task. Purely visual (no game effect). Text max 40 characters, newlines and control characters become spaces. Works whoever drives.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `text` | `string` | yes | non-empty |  | The label, e.g. your model name 'Claude Opus 5.5' |
+| `subtitle` | `string` | no |  |  | Small second line, e.g. 'AI'; omit to show the current task instead |
 
 ## Observation
 
@@ -593,6 +605,7 @@ Play my Terraria character toward this goal: <goal>. Time budget: <time_budget>;
 
 - Fair play, always: use only what the tools show (fair vision; '?' on get_map is unknown), real controls and vanilla reach; no teleporting, no item spawning, no guessing off-screen positions.
 - Control: call request_control before acting. If the user presses Insert (a control_changed event with driver 'user', or user_has_control errors) or request_control is refused, stop at once, don't retry, and ask the user.
+- First call set_nameplate once with your model name (e.g. text 'Claude Opus 5.5'): the tag shown above the character.
 - Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next.
 - Plan only the next step toward the goal; plan the one after that once it is done.
 - You decide weapon, ammo and strategy (attack weapon/ammo/strategy, set_reflexes); the mod only does sub-second control.
