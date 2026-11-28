@@ -22,6 +22,8 @@ next step when the current one is done. Fix or add tools when play shows a real 
   `sync-mod.sh`, `dev-reload.sh` or start/stop the game, and they commit on their branch without pushing.
 - The main session owns the play instance (instance 0): it plays, tests in game, merges agent branches into `feat/v1`,
   runs all checks, commits and pushes.
+- Worktrees install their own MCP dependencies (`cd mcp-server && npm ci`); never symlink node_modules (a symlink
+  made in the wrong folder looped the main checkout's node_modules onto itself and broke its tests).
 - Checks before every commit: `scripts/check-all.sh [checkmod-name]` (Core tests with one flake retry, MCP tests,
   build and generated-docs check, engine-test lib tests, script tests, mod compile, merge-conflict marker scan).
 - Deploy to the game: `scripts/dev-reload.sh` (saves and exits the running game, builds, relaunches through Steam,
