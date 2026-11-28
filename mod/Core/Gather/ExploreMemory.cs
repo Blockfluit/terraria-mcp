@@ -12,6 +12,9 @@ namespace LlmPlayer.Core.Gather;
 /// <see cref="FrontierStrikes"/> walks toward frontiers within <see cref="FrontierRadius"/> of each other failed, frontier
 /// cells around there are ignored too (the next pick would otherwise be a neighbouring stand on the same ledge).</item>
 /// <item>Failed tunnels/relocations: (direction, start) pairs that couldn't be walked to or dug at all.</item>
+/// <item>Failed shafts (<see cref="ShaftFailed"/>, kept <see cref="ShaftTtlTicks"/> at most): stands a shaft down
+/// couldn't be walked to or dug from; <see cref="ShaftSite.Choose"/> picks another column next time. Seen in game:
+/// explore_caves failed 15 times in a row on the surface with the same "liquid below … would flood the hole".</item>
 /// <item>Reported stops: a valuable that already ended a call (stop_on) never stops a later call again. Seen in game:
 /// four calls in a row stopped at the same unreachable underwater Water Chest, and loot_chest failed each time.</item>
 /// <item>Opened chests (no expiry): chests the player has had open; one of them found empty again is known to be
@@ -22,6 +25,9 @@ namespace LlmPlayer.Core.Gather;
 public sealed class ExploreMemory
 {
     public const long DefaultTtlTicks = 20L * 60 * 60; // 20 minutes
+    public const long ShaftTtlTicks = 5L * 60 * 60; // 5 minutes
+    /// <summary>A failed shaft blocks stands whose shaft overlaps it (|dx| ≤ 1) within this many rows.</summary>
+    public const int ShaftRows = 3;
     public const int StandRadius = 2, FrontierRadius = 4, FrontierStrikes = 2, TunnelRadius = 2, MaxEntries = 400;
 
     private readonly long _ttl;
@@ -31,12 +37,14 @@ public sealed class ExploreMemory
     private readonly List<(TunnelDir Dir, TilePoint Start, long Expires)> _tunnels = new();
     private List<TilePoint>? _blockedFrontiers; // cache: centres of frontier areas with enough strikes
     private readonly List<(string Kind, TilePoint At, long Expires)> _reported = new();
+    private readonly List<(TilePoint Stand, long Expires)> _shafts = new();
     private readonly HashSet<TilePoint> _openedChests = new();
 
     public ExploreMemory(long ttlTicks = DefaultTtlTicks) => _ttl = ttlTicks;
 
     public int FailedWalks => _walks.Count;
     public int FailedTunnels => _tunnels.Count;
+    public int FailedShafts => _shafts.Count;
 
     /// <summary>Call at the start of every task: a different world forgets everything.</summary>
     public void UseWorld(string world)
@@ -51,6 +59,7 @@ public sealed class ExploreMemory
         _walks.Clear();
         _tunnels.Clear();
         _reported.Clear();
+        _shafts.Clear();
         _openedChests.Clear();
         _blockedFrontiers = null;
         _lastNow = long.MinValue;
@@ -96,6 +105,24 @@ public sealed class ExploreMemory
         Tick(now);
         foreach (var t in _tunnels)
             if (t.Dir == dir && CaveFrontier.Chebyshev(t.Start, start) <= TunnelRadius) return true;
+        return false;
+    }
+
+    /// <summary>A shaft down from <paramref name="stand"/> couldn't be walked to or dug.</summary>
+    public void ShaftFailed(TilePoint stand, long now)
+    {
+        Tick(now);
+        if (ShaftBlocked(stand, now)) return;
+        _shafts.Add((stand, now + Math.Min(_ttl, ShaftTtlTicks)));
+        if (_shafts.Count > MaxEntries) _shafts.RemoveAt(0);
+    }
+
+    /// <summary>A shaft from <paramref name="stand"/> would overlap one that failed (|dx| ≤ 1, |dy| ≤ <see cref="ShaftRows"/>).</summary>
+    public bool ShaftBlocked(TilePoint stand, long now)
+    {
+        Tick(now);
+        foreach (var f in _shafts)
+            if (Math.Abs(f.Stand.X - stand.X) <= 1 && Math.Abs(f.Stand.Y - stand.Y) <= ShaftRows) return true;
         return false;
     }
 
@@ -147,6 +174,7 @@ public sealed class ExploreMemory
         if (_walks.RemoveAll(w => w.Expires <= now) > 0) _blockedFrontiers = null;
         _tunnels.RemoveAll(t => t.Expires <= now);
         _reported.RemoveAll(r => r.Expires <= now);
+        _shafts.RemoveAll(f => f.Expires <= now);
     }
 }
 

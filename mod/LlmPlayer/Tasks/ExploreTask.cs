@@ -22,6 +22,14 @@ public enum ExploreDirection { Left, Right, Down, Up }
 /// the player drops as the floor goes, after lining its hitbox up over the two columns) or a 3-tall tunnel (left/right,
 /// walked into by the next leg). Tiles are broken by <see cref="MineTask"/> (real swings, vanilla reach and pick
 /// power). Stops with the planner's reason: lava/liquid next to the hole, protected, too hard, unsafe drop.</item>
+/// <item><b>Shaft column</b> (down): <see cref="ShaftSite.Choose"/> picks it: the body's column, else the closest one
+/// within <see cref="ShaftSite.Reach"/> tiles the player can walk to whose shaft (looked at
+/// <see cref="ShaftSite.LookRows"/> deep) has no liquid in or next to it (a 1-tile wall to a pond is kept); the player
+/// walks there first. Stands that failed (walk or dig) are remembered across calls
+/// (<see cref="ExploreMemory.ShaftFailed"/>, shared with explore_caves) and not picked again. Nothing in reach: fails
+/// with the own column's stop and the nearest liquid-free column rejected. Liquid that only came into view down the
+/// shaft (it was dark when chosen): climbs back to the shaft's top (at most <see cref="MaxClimbOuts"/> times, up to
+/// <see cref="MaxClimbOut"/> rows) and chooses again without that column.</item>
 /// <item><b>Light</b>: a dig target that's Unknown because it's dark gets a torch placed near it (<see cref="PlaceTask"/>)
 /// and is planned again; no torch → "too dark: no torches". With <c>torches</c>, also places one whenever the body is
 /// dark underground (or while digging) and no torch is within <see cref="TorchPlanner.SpacingTiles"/>.</item>
@@ -106,6 +114,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     public GameTaskStatus Tick(GameCtx ctx)
     {
         var here = Here(ctx);
+        if (_origin == null) Memory.UseWorld(ExploreCavesTask.WorldKey);
         _origin ??= here;
         int along = Along(here - _origin.Value);
         _bestAlong = Math.Max(_bestAlong, along);
@@ -119,6 +128,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         }
 
         if (_torch != null) return TickTorch(ctx);
+        if (_shaftWalk != null) return TickShaftWalk(ctx);
         if (_alignTo != null) return TickAlign(ctx, here);
         if (_mine != null) return TickMine(ctx, here);
         if (_leg != null)
@@ -168,7 +178,16 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             return Fail($"no visible {(Surface ? "surface" : "ground")} further {DirName} (covered {_covered}/{_distance} tiles){why}");
         }
 
-        var plan = Plan(ctx, here, power);
+        var plan = Plan(ctx, here, power, out var shaft);
+        if (plan.HasWork && shaft is { Walk: true })
+        {
+            // A drier column elsewhere (ShaftSite): walk over there first, then plan again from its stand.
+            if (++_shaftWalks > MaxShaftWalks) return Fail($"walked to {MaxShaftWalks} shaft columns without getting down{LastDigStop}");
+            _shaftWalkTo = plan.Stand;
+            _shaftWalk = new MoveToTask(plan.Stand, allowDig: false, tolerance: 0, name: "explore");
+            _mode = $"walking to a shaft column at {plan.Stand}";
+            return GameTaskStatus.Running;
+        }
         if (plan.HasWork)
         {
             _digNext = false;
@@ -176,6 +195,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             {
                 _alignTo = plan.Stand;
                 _alignTicks = 0;
+                if (_shaftTop is not { } top || top.X != plan.Stand.X) _shaftTop = plan.Stand;
+                _shaftStand = plan.Stand;
             }
             _mineTiles = plan.Tiles.ToList();
             _mine = new MineTask(_mineTiles, name: "explore");
@@ -185,6 +206,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
 
         if (plan.Stop is not { } stop)
         {
+            if (shaft?.Why is { } none) return Fail(none);
             // Everything ahead within the scan is already open: walking has to do it.
             if (hasTarget) return StartLeg(target, Along(here - _origin!.Value));
             return Fail($"stuck at {_covered}/{_distance} tiles: the way {DirName} is open but can't be walked{LastDigStop}");
@@ -198,12 +220,44 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             _leftProtected++;
             return StartLeg(outside, Along(here - _origin!.Value));
         }
-        _lastDigStop = stop.Describe(power);
+        _lastDigStop = shaft?.Why ?? stop.Describe(power); // Why names the own column's stop too
+        // Liquid came into view down our own shaft (it was dark when the column was chosen) and no other column is
+        // reachable from in here: climb back to where this shaft started and choose again without it (seen in a test:
+        // a shaft one column from a pond's unlit edge).
+        if (_dir == ExploreDirection.Down && shaft?.Why != null && stop.Kind is DigStopKind.Liquid or DigStopKind.Lava
+            && _shaftTop is { } shaftTop && shaftTop != here && here.Y - shaftTop.Y <= MaxClimbOut && _climbOuts < MaxClimbOuts)
+        {
+            _climbOuts++;
+            long now = Main.GameUpdateCount;
+            foreach (var b in new[] { shaftTop, here })
+            {
+                _badShafts.Add(b);
+                Memory.ShaftFailed(b, now);
+            }
+            _shaftTop = _shaftStand = null;
+            _shaftWalkTo = shaftTop;
+            _shaftWalk = new MoveToTask(shaftTop, allowDig: false, tolerance: 0, name: "explore");
+            _mode = $"climbing out of the shaft to {shaftTop}";
+            return GameTaskStatus.Running;
+        }
         if (hasTarget && _stalls < MaxStalls - 1) return StartLeg(target, Along(here - _origin!.Value)); // walking may still help
         return Fail(_lastDigStop);
     }
 
     private int _leftProtected;
+
+    /// <summary>Failed shaft stands, shared with explore_caves (per world, expiring): a repeated call digs elsewhere.</summary>
+    private static ExploreMemory Memory => ExploreCavesTask.Memory;
+    private const int MaxShaftWalks = 4, MaxClimbOuts = 2, MaxClimbOut = 30;
+    private int _climbOuts;
+    private MoveToTask? _shaftWalk;
+    private TilePoint _shaftWalkTo;
+    private int _shaftWalks;
+    /// <summary>This task's failed shaft stands (walks there failed); <see cref="Memory"/> keeps them for later calls.</summary>
+    private readonly List<TilePoint> _badShafts = new();
+    /// <summary>The current shaft's first stand and the last one dug from: remembered as failed when the task fails on a
+    /// dig stop.</summary>
+    private TilePoint? _shaftTop, _shaftStand;
     /// <summary>Tunnel mode: a surface leg was tried since the last progress (see Decide).</summary>
     private bool _surfaceTried;
 
@@ -234,14 +288,20 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         return null;
     }
 
-    private DigPlan Plan(GameCtx ctx, TilePoint here, int power)
+    private DigPlan Plan(GameCtx ctx, TilePoint here, int power, out ShaftChoice? shaft)
     {
+        shaft = null;
         int remaining = Math.Max(1, _distance - _covered);
         if (_dir == ExploreDirection.Down)
         {
             var profile = ProfileBuilder.From(ctx.Player);
-            return DigPlanner.ShaftDownNear(ctx.Grid, here, Math.Min(DigPlanner.ShaftChunk, remaining), power,
-                profile.SafeFallTiles, profile.NoFallDamage);
+            long now = Main.GameUpdateCount;
+            // Liquid under the body: another column within ShaftSite.Reach (walked to), never one that already failed.
+            shaft = ShaftSite.Choose(ctx.Grid, here, Math.Min(DigPlanner.ShaftChunk, remaining),
+                Math.Min(ShaftSite.LookRows, remaining), power, profile.SafeFallTiles, profile.NoFallDamage,
+                blocked: s => _badShafts.Any(b => Math.Abs(b.X - s.X) <= 1 && Math.Abs(b.Y - s.Y) <= ExploreMemory.ShaftRows)
+                              || Memory.ShaftBlocked(s, now));
+            return shaft.Plan;
         }
         int sign = _dir == ExploreDirection.Left ? -1 : 1;
         return DigPlanner.Tunnel(ctx.Grid, here, sign, DigPlanner.TunnelChunk, Math.Min(TunnelScanMax, remaining), power);
@@ -302,6 +362,25 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         if (!progressed) _digNext = true;
         if (RecordStall(progressed) is { } fail) return Fail(fail + (legReason != null ? ": " + legReason : ""));
         return null;
+    }
+
+    private GameTaskStatus TickShaftWalk(GameCtx ctx)
+    {
+        var st = _shaftWalk!.Tick(ctx);
+        if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
+        if (_shaftWalk.Result is MoveToResult r) { _platformsUsed += r.PlatformsUsed; _blocksUsed += r.BlocksUsed; }
+        string? why = _shaftWalk.Reason;
+        _shaftWalk = null;
+        ControlState.Pending = default;
+        _mode = "walking";
+        if (st != GameTaskStatus.Succeeded)
+        {
+            _badShafts.Add(_shaftWalkTo);
+            Memory.ShaftFailed(_shaftWalkTo, Main.GameUpdateCount);
+            _lastDigStop = $"couldn't walk to the shaft column at {_shaftWalkTo}" + (why != null ? $": {why}" : "");
+        }
+        _digNext = true; // plan the shaft from where the walk ended
+        return GameTaskStatus.Running;
     }
 
     private GameTaskStatus TickMine(GameCtx ctx, TilePoint here)
@@ -524,6 +603,12 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         CountLeg();
         _mine?.OnCancel(ctx);
         _torch?.OnCancel(ctx);
+        if (_shaftWalk != null)
+        {
+            _shaftWalk.OnCancel(ctx);
+            if (_shaftWalk.Result is MoveToResult r) { _platformsUsed += r.PlatformsUsed; _blocksUsed += r.BlocksUsed; }
+            _shaftWalk = null;
+        }
         if (_mineTiles != null) _dug += _mineTiles.Count(t => !MineTask.HasMinableTile(t.X, t.Y));
         _leg = null;
         _mine = null;
@@ -535,6 +620,13 @@ public sealed class ExploreTask : IGameTask<GameCtx>
 
     private GameTaskStatus Fail(string reason)
     {
+        // A shaft that ended on a dig stop (liquid, too hard, …) isn't dug again by the next call: it picks another column.
+        if (_dir == ExploreDirection.Down && _lastDigStop != null)
+        {
+            long now = Main.GameUpdateCount;
+            if (_shaftTop is { } top) Memory.ShaftFailed(top, now);
+            if (_shaftStand is { } cur) Memory.ShaftFailed(cur, now);
+        }
         Reason = reason;
         _stopped = reason;
         return GameTaskStatus.Failed;

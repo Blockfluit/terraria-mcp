@@ -1,0 +1,22 @@
+{
+ "name": "explore down beside a water pocket right under the player",
+ "why": "seen in play (instance 0, surface jungle): explore down failed at once with 'liquid below at (5803,615) would flood the hole' and explore_caves 15 times in a row with the same message without moving: the shaft only ever tried the body column and 2 to the side. Now it walks to the closest dry column (wall kept to the water) and digs there",
+ "anchor": {"dx": -600},
+ "setup": {
+  "place_tiles": [
+   {"x1": -25, "y1": -30, "x2": 65, "y2": 40, "clear": true},
+   {"x1": 0, "y1": 0, "x2": 39, "y2": 29, "tile": "Dirt"},
+   {"x1": 17, "y1": 3, "x2": 22, "y2": 6, "clear": true},
+   {"x1": 17, "y1": 3, "x2": 22, "y2": 6, "liquid": "water"}
+  ],
+  "clear_hostiles": true, "clear_items": true, "time": "noon",
+  "x": 19, "y": -1,
+  "clear_inventory": true,
+  "items": [{"name": "Copper Pickaxe"}, {"name": "Torch", "count": 30}]
+ },
+ "settle_s": 2,
+ "steps": [
+  {"method": "explore", "params": {"direction": "down", "distance": 28}, "timeout_s": 120}
+ ],
+ "expect": {"task": "succeeded", "result": {"covered": ">=27"}, "alive": true}
+}
