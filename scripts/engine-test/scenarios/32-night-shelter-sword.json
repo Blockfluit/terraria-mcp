@@ -1,0 +1,325 @@
+{
+  "name": "night shelter + sword auto-defend at a surface Corruption lake, then wait 120 s",
+  "why": "as 31, but after shelter the LLM switches auto-defend to a sword: arrows can't leave the shelter, a sword reaches Devourers digging through the blocks",
+  "anchor": {
+    "dx": -1400
+  },
+  "setup": {
+    "place_tiles": [
+      {
+        "x1": -75,
+        "y1": -55,
+        "x2": 75,
+        "y2": 14,
+        "clear": true
+      },
+      {
+        "x1": -75,
+        "y1": 0,
+        "x2": -12,
+        "y2": 10,
+        "tile": "Ebonstone"
+      },
+      {
+        "x1": 12,
+        "y1": 0,
+        "x2": 75,
+        "y2": 10,
+        "tile": "Ebonstone"
+      },
+      {
+        "x1": -75,
+        "y1": 0,
+        "x2": -12,
+        "y2": 0,
+        "tile": "CorruptGrass"
+      },
+      {
+        "x1": 12,
+        "y1": 0,
+        "x2": 75,
+        "y2": 0,
+        "tile": "CorruptGrass"
+      },
+      {
+        "x1": 24,
+        "y1": 0,
+        "x2": 40,
+        "y2": 10,
+        "tile": "Dirt"
+      },
+      {
+        "x1": -11,
+        "y1": 9,
+        "x2": 11,
+        "y2": 10,
+        "tile": "Ebonstone"
+      },
+      {
+        "x1": -11,
+        "y1": 1,
+        "x2": 11,
+        "y2": 8,
+        "liquid": "water"
+      },
+      {
+        "x1": -11,
+        "y1": 0,
+        "x2": 11,
+        "y2": 0,
+        "tile": "Platforms"
+      }
+    ],
+    "x": 30,
+    "y": -1,
+    "clear_inventory": true,
+    "items": [
+      {
+        "name": "Platinum Bow"
+      },
+      {
+        "name": "Musket"
+      },
+      {
+        "name": "Flaming Arrow",
+        "count": 300
+      },
+      {
+        "name": "Wooden Arrow",
+        "count": 500
+      },
+      {
+        "name": "Musket Ball",
+        "count": 500
+      },
+      {
+        "name": "Lesser Healing Potion",
+        "count": 27
+      },
+      {
+        "name": "Dirt Block",
+        "count": 200
+      },
+      {
+        "name": "Iron Pickaxe"
+      },
+      {
+        "name": "Platinum Broadsword"
+      }
+    ],
+    "time": "21:30",
+    "god": false,
+    "spawn": [
+      {
+        "npc": "Eater of Souls",
+        "x": -30,
+        "y": -22
+      },
+      {
+        "npc": "Eater of Souls",
+        "x": 32,
+        "y": -20
+      },
+      {
+        "npc": "Zombie",
+        "x": 40,
+        "y": -1
+      }
+    ]
+  },
+  "settle_s": 0.5,
+  "steps": [
+    {
+      "method": "set_reflexes",
+      "params": {
+        "auto_defend": true,
+        "weapon": "Platinum Bow",
+        "quick_heal_threshold": 0.6,
+        "pause_when_idle": false
+      }
+    },
+    {
+      "method": "shelter",
+      "params": {
+        "mode": "box"
+      },
+      "timeout_s": 20
+    },
+    {
+      "method": "set_reflexes",
+      "params": {
+        "weapon": "Platinum Broadsword"
+      }
+    },
+    {
+      "method": "wait",
+      "params": {
+        "seconds": 60
+      },
+      "run_s": 20
+    },
+    {
+      "method": "dev_setup",
+      "params": {
+        "spawn": [
+          {
+            "npc": "Eater of Souls",
+            "x": -34,
+            "y": -18
+          },
+          {
+            "npc": "Eater of Souls",
+            "x": 30,
+            "y": -25
+          },
+          {
+            "npc": "Demon Eye",
+            "x": -40,
+            "y": -12
+          }
+        ]
+      }
+    },
+    {
+      "method": "wait",
+      "params": {
+        "seconds": 60
+      },
+      "run_s": 20
+    },
+    {
+      "method": "dev_setup",
+      "params": {
+        "spawn": [
+          {
+            "npc": "Eater of Souls",
+            "x": 28,
+            "y": -22
+          },
+          {
+            "npc": "Eater of Souls",
+            "x": -28,
+            "y": -24
+          },
+          {
+            "npc": "Zombie",
+            "x": -45,
+            "y": -1
+          },
+          {
+            "npc": "Devourer",
+            "x": 45,
+            "y": 4
+          }
+        ]
+      }
+    },
+    {
+      "method": "wait",
+      "params": {
+        "seconds": 60
+      },
+      "run_s": 20
+    },
+    {
+      "method": "dev_setup",
+      "params": {
+        "spawn": [
+          {
+            "npc": "Eater of Souls",
+            "x": -32,
+            "y": -20
+          },
+          {
+            "npc": "Eater of Souls",
+            "x": 34,
+            "y": -18
+          },
+          {
+            "npc": "Demon Eye",
+            "x": 38,
+            "y": -14
+          }
+        ]
+      }
+    },
+    {
+      "method": "wait",
+      "params": {
+        "seconds": 60
+      },
+      "run_s": 20
+    },
+    {
+      "method": "dev_setup",
+      "params": {
+        "spawn": [
+          {
+            "npc": "Eater of Souls",
+            "x": 30,
+            "y": -24
+          },
+          {
+            "npc": "Eater of Souls",
+            "x": -30,
+            "y": -20
+          },
+          {
+            "npc": "Eater of Souls",
+            "x": 0,
+            "y": -30
+          },
+          {
+            "npc": "Zombie",
+            "x": 45,
+            "y": -1
+          }
+        ]
+      }
+    },
+    {
+      "method": "wait",
+      "params": {
+        "seconds": 60
+      },
+      "run_s": 20
+    },
+    {
+      "method": "wait",
+      "params": {
+        "seconds": 60
+      },
+      "run_s": 20
+    }
+  ],
+  "expect": {
+    "alive": true
+  },
+  "benchmark": {
+    "repeat": 3,
+    "step": 1,
+    "variants": [
+      {
+        "label": "box on dirt",
+        "params": {
+          "mode": "box"
+        }
+      },
+      {
+        "label": "hole in dirt",
+        "params": {
+          "mode": "hole"
+        }
+      },
+      {
+        "label": "box on the platform bridge",
+        "params": {
+          "mode": "box"
+        },
+        "setup": {
+          "x": 0
+        }
+      }
+    ]
+  }
+}

@@ -85,6 +85,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       place: "Place one block, platform, torch or piece of furniture.",
       build_platforms: "Lay rows of platforms or blocks (bridges, floors, boss arenas).",
       build_house: "Build a valid town-NPC house from your own materials, crafting what is missing.",
+      shelter: "Wall yourself in where you stand (box) or dig a covered hole, e.g. to wait out a night in the wild.",
     },
   },
   {

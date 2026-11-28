@@ -1,0 +1,33 @@
+using LlmPlayer.Bridge;
+using LlmPlayer.Core.Bridge;
+using LlmPlayer.Core.Build;
+using LlmPlayer.Observe;
+using LlmPlayer.Tasks;
+using Terraria;
+
+namespace LlmPlayer.Commands;
+
+/// <summary>shelter {mode: "box"|"hole", item?}: block the player in where it stands (ShelterTask). Refuses at once
+/// with the reason when it can't be done (no blocks, protected area, no floor, nothing to attach to, ...).</summary>
+[CommandGroup]
+public static class ShelterCommands
+{
+    public static void Register()
+    {
+        CommandRouter.Register("shelter", p =>
+        {
+            string modeName = Params.Has(p, "mode") ? Params.String(p, "mode") : "box";
+            var mode = modeName.ToLowerInvariant() switch
+            {
+                "box" => ShelterMode.Box,
+                "hole" => ShelterMode.Hole,
+                _ => throw new CommandError(ErrorCodes.BadParams, "mode must be box or hole"),
+            };
+            string? item = Params.Has(p, "item") ? Params.String(p, "item") : null;
+            var pl = Main.LocalPlayer;
+            var task = ShelterTask.Create(pl, new GameTileGrid(pl), mode, item);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Mode = modeName.ToLowerInvariant() };
+        }, isAction: true);
+    }
+}
