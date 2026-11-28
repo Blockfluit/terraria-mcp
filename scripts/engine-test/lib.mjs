@@ -96,3 +96,74 @@ export function validate(sc) {
   if (!sc.expect || typeof sc.expect !== "object") p.push("expect missing");
   return p;
 }
+
+/**
+ * Benchmark scenarios (`"benchmark": {"repeat": N, "variants": [{"label", "params"?, "setup"?}]}`): one run per
+ * variant × repeat. A variant's `params` are merged into every attack step's params, its `setup` into the setup
+ * (shallow). Without variants: one variant labelled with the scenario name. Non-benchmark scenarios: [one run].
+ */
+export function expandRuns(sc) {
+  if (!sc.benchmark) return [{ label: null, scenario: sc }];
+  const repeat = Math.max(1, sc.benchmark.repeat ?? 1);
+  const variants = sc.benchmark.variants?.length ? sc.benchmark.variants : [{ label: sc.name }];
+  const runs = [];
+  for (const v of variants)
+    for (let r = 0; r < repeat; r++)
+      runs.push({
+        label: v.label,
+        rep: r + 1,
+        scenario: {
+          ...sc,
+          setup: { ...sc.setup, ...(v.setup ?? {}) },
+          steps: sc.steps.map((s) => (s.method === "attack" ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s)),
+        },
+      });
+  return runs;
+}
+
+/** One benchmark row from what a run saw: the attack report's result, deaths, life at the end. */
+export function benchRow(label, seen) {
+  const r = seen.report?.result ?? {};
+  const died = seen.deathsAfter > seen.deathsBefore;
+  return {
+    label,
+    killed: !!r.bossKilled,
+    died,
+    timeS: r.durationS ?? seen.gameS ?? null,
+    damage: r.damageTaken ?? null,
+    potions: r.potionsUsed ?? 0,
+    dodges: r.dodges ?? 0,
+    bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
+    life: seen.state?.life ?? null,
+    reason: seen.report?.reason ?? "",
+  };
+}
+
+const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/** Per label: runs, kills, deaths, mean kill time (kills only), mean damage taken, mean potions, mean boss life left. */
+export function summarize(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    if (!by.has(r.label)) by.set(r.label, []);
+    by.get(r.label).push(r);
+  }
+  return [...by.entries()].map(([label, rs]) => ({
+    label,
+    runs: rs.length,
+    kills: rs.filter((r) => r.killed).length,
+    deaths: rs.filter((r) => r.died).length,
+    killTimeS: mean(rs.filter((r) => r.killed && r.timeS != null).map((r) => r.timeS)),
+    damage: mean(rs.filter((r) => r.damage != null).map((r) => r.damage)),
+    potions: mean(rs.map((r) => r.potions)),
+    bossLeftPct: mean(rs.filter((r) => r.bossLeftPct != null).map((r) => r.bossLeftPct)),
+  }));
+}
+
+/** The summary as a Markdown table. */
+export function summaryTable(sum) {
+  const f = (v, d = 0) => (v == null ? "-" : v.toFixed(d));
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | potions | boss life left % |", "|---|---|---|---|---|---|---|---|"];
+  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.potions, 1)} | ${f(s.bossLeftPct)} |`);
+  return lines.join("\n");
+}
