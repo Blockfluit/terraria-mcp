@@ -129,6 +129,10 @@ client anyway, which is what a test instance with `render off` is.
 ```
 
 - Coordinates as everywhere: tile x,y, y down; `x,y` is the feet-left standing tile (as `get_state`).
+- Walls: `{"x1":..,"y1":..,"x2":..,"y2":..,"wall":"EbonstoneUnsafe"}` (WallID names) sets the background wall: it keeps
+  sunlight out, so a chasm built in the sky stays dark like a real one.
+- `Trees` and `Cactus` columns are placed bottom-up (each piece needs the one below; a trunk vanilla won't place is set
+  directly): trees for the passable-trunk case, cacti (on `Sand`) as touch-damage hazards.
 - Tiles: TileID names (`Stone`, `Dirt`, `Platforms`, `Heart` = Life Crystal at its bottom-left tile,
   `PressurePlates`, `Torches`, `WoodBlock`); `clear` removes tile, wall and liquid; liquids `water|lava|honey|shimmer`.
   Max 40 000 tiles per call.
@@ -146,6 +150,9 @@ client anyway, which is what a test instance with `render off` is.
   bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
   `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player). For combat benchmarks.
+
+  bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
+  given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
 - It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
   position, life}`.
@@ -200,7 +207,10 @@ instances in parallel. A scenario:
 The scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake
 with Water Walking, collect a Life Crystal next to a pressure plate under water, survive King Slime for 30 s, jump out
 of a narrow V shaft past a ceiling slope (a fair-vision crop from instance 0), build out of a flooded shaft with blocks
-only (platform reserve), plus the Eater of Worlds benchmark.
+only (platform reserve), plus the Eater of Worlds benchmark. Travel: `30-chasm-dark-*` (explore surface over two dark
+chasms 7 and 10 wide, 126 deep, with ledges; one with Eaters of Souls: the instance-0 death "forgot their happy
+thought"), `31-chasm-real*` (the corruption_chasm fixture, both ways; its `^` are spikes here) and `32-course-*`
+(explore tunnel / surface and move_to over trees, cacti, bumps, a hill, gaps and a pond).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

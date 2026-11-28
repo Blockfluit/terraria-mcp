@@ -68,7 +68,7 @@ public static class DevSetupCommands
         }
         var itemTypes = items.Select(i => (Spec: i, Type: ItemType(i.Name))).ToList();
         var npcTypes = spawns.Select(s => (Spec: s, Type: NpcType(s.Npc))).ToList();
-        var tileTypes = tiles.Select(t => t.Kind == TileOpKind.Tile ? TileType(t.Name!) : -1).ToList();
+        var tileTypes = tiles.Select(t => t.Kind == TileOpKind.Tile ? TileType(t.Name!) : t.Kind == TileOpKind.Wall ? WallType(t.Name!) : -1).ToList();
         bool teleport = Params.Has(p, "x") || Params.Has(p, "y");
         int tx = 0, ty = 0;
         if (teleport)
@@ -201,14 +201,25 @@ public static class DevSetupCommands
     private static int Apply(TileOp op, int tileType, List<string> failed)
     {
         int n = 0;
+        // Trees and cacti grow upward: each piece needs the one below it, so they are placed bottom-up, and a piece
+        // vanilla's PlaceTile refuses (a tree trunk isn't placeable) is set directly (benchmark terrain: explore over
+        // trees and cacti).
+        bool stacked = op.Kind == TileOpKind.Tile && tileType is TileID.Trees or TileID.Cactus;
         for (int x = op.X1; x <= op.X2; x++)
-        for (int y = op.Y1; y <= op.Y2; y++)
+        for (int yi = op.Y1; yi <= op.Y2; yi++)
         {
+            int y = stacked ? op.Y2 - (yi - op.Y1) : yi;
             var t = Main.tile[x, y];
             switch (op.Kind)
             {
                 case TileOpKind.Clear:
                     t.ClearEverything();
+                    n++;
+                    break;
+                case TileOpKind.Wall:
+                    // A background wall (e.g. EbonstoneUnsafe in a corruption chasm): it keeps sunlight out, so the
+                    // inside stays dark (Unknown to fair vision) as in a real chasm.
+                    t.WallType = (ushort)tileType;
                     n++;
                     break;
                 case TileOpKind.Liquid:
@@ -236,7 +247,7 @@ public static class DevSetupCommands
                 default:
                     if (t.HasTile && t.TileType != tileType) WorldGen.KillTile(x, y, noItem: true);
                     if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
-                    if (!Main.tile[x, y].HasTile && Main.tileSolid[tileType] && !Main.tileFrameImportant[tileType])
+                    if (!Main.tile[x, y].HasTile && (stacked || (Main.tileSolid[tileType] && !Main.tileFrameImportant[tileType])))
                     {
                         // Grass (JungleGrass for a jungle biome, ...) can't be "placed", only grown on dirt/mud: set it.
                         var g = Main.tile[x, y];
@@ -276,6 +287,12 @@ public static class DevSetupCommands
         if (slot < 0) throw new CommandError("inventory_full", $"no free slot for {item.Name}");
         pl.inventory[slot] = item;
         return new { item.Name, Count = item.stack, Slot = slot };
+    }
+
+    private static int WallType(string name)
+    {
+        if (WallID.Search.TryGetId(name.Replace(" ", ""), out int id)) return id;
+        throw new CommandError(ErrorCodes.BadParams, $"no wall named '{name}'");
     }
 
     private static int ItemType(string name)

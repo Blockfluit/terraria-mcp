@@ -1,0 +1,240 @@
+{
+ "name": "surface obstacle course: explore-tunnel",
+ "why": "user feedback: explore digs under trees and cacti instead of jumping over them; measures explore (tunnel/surface) and move_to over a flat grass strip with trees, cacti, 1-4 tall bumps, a 5-tall hill, 2-4 wide gaps (5 deep) and a pond",
+ "anchor": {
+  "dx": -1000
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -40,
+    "x2": 215,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 212,
+    "y2": 8,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 212,
+    "y2": 0,
+    "tile": "Grass"
+   },
+   {
+    "x1": 12,
+    "y1": -9,
+    "x2": 12,
+    "y2": -1,
+    "tile": "Trees"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "x2": 20,
+    "y2": -1,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 26,
+    "y1": 0,
+    "x2": 30,
+    "y2": 0,
+    "tile": "Sand"
+   },
+   {
+    "x1": 28,
+    "y1": -4,
+    "x2": 28,
+    "y2": -1,
+    "tile": "Cactus"
+   },
+   {
+    "x1": 36,
+    "y1": -2,
+    "x2": 37,
+    "y2": -1,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 44,
+    "y1": -10,
+    "x2": 44,
+    "y2": -1,
+    "tile": "Trees"
+   },
+   {
+    "x1": 52,
+    "y1": -3,
+    "x2": 54,
+    "y2": -1,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 60,
+    "y1": -1,
+    "x2": 79,
+    "y2": -1,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 62,
+    "y1": -2,
+    "x2": 77,
+    "y2": -2,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 64,
+    "y1": -3,
+    "x2": 75,
+    "y2": -3,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 66,
+    "y1": -4,
+    "x2": 73,
+    "y2": -4,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 68,
+    "y1": -5,
+    "x2": 71,
+    "y2": -5,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 86,
+    "y1": -8,
+    "x2": 86,
+    "y2": -1,
+    "tile": "Trees"
+   },
+   {
+    "x1": 92,
+    "y1": 0,
+    "x2": 93,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 100,
+    "y1": 0,
+    "x2": 102,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 108,
+    "y1": 0,
+    "x2": 112,
+    "y2": 0,
+    "tile": "Sand"
+   },
+   {
+    "x1": 110,
+    "y1": -5,
+    "x2": 110,
+    "y2": -1,
+    "tile": "Cactus"
+   },
+   {
+    "x1": 118,
+    "y1": 0,
+    "x2": 121,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 128,
+    "y1": 0,
+    "x2": 137,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 128,
+    "y1": 0,
+    "x2": 137,
+    "y2": 3,
+    "liquid": "water"
+   },
+   {
+    "x1": 145,
+    "y1": -9,
+    "x2": 145,
+    "y2": -1,
+    "tile": "Trees"
+   },
+   {
+    "x1": 158,
+    "y1": 0,
+    "x2": 162,
+    "y2": 0,
+    "tile": "Sand"
+   },
+   {
+    "x1": 160,
+    "y1": -3,
+    "x2": 160,
+    "y2": -1,
+    "tile": "Cactus"
+   },
+   {
+    "x1": 170,
+    "y1": -4,
+    "x2": 171,
+    "y2": -1,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 180,
+    "y1": -9,
+    "x2": 180,
+    "y2": -1,
+    "tile": "Trees"
+   }
+  ],
+  "x": 3,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "life": 100,
+  "god": true
+ },
+ "settle_s": 2,
+ "report": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 150
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

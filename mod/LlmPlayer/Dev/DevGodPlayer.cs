@@ -21,6 +21,8 @@ public sealed class DevGodPlayer : ModPlayer
     private static long _damageTaken, _bossDamage, _ticks;
     private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset;
     private static readonly Dictionary<string, int> HitsBy = new();
+    /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
+    private static readonly List<object> _lastHits = new();
 
     /// <summary>Switch god mode and reset the counters.</summary>
     public static void Set(bool on)
@@ -31,6 +33,7 @@ public sealed class DevGodPlayer : ModPlayer
         HitsBy.Clear();
         _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
         _dodgesAtReset = LlmPlayer.Tasks.Reflexes.Dodges;
+        _lastHits.Clear();
     }
 
     public static object Status() => new
@@ -46,6 +49,7 @@ public sealed class DevGodPlayer : ModPlayer
         PotionsUsed = LlmPlayer.Tasks.Reflexes.PotionsUsed - _potionsAtReset,
         DefendDodges = LlmPlayer.Tasks.Reflexes.Dodges - _dodgesAtReset,
         HitsBy = HitsBy.Count == 0 ? null : string.Join(", ", HitsBy.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
+        LastHits = _lastHits.ToArray(),
     };
 
     public override void OnEnterWorld() => On = false;
@@ -61,6 +65,13 @@ public sealed class DevGodPlayer : ModPlayer
             : src.SourceProjectileType > 0 ? "projectile " + Lang.GetProjectileName(src.SourceProjectileType).Value
             : "other";
         HitsBy[by] = HitsBy.GetValueOrDefault(by) + 1;
+        if (_lastHits.Count >= 10) _lastHits.RemoveAt(0);
+        _lastHits.Add(new
+        {
+            info.Damage,
+            Source = info.DamageSource.GetDeathText(Player.name).ToString(),
+            X = (int)(Player.position.X / 16f), Y = (int)((Player.position.Y + Player.height) / 16f) - 1,
+        });
     }
 
     public override bool PreKill(double damage, int hitDirection, bool pvp, ref bool playSound, ref bool genDust,

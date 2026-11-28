@@ -28,6 +28,10 @@ public enum ExploreDirection { Left, Right, Down, Up }
 /// <item><b>Surface mode</b> (<c>surface</c>, left/right): legs go to the farthest visible point of the ground's surface
 /// (<see cref="ExploreTargets.Surface"/>: up hills, down valleys) and never tunnel; when the stretch ahead is Unknown the
 /// leg ends at the farthest known surface point and the next one looks again.</item>
+/// <item>Tunnel mode in the surface layer: when a leg made no progress, it first tries one surface-mode leg (the farthest
+/// known surface point) before digging a tunnel at the current height (user feedback: it dug under trees, cacti and
+/// hills it could have walked or jumped over). Surface targets never lie in a chasm or narrow pit
+/// (<see cref="ExploreTargets.Surface"/>).</item>
 /// <item>Fails after <see cref="MaxStalls"/> sub-tasks in a row without progress (3 when it can't dig).</item>
 /// <item><b>Water walking</b> (potion / boots): a lake's surface is floor (<see cref="Pathfinder.CanStand(ITileGrid, TilePoint, MovementProfile)"/>:
 /// with gear legs may end on it; with the potion's limited buff only the far shore is a target, legs reach
@@ -131,6 +135,14 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         bool canDig = _allowDig && power > 0 && _dir != ExploreDirection.Up && !Surface;
 
         if (hasTarget && (!_digNext || !canDig)) return StartLeg(target, Along(here - _origin!.Value));
+        // Tunnel mode on the surface: before digging a tunnel at this height (through every hill, under trees and
+        // cacti: user feedback), try once per stall to walk on over the visible surface.
+        if (canDig && _digNext && !_surfaceTried && _dir is ExploreDirection.Left or ExploreDirection.Right
+            && here.Y < Main.worldSurface && SurfaceTarget(ctx, here) is { } over)
+        {
+            _surfaceTried = true;
+            return StartLeg(over, Along(here - _origin!.Value));
+        }
         if (!canDig)
         {
             string why = Surface ? " (surface mode follows the visible ground and doesn't tunnel; without surface it digs a tunnel)"
@@ -176,6 +188,18 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     }
 
     private int _leftProtected;
+    /// <summary>Tunnel mode: a surface leg was tried since the last progress (see Decide).</summary>
+    private bool _surfaceTried;
+
+    /// <summary>The farthest known surface point ahead (<see cref="ExploreTargets.Surface"/>), as in surface mode.</summary>
+    private TilePoint? SurfaceTarget(GameCtx ctx, TilePoint here)
+    {
+        int remaining = _distance - Along(here - _origin!.Value);
+        var ww = ProfileBuilder.WaterWalkState(ctx.Player);
+        var stand = new MovementProfile(WaterWalk: ww.Water, LavaWalk: ww.Lava, WaterWalkTicks: ww.Ticks);
+        int sign = _dir == ExploreDirection.Left ? -1 : 1;
+        return ExploreTargets.Surface(ctx.Grid, here, sign, Math.Min(LegReach, Math.Max(1, remaining)), stand, _failedTargets);
+    }
 
     /// <summary>Nearest visible standable spot (within 60 tiles sideways, ±10 rows) whose shaft below isn't in a
     /// protected area.</summary>
@@ -461,6 +485,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         if (progressed)
         {
             _stalls = 0;
+            _surfaceTried = false;
             return null;
         }
         int limit = _allowDig ? MaxStalls : MaxWalkStalls;

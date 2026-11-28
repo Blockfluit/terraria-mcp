@@ -34,6 +34,17 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
         new("cliff_5_down",
             new GridBuilder(40, 14).Fill(0, 12, 39, 13, '#').Fill(0, 7, 14, 11, '#').Put(4, 6, 'S').Put(30, 11, 'G'),
             Real(), new(AllowDig: false, AllowBuild: false), 500),
+        // Seen in game (user feedback): explore dug under cacti and bumps instead of jumping over them; the planner only
+        // crossed a same-height jump one tile up, so a cactus needed a platform pillar or a tunnel under it.
+        new("cactus_4_jump_over",
+            new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(14, 6, 14, 9, '^').Put(3, 9, 'S').Put(25, 9, 'G'),
+            Real(), new(AllowDig: false, AllowBuild: false), 500),
+        new("cactus_3_jump_over_with_dig_allowed",
+            new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(14, 7, 14, 9, '^').Put(3, 9, 'S').Put(25, 9, 'G'),
+            Real(pick: 35, builds: 20), new(), 500),
+        new("bump_3x3_jump_over",
+            new GridBuilder(30, 12).Fill(0, 10, 29, 11, '#').Fill(13, 7, 15, 9, '#').Put(3, 9, 'S').Put(25, 9, 'G'),
+            Real(pick: 35, builds: 20), new(), 500),
         new("gap_6",
             new GridBuilder(24, 40).Fill(0, 10, 5, 10, '#').Fill(12, 10, 23, 10, '#').Put(1, 9, 'S').Put(17, 9, 'G'),
             Real(), new(AllowDig: false, AllowBuild: false), 400),

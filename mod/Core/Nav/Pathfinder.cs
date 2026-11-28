@@ -61,6 +61,23 @@ public static class Pathfinder
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
     /// is preferred).</summary>
     private const float SubmergedPenalty = 4f;
+    /// <summary>Extra cost of standing right beside a drop the player wouldn't survive (a chasm's rim): knockback or an
+    /// overshoot there is fatal, so a route a step away from the edge is preferred (seen in game: surface explore over
+    /// the corrupt surface died falling ~140 tiles into a chasm).</summary>
+    private const float FatalEdgePenalty = 1f;
+    /// <summary>A jump over a drop the player wouldn't survive (no safe landing under its arc) costs this much more, so a
+    /// platform bridge (4 per tile: every jumpable gap) or a detour wins whenever there is one; without platforms the jump
+    /// stays possible. Seen in the engine: with Eaters of Souls around, a 5-tile jump off a bridge over a chasm was knocked
+    /// short and fell 25 rows (a hit in mid-air over the void is fatal; on a bridge it only pushes along it).</summary>
+    private const float FatalJumpPenalty = 20f;
+    /// <summary>A fall/drop/jump of more than <see cref="LedgeDropRows"/> rows that lands beside a fatal drop costs this
+    /// much more (see Add).</summary>
+    private const float FatalLedgeLandingPenalty = 100f;
+    private const int LedgeDropRows = 3;
+    /// <summary>A BuildDown step whose lone platform has a fatal drop beside it (building down inside a chasm: a hit
+    /// there knocks the player off) costs this much more, so a bridge over the chasm or a detour wins. Seen in the
+    /// engine: a walk built down 16 rows into a dark chasm to reach a ledge.</summary>
+    private const float FatalBuildDownPenalty = 6f;
     /// <summary>A CloseDoor step is only added while the door is at most this many tiles from the body.</summary>
     private const int CloseDoorReach = 3;
     /// <summary>A goal the body can't occupy snaps to the nearest standable cell within this many tiles.</summary>
@@ -202,6 +219,8 @@ public static class Pathfinder
         private int _count;
         private readonly int[] _flatIndex;   // window-indexed node index + 1
         private readonly int[] _fallMemo;    // window-indexed fall result (see FallScan)
+        private readonly int[] _dropMemo;    // window-indexed DropRows + 1 (0 = not computed)
+        private readonly byte[] _edgeMemo;   // window-indexed: bits 0-1 FatalAt, 2-3 FatalDropBeside (0 not computed, 1 no, 2 yes)
         private readonly Dictionary<long, int> _dict = new(); // states outside the window
         private readonly Dictionary<(int X, int Y, int Sub, int Rise), int> _wetDict = new(); // see Slot
         private readonly PriorityQueue<int, float> _open = new();
@@ -225,6 +244,10 @@ public static class Pathfinder
             Array.Clear(_flatIndex, 0, _t.Size);
             _fallMemo = ArrayPool<int>.Shared.Rent(_t.Size);
             Array.Clear(_fallMemo, 0, _t.Size);
+            _dropMemo = ArrayPool<int>.Shared.Rent(_t.Size);
+            Array.Clear(_dropMemo, 0, _t.Size);
+            _edgeMemo = ArrayPool<byte>.Shared.Rent(_t.Size);
+            Array.Clear(_edgeMemo, 0, _t.Size);
             _start = start;
             _requestedGoal = goal;
             _p = p;
@@ -240,6 +263,8 @@ public static class Pathfinder
         {
             ArrayPool<int>.Shared.Return(_flatIndex);
             ArrayPool<int>.Shared.Return(_fallMemo);
+            ArrayPool<int>.Shared.Return(_dropMemo);
+            ArrayPool<byte>.Shared.Return(_edgeMemo);
             if (_dugStamp != null) ArrayPool<int>.Shared.Return(_dugStamp);
             _t.Dispose();
         }
@@ -482,7 +507,22 @@ public static class Pathfinder
                 ref var old = ref _nodes[idx];
                 if (old.Closed || g >= old.G) return;
             }
-            else
+            // (After the cheap check: the penalty only adds.)
+            if (!_p.NoFallDamage && kind == MoveKind.BuildDown && (FatalAt(x - 1, y) || FatalAt(x + 1, y)))
+            {
+                g += FatalBuildDownPenalty;
+                if (idx >= 0 && g >= _nodes[idx].G) return;
+            }
+            if (!_p.NoFallDamage && !built && FatalDropBeside(x, y) && !Afloat(x, y))
+            {
+                g += FatalEdgePenalty;
+                // Dropping more than a few rows onto a ledge with a fatal drop beside it (a chasm wall's ledge): landing
+                // with sideways speed or a hit there goes over (the planned stop is only a tile or two wide).
+                if (kind is MoveKind.Fall or MoveKind.DropThrough or MoveKind.Jump && y - _nodes[parent].Y > LedgeDropRows)
+                    g += FatalLedgeLandingPenalty;
+                if (idx >= 0 && g >= _nodes[idx].G) return;
+            }
+            if (idx < 0)
             {
                 idx = _count++;
                 if (idx == _nodes.Length) Array.Resize(ref _nodes, _nodes.Length * 2);
@@ -504,6 +544,88 @@ public static class Pathfinder
                 DigStart = digStart, DigCount = digCount, HasWork = hasWork, WX = wx, WY = wy, Door = door,
             };
             _open.Enqueue(idx, g + H(x, y));
+        }
+
+        /// <summary>The body at (x, y) stands on ground and one or two tiles to either side (two: off a 2-wide ledge) there
+        /// is nothing under it but a drop longer than a safe fall (or one into the dark: no known landing). Tiles only (no
+        /// path state). Seen in game: a fall onto a 2-wide ledge inside a chasm counted as safe ground beside the body.</summary>
+        private bool FatalDropBeside(int x, int y)
+        {
+            int memo = -1;
+            if (_t.TryIndex(x, y, out int wi))
+            {
+                memo = wi;
+                int m = (_edgeMemo[wi] >> 2) & 3;
+                if (m != 0) return m == 2;
+            }
+            bool fatal = ((_t.F(x, y + 1) | _t.F(x + 1, y + 1)) & TileCache.Stand) != 0
+                && (FatalAt(x - 1, y) || FatalAt(x + 1, y) || (BodyOpen(x - 1, y) && FatalAt(x - 2, y))
+                    || (BodyOpen(x + 1, y) && FatalAt(x + 2, y)));
+            if (memo >= 0) _edgeMemo[memo] |= (byte)((fatal ? 2 : 1) << 2);
+            return fatal;
+        }
+
+        /// <summary>A body at (x, y) would have nothing under it and fall further than is safe (memoised per cell).</summary>
+        private bool FatalAt(int x, int y)
+        {
+            int memo = -1;
+            if (_t.TryIndex(x, y, out int wi))
+            {
+                memo = wi;
+                int m = _edgeMemo[wi] & 3;
+                if (m != 0) return m == 2;
+            }
+            bool fatal = ((_t.F(x, y + 1) | _t.F(x + 1, y + 1)) & TileCache.Stand) == 0 && BodyOpen(x, y) && !SafeLanding(x, y);
+            if (memo >= 0) _edgeMemo[memo] |= fatal ? (byte)2 : (byte)1;
+            return fatal;
+        }
+
+        /// <summary>The body cells at (x, y) hold no block or deadly tile (by the tiles alone).</summary>
+        private bool BodyOpen(int x, int y)
+        {
+            for (int r = y - 2; r <= y; r++)
+                if (((_t.F(x, r) | _t.F(x + 1, r)) & (TileCache.Block | TileCache.Deadly)) != 0) return false;
+            return true;
+        }
+
+        /// <summary>A body falling from (x, y) lands within a safe fall, or in liquid.</summary>
+        private bool SafeLanding(int x, int y) => _p.NoFallDamage || DropRows(x, y) <= _p.SafeFallTiles;
+
+        /// <summary>Rows a body at (x, y) falls before something holds it (liquid holds), capped at SafeFallTiles + 1
+        /// (also for a deadly tile or the window's edge). Memoised per cell (+1, 0 = not computed): a column's cells
+        /// share their answer, so each is computed once.</summary>
+        private int DropRows(int x, int y)
+        {
+            int cap = _p.SafeFallTiles + 1;
+            // Walk down to a cell that is memoised or decides itself, then fill the memo back up.
+            Span<int> path = stackalloc int[Math.Min(cap + 1, 256)];
+            int n = 0, result, yy = y;
+            bool cut = false;
+            for (;;)
+            {
+                // At the cap the walked rows decide (they are all open); outside the window nothing is known: unsafe,
+                // and not memoised.
+                if (yy - y >= cap)
+                {
+                    // Only the first cell's depth is decided (it is cap); the ones below may still find ground.
+                    if (n > 0) _dropMemo[path[0]] = cap + 1;
+                    return cap;
+                }
+                if (n >= path.Length || !_t.TryIndex(x, yy, out int wi)) { result = cap; cut = true; break; }
+                int m = _dropMemo[wi];
+                if (m != 0) { result = m - 1; break; }
+                int f = _t.F(x, yy + 1) | _t.F(x + 1, yy + 1);
+                if ((f & (TileCache.Stand | TileCache.Liquid)) != 0) { _dropMemo[wi] = 1; result = 0; break; }
+                if ((f & TileCache.Deadly) != 0) { _dropMemo[wi] = cap + 1; result = cap; break; }
+                path[n++] = wi;
+                yy++;
+            }
+            for (int i = n - 1; i >= 0; i--)
+            {
+                result = Math.Min(cap, result + 1);
+                if (!cut) _dropMemo[path[i]] = result + 1;
+            }
+            return result;
         }
 
         /// <summary>Rough ticks per dug tile and per placed tile / opened door, for the water-walk time estimate.</summary>
@@ -845,9 +967,19 @@ public static class Pathfinder
 
                 // Platforms over the span the jump crosses (OR of the columns from the source body to the target body).
                 ulong platSpan = plat[x - c0] | plat[x + 1 - c0];
+                bool overFatal = false; // a body position between source and target has no safe landing below it
+                int maxAcross = 0;
+                for (int a = 0; a <= rise; a++) maxAcross = Math.Max(maxAcross, across[a]);
                 for (int k = dir > 0 ? 0 : 1; k <= maxGap; k++)
                 {
                     int tx = x + dir * k, i0 = tx - c0;
+                    if (k >= 2 && k <= maxAcross && !overFatal && !_p.NoFallDamage)
+                    {
+                        if (FatalAt(x + dir * (k - 1), y)) overFatal = true;
+                    }
+                    float extra = 0f;
+                    int lowCross = k >= 2 ? LowCrossing(across, Math.Min(rise, maxUp), k, x, y, dir) : int.MaxValue;
+                    int arcFail = int.MinValue; // ArcFailTick for this k, computed on first use
                     platSpan |= plat[i0] | plat[i0 + 1];
                     ulong pp = pass[i0] & pass[i0 + 1], dd = desc[i0] & desc[i0 + 1];
                     ulong ss = stand[i0] | stand[i0 + 1], ll = liq[i0] | liq[i0 + 1];
@@ -855,7 +987,11 @@ public static class Pathfinder
                     {
                         if (ty >= y && k < 2) continue; // walking/falling covers these
                         if (ty == y && k <= walkReach) continue;
-                        int a = y - Math.Min(y, ty) + 1;
+                        // Crossing level: a higher target is crossed to one row above its feet; a target at the same
+                        // height or lower at the lowest level the body clears the whole span at (over a cactus, a
+                        // bump, a tree stump: rise, across, then down onto it), so obstacles taller than a tile no
+                        // longer need digging under or a platform pillar to get over.
+                        int a = ty >= y ? lowCross : y - ty + 1;
                         if (a > rise || across[a] < k) continue;
                         // The real arc goes higher than the box path. It bonks on anything lower than its apex, so
                         // the ceiling is the highest level the body can cross the whole distance at. A platform
@@ -872,7 +1008,16 @@ public static class Pathfinder
                             ceiling = Math.Min(ceiling, y - r);
                             if (ceiling < a) continue;
                         }
-                        if (_p.JumpReach != null)
+                        bool overObstacle = ty >= y && a >= 2;
+                        if (overObstacle)
+                        {
+                            // Over something taller than a tile to a target no higher: checked against the real arc
+                            // (standing take-off at the edge, steering at once), tick by tick. A platform over the span
+                            // would make the follower release early (a lower arc): not modelled, not planned.
+                            if (plats != 0 || !ArcClear(x, y, dir, k, ty, ref arcFail)) continue;
+                            extra = overFatal ? FatalJumpPenalty : 0f;
+                        }
+                        else if (_p.JumpReach != null)
                         {
                             // Launch level: the lowest level from which the body can cross the whole distance at
                             // every level up to the crossing level a. Anything lower blocks sideways motion until the
@@ -880,12 +1025,14 @@ public static class Pathfinder
                             // (a shaft's lip) blocks the arc above an open bottom row too (seen on real terrain).
                             int launch = a;
                             while (launch > 0 && across[launch - 1] >= k) launch--;
-                            if (k > _p.JumpReachAt(ty - y, ceiling, launch) - wetPenalty) continue;
+                            int reachK = _p.JumpReachAt(ty - y, ceiling, launch) - wetPenalty;
+                            if (k > reachK) continue;
+                            extra = overFatal ? FatalJumpPenalty : 0f;
                         }
                         if (ty >= y)
                         {
-                            // Straight down from row y-1 to ty; platforms would catch the body.
-                            ulong need = Bits(y, ty, top);
+                            // Straight down from the crossing row y-a to ty; platforms would catch the body.
+                            ulong need = Bits(y - a + 1, ty, top);
                             if ((dd & need) != need) break; // deeper targets are blocked too
                         }
                         // Higher target: across at feet row ty-1, then down one row into ty. A platform in
@@ -894,10 +1041,99 @@ public static class Pathfinder
                         if (((ss >> (ty + 1 - top)) & 1) == 0) continue;
                         if ((ll & Bits(ty - 2, ty, top)) != 0) continue;
                         // 2 + |dx|: a jump never undercuts walking the same distance.
-                        Add(ni, tx, ty, builds, false, JumpBase + k, MoveKind.Jump);
+                        Add(ni, tx, ty, builds, false, JumpBase + k + extra, MoveKind.Jump);
                     }
                 }
             }
+        }
+
+        /// <summary>Forward clearance kept from blocks (the take-off may be a little ahead of the planned edge) and from
+        /// hazards (touching a cactus hurts), in tiles.</summary>
+        private const float ArcBlockMargin = 0.15f, ArcHazardMargin = 0.3f;
+
+        /// <summary>
+        /// The jump from (x, y) to (x + dir * k, ty), ty ≥ y, along the profile's standing arc (<see cref="MovementProfile.ArcU"/>):
+        /// take-off with the hitbox's leading edge 0.15 tiles inside the source body's edge, the move key held toward the
+        /// target. Every tick the hitbox (plus a margin: <see cref="ArcBlockMargin"/> ahead, <see cref="ArcHazardMargin"/>
+        /// around for hazards) must be clear; the arc must be over the target (the JumpModel landing rule plus a quarter
+        /// tile) by the time the feet come down to its row.
+        /// </summary>
+        private bool ArcClear(int x, int y, int dir, int k, int ty, ref int failTick)
+        {
+            var arcU = _p.ArcU;
+            var arcRise = _p.ArcRise;
+            if (arcU == null || arcRise == null) return false;
+            const float w = PlayerPhysics.HitboxWidth;
+            const float lead0 = -0.15f;
+            float drop = (ty - y) * (float)PlayerPhysics.TilePx;
+            // The landing tick: the first one coming down to the target's row.
+            int land = -1;
+            for (int i = 1; i < arcU.Count; i++)
+                if (arcRise[i] < arcRise[i - 1] && arcRise[i] <= -drop)
+                {
+                    land = i;
+                    break;
+                }
+            if (land < 0 || lead0 + arcU[land] < k - 2 - 0.125f + w + 0.25f) return false;
+            // The first tick whose box hits something (memoised per k: the arc is the same for every target row).
+            if (failTick == int.MinValue) failTick = ArcFailTick(x, y, dir, arcU, arcRise);
+            return land <= failTick; // (at the landing tick the box reaches into the floor it lands on)
+        }
+
+        /// <summary>The first tick of the standing arc from (x, y) whose hitbox (plus margins) touches a block or a
+        /// hazard; int.MaxValue when none within the arc.</summary>
+        private int ArcFailTick(int x, int y, int dir, IReadOnlyList<float> arcU, IReadOnlyList<float> arcRise)
+        {
+            const float w = PlayerPhysics.HitboxWidth, hTiles = PlayerPhysics.HitboxHeightPx / (float)PlayerPhysics.TilePx;
+            const float lead0 = -0.15f;
+            int maxUp = Math.Clamp(_p.MaxJumpUp, 0, MaxJumpUpModelled);
+            for (int i = 1; i < arcU.Count; i++)
+            {
+                // Below the lowest target row a jump lands on: nothing left to check.
+                if (arcRise[i] < -(maxUp + 1) * PlayerPhysics.TilePx) return int.MaxValue;
+                float lead = lead0 + arcU[i];
+                float bottom = y + 1 - arcRise[i] / PlayerPhysics.TilePx, topRow = bottom - hTiles;
+                if (!BoxClear(x, dir, lead - w, lead + ArcBlockMargin, topRow, bottom, TileCache.Block)) return i;
+                if (!BoxClear(x, dir, lead - w - ArcHazardMargin, lead + ArcHazardMargin, topRow - ArcHazardMargin,
+                        bottom + ArcHazardMargin, TileCache.Deadly)) return i;
+            }
+            return int.MaxValue;
+        }
+
+        /// <summary>No cell of the box (forward units u0..u1 from the source body's leading edge, rows top..bottom in tile
+        /// units) has <paramref name="flags"/>; the source body's own cells never count.</summary>
+        private bool BoxClear(int x, int dir, float u0, float u1, float top, float bottom, ushort flags)
+        {
+            const float eps = 0.01f;
+            int j0 = (int)MathF.Floor(u0 + eps), j1 = (int)MathF.Floor(u1 - eps);
+            int r0 = (int)MathF.Floor(top + eps), r1 = (int)MathF.Floor(bottom - eps);
+            for (int j = j0; j <= j1; j++)
+            {
+                int c = dir > 0 ? x + 2 + j : x - 1 - j;
+                for (int r = r0; r <= r1; r++)
+                    if (!InSource(c, r) && (_t.F(c, r) & flags) != 0 && !(flags == TileCache.Block && RecentlyDug(c, r))) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The lowest level (feet tiles above y) at which the body can move k tiles across from (x, y), for a jump to a
+        /// target at the same height or lower; int.MaxValue when none up to <paramref name="rise"/> (at most MaxJumpUp: the
+        /// feet must really get that high). Over a hazard
+        /// (cactus, spikes) the arc keeps one more row of air: the real hitbox drifts, and touching one hurts.
+        /// </summary>
+        private int LowCrossing(Span<int> across, int rise, int k, int x, int y, int dir)
+        {
+            int a = 1;
+            while (a <= rise && across[a] < k) a++;
+            if (a > rise) return int.MaxValue;
+            if (a == 1) return 1;
+            // Something stood in the way below level a: a hazard right under the crossing row?
+            int c0 = dir > 0 ? x + 2 : x - k, c1 = dir > 0 ? x + 1 + k : x - 1;
+            for (int c = c0; c <= c1; c++)
+                if ((_t.F(c, y - a + 1) & TileCache.Deadly) != 0)
+                    return a + 1 <= rise && across[a + 1] >= k ? a + 1 : int.MaxValue;
+            return a;
         }
 
         /// <summary>Tiles less horizontal reach for a jump that starts in a puddle (see Jumps).</summary>

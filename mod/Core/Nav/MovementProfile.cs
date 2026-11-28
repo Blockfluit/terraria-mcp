@@ -26,6 +26,10 @@ namespace LlmPlayer.Core.Nav;
 /// int.MaxValue = from gear, unlimited). The planner never stands the player on a liquid surface later than the
 /// estimated arrival time allows (<see cref="LiquidWalk.UsableTicks"/>, at <paramref name="MaxRunSpeed"/>).</param>
 /// <param name="MaxRunSpeed">Running speed in px/tick (vanilla 3), for the travel-time estimate.</param>
+/// <param name="ArcU">With <paramref name="ArcRise"/>: a held jump from a standing start with the move key held toward
+/// the target (<see cref="JumpModel.StandingArc"/>), per tick: tiles moved forward since takeoff and feet height above
+/// the takeoff in pixels. The planner checks jumps over obstacles (to a target at the same height or lower) against it
+/// tick by tick. Null → such jumps aren't planned.</param>
 /// <param name="BuildPlatformCount">How many of the <paramref name="BuildItemCount"/> build items are platforms; the
 /// rest are blocks (dirt, stone …). Walks place platforms first (BuildReserve.Pick), so build number k along a path is
 /// a platform when k ≤ this. A block is solid: it can't be dropped through, and vanilla won't place it where it would
@@ -46,7 +50,9 @@ public sealed record MovementProfile(
     bool LavaWalk = false,
     int WaterWalkTicks = int.MaxValue,
     float MaxRunSpeed = 3f,
-    int BuildPlatformCount = int.MaxValue)
+    int BuildPlatformCount = int.MaxValue,
+    IReadOnlyList<float>? ArcU = null,
+    IReadOnlyList<float>? ArcRise = null)
 {
     /// <summary>Build number <paramref name="k"/> (1-based along a path) places a platform, not a block.</summary>
     public bool BuildIsPlatform(int k) => k <= Math.Min(BuildPlatformCount, BuildItemCount);
