@@ -1,0 +1,160 @@
+{
+ "name": "queen bee, 3 rows, sky (enraged)",
+ "why": "Queen Bee benchmark: floor + 2 platform rows 5 apart, sky (enraged)",
+ "anchor": {
+  "dx": -500
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -50,
+    "x2": 102,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 102,
+    "y2": 8,
+    "tile": "Stone"
+   },
+   {
+    "x1": 0,
+    "y1": -5,
+    "x2": 90,
+    "y2": -5,
+    "tile": "Platforms"
+   },
+   {
+    "x1": 0,
+    "y1": -10,
+    "x2": 90,
+    "y2": -10,
+    "tile": "Platforms"
+   }
+  ],
+  "x": 44,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 300
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 200
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 27
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   },
+   {
+    "name": "Archery Potion",
+    "count": 3
+   },
+   {
+    "name": "Regeneration Potion",
+    "count": 3
+   }
+  ],
+  "life": 160,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Archery Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Regeneration Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Queen Bee",
+      "x": 85,
+      "y": -14
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "run_s": 240,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 2,
+  "variants": [
+   {
+    "label": "kite bow jester k12",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "kite",
+     "keep_distance": 12
+    }
+   },
+   {
+    "label": "hold bow jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "hold"
+    }
+   }
+  ]
+ }
+}

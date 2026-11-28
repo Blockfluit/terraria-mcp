@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu and King Slime only. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime and Queen Bee. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -51,7 +51,31 @@ public static class BossFacts
             "Drops a Solidifier, often a Slime Hook, Slime Gun, Slimy Saddle or Ninja armor piece.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime };
+    public static readonly BossFact QueenBee = new(
+        Key: "queen_bee",
+        Name: "Queen Bee",
+        Summon: "Abeemination (consumed on use), or break a Bee Larva inside a Bee Hive in the Underground Jungle",
+        Recipe: "5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand (no station). Honey Block: honey meeting "
+            + "water; Hive: mined in Bee Hives; Stinger: Hornets; Bottled Honey: a Bottle filled at honey",
+        SummonWhen: "any time, but only while in the Jungle (surface or underground)",
+        NaturalSpawn: "never on her own; only the Larva or the Abeemination",
+        Leaves: "never despawns because you are far away (she follows you, even across the map); only if every player dies",
+        Stats: "3400 life, 8 defense, contact 30, stingers 22 (1 in 3 poisons for 10 s). Charges horizontally 3 times "
+            + "(always first): lines up level with you, then crosses the whole screen at ~0.75 tiles/tick, far faster "
+            + "than you run. Then hovers above you firing stingers that fall slightly, or spawns Bees. Flies through "
+            + "blocks. ENRAGED outside the Underground Jungle (above the surface layer, or not in the jungle): much faster "
+            + "stingers and more aggressive movement.",
+        Tips: new[]
+        {
+            "Fight in the UNDERGROUND Jungle (below the surface layer, jungle blocks around you). In engine tests the same 160-life character died every time within ~25-50 s on the surface (sky or surface jungle: enraged) and won every time underground.",
+            "Arena: a room at least ~90 tiles WIDE (60-wide rooms: 18 deaths in 24 fights; 90-wide: no deaths in ~50), 24+ tall, lit by torches every ~6 tiles (fair vision sees nothing in the dark), a flat floor without holes; 2 extra platform rows 5 apart cut the damage taken a bit more.",
+            "attack: target \"boss\", weapon Platinum Bow (or any bow), ammo Jester's Arrow (Unholy is as good), strategy hold, heal_below 0.5, retreat_below 0, arena = the room's columns; killed her in ~2-2.5 min taking ~90-155 damage. kite keep_distance 12 is as safe, a bit slower. Leave kill_minions off (it only slowed the kill) and dodge_projectiles on (off: ~2x the damage).",
+            "Drink Ironskin, Regeneration and Archery potions right before summoning; bring 10+ Lesser Healing Potions (tests rarely needed one underground).",
+            "Her charges run level with you, far faster than you run: the dodge is vertical (a jump or a drop through a platform), which attack does itself; keep headroom above you.",
+            "Drops one of Bee Gun / Bee Keeper / The Bee's Knees, Bee Wax, Bottled Honey, Beenades, often the Hive Wand or Bee armor.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, QueenBee };
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -59,6 +83,7 @@ public static class BossFacts
         string q = Norm(query);
         if (q is "eoc" or "eye") return EyeOfCthulhu;
         if (q is "ks" or "slime") return KingSlime;
+        if (q is "qb" or "bee" or "queen") return QueenBee;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;
