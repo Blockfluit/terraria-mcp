@@ -48,6 +48,7 @@ export const PROMPTS: PromptDef[] = [
         "",
         "- " + FAIR_PLAY,
         "- " + CONTROL,
+        "- First call set_nameplate once with your model name (e.g. text 'Claude Opus 5.5'): the tag shown above the character.",
         "- " + LOOP,
         "- Plan only the next step toward the goal; plan the one after that once it is done.",
         "- You decide weapon, ammo and strategy (attack weapon/ammo/strategy, set_reflexes); the mod only does sub-second control.",

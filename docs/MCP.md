@@ -65,7 +65,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-46 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+47 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -73,6 +73,7 @@ The index below is generated; do not edit between the markers.
 |---|---|---|
 | [`get_control`](MCP-tools.md#get_control) | read-only | Who drives the character right now: the user or the AI. |
 | [`request_control`](MCP-tools.md#request_control) | action | Switch AI mode on; refused after the user took control back with Insert, or while dead. |
+| [`set_nameplate`](MCP-tools.md#set_nameplate) | action | Name tag above the character while the AI drives (your model name); purely visual, kept across reloads. |
 
 **Observation**
 

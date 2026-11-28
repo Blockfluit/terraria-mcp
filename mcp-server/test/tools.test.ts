@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ModError, type ModEvent } from "../src/connection.js";
-import { registerTools, type ModClient } from "../src/tools.js";
+import { registerTools, SERVER_INSTRUCTIONS, type ModClient } from "../src/tools.js";
 
 type Responder = (method: string, params: Record<string, unknown>) => unknown;
 
@@ -47,7 +47,7 @@ describe("registerTools", () => {
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual(
       [
-        "get_control", "request_control", "get_state", "get_map", "get_entities", "find",
+        "get_control", "request_control", "set_nameplate", "get_state", "get_map", "get_entities", "find",
         "get_inventory", "get_task", "cancel_task", "move_to", "explore", "mine", "mine_area",
         "chop_tree", "pick_up_items", "select_hotbar", "equip", "use_item", "place", "craft",
         "list_recipes", "attack", "set_reflexes", "wait", "talk_to_npc", "wait_for_task",
@@ -70,6 +70,19 @@ describe("registerTools", () => {
       expect(desc("get_inventory")).toContain(word);
     for (const name of ["get_state", "get_entities", "get_inventory"])
       expect(tools.find((t) => t.name === name)?.annotations?.readOnlyHint).toBe(true);
+  });
+
+  it("set_nameplate forwards text and subtitle, rejects empty or over-long text, and is in the instructions", async () => {
+    const conn = new FakeConn((_m, p) => ({ ...p, saved: true, shown: true }));
+    const client = await setup(conn);
+    const body = JSON.parse((await call(client, "set_nameplate", { text: "Claude Opus 5.5" })).content[0].text);
+    expect(conn.calls).toEqual([{ method: "set_nameplate", params: { text: "Claude Opus 5.5" } }]);
+    expect(body).toEqual({ text: "Claude Opus 5.5", saved: true, shown: true });
+    await call(client, "set_nameplate", { text: "Claude Opus 5.5", subtitle: "AI" });
+    expect(conn.calls[1].params).toEqual({ text: "Claude Opus 5.5", subtitle: "AI" });
+    for (const text of ["", "x".repeat(41)]) expect((await call(client, "set_nameplate", { text })).isError).toBe(true);
+    expect(conn.calls).toHaveLength(2);
+    expect(SERVER_INSTRUCTIONS).toContain("Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').");
   });
 
   it("get_entities passes optional entity fields through unchanged", async () => {
