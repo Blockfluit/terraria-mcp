@@ -48,6 +48,7 @@ class Bridge {
     });
   }
   call(method, params = {}, timeoutMs = 15000) {
+    if (this.sock.destroyed) return Promise.resolve({ error: { code: "closed", message: "connection closed (another client replaced it?)" } });
     return new Promise((resolve) => {
       const id = ++this.id;
       const t = setTimeout(() => { this.pending.delete(id); resolve({ error: { code: "timeout", message: `${method}: no reply in ${timeoutMs} ms` } }); }, timeoutMs);
@@ -71,7 +72,11 @@ async function waitGame(b, gameSeconds, until) {
   const wallEnd = Date.now() + gameSeconds * 1000 * 2 + 30000; // never slower than half speed + 30 s
   for (;;) {
     if (until && (await until())) return "done";
-    const now = (await b.ok("dev_status")).fastDev.gameUpdateCount;
+    if (Date.now() > wallEnd) return "wall_timeout";
+    // A poll that times out (the game paused for a moment at max speed) is retried; a closed connection is fatal.
+    const st = await b.call("dev_status");
+    if (st.error) { if (st.error.code === "closed") throw new Error("dev_status: connection closed"); await sleep(100); continue; }
+    const now = st.result.fastDev.gameUpdateCount;
     if (now - start >= gameSeconds * 60) return "elapsed";
     if (Date.now() > wallEnd) return "wall_timeout";
     await sleep(100);
@@ -103,7 +108,7 @@ async function runScenario(b, sc) {
     const step = T(raw);
     if (step.await) {
       // Runner-side wait, no bridge action: e.g. until a summoned boss comes into view (it spawns off screen).
-      const seen = async () => step.await === "boss_visible" && ((await b.ok("get_state")).boss ?? []).some((x) => x.x !== undefined);
+      const seen = async () => { if (step.await !== "boss_visible") return false; const r = await b.call("get_state"); if (r.error?.code === "closed") throw new Error("get_state: connection closed"); return !r.error && (r.result.boss ?? []).some((x) => x.x !== undefined); };
       const how = await waitGame(b, step.timeout_s ?? 30, seen);
       if (how !== "done") return { failures: [`step ${i} await ${step.await}: not within ${step.timeout_s ?? 30} game s`] };
       continue;
@@ -115,7 +120,8 @@ async function runScenario(b, sc) {
     }
     if (step.expect_error) return { failures: [`step ${i} ${step.method}: expected error ${step.expect_error}`] };
     if (step.wait === false) continue;
-    const done = async () => { const t = await b.ok("get_task"); return !t.current || t.current.status !== "running"; };
+    // A poll that times out (the game paused for a moment at max speed) just counts as "not done yet".
+    const done = async () => { const r = await b.call("get_task"); if (r.error?.code === "closed") throw new Error("get_task: connection closed"); return !r.error && (!r.result.current || r.result.current.status !== "running"); };
     if (step.run_s) {
       // Run for a fixed game time (e.g. survive a boss for 30 s), then stop the task.
       const how = await waitGame(b, step.run_s, step.stop_when_done ? done : undefined);
@@ -150,17 +156,22 @@ async function runScenario(b, sc) {
 }
 
 const files = argv.length ? argv : fs.readdirSync(path.join(HERE, "scenarios")).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(HERE, "scenarios", f));
-const scenarios = files.map((f) => ({ file: f, ...JSON.parse(fs.readFileSync(f, "utf8")) })).filter((s) => !filter || s.name.includes(filter) || s.file.includes(filter));
+const scenarios = files.map((f) => ({ file: f, ...JSON.parse(fs.readFileSync(f, "utf8")) }));
 for (const s of scenarios) { const p = validate(s); if (p.length) { console.error(`${s.file}: ${p.join("; ")}`); process.exit(2); } }
 
-const queue = scenarios.flatMap((s) => expandRuns(s).map((r) => ({ ...r.scenario, label: r.label, name: r.label ? `${s.name} [${r.label} #${r.rep}]` : s.name })));
+// Benchmark scenarios expand into one run per variant × repeat; --filter matches the file, the name or a variant label.
+// Summary rows are keyed by scenario + variant, so equal labels in different scenarios stay apart.
+const queue = scenarios
+  .flatMap((s) => expandRuns(s).map((r) => ({ ...r.scenario, label: r.label === s.name ? s.name : r.label ? `${s.name} | ${r.label}` : null,
+    name: r.label ? `${s.name} [${r.label} #${r.rep}]` : s.name })))
+  .filter((s) => !filter || s.name.includes(filter) || s.file.includes(filter));
 const results = [];
 // Hard deadline for the whole run: nothing may hang a session.
 const totalCap = queue.reduce((n, s) => n + (s.steps.reduce((m, st) => m + (st.run_s ?? st.timeout_s ?? 120), 0) * 2 + 60), 0) * 1000;
 setTimeout(() => { console.log("ERROR engine-test: overall deadline passed"); process.exit(3); }, totalCap).unref();
 
 await Promise.all(ports.map(async (port) => {
-  const b = new Bridge(port);
+  let b = new Bridge(port);
   try { await b.connect(); } catch (e) { console.log(`port ${port}: ${e.message ?? e} (its scenarios go to the other ports)`); return; }
   try {
     while (queue.length) {
@@ -168,6 +179,13 @@ await Promise.all(ports.map(async (port) => {
       let r;
       try { r = await runScenario(b, sc); } catch (e) { r = { failures: [String(e.message ?? e)] }; }
       if (sc.benchmark && r.bench) r.failures = []; // benchmarks measure; they don't pass or fail
+      if (b.sock.destroyed) {
+        // The bridge serves one client: another connection (call.mjs, instance.sh status) drops ours. That scenario
+        // failed; reconnect for the next one.
+        b.close();
+        b = new Bridge(port);
+        try { await b.connect(); } catch (e) { console.log(`port ${port}: reconnect failed: ${e.message ?? e}`); results.push({ name: sc.name, port, ...r }); return; }
+      }
       results.push({ name: sc.name, port, ...r });
       if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : `boss ${r.bench.bossLeftPct ?? "?"}% left`}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
       else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);

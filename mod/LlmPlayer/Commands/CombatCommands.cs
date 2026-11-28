@@ -38,6 +38,7 @@ public static class CombatCommands
                 healBelow = hb;
             }
             bool killMinions = Params.Bool(p, "kill_minions", false);
+            bool dodgeShots = Params.Bool(p, "dodge_projectiles", true);
             ArenaBounds? arena = ParseArena(p);
             var chosen = ResolveWeapon(player, p);
             var ammo = ResolveAmmo(player, p, chosen);
@@ -63,7 +64,7 @@ public static class CombatCommands
             var weapon = chosen ?? CombatKit.BestWeapon(player, npc.defense, Strategies.RequiredStyle(strategy), ammo?.ammo ?? 0)?.Item
                 ?? throw new CommandError(ErrorCodes.MissingItem, "no usable weapon (need a damaging item with its ammo/mana)");
             var loadout = new WeaponLoadout(chosen, ammo, fallback, strategy);
-            var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep, targetPart);
+            var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep, targetPart, dodgeShots);
             TaskHost.Start(task);
             return new
             {

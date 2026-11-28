@@ -1,0 +1,444 @@
+{
+ "name": "queen bee, 3 rows, underground jungle",
+ "why": "Queen Bee benchmark: floor + 2 platform rows, underground jungle box lit by torches (no enrage, like the real fight)",
+ "anchor": {
+  "dx": -700,
+  "below_surface": 80
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -50,
+    "x2": 102,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 102,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 102,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 0,
+    "y1": -5,
+    "x2": 90,
+    "y2": -5,
+    "tile": "Platforms"
+   },
+   {
+    "x1": 0,
+    "y1": -10,
+    "x2": 90,
+    "y2": -10,
+    "tile": "Platforms"
+   },
+   {
+    "x1": -12,
+    "y1": -50,
+    "x2": 102,
+    "y2": -47,
+    "tile": "Mud"
+   },
+   {
+    "x1": -12,
+    "y1": -46,
+    "x2": 102,
+    "y2": -46,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 2,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 5,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 5,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 11,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 11,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 17,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 17,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 23,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 23,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 29,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 29,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 35,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 35,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 38,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 41,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 41,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 47,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 47,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 50,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 53,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 53,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 59,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 59,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 62,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 65,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 65,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 68,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 71,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 71,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 77,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 77,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 83,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 83,
+    "y1": -11,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 89,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 89,
+    "y1": -11,
+    "tile": "Torches"
+   }
+  ],
+  "x": 44,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 300
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 200
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 27
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   },
+   {
+    "name": "Archery Potion",
+    "count": 3
+   },
+   {
+    "name": "Regeneration Potion",
+    "count": 3
+   }
+  ],
+  "life": 160,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Archery Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Regeneration Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Queen Bee",
+      "x": 85,
+      "y": -14
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "run_s": 240,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "kite bow jester k12",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "kite",
+     "keep_distance": 12
+    }
+   },
+   {
+    "label": "kite bow jester k20",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "kite",
+     "keep_distance": 20
+    }
+   },
+   {
+    "label": "flee bow jester k12",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "flee_and_shoot",
+     "keep_distance": 12
+    }
+   },
+   {
+    "label": "hold bow jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "hold"
+    }
+   },
+   {
+    "label": "kite musket k15",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "kite",
+     "keep_distance": 15
+    }
+   },
+   {
+    "label": "kite bow jester k12, no shot dodge",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "kite",
+     "keep_distance": 12,
+     "dodge_projectiles": false
+    }
+   }
+  ]
+ }
+}

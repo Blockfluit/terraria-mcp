@@ -19,7 +19,7 @@ public static class BossCommands
             if (!string.IsNullOrWhiteSpace(query))
             {
                 var one = BossFacts.Find(query)
-                    ?? throw new CommandError(ErrorCodes.BadParams, $"no info for '{query}' (known: Eye of Cthulhu, King Slime, Skeletron)");
+                    ?? throw new CommandError(ErrorCodes.BadParams, $"no info for '{query}' (known: Eye of Cthulhu, King Slime, Skeletron, Queen Bee)");
                 facts = new[] { one };
             }
             return new
@@ -47,6 +47,7 @@ public static class BossCommands
         "eye_of_cthulhu" => NPC.downedBoss1,
         "king_slime" => NPC.downedSlimeKing,
         "skeletron" => NPC.downedBoss3,
+        "queen_bee" => NPC.downedQueenBee,
         _ => null,
     };
 }

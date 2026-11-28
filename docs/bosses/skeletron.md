@@ -35,8 +35,8 @@ Target character (instance 0): 160 max life, 9 defense (+8 with Ironskin), Plati
 
 ## 3. Benchmarks
 
-Engine scenarios (test instance 3, max time scale): `scripts/engine-test/scenarios/06-skeletron-flat.json` (stone
-floor, arena 99 tiles wide) and `07-skeletron-platforms.json` (same + platform rows 5 and 10 up). Real loadout via
+Engine scenarios (test instance 3, max time scale): `scripts/engine-test/scenarios/20-skeletron-flat.json` (stone
+floor, arena 99 tiles wide) and `21-skeletron-platforms.json` (same + platform rows 5 and 10 up). Real loadout via
 `dev_setup`, Ironskin drunk with `use_item`, Skeletron Head spawned 30 tiles above at 8 PM, `heal_below 0.5`,
 `retreat_below 0`, `arena {x1: 1, x2: 99}`, at most 300 s. Run: `scripts/engine-test.sh -i 3 <file>`.
 

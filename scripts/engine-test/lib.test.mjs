@@ -80,3 +80,18 @@ test("benchRow and summarize", () => {
     { runs: 2, kills: 1, deaths: 1, killTimeS: 60, damage: 200, bossLeftPct: 20 });
   assert.match(summaryTable([s]), /\| k \| 2 \| 1 \| 1 \| 60.0 \| 200 \|/);
 });
+
+test("expandRuns with benchmark.step merges into that step only", () => {
+  const sc = { name: "qb", setup: {}, steps: [{ method: "use_item", params: { item: "Ironskin Potion" } }, { method: "attack", params: { target: "boss" } }],
+    expect: {}, benchmark: { step: 0, variants: [{ params: { item: "Swiftness Potion" } }] } };
+  const [r] = expandRuns(sc);
+  assert.equal(r.label, '{"item":"Swiftness Potion"}');
+  assert.equal(r.scenario.steps[0].params.item, "Swiftness Potion");
+  assert.deepEqual(r.scenario.steps[1].params, { target: "boss" });
+  assert.deepEqual(validate({ ...sc, benchmark: { step: 5 } }), ["benchmark.step out of range"]);
+});
+
+test("anchorFor below_surface", () => {
+  assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600 }, { dx: -700, below_surface: 80 }), { x: 3500, y: 680 });
+  assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600 }, { dx: -700 }), { x: 3500, y: 270 });
+});

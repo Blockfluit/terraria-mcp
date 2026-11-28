@@ -332,6 +332,8 @@ public class BossFactsTests
     [InlineData("EoC", "Eye of Cthulhu")]
     [InlineData("king slime", "King Slime")]
     [InlineData("KING_SLIME", "King Slime")]
+    [InlineData("queen bee", "Queen Bee")]
+    [InlineData("QB", "Queen Bee")]
     public void Find(string q, string name) => Assert.Equal(name, BossFacts.Find(q)?.Name);
 
     [Fact]
@@ -353,6 +355,17 @@ public class BossFactsTests
         Assert.Contains("enrage", s.Leaves);
         Assert.Contains("4400", s.Stats);
         Assert.Contains(s.Tips, t => t.Contains("hands_first"));
+    }
+
+    [Fact]
+    public void QueenBeeFacts_NameTheRecipeAndTheUndergroundJungle()
+    {
+        var q = BossFacts.QueenBee;
+        Assert.Contains("5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey", q.Recipe);
+        Assert.Contains("Jungle", q.SummonWhen);
+        Assert.Contains("ENRAGED outside the Underground Jungle", q.Stats);
+        Assert.Contains(q.Tips, t => t.Contains("UNDERGROUND"));
+        Assert.Contains(BossFacts.QueenBee, BossFacts.All);
     }
 
     [Fact]

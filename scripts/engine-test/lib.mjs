@@ -21,7 +21,10 @@ export function translate(v, ax, ay) {
 /** The anchor (absolute tile of scenario (0,0)): above the spawn's sky, clear of terrain, below the space layer. */
 export function anchorFor(world, anchor = {}) {
   const dx = anchor.dx ?? 300;
-  const y = anchor.y ?? Math.round(world.worldSurface * 0.45);
+  // below_surface: N tiles under the surface layer's bottom (underground biomes, e.g. a Queen Bee fight that must not
+  // enrage); the scenario clears its own box, so the terrain there doesn't matter.
+  const y = anchor.y ?? (anchor.below_surface !== undefined ? Math.round(world.worldSurface + anchor.below_surface)
+    : Math.round(world.worldSurface * 0.45));
   return { x: world.spawnX + dx, y };
 }
 
@@ -96,6 +99,8 @@ export function validate(sc) {
       if (s.run_s !== undefined && !(s.run_s > 0)) p.push(`steps[${i}].run_s must be > 0`);
     });
   if (!sc.expect || typeof sc.expect !== "object") p.push("expect missing");
+  const st = sc.benchmark?.step;
+  if (st !== undefined && !(Number.isInteger(st) && st >= 0 && st < (sc.steps?.length ?? 0))) p.push("benchmark.step out of range");
   return p;
 }
 
@@ -123,24 +128,27 @@ export function deathKey(d) {
 }
 
 /**
- * Benchmark scenarios (`"benchmark": {"repeat": N, "variants": [{"label", "params"?, "setup"?}]}`): one run per
- * variant × repeat. A variant's `params` are merged into every attack step's params, its `setup` into the setup
- * (shallow). Without variants: one variant labelled with the scenario name. Non-benchmark scenarios: [one run].
+ * Benchmark scenarios (`"benchmark": {"repeat": N, "step"?: i, "variants": [{"label", "params"?, "setup"?}]}`): one
+ * run per variant × repeat. A variant's `params` are merged into every attack step's params (or only into steps[i]
+ * when `step` is given), its `setup` into the setup (shallow). Without variants: one variant labelled with the scenario
+ * name. Non-benchmark scenarios: [one run].
  */
 export function expandRuns(sc) {
   if (!sc.benchmark) return [{ label: null, scenario: sc }];
   const repeat = Math.max(1, sc.benchmark.repeat ?? 1);
   const variants = sc.benchmark.variants?.length ? sc.benchmark.variants : [{ label: sc.name }];
+  const at = sc.benchmark.step;
+  const into = (s, i) => (at === undefined ? s.method === "attack" : i === at);
   const runs = [];
   for (const v of variants)
     for (let r = 0; r < repeat; r++)
       runs.push({
-        label: v.label,
+        label: v.label ?? JSON.stringify(v.params ?? {}),
         rep: r + 1,
         scenario: {
           ...sc,
           setup: { ...sc.setup, ...(v.setup ?? {}) },
-          steps: sc.steps.map((s) => (s.method === "attack" ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s)),
+          steps: sc.steps.map((s, i) => (into(s, i) ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s)),
         },
       });
   return runs;

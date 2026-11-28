@@ -81,6 +81,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private int _dropTicks;
     private readonly TargetPart _targetPart;
     private readonly SpinDetector _spin = new();
+    private readonly bool _dodgeShots;
+    private readonly (uint Tick, int Type, int Identity, float VY)[] _shotSeen = new (uint, int, int, float)[Main.maxProjectiles + 1];
 
     public string Name => "attack";
     public string? Reason { get; private set; }
@@ -96,11 +98,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// <param name="healBelow">Quick-heal below this life fraction while the task runs (if above the config's).</param>
     /// <param name="loadout">Weapon/ammo/strategy the LLM chose (default: auto weapon, vanilla ammo order, auto).</param>
     /// <param name="keepDistance">kite / flee_and_shoot distance in tiles (default 12).</param>
+    /// <param name="dodgeShots">Boss fights: dodge visible hostile projectiles coming at the player
+    /// (<see cref="ProjectileThreats"/>) as well as contact.</param>
     public AttackTask(NPC target, bool all = false, float radius = 25f, float retreatBelow = 0.3f,
         ArenaBounds? arena = null, bool killMinions = false, float? healBelow = null, WeaponLoadout? loadout = null,
-        float? keepDistance = null, TargetPart targetPart = TargetPart.Main)
+        float? keepDistance = null, TargetPart targetPart = TargetPart.Main, bool dodgeShots = true)
     {
         _targetPart = targetPart;
+        _dodgeShots = dodgeShots;
         _loadout = loadout ?? new WeaponLoadout(null, null, true, AttackStrategy.Auto);
         _keep = Strategies.Keep(keepDistance);
         _all = all;
@@ -253,6 +258,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// sideways, a jump, or a drop through the platform underfoot (Down for a few ticks).</item>
     /// <item>Minions: the boss is the target; only a minion right next to the player is shot first. With
     /// <c>kill_minions</c> any minion about to reach the player (<see cref="MinionFocus"/>) is, then back to the boss.</item>
+    /// <item>Projectiles (<c>dodge_projectiles</c>, default on): visible hostile projectiles about to pass close
+    /// (<see cref="ProjectileThreats"/>, Queen Bee's stingers) join the hostiles evasion keeps clear of; each one's fall
+    /// is estimated from its last two vertical speeds.</item>
     /// <item>A boss that hops (King Slime; <see cref="JumperDodge"/>): its landing is predicted from its jump, and the
     /// player runs out from under it or under it to the other side; on the ground it keeps a stance from which the
     /// next jump (its learnt rhythm) can be dodged. Progress says when the player is cornered at an arena end.</item>
@@ -326,6 +334,21 @@ public sealed class AttackTask : IGameTask<GameCtx>
             contenders.Add(new Contender(n.whoAmI, o.X, o.Y, n.velocity.X / 16f, n.velocity.Y / 16f));
         }
         int? minionId = _focus.Tick(contenders);
+        // Visible hostile projectiles coming at the player (stingers): evasion keeps clear of them too.
+        var shots = new List<EnemyMotion>();
+        foreach (var pr in Main.projectile)
+        {
+            if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
+            // Its fall from last tick's vertical speed (stingers drop after a few ticks); only seen projectiles.
+            var seen = _shotSeen[pr.whoAmI];
+            float vy = pr.velocity.Y / 16f;
+            float g = seen.Tick == Main.GameUpdateCount - 1 && seen.Type == pr.type && seen.Identity == pr.identity
+                ? ProjectileThreats.EstimateGravity(vy, seen.VY) : 0f;
+            _shotSeen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vy);
+            shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
+                pr.velocity.X / 16f, vy, g, MaxFall: 1f, GroundFriction: 0f));
+        }
+        if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f));
 
         bool los = CombatKit.LineOfSight(p, npc);
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).

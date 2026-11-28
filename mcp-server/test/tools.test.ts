@@ -228,7 +228,7 @@ describe("registerTools", () => {
   it("attack forwards boss-fight params: target boss, arena, heal_below, kill_minions", async () => {
     const conn = new FakeConn(() => ({ started: true, task: "attack", boss: true }));
     const client = await setup(conn);
-    const args = { target: "boss", arena: { x1: 100, x2: 180 }, heal_below: 0.5, kill_minions: false, retreat_below: 0 };
+    const args = { target: "boss", arena: { x1: 100, x2: 180 }, heal_below: 0.5, kill_minions: false, dodge_projectiles: false, retreat_below: 0 };
     const res = await call(client, "attack", args);
     expect(res.isError).toBeFalsy();
     expect(conn.calls).toEqual([{ method: "attack", params: args }]);
@@ -247,9 +247,9 @@ describe("registerTools", () => {
   it("attack description explains boss fights: arena, kiting, heal_below, boss fled", async () => {
     const client = await setup(new FakeConn());
     const tool = (await client.listTools()).tools.find((t) => t.name === "attack")!;
-    for (const word of ["BOSS FIGHTS", "build_platforms", "heal_below", "boss fled", "bossLifeLeftPct", "kill_minions", "potionsUsed"])
+    for (const word of ["BOSS FIGHTS", "build_platforms", "heal_below", "boss fled", "bossLifeLeftPct", "kill_minions", "dodge_projectiles", "potionsUsed"])
       expect(tool.description).toContain(word);
-    for (const prop of ["arena", "heal_below", "kill_minions"]) expect(tool.inputSchema.properties).toHaveProperty(prop);
+    for (const prop of ["arena", "heal_below", "kill_minions", "dodge_projectiles"]) expect(tool.inputSchema.properties).toHaveProperty(prop);
   });
 
   it("attack forwards the LLM's weapon, ammo, strategy, keep_distance and fallback", async () => {

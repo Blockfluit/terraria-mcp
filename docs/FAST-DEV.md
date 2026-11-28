@@ -14,7 +14,7 @@ it stays fully fair and runs at normal speed. Everything on this page is dev too
 | Real headless client | Not possible | tModLoader has no headless client; a dedicated server has no local player and no lighting |
 | Journey "time speed" (`dayRate`) | Not useful | Only advances the clock and weather, not physics or AI |
 | Test scenes without travel | **Works** | `dev_setup {...}`: teleport, items, life, time, clear/spawn NPCs, build terrain |
-| Engine tests | **Works** | `scripts/engine-test.sh`: scenario files, parallel across instances, pass/fail |
+| Engine tests | **Works** | `scripts/engine-test.sh`: scenario files, parallel across instances, pass/fail, benchmark tables |
 | Defaults | **Fastest** | `instance.sh start N` launches with `-llmrender off -llmtimescale max`; `--watch` = full drawing at 1x |
 
 All of these are refused with `not_test_instance` in the main game, even with `DevCommands` on (see [Gate](#the-gate)).
@@ -168,22 +168,27 @@ instances in parallel. A scenario:
   doesn't depend on the world's terrain.
 - Steps call bridge methods (the same names and params as the MCP tools). `timeout_s` and `run_s` are **game**
   seconds (polled through `dev_status.fastDev.gameUpdateCount`), so a scenario means the same at any time scale.
-<<<<<<< HEAD
-- Deaths are detected through `get_state.lastDeaths` (compared without `secondsAgo`). Exit code 0 = all passed.
+- Deaths are detected through `get_state.lastDeaths` (by text, place and time, not `secondsAgo`). Exit code 0 = all
+  passed.
+- `anchor.below_surface: N` puts the anchor N tiles below the surface layer instead (underground biomes; e.g. the
+  Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
   counters, the last task's outcome, the bosses left) and switches god mode off. Scenario 08 (Eater of Worlds, 60 s,
   god mode) is one: it passes unless a step errors; read the numbers.
-=======
-- Deaths are detected through `get_state.lastDeaths` (by text, place and time). Exit code 0 = all passed.
-- **Benchmark mode** (`"benchmark": {"repeat": N, "variants": [{"label", "params"?, "setup"?}]}`): one run per variant
-  and repeat; a variant's `params` are merged into every `attack` step, its `setup` into the setup. Runs don't pass or
-  fail: each prints a `BENCH` line (killed or boss life left, died, fight time, damage taken, potions, dodges) and the
-  run ends with a Markdown table per variant (kills, deaths, mean kill time, damage, potions, boss life left). A run
-  that ended in a death waits for the respawn before the next scene. Boss benchmarks: `06-skeletron-flat.json`,
-  `07-skeletron-platforms.json` (results in [bosses/skeletron.md](bosses/skeletron.md)).
->>>>>>> wt/skeletron
+- **Benchmark mode** (`"benchmark": {"repeat": N, "step"?: i, "variants": [{"label", "params"?, "setup"?}]}`): one run
+  per variant and repeat; a variant's `params` are merged into every `attack` step (or only into `steps[i]` with
+  `step`), its `setup` into the setup. Runs don't pass or fail: each prints a `BENCH` line (killed or boss life left,
+  died, fight time, damage taken, potions, dodges) and the run ends with a Markdown table per scenario + variant
+  (kills, deaths, mean kill time, damage, potions, boss life left). `--filter` also matches a variant label. A run
+  that ended in a death waits for the respawn before the next scene. Boss benchmarks: `1[0-7]-queen-bee-*.json`
+  (results in [bosses/queen-bee.md](bosses/queen-bee.md)), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
+  (results in [bosses/skeletron.md](bosses/skeletron.md)). Running without files runs every scenario, benchmarks
+  included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
+- The bridge serves ONE client: any other connection to the same port (call.mjs, `instance.sh status`) drops the
+  runner's; the runner then fails that scenario and reconnects for the next. Don't poke an instance mid-run. Polls
+  that time out (the game paused for a moment at max speed) are retried, not failed.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
 The scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake
