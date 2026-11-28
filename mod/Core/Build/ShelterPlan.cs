@@ -1,16 +1,31 @@
+using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Build;
 
-public enum ShelterMode { Box, Hole }
+public enum ShelterMode { Auto, Box, Hole, Pillbox }
 
 /// <summary>What <see cref="ShelterPlan.Enclose"/> found: the cavity the player stays in, the cells that still need a
 /// block (in an order where each one touches something to attach to once the earlier ones are placed), cells that
-/// can't be closed and why, and a refusal (null = buildable).</summary>
+/// can't be closed and why, and a refusal (null = buildable). <see cref="Open"/>: cells a pillbox (or a box beside a
+/// protected tile) deliberately leaves open.</summary>
 public sealed record ShelterLayout(
     IReadOnlyList<TilePoint> Cavity, IReadOnlyList<TilePoint> ToPlace, IReadOnlyList<TilePoint> Unanchored, string? Refusal)
 {
+    public IReadOnlyList<TilePoint> Open { get; init; } = Array.Empty<TilePoint>();
     public bool Closed => Refusal == null && ToPlace.Count == 0 && Unanchored.Count == 0;
+}
+
+/// <summary>Why a shelter mode can't be used (maps to the bridge's error codes).</summary>
+public enum ShelterRefusalKind { None, BadSpot, Protected, MissingItem }
+
+/// <summary>The plan <see cref="ShelterPlan.Choose"/> picked: the mode actually used (never Auto), its layout, the
+/// cells to dig first (hole), or a refusal; <see cref="Fallback"/> says why the earlier modes of "auto" didn't fit.</summary>
+public sealed record ShelterChoice(ShelterMode Mode, ShelterLayout? Layout, IReadOnlyList<TilePoint> Dig, string? Refusal,
+    ShelterRefusalKind Kind = ShelterRefusalKind.None, string? Fallback = null)
+{
+    public bool Ok => Refusal == null;
+    public int BlocksNeeded => Layout?.ToPlace.Count ?? 0;
 }
 
 /// <summary>
@@ -19,33 +34,38 @@ public sealed record ShelterLayout(
 /// <item>Box: the cavity is the player's 2×3 body (feet-left tile <c>stand</c>: x..x+1, y-2..y). A floor cell that
 /// isn't a full solid block (a platform: flyers pass up through it; air at a ledge) joins the cavity, so the row
 /// under it gets blocks too (hanging on the platform, also in water). Every orthogonal neighbour of the cavity that
-/// isn't solid needs a block (diagonal gaps are fine: no hitbox fits through a corner); a roof cell with nothing to
-/// hang on gets the corner block beside it (on top of the side wall) first. Ground enemies can't reach in, flyers can't pass blocks;
-/// diggers (Devourers, worms) and some projectiles still can.</item>
+/// isn't solid needs a block (diagonal gaps are fine: no hitbox fits through a corner).</item>
+/// <item>Anchoring (vanilla: a block needs a solid tile, platform or wall next to it, or a wall behind it; blocks
+/// placed a moment ago count): the cells are ordered as a chain from the existing anchors. Cells the chain can't
+/// reach get helper blocks: the shortest run of extra blocks (within reach, never in the body or a protected cell)
+/// from an anchor to them, preferring low rows, i.e. a supporting floor from the standing tile outward (a 1-wide pillar,
+/// a 2-wide ledge over a gap, a lone platform) and the corner a roof hangs on. A platform in a cell to close (the rest
+/// of a bridge) is mined first, so it anchors only once its block is placed.</item>
 /// <item>Hole: dig the <see cref="HoleDepth"/> rows under the feet (<see cref="HoleDig"/>), drop in, then enclose
-/// like a box: usually only the roof is missing, the two dug cells of the top row (they hang on the ground beside
-/// them; a roof one row higher, above the surface, would have nothing to attach to).</item>
+/// like a box: usually only the roof is missing, the two dug cells of the top row.</item>
+/// <item>Pillbox (<see cref="Pillbox"/>): what a box can do with the blocks at hand: protected and unanchorable cells
+/// are left open, and with too few blocks the roof goes first, then the side walls, then the cells under the floor.</item>
+/// <item>Auto (<see cref="Choose"/>): box, else hole, else pillbox.</item>
 /// </list>
-/// Lava, a protected cell or an unbreakable/too-hard block to dig refuse the plan; a cell holding something that is
-/// neither solid nor replaceable is reported by the game glue when placing fails. A platform in a cell to close (the
-/// rest of a bridge) has to be mined first: blocks can't replace it.
+/// Lava, a hazard in the cavity or an unbreakable/too-hard block to dig refuse the plan; a cell holding something that
+/// is neither solid nor replaceable is reported by the game glue when placing fails.
 /// </summary>
 public static class ShelterPlan
 {
-    public const int HoleDepth = 4, MaxHelperRounds = 4;
+    public const int HoleDepth = 4, MaxHelperRounds = 8, MaxHelpers = 12;
 
     private static readonly (int Dx, int Dy)[] Dirs = { (-1, 0), (1, 0), (0, -1), (0, 1) };
 
     /// <summary>The cells to close around the player standing at <paramref name="stand"/> (feet-left tile).
-    /// <paramref name="isProtected"/>: building there is not allowed (NPC houses, spawn area).</summary>
-    public static ShelterLayout Enclose(ITileGrid g, TilePoint stand, Func<TilePoint, bool>? isProtected = null)
+    /// <paramref name="isProtected"/>: building there is not allowed (NPC houses, spawn area); such a neighbour
+    /// refuses the plan, or with <paramref name="leaveProtectedOpen"/> stays open (<see cref="ShelterLayout.Open"/>).</summary>
+    public static ShelterLayout Enclose(ITileGrid g, TilePoint stand, Func<TilePoint, bool>? isProtected = null,
+        bool leaveProtectedOpen = false)
     {
         var cavity = new List<TilePoint>();
         for (int dy = -2; dy <= 0; dy++)
             for (int dx = 0; dx <= 1; dx++)
                 cavity.Add(new TilePoint(stand.X + dx, stand.Y + dy));
-        // A floor cell that doesn't seal (a platform: flyers pass up through it; air at a ledge) joins the cavity: the
-        // row under it gets blocks (they hang on the platform; water there is fine).
         int floorY = stand.Y + 1;
         if (!g.Get(stand.X, floorY).IsStandable && !g.Get(stand.X + 1, floorY).IsStandable)
             return Refuse(cavity, "no floor under the feet (stand on the ground first)");
@@ -63,44 +83,223 @@ public static class ShelterPlan
         }
 
         var need = new List<TilePoint>();
+        var open = new List<TilePoint>();
         foreach (var c in cavity)
             foreach (var (dx, dy) in Dirs)
             {
                 var n = new TilePoint(c.X + dx, c.Y + dy);
-                if (set.Contains(n) || need.Contains(n)) continue;
+                if (set.Contains(n) || need.Contains(n) || open.Contains(n)) continue;
                 var t = g.Get(n);
                 if (t.IsSolid) continue;
                 if (t.Kind == TileKind.Lava) return Refuse(cavity, $"lava next to the spot at {n}");
-                if (isProtected?.Invoke(n) == true) return Refuse(cavity, $"{n} is protected (spawn area or an NPC house): build the shelter elsewhere");
+                if (isProtected?.Invoke(n) == true || t.Protected)
+                {
+                    if (!leaveProtectedOpen)
+                        return Refuse(cavity, $"{n} is protected (spawn area or an NPC house): build the shelter elsewhere");
+                    open.Add(n);
+                    continue;
+                }
                 need.Add(n);
             }
-        // Bottom-up, left to right: blocks next to the floor go first, the roof last.
-        need.Sort((a, b) => a.Y != b.Y ? b.Y.CompareTo(a.Y) : a.X.CompareTo(b.X));
-        bool AnchorAt(TilePoint p) => Anchors(g.Get(p));
-        var order = HousePlan.AnchoredOrder(need, AnchorAt, out var unanchored);
-        // A roof cell touches only the cavity and air: add the corner beside it (it hangs on the side wall's top).
+        var order = Chain(g, stand, set, need, isProtected, out var unanchored);
+        return new ShelterLayout(cavity, order, unanchored, null) { Open = open };
+    }
+
+    /// <summary>Order <paramref name="need"/> as a chain from the anchors (bottom-up, left to right where free), adding
+    /// helper blocks (to <paramref name="need"/>) where the chain can't reach a cell. Returns the order; cells still
+    /// unreachable go to <paramref name="unanchored"/>.</summary>
+    private static List<TilePoint> Chain(ITileGrid g, TilePoint stand, HashSet<TilePoint> cavity, List<TilePoint> need,
+        Func<TilePoint, bool>? isProtected, out List<TilePoint> unanchored)
+    {
+        var needSet = new HashSet<TilePoint>(need);
+        var anchorAt = AnchorFn(g, needSet);
+        SortBottomUp(need);
+        var order = HousePlan.AnchoredOrder(need, anchorAt, out unanchored);
+        int helpers = 0;
         for (int round = 0; round < MaxHelperRounds && unanchored.Count > 0; round++)
         {
-            bool added = false;
-            foreach (var u in unanchored)
-                foreach (var (dx, dy) in Dirs)
-                {
-                    var h = new TilePoint(u.X + dx, u.Y + dy);
-                    if (set.Contains(h) || need.Contains(h)) continue;
-                    var t = g.Get(h);
-                    if (t.IsSolid || t.Kind == TileKind.Lava || isProtected?.Invoke(h) == true) continue;
-                    bool hangs = Dirs.Any(d => { var q = new TilePoint(h.X + d.Dx, h.Y + d.Dy); return need.Contains(q) || AnchorAt(q); });
-                    if (!hangs) continue;
-                    need.Add(h);
-                    added = true;
-                    goto next;
-                }
-            next:
-            if (!added) break;
-            need.Sort((a, b) => a.Y != b.Y ? b.Y.CompareTo(a.Y) : a.X.CompareTo(b.X));
-            order = HousePlan.AnchoredOrder(need, AnchorAt, out unanchored);
+            var path = HelperPath(g, stand, cavity, needSet, order, unanchored, anchorAt, isProtected);
+            if (path == null || helpers + path.Count > MaxHelpers) break;
+            helpers += path.Count;
+            foreach (var h in path) { need.Add(h); needSet.Add(h); }
+            SortBottomUp(need);
+            order = HousePlan.AnchoredOrder(need, anchorAt, out unanchored);
         }
-        return new ShelterLayout(cavity, order, unanchored, null);
+        return order;
+    }
+
+    /// <summary>Vanilla's anchor test for planning: a solid tile or platform next to the cell, or a wall. A platform
+    /// that is itself one of the cells to close is mined first, so it doesn't anchor (its block does, once placed).</summary>
+    private static Func<TilePoint, bool> AnchorFn(ITileGrid g, ISet<TilePoint> toClose) => p =>
+    {
+        var t = g.Get(p);
+        if (t.Wall) return true;
+        return Anchors(t) && !(t.Kind == TileKind.Platform && toClose.Contains(p));
+    };
+
+    /// <summary>The shortest run of placeable cells from something anchored to a cell touching one of
+    /// <paramref name="unanchored"/> (breadth-first; ties prefer lower rows, then the left). Null if none.</summary>
+    private static List<TilePoint>? HelperPath(ITileGrid g, TilePoint stand, HashSet<TilePoint> cavity, HashSet<TilePoint> need,
+        List<TilePoint> order, List<TilePoint> unanchored, Func<TilePoint, bool> anchorAt, Func<TilePoint, bool>? isProtected)
+    {
+        var placed = new HashSet<TilePoint>(order);
+        var loose = new HashSet<TilePoint>(unanchored);
+        var reach = ReachSpec.Vanilla(0);
+        bool Candidate(TilePoint p)
+        {
+            if (cavity.Contains(p) || need.Contains(p)) return false;
+            var t = g.Get(p);
+            if (t.Kind is not (TileKind.Air or TileKind.Water or TileKind.Honey) || t.Protected) return false;
+            if (isProtected?.Invoke(p) == true) return false;
+            return Reach.FromStand(stand, p, reach);
+        }
+        bool Connected(TilePoint p) => placed.Contains(p) || anchorAt(p);
+        bool Near(TilePoint p, Func<TilePoint, bool> f) => Dirs.Any(d => f(new TilePoint(p.X + d.Dx, p.Y + d.Dy)));
+
+        var sources = new List<TilePoint>();
+        for (int y = stand.Y - 8; y <= stand.Y + 5; y++)
+            for (int x = stand.X - 7; x <= stand.X + 8; x++)
+            {
+                var p = new TilePoint(x, y);
+                if (Candidate(p) && (anchorAt(p) || Near(p, Connected))) sources.Add(p);
+            }
+        SortBottomUp(sources);
+        var parent = new Dictionary<TilePoint, TilePoint?>();
+        var queue = new Queue<TilePoint>();
+        foreach (var s in sources) { parent[s] = null; queue.Enqueue(s); }
+        // Lower rows first among equals: down, sideways, then up.
+        var expand = new[] { (0, 1), (-1, 0), (1, 0), (0, -1) };
+        while (queue.Count > 0)
+        {
+            var c = queue.Dequeue();
+            if (Near(c, loose.Contains))
+            {
+                var path = new List<TilePoint>();
+                for (TilePoint? q = c; q is { } v; q = parent[v]) path.Add(v);
+                path.Reverse();
+                return path;
+            }
+            foreach (var (dx, dy) in expand)
+            {
+                var n = new TilePoint(c.X + dx, c.Y + dy);
+                if (parent.ContainsKey(n) || !Candidate(n)) continue;
+                parent[n] = c;
+                queue.Enqueue(n);
+            }
+        }
+        return null;
+    }
+
+    private static void SortBottomUp(List<TilePoint> l) => l.Sort((a, b) => a.Y != b.Y ? b.Y.CompareTo(a.Y) : a.X.CompareTo(b.X));
+
+    /// <summary>
+    /// A partial box for when a full one can't be had: every cell a box would close that can be anchored (helpers
+    /// included) and isn't protected, within <paramref name="budget"/> blocks. With too few blocks the roof (and the
+    /// corner it hangs on) comes first, then the side walls (top down), then the cells under the floor; the order stays
+    /// a valid anchoring chain. Everything else is <see cref="ShelterLayout.Open"/>.
+    /// </summary>
+    public static ShelterLayout Pillbox(ITileGrid g, TilePoint stand, int budget, Func<TilePoint, bool>? isProtected = null)
+    {
+        var full = Enclose(g, stand, isProtected, leaveProtectedOpen: true);
+        if (full.Refusal != null) return full;
+        var open = full.Open.Concat(full.Unanchored).ToList();
+        if (full.ToPlace.Count <= budget)
+            return full with { Unanchored = Array.Empty<TilePoint>(), Open = open };
+
+        int top = stand.Y - 2;
+        int Prio(TilePoint p) => p.Y < top ? 0 : p.Y <= stand.Y ? 1 : 2;
+        var toClose = new HashSet<TilePoint>(full.ToPlace);
+        var anchorAt = AnchorFn(g, toClose);
+        var chosen = new List<TilePoint>();
+        var chosenSet = new HashSet<TilePoint>();
+        var remaining = full.ToPlace.ToList();
+        bool Anchored(TilePoint t) => anchorAt(t) || Dirs.Any(d =>
+        {
+            var q = new TilePoint(t.X + d.Dx, t.Y + d.Dy);
+            return chosenSet.Contains(q) || anchorAt(q);
+        });
+        while (chosen.Count < budget)
+        {
+            int best = -1;
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                if (!Anchored(remaining[i])) continue;
+                if (best < 0 || Prio(remaining[i]) < Prio(remaining[best])
+                    || (Prio(remaining[i]) == Prio(remaining[best]) && Prio(remaining[i]) == 1 && remaining[i].Y < remaining[best].Y))
+                    best = i;
+            }
+            if (best < 0) break;
+            chosen.Add(remaining[best]);
+            chosenSet.Add(remaining[best]);
+            remaining.RemoveAt(best);
+        }
+        open.AddRange(remaining.Where(c => !IsHelper(full.Cavity, c)));
+        if (chosen.Count == 0) return Refuse(full.Cavity.ToList(), "no block of the shelter can be placed here");
+        return new ShelterLayout(full.Cavity, chosen, Array.Empty<TilePoint>(), null) { Open = open };
+    }
+
+    /// <summary>Not a direct neighbour of the cavity (a helper block only carries others).</summary>
+    private static bool IsHelper(IReadOnlyList<TilePoint> cavity, TilePoint c) =>
+        !cavity.Any(k => Math.Abs(k.X - c.X) + Math.Abs(k.Y - c.Y) == 1);
+
+    /// <summary>
+    /// Plan a shelter in <paramref name="mode"/> (Auto: box, else hole, else pillbox) for a player at
+    /// <paramref name="stand"/> with <paramref name="blocks"/> blocks of one type at most and a pickaxe of
+    /// <paramref name="pickPower"/> (0 = none). <paramref name="areaProtected"/>: no building there;
+    /// <paramref name="tileProtected"/>: no digging there.
+    /// </summary>
+    public static ShelterChoice Choose(ITileGrid g, TilePoint stand, ShelterMode mode, int pickPower, int blocks,
+        Func<TilePoint, bool>? areaProtected = null, Func<TilePoint, bool>? tileProtected = null)
+    {
+        if (mode != ShelterMode.Auto) return Try(g, stand, mode, pickPower, blocks, areaProtected, tileProtected);
+        var tried = new List<string>();
+        var kinds = new List<ShelterRefusalKind>();
+        foreach (var m in new[] { ShelterMode.Box, ShelterMode.Hole, ShelterMode.Pillbox })
+        {
+            var c = Try(g, stand, m, pickPower, blocks, areaProtected, tileProtected);
+            if (c.Ok) return c with { Fallback = tried.Count > 0 ? string.Join("; ", tried) : null };
+            tried.Add($"{Name(m)}: {c.Refusal}");
+            kinds.Add(c.Kind);
+        }
+        var kind = kinds.Distinct().Count() == 1 ? kinds[0] : ShelterRefusalKind.BadSpot;
+        return new ShelterChoice(ShelterMode.Auto, null, Array.Empty<TilePoint>(), string.Join("; ", tried), kind);
+    }
+
+    public static string Name(ShelterMode m) => m.ToString().ToLowerInvariant();
+
+    private static ShelterChoice Try(ITileGrid g, TilePoint stand, ShelterMode mode, int pickPower, int blocks,
+        Func<TilePoint, bool>? areaProtected, Func<TilePoint, bool>? tileProtected)
+    {
+        ShelterChoice No(string why, ShelterRefusalKind k = ShelterRefusalKind.BadSpot) =>
+            new(mode, null, Array.Empty<TilePoint>(), why, why.Contains("protected") ? ShelterRefusalKind.Protected : k);
+        IReadOnlyList<TilePoint> dig = Array.Empty<TilePoint>();
+        ShelterLayout l;
+        switch (mode)
+        {
+            case ShelterMode.Hole:
+                var (d, refusal) = HoleDig(g, stand, pickPower, tileProtected);
+                if (refusal != null) return No("can't dig a hole: " + refusal);
+                dig = d;
+                l = Enclose(AfterDig(g, d), HoleBottom(stand), areaProtected);
+                break;
+            case ShelterMode.Pillbox:
+                if (blocks <= 0) return No("no blocks", ShelterRefusalKind.MissingItem);
+                l = Pillbox(g, stand, blocks, areaProtected);
+                break;
+            default:
+                l = Enclose(g, stand, areaProtected);
+                break;
+        }
+        if (l.Refusal != null) return No(l.Refusal);
+        if (l.Unanchored.Count > 0)
+            return No($"nothing for blocks to attach to at {string.Join(", ", l.Unanchored)} (stand on wider ground or next to a wall)");
+        if (pickPower <= 0 && l.ToPlace.Any(t => g.Get(t).Kind == TileKind.Platform))
+            return No("the platforms next to the spot must be mined first and there is no pickaxe (step off the bridge)",
+                ShelterRefusalKind.MissingItem);
+        if (l.ToPlace.Count > blocks)
+            return No($"a {Name(mode)} here needs {l.ToPlace.Count} blocks, only {blocks} of one kind in the inventory",
+                ShelterRefusalKind.MissingItem);
+        return new ShelterChoice(mode, l, dig, null);
     }
 
     /// <summary>The tiles a hole digs under the player (feet-left <paramref name="stand"/>), top row first, or a
