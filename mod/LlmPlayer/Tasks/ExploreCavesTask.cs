@@ -27,7 +27,17 @@ public sealed record ExploreCavesResult(int RevealedTiles, List<FoundThing> Foun
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FoundThing? StoppedAt = null,
     int FailedTunnels = 0, int Relocations = 0, int Relocated = 0,
     int PlatformsUsed = 0, int BlocksUsed = 0, int PlatformsLeft = 0, int MaxPlatforms = 0, BuiltFor? Built = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlatformNote = null, int Deferred = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlatformNote = null, int Deferred = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SteerReport? Steer = null);
+
+/// <summary>How a steered explore_caves went: Direction/Bias/Bounds as asked; LegsToward/LegsAway: walks that ended at
+/// least 2 tiles farther that way / back; TunnelsToward: tunnels and relocations dug that way; Progress: tiles the
+/// player is now from the start along the direction (negative = went the other way).</summary>
+public sealed record SteerReport(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Direction,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Bias,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Bounds,
+    int LegsToward, int LegsAway, int TunnelsToward, int Progress);
 
 /// <summary>Build items explore_caves' walks placed, by use: bridges over gaps, climbs (pillars/stairs up to a ledge),
 /// descents (platform by platform down a deep drop).</summary>
@@ -141,7 +151,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
                 plat, _budget.Limit,
                 new BuiltFor(b.BridgePlatforms, b.ClimbPlatforms, b.DescentPlatforms, b.BridgeBlocks, b.ClimbBlocks, b.DescentBlocks),
                 _budget.Exhausted ? $"platform budget used up ({_budget.Limit}, max_platforms): walks built with blocks only after that; "
-                                    + "openings that need platforms were skipped" : null, _deferrals);
+                                    + "openings that need platforms were skipped" : null, _deferrals, SteerResult(p));
         }
     }
 
@@ -158,9 +168,24 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     private ExploreTask Explore(ExploreDirection dir, int distance) =>
         new(dir, distance, allowDig: true, torches: _torches) { Budget = _budget, PreferBlocks = true };
 
-    public ExploreCavesTask(int radius, int maxSeconds, IEnumerable<ValuableKind> stopOn, bool collectPots, bool torches,
-        int maxPlatforms = DefaultMaxPlatforms)
+    /// <summary>direction/bias/bounds (<see cref="ExploreSteer"/>); <see cref="ExploreSteer.None"/>-like when not asked.</summary>
+    private readonly ExploreSteer _steer;
+    private TilePoint? _start;
+    private int _legStartAlong, _legsToward, _legsAway, _tunnelsToward;
+
+    private SteerReport? SteerResult(Player? p)
     {
+        if (_steer.IsNone) return null;
+        int progress = 0;
+        if (_steer.Direction != null && _start is { } st && p != null) progress = _steer.Along(Here(p)) - _steer.Along(st);
+        return new SteerReport(_steer.Direction?.ToString().ToLowerInvariant(), _steer.Direction != null ? _steer.Bias : null,
+            _steer.Bounds?.ToString(), _legsToward, _legsAway, _tunnelsToward, progress);
+    }
+
+    public ExploreCavesTask(int radius, int maxSeconds, IEnumerable<ValuableKind> stopOn, bool collectPots, bool torches,
+        int maxPlatforms = DefaultMaxPlatforms, ExploreSteer? steer = null)
+    {
+        _steer = steer ?? new ExploreSteer();
         _budget = new Core.Build.PlatformBudget(maxPlatforms);
         _radius = radius;
         _maxTicks = maxSeconds * 60;
@@ -175,6 +200,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         var p = ctx.Player;
         var here = Here(p);
         _origin ??= here;
+        _start ??= here;
+        _steer.Advance(here);
         if (_startPlatforms < 0)
         {
             _startPlatforms = HeldItemLease.PlatformCount(p);
@@ -249,7 +276,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     {
         int power = HeldItemLease.PickPower(ctx.Player);
         var pick = _pocketExhausted ? null
-            : CaveFrontier.Pick(ctx.Grid, here, _origin!.Value, _radius, IsRejected, power, ignoreFrontier: IgnoreFrontier);
+            : CaveFrontier.Pick(ctx.Grid, here, _origin!.Value, _radius, IsRejected, power, ignoreFrontier: IgnoreFrontier, steer: _steer);
         if (pick == null && _deferred.Count > 0 && !_buildTolerant && !_pocketExhausted)
         {
             _buildTolerant = true; // only openings that need building are left: take them now
@@ -260,7 +287,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             // Nothing known to walk to: light up where we stand once (toward the nearest dark opening, if any), then
             // look again.
             var focus = _torches && !_pocketExhausted && _darkFixAt != here
-                ? CaveFrontier.NearestFrontier(ctx.Grid, here, _origin!.Value, _radius, power, ignoreFrontier: IgnoreFrontier) : null;
+                ? CaveFrontier.NearestFrontier(ctx.Grid, here, _origin!.Value, _radius, power, ignoreFrontier: IgnoreFrontier, steer: _steer) : null;
             if (_torches && !_pocketExhausted && _darkFixAt != here && ExploreTask.TorchSlot(ctx.Player) is var slot and >= 0
                 && ExploreTask.NearestTorch(here, 3) == null && TorchSpot(ctx, here, slot, focus) is { } spot)
             {
@@ -272,7 +299,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             string where = _tally.Counted > 0 || _relocations > 0 ? "of the last tunnel's end" : "of the start";
             string nothing = _stallNote != null
                 ? $"no progress after {MaxStalls} walks in a row ({_stallNote})"
-                : $"nothing left to explore: no reachable unexplored opening within {_radius} tiles {where}";
+                : $"nothing left to explore: no reachable unexplored opening within {_radius} tiles {where}"
+                  + (_steer.Bounds != null ? $" inside the bounds ({_steer.Bounds})" : "");
             var status = _stallNote != null ? GameTaskStatus.Failed : GameTaskStatus.Succeeded;
             if (power <= 0)
                 return Finish(ctx, status, $"{nothing}, and no pickaxe to tunnel with");
@@ -281,7 +309,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
                 tunnelWhy = $"tunnel limit reached ({_tally.CountedHere} tunnels, {_tally.WastedHere} failed starts here)";
             else
             {
-                var decision = CaveTunnel.Choose(ctx.Grid, here, _origin!.Value, _radius, power, TunnelTried);
+                var decision = CaveTunnel.Choose(ctx.Grid, here, _origin!.Value, _radius, power, TunnelTried, steer: _steer);
                 if (decision.Choice is { } choice)
                 {
                     StartTunnel(choice, here);
@@ -293,7 +321,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             if (_relocations >= MaxRelocations) relocWhy = $"relocation limit ({MaxRelocations}) reached";
             else
             {
-                var reloc = CaveRelocate.Choose(ctx.Grid, here, power, RelocTried);
+                var reloc = CaveRelocate.Choose(ctx.Grid, here, power, RelocTried, steer: _steer);
                 if (reloc.Choice is { } r)
                 {
                     StartRelocate(r);
@@ -308,6 +336,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _legFrontier = pick.Frontier;
         _legTicks = 0;
         _revealedAtLegStart = _revealed;
+        _legStartAlong = _steer.Along(here);
         _legs++;
         _leg = Walk(pick.Stand, tolerance: 1);
         _legBest = int.MaxValue;
@@ -360,6 +389,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         {
             _relocations++;
             _relocated += covered;
+            if (_steer.IsToward(r.Dir)) _tunnelsToward++;
             _tally.NewArea();
             _lastTunnelStop = $"relocation {DirName(r.Dir)} from {r.Start}: {stop} after {covered} tiles ({dug} dug)";
             return Resume(here, "exploring a new area");
@@ -376,7 +406,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _tunnelTicks = 0;
         _breakCheckIn = BreakCheckTicks;
         _triedTunnels.Add((choice.Start, choice.Dir));
-        _corridors.Add((choice.Start, choice.Dir, CaveTunnel.MaxTiles));
+        _corridors.Add((choice.Start, choice.Dir, choice.Length));
         if (choice.Start != here)
         {
             _tunnelWalk = Walk(choice.Start, tolerance: 0);
@@ -387,7 +417,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
 
     private void BeginDigging(TunnelChoice choice)
     {
-        _tunnel = Explore(ToExplore(choice.Dir), CaveTunnel.MaxTiles);
+        _tunnel = Explore(ToExplore(choice.Dir), choice.Length);
+        if (_steer.IsToward(choice.Dir)) _tunnelsToward++;
         _mode = $"tunnelling {DirName(choice.Dir)} from {choice.Start} (unexplored space ~{choice.ToUnknown + 1} tiles away)";
     }
 
@@ -407,7 +438,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         if (here.Y <= Main.worldSurface || --_breakCheckIn > 0) return false;
         _breakCheckIn = BreakCheckTicks;
         return CaveFrontier.Pick(ctx.Grid, here, here, _radius, IsRejected, HeldItemLease.PickPower(ctx.Player),
-            ignoreFrontier: c => IgnoreFrontier(c) || (accept != null && !accept(c))) != null;
+            ignoreFrontier: c => IgnoreFrontier(c) || (accept != null && !accept(c)), steer: _steer) != null;
     }
 
     private GameTaskStatus TickDescend(GameCtx ctx, TilePoint here)
@@ -467,7 +498,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         int dug = Dug(_tunnel);
         if (!_tally.Record(dug, Covered(_tunnel))) Memory.TunnelFailed(choice.Dir, choice.Start, Now);
         _lastTunnelStop = st == GameTaskStatus.Succeeded
-            ? $"dug {DirName(choice.Dir)} {CaveTunnel.MaxTiles} tiles without reaching a cave"
+            ? $"dug {DirName(choice.Dir)} {choice.Length} tiles without reaching a cave"
             : $"{DirName(choice.Dir)} from {choice.Start} stopped: {_tunnel.Reason}";
         _tunnel = null;
         _tunnelChoice = null;
@@ -571,6 +602,12 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
         if (giveUp) _leg!.OnCancel(ctx);
         _leg = null;
+        if (_steer.Direction != null)
+        {
+            int moved = _steer.Along(here) - _legStartAlong;
+            if (moved >= 2) _legsToward++;
+            else if (moved <= -2) _legsAway++;
+        }
         ControlState.Pending = default;
         bool revealedSomething = _revealed > _revealedAtLegStart;
         // New openings may need no building: back to putting off the ones that do (those already put off stay so

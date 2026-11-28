@@ -39,10 +39,10 @@ public static class CaveFrontier
 
     public static FrontierPick? Pick(ITileGrid g, TilePoint here, TilePoint origin, int radius,
         Func<TilePoint, bool>? rejected = null, int pickPower = 0, int maxNodes = DefaultMaxNodes,
-        Func<TilePoint, bool>? ignoreFrontier = null)
+        Func<TilePoint, bool>? ignoreFrontier = null, ExploreSteer? steer = null)
     {
-        var dist = Flood(g, here, origin, radius, pickPower, maxNodes);
-        var frontiers = Frontiers(g, dist, ignoreFrontier);
+        var dist = Flood(g, here, origin, radius, pickPower, maxNodes, steer);
+        var frontiers = Frontiers(g, dist, Steered(ignoreFrontier, steer, radius));
         if (frontiers.Count == 0) return null;
 
         // Nearest frontier cell (Manhattan) and how many are in view, for every cell within ViewRadius of one.
@@ -64,10 +64,11 @@ public static class CaveFrontier
         foreach (var (s, d) in dist)
         {
             if (!near.TryGetValue(s, out var e)) continue;
-            int score = d + 2 * e.D - Math.Min(e.Count, 20) / 4;
+            int score = d + 2 * e.D - Math.Min(e.Count, 20) / 4 + (steer?.StandPenalty(here, s) ?? 0);
             if (score > bestScore || (score == bestScore && best != null && d >= best.Distance)) continue;
             if (!IsStand(g, s) || Chebyshev(s, here) < MinDistance) continue;
             if (rejected != null && rejected(s)) continue;
+            if (steer != null && steer.SkipsStand(s, radius)) continue;
             bestScore = score;
             best = new FrontierPick(s, e.F, d, unknownAt[e.F], e.Count);
         }
@@ -77,12 +78,16 @@ public static class CaveFrontier
     /// <summary>The reachable frontier cell nearest to the player (by reach cost), or null: where to aim a torch when
     /// there's nowhere to walk.</summary>
     public static TilePoint? NearestFrontier(ITileGrid g, TilePoint here, TilePoint origin, int radius, int pickPower = 0,
-        int maxNodes = DefaultMaxNodes, Func<TilePoint, bool>? ignoreFrontier = null)
+        int maxNodes = DefaultMaxNodes, Func<TilePoint, bool>? ignoreFrontier = null, ExploreSteer? steer = null)
     {
-        var dist = Flood(g, here, origin, radius, pickPower, maxNodes);
-        var f = Frontiers(g, dist, ignoreFrontier);
+        var dist = Flood(g, here, origin, radius, pickPower, maxNodes, steer);
+        var f = Frontiers(g, dist, Steered(ignoreFrontier, steer, radius));
         return f.Count == 0 ? null : f.MinBy(x => dist[x.Cell]).Cell;
     }
+
+    /// <summary>The caller's ignore filter plus the steer's (outside the bounds, too far behind the front).</summary>
+    private static Func<TilePoint, bool>? Steered(Func<TilePoint, bool>? ignore, ExploreSteer? steer, int radius) =>
+        steer == null || steer.IsNone ? ignore : c => (ignore != null && ignore(c)) || steer.SkipsFrontier(c, radius);
 
     /// <summary>Frontier cells among the reached ones (nearest first, at most <see cref="MaxFrontierCells"/>), each
     /// with its Unknown count within 2 tiles. <paramref name="ignore"/>: cells the caller doesn't count (e.g. the
@@ -102,9 +107,10 @@ public static class CaveFrontier
         return list;
     }
 
-    /// <summary>Reach cost from the player's body cells to every reachable open cell (see the class summary).</summary>
+    /// <summary>Reach cost from the player's body cells to every reachable open cell (see the class summary). With
+    /// <paramref name="steer"/> bounds, cells outside them aren't entered (nor dug through).</summary>
     public static Dictionary<TilePoint, int> Flood(ITileGrid g, TilePoint here, TilePoint origin, int radius,
-        int pickPower = 0, int maxNodes = DefaultMaxNodes)
+        int pickPower = 0, int maxNodes = DefaultMaxNodes, ExploreSteer? steer = null)
     {
         var dist = new Dictionary<TilePoint, int>();
         var done = new HashSet<TilePoint>();
@@ -125,7 +131,7 @@ public static class CaveFrontier
                 for (int k = 0; k <= MaxDigRun; k++)
                 {
                     var n = new TilePoint(c.X + dir.X * (k + 1), c.Y + dir.Y * (k + 1));
-                    if (Chebyshev(n, origin) > radius) break;
+                    if (Chebyshev(n, origin) > radius || (steer != null && !steer.MayEnter(n))) break;
                     var t = g.Get(n);
                     if (IsOpen(t))
                     {
