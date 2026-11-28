@@ -196,6 +196,39 @@ public static class Pathfinder
         finally { s.Dispose(); }
     }
 
+    /// <summary>
+    /// <see cref="FindPath"/>, and when that finds no route ("unreachable") although the pickaxe may dig, the same search
+    /// with <see cref="PathOptions.DigUnknown"/>: unseen tiles as diggable rock. Seen in game (cavern, a Life Crystal
+    /// ~100 rows above): the caves the player had come down through were dark, and every known way back up ended under an
+    /// unseen ceiling; unseen cells hold no platform and nothing to stand on to dig from, so move_to failed "unreachable"
+    /// though digging up through them works whatever they are.
+    /// </summary>
+    public static PathResult FindPathOrDigUnknown(ITileGrid grid, TilePoint start, TilePoint goal,
+        MovementProfile profile, PathOptions options)
+    {
+        var r = FindPath(grid, start, goal, profile, options);
+        if (!ShouldDigUnknown(r, profile, options)) return r;
+        var dug = FindPath(grid, start, goal, profile, options with { DigUnknown = true });
+        return dug.Success ? dug : r;
+    }
+
+    /// <summary>A failed search worth repeating with <see cref="PathOptions.DigUnknown"/>: no route (or no known stand at
+    /// the goal: it may lie in unseen rock, e.g. explore up's dig goal), digging allowed, not already digging unseen
+    /// tiles, and the search ran into some (a fully known dead end stays one).</summary>
+    public static bool ShouldDigUnknown(PathResult r, MovementProfile profile, PathOptions options) =>
+        !r.Success && !options.DigUnknown && options.AllowDig && profile.PickPower > 0 && r.SawUnknown
+        && (r.FailureReason?.StartsWith("unreachable") == true || r.FailureReason?.StartsWith("goal_not_standable") == true);
+
+    /// <summary>
+    /// <see cref="PathOptions.DigUnknown"/> searches use weighted A* with this weight on the distance estimate (the coarse
+    /// map's, see Search.BuildCoarse). With every unseen cell diggable nearly every cell is reachable, so plain A* expands
+    /// everything cheaper than the real route: the fixture's 100-row climb out of a cavern (CrystalClimbTests) took ~32000
+    /// nodes over the whole grid with the Manhattan estimate (the budget is 20000), ~23000 with the coarse map, ~1500 with
+    /// both and this weight, for a route of the same length. Weighted, it settles for a route at most this much dearer
+    /// than the cheapest; it is the fallback anyway, and replans redo it as tiles come into view.
+    /// </summary>
+    public const float DigUnknownHeuristicWeight = 2f;
+
     private struct Node
     {
         public int X, Y, Parent, Builds, DigStart, DigCount, WX, WY;
@@ -252,7 +285,8 @@ public static class Pathfinder
             _canBuild = o.AllowBuild && p.BuildItemCount > 0;
             _canChop = o.AllowDig && p.CanChopCactus;
             _buildCap = Math.Min(p.BuildItemCount, MaxBuildsTracked);
-            _t = new TileCache(grid, start, goal, _canDig ? p.PickPower : 0, p.WaterWalk, p.LavaWalk, _canChop, o.NoWork);
+            _t = new TileCache(grid, start, goal, _canDig ? p.PickPower : 0, p.WaterWalk, p.LavaWalk, _canChop, o.NoWork,
+                o.DigUnknown && _canDig);
             int usable = p.WaterWalk || p.LavaWalk ? LiquidWalk.UsableTicks(p) : int.MaxValue;
             _surfaceTicks = usable == int.MaxValue ? float.PositiveInfinity : usable;
             _ticksPerTile = LiquidWalk.TicksPerTile(p);
@@ -273,7 +307,11 @@ public static class Pathfinder
             _maxSub = Math.Max(0, p.MaxSubmergedSteps);
             _swim = p.CanSwim;
             _waterRise = Math.Clamp(p.MaxWaterJumpUp, 0, 64);
+            _hw = o.DigUnknown && _canDig ? DigUnknownHeuristicWeight : 1f;
         }
+
+        /// <summary>Weight on the heuristic (weighted A*): 1 = the cheapest path. See <see cref="DigUnknownHeuristicWeight"/>.</summary>
+        private readonly float _hw;
 
         public void Dispose()
         {
@@ -282,6 +320,7 @@ public static class Pathfinder
             ArrayPool<int>.Shared.Return(_dropMemo);
             ArrayPool<byte>.Shared.Return(_edgeMemo);
             if (_dugStamp != null) ArrayPool<int>.Shared.Return(_dugStamp);
+            if (_coarse != null) ArrayPool<int>.Shared.Return(_coarse);
             _t.Dispose();
         }
 
@@ -297,10 +336,15 @@ public static class Pathfinder
             {
                 if (!_o.BestEffort && _goalSet == null)
                     return new PathResult(false, Array.Empty<PathStep>(),
-                        $"goal_not_standable: no standable position within {GoalSearchRadius} tiles of {_requestedGoal}", 0);
+                        $"goal_not_standable: no standable position within {GoalSearchRadius} tiles of {_requestedGoal}", 0)
+                    {
+                        SawUnknown = (_t.Seen & TileCache.Unknown) != 0,
+                    };
                 _goal = _requestedGoal; // heuristic target only
             }
 
+            if (_goalSet == null && Math.Abs(_start.X - _goal.X) + Math.Abs(_start.Y - _goal.Y) >= CoarseMinDistance)
+                BuildCoarse();
             BodyHas(_start.X, _start.Y, 0xFF); // classify the start body (seeds TileCache.Seen)
             _count = 1;
             // Already under water: the start counts as the first submerged step (never rejected: the path should
@@ -357,7 +401,10 @@ public static class Pathfinder
             string why = _surfaceCut > 0
                 ? $"; water walking would run out on the way ({_surfaceTicks / 60f + LiquidWalk.MarginTicks / 60f:F0} s left, routes over liquid longer than that were dropped)"
                 : "";
-            return new PathResult(false, Array.Empty<PathStep>(), $"unreachable: searched {expanded} nodes{why}", expanded);
+            return new PathResult(false, Array.Empty<PathStep>(), $"unreachable: searched {expanded} nodes{why}", expanded)
+            {
+                SawUnknown = (_t.Seen & TileCache.Unknown) != 0,
+            };
         }
 
         /// <summary>A path may end here: a non-swimmer can't stay in liquid with nothing underfoot (it sinks) and,
@@ -458,10 +505,112 @@ public static class Pathfinder
         private int Chebyshev(int x, int y) => Math.Max(Math.Abs(x - _goal.X), Math.Abs(y - _goal.Y));
         /// <summary>Manhattan distance to the goal, or with a <see cref="PathOptions.GoalSet"/> to the set's bounding box
         /// (the set surrounds the goal: aiming at its centre would overestimate and steer past nearer members).</summary>
-        private float H(int x, int y) =>
-            _goalSet == null
+        private float H(int x, int y)
+        {
+            if (_coarse != null && CoarseH(x, y) is var c && c >= 0) return c;
+            return _goalSet == null
                 ? Math.Abs(x - _goal.X) + Math.Abs(y - _goal.Y)
                 : Math.Max(0, Math.Max(_gx0 - x, x - _gx1)) + Math.Max(0, Math.Max(_gy0 - y, y - _gy1));
+        }
+
+        // ---- coarse cost-to-goal map (the heuristic of long searches) ------------------------------------------------
+
+        /// <summary>Coarse cost from each window cell to the goal (window-indexed; <see cref="CoarseUnreached"/> = no way
+        /// there even for a 1x1 body that digs everything diggable), or null: Manhattan distance instead.</summary>
+        private int[]? _coarse;
+        private const int CoarseUnreached = int.MaxValue;
+        /// <summary>Per cell entered: open 1 (like the Manhattan estimate), liquid 2 (a swim step), diggable rock 10 (a
+        /// body moving a tile through solid rock digs a 3-tall column, 3 x <see cref="DigPerTile"/> + the step; climbing a
+        /// row digs 2 and places a platform). Cheaper rock (4) let the search wander the open caves first: 4x the nodes.</summary>
+        private const int CoarseOpen = 1, CoarseLiquid = 2, CoarseRock = 10;
+        /// <summary>Added to the Manhattan estimate of a cell the coarse map can't reach the goal from: searched last
+        /// (a route may still leave the window).</summary>
+        private const float CoarseUnreachedPenalty = 100000f;
+
+        /// <summary>
+        /// Searches whose straight-line estimate is at least this long get the coarse map as their heuristic: Manhattan
+        /// distance counts a tile of rock like a tile of air, so a search that has to dig (or go round) expands every cell
+        /// cheaper than the real route first. Seen in game (cavern, a Life Crystal ~100 rows up): "unreachable: searched
+        /// 20000 nodes" without a window.
+        /// </summary>
+        public const int CoarseMinDistance = 48;
+
+        /// <summary>Coarse estimate for the body at (x, y): the cheapest of its cells; -1 = outside the map (Manhattan).</summary>
+        private float CoarseH(int x, int y)
+        {
+            int best = CoarseUnreached;
+            for (int r = y - 2; r <= y; r++)
+                for (int c = x; c <= x + 1; c++)
+                {
+                    if (!_t.TryIndex(c, r, out int i)) return -1;
+                    if (_coarse![i] < best) best = _coarse[i];
+                }
+            if (best == CoarseUnreached)
+                return Math.Abs(x - _goal.X) + Math.Abs(y - _goal.Y) + CoarseUnreachedPenalty;
+            return best;
+        }
+
+        /// <summary>Dial's algorithm (costs 1..4) from the goal body's cells over the planning window, 4-connected, every
+        /// cell the search could ever put part of the body in: open, liquid, a door, a cactus it may cut, or rock it may
+        /// dig (unseen cells too with DigUnknown). A relaxation of the real moves (no body size, no support, no breath),
+        /// so a cell it can't reach can't reach the goal inside the window either.</summary>
+        private void BuildCoarse()
+        {
+            int size = _t.Size, w = _t.W;
+            var d = ArrayPool<int>.Shared.Rent(size);
+            Array.Fill(d, CoarseUnreached, 0, size);
+            const int buckets = CoarseRock + 1;
+            var q = new Queue<int>[buckets];
+            for (int b = 0; b < buckets; b++) q[b] = new Queue<int>();
+            int pending = 0;
+            for (int r = _goal.Y - 2; r <= _goal.Y; r++)
+                for (int c = _goal.X; c <= _goal.X + 1; c++)
+                    if (_t.TryIndex(c, r, out int gi) && d[gi] != 0)
+                    {
+                        d[gi] = 0;
+                        q[0].Enqueue(gi);
+                        pending++;
+                    }
+            int cur = 0, dist = 0;
+            Span<int> nb = stackalloc int[4];
+            while (pending > 0)
+            {
+                while (q[cur].Count == 0)
+                {
+                    cur = (cur + 1) % buckets;
+                    dist++;
+                }
+                int i = q[cur].Dequeue();
+                pending--;
+                if (d[i] != dist) continue; // stale entry
+                int cx = _t.X0 + i % w, cy = _t.Y0 + i / w;
+                // The cost of entering a cell is paid by whoever steps into it; going backwards from the goal, the cell
+                // being left (i) is the one entered.
+                int step = CoarseCost(cx, cy);
+                if (step < 0) continue;
+                nb[0] = cx - 1; nb[1] = cx + 1; nb[2] = cx; nb[3] = cx;
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = nb[k], ny = k < 2 ? cy : cy + (k == 2 ? -1 : 1);
+                    if (!_t.TryIndex(nx, ny, out int ni) || d[ni] <= dist + step) continue;
+                    if (CoarseCost(nx, ny) < 0) continue;
+                    d[ni] = dist + step;
+                    q[(cur + step) % buckets].Enqueue(ni);
+                    pending++;
+                }
+            }
+            _coarse = d;
+        }
+
+        /// <summary>Coarse cost of a cell (see BuildCoarse), -1 = impassable.</summary>
+        private int CoarseCost(int x, int y)
+        {
+            ushort f = _t.F(x, y);
+            if ((f & TileCache.Deadly) != 0) return (f & TileCache.Choppable) != 0 ? CoarseRock : -1;
+            if ((f & TileCache.Block) != 0)
+                return (f & TileCache.Door) != 0 ? CoarseOpen : (f & TileCache.Diggable) != 0 ? CoarseRock : -1;
+            return (f & TileCache.Liquid) != 0 ? CoarseLiquid : CoarseOpen;
+        }
 
         private IReadOnlySet<TilePoint>? _goalSet;
         private int _gx0, _gx1, _gy0, _gy1;
@@ -559,7 +708,7 @@ public static class Pathfinder
                 X = x, Y = y, G = g, Parent = parent, Builds = builds, Built = built, Kind = kind, Sub = sub, Rise = rise, T = t,
                 DigStart = digStart, DigCount = digCount, HasWork = hasWork, WX = wx, WY = wy, Door = door,
             };
-            _open.Enqueue(idx, g + H(x, y));
+            _open.Enqueue(idx, g + _hw * H(x, y));
         }
 
         /// <summary>The body at (x, y) stands on ground and one or two tiles to either side (two: off a 2-wide ledge) there
@@ -1691,14 +1840,16 @@ public static class Pathfinder
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
         private readonly IReadOnlySet<TilePoint>? _noWork;
+        private readonly bool _unknownAsRock;
 
         /// <summary>OR of the flags of every tile classified so far.</summary>
         public int Seen;
 
         public TileCache(ITileGrid g, TilePoint start, TilePoint goal, int pickPower, bool waterWalk = false, bool lavaWalk = false,
-            bool chopCactus = false, IReadOnlySet<TilePoint>? noWork = null)
+            bool chopCactus = false, IReadOnlySet<TilePoint>? noWork = null, bool unknownAsRock = false)
         {
             _g = g;
+            _unknownAsRock = unknownAsRock;
             _noWork = noWork is { Count: > 0 } ? noWork : null;
             _chop = chopCactus;
             _pick = pickPower;
@@ -1719,6 +1870,10 @@ public static class Pathfinder
         }
 
         public int Size => _w * _h;
+        public int X0 => _x0;
+        public int Y0 => _y0;
+        public int W => _w;
+        public int H => _h;
 
         public void Dispose()
         {
@@ -1845,7 +2000,16 @@ public static class Pathfinder
                     b |= Deadly;
                     if (_chop && t.Cactus && !t.Protected && !NoWork(x, y)) b |= Choppable;
                     break;
-                case TileKind.Unknown: b |= Unknown; break;
+                case TileKind.Unknown:
+                    b |= Unknown;
+                    // PathOptions.DigUnknown: rock the pickaxe digs (the worst case for cost; still Unknown for the
+                    // penalty). Never next to known liquid, like real rock.
+                    if (_unknownAsRock)
+                    {
+                        b |= Block | Stand;
+                        if (!NoWork(x, y) && !LiquidBeside(x, y)) b |= Diggable;
+                    }
+                    break;
             }
             if (t.Wall) b |= Wall;
             if (t.Occupied) b |= Occupied;
