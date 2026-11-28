@@ -136,10 +136,21 @@ public static class Reflexes
         var rim = RimScan(p, view.Nearby, view.NearestFlyer);
         bool rimAlert = rim.Alert && cfg.AutoDefend && phase != TaskPhase.Busy;
 
+        // A defence that can't do anything (no line of sight, out of reach, nothing closing in: Eaters of Souls over a
+        // shelter roof) releases the paused task after a few seconds (DefendStall) and re-engages once one closes in.
+        bool engaged = threat != null || view.Danger || rimAlert;
+        var (nearest, nearestName) = NearestHostile(p, view);
+        var stall = Stall.Tick(new StallInputs(engaged && cfg.AutoDefend, phase == TaskPhase.Defendable, nearest,
+            HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceHurt <= 1));
+        if (stall.Released) StallReleased(task, view, nearestName);
+        if (stall.Reengaged)
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_reengaged", Name = nearestName, Distance = MathF.Round(nearest, 1), Paused = task?.Name });
+        if (stall.Suppress) engaged = false;
+
         float healAt = HealThreshold;
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
         bool headWet = HeadInLiquid(p);
-        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, threat != null || view.Danger || rimAlert, p.statLife, p.statLifeMax2,
+        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, engaged, p.statLife, p.statLifeMax2,
             healAt, p.HasBuff(BuffID.PotionSickness) || p.potionDelay > 0,
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p)));
@@ -147,6 +158,7 @@ public static class Reflexes
         if (d.QuickHeal) QuickHeal(p);
         if (d.DefendEnded) EndDefense(p);
         if (d.SurfaceEnded) EndSurfacing(p);
+        NotePause(task, d.Surface ? "surfacing for air" : d.Defend ? "auto-defend" : null, threat?.GivenOrTypeName ?? nearestName);
         if (d.Surface) return Surface(p, task, d.SurfaceStarted);
         int? recover = AirRecovery(p, task);
         if (!d.Defend)
@@ -190,6 +202,69 @@ public static class Reflexes
         ControlState.Pending = intent;
         return true;
     }
+
+    private static readonly DefendStall Stall = new();
+
+    /// <summary>Times a stalled defence released its task since the game started.</summary>
+    public static int StallReleases { get; private set; }
+
+    /// <summary>The nearest visible hostile that could reach the player: in line of sight, or one that passes through
+    /// blocks (a Devourer). Eaters of Souls bobbing against a shelter roof are not (+∞). The name is of the nearest
+    /// visible hostile of any kind (for messages).</summary>
+    private static (float Dist, string? Name) NearestHostile(Player p, CombatKit.DefendView view)
+    {
+        if (view.Nearby == null) return (float.PositiveInfinity, null);
+        float best = float.PositiveInfinity;
+        string? name = Nearest(p, view.Nearby)?.GivenOrTypeName;
+        foreach (var n in view.Nearby)
+        {
+            float d = CombatKit.Offset(p, n).Length();
+            if (d < best && (n.noTileCollide || CombatKit.LineOfSight(p, n))) best = d;
+        }
+        return (best, name);
+    }
+
+    private static void StallReleased(IGameTask<GameCtx>? task, CombatKit.DefendView view, string? nearestName)
+    {
+        StallReleases++;
+        int n = view.Nearby?.Count ?? 0;
+        var payload = new { Kind = "auto_defend_released", Hostiles = n, Nearest = nearestName, Resumed = task?.Name, Releases = Stall.Releases };
+        if (!Stall.FirstRelease)
+        {
+            BridgeSystem.Emit(EventNames.Reflex, payload);
+            return;
+        }
+        string who = n == 1 && nearestName != null ? nearestName : $"{n} hostiles";
+        // Sticky: the coin pickups and fights that follow must not push it out before the LLM's next get_state.
+        BridgeSystem.Emit(EventNames.Reflex, payload);
+        RecentEvents.Add($"auto-defend: {who} nearby but can't reach them (in shelter?) - task {task?.Name} resumed; "
+            + "the defence re-engages when one closes in, hits or becomes hittable (use attack, leave on the other side, or wait)", sticky: true);
+    }
+
+    // The paused task's progress shows why it is paused (TaskRunner.ProgressView).
+    private static string? _pauseReflex, _pauseWho;
+    private static uint _pauseSince;
+    private static object? _pauseTask;
+
+    private static void NotePause(IGameTask<GameCtx>? task, string? reflex, string? who)
+    {
+        if (task == null || reflex == null)
+        {
+            _pauseReflex = _pauseWho = null;
+            _pauseTask = null;
+            _pauseSince = 0;
+            return;
+        }
+        if (_pauseReflex != reflex || !ReferenceEquals(_pauseTask, task)) _pauseSince = Main.GameUpdateCount;
+        _pauseReflex = reflex;
+        _pauseTask = task;
+        if (who != null || reflex != "auto-defend") _pauseWho = reflex == "auto-defend" ? who : null;
+    }
+
+    /// <summary>The running task's progress as get_task / get_state show it: prefixed with the reflex pausing it.</summary>
+    public static string? ProgressView(string? progress) =>
+        _pauseReflex == null ? progress
+            : PauseNote.Format(_pauseReflex, _pauseWho, (int)Math.Min(int.MaxValue, Main.GameUpdateCount - _pauseSince), progress);
 
     /// <summary>What <see cref="RimGuard"/> sees around the player standing on the ground: floor tiles to the nearest
     /// fatal drop on each side, whether a hostile is near enough to back off from a rim first, and which way.</summary>
@@ -390,6 +465,10 @@ public static class Reflexes
         _lastUse = _lastJump = false;
         _backingOff = _recovering = false;
         _evasion.Reset();
+        Stall.Reset();
+        _pauseReflex = _pauseWho = null;
+        _pauseTask = null;
+        _pauseSince = 0;
     }
 
     private static void EndDefense(Player p)

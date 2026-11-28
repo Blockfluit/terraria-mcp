@@ -36,6 +36,12 @@ test("check passes and reports each failure", () => {
   assert.equal(check({ alive: true }, { ...seen, deathsAfter: 1 }).length, 1);
 });
 
+test("check moved and recent_contains", () => {
+  const seen = { report: null, state: { x: 10, y: 5, life: 80, recentEvents: ["reflex: auto-defend vs Zombie", "auto-defend: 5 hostiles nearby but can't reach them"] }, inventory: {}, deathsBefore: 0, deathsAfter: 0 };
+  assert.deepEqual(check({ moved: { x: 14, y: 5, min: 4 }, recent_contains: "can't reach them" }, seen), []);
+  assert.equal(check({ moved: { x: 12, y: 5, min: 4 }, recent_contains: ["can't reach", "dig"] }, seen).length, 2);
+});
+
 test("every scenario file is valid", () => {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "scenarios");
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));

@@ -14,7 +14,7 @@ public static class RecentEvents
     /// <summary>The last deaths (get_state <c>lastDeaths</c>): never drained or evicted by other events.</summary>
     public static readonly DeathLog Deaths = new(capacity: 5);
 
-    public static void Add(string message) => Log.Add(message);
+    public static void Add(string message, bool sticky = false) => Log.Add(message, sticky);
 
     public static List<DeathView> DeathsView() => Deaths.View(Main.GameUpdateCount);
 }
