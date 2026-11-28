@@ -98,6 +98,37 @@ public sealed record HouseLayout(int X, int FloorY, int Width, int Height, DoorS
                 yield return new TilePoint(TableAim.X + dx, TableAim.Y - dy);
     }
 
+    /// <summary>
+    /// A 4×2 bed on the floor between the door and the table, leaving a free column next to the door when the house
+    /// is wide enough (11+; a door can't swing open into a tile with furniture). Null when there are fewer than 4 free
+    /// columns (width below 10). Covers columns <c>a..a+3</c>; vanilla's bed origin is its second column, so the aim
+    /// is <c>a+1</c> (<see cref="BedAim"/>).
+    /// </summary>
+    public IReadOnlyList<TilePoint>? BedFootprint()
+    {
+        if (BedLeft is not { } a) return null;
+        var tiles = new List<TilePoint>(8);
+        for (int x = a; x < a + 4; x++)
+            for (int dy = 0; dy <= 1; dy++)
+                tiles.Add(new TilePoint(x, InnerBottom - dy));
+        return tiles;
+    }
+
+    /// <summary>Left column of the bed, or null (see <see cref="BedFootprint"/>).</summary>
+    public int? BedLeft
+    {
+        get
+        {
+            int free = Width - 6; // interior minus the chair column and the 3 table columns
+            if (free < 4) return null;
+            int gap = free >= 5 ? 1 : 0;
+            return Door == DoorSide.Left ? InnerLeft + gap : InnerRight - gap - 3;
+        }
+    }
+
+    /// <summary>Where to aim the bed item (its second column, bottom row), or null.</summary>
+    public TilePoint? BedAim => BedLeft is { } a ? new TilePoint(a + 1, InnerBottom) : null;
+
     /// <summary>Torch: top interior row, above the chair.</summary>
     public TilePoint TorchTile => new(ChairAim.X, InnerTop);
 
@@ -118,8 +149,9 @@ public sealed record HouseLayout(int X, int FloorY, int Width, int Height, DoorS
 
 /// <summary>What one build step places.</summary>
 /// <remarks><see cref="Flatten"/>: hammer an existing half block / slope in the frame back to a full block.
-/// <see cref="Bench"/>: a work bench placed next to the house first, to craft the rest at (no Work Bench in range).</remarks>
-public enum HousePart { Frame, Door, BackWall, Table, Chair, Torch, Flatten, Bench }
+/// <see cref="Bench"/>: a work bench to craft the rest at (no Work Bench in range): next to the house first, or inside on
+/// the new floor at the table's spot (it then is the house's table). <see cref="Bed"/>: a bed inside (place_bed).</remarks>
+public enum HousePart { Frame, Door, BackWall, Table, Chair, Torch, Flatten, Bench, Bed }
 
 public readonly record struct HouseStep(HousePart Part, TilePoint Target);
 
@@ -208,22 +240,28 @@ public static class HousePlan
     /// that anchors blocks; <paramref name="wallAnchor"/>: an existing tile or wall that anchors walls (frame tiles
     /// count as placed). Problems (unanchorable tiles) go to <paramref name="problem"/>.
     /// </summary>
-    /// <param name="bench">Where to place a work bench first (left tile), or null.</param>
+    /// <param name="bench">Where to place a work bench (left tile), or null: first (outside the house, or one already
+    /// standing), or with <paramref name="benchInside"/> right after the frame and flattening, on the new floor (then it
+    /// is the table: no table step).</param>
+    /// <param name="bed">Aim for a bed (<see cref="HouseLayout.BedAim"/>) as the last step, or null.</param>
+    /// <param name="have">Parts already standing (a rerun): their steps are left out.</param>
     public static List<HouseStep> Steps(HouseLayout l, ISet<TilePoint> frameToPlace, ISet<TilePoint> wallsToPlace,
         Func<TilePoint, bool> tileAnchor, Func<TilePoint, bool> wallAnchor, out string? problem, ISet<TilePoint>? flatten = null,
-        TilePoint? bench = null)
+        TilePoint? bench = null, bool benchInside = false, TilePoint? bed = null, HouseHave? have = null)
     {
         problem = null;
+        have ??= HouseHave.None;
         var steps = new List<HouseStep>();
-        if (bench is { } b) steps.Add(new HouseStep(HousePart.Bench, b));
+        if (bench is { } b && !benchInside) steps.Add(new HouseStep(HousePart.Bench, b));
         var frame = FrameOrder(l, frameToPlace, tileAnchor, out var loose);
         if (loose.Count > 0)
             problem = $"nothing to attach {loose.Count} frame tile(s) to (first {loose[0]}): build on solid ground";
         steps.AddRange(frame.Select(t => new HouseStep(HousePart.Frame, t)));
         if (flatten != null)
             steps.AddRange(flatten.OrderByDescending(t => t.Y).ThenBy(t => t.X).Select(t => new HouseStep(HousePart.Flatten, t)));
-        steps.Add(new HouseStep(HousePart.Door, l.DoorAim));
-        if (problem == null)
+        if (bench is { } ib && benchInside) steps.Add(new HouseStep(HousePart.Bench, ib));
+        if (!have.Door) steps.Add(new HouseStep(HousePart.Door, l.DoorAim));
+        if (problem == null && !have.Door)
             foreach (var anchor in DoorAnchors(l))
                 if (!frameToPlace.Contains(anchor) && !tileAnchor(anchor))
                     problem = $"nothing solid at {anchor} to hold the door (doors need a block above and below)";
@@ -232,9 +270,10 @@ public static class HousePlan
         if (looseWalls.Count > 0 && problem == null)
             problem = $"nothing to attach {looseWalls.Count} background wall(s) to (first {looseWalls[0]})";
         steps.AddRange(walls.Select(t => new HouseStep(HousePart.BackWall, t)));
-        steps.Add(new HouseStep(HousePart.Table, l.TableAim));
-        steps.Add(new HouseStep(HousePart.Chair, l.ChairAim));
-        steps.Add(new HouseStep(HousePart.Torch, l.TorchTile));
+        if (!have.Table && !(benchInside && bench != null)) steps.Add(new HouseStep(HousePart.Table, l.TableAim));
+        if (!have.Chair) steps.Add(new HouseStep(HousePart.Chair, l.ChairAim));
+        if (!have.Torch) steps.Add(new HouseStep(HousePart.Torch, l.TorchTile));
+        if (bed is { } bd && !have.Bed) steps.Add(new HouseStep(HousePart.Bed, bd));
         return steps;
     }
 

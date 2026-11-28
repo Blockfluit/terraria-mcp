@@ -198,7 +198,8 @@ public static class Housing
             // A player mines a platform out of the way unless it's protected or holds something protected up.
             if (TileID.Sets.Platforms[type]) return new SiteCell(SiteTile.Platform, wall, Removable: !Protection.IsProtected(x, y));
             if (Valuables.IsNaturalDecor(type, t.TileFrameX) && !Protection.IsProtectedArea(x, y)) return new SiteCell(SiteTile.Decor, wall);
-            if (Main.tileFrameImportant[type] || TileClass.IsProtectedType(type)) return new SiteCell(SiteTile.Object, wall);
+            if (Main.tileFrameImportant[type] || TileClass.IsProtectedType(type))
+                return new SiteCell(SiteTile.Object, wall, Role: RoleOf(type), Bench: type == TileID.WorkBenches);
             if (Main.tileSolid[type])
                 return Main.tileSolidTop[type]
                     ? new SiteCell(SiteTile.Platform, wall, Removable: !Protection.IsProtected(x, y))
@@ -208,6 +209,14 @@ public static class Housing
         }
         return Liquidish(t, wall);
     }
+
+    /// <summary>What a piece of furniture counts as in a house (vanilla's RoomNeeds sets; beds by type).</summary>
+    public static HouseRole RoleOf(int type) =>
+        BedAccess.IsBed(type) ? HouseRole.Bed
+        : Array.IndexOf(TileID.Sets.RoomNeeds.CountsAsTable, type) >= 0 ? HouseRole.Table
+        : Array.IndexOf(TileID.Sets.RoomNeeds.CountsAsChair, type) >= 0 ? HouseRole.Chair
+        : Array.IndexOf(TileID.Sets.RoomNeeds.CountsAsTorch, type) >= 0 ? HouseRole.Torch
+        : HouseRole.None;
 
     /// <summary>Ground a player digs out of the way without a thought: dirt, grass of any kind, stone, mud, clay,
     /// snow. Not sand (it falls), not ore, not bricks or wood (someone's build).</summary>
@@ -254,6 +263,7 @@ public static class HouseItems
     /// <summary>3×2 tables (preferred) and 2×1 work benches: the flat surfaces the layout has room for.</summary>
     public static bool IsTable(Item it) => !it.IsAir && it.createTile is TileID.Tables or TileID.Tables2 or TileID.WorkBenches;
     public static bool IsWorkBench(Item it) => !it.IsAir && it.createTile == TileID.WorkBenches;
+    public static bool IsBed(Item it) => !it.IsAir && it.createTile >= 0 && BedAccess.IsBed(it.createTile);
 
     /// <summary>Slot of the hammer with the highest hammer power, or -1.</summary>
     public static int BestHammer(Player p)
@@ -296,6 +306,8 @@ public static class HouseItems
                 return BestHammer(p);
             case HousePart.Bench:
                 return First(p, IsWorkBench);
+            case HousePart.Bed:
+                return First(p, IsBed);
             case HousePart.Table:
                 for (int i = 0; i < 58; i++)
                     if (IsTable(p.inventory[i]) && p.inventory[i].createTile != TileID.WorkBenches) return i;
