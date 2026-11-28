@@ -979,6 +979,7 @@ public static class Pathfinder
                         if (FatalAt(x + dir * (k - 1), y)) overFatal = true;
                     }
                     float extra = 0f;
+                    int lowCross = k >= 2 ? LowCrossing(across, Math.Min(rise, maxUp), k, x, y, dir) : int.MaxValue;
                     platSpan |= plat[i0] | plat[i0 + 1];
                     ulong pp = pass[i0] & pass[i0 + 1], dd = desc[i0] & desc[i0 + 1];
                     ulong ss = stand[i0] | stand[i0 + 1], ll = liq[i0] | liq[i0 + 1];
@@ -986,7 +987,11 @@ public static class Pathfinder
                     {
                         if (ty >= y && k < 2) continue; // walking/falling covers these
                         if (ty == y && k <= walkReach) continue;
-                        int a = y - Math.Min(y, ty) + 1;
+                        // Crossing level: a higher target is crossed to one row above its feet; a target at the same
+                        // height or lower at the lowest level the body clears the whole span at (over a cactus, a
+                        // bump, a tree stump: rise, across, then down onto it), so obstacles taller than a tile no
+                        // longer need digging under or a platform pillar to get over.
+                        int a = ty >= y ? lowCross : y - ty + 1;
                         if (a > rise || across[a] < k) continue;
                         // The real arc goes higher than the box path. It bonks on anything lower than its apex, so
                         // the ceiling is the highest level the body can cross the whole distance at. A platform
@@ -1003,7 +1008,16 @@ public static class Pathfinder
                             ceiling = Math.Min(ceiling, y - r);
                             if (ceiling < a) continue;
                         }
-                        if (_p.JumpReach != null)
+                        bool overObstacle = ty >= y && a >= 2;
+                        if (overObstacle)
+                        {
+                            // Over something taller than a tile to a target no higher: checked against the real arc
+                            // (standing take-off at the edge, steering at once), tick by tick. A platform over the span
+                            // would make the follower release early (a lower arc): not modelled, not planned.
+                            if (plats != 0 || !ArcClear(x, y, dir, k, ty)) continue;
+                            extra = overFatal ? TightFatalJumpPenalty : 0f;
+                        }
+                        else if (_p.JumpReach != null)
                         {
                             // Launch level: the lowest level from which the body can cross the whole distance at
                             // every level up to the crossing level a. Anything lower blocks sideways motion until the
@@ -1017,8 +1031,8 @@ public static class Pathfinder
                         }
                         if (ty >= y)
                         {
-                            // Straight down from row y-1 to ty; platforms would catch the body.
-                            ulong need = Bits(y, ty, top);
+                            // Straight down from the crossing row y-a to ty; platforms would catch the body.
+                            ulong need = Bits(y - a + 1, ty, top);
                             if ((dd & need) != need) break; // deeper targets are blocked too
                         }
                         // Higher target: across at feet row ty-1, then down one row into ty. A platform in
@@ -1031,6 +1045,78 @@ public static class Pathfinder
                     }
                 }
             }
+        }
+
+        /// <summary>Forward clearance kept from blocks (the take-off may be a little ahead of the planned edge) and from
+        /// hazards (touching a cactus hurts), in tiles.</summary>
+        private const float ArcBlockMargin = 0.15f, ArcHazardMargin = 0.3f;
+
+        /// <summary>
+        /// The jump from (x, y) to (x + dir * k, ty), ty ≥ y, along the profile's standing arc (<see cref="MovementProfile.ArcU"/>):
+        /// take-off with the hitbox's leading edge 0.15 tiles inside the source body's edge, the move key held toward the
+        /// target. Every tick the hitbox (plus a margin: <see cref="ArcBlockMargin"/> ahead, <see cref="ArcHazardMargin"/>
+        /// around for hazards) must be clear; the arc must be over the target (the JumpModel landing rule plus a quarter
+        /// tile) by the time the feet come down to its row.
+        /// </summary>
+        private bool ArcClear(int x, int y, int dir, int k, int ty)
+        {
+            var arcU = _p.ArcU;
+            var arcRise = _p.ArcRise;
+            if (arcU == null || arcRise == null) return false;
+            const float w = PlayerPhysics.HitboxWidth, hTiles = PlayerPhysics.HitboxHeightPx / (float)PlayerPhysics.TilePx;
+            float lead0 = -0.15f;
+            float landLead = k - 2 - 0.125f + w + 0.25f;
+            float drop = (ty - y) * (float)PlayerPhysics.TilePx;
+            for (int i = 1; i < arcU.Count; i++)
+            {
+                float lead = lead0 + arcU[i];
+                float riseTiles = arcRise[i] / PlayerPhysics.TilePx;
+                bool descending = arcRise[i] < arcRise[i - 1];
+                if (descending && arcRise[i] <= -drop)
+                    return lead >= landLead;
+                // Body box in forward units u (0 = the source body's leading edge) and rows (feet bottom at y + 1 - rise).
+                float bottom = y + 1 - riseTiles, topRow = bottom - hTiles;
+                if (!BoxClear(x, dir, lead - w, lead + ArcBlockMargin, topRow, bottom, TileCache.Block)) return false;
+                if (!BoxClear(x, dir, lead - w - ArcHazardMargin, lead + ArcHazardMargin, topRow - ArcHazardMargin,
+                        bottom + ArcHazardMargin, TileCache.Deadly)) return false;
+            }
+            return false;
+        }
+
+        /// <summary>No cell of the box (forward units u0..u1 from the source body's leading edge, rows top..bottom in tile
+        /// units) has <paramref name="flags"/>; the source body's own cells never count.</summary>
+        private bool BoxClear(int x, int dir, float u0, float u1, float top, float bottom, ushort flags)
+        {
+            const float eps = 0.01f;
+            int j0 = (int)MathF.Floor(u0 + eps), j1 = (int)MathF.Floor(u1 - eps);
+            int r0 = (int)MathF.Floor(top + eps), r1 = (int)MathF.Floor(bottom - eps);
+            for (int j = j0; j <= j1; j++)
+            {
+                int c = dir > 0 ? x + 2 + j : x - 1 - j;
+                for (int r = r0; r <= r1; r++)
+                    if (!InSource(c, r) && (_t.F(c, r) & flags) != 0 && !(flags == TileCache.Block && RecentlyDug(c, r))) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The lowest level (feet tiles above y) at which the body can move k tiles across from (x, y), for a jump to a
+        /// target at the same height or lower; int.MaxValue when none up to <paramref name="rise"/> (at most MaxJumpUp: the
+        /// feet must really get that high). Over a hazard
+        /// (cactus, spikes) the arc keeps one more row of air: the real hitbox drifts, and touching one hurts.
+        /// </summary>
+        private int LowCrossing(Span<int> across, int rise, int k, int x, int y, int dir)
+        {
+            int a = 1;
+            while (a <= rise && across[a] < k) a++;
+            if (a > rise) return int.MaxValue;
+            if (a == 1) return 1;
+            // Something stood in the way below level a: a hazard right under the crossing row?
+            int c0 = dir > 0 ? x + 2 : x - k, c1 = dir > 0 ? x + 1 + k : x - 1;
+            for (int c = c0; c <= c1; c++)
+                if ((_t.F(c, y - a + 1) & TileCache.Deadly) != 0)
+                    return a + 1 <= rise && across[a + 1] >= k ? a + 1 : int.MaxValue;
+            return a;
         }
 
         /// <summary>Tiles less horizontal reach for a jump that starts in a puddle (see Jumps).</summary>

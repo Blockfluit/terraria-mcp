@@ -82,10 +82,34 @@ public static class JumpModel
                     reach[MovementProfile.ReachIndex(maxUp, c, h0, dy)] = Math.Clamp(k, 0, MaxGapModelled);
                 }
         }
+        var (arcU, arcRise) = StandingArc(phys);
         return baseProfile with
         {
             MaxJumpUp = maxUp, MaxJumpGap = reach.Max(), JumpReach = reach, MaxWaterJumpUp = WaterJumpUp(),
+            ArcU = arcU, ArcRise = arcRise,
         };
+    }
+
+    /// <summary>
+    /// A held jump from a standing start with the move key held toward the target from the first tick (what the follower
+    /// does for a jump over an obstacle: take off standing at the edge, steer at once): per tick after the move, tiles
+    /// moved forward and feet height above the takeoff (px), until the feet are <see cref="MaxUpModelled"/> + 2 tiles
+    /// below it.
+    /// </summary>
+    public static (float[] U, float[] Rise) StandingArc(PlayerPhysics p)
+    {
+        var v = Vertical(p, float.MaxValue);
+        var u = new float[v.Count];
+        var rise = new float[v.Count];
+        float x = 0, vx = 0;
+        for (int i = 1; i < v.Count; i++)
+        {
+            vx = RunRight(vx, onGround: i == 1, p);
+            x += vx;
+            u[i] = x / PlayerPhysics.TilePx;
+            rise[i] = v[i].Rise;
+        }
+        return (u, rise);
     }
 
     private readonly record struct Sample(float Rise, float Vy);

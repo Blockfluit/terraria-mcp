@@ -357,7 +357,7 @@ public sealed class PathFollower
         float txs = Tx(s);
         bool ready;
         _shaft ??= ShaftLaunch(grid, s, t, dir);
-        if (_shaft > 0)
+        if (_shaft != 0)
         {
             // A run-up would carry the hitbox under the overhang / into the hazard: take off standing at the edge.
             _shaftCleared = false; // (a retry after landing back on the source starts over)
@@ -474,10 +474,14 @@ public sealed class PathFollower
     /// <item>Cactus / lava / spikes below the launch level between source and target: the run-up carried the hitbox
     /// into them before the feet had risen above them.</item>
     /// </list>
-    /// Returns that launch level (feet tiles above s.Y) for such a jump, else 0. The follower then takes off standing and
+    /// Returns that launch level (feet tiles above s.Y) for such a jump, <see cref="ArcTakeoff"/> for a jump over an obstacle to a target no higher, else 0. The follower then takes off standing and
     /// keeps the hitbox inside the source columns until the feet are up there.
     /// </summary>
-    internal static int ShaftLaunch(ITileGrid grid, TilePoint s, TilePoint t, int dir)
+    /// <summary><see cref="ShaftLaunch"/>: a jump over an obstacle along the standing arc (take off standing at the edge,
+    /// steer toward the target from the first tick).</summary>
+    public const int ArcTakeoff = -1;
+
+    public static int ShaftLaunch(ITileGrid grid, TilePoint s, TilePoint t, int dir)
     {
         if (dir == 0) return 0;
         static bool Deadly(TileInfo i) => i.Kind is TileKind.Lava or TileKind.Hazard;
@@ -494,6 +498,12 @@ public sealed class PathFollower
             return true;
         }
         int launch = s.Y - Math.Min(s.Y, t.Y) + 1;
+        if (t.Y >= s.Y && !ClearAt(1))
+        {
+            // Over something taller than a tile to a target no higher: the planner checked the standing arc
+            // (Pathfinder.ArcClear), so take off standing at the edge and steer at once.
+            return ArcTakeoff;
+        }
         while (launch > 0 && ClearAt(launch - 1)) launch--;
         if (launch <= 0) return 0;
         int c = dir > 0 ? s.X + 2 : s.X - 1;
