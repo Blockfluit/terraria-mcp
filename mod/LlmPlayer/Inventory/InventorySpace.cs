@@ -62,6 +62,11 @@ public static class InventorySpace
         if (++_ticks < ScanTicks) return;
         _ticks = 0;
         if (FreeSlots(p) > 0) return; // a free slot takes anything
+        // Keep a slot free: with the inventory full, one listed junk stack goes to the trash right away, so whatever
+        // drops next (a Life Crystal, Stingers, a key) fits. Seen in game: explore_caves left a mined Life Crystal and
+        // Stingers on the ground while 700 listed Mud Blocks filled a slot (the per-item rule below only fires for
+        // items it rates valuable, at most MaxTrashesPerTask per task).
+        if (KeepSlotFree(p)) return;
         var (px, py) = StateReader.StandingTile(p);
         long r2 = (long)NearRadius * NearRadius;
         for (int i = 0; i < Main.maxItems; i++)
@@ -89,6 +94,29 @@ public static class InventorySpace
         BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = x, Y = y, FreeSlots = FreeSlots(p), Suggestion = hint });
         RecentEvents.Add($"inventory full: {it.Name}{(it.stack > 1 ? $" x{it.stack}" : "")} not picked up at ({x},{y})");
         return false;
+    }
+
+    /// <summary>Trash the largest stack of a trash_when_full item (the inventory is full). True if one was trashed.</summary>
+    private static bool KeepSlotFree(Player p)
+    {
+        if (TrashWhenFull.Count == 0) return false;
+        int best = -1;
+        for (int i = 0; i < FullInventory.MainSlots; i++)
+        {
+            var it = p.inventory[i];
+            if (it == null || it.IsAir || it.favorited) continue;
+            if (!TrashWhenFull.Any(n => string.Equals(n, it.Name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (best < 0 || it.stack > p.inventory[best].stack) best = i;
+        }
+        if (best < 0) return false;
+        var junk = p.inventory[best];
+        string name = junk.Name;
+        int count = junk.stack;
+        p.trashItem = junk.Clone();
+        junk.TurnToAir();
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_trash", Trashed = name, Count = count, Slot = best, For = "a free slot" });
+        RecentEvents.Add($"reflex: trashed {name} x{count} to keep an inventory slot free");
+        return true;
     }
 
     /// <summary>The auto-junk policy for <paramref name="incoming"/>: trash one listed stack. True if one was trashed.</summary>
