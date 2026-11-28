@@ -171,6 +171,10 @@ instances in parallel. A scenario:
             "buff": "Water Walking", "inventory": {"Life Crystal": ">=1"}, "reason_contains": "..."}}
 ```
 
+- `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
+  `report.result`. A `"report": true` scenario's metrics also show `used N platforms, M blocks` (inventory before the
+  steps minus after: any "… Platform", and the cheap blocks walks build with).
+
 - The anchor is `spawnX + dx`, `y = 0.45 * worldSurface` (from `dev_status.world`, test instances only): sky above
   the spawn area, below the space layer (low gravity starts at 0.35 * worldSurface), on any world size. Every
   `x/x1/x2` and `y/y1/y2` in setup, steps and expect is shifted by it. Each scenario clears its own box first, so it
@@ -212,7 +216,7 @@ chasms 7 and 10 wide, 126 deep, with ledges; one with Eaters of Souls: the insta
 thought"), `31-chasm-real*` (the corruption_chasm fixture, both ways; its `^` are spikes here) and `32-course-*`
 (explore tunnel / surface and move_to over trees, cacti, bumps, a hill, gaps and a pond). `35-cactus-box-*`: boxed in by
 cacti too tall to jump on an obsidian floor; with a Copper Axe move_to / explore cut the cactus beside them and walk out
-(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
+(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
 with Eaters of Souls; variants god, mortal (Wooden Sword, 100 life) and mortal-bow (Platinum Bow, 140 life); a fatal
 fall shows as a worst hit of hundreds, deaths prevented in god mode).
 They are regression tests: some may fail until the behaviour they describe is fixed.
