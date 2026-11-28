@@ -162,7 +162,7 @@ for (const s of scenarios) { const p = validate(s); if (p.length) { console.erro
 // Benchmark scenarios expand into one run per variant × repeat; --filter matches the file, the name or a variant label.
 // Summary rows are keyed by scenario + variant, so equal labels in different scenarios stay apart.
 const queue = scenarios
-  .flatMap((s) => expandRuns(s).map((r) => ({ ...r.scenario, label: r.label === s.name ? s.name : r.label ? `${s.name} | ${r.label}` : null,
+  .flatMap((s) => expandRuns(s).map((r) => ({ ...r.scenario, label: r.label === s.name ? s.name : r.label ? `${s.name} / ${r.label}` : null,
     name: r.label ? `${s.name} [${r.label} #${r.rep}]` : s.name })))
   .filter((s) => !filter || s.name.includes(filter) || s.file.includes(filter));
 const results = [];
