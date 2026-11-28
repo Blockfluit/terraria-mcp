@@ -60,6 +60,7 @@ public sealed class TaskHost : ModSystem
         Runner = new TaskRunner<GameCtx>();
         Runner.Finished += OnFinished;
         Runner.FinishNote = LlmPlayer.Inventory.InventorySpace.FinishNote; // "inventory full: … not picked up" 
+        Runner.ProgressView = Reflexes.ProgressView; // "paused: auto-defend vs Eater of Souls (12 s) | …" 
         ControlState.Changed += OnDriverChanged;
         ControlState.TaskLabel = Label;
         BridgeSystem.Tick += OnTick;

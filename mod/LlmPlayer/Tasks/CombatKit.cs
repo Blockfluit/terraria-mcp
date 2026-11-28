@@ -127,6 +127,13 @@ public static class CombatKit
     /// <summary>The game tick the local player last took a hit (any source; its knockback starts then). 0 = never.</summary>
     public static uint LastHurtTick { get; internal set; }
 
+    /// <summary>The game tick the local player last hit an NPC (melee or projectile). 0 = never.</summary>
+    public static uint LastHitNpcTick { get; internal set; }
+
+    /// <summary>Ticks since the local player last hit an NPC, or int.MaxValue.</summary>
+    public static int TicksSinceHitNpc =>
+        LastHitNpcTick == 0 || LastHitNpcTick > Main.GameUpdateCount ? int.MaxValue : (int)Math.Min(int.MaxValue, Main.GameUpdateCount - LastHitNpcTick);
+
     /// <summary>Ticks since the local player last took a hit, or int.MaxValue.</summary>
     public static int TicksSinceHurt =>
         LastHurtTick == 0 || LastHurtTick > Main.GameUpdateCount ? int.MaxValue : (int)Math.Min(int.MaxValue, Main.GameUpdateCount - LastHurtTick);
@@ -366,6 +373,11 @@ public sealed class CombatContactTracker : ModPlayer
     public override void PostHurt(Player.HurtInfo info)
     {
         if (Player.whoAmI == Main.myPlayer) CombatKit.LastHurtTick = Main.GameUpdateCount;
+    }
+
+    public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        if (Player.whoAmI == Main.myPlayer) CombatKit.LastHitNpcTick = Main.GameUpdateCount;
     }
 }
 

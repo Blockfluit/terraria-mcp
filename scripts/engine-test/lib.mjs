@@ -72,6 +72,17 @@ export function check(expect = {}, seen) {
     const dx = Math.abs(state.x - x), dy = Math.abs(state.y - y);
     if (dx > tol || dy > tol) f.push(`player at (${state.x},${state.y}), expected within ${tol} of (${x},${y})`);
   }
+  if (expect.moved) {
+    // moved: {x, y, min}: the player ended at least `min` tiles (Chebyshev) from (x, y), e.g. out of a shelter.
+    const { x, y, min = 1 } = expect.moved;
+    const d = Math.max(Math.abs(state.x - x), Math.abs(state.y - y));
+    if (d < min) f.push(`player at (${state.x},${state.y}), only ${d} tile(s) from (${x},${y}); expected >= ${min}`);
+  }
+  for (const want of [].concat(expect.recent_contains ?? [])) {
+    // recent_contains: text the LLM-visible recent events (get_state.recentEvents, drained by the final read) include.
+    const ev = state.recentEvents ?? [];
+    if (!ev.some((e) => String(e).includes(want))) f.push(`no recent event containing '${want}' (got: ${ev.join(" / ") || "none"})`);
+  }
   if (expect.alive && (state.life <= 0 || seen.deathsAfter > seen.deathsBefore))
     f.push(`the player died (${seen.deathsAfter - seen.deathsBefore} death(s), life ${state.life})`);
   if (expect.life_min !== undefined && state.life < expect.life_min) f.push(`life ${state.life} < ${expect.life_min}`);

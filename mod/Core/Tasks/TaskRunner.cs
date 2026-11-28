@@ -37,9 +37,21 @@ public sealed class TaskRunner<TCtx>
     /// left behind because the inventory was full. Called once per finish; null/empty = nothing to add.</summary>
     public Func<string?>? FinishNote { get; set; }
 
+    /// <summary>Optional: what a running task's progress shows (get_task, get_state, the indicator), given the task's own
+    /// progress, e.g. "paused: auto-defend vs Eater of Souls (12 s) | walking: 30 tiles remaining" while a reflex
+    /// pauses it. Null/returning the input = the task's own progress. Finished reports always keep the task's own.</summary>
+    public Func<string?, string?>? ProgressView { get; set; }
+
     public TaskReport? Current => _task == null
         ? null
-        : new TaskReport(_task.Name, GameTaskStatus.Running, _task.Reason, _task.Progress, _task.Result);
+        : new TaskReport(_task.Name, GameTaskStatus.Running, _task.Reason, View(_task.Progress), _task.Result);
+
+    private string? View(string? progress)
+    {
+        if (ProgressView == null) return progress;
+        try { return ProgressView(progress); }
+        catch { return progress; }
+    }
 
     public void Start(IGameTask<TCtx> task, TCtx ctx)
     {

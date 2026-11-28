@@ -1,0 +1,138 @@
+{
+  "name": "hole shelter under hovering Eaters of Souls: explore left (bow) gets out",
+  "why": "instance 0: after a night in shelter {mode:'hole'}, explore stayed paused a whole day: Eaters of Souls hovered over the roof, out of the bow's sight and the sword's reach, and 'a hostile within 6 tiles' kept auto-defend on. The stalled defence must release the task within ~5 s (recent event 'can't reach them') and the task must get out",
+  "anchor": {
+    "dx": -1600
+  },
+  "setup": {
+    "place_tiles": [
+      {
+        "x1": -70,
+        "y1": -40,
+        "x2": 70,
+        "y2": 14,
+        "clear": true
+      },
+      {
+        "x1": -70,
+        "y1": 0,
+        "x2": 70,
+        "y2": 10,
+        "tile": "Ebonstone"
+      },
+      {
+        "x1": -70,
+        "y1": 0,
+        "x2": 70,
+        "y2": 0,
+        "tile": "CorruptGrass"
+      },
+      {
+        "x1": 0,
+        "y1": 0,
+        "x2": 1,
+        "y2": 3,
+        "clear": true
+      },
+      {
+        "x1": 0,
+        "y1": 0,
+        "x2": 1,
+        "y2": 0,
+        "tile": "Dirt"
+      }
+    ],
+    "x": 0,
+    "y": 3,
+    "clear_inventory": true,
+    "items": [
+      {
+        "name": "Light's Bane"
+      },
+      {
+        "name": "Platinum Bow"
+      },
+      {
+        "name": "Wooden Arrow",
+        "count": 300
+      },
+      {
+        "name": "Iron Pickaxe"
+      },
+      {
+        "name": "Dirt Block",
+        "count": 100
+      },
+      {
+        "name": "Lesser Healing Potion",
+        "count": 10
+      }
+    ],
+    "life": 200,
+    "time": "5:00",
+    "god": false,
+    "spawn": [
+      {
+        "npc": "Eater of Souls",
+        "x": -3,
+        "y": -6
+      },
+      {
+        "npc": "Eater of Souls",
+        "x": 0,
+        "y": -5
+      },
+      {
+        "npc": "Eater of Souls",
+        "x": 3,
+        "y": -6
+      },
+      {
+        "npc": "Eater of Souls",
+        "x": -1,
+        "y": -7
+      },
+      {
+        "npc": "Eater of Souls",
+        "x": 2,
+        "y": -8
+      }
+    ]
+  },
+  "settle_s": 0.5,
+  "steps": [
+    {
+      "method": "set_reflexes",
+      "params": {
+        "auto_defend": true,
+        "weapon": "Platinum Bow",
+        "quick_heal_threshold": 0.5,
+        "pause_when_idle": false
+      }
+    },
+    {
+      "method": "wait",
+      "params": {
+        "seconds": 3
+      },
+      "run_s": 2
+    },
+    {
+      "method": "explore",
+      "params": {
+        "direction": "left",
+        "surface": true
+      },
+      "run_s": 15
+    }
+  ],
+  "expect": {
+    "alive": true,
+    "moved": {
+      "x": 0,
+      "y": 3,
+      "min": 3
+    },
+    "recent_contains": "can't reach them"
+  }
+}
