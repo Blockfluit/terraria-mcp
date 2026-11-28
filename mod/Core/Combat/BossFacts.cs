@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu and King Slime only. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime and Skeletron. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -51,7 +51,33 @@ public static class BossFacts
             "Drops a Solidifier, often a Slime Hook, Slime Gun, Slimy Saddle or Ninja armor piece.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime };
+    public static readonly BossFact Skeletron = new(
+        Key: "skeletron",
+        Name: "Skeletron",
+        Summon: "talk to the Old Man at the Dungeon entrance at night and press Curse (talk_to_npc name \"Old Man\" "
+            + "option \"curse\"); it spawns at once. After its first defeat only a Clothier Voodoo Doll summons it",
+        Recipe: "none (no summon item before the first kill)",
+        SummonWhen: "night only (7:30 PM - 4:30 AM), once per night: the Old Man won't offer Curse again until the next day",
+        NaturalSpawn: "never",
+        Leaves: "never by itself: at dawn (4:30 AM) it enrages (permanent spin, 9999 damage and defense, kills on "
+            + "touch), so summon right after dusk. Despawns if every player is dead or far away",
+        Stats: "Head 4400 life, 10 defense, contact 32 (seen ~25-31 per hit through 17 defense); Hands 600 life, 14 "
+            + "defense, contact 20 (~12-18 per hit), both fly through blocks. Every ~13.3 s the head spins for ~6.7 s: "
+            + "defense 0, chases you at only ~5.6 tiles/s (you run ~9). Right after a spin it flies back up over you from "
+            + "floor level at up to ~20 tiles/s: the hardest hits, deadly at an arena end. In Classic killing the hands "
+            + "doesn't lower the head's defense, but removes their swipes. Inside the Dungeon before its defeat, "
+            + "Dungeon Guardians kill instantly: fight it outside on the surface",
+        Tips: new[]
+        {
+            "Arena: flat ground or one platform row at least 100 tiles long (120+ is better) next to the Dungeon entrance, nothing to trip over, no walls inside; the ends must be solid ground or blocks (a sky bridge you can be knocked off kills by fall damage).",
+            "Benchmarked (160 life, 9+8 defense, 27 Lesser Healing Potions): attack target \"boss\", weapon Musket + Musket Ball, strategy auto (default), target_part \"hands_first\", heal_below 0.5, retreat_below 0, arena {x1,x2} = the arena's ends. auto waits near a quarter point of the arena while the head hovers and runs to the far side while it spins, so a spin never ends at an arena end.",
+            "Engine results with those params: Musket 15 kills in 16 fights (~85 s each), Platinum Bow + Jester's Arrows 10 in 10 (~2 min). Shooting only the head was faster but died in about half the fights; strategy hold died at the second spin every time.",
+            "Drink an Ironskin Potion (+8 defense) before cursing; Regeneration and Swiftness help too.",
+            "Never fight it inside the Dungeon (Dungeon Guardian) or at day.",
+            "Drops (Classic): 5-15 Healing Potions, often Skeletron Hand / Book of Skulls / Skeletron Mask; opens the Dungeon (Old Man becomes the Clothier, Water Bolt, Muramasa, Cobalt Shield, Golden Keys).",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron };
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -59,6 +85,7 @@ public static class BossFacts
         string q = Norm(query);
         if (q is "eoc" or "eye") return EyeOfCthulhu;
         if (q is "ks" or "slime") return KingSlime;
+        if (q is "skeletronhead" or "oldman" or "dungeon") return Skeletron;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

@@ -79,6 +79,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private readonly MinionFocus _focus;
     private (int Id, int Type, uint Since)? _minion;
     private int _dropTicks;
+    private readonly TargetPart _targetPart;
+    private readonly SpinDetector _spin = new();
 
     public string Name => "attack";
     public string? Reason { get; private set; }
@@ -96,8 +98,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// <param name="keepDistance">kite / flee_and_shoot distance in tiles (default 12).</param>
     public AttackTask(NPC target, bool all = false, float radius = 25f, float retreatBelow = 0.3f,
         ArenaBounds? arena = null, bool killMinions = false, float? healBelow = null, WeaponLoadout? loadout = null,
-        float? keepDistance = null)
+        float? keepDistance = null, TargetPart targetPart = TargetPart.Main)
     {
+        _targetPart = targetPart;
         _loadout = loadout ?? new WeaponLoadout(null, null, true, AttackStrategy.Auto);
         _keep = Strategies.Keep(keepDistance);
         _all = all;
@@ -327,8 +330,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         bool los = CombatKit.LineOfSight(p, npc);
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).
         bool backOff = SwingRhythm(p, strategy, _lastBossDist, w.Reach);
+        // Skeletron: whether the head spins, from its sprite's rotation (what the player sees) while it is visible.
+        bool? spinning = _type == NPCID.SkeletronHead ? _spin.Tick(visible ? npc.rotation : null) : null;
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            strategy, _keep, backOff));
+            strategy, _keep, backOff, spinning, _keep));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
 
@@ -347,9 +352,15 @@ public sealed class AttackTask : IGameTask<GameCtx>
             _dropTicks--;
         }
 
-        // Aim: the focused minion if it can be hit, else the boss.
+        // Aim: the focused minion if it can be hit, else (target_part hands_first) a part of the boss, else the boss.
         NPC aimAt = npc;
         bool fire = d.Fire;
+        if (_targetPart == TargetPart.PartsFirst && PickPart(p, npc) is { } part)
+        {
+            aimAt = part;
+            fire = true;
+            if (_minion?.Id != part.whoAmI) _minion = (part.whoAmI, part.type, Main.GameUpdateCount);
+        }
         if (minionId is { } mid && Main.npc[mid] is { active: true } m)
         {
             var mo = CombatKit.Offset(p, m);
@@ -373,6 +384,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)")
             + $", {_loadout.Label(p)}" + (ammo is { } a ? $" ({a} ammo)" : "") + $", {Strategies.Name(strategy)}"
             + (aimAt != npc ? $", shooting {aimAt.GivenOrTypeName} first" : "")
+            + (spinning == true ? $", it SPINS (running from it)" : "")
             + (d.Evading ? ", dodging" : "") + (d.Crossing ? ", running under it" : "")
             + (d.Cornered ? ", CORNERED (little arena left behind you)" : "")
             + $"; life {p.statLife}/{p.statLifeMax2}" + (sick ? " (potion sickness)" : "")
@@ -381,6 +393,23 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+
+    /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands: visible, in line of sight,
+    /// least life first; <see cref="PartFocus"/>), or null.</summary>
+    private NPC? PickPart(Player p, NPC boss)
+    {
+        if (boss.type != NPCID.SkeletronHead) return null;
+        var screen = Visibility.Screen;
+        var parts = new List<PartFocus.Part>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.type != NPCID.SkeletronHand || (int)n.ai[1] != boss.whoAmI) continue;
+            if (!TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
+            parts.Add(new PartFocus.Part(n.whoAmI, n.life, CombatKit.Offset(p, n).Length(),
+                Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n)));
+        }
+        return PartFocus.Pick(parts) is { } id ? Main.npc[id] : null;
+    }
 
     /// <summary>hit_and_run: did a swing just start in reach? Then back off for a moment (<see cref="HitAndRunRhythm"/>).</summary>
     private bool SwingRhythm(Player p, AttackStrategy strategy, float dist, float reach)
@@ -471,6 +500,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         {
             _bossMove.Reset();
             _focus.Reset();
+            _spin.Reset();
             _minion = null;
             _stats.ObserveBoss(_targetName, npc.life, npc.lifeMax);
         }
