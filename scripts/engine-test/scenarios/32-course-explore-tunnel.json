@@ -1,6 +1,6 @@
 {
  "name": "surface obstacle course: explore-tunnel",
- "why": "user feedback: explore digs under trees and cacti instead of jumping over them; measures explore (tunnel/surface) and move_to over a flat grass strip with trees, cacti, 1-4 tall bumps, a 5-tall hill, 2-4 wide gaps and a pond",
+ "why": "user feedback: explore digs under trees and cacti instead of jumping over them; measures explore (tunnel/surface) and move_to over a flat grass strip with trees, cacti, 1-4 tall bumps, a 5-tall hill, 2-4 wide gaps (5 deep) and a pond",
  "anchor": {
   "dx": -1000
  },
@@ -122,14 +122,14 @@
     "x1": 92,
     "y1": 0,
     "x2": 93,
-    "y2": 8,
+    "y2": 4,
     "clear": true
    },
    {
     "x1": 100,
     "y1": 0,
     "x2": 102,
-    "y2": 8,
+    "y2": 4,
     "clear": true
    },
    {
@@ -150,7 +150,7 @@
     "x1": 118,
     "y1": 0,
     "x2": 121,
-    "y2": 8,
+    "y2": 4,
     "clear": true
    },
    {
