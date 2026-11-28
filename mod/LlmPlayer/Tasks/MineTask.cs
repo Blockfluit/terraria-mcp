@@ -188,7 +188,7 @@ public sealed class MineTask : IGameTask<GameCtx>
             {
                 if (area) { skipped.Add(t, Main.tileAxe[tile.TileType] ? "tree" : "hammer-only"); continue; }
                 throw new CommandError(ErrorCodes.BadParams,
-                    Main.tileAxe[tile.TileType] ? $"{t} ({name}) needs an axe: use chop_tree" : $"{t} ({name}) needs a hammer, not a pickaxe");
+                    Main.tileAxe[tile.TileType] ? $"{t} ({name}) needs an axe: use chop_tree x={t.X} y={t.Y}" : $"{t} ({name}) needs a hammer, not a pickaxe");
             }
             if (!WorldGen.CanKillTile(t.X, t.Y))
             {

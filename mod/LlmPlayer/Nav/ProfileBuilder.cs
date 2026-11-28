@@ -68,6 +68,7 @@ public static class ProfileBuilder
             SafeFallTiles = Math.Max(0, 25 + p.extraFall - 5),
             NoFallDamage = p.noFallDmg || p.equippedWings != null,
             PickPower = allowDig ? HeldItemLease.PickPower(p) : 0,
+            CanChopCactus = allowDig && ChopTreeTask.BestAxe(p) >= 0,
             BuildItemCount = allowBuild
                 ? Core.Build.BuildReserve.Budget(HeldItemLease.PlatformCount(p), HeldItemLease.BlockCount(p), platformReserve, released: platformReserve <= 0)
                 : 0,

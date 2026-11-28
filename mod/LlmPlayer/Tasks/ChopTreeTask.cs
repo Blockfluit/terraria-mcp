@@ -14,7 +14,8 @@ namespace LlmPlayer.Tasks;
 /// (<see cref="TileWorker"/>) until it's gone (vanilla then fells everything above it). Afterwards it collects the
 /// wood that dropped nearby (a <see cref="PickUpTask"/> limited to items that appeared during the chop, radius 12,
 /// 6 s). Progress: "walking to tree (N tiles remaining)" / "chopping (x,y)" / "collecting drops: …".
-/// Resolve and validate the base with <see cref="ResolveBase"/> before starting.
+/// Resolve and validate the base with <see cref="ResolveBase"/> before starting. With coordinates it also cuts a cactus
+/// (vanilla: an axe tile; cutting its bottom brings the rest down); without, it only looks for trees.
 /// </summary>
 public sealed class ChopTreeTask : IGameTask<GameCtx>
 {
@@ -74,7 +75,7 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
             return Finish(ctx, GameTaskStatus.Succeeded, SkipNote());
         }
 
-        bool gone = !IsTreeTile(_base.X, _base.Y);
+        bool gone = !IsTreeTile(_base.X, _base.Y) && !IsCactusTile(_base.X, _base.Y);
         if (!gone && Protection.IsProtected(_base.X, _base.Y))
             return Finish(ctx, GameTaskStatus.Failed, $"{_base} became protected; stopped");
 
@@ -154,6 +155,14 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
         return best;
     }
 
+    /// <summary>A cactus tile (TileID.Cactus): cut with an axe like a tree, but it hurts on touch.</summary>
+    public static bool IsCactusTile(int x, int y)
+    {
+        if (!WorldGen.InWorld(x, y)) return false;
+        var tile = Main.tile[x, y];
+        return tile.HasTile && tile.TileType == Terraria.ID.TileID.Cactus;
+    }
+
     public static bool IsTreeTile(int x, int y)
     {
         if (!WorldGen.InWorld(x, y)) return false;
@@ -175,12 +184,16 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
         {
             if (!WorldGen.InWorld(a.X, a.Y, 10)) throw new CommandError(ErrorCodes.BadParams, $"{a} is outside the world");
             if (!Visibility.IsTileVisible(a.X, a.Y)) throw new CommandError(ErrorCodes.NotVisible, $"{a} is not visible (unexplored or dark)");
-            if (!IsTreeTile(a.X, a.Y)) throw new CommandError(ErrorCodes.BadParams, $"no tree at {a} (use find category=tree)");
-            var trunk = TreeMath.FindBase(IsTreeTile, a) ?? throw new CommandError(ErrorCodes.BadParams, $"no tree at {a}");
+            bool cactus = !IsTreeTile(a.X, a.Y) && IsCactusTile(a.X, a.Y);
+            if (!IsTreeTile(a.X, a.Y) && !cactus)
+                throw new CommandError(ErrorCodes.BadParams, $"no tree or cactus at {a} (use find category=tree)");
+            Func<int, int, bool> isPart = cactus ? IsCactusTile : IsTreeTile;
+            string what = cactus ? "cactus" : "tree";
+            var trunk = TreeMath.FindBase(isPart, a) ?? throw new CommandError(ErrorCodes.BadParams, $"no {what} at {a}");
             if (!Visibility.IsTileVisible(trunk.X, trunk.Y))
-                throw new CommandError(ErrorCodes.NotVisible, $"the trunk base {trunk} is not visible");
+                throw new CommandError(ErrorCodes.NotVisible, $"the {(cactus ? "cactus" : "trunk")} base {trunk} is not visible");
             if (Protection.IsProtected(trunk.X, trunk.Y))
-                throw new CommandError(ErrorCodes.ProtectedTile, $"the tree at {trunk} is protected (NPC house or near spawn)");
+                throw new CommandError(ErrorCodes.ProtectedTile, $"the {what} at {trunk} is protected (NPC house or near spawn)");
             return new TreeTarget(trunk, Array.Empty<TilePoint>(), null);
         }
 

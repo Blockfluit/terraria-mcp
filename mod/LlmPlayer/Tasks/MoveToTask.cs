@@ -25,7 +25,7 @@ namespace LlmPlayer.Tasks;
 /// <item>Fails after 5 consecutive failed replans (a plan that fails, or a follower that gets stuck/derailed
 /// without completing any step), with the last reason, and after the same Stuck/NeedsReplan from the same tile
 /// <see cref="ReplanGuard"/> times however much the plans in between progressed.</item>
-/// <item>Dig steps hold the best pickaxe, build steps a platform or a cheap block (<see cref="BuildReserve"/>: the
+/// <item>Dig steps hold the best pickaxe (the best axe for a cactus), build steps a platform or a cheap block (<see cref="BuildReserve"/>: the
 /// plan keeps <see cref="PlatformReserve"/> platforms unless no route fits without them, bridges/climbs switch to blocks
 /// at the reserve, descents take platforms); the previously held item comes back when the task ends
 /// (<see cref="HeldItemLease"/>). Result: platforms/blocks used, platforms left.</item>
@@ -454,7 +454,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     {
         int slot = step?.Kind switch
         {
-            MoveKind.Dig => HeldItemLease.BestPickaxe(p),
+            // A cactus is cut with an axe (vanilla Main.tileAxe), everything else mined with the pickaxe.
+            MoveKind.Dig => step.Value.WorkTile is { } w && ChopTreeTask.IsCactusTile(w.X, w.Y) ? ChopTreeTask.BestAxe(p) : HeldItemLease.BestPickaxe(p),
             MoveKind.BuildPlatform or MoveKind.BuildDown => HeldItemLease.BuildItemFor(p, step.Value.Kind == MoveKind.BuildDown, EffectiveReserve),
             _ => -2,
         };
