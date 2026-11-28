@@ -21,7 +21,10 @@ export function translate(v, ax, ay) {
 /** The anchor (absolute tile of scenario (0,0)): above the spawn's sky, clear of terrain, below the space layer. */
 export function anchorFor(world, anchor = {}) {
   const dx = anchor.dx ?? 300;
-  const y = anchor.y ?? Math.round(world.worldSurface * 0.45);
+  // below_surface: N tiles under the surface layer's bottom (underground biomes, e.g. a Queen Bee fight that must not
+  // enrage); the scenario clears its own box, so the terrain there doesn't matter.
+  const y = anchor.y ?? (anchor.below_surface !== undefined ? Math.round(world.worldSurface + anchor.below_surface)
+    : Math.round(world.worldSurface * 0.45));
   return { x: world.spawnX + dx, y };
 }
 
@@ -95,4 +98,47 @@ export function validate(sc) {
     });
   if (!sc.expect || typeof sc.expect !== "object") p.push("expect missing");
   return p;
+}
+
+/**
+ * Benchmark scenarios (`benchmark: {repeat, step, variants: [{label, params, setup}]}`): one run per variant × repeat.
+ * A variant's params are merged into steps[step] (default: the last step) and its setup into the scenario's setup
+ * (both shallow). Plain scenarios come back as they are (one run).
+ */
+export function expand(sc) {
+  const bm = sc.benchmark;
+  if (!bm) return [sc];
+  const repeat = Math.max(1, bm.repeat ?? 1);
+  const variants = bm.variants?.length ? bm.variants : [{ label: "default" }];
+  const at = bm.step ?? sc.steps.length - 1;
+  const runs = [];
+  for (const v of variants)
+    for (let r = 0; r < repeat; r++) {
+      const steps = sc.steps.map((s, i) => (i === at ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s));
+      const label = v.label ?? JSON.stringify(v.params ?? {});
+      runs.push({ ...sc, name: `${sc.name} [${label}] #${r + 1}`, variant: `${sc.name} | ${label}`, setup: { ...sc.setup, ...(v.setup ?? {}) }, steps });
+    }
+  return runs;
+}
+
+/** One benchmark row from a finished run: what the attack result and the death count say. */
+export function benchRow(variant, r) {
+  const res = r.report?.result ?? {};
+  return {
+    variant, killed: res.bossKilled === true, timeS: res.durationS ?? r.gameS ?? null, damage: res.damageTaken ?? null,
+    potions: res.potionsUsed ?? 0, deaths: r.deaths ?? 0, bossLeftPct: res.bossKilled ? 0 : (res.bossLifeLeftPct ?? null),
+    dodges: res.dodges ?? 0, reason: r.report?.reason ?? "",
+  };
+}
+
+/** Per variant: runs, kills, deaths, mean time to kill (killed runs only), mean damage taken, mean boss life left. */
+export function summarize(rows) {
+  const by = new Map();
+  for (const row of rows) (by.get(row.variant) ?? by.set(row.variant, []).get(row.variant)).push(row);
+  const mean = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+  return [...by.entries()].map(([variant, rs]) => ({
+    variant, runs: rs.length, kills: rs.filter((x) => x.killed).length, deaths: rs.reduce((a, x) => a + x.deaths, 0),
+    meanKillS: mean(rs.filter((x) => x.killed).map((x) => x.timeS)), meanDamage: mean(rs.map((x) => x.damage ?? 0)),
+    meanPotions: mean(rs.map((x) => x.potions)), meanBossLeftPct: mean(rs.map((x) => x.bossLeftPct ?? 0)),
+  }));
 }

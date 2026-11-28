@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, countItem, compare, check, validate } from "./lib.mjs";
+import { translate, anchorFor, countItem, compare, check, validate, expand, benchRow, summarize } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -41,4 +41,30 @@ test("every scenario file is valid", () => {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
   assert.ok(files.length >= 5);
   for (const f of files) assert.deepEqual(validate(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))), [], f);
+});
+
+test("expand: variants x repeat, params merged into the step, setup merged", () => {
+  const sc = { name: "qb", setup: { x: 1, items: [] }, steps: [{ method: "use_item" }, { method: "attack", params: { target: "boss", heal_below: 0.5 } }],
+    expect: {}, benchmark: { repeat: 2, variants: [{ label: "a", params: { strategy: "kite" } }, { label: "b", params: { strategy: "hold" }, setup: { life: 80 } }] } };
+  const runs = expand(sc);
+  assert.equal(runs.length, 4);
+  assert.deepEqual(runs.map((r) => r.name), ["qb [a] #1", "qb [a] #2", "qb [b] #1", "qb [b] #2"]);
+  assert.deepEqual(runs[0].steps[1].params, { target: "boss", heal_below: 0.5, strategy: "kite" });
+  assert.deepEqual(runs[0].steps[0], { method: "use_item" });
+  assert.equal(runs[2].setup.life, 80);
+  assert.equal(runs[2].variant, "qb | b");
+  assert.deepEqual(expand({ name: "plain", steps: [] }), [{ name: "plain", steps: [] }]);
+});
+
+test("benchRow and summarize", () => {
+  const rows = [
+    benchRow("v", { report: { result: { bossKilled: true, durationS: 100, damageTaken: 200, potionsUsed: 1 } }, deaths: 0 }),
+    benchRow("v", { report: { result: { bossKilled: false, bossLifeLeftPct: 40, durationS: 30, damageTaken: 300 }, reason: "player_died" }, deaths: 1 }),
+  ];
+  assert.equal(rows[1].bossLeftPct, 40);
+  assert.deepEqual(summarize(rows), [{ variant: "v", runs: 2, kills: 1, deaths: 1, meanKillS: 100, meanDamage: 250, meanPotions: 0.5, meanBossLeftPct: 20 }]);
+});
+
+test("anchorFor below_surface", () => {
+  assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600 }, { dx: -700, below_surface: 80 }), { x: 3500, y: 680 });
 });

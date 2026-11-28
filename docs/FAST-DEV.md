@@ -14,7 +14,7 @@ it stays fully fair and runs at normal speed. Everything on this page is dev too
 | Real headless client | Not possible | tModLoader has no headless client; a dedicated server has no local player and no lighting |
 | Journey "time speed" (`dayRate`) | Not useful | Only advances the clock and weather, not physics or AI |
 | Test scenes without travel | **Works** | `dev_setup {...}`: teleport, items, life, time, clear/spawn NPCs, build terrain |
-| Engine tests | **Works** | `scripts/engine-test.sh`: scenario files, parallel across instances, pass/fail |
+| Engine tests | **Works** | `scripts/engine-test.sh`: scenario files, parallel across instances, pass/fail, benchmark tables |
 | Defaults | **Fastest** | `instance.sh start N` launches with `-llmrender off -llmtimescale max`; `--watch` = full drawing at 1x |
 
 All of these are refused with `not_test_instance` in the main game, even with `DevCommands` on (see [Gate](#the-gate)).
@@ -156,6 +156,16 @@ instances in parallel. A scenario:
 - Steps call bridge methods (the same names and params as the MCP tools). `timeout_s` and `run_s` are **game**
   seconds (polled through `dev_status.fastDev.gameUpdateCount`), so a scenario means the same at any time scale.
 - Deaths are detected through `get_state.lastDeaths`. Exit code 0 = all passed.
+- `anchor.below_surface: N` puts the anchor N tiles below the surface layer instead (underground biomes; e.g. the
+  Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
+- **Benchmark mode**: `"benchmark": {"repeat": 3, "step": i, "variants": [{"label": "...", "params": {...},
+  "setup": {...}}]}` runs the scenario once per variant x repeat; a variant's params are merged into `steps[i]`
+  (default: the last step) and its setup into the setup. Each run prints a `bench:` line (boss killed, attack
+  duration, damage taken, potions, deaths, boss life left, dodges) and the run ends with a per-variant table;
+  `--filter` also matches a variant label. Example: the Queen Bee scenarios (`1[0-7]-queen-bee-*.json`,
+  results in docs/bosses/queen-bee.md). The runner waits for a respawn before the next run.
+- The bridge serves ONE client: any other connection to the same port (call.mjs, `instance.sh status`) drops the
+  runner's; the runner then fails that scenario and reconnects for the next. Don't poke an instance mid-run.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
 The five scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake

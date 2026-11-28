@@ -183,6 +183,13 @@ public static class DevSetupCommands
                 default:
                     if (t.HasTile && t.TileType != tileType) WorldGen.KillTile(x, y, noItem: true);
                     if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
+                    if (!Main.tile[x, y].HasTile && Main.tileSolid[tileType] && !Main.tileFrameImportant[tileType])
+                    {
+                        // Grass (JungleGrass for a jungle biome, ...) can't be "placed", only grown on dirt/mud: set it.
+                        var g = Main.tile[x, y];
+                        g.HasTile = true;
+                        g.TileType = (ushort)tileType;
+                    }
                     if (Main.tile[x, y].HasTile) n++;
                     else failed.Add($"{op.Name} at ({x},{y})");
                     break;
