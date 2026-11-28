@@ -150,13 +150,14 @@ log "launching tModLoader through Steam"
 # reload timed out twice. If no game process shows up within 60 s, start tModLoader's own launcher instead.
 for _ in $(seq 1 12); do tml_running && break; sleep 5; done
 if ! tml_running; then
-  log "Steam didn't start the game within 60 s: starting start-tModLoader.bat"
-  # Fully detached (setsid, no inherited stdin/stdout/stderr): a child holding this script's output pipe kept the
-  # script (and whoever waited on it) running after it finished (seen in play: dev-reload "hung" after request_control).
-  # setsid -f forks and returns at once; exec leaves no shell behind. (A plain `( … & )` subshell stayed alive
-  # waiting on cmd.exe, which lives as long as the game, and kept this script's output pipe open.)
-  (cd "$TML_DIR" && exec setsid -f cmd.exe /c start "" start-tModLoader.bat </dev/null >/dev/null 2>&1) \
-    || die "could not start start-tModLoader.bat"
+  log "Steam didn't start the game within 60 s: starting tModLoader directly (console hidden)"
+  # Not start-tModLoader.bat: it left a console window open for as long as the game ran (and the calling shell
+  # waiting on it). powershell's Start-Process returns at once; -WindowStyle Hidden hides the console only, and
+  # show-game-window.ps1 makes sure the game window itself is visible once the world is loaded.
+  (cd /mnt/c && powershell.exe -NoProfile -Command \
+    "Start-Process -FilePath '$(wslpath -w "$TML_DIR/dotnet/dotnet.exe")' -WorkingDirectory '$(wslpath -w "$TML_DIR")' -WindowStyle Hidden -ArgumentList 'tModLoader.dll'" \
+    </dev/null >/dev/null 2>&1) || die "could not start tModLoader"
+  SHOW_WINDOW=1
 fi
 
 if [[ ! -f "$AUTOLOAD" ]]; then
@@ -181,6 +182,10 @@ done
 [[ -n "$STATE" ]] || die "no world loaded after 5 min"
 log "world loaded. get_state:"
 printf '%s\n' "$STATE"
+
+if [[ -n "${SHOW_WINDOW:-}" ]]; then
+  log "game window: $(cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$REPO/scripts/win/show-game-window.ps1")" 2>&1 | tr -d '\r' | tr '\n' ' ')"
+fi
 
 # --- (e) hand control to the AI (the mod refuses if the user took control back with the hotkey) ----
 CONTROL="$(bridge_call request_control '{}' || true)"

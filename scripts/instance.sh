@@ -277,7 +277,9 @@ launch() {
   # dotnet checks), not through Steam: Steam starts one copy of an app. -tmlsavedirectory is used as-is as Main.SavePath.
   local psenv=""
   (( NOAUDIO )) && psenv="\$env:SDL_AUDIODRIVER='dummy'; "
-  pid="$(cd /mnt/c && powershell.exe -NoProfile -Command "$psenv\$p = Start-Process -FilePath '$exe' -WorkingDirectory '$wd' -PassThru -ArgumentList 'tModLoader.dll','-tmlsavedirectory','\"$idir_win\"','-llmport','$port','-llmrender','$RENDER','-llmtimescale','$TIMESCALE'; \$p.Id" 2>&1 | tr -d '\r')"
+  # Dev instances need no UI: no console or game window unless drawing is on (--watch / --render full|minimal).
+  local winstyle=Hidden; [[ "$RENDER" != off ]] && winstyle=Normal
+  pid="$(cd /mnt/c && powershell.exe -NoProfile -Command "$psenv\$p = Start-Process -FilePath '$exe' -WorkingDirectory '$wd' -WindowStyle $winstyle -PassThru -ArgumentList 'tModLoader.dll','-tmlsavedirectory','\"$idir_win\"','-llmport','$port','-llmrender','$RENDER','-llmtimescale','$TIMESCALE'; \$p.Id" 2>&1 | tr -d '\r')"
   [[ "$pid" =~ ^[0-9]+$ ]] || die "launch failed: $pid"
   echo "$pid" > "$(pid_file "$N")"
   log "launched instance $N: pid $pid, save dir $idir_win, requested port $port, render $RENDER, timescale $TIMESCALE"
