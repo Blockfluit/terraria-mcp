@@ -397,7 +397,7 @@ const TOOLS: ToolDef[] = [
     description:
       "YOU choose the weapon, ammo and strategy (get_inventory shows damage, useTime, ammoType; get_entities shows the enemy's defense): pass weapon (item name or slot), optionally ammo and strategy. The mod then only does what must happen within a second: aiming, dodging, stepping. Omitting weapon/strategy is a convenience (auto: highest damage-per-second after the target's defense, by weapon style), not a plan; in a real boss fight auto once switched to a useless Wand of Sparking. If the chosen weapon becomes unusable (gone, out of ammo/mana) it falls back to the best alternative and reports it (a weapon_switch event, a recent event and result.switches) and switches back once it works again; fallback: false stops the task with the reason instead. The chosen ammo is moved to the front of the ammo slots (vanilla fires the first matching stack in ammo slots 54-57, then the inventory) and put back when the task ends; when it runs out the next matching ammo fires (reported), or with fallback: false the task stops. strategy: auto (melee closes in, ranged keeps 8-15 tiles), kite (ranged: keep keep_distance tiles, default 12, and keep running along the ground/arena), hit_and_run (melee: step in, swing, back off), hold (stand your ground; only dodging moves you), flee_and_shoot (ranged: keep moving away, shooting backwards). Dodging predicted contact is always on. " +
       'Fight hostile enemies: closes in for melee or keeps its distance for ranged/magic (per strategy), and does not trade hits — when an enemy is about to touch you (from its hitbox and velocity) it backs off or jumps, never into a hole or lava, still swinging/shooting (melee becomes hit-and-run). target: an entity id from get_entities, "nearest", "boss" (the nearest boss in sight) or "all" = every visible hostile within radius, nearest first, until none remain (one call clears a group). Below retreat_below of max life with no healing potion available (quick-heal reflex handles the rest) it stops attacking, runs away for up to 3 s and fails with reason "low life". When it finishes, wait_for_task\'s report.result is {killed, kills: [names], damageTaken, durationS, dodges, retreated, potionsUsed, ammoLeft?, weapon, ammo?, strategy, switches?: [messages]}; progress shows the weapon + ammo in use (marked auto or fallback) and the strategy. Never targets town NPCs or critters.' +
-      " BOSS FIGHTS (the target is a boss, e.g. target \"boss\"): it never pathfinds and never leaves the arena; with a ranged weapon it kites back and forth across the arena (turning near the ends) shooting with lead aim, and dodges dashes sideways, by jumping, or by dropping through the platform underfoot. Jumping bosses (King Slime): it predicts the landing from the jump, runs out from under it or UNDER it to the other side while it is high (its hitbox is huge), learns its jump rhythm and keeps a stance from which the next jump can be dodged, and avoids being pinned at an arena end; give it a wide flat arena (80+ tiles), progress says CORNERED when little arena is left behind you. The boss is the target: a minion is shot only when it is right next to you, unless kill_minions: true (then any minion about to reach you is shot first). A boss that leaves the screen stays the target: you don't see where it is, so it keeps kiting by the last sighting (carried along its last motion) and shoots again once it is back in view. Ends with killed, or fails with \"boss fled\" when it despawns alive (e.g. the Eye of Cthulhu at dawn). Boss results add {boss, bossKilled, bossLifeLeftPct (when not killed)}; progress shows boss life %, ammo, potions and dodges. Before a boss: build an arena first (build_platforms: 2-3 rows of platforms 60-100 tiles long, spacing ~5 so you can jump between rows), stand on it, carry a bow + plenty of arrows and healing potions, then attack with heal_below ~0.5 and retreat_below 0 (running away from a flying boss doesn't help). Use wait_for_task with a long timeout (fights take minutes) and check get_state between waits. get_boss_info has summon/strategy facts." +
+      " BOSS FIGHTS (the target is a boss, e.g. target \"boss\"): it never pathfinds and never leaves the arena; with a ranged weapon it kites back and forth across the arena (turning near the ends) shooting with lead aim, and dodges dashes sideways, by jumping, or by dropping through the platform underfoot. Jumping bosses (King Slime): it predicts the landing from the jump, runs out from under it or UNDER it to the other side while it is high (its hitbox is huge), learns its jump rhythm and keeps a stance from which the next jump can be dodged, and avoids being pinned at an arena end; give it a wide flat arena (80+ tiles), progress says CORNERED when little arena is left behind you. The boss is the target: a minion is shot only when it is right next to you, unless kill_minions: true (then any minion about to reach you is shot first). A boss that leaves the screen stays the target: you don't see where it is, so it keeps kiting by the last sighting (carried along its last motion) and shoots again once it is back in view. Skeletron: it watches the head's spin (its sprite spinning); while the head hovers, auto stays in the arena's middle moving back and forth (so a spin never starts near an end), and while it spins every strategy but hold runs straight away from it, keeping keep_distance (it is slower than you); progress says SPINS. Ends with killed, or fails with \"boss fled\" when it despawns alive (e.g. the Eye of Cthulhu at dawn). Boss results add {boss, bossKilled, bossLifeLeftPct (when not killed)}; progress shows boss life %, ammo, potions and dodges. Before a boss: build an arena first (build_platforms: 2-3 rows of platforms 60-100 tiles long, spacing ~5 so you can jump between rows), stand on it, carry a bow + plenty of arrows and healing potions, then attack with heal_below ~0.5 and retreat_below 0 (running away from a flying boss doesn't help). Use wait_for_task with a long timeout (fights take minutes) and check get_state between waits. get_boss_info has summon/strategy facts." +
       STARTS_TASK,
     shape: {
       target: z
@@ -437,7 +437,18 @@ const TOOLS: ToolDef[] = [
         .enum(["auto", "kite", "hit_and_run", "hold", "flee_and_shoot"])
         .optional()
         .describe("How to move: auto (default), kite and flee_and_shoot need a ranged/magic weapon, hit_and_run a melee one, hold any"),
-      keep_distance: z.number().min(3).max(30).optional().describe("kite / flee_and_shoot: distance to keep in tiles, default 12"),
+      keep_distance: z
+        .number()
+        .min(3)
+        .max(30)
+        .optional()
+        .describe("kite / flee_and_shoot: distance to keep in tiles, default 12; Skeletron: the gap kept from the spinning head"),
+      target_part: z
+        .enum(["head", "hands_first"])
+        .optional()
+        .describe(
+          'Bosses with parts (Skeletron): "head" (default) shoots the head; "hands_first" shoots a visible hand (least life first) while one is alive, then the head. Movement and dodging always follow the head.',
+        ),
       fallback: z
         .boolean()
         .optional()
@@ -475,11 +486,17 @@ const TOOLS: ToolDef[] = [
   {
     name: "talk_to_npc",
     description:
-      "Walk within talk range of a visible town NPC and open its chat. Pick the NPC by entity_id or by name (personal name like 'Demetrius' or profession like 'Arms Dealer', case-insensitive; the nearest visible match). Talk range is vanilla's (about 5 tiles across and 4 up/down from your centre) and works through walls: the walk goes to the nearest reachable spot within range, e.g. outside the NPC's house when its door is shut off. Fails with a hint if no such spot is reachable (wait for the NPC to come outside, or build a way/platform). When the task succeeds, wait_for_task's report.result is {name, chat, shop?: [{name, price}]} (shop only if the NPC sells things; price after happiness discounts, e.g. '1 gold 50 silver'). Use buy to purchase." +
+      "Walk within talk range of a visible town NPC and open its chat. Pick the NPC by entity_id or by name (personal name like 'Demetrius' or profession like 'Arms Dealer', case-insensitive; the nearest visible match). Talk range is vanilla's (about 5 tiles across and 4 up/down from your centre) and works through walls: the walk goes to the nearest reachable spot within range, e.g. outside the NPC's house when its door is shut off. Fails with a hint if no such spot is reachable (wait for the NPC to come outside, or build a way/platform). When the task succeeds, wait_for_task's report.result is {name, chat, shop?: [{name, price}]} (shop only if the NPC sells things; price after happiness discounts, e.g. '1 gold 50 silver'). Use buy to purchase. option \"curse\" (Old Man, night only) presses his Curse button: Skeletron spawns right away, so stand on your prepared arena first." +
       STARTS_TASK,
     shape: {
       entity_id: int().optional().describe("Town NPC id from get_entities"),
       name: z.string().min(1).optional().describe("Instead of entity_id: the NPC's name or profession, e.g. 'Demetrius' or 'Arms Dealer'"),
+      option: z
+        .literal("curse")
+        .optional()
+        .describe(
+          'Press a chat button after the chat opens: "curse" = the Old Man\'s Curse button at the Dungeon entrance, which SUMMONS SKELETRON at once (night only; be on your arena, buffed, first)',
+        ),
     },
     check: oneNpc,
   },
@@ -624,9 +641,9 @@ const TOOLS: ToolDef[] = [
   {
     name: "get_boss_info",
     description:
-      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu and King Slime only: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
+      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime and Skeletron: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
     shape: {
-      boss: z.string().min(1).optional().describe('"Eye of Cthulhu", "eoc", "King Slime", ...; omit for all'),
+      boss: z.string().min(1).optional().describe('"Eye of Cthulhu", "eoc", "King Slime", "Skeletron", ...; omit for all'),
     },
     readOnly: true,
   },

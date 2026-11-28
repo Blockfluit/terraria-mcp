@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, deathKey } from "./lib.mjs";
+import { translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, deathKey, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -56,4 +56,27 @@ test("deathKey ignores secondsAgo", () => {
   const a = { text: "Bot fell", killer: "fall", x: 1, y: 2, time: "day 1:00 PM", secondsAgo: 5 };
   assert.equal(deathKey(a), deathKey({ ...a, secondsAgo: 50 }));
   assert.notEqual(deathKey(a), deathKey({ ...a, time: "day 1:01 PM" }));
+});
+
+test("expandRuns merges variant params into attack steps and repeats", () => {
+  const sc = { name: "b", setup: { x: 1, items: [1] }, steps: [{ method: "wait", params: { seconds: 1 } }, { method: "attack", params: { target: "boss", strategy: "kite" } }],
+    benchmark: { repeat: 2, variants: [{ label: "hold", params: { strategy: "hold" } }, { label: "musket", params: { weapon: "Musket" }, setup: { items: [2] } }] } };
+  const runs = expandRuns(sc);
+  assert.equal(runs.length, 4);
+  assert.equal(runs[0].scenario.steps[1].params.strategy, "hold");
+  assert.equal(runs[0].scenario.steps[0].params.seconds, 1);
+  assert.deepEqual(runs[2].scenario.steps[1].params, { target: "boss", strategy: "kite", weapon: "Musket" });
+  assert.deepEqual(runs[2].scenario.setup, { x: 1, items: [2] });
+  assert.equal(sc.steps[1].params.strategy, "kite"); // not mutated
+  assert.equal(expandRuns({ name: "plain", setup: {}, steps: [] }).length, 1);
+});
+
+test("benchRow and summarize", () => {
+  const a = benchRow("k", { report: { result: { bossKilled: true, durationS: 60, damageTaken: 100, potionsUsed: 2 } }, deathsBefore: 0, deathsAfter: 0 });
+  const b = benchRow("k", { report: { result: { bossKilled: false, bossLifeLeftPct: 40, durationS: 30, damageTaken: 300 } }, deathsBefore: 0, deathsAfter: 1 });
+  assert.equal(a.killed, true); assert.equal(b.died, true); assert.equal(b.bossLeftPct, 40);
+  const [s] = summarize([a, b]);
+  assert.deepEqual({ runs: s.runs, kills: s.kills, deaths: s.deaths, killTimeS: s.killTimeS, damage: s.damage, bossLeftPct: s.bossLeftPct },
+    { runs: 2, kills: 1, deaths: 1, killTimeS: 60, damage: 200, bossLeftPct: 20 });
+  assert.match(summaryTable([s]), /\| k \| 2 \| 1 \| 1 \| 60.0 \| 200 \|/);
 });

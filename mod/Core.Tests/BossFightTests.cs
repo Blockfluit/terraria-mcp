@@ -335,7 +335,25 @@ public class BossFactsTests
     public void Find(string q, string name) => Assert.Equal(name, BossFacts.Find(q)?.Name);
 
     [Fact]
-    public void UnknownBoss_IsNull() => Assert.Null(BossFacts.Find("Skeletron"));
+    public void UnknownBoss_IsNull() => Assert.Null(BossFacts.Find("Queen Bee Overlord"));
+
+    [Theory]
+    [InlineData("skeletron")]
+    [InlineData("Skeletron Head")]
+    [InlineData("old man")]
+    public void FindSkeletron(string q) => Assert.Equal("Skeletron", BossFacts.Find(q)?.Name);
+
+    [Fact]
+    public void SkeletronFacts_NameTheOldManCurseNightAndDawnEnrage()
+    {
+        var s = BossFacts.Skeletron;
+        Assert.Contains("Old Man", s.Summon);
+        Assert.Contains("option \"curse\"", s.Summon);
+        Assert.Contains("night", s.SummonWhen);
+        Assert.Contains("enrage", s.Leaves);
+        Assert.Contains("4400", s.Stats);
+        Assert.Contains(s.Tips, t => t.Contains("hands_first"));
+    }
 
     [Fact]
     public void EyeFacts_NameTheSummonAndTheDawnFlee()

@@ -27,7 +27,14 @@ public static class NpcCommands
         CommandRouter.Register("talk_to_npc", p =>
         {
             var npc = ResolveNpc(p);
-            var task = new TalkToNpcTask(npc);
+            string? option = Params.StringOrNull(p, "option")?.Trim().ToLowerInvariant();
+            if (option != null)
+            {
+                if (option != TalkToNpcTask.Curse) throw new CommandError(ErrorCodes.BadParams, "option must be \"curse\" (the Old Man's Curse button)");
+                if (npc.type != NPCID.OldMan) throw new CommandError(ErrorCodes.BadParams, $"{npc.GivenOrTypeName} has no Curse option (only the Old Man at the Dungeon)");
+                if (Main.dayTime) throw new CommandError(ErrorCodes.BadParams, "the Old Man can only be cursed at night (7:30 PM - 4:30 AM)");
+            }
+            var task = new TalkToNpcTask(npc, option);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name, Npc = npc.GivenOrTypeName };
         }, isAction: true);

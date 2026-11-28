@@ -168,12 +168,22 @@ instances in parallel. A scenario:
   doesn't depend on the world's terrain.
 - Steps call bridge methods (the same names and params as the MCP tools). `timeout_s` and `run_s` are **game**
   seconds (polled through `dev_status.fastDev.gameUpdateCount`), so a scenario means the same at any time scale.
+<<<<<<< HEAD
 - Deaths are detected through `get_state.lastDeaths` (compared without `secondsAgo`). Exit code 0 = all passed.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
   counters, the last task's outcome, the bosses left) and switches god mode off. Scenario 08 (Eater of Worlds, 60 s,
   god mode) is one: it passes unless a step errors; read the numbers.
+=======
+- Deaths are detected through `get_state.lastDeaths` (by text, place and time). Exit code 0 = all passed.
+- **Benchmark mode** (`"benchmark": {"repeat": N, "variants": [{"label", "params"?, "setup"?}]}`): one run per variant
+  and repeat; a variant's `params` are merged into every `attack` step, its `setup` into the setup. Runs don't pass or
+  fail: each prints a `BENCH` line (killed or boss life left, died, fight time, damage taken, potions, dodges) and the
+  run ends with a Markdown table per variant (kills, deaths, mean kill time, damage, potions, boss life left). A run
+  that ended in a death waits for the respawn before the next scene. Boss benchmarks: `06-skeletron-flat.json`,
+  `07-skeletron-platforms.json` (results in [bosses/skeletron.md](bosses/skeletron.md)).
+>>>>>>> wt/skeletron
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
 The scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake

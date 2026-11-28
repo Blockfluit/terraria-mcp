@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, check, validate, metricsOf, formatMetrics, deathKey } from "./lib.mjs";
+import { translate, anchorFor, check, validate, metricsOf, formatMetrics, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -88,9 +88,13 @@ async function runScenario(b, sc) {
   const ctl = await b.ok("request_control");
   if (ctl.driver !== "ai") throw new Error(`request_control refused: ${JSON.stringify(ctl)}`);
   await b.call("cancel_task");
+  // A benchmark run may have ended in a death: wait (game time) for the respawn before building the next scene.
+  for (let i = 0; i < 60 && (await b.ok("get_state")).life <= 0; i++) await waitGame(b, 1);
   const setup = await b.ok("dev_setup", T({ time: "noon", clear_hostiles: true, clear_items: true, clear_buffs: true, ...sc.setup }));
   if (setup.tilesFailed?.length) throw new Error(`dev_setup could not place: ${setup.tilesFailed.join("; ")}`);
-  const deathsBefore = JSON.stringify((await b.ok("get_state")).lastDeaths ?? []);
+  // secondsAgo changes between reads: a death is identified by what, where and when.
+  const deathKey = (d) => `${d.text}|${d.x}|${d.y}|${d.time}`;
+  const deathsBefore = ((await b.ok("get_state")).lastDeaths ?? []).map(deathKey);
   await waitGame(b, sc.settle_s ?? 1); // liquids settle, lighting catches up, the player lands
 
   let report = null;
@@ -131,7 +135,7 @@ async function runScenario(b, sc) {
   }
   const state = await b.ok("get_state");
   const inventory = await b.ok("get_inventory");
-  const before = new Set(JSON.parse(deathsBefore).map(deathKey));
+  const before = new Set(deathsBefore);
   const deathsAfter = (state.lastDeaths ?? []).filter((d) => !before.has(deathKey(d))).length;
   const failures = check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter });
   const endStatus = await b.ok("dev_status");
@@ -141,17 +145,18 @@ async function runScenario(b, sc) {
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
   await b.call("dev_setup", { clear_hostiles: true });
-  return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics };
+  return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics,
+    bench: sc.benchmark ? benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS }) : undefined };
 }
 
 const files = argv.length ? argv : fs.readdirSync(path.join(HERE, "scenarios")).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(HERE, "scenarios", f));
 const scenarios = files.map((f) => ({ file: f, ...JSON.parse(fs.readFileSync(f, "utf8")) })).filter((s) => !filter || s.name.includes(filter) || s.file.includes(filter));
 for (const s of scenarios) { const p = validate(s); if (p.length) { console.error(`${s.file}: ${p.join("; ")}`); process.exit(2); } }
 
-const queue = [...scenarios];
+const queue = scenarios.flatMap((s) => expandRuns(s).map((r) => ({ ...r.scenario, label: r.label, name: r.label ? `${s.name} [${r.label} #${r.rep}]` : s.name })));
 const results = [];
 // Hard deadline for the whole run: nothing may hang a session.
-const totalCap = scenarios.reduce((n, s) => n + (s.steps.reduce((m, st) => m + (st.run_s ?? st.timeout_s ?? 120), 0) * 2 + 60), 0) * 1000;
+const totalCap = queue.reduce((n, s) => n + (s.steps.reduce((m, st) => m + (st.run_s ?? st.timeout_s ?? 120), 0) * 2 + 60), 0) * 1000;
 setTimeout(() => { console.log("ERROR engine-test: overall deadline passed"); process.exit(3); }, totalCap).unref();
 
 await Promise.all(ports.map(async (port) => {
@@ -162,14 +167,19 @@ await Promise.all(ports.map(async (port) => {
       const sc = queue.shift();
       let r;
       try { r = await runScenario(b, sc); } catch (e) { r = { failures: [String(e.message ?? e)] }; }
+      if (sc.benchmark && r.bench) r.failures = []; // benchmarks measure; they don't pass or fail
       results.push({ name: sc.name, port, ...r });
-      if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
+      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : `boss ${r.bench.bossLeftPct ?? "?"}% left`}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
+      else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
     }
   } finally { b.close(); }
 }));
 
 for (const s of queue) results.push({ name: s.name, failures: ["not run: no instance reachable"] });
 const failed = results.filter((r) => r.failures.length);
-if (asJson) console.log(JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2));
+const benchRows = results.filter((r) => r.bench).map((r) => r.bench);
+const benchSummary = benchRows.length ? summarize(benchRows) : null;
+if (benchSummary && !asJson) console.log("\n" + summaryTable(benchSummary) + "\n");
+if (asJson) console.log(JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results, benchSummary }, null, 2));
 else console.log(`engine-test: ${results.length - failed.length} passed, ${failed.length} failed`);
 process.exit(failed.length ? 1 : 0);

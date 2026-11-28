@@ -13,7 +13,8 @@ public sealed record ShopEntry(string Name, string Price);
 
 /// <summary>What talk_to_npc reports in the task's <c>result</c>. <c>Shop</c> is omitted for NPCs without a shop.</summary>
 public sealed record TalkResult(string Name, string Chat,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<ShopEntry>? Shop);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<ShopEntry>? Shop,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Option = null);
 
 /// <summary>
 /// Walk within talk range of a town NPC (<see cref="NpcApproach"/>: to the nearest reachable stand from which it is in
@@ -36,14 +37,20 @@ public sealed class TalkToNpcTask : IGameTask<GameCtx>
     private readonly int _npc, _type;
     private readonly string _npcName;
     private readonly NpcApproach _approach;
+    private readonly string? _option;
+
+    /// <summary>Chat options this task can press after opening the chat: the Old Man's "Curse" (night only), which
+    /// summons Skeletron exactly like the button (vanilla: <c>NPC.SpawnSkeletron</c> in single player).</summary>
+    public const string Curse = "curse";
 
     public string Name => "talk_to_npc";
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
     public object? Result { get; private set; }
 
-    public TalkToNpcTask(NPC npc)
+    public TalkToNpcTask(NPC npc, string? option = null)
     {
+        _option = option;
         _npc = npc.whoAmI;
         _type = npc.type;
         _npcName = npc.GivenOrTypeName;
@@ -60,8 +67,20 @@ public sealed class TalkToNpcTask : IGameTask<GameCtx>
         {
             StopMove(ctx);
             ControlState.Pending = default;
-            Result = OpenChat(p, npc);
+            var talk = OpenChat(p, npc);
+            Result = talk;
             Progress = "talking";
+            if (_option == Curse)
+            {
+                // The Old Man's second chat button, shown only at night (vanilla Main.GUIChatDrawInner).
+                if (npc.type != NPCID.OldMan) return Finish(ctx, GameTaskStatus.Failed, $"{_npcName} has no Curse option");
+                if (Main.dayTime) return Finish(ctx, GameTaskStatus.Failed, "the Old Man can only be cursed at night (Skeletron can't be summoned by day)");
+                if (Main.netMode == NetmodeID.SinglePlayer) NPC.SpawnSkeletron(p.whoAmI);
+                else NetMessage.SendData(MessageID.MiscDataSync, -1, -1, null, p.whoAmI, 1f);
+                Main.npcChatText = "";
+                p.SetTalkNPC(-1);
+                Result = talk with { Option = "cursed: Skeletron is summoned (attack target \"boss\" once it is in sight)" };
+            }
             return GameTaskStatus.Succeeded;
         }
 

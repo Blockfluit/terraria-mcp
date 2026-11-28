@@ -5,6 +5,9 @@ Play the user's character through the MCP and beat Terraria boss by boss (first:
 next step when the current one is done. Fix or add tools when play shows a real gap.
 
 ## Rules that never bend
+- Dev instances run a COPY of the real world: nothing learned there about the real world's layout (where the
+  Dungeon, hives, crystals, chests or ores are) may inform instance 0 or be written down. Test scenarios build
+  their own terrain in the sky; don't explore or map the copy for real-world locations.
 - Instance 0 (the real playthrough) never gets cheats or hidden information: dev_setup / dev_timescale / dev_render
   refuse there (not_test_instance), and dev_dump returns only fair-vision tiles there. Don't use dev tools to decide
   anything in instance 0; cheats (spawning bosses, items, teleports, god mode) are for test instances only.

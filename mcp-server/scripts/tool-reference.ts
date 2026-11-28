@@ -46,7 +46,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       get_inventory: "Hotbar, inventory, armor, accessories, ammo and coins, with weapon/tool/consumable tags.",
       list_recipes: "Recipes craftable now, or every recipe for a named item.",
       check_housing: "Vanilla housing query for a room, plus residents, homeless NPCs and who could move in.",
-      get_boss_info: "Static prep facts for Eye of Cthulhu and King Slime (summon, recipe, stats, tips, defeated).",
+      get_boss_info: "Static prep facts for Eye of Cthulhu, King Slime and Skeletron (summon, recipe, stats, tips, defeated).",
     },
   },
   {

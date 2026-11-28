@@ -241,11 +241,14 @@ public sealed class MinionFocus
 /// <summary>Inputs for one <see cref="BossMovement"/> tick. <see cref="Boss"/> is the boss's hitbox and motion (even
 /// off-screen: its position is public, like the vanilla boss bar); <see cref="CanSeeBoss"/> gates firing.
 /// <see cref="Strategy"/> (already <see cref="Strategies.Effective"/> for the weapon), <see cref="KeepTiles"/> and
-/// <see cref="BackOff"/> (hit_and_run's rhythm) shape the plan (<see cref="Strategies.BossPlan"/>).</summary>
+/// <see cref="BackOff"/> (hit_and_run's rhythm) shape the plan (<see cref="Strategies.BossPlan"/>).
+/// <see cref="Spinning"/>: null for most bosses; for a hover-and-spin boss (Skeletron) whether it spins now
+/// (<see cref="SpinDetector"/>), which switches on <see cref="SpinnerDodge"/>; <see cref="SpinGap"/> its distance.</summary>
 public readonly record struct BossMoveInputs(
     PlayerKinematics Me, ITileGrid Grid, ArenaBounds? Arena, EnemyMotion Boss, IReadOnlyList<EnemyMotion>? Others,
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
-    AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false);
+    AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
+    bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap);
 
 /// <param name="Drop">Hold Down this tick to drop through the platform underfoot.</param>
 /// <param name="Fire">Worth shooting/swinging at the boss now.</param>
@@ -284,6 +287,7 @@ public sealed class BossMovement
     private readonly Evasion _evasion;
     private readonly Kiter _kiter = new();
     private readonly JumperDodge _jumper;
+    private readonly SpinnerDodge _spinner = new();
     private readonly bool _jumperAware;
     private bool _jumperDodging;
 
@@ -302,6 +306,7 @@ public sealed class BossMovement
         _evasion.Reset();
         _kiter.Reset();
         _jumper.Reset();
+        _spinner.Reset();
         _jumperDodging = false;
     }
 
@@ -327,6 +332,14 @@ public sealed class BossMovement
             ? i.LineOfSight && dist <= FireTiles
             : dist <= i.ReachTiles + 1f);
         bool cornered = Cornered(i.Arena, pcx, b);
+        bool spinning = i.Spinning == true;
+        if (i.Spinning is { } spin && i.Strategy != AttackStrategy.Hold)
+        {
+            // Hover-and-spin boss: auto waits at a quarter point of the arena while it hovers; every strategy but
+            // hold runs from the spin (it is slower than the player).
+            int sp = _spinner.Plan(stand.X, pcx, pcy, i.Arena, b, spin, i.SpinGap, canL, canR);
+            if (_spinner.Fleeing || (i.Strategy == AttackStrategy.Auto && i.Style == WeaponStyle.Ranged)) plan = sp;
+        }
 
         bool jumper = _jumperAware && JumperDodge.IsJumper(b);
         bool crossing = false;
@@ -372,7 +385,7 @@ public sealed class BossMovement
         // Climb to a platform row above when nothing threatens: up there, dropping through is one more way out.
         // Hold stands its ground (no climbing); a jumper jumps higher than a platform row.
         float dropFloor = DropThrough.FloorBelow(i.Grid, me);
-        bool climb = i.Strategy != AttackStrategy.Hold && !jumper && me.OnGround && !float.IsFinite(dropFloor)
+        bool climb = i.Strategy != AttackStrategy.Hold && !jumper && !spinning && me.OnGround && !float.IsFinite(dropFloor)
                      && PlatformAbove(i.Grid, me) && !DashDetector.IsDash(me, b);
 
         var d = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, climb, floor,

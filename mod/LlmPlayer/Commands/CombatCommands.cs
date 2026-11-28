@@ -52,6 +52,9 @@ public static class CombatCommands
                     throw new CommandError(ErrorCodes.BadParams, $"keep_distance must be {Strategies.MinKeepTiles:0}..{Strategies.MaxKeepTiles:0} tiles");
                 keep = kd;
             }
+            var targetPart = TargetPart.Main;
+            if (Params.StringOrNull(p, "target_part") is { } tp && !TargetParts.TryParse(tp, out targetPart))
+                throw new CommandError(ErrorCodes.BadParams, $"target_part must be one of {string.Join(", ", TargetParts.Names)}");
             bool fallback = Params.Bool(p, "fallback", true);
             if (chosen != null && CombatKit.Candidate(player, CombatKit.Locate(player, chosen)) is { } cc
                 && Strategies.CheckWeapon(strategy, cc.Style, chosen.Name) is { } mismatch)
@@ -60,7 +63,7 @@ public static class CombatCommands
             var weapon = chosen ?? CombatKit.BestWeapon(player, npc.defense, Strategies.RequiredStyle(strategy), ammo?.ammo ?? 0)?.Item
                 ?? throw new CommandError(ErrorCodes.MissingItem, "no usable weapon (need a damaging item with its ammo/mana)");
             var loadout = new WeaponLoadout(chosen, ammo, fallback, strategy);
-            var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep);
+            var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep, targetPart);
             TaskHost.Start(task);
             return new
             {
@@ -74,6 +77,7 @@ public static class CombatCommands
                 Strategy = Strategies.Name(strategy),
                 KeepDistance = strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot ? Strategies.Keep(keep) : (float?)null,
                 Fallback = fallback,
+                TargetPart = targetPart != TargetPart.Main ? TargetParts.Name(targetPart) : null,
                 Boss = EntityReader.IsBoss(npc) ? true : (bool?)null,
                 Arena = arena is { } a ? new { a.X1, a.X2 } : null,
             };
