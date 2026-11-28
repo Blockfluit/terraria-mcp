@@ -7,10 +7,20 @@ state() { $C get_state '{}' | head -1; }
 tod() { state | grep -o '"timeOfDay":"[^"]*"'; }
 night_shelter() {
   $C set_reflexes "{\"weapon\":\"Light's Bane\"}" >/dev/null
-  r=$($C shelter '{"mode":"box"}' 120 | grep -E "DONE|code")
-  echo "$r" | grep -q '"status":"succeeded"' || r=$($C shelter '{"mode":"hole"}' 120 | grep -E "DONE|code")
-  echo "  shelter: $(echo "$r" | grep -o '"status":"[a-z]*"\|"reason":"[^"]*"\|"message":"[^"]*"' | tr '\n' ' ' | cut -c1-140)"
-  for i in $(seq 1 14); do tod | grep -q '"day' && break; $C wait '{"seconds":60}' 80 >/dev/null; done
+  ok=""
+  # Seen in game: shelter refused "no floor under the feet" (mid-jump) and the bot died at night. Retry after
+  # landing, then after a short step, box first then hole.
+  for try in 1 2 3 4; do
+    for mode in box hole; do
+      r=$($C shelter "{\"mode\":\"$mode\"}" 120 | grep -E "DONE|code")
+      echo "  shelter $mode #$try: $(echo "$r" | grep -o '"status":"[a-z]*"\|"reason":"[^"]*"\|"message":"[^"]*"' | tr '\n' ' ' | cut -c1-140)"
+      echo "$r" | grep -q '"status":"succeeded"' && { ok=1; break 2; }
+    done
+    $C wait '{"seconds":2}' 20 >/dev/null
+    [ $try -ge 2 ] && $C explore "{\"direction\":\"$([ $try = 2 ] && echo right || echo left)\",\"distance\":6,\"surface\":true}" 120 >/dev/null
+  done
+  [ -z "$ok" ] && echo "  NO SHELTER: fighting the night out"
+  for i in $(seq 1 20); do tod | grep -q '"day [0-9]*:[0-9]* AM\|"day 1[01]:[0-9]* AM\|"day 12:[0-9]* PM' && break; $C wait '{"seconds":60}' 80 >/dev/null; done
   # leave: mine whatever blocks sit in the 2x3 body's rows above/beside (a fresh move/explore digs the rest)
   $C set_reflexes '{"weapon":"Platinum Bow"}' >/dev/null
   echo "  morning: $(state | grep -o '"life":[0-9]*\|"timeOfDay":"[^"]*"' | tr '\n' ' ')"
@@ -24,6 +34,7 @@ for g in ${WAYPOINTS:-$DEFAULT_WP}; do
 done
 last=""; stuck=0
 for i in $(seq 1 ${LEGS:-30}); do
+  tod | grep -q 'night\|day [567]:[0-9][0-9] PM' && night_shelter
   out=$($C explore '{"direction":"left","distance":80,"surface":true}' 500)
   st=$(echo "$out" | grep -E "DONE|TIMEOUT" | grep -o '"status":"[a-z]*"\|"stoppedBecause":"[^"]*"\|"progress":"[^"]*"' | tr '\n' ' ' | cut -c1-140)
   s=$(state); echo "$st $(echo "$s" | grep -o '"x":[0-9]*,"y":[0-9]*\|"life":[0-9]*\|"biome":"[^"]*"\|"timeOfDay":"[^"]*"' | head -4 | tr '\n' ' ')"
