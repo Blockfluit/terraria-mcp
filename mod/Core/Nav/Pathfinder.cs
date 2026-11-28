@@ -65,12 +65,11 @@ public static class Pathfinder
     /// overshoot there is fatal, so a route a step away from the edge is preferred (seen in game: surface explore over
     /// the corrupt surface died falling ~140 tiles into a chasm).</summary>
     private const float FatalEdgePenalty = 1f;
-    /// <summary>A jump over a drop the player wouldn't survive (no safe landing under its arc) that uses the last
-    /// <see cref="FatalJumpMargin"/> tile of its modelled reach costs this much more: a platform bridge (or a detour)
-    /// wins whenever there is one, a jump with reach to spare is unaffected, and without platforms the jump stays possible
-    /// (the reach model is already pessimistic: standing start).</summary>
-    private const float TightFatalJumpPenalty = 15f;
-    public const int FatalJumpMargin = 1;
+    /// <summary>A jump over a drop the player wouldn't survive (no safe landing under its arc) costs this much more, so a
+    /// platform bridge (4 per tile: every jumpable gap) or a detour wins whenever there is one; without platforms the jump
+    /// stays possible. Seen in the engine: with Eaters of Souls around, a 5-tile jump off a bridge over a chasm was knocked
+    /// short and fell 25 rows (a hit in mid-air over the void is fatal; on a bridge it only pushes along it).</summary>
+    private const float FatalJumpPenalty = 20f;
     /// <summary>A fall/drop/jump of more than <see cref="LedgeDropRows"/> rows that lands beside a fatal drop costs this
     /// much more (see Add).</summary>
     private const float FatalLedgeLandingPenalty = 100f;
@@ -980,6 +979,7 @@ public static class Pathfinder
                     }
                     float extra = 0f;
                     int lowCross = k >= 2 ? LowCrossing(across, Math.Min(rise, maxUp), k, x, y, dir) : int.MaxValue;
+                    int arcFail = int.MinValue; // ArcFailTick for this k, computed on first use
                     platSpan |= plat[i0] | plat[i0 + 1];
                     ulong pp = pass[i0] & pass[i0 + 1], dd = desc[i0] & desc[i0 + 1];
                     ulong ss = stand[i0] | stand[i0 + 1], ll = liq[i0] | liq[i0 + 1];
@@ -1014,8 +1014,8 @@ public static class Pathfinder
                             // Over something taller than a tile to a target no higher: checked against the real arc
                             // (standing take-off at the edge, steering at once), tick by tick. A platform over the span
                             // would make the follower release early (a lower arc): not modelled, not planned.
-                            if (plats != 0 || !ArcClear(x, y, dir, k, ty)) continue;
-                            extra = overFatal ? TightFatalJumpPenalty : 0f;
+                            if (plats != 0 || !ArcClear(x, y, dir, k, ty, ref arcFail)) continue;
+                            extra = overFatal ? FatalJumpPenalty : 0f;
                         }
                         else if (_p.JumpReach != null)
                         {
@@ -1027,7 +1027,7 @@ public static class Pathfinder
                             while (launch > 0 && across[launch - 1] >= k) launch--;
                             int reachK = _p.JumpReachAt(ty - y, ceiling, launch) - wetPenalty;
                             if (k > reachK) continue;
-                            extra = overFatal && k > reachK - FatalJumpMargin ? TightFatalJumpPenalty : 0f;
+                            extra = overFatal ? FatalJumpPenalty : 0f;
                         }
                         if (ty >= y)
                         {
@@ -1058,29 +1058,46 @@ public static class Pathfinder
         /// around for hazards) must be clear; the arc must be over the target (the JumpModel landing rule plus a quarter
         /// tile) by the time the feet come down to its row.
         /// </summary>
-        private bool ArcClear(int x, int y, int dir, int k, int ty)
+        private bool ArcClear(int x, int y, int dir, int k, int ty, ref int failTick)
         {
             var arcU = _p.ArcU;
             var arcRise = _p.ArcRise;
             if (arcU == null || arcRise == null) return false;
-            const float w = PlayerPhysics.HitboxWidth, hTiles = PlayerPhysics.HitboxHeightPx / (float)PlayerPhysics.TilePx;
-            float lead0 = -0.15f;
-            float landLead = k - 2 - 0.125f + w + 0.25f;
+            const float w = PlayerPhysics.HitboxWidth;
+            const float lead0 = -0.15f;
             float drop = (ty - y) * (float)PlayerPhysics.TilePx;
+            // The landing tick: the first one coming down to the target's row.
+            int land = -1;
+            for (int i = 1; i < arcU.Count; i++)
+                if (arcRise[i] < arcRise[i - 1] && arcRise[i] <= -drop)
+                {
+                    land = i;
+                    break;
+                }
+            if (land < 0 || lead0 + arcU[land] < k - 2 - 0.125f + w + 0.25f) return false;
+            // The first tick whose box hits something (memoised per k: the arc is the same for every target row).
+            if (failTick == int.MinValue) failTick = ArcFailTick(x, y, dir, arcU, arcRise);
+            return land <= failTick; // (at the landing tick the box reaches into the floor it lands on)
+        }
+
+        /// <summary>The first tick of the standing arc from (x, y) whose hitbox (plus margins) touches a block or a
+        /// hazard; int.MaxValue when none within the arc.</summary>
+        private int ArcFailTick(int x, int y, int dir, IReadOnlyList<float> arcU, IReadOnlyList<float> arcRise)
+        {
+            const float w = PlayerPhysics.HitboxWidth, hTiles = PlayerPhysics.HitboxHeightPx / (float)PlayerPhysics.TilePx;
+            const float lead0 = -0.15f;
+            int maxUp = Math.Clamp(_p.MaxJumpUp, 0, MaxJumpUpModelled);
             for (int i = 1; i < arcU.Count; i++)
             {
+                // Below the lowest target row a jump lands on: nothing left to check.
+                if (arcRise[i] < -(maxUp + 1) * PlayerPhysics.TilePx) return int.MaxValue;
                 float lead = lead0 + arcU[i];
-                float riseTiles = arcRise[i] / PlayerPhysics.TilePx;
-                bool descending = arcRise[i] < arcRise[i - 1];
-                if (descending && arcRise[i] <= -drop)
-                    return lead >= landLead;
-                // Body box in forward units u (0 = the source body's leading edge) and rows (feet bottom at y + 1 - rise).
-                float bottom = y + 1 - riseTiles, topRow = bottom - hTiles;
-                if (!BoxClear(x, dir, lead - w, lead + ArcBlockMargin, topRow, bottom, TileCache.Block)) return false;
+                float bottom = y + 1 - arcRise[i] / PlayerPhysics.TilePx, topRow = bottom - hTiles;
+                if (!BoxClear(x, dir, lead - w, lead + ArcBlockMargin, topRow, bottom, TileCache.Block)) return i;
                 if (!BoxClear(x, dir, lead - w - ArcHazardMargin, lead + ArcHazardMargin, topRow - ArcHazardMargin,
-                        bottom + ArcHazardMargin, TileCache.Deadly)) return false;
+                        bottom + ArcHazardMargin, TileCache.Deadly)) return i;
             }
-            return false;
+            return int.MaxValue;
         }
 
         /// <summary>No cell of the box (forward units u0..u1 from the source body's leading edge, rows top..bottom in tile
