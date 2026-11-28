@@ -6,6 +6,10 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Every build syncs a checkout into the one shared ModSources/LlmPlayer folder: serialize builds (agents in different
+# worktrees, test-instance builds and dev-reload may run at the same time).
+exec 9>/tmp/llmplayer-build.lock
+flock -w 900 9 || { echo "build-mod: another build holds /tmp/llmplayer-build.lock (waited 15 min)" >&2; exit 1; }
 source "$REPO/scripts/tml-paths.sh"
 
 "$REPO/scripts/sync-mod.sh"

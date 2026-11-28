@@ -43,7 +43,11 @@ case "$CMD" in
       echo "instance 0 is the user's main game: use scripts/dev-reload.sh for it" >&2; exit 2
     fi
     (( N <= 100 )) || { echo "instance number too big (max 100)" >&2; exit 2; } ;;
-  status|build) ;;
+  build)
+    # Optional instance number: build N packages into <instances>/_build<N> (used by that instance only), so agents
+    # owning different instances don't overwrite each other's builds.
+    if [[ $# -ge 1 && "$1" =~ ^[0-9]+$ ]]; then N="$1"; shift; fi ;;
+  status) ;;
   -h|--help|"") usage; [[ -n "$CMD" ]] && exit 0; exit 2 ;;
   *) echo "unknown command: $CMD" >&2; usage >&2; exit 2 ;;
 esac
@@ -243,6 +247,8 @@ EOF
 
 copy_mod() {
   local main="$MAIN_SAVE/Mods/LlmPlayer.tmod" built="$BUILD_DIR/Mods/LlmPlayer.tmod" src
+  # A per-instance build (instance.sh build N) wins over the shared one.
+  [[ -n "$N" && -f "$TML_INSTANCES/_build$N/Mods/LlmPlayer.tmod" ]] && built="$TML_INSTANCES/_build$N/Mods/LlmPlayer.tmod"
   case "$MODSRC" in
     main) src="$main" ;;
     build) src="$built" ;;
@@ -378,6 +384,7 @@ case "$CMD" in
     cp "$IDIR"/Worlds/*.wld "$TEMPLATES/Worlds/"; cp "$IDIR"/Worlds/*.twld "$TEMPLATES/Worlds/" 2>/dev/null || true
     log "templates now: $(cd "$TEMPLATES/Worlds" && ls ./*.wld | tr '\n' ' ')" ;;
   build)
+    [[ -n "$N" ]] && BUILD_DIR="$TML_INSTANCES/_build$N"
     mkdir -p "$BUILD_DIR/Mods"
     TML_BUILD_SAVEDIR="$(wslpath -w "$BUILD_DIR")" "$REPO/scripts/build-mod.sh"
     [[ -f "$BUILD_DIR/Mods/LlmPlayer.tmod" ]] || die "the build didn't write $BUILD_DIR/Mods/LlmPlayer.tmod"

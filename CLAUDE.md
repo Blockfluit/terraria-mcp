@@ -34,7 +34,7 @@ next step when the current one is done. Fix or add tools when play shows a real 
   "The Weird Fjord" (only `dev-reload.sh` touches it). Instances 1, 2, ... are extra clients on port 7878+N with
   throwaway copies of the player/world in `%LOCALAPPDATA%\LlmPlayerInstances\<N>`; use them to test features in
   parallel and to try things that could hurt the real world. Order for a new build: `scripts/instance.sh build`
-  (packages into `<instances>/_build`, never the main game's .tmod) → `scripts/instance.sh reload N` → test with
+  (packages into `<instances>/_build`, or `_build<N>` with `build N`, never the main game's .tmod; builds are serialized by a lock) → `scripts/instance.sh reload N` → test with
   `node scripts/play/call.mjs --port "$(scripts/instance.sh port N)" ...` → when good, merge and `dev-reload.sh` for instance 0.
 - Fast dev loop (docs/FAST-DEV.md): test instances run with drawing off at max timescale (~1200 updates/s, ~20x);
   `scripts/engine-test.sh -i N` runs scenario files (scripts/engine-test/scenarios) against the real engine.
