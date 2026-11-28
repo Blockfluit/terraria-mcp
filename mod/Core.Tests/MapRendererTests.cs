@@ -35,6 +35,69 @@ public class MapRendererTests
     }
 
     [Fact]
+    public void RenderRect_DrawsAnyRectangle_PlayerOnlyIfInside()
+    {
+        var (g, _) = ArrayTileGrid.Parse(
+            "......",
+            "..=...",
+            "######");
+        string map = MapRenderer.RenderRect(g, 1, 1, 4, 2, new TilePoint(30, 30));
+        Assert.Equal("origin: x=1 y=1", Lines(map)[0]);
+        Assert.Equal(new[] { ".=..", "####" }, GridRows(map));
+        Assert.DoesNotContain("player", map);
+    }
+
+    [Fact]
+    public void RenderRect_ClampsToTheMaximum()
+    {
+        var (g, _) = ArrayTileGrid.Parse(".");
+        var rows = GridRows(MapRenderer.RenderRect(g, 0, 0, 500, 500, new TilePoint(0, 0)));
+        Assert.Equal(MapRenderer.MaxHeight, rows.Length);
+        Assert.Equal(MapRenderer.MaxWidth, rows[0].Length);
+    }
+
+    [Fact]
+    public void Window_DefaultsToTheSquareAroundThePlayer()
+    {
+        var w = MapWindow.Resolve(new TilePoint(100, 50), null, null, null, null, null, null, null, out var err);
+        Assert.Null(err);
+        Assert.Equal(new MapWindow(80, 30, 41, 41), w);
+    }
+
+    [Fact]
+    public void Window_CentreAndRadius()
+    {
+        var w = MapWindow.Resolve(new TilePoint(100, 50), 5, 300, 200, null, null, null, null, out _);
+        Assert.Equal(new MapWindow(295, 195, 11, 11), w);
+    }
+
+    [Fact]
+    public void Window_Rectangle_EitherCornerOrder_UpTo160x100()
+    {
+        var w = MapWindow.Resolve(new TilePoint(0, 0), null, null, null, 1159, 400, 1000, 301, out var err);
+        Assert.Null(err);
+        Assert.Equal(new MapWindow(1000, 301, 160, 100), w);
+        Assert.Null(MapWindow.Resolve(new TilePoint(0, 0), null, null, null, 1000, 300, 1160, 300, out err));
+        Assert.Contains("161x1", err);
+    }
+
+    [Theory]
+    [InlineData(1, null, null, null)]
+    [InlineData(null, 5, null, null)]
+    public void Window_BadCombinations(int? x, int? y, int? x1, int? radius)
+    {
+        Assert.Null(MapWindow.Resolve(new TilePoint(0, 0), radius, x, y, x1, x1.HasValue ? 0 : null, null, null, out var err));
+        Assert.NotNull(err);
+    }
+
+    [Fact]
+    public void Window_RectangleWithCentreIsRefused()
+    {
+        Assert.Null(MapWindow.Resolve(new TilePoint(0, 0), null, 5, 5, 0, 0, 10, 10, out var err));
+        Assert.Contains("not both", err);
+    }
+
+    [Fact]
     public void OriginIsTopLeftOfWindow()
     {
         var (g, _) = ArrayTileGrid.Parse(".....", ".....", ".....");
