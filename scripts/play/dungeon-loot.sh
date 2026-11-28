@@ -2,8 +2,10 @@
 # Explore the Dungeon (after Skeletron) chest by chest: explore_caves stops at a newly seen chest, loot it,
 # continue. Bounded: LEGS legs of at most 120 s each; stops below 60 life or when nothing new is found twice.
 J="$(cd "$(dirname "$0")" && pwd)"; C="node $J/call.mjs"
+. "$J/guard.sh"
 empty=0
 for i in $(seq 1 ${LEGS:-15}); do
+  guard
   out=$($C explore_caves '{"radius":150,"max_seconds":120,"stop_on":["chest","life_crystal","life_fruit"],"collect_pots":true}' 260 | grep -E "DONE|TIMEOUT|code")
   reason=$(echo "$out" | grep -o '"reason":"[^"]*"' | head -1)
   echo "leg $i: $reason $(echo "$out" | grep -o '"revealedTiles":[0-9]*\|"potsBroken":[0-9]*' | tr '\n' ' ')"

@@ -3,6 +3,7 @@
 # up. At dusk: shelter (box, else hole) with Light's Bane as the auto-defend weapon, wait for morning, mine the
 # shelter roof (re-shelter is the task's own job next time), switch back to the bow. Bounded loops only.
 J="$(cd "$(dirname "$0")" && pwd)"; C="node $J/call.mjs"
+. "$J/guard.sh"
 state() { $C get_state '{}' | head -1; }
 tod() { state | grep -o '"timeOfDay":"[^"]*"'; }
 night_shelter() {
@@ -26,7 +27,10 @@ night_shelter() {
   echo "  morning: $(state | grep -o '"life":[0-9]*\|"timeOfDay":"[^"]*"' | tr '\n' ' ')"
 }
 DEFAULT_WP="3503,504 3384,504 3156,521 3044,521 2249,468 2211,489 1893,473 1792,480 1648,480"
-for g in ${WAYPOINTS:-$DEFAULT_WP}; do
+DIR=${DIR:-left}
+[ "$DIR" = right ] && DEFAULT_WP=""
+for g in ${WAYPOINTS-$DEFAULT_WP}; do
+  guard
   x=${g%,*} y=${g#*,}
   r=$($C move_to "{\"x\":$x,\"y\":$y}" 1200 | grep DONE | grep -o '"status":"[a-z]*"\|"reason":"[^"]*"' | cut -c1-80 | tr '\n' ' ')
   echo "$g: $r $(state | grep -o '"x":[0-9]*,"y":[0-9]*\|"life":[0-9]*\|"timeOfDay":"[^"]*"' | head -3 | tr '\n' ' ')"
@@ -34,13 +38,21 @@ for g in ${WAYPOINTS:-$DEFAULT_WP}; do
 done
 last=""; stuck=0
 for i in $(seq 1 ${LEGS:-30}); do
+  guard
   tod | grep -q 'night\|day [567]:[0-9][0-9] PM' && night_shelter
-  out=$($C explore '{"direction":"left","distance":80,"surface":true}' 500)
+  out=$($C explore "{\"direction\":\"$DIR\",\"distance\":80,\"surface\":true}" 500)
   st=$(echo "$out" | grep -E "DONE|TIMEOUT" | grep -o '"status":"[a-z]*"\|"stoppedBecause":"[^"]*"\|"progress":"[^"]*"' | tr '\n' ' ' | cut -c1-140)
   s=$(state); echo "$st $(echo "$s" | grep -o '"x":[0-9]*,"y":[0-9]*\|"life":[0-9]*\|"biome":"[^"]*"\|"timeOfDay":"[^"]*"' | head -4 | tr '\n' ' ')"
-  echo "$st" | grep -q 'failed\|TIMEOUT' && $C explore '{"direction":"left","distance":60}' 500 | grep -E "DONE" | grep -o '"status":"[a-z]*"\|"stoppedBecause":"[^"]*"' | tr '\n' ' ' | sed 's/^/  tunnel: /'
+  echo "$st" | grep -q 'failed\|TIMEOUT' && $C explore "{\"direction\":\"$DIR\",\"distance\":60}" 500 | grep -E "DONE" | grep -o '"status":"[a-z]*"\|"stoppedBecause":"[^"]*"' | tr '\n' ' ' | sed 's/^/  tunnel: /'
   x=$(state | grep -o '"x":[0-9]*' | head -1); if [ "$x" = "$last" ]; then stuck=$((stuck+1)); else stuck=0; fi; last=$x
   [ $stuck -ge 3 ] && { echo "stuck 3x"; break; }
+  if [ -n "$STOP_BIOME" ] && echo "$s" | grep -q "\"biome\":\"$STOP_BIOME\""; then echo "REACHED $STOP_BIOME"; exit 0; fi
+  if [ -n "$WOOD" ] && echo "$s" | grep -q '"biome":"forest"'; then
+    w=$($C get_inventory '{}' | head -1 | grep -o '"name":"Wood","stack":[0-9]*' | grep -o '[0-9]*$'); w=${w:-0}
+    for k in 1 2 3 4; do [ "$w" -ge "$WOOD" ] && break; $C chop_tree '{}' 200 >/dev/null; w=$($C get_inventory '{}' | head -1 | grep -o '"name":"Wood","stack":[0-9]*' | grep -o '[0-9]*$'); w=${w:-0}; done
+    echo "  wood $w"
+  fi
+  [ -n "$STOP_BIOME" ] && continue
   d=$($C find '{"category":"npc","radius":100,"name":"Old Man"}' | head -1 | grep -o '"x":[0-9]*,"y":[0-9]*'); [ -n "$d" ] && { echo "OLD MAN $d"; break; }
   for b in "Blue Brick" "Green Brick" "Pink Brick"; do
     br=$($C find "{\"category\":\"block\",\"name\":\"$b\",\"radius\":100}" | head -1 | grep -o '"x":[0-9]*,"y":[0-9]*' | head -1)

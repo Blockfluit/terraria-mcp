@@ -14,3 +14,11 @@ server. Fair play rules apply exactly as through the MCP tools.
 Rule for scripts: every loop must end on its own (bounded iterations, and every bridge call has a deadline), and
 background jobs must be fully detached (`setsid … </dev/null >/dev/null 2>&1 &`) so they never keep a caller's
 output pipe open.
+
+## Never stuck (guard.sh)
+
+Every loop sources `guard.sh` and calls `guard` before each leg. A dead bridge (crashed or closed game) triggers one
+`dev-reload.sh` (which also kills a game hung after an engine crash and relaunches it with the same player/world) and
+restores the reflexes; if the bridge is still down the loop exits 3. Loops also stop after `MAX_MIN` minutes (default
+30, exit 4) and after `STUCK_LEGS` legs at the same position (default 3, exit 5), so the main session is notified
+quickly instead of a loop spinning for a quarter of an hour.

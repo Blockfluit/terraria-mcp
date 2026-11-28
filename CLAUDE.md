@@ -48,6 +48,7 @@ next step when the current one is done. Fix or add tools when play shows a real 
   instance N" and then only calls the bridge on that port (reads and actions), never starts/stops/reloads anything.
   Reasons: every client costs ~1-2 GB RAM and a GPU context, starting one can race another for ports and log files,
   and `instance.sh build` writes the shared ModSources/LlmPlayer folder, so builds must be serialized by one owner.
-- Play helpers for the main session: `scripts/play/` (see its README). Every loop and bridge call must be bounded
+- Play helpers for the main session: `scripts/play/` (see its README); every loop sources `guard.sh` (bridge down ->
+  one auto reload, else exit; 30 min cap; stops when not moving) so a crash never leaves a loop spinning unnoticed. Every loop and bridge call must be bounded
   (call.mjs has a hard deadline) and background launches fully detached, so nothing can hang a session.
 - Put decision logic in `mod/Core` (unit-testable, MiniPhysics sim for movement); keep `mod/LlmPlayer` glue thin.

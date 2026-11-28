@@ -78,6 +78,21 @@ tml_running() { # the main game process (dotnet tModLoader.dll), not tModLoader'
   (( n > 0 ))
 }
 
+MAIN_FILTER="(\$_.Name -eq 'dotnet.exe' -or \$_.Name -eq 'tModLoader.exe') -and \$_.CommandLine -like '*tModLoader*' -and \$_.CommandLine -notlike '*-build*' -and \$_.CommandLine -notlike '*-server*' -and \$_.CommandLine -notlike '*-tmlsavedirectory*'"
+
+crashed_hung() { # the main game's newest log ends with an engine crash (FNA/SDL), so the process is a hung corpse
+  local log; log="$(ls -t "$TML_DIR/tModLoader-Logs"/client*.log 2>/dev/null | head -1)"
+  [[ -n "$log" ]] && tail -40 "$log" | grep -q "Main engine crash"
+}
+
+kill_main_game() { # stop the hung main game process (only after crashed_hung), then wait until it's gone
+  (cd /mnt/c && powershell.exe -NoProfile -Command \
+    "Get-CimInstance Win32_Process | Where-Object { $MAIN_FILTER } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1) || true
+  local deadline=$((SECONDS + 30))
+  while tml_running; do (( SECONDS < deadline )) || return 1; sleep 1; done
+  sleep 2
+}
+
 write_autoload() { # NAME WORLD -> the one-shot file the mod consumes at the title screen
   python3 -I - "$AUTOLOAD" "$1" "$2" <<'EOF'
 import json, sys, datetime
@@ -104,7 +119,17 @@ EOF
 if port_open; then
   RELOAD=true; [[ -n "$PLAYER" ]] && RELOAD=false
   log "game reachable at $HOST:$PORT; asking it to save and exit"
-  REPLY="$(bridge_call dev_save_and_exit "{\"reload\":$RELOAD}")" || die "no reply to dev_save_and_exit"
+  if ! REPLY="$(bridge_call dev_save_and_exit "{\"reload\":$RELOAD}")"; then
+    # Seen: an FNA/SDL engine crash ("Main engine crash", "Couldn't find monitor data") left the process hung with
+    # the bridge port open and no world loop. Only a crashed game is killed: its log must end in a crash.
+    if crashed_hung; then
+      log "the game crashed and hangs (no reply; log shows 'Main engine crash'): killing the hung process"
+      kill_main_game || die "could not kill the hung game process"
+      REPLY='{"id":1,"result":{"crashed":true}}'
+    else
+      die "no reply to dev_save_and_exit"
+    fi
+  fi
   log "reply: $REPLY"
   case "$REPLY" in
     *'"dev_commands_disabled"'*) die "enable DevCommands once in game: Workshop -> Manage Mods -> LLM Player -> Config" ;;
@@ -117,6 +142,9 @@ if port_open; then
     sleep 1
   done
   log "game exited"
+elif tml_running && crashed_hung; then
+  log "the game crashed and hangs (bridge closed; log shows 'Main engine crash'): killing the hung process"
+  kill_main_game || die "could not kill the hung game process"
 elif tml_running; then
   die "tModLoader is running but the bridge at $HOST:$PORT doesn't answer; save & quit manually, then rerun"
 else
