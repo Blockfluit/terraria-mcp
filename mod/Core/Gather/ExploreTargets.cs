@@ -36,7 +36,8 @@ public static class ExploreTargets
             {
                 var p = horizontal ? new TilePoint(here.X + sign * a, here.Y + l) : new TilePoint(here.X + l, here.Y + sign * a);
                 int score = a * 100 - Math.Abs(l);
-                if (score <= bestScore || !Pathfinder.CanStand(g, p, stand) || HasUnknown(g, p) || NearFailed(p, failed)) continue;
+                if (score <= bestScore || !Pathfinder.CanStand(g, p, stand) || HasUnknown(g, p) || NearFailed(p, failed)
+                    || Wet(g, p)) continue;
                 bestScore = score;
                 best = p;
             }
@@ -58,7 +59,7 @@ public static class ExploreTargets
         {
             if (surf[a + PitHalfWidth] is not { } y) continue;
             var p = new TilePoint(here.X + sign * a, y);
-            if (InPit(surf, a + PitHalfWidth, y) || NearFailed(p, failed)) continue;
+            if (InPit(surf, a + PitHalfWidth, y) || NearFailed(p, failed) || Wet(g, p)) continue;
             return p;
         }
         return null;
@@ -145,6 +146,17 @@ public static class ExploreTargets
     {
         foreach (var f in failed)
             if (Math.Abs(f.X - p.X) <= 2 && Math.Abs(f.Y - p.Y) <= 2) return true;
+        return false;
+    }
+
+    /// <summary>Water, honey or lava in a body cell at <paramref name="p"/>: never a leg's end. Seen in play (fixture
+    /// drown_shaft_flood): explore down took the bottom of a flooded cavern's pool as "the farthest standable cell
+    /// down", walked in and stood there under water between shaft attempts; the next walk from there drowned.</summary>
+    public static bool Wet(ITileGrid g, TilePoint p)
+    {
+        for (int y = p.Y - 2; y <= p.Y; y++)
+            for (int x = p.X; x <= p.X + 1; x++)
+                if (g.Get(x, y).Kind is TileKind.Water or TileKind.Honey or TileKind.Lava) return true;
         return false;
     }
 

@@ -47,7 +47,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       list_recipes: "Recipes craftable now, or every recipe for a named item.",
       check_housing: "Vanilla housing query for a room, plus residents, homeless NPCs and who could move in.",
       check_biome: "The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check).",
-      get_boss_info: "Static prep facts for the bosses up to the mechanical ones (summon, recipe, stats, tips, defeated).",
+      get_boss_info: "Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated).",
     },
   },
   {

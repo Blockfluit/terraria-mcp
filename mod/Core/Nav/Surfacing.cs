@@ -7,6 +7,11 @@ namespace LlmPlayer.Core.Nav;
 public sealed record SurfaceChoice(TilePoint? Air, IReadOnlyList<TilePoint> Path, int Dx, bool Up)
 {
     public bool Found => Air != null;
+
+    /// <summary>The body can stand at <see cref="Air"/> (ground or a platform under it) and keep breathing; false when
+    /// the air is only reached at the top of a water jump (or swum to, with nothing to stand on): the player sinks
+    /// back, so the reflex walks out instead (<see cref="AirEscape.Wanted"/>: build a platform, pillar up).</summary>
+    public bool Standing { get; init; } = true;
 }
 
 /// <summary>
@@ -79,10 +84,13 @@ public static class SurfaceDirection
     /// the bottom and water jumps from it are used.</param>
     /// <param name="waterJumpUp">Tiles one jump off the bottom rises (<see cref="MovementProfile.MaxWaterJumpUp"/>).</param>
     /// <param name="honeyJumpUp">The same in honey (<see cref="MovementProfile.MaxHoneyJumpUp"/>).</param>
+    /// <param name="startIsAir">False when the game says the head is under (vanilla's drown check) though the grid
+    /// shows the head row dry: the body's own position is then never the answer (seen in play: a no-op "escape" to
+    /// the body's own position every tick while the player drowned).</param>
     public static SurfaceChoice Choose(ITileGrid g, TilePoint body, int maxRadius = MaxRadius, bool canSwim = false,
-        int waterJumpUp = JumpModel.VanillaWaterJumpUp, int honeyJumpUp = JumpModel.VanillaHoneyJumpUp)
+        int waterJumpUp = JumpModel.VanillaWaterJumpUp, int honeyJumpUp = JumpModel.VanillaHoneyJumpUp, bool startIsAir = true)
     {
-        if (Breathable(g, body)) return new SurfaceChoice(body, Array.Empty<TilePoint>(), 0, false);
+        if (startIsAir && Breathable(g, body)) return new SurfaceChoice(body, Array.Empty<TilePoint>(), 0, false);
         if (!canSwim) return ChooseWading(g, body, maxRadius, waterJumpUp, Math.Min(honeyJumpUp, waterJumpUp));
 
         var dist = new Dictionary<TilePoint, int> { [body] = 0 };
@@ -127,7 +135,7 @@ public static class SurfaceDirection
         var look = path[Math.Min(Lookahead, path.Count) - 1];
         bool up = false;
         for (int i = 0; i < Math.Min(Lookahead, path.Count); i++) up |= path[i].Y < body.Y;
-        return new SurfaceChoice(air, path, Math.Sign(look.X - body.X), up);
+        return new SurfaceChoice(air, path, Math.Sign(look.X - body.X), up) { Standing = Supported(g, air) };
     }
 
     /// <summary>Non-swimmer search over (position, water-jump state): 0 = on ground, 1..waterJumpUp = tiles risen
@@ -193,7 +201,7 @@ public static class SurfaceDirection
         for (var q = air; q != startKey; q = parent[q]) path.Add(q.P);
         path.Reverse();
         var look = path[Math.Min(Lookahead, path.Count) - 1];
-        return new SurfaceChoice(air.P, path, Math.Sign(look.X - body.X), path[0].Y < body.Y);
+        return new SurfaceChoice(air.P, path, Math.Sign(look.X - body.X), path[0].Y < body.Y) { Standing = air.R == 0 };
     }
 }
 
@@ -227,13 +235,15 @@ public sealed class Surfacer
 
     public SurfaceChoice? Choice => _choice;
 
-    public ControlIntent Tick(ITileGrid grid, PlayerKinematics k)
+    /// <param name="headWet">The game says the head is under (vanilla's drown check): the body's own position is not
+    /// air even when the grid shows its head row dry (<see cref="SurfaceDirection.Choose"/>'s startIsAir).</param>
+    public ControlIntent Tick(ITileGrid grid, PlayerKinematics k, bool headWet = false)
     {
         var body = NavMath.StandingTile(k, grid);
         bool rising = !_canSwim && !k.OnGround && k.VelY < 0 && _jumpHeld;
         if (_choice == null || (!rising && (body != _at || ++_age >= RechooseTicks)))
         {
-            _choice = SurfaceDirection.Choose(grid, body, canSwim: _canSwim, waterJumpUp: _waterJumpUp);
+            _choice = SurfaceDirection.Choose(grid, body, canSwim: _canSwim, waterJumpUp: _waterJumpUp, startIsAir: !headWet);
             _at = body;
             _age = 0;
         }

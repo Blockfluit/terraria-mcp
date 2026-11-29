@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh, the Destroyer, the Twins and Skeletron Prime. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh, the Destroyer, the Twins, Skeletron Prime and Plantera. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -203,7 +203,32 @@ public static class BossFacts
             "Drops: 25-40 Soul of Fright, 15-30 Hallowed Bar, Greater Healing Potions.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime };
+    public static readonly BossFact Plantera = new(
+        Key: "plantera",
+        Name: "Plantera",
+        Summon: "break a Plantera's Bulb (pink, 2x2, on Jungle Grass in the Underground Jungle): find category valuable "
+            + "'Plantera's Bulb', then collect {x, y, allow_boss_summon: true}; it spawns nearby, usually off screen",
+        Recipe: "none (the bulb is natural; no summon item)",
+        SummonWhen: "Hardmode, after all three mechanical bosses are dead (\"The jungle grows restless...\"): bulbs then "
+            + "grow on Jungle Grass below the surface, one about every half day, at least 150 tiles apart; any time of day",
+        NaturalSpawn: "never; only a broken bulb",
+        Leaves: "when every player is dead or far away (long hallways of ~200 tiles have made her despawn)",
+        Stats: "30000 life. Phase 1: defense 36, contact 50; shoots Seeds (44), and below 80% life Poison Seeds (54, "
+            + "poisons) and bouncing Thorn Balls (62), only with a clear line to you, faster as her life drops; seeds fly "
+            + "~15 px/tick and don't pass blocks. She moves on three hooks (invincible, contact 60) that grab blocks, and "
+            + "flies through blocks herself (~2.4 px/tick, slower than you run). Phase 2 below 50%: defense 10, contact 70, "
+            + "faster, 8 Tentacles (1000 life, contact 60, don't regrow in Classic) and Spores (70, 1 life, through blocks). "
+            + "ENRAGES outside the Underground Jungle (double damage and defense, faster): fight in the jungle, below the surface",
+        Tips: new[]
+        {
+            "Find a bulb fairly: explore_caves stop_on [\"plantera_bulb\"] in the Underground Jungle (it glows pink), or find category valuable name \"Plantera\"; mine and mine_area never break it.",
+            "Arena (engine-benchmarked): dig a room ~160 wide and 22-30 tall next to the bulb in the Underground Jungle (mine_area slices of 9x22, ~40 s each with a Pickaxe Axe; carry ~300 platforms to climb and mine the scaffolding out afterwards), torches every ~8 tiles, NO platform rows inside (they cost hits). A 14-tall tunnel lost most fights. Check get_state biome says jungle standing in it: mud doesn't count, only jungle grass.",
+            "attack target \"boss\", weapon Megashark + Crystal Bullet (or Hallowed Repeater + Chlorophyte Arrow), strategy \"kite\", keep_distance 28, heal_below 0.6, retreat_below 0, arena = the room's columns. auto stands too much: deaths.",
+            "Kit: Hallowed armour, wings + Lightning Boots, 500 life, Greater Healing Potions, Ironskin/Regeneration/Endurance/Archery; a Ranger Emblem, Cross Necklace and Philosopher's Stone plus a Heart Lantern and Campfire cut the damage taken by half and the fight to ~2 minutes. See docs/bosses/plantera.md.",
+            "Drops: Temple Key (Jungle Temple, Golem), a weapon (Grenade Launcher on the first kill), 5-15 Greater Healing Potions; after her Chlorophyte and the biome chests (biome keys) open up.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera };
 
     /// <summary>
     /// Queen Bee's enrage, from what the player knows about where it stands (get_state's biome and layer): vanilla
@@ -231,6 +256,7 @@ public static class BossFacts
         if (q is "destroyer" or "mechanicalworm" or "mechworm") return Destroyer;
         if (q is "twins" or "mechanicaleye" or "retinazer" or "spazmatism") return Twins;
         if (q is "prime" or "skeletronprime" or "mechanicalskull") return SkeletronPrime;
+        if (q is "plantera" or "planterasbulb" or "planterabulb" or "bulb") return Plantera;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

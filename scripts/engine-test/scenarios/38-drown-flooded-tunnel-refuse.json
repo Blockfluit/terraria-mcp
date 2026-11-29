@@ -148,7 +148,8 @@
   "life": 300,
   "clear_buffs": true,
   "god": false,
-  "time": "noon"
+  "time": "noon",
+  "forget_map": true
  },
  "settle_s": 1,
  "steps": [

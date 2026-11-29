@@ -1,0 +1,121 @@
+{
+ "name": "Plantera arena: mine_area cuts 9x22 slices out of jungle mud with a Pickaxe Axe",
+ "why": "arena building for Plantera (docs/bosses/plantera.md): a 160x22 arena is ~18 mine_area calls of 9x22 (198 tiles, the 200 cap); this measures each slice's game time and that every tile of each slice is mined (the mud behind the lit face comes into view as it is dug)",
+ "anchor": {
+  "dx": -1600,
+  "below_surface": 200
+ },
+ "terrain": [
+  {
+   "x1": -40,
+   "y1": -60,
+   "x2": 80,
+   "y2": 20,
+   "tile": "Mud"
+  },
+  {
+   "x1": -40,
+   "y1": -60,
+   "x2": 80,
+   "y2": 20,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -22,
+   "x2": 5,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -22,
+   "x2": 5,
+   "y2": -1,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 5,
+   "y2": 0,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 0,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 5,
+   "y1": -1,
+   "tile": "Torches"
+  }
+ ],
+ "report": true,
+ "print_result": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Pickaxe Axe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "hardmode": true,
+  "god": true,
+  "no_spawns": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 6,
+    "y1": -22,
+    "x2": 14,
+    "y2": -1
+   },
+   "timeout_s": 180
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 15,
+    "y1": -22,
+    "x2": 23,
+    "y2": -1
+   },
+   "timeout_s": 180
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 24,
+    "y1": -22,
+    "x2": 32,
+    "y2": -1
+   },
+   "timeout_s": 180
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Mud Block": ">=550"
+  }
+ }
+}

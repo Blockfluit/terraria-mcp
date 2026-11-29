@@ -231,7 +231,7 @@ instances in parallel. A scenario:
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
   `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)
-  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `68-destroyer-god-probe-alternatives.json` /
+  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `73-plantera-jungle-tunnel.json` / `76-plantera-end-to-end.json` (benchmarks: Plantera in a 160-wide Underground Jungle room 14/22/30 tall; the bulb broken with collect, then the fight) with `74-plantera-bulb-collect.json` / `75-plantera-arena-dig.json` (pass/fail: the bulb refused without allow_boss_summon, broken with it; mine_area 9x22 slices out of jungle mud) ([bosses/plantera.md](bosses/plantera.md)), `68-destroyer-god-probe-alternatives.json` /
   `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Hardmode chain (pass/fail):
   `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
   Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
@@ -262,7 +262,16 @@ honey (the instance-0 death "Bot tried to drink a lake." in an Underground Jungl
 dark honey pool without building (unseen cells under liquid count as liquid, not as a floor), move_to onto a shelf over a
 deep honey pool with bees, mine_vein of Honey Blocks at the bottom of a water pool beside a hive with bees (reach or
 refuse, never drown), and a move_to whose only route is a long flooded tunnel (refused with "route needs N tiles
-underwater > breath").
+underwater > breath"). The third instance-0 drowning (fixture `drown_shaft_flood`, Underground Jungle: explore down
+under a platform room over a water layer failed 5x beside a flooded cavern, its legs ending at the pool's bottom; then
+move_to drowned on the pool's ledge, "Bot is sleeping with the fish."): `38-drown-shaft-flood-explore-room` /
+`-explore-cave` (the fixture as terrain, dark under mud walls: explore down must get past the pool, tunnelling aside
+through dry rock), `-move-to` / `-move-to-ledge` (from the pool's bottom and the drowning spot, torches placed: reach the
+cave's far exit), `38-drown-thin-water-head` (idle in a basin whose top water row is under half full: fair vision shows
+it as air, vanilla drowns in it; failed on the old build with a no-op walk-out every tick) and
+`38-drown-thin-water-move-to` (wading such a basin: surfacing first, then the reflex takes over the route at 45 %). Every 37/38 scenario sets `forget_map`: several share one anchor, and the map revealed by an earlier one (its dug
+shafts and tunnels) misled the next one's planner (38-drown-deep-honey-pool-idle drowned after 38-drown-flooded-shaft-explore,
+also on the old build).
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.

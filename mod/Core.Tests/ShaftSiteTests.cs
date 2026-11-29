@@ -115,7 +115,7 @@ public class ShaftSiteTests
         Assert.False(c.Plan.HasWork);
         Assert.Equal(DigStopKind.Liquid, c.Plan.Stop!.Kind);
         Assert.NotNull(c.Why);
-        Assert.StartsWith("no shaft column within 20 tiles works (here (19,2): liquid below at", c.Why);
+        Assert.StartsWith($"no shaft column within {ShaftSite.FarReach} tiles works (here (19,2): liquid below at", c.Why); // every near column wet: the far ones were tried too
         Assert.Contains("can't walk there", c.Why); // the nearest liquid-free column is past the island's edge
     }
 
@@ -134,9 +134,9 @@ public class ShaftSiteTests
     [Fact]
     public void EveryColumnWet_SaysSo()
     {
-        var g = Ground(width: 60);
-        Fill(g, 0, 5, 59, 8, TileKind.Water);
-        var c = Choose(g, new TilePoint(29, 2));
+        var g = Ground(width: 2 * ShaftSite.FarReach + 20);
+        Fill(g, 0, 5, 2 * ShaftSite.FarReach + 19, 8, TileKind.Water);
+        var c = Choose(g, new TilePoint(ShaftSite.FarReach + 9, 2));
         Assert.False(c.Plan.HasWork);
         Assert.Contains("every other reachable column has liquid", c.Why);
     }

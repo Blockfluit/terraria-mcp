@@ -1,0 +1,406 @@
+{
+ "name": "Plantera end to end: break the bulb near the end of a 160x22 Underground Jungle arena, fight there",
+ "why": "benchmark: the instance-0 flow with the real tools and natural jungle spawns: drink the potions, collect allow_boss_summon on Plantera's Bulb (it summons her), attack kite 28 at once (the kite runs along the arena; no platforms: they cost hits in the 30-tall benchmarks). Results: docs/bosses/plantera.md",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 200
+ },
+ "terrain": [
+  {
+   "x1": -80,
+   "y1": -70,
+   "x2": 240,
+   "y2": 40,
+   "tile": "Mud"
+  },
+  {
+   "x1": -80,
+   "y1": -70,
+   "x2": 240,
+   "y2": 40,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -22,
+   "x2": 160,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -22,
+   "x2": 160,
+   "y2": -1,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 160,
+   "y2": 0,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 0,
+   "y1": -23,
+   "x2": 160,
+   "y2": -23,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 2,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 10,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 14,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 18,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 22,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 26,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 30,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 34,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 38,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 42,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 46,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 50,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 54,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 58,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 62,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 66,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 70,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 74,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 78,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 82,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 86,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 90,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 94,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 98,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 102,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 106,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 110,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 114,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 118,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 122,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 126,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 130,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 134,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 138,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 142,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 146,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 150,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 154,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 158,
+   "y1": -22,
+   "tile": "Torches"
+  },
+  {
+   "x1": 154,
+   "y1": -1,
+   "tile": "PlanteraBulb"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 140,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Holy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Arrow",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   },
+   {
+    "name": "Pickaxe Axe"
+   },
+   {
+    "name": "Regeneration Potion",
+    "count": 2
+   },
+   {
+    "name": "Endurance Potion",
+    "count": 2
+   },
+   {
+    "name": "Archery Potion",
+    "count": 2
+   }
+  ],
+  "life_max": 500,
+  "wear": [
+   "Hallowed Helmet",
+   "Hallowed Plate Mail",
+   "Hallowed Greaves",
+   "Lightning Boots",
+   "Angel Wings"
+  ],
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "god": false,
+  "buffs": []
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Regeneration Potion"
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Endurance Potion"
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Archery Potion"
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "collect",
+   "params": {
+    "x": 154,
+    "y": -1,
+    "allow_boss_summon": true
+   },
+   "timeout_s": 40,
+   "stop_unless_succeeded": true
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Megashark",
+    "ammo": "Crystal Bullet",
+    "strategy": "kite",
+    "keep_distance": 28,
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 158
+    }
+   },
+   "run_s": 400,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "natural spawns"
+   },
+   {
+    "label": "no natural spawns",
+    "setup": {
+     "no_spawns": true
+    }
+   }
+  ]
+ }
+}
