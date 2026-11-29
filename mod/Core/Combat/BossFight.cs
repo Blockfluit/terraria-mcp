@@ -155,6 +155,12 @@ public sealed class Kiter
 
     public void Reset() => _dir = 0;
 
+    /// <summary>Run this way from now on (0 keeps the current one); <see cref="Plan"/> still turns at a blocked side.</summary>
+    public void Steer(int dir)
+    {
+        if (dir != 0) _dir = dir;
+    }
+
     /// <param name="standX">Feet-left column.</param>
     /// <param name="bossDx">Boss centre minus player centre, tiles.</param>
     /// <param name="canLeft">A step left is allowed (safe and inside the arena); likewise <paramref name="canRight"/>.</param>

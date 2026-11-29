@@ -92,6 +92,10 @@ public struct MetricSample
     public string Kind;
     /// <summary>Changes whenever a new task starts; 0 = no task.</summary>
     public int RunId;
+    /// <summary>The running task's name (null = <see cref="Kind"/>): the run's walk, route and replans belong to the task
+    /// even when its first tick is paused by a reflex. Seen in game: "auto-defend: walked 7.2x the first planned route"
+    /// was an attack run whose first tick auto-defend still owned.</summary>
+    public string? RunKind;
     /// <summary>Body position (tiles, fractional) and standing tile (for examples).</summary>
     public float X, Y;
     public int TileX, TileY;
@@ -198,8 +202,11 @@ public sealed class PlayMetrics
     }
 
     /// <summary>A path was adopted. <paramref name="aheadOfOld"/>: the steps the previous path still had ahead (empty
-    /// when it was completed or there was none). Positions are standing tiles.</summary>
-    public void NotePlan(IEnumerable<TilePoint> steps, IEnumerable<TilePoint>? aheadOfOld)
+    /// when it was completed or there was none). Positions are standing tiles. <paramref name="newWalk"/>: the first plan
+    /// of a new walk of the run (a task that walks to one item, then the next; attack's walk to a new target): its length
+    /// adds to the run's route instead of counting as a replan, so walked/route compares the walk with the routes to every
+    /// goal, not just the first (pick_up_items to five drops "walked 5.1x the first planned route").</summary>
+    public void NotePlan(IEnumerable<TilePoint> steps, IEnumerable<TilePoint>? aheadOfOld, bool newWalk = false)
     {
         if (_runKind < 0) return;
         int k = _runKind;
@@ -225,7 +232,8 @@ public sealed class PlayMetrics
             _route = len;
             return;
         }
-        Add(k, Metric.Replans, 1);
+        if (newWalk) _route += len;
+        else Add(k, Metric.Replans, 1);
         if (_haveAhead && _head.Count >= 4 && _ahead.Count >= 4 && Overlap(_head, _ahead) < 0.5)
         {
             Add(k, Metric.RouteSwitches, 1, example: true);
@@ -319,7 +327,7 @@ public sealed class PlayMetrics
             _runId = s.RunId;
             if (s.RunId != 0)
             {
-                _runKind = k;
+                _runKind = s.RunKind is { } rk ? KindIndex(rk) : k;
                 _runStartX = _prevX = s.X;
                 _runStartY = _prevY = s.Y;
             }
@@ -711,5 +719,45 @@ public sealed class SwingJudge
     {
         _open = null;
         _prevAnim = 0;
+    }
+}
+
+/// <summary>
+/// "Hit in a shaft (enemies dropping in?)" for <see cref="PlayMetrics.NoteHit"/>: the body stands in a vertical passage
+/// that is open above, and the hit came from above. Seen in game: the flag fired at surface town spots (between two
+/// houses' closed doors, under a roof), where walls happened to stand on both sides of the body and goblins walked in on
+/// the same level. Now all of these must hold:
+/// <list type="bullet">
+/// <item>walls on both sides of the body: at least 2 of the 3 body rows solid within 2 columns, left and right;</item>
+/// <item>the walls go on above the head (at least 2 of the 3 rows above it, both sides): a passage, not a dip;</item>
+/// <item>open above: nothing solid over the body within <see cref="OpenRows"/> rows (a roof stops anything dropping in);</item>
+/// <item>the hitter was above the head (<c>fromAbove</c>: an NPC whose centre is above the body's top, a shot falling
+/// from above).</item>
+/// </list>
+/// </summary>
+public static class ShaftShape
+{
+    public const int OpenRows = 4;
+
+    /// <param name="solid">Solid (not platform) tile at (x, y).</param>
+    /// <param name="x">Feet-left column (the body is x..x+1).</param>
+    /// <param name="y">Feet row (the body is y-2..y).</param>
+    public static bool IsShaft(Func<int, int, bool> solid, int x, int y)
+    {
+        if (!Side(solid, x - 1, x - 2, y - 2, y) || !Side(solid, x + 2, x + 3, y - 2, y)) return false;
+        if (!Side(solid, x - 1, x - 2, y - 5, y - 3) || !Side(solid, x + 2, x + 3, y - 5, y - 3)) return false;
+        for (int r = y - 3; r >= y - 2 - OpenRows; r--)
+            if (solid(x, r) || solid(x + 1, r)) return false;
+        return true;
+    }
+
+    public static bool HitInShaft(Func<int, int, bool> solid, int x, int y, bool fromAbove) => fromAbove && IsShaft(solid, x, y);
+
+    private static bool Side(Func<int, int, bool> solid, int a, int b, int top, int bottom)
+    {
+        int n = 0;
+        for (int r = top; r <= bottom; r++)
+            if (solid(a, r) || solid(b, r)) n++;
+        return n >= 2;
     }
 }

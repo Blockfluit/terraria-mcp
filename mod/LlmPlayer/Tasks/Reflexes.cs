@@ -41,6 +41,9 @@ namespace LlmPlayer.Tasks;
 /// to its weapon only after a tool swing in progress ends (<see cref="HeldItemLease.Hold"/> waits; meanwhile "use" is
 /// released, so the swing does end). The previously held item comes back (<see cref="EndDefense"/>) before the task
 /// ticks again, so a task lease that swapped a main-inventory tool into the hotbar finds it where it left it.</item>
+/// <item>Passing fire (<see cref="PassingTarget"/>, move_to <c>passing_fire</c>, default on): a walk the defence doesn't
+/// pause (defend false, a stalled defence released) still shoots / swings at auto-defend's target on plain walking steps,
+/// without stopping.</item>
 /// <item>Rim safety (<see cref="RimGuard"/>): within <see cref="RimGuard.SafeTiles"/> of a fatal drop with a hostile
 /// within <see cref="RimGuard.AlertTiles"/> (a flyer within <see cref="RimGuard.FlyerAlertTiles"/>), auto-defend
 /// takes over even without a target in reach and walks away from the edge first (<c>rim_back_off</c>); dodges never go
@@ -138,6 +141,8 @@ public static class Reflexes
                 view = CombatKit.DefendScan(p, _weapon);
                 threat = view.Target;
             }
+            _scanTick = Main.GameUpdateCount;
+            _scanView = view;
         }
 
         // Hostile projectiles about to pass through the player (a Demon's sickles, a Fire Imp's burning spheres, fired
@@ -256,6 +261,42 @@ public static class Reflexes
     }
 
     private static readonly DefendStall Stall = new();
+
+    // ---- passing fire (move_to passing_fire) -------------------------------------------------------------------
+
+    private static uint _scanTick = uint.MaxValue;
+    private static CombatKit.DefendView _scanView;
+    private static bool _passingAmmo;
+
+    /// <summary>
+    /// Passing fire: what a walk that auto-defend doesn't pause right now (move_to defend:false, a defence released by
+    /// DefendStall, a target the defence hasn't engaged yet) may shoot at in passing, without stopping: auto-defend's
+    /// weapon and target (<see cref="CombatKit.DefendScan"/>: in reach / range with line of sight, fair vision), only
+    /// with auto-defend on. Seen in game: "move_to: attack uptime 0% (hittable 976 ticks, weapon used 0)" walking
+    /// through goblins with defend false. The scan auto-defend made this tick is reused.
+    /// </summary>
+    public static (NPC Npc, Weapon W)? PassingTarget(Player p)
+    {
+        if (!LlmConfig.Current.AutoDefend) return null;
+        if (_scanTick != Main.GameUpdateCount)
+        {
+            _weapon = _loadout.Tick(p, 0, applyAmmo: false);
+            _scanView = _weapon != null ? CombatKit.DefendScan(p, _weapon) : default;
+            _scanTick = Main.GameUpdateCount;
+        }
+        if (_weapon is not { } w || _scanView.Target is not { } t) return null;
+        _loadout.ApplyAmmo(p);
+        _passingAmmo = true;
+        return (t, w);
+    }
+
+    /// <summary>The walk that fired in passing ended: auto-defend's ammo order goes back (unless the defence holds it).</summary>
+    public static void EndPassingFire(Player p)
+    {
+        if (!_passingAmmo) return;
+        _passingAmmo = false;
+        if (!Arbiter.Defending) _loadout.Restore(p);
+    }
 
     /// <summary>How the defence's own shots fall (wooden arrows drop): the aim is raised by as much, as attack does.
     /// Seen in a test: a Spiked Jungle Slime on the floor 15 tiles away took 1 hit of ~20 wooden arrows.</summary>
