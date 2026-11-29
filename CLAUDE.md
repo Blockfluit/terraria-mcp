@@ -16,6 +16,9 @@ next step when the current one is done. Fix or add tools when play shows a real 
 - The AI may take control with `request_control`, but when the user presses Insert to take it back, stop and wait.
 
 ## Workflow
+- Play state lives in `.claude/play-journal.md` (gitignored, never committed): read it at the start of every session
+  and update it after every milestone, death, discovery or plan change (current goal, character, fair-found atlas,
+  lessons). Only instance-0 knowledge goes there. Keep it short; replace stale lines.
 - Use subagents to speed things up (the user wants this). Each agent works in its own worktree:
   `git worktree add -b wt/<name> .claude/worktrees/<name> feat/v1`. Agents may run Core tests, MCP tests and
   `scripts/check-mod.sh <name>` (compile only, safe while the game runs). They must never run `build-mod.sh`,

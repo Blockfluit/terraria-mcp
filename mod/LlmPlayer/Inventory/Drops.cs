@@ -1,0 +1,162 @@
+using LlmPlayer.Core.Gather;
+using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Inventory;
+using LlmPlayer.Core.Nav;
+using LlmPlayer.Nav;
+using LlmPlayer.Observe;
+using LlmPlayer.Tasks;
+using Terraria;
+using Terraria.ID;
+
+namespace LlmPlayer.Inventory;
+
+/// <summary>
+/// Visible dropped items as the LLM sees them (rules in Core's <see cref="DropRules"/>): get_state's <c>nearbyDrops</c>,
+/// the "left behind: …" note tasks end with, and the there-and-back route check (<see cref="Route"/>) pick_up_items'
+/// max_detour_s and the auto-pickup reflex use. Fair vision only (<see cref="Visibility.IsEntityVisible(Entity)"/>, the
+/// tile grid the LLM sees). Main thread only.
+/// </summary>
+public static class Drops
+{
+    public const int StateRadius = 20, StateMax = 8, StateRouteChecks = 6, NoteRadius = 12;
+    /// <summary>Node budget of one leg of a route check: a short detour is all it looks for.</summary>
+    public const int RouteNodes = 4000;
+    private const int RouteCacheTicks = 60;
+
+    /// <summary>One visible dropped item reserved for this player (vanilla lets nobody else take it).</summary>
+    public static DropFacts Facts(Player p, int i, int px, int py)
+    {
+        var it = Main.item[i];
+        var (x, y) = EntityReader.TileOf(it);
+        double d = Math.Round(Math.Sqrt((double)(x - px) * (x - px) + (double)(y - py) * (y - py)), 1);
+        return new DropFacts(EntityReader.ItemIdOffset + i, it.Name, it.stack, Value(it), it.rare, x, y, d, Fit(p, it),
+            Coin: it.IsACoin, Potion: it.healLife > 0 || it.healMana > 0 || (it.buffType > 0 && it.consumable),
+            Thrown: PickUpTask.IsIgnored(i));
+    }
+
+    /// <summary>Sell value of the stack in copper (vanilla: a merchant pays value / 5).</summary>
+    public static long Value(Item it) => (long)Math.Max(0, it.value / 5) * Math.Max(1, it.stack);
+
+    public static DropFit Fit(Player p, Item it)
+    {
+        if (ItemID.Sets.IsAPickup[it.type]) return DropFit.Pickup;
+        if (!p.ItemSpace(it).CanTakeItem) return DropFit.NoRoom;
+        if (it.IsACoin) return DropFit.Stacks;
+        for (int s = 0; s < 58; s++)
+        {
+            var own = p.inventory[s];
+            if (own != null && !own.IsAir && own.type == it.type && own.stack < own.maxStack) return DropFit.Stacks;
+        }
+        return DropFit.FreeSlot;
+    }
+
+    /// <summary>Visible drops for this player within <paramref name="radius"/> tiles (unsorted).</summary>
+    public static IEnumerable<(int Index, DropFacts Facts)> Visible(Player p, int radius)
+    {
+        var screen = Visibility.Screen;
+        var (px, py) = StateReader.StandingTile(p);
+        long r2 = (long)radius * radius;
+        for (int i = 0; i < Main.maxItems; i++)
+        {
+            var it = Main.item[i];
+            if (!it.active || it.IsAir || it.playerIndexTheItemIsReservedFor != p.whoAmI) continue;
+            var (x, y) = EntityReader.TileOf(it);
+            long dx = x - px, dy = y - py;
+            if (dx * dx + dy * dy > r2 || !Visibility.IsEntityVisible(it, screen, p)) continue;
+            yield return (i, Facts(p, i, px, py));
+        }
+    }
+
+    /// <summary>get_state's nearbyDrops: up to <see cref="StateMax"/> visible drops within <see cref="StateRadius"/>
+    /// tiles, most valuable first, each with whether it fits and (for the first <see cref="StateRouteChecks"/>) the
+    /// there-and-back route. Null when none.</summary>
+    public static List<object>? StateView(Player p)
+    {
+        var list = Visible(p, StateRadius).OrderByDescending(d => d.Facts.Value).ThenBy(d => d.Facts.Distance).Take(StateMax).ToList();
+        if (list.Count == 0) return null;
+        var view = new List<object>();
+        int checks = 0;
+        foreach (var (i, d) in list)
+        {
+            string route;
+            if (InGrabRange(p, Main.item[i]) || Main.item[i].beingGrabbed) route = "in reach";
+            else if (checks++ < StateRouteChecks)
+            {
+                var r = Route(p, i);
+                route = r.Safe ? $"safe ~{r.Seconds:0.#} s there and back" : $"none: {r.Why}";
+            }
+            else route = "unchecked";
+            // Dictionary (keys camelCased by the wire options) so "thrown" is left out unless true.
+            var e = new Dictionary<string, object?>
+            {
+                ["Id"] = d.Id, ["Name"] = d.Name, ["Stack"] = d.Stack, ["Value"] = d.Value, ["ValueText"] = DropRules.Coins(d.Value),
+                ["X"] = d.X, ["Y"] = d.Y, ["Distance"] = d.Distance,
+                ["Fits"] = d.Fit switch { DropFit.Stacks => "stacks", DropFit.FreeSlot => "needs a free slot", DropFit.Pickup => "pickup", _ => "no room" },
+                ["Route"] = route,
+            };
+            if (d.Thrown) e["Thrown"] = true;
+            view.Add(e);
+        }
+        return view;
+    }
+
+    /// <summary>The "left behind: …" note for a finished task: notable visible drops within <see cref="NoteRadius"/>
+    /// tiles not flying in already. Null when none.</summary>
+    public static string? LeftBehindNote()
+    {
+        var p = Main.LocalPlayer;
+        if (p is not { active: true }) return null;
+        var drops = Visible(p, NoteRadius).Where(d => !Main.item[d.Index].beingGrabbed && !InGrabRange(p, Main.item[d.Index]))
+            .Select(d => d.Facts);
+        return DropRules.LeftBehindNote(DropRules.Notable(drops));
+    }
+
+    public static bool InGrabRange(Player p, Item it) =>
+        GrabMath.InGrabRange((int)p.position.X, (int)p.position.Y, p.width, p.height, p.GetItemGrabRange(it),
+            (int)it.position.X, (int)it.position.Y, it.width, it.height);
+
+    /// <summary>Standing spots from which vanilla's grab range covers the item.</summary>
+    public static HashSet<TilePoint> GrabStands(Player p, Item it) =>
+        GrabMath.Stands((int)it.position.X, (int)it.position.Y, it.width, it.height, p.GetItemGrabRange(it));
+
+    private static readonly Dictionary<int, (int Type, TilePoint From, TilePoint At, uint Tick, DropRoute Route)> Cache = new();
+
+    /// <summary>
+    /// A walk there and back (to a stand within grab range, then to the start), planned on the fair-vision grid with
+    /// the Pathfinder's safety rules (no lava, no drowning, no fatal or damaging falls), without digging or building, at
+    /// most <see cref="RouteNodes"/> nodes a leg. An item down a drop the body can't climb back out of has no way back.
+    /// Cached for a second per item and standing tile.
+    /// </summary>
+    public static DropRoute Route(Player p, int i)
+    {
+        var it = Main.item[i];
+        if (InGrabRange(p, it)) return DropRoute.InReach;
+        var here = Here(p, out var grid);
+        var (ix, iy) = EntityReader.TileOf(it);
+        var at = new TilePoint(ix, iy);
+        if (Cache.TryGetValue(i, out var c) && c.Type == it.type && c.From == here && c.At == at
+            && Main.GameUpdateCount - c.Tick < RouteCacheTicks)
+            return c.Route;
+        var r = Plan(p, grid, here, it);
+        Cache[i] = (it.type, here, at, Main.GameUpdateCount, r);
+        return r;
+    }
+
+    /// <summary>Plan both legs of <see cref="Route"/> (Core's <see cref="DropRoutes.Check"/>).</summary>
+    private static DropRoute Plan(Player p, GameTileGrid grid, TilePoint here, Item it)
+    {
+        var (ix, iy) = EntityReader.TileOf(it);
+        return DropRoutes.Check(grid, here, new TilePoint(ix, iy), GrabStands(p, it),
+            ProfileBuilder.From(p, allowDig: false, allowBuild: false), RouteNodes);
+    }
+
+    private static TilePoint Here(Player p, out GameTileGrid grid)
+    {
+        grid = new GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        return NavMath.StandingTile(k, grid);
+    }
+
+    /// <summary>The standing tile the planner uses (feet-left), on the fair-vision grid.</summary>
+    public static TilePoint Here(Player p) => Here(p, out _);
+}

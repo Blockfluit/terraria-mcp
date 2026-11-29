@@ -59,8 +59,8 @@ public sealed class TaskHost : ModSystem
     {
         Runner = new TaskRunner<GameCtx>();
         Runner.Finished += OnFinished;
-        Runner.FinishNote = LlmPlayer.Inventory.InventorySpace.FinishNote; // "inventory full: … not picked up" 
-        Runner.ProgressView = Reflexes.ProgressView; // "paused: auto-defend vs Eater of Souls (12 s) | …" 
+        Runner.FinishNote = FinishNote; // "inventory full: … not picked up", "left behind: …", "auto-picked up: …"
+        Runner.ProgressView = pr => AutoPickup.ProgressView(Reflexes.ProgressView(pr)); // "paused: auto-defend vs Eater of Souls (12 s) | …" 
         ControlState.Changed += OnDriverChanged;
         ControlState.TaskLabel = Label;
         BridgeSystem.Tick += OnTick;
@@ -76,7 +76,21 @@ public sealed class TaskHost : ModSystem
     {
         if (!Runner.IsIdle && Main.LocalPlayer != null) Cancel("left_world");
         Reflexes.Reset(null);
+        AutoPickup.Reset();
         PathOverlayState.Clear();
+    }
+
+    /// <summary>What every finished task's reason ends with: items left because the inventory is full, other notable
+    /// drops left lying within 12 tiles (the LLM decides whether to fetch them), and the auto-pickup reflex's doings.</summary>
+    private static string? FinishNote()
+    {
+        var notes = new[]
+        {
+            LlmPlayer.Inventory.InventorySpace.FinishNote(),
+            LlmPlayer.Inventory.Drops.LeftBehindNote(),
+            AutoPickup.FinishNote(),
+        }.Where(n => !string.IsNullOrEmpty(n)).ToList();
+        return notes.Count == 0 ? null : string.Join("; ", notes);
     }
 
     /// <summary>
@@ -87,8 +101,11 @@ public sealed class TaskHost : ModSystem
     private static void OnTick()
     {
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
-        if (ControlState.Driver != Driver.Ai) return;
+        if (ControlState.Driver != Driver.Ai) { RespawnRunner.Plan.Abort(); return; }
+        RespawnRunner.Tick(p);
         bool reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
+        // Auto-pickup detours (set_reflexes auto_pickup) pause the task like auto-defend; any other reflex ends one.
+        if (AutoPickup.Tick(p, Runner.CurrentTask, reflexOwnsControls)) reflexOwnsControls = true;
         if (!reflexOwnsControls && !Runner.IsIdle) Runner.Tick(GameCtx.ForLocalPlayer());
         if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
         CheckStalled(p, reflexOwnsControls);
@@ -137,6 +154,7 @@ public sealed class TaskHost : ModSystem
         Cancel(reason);
         if (Main.LocalPlayer is { active: true } pl) Interact.ChestAccess.Close(pl); // hand back with no chest left open
         Reflexes.Reset(Main.LocalPlayer is { active: true } p ? p : null);
+        AutoPickup.Reset();
     }
 
     private static void OnFinished(TaskReport report) => BridgeSystem.Emit("task_finished", report);

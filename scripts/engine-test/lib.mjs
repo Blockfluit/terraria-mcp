@@ -237,7 +237,9 @@ export function expandRuns(sc) {
         scenario: {
           ...sc,
           setup: { ...sc.setup, ...(v.setup ?? {}) },
-          steps: sc.steps.map((s, i) => (into(s, i) ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s)),
+          // A variant's own "steps" replace the scenario's (whole strategies compared on one scene); "pre_steps" run
+          // before them (e.g. the scene's own set-up actions such as use_bed, shared by every variant).
+          steps: [...(sc.pre_steps ?? []), ...(v.steps ?? sc.steps).map((s, i) => (into(s, i) ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s))],
         },
       });
   return runs;

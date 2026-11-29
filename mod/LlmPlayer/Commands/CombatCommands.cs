@@ -1,3 +1,4 @@
+using LlmPlayer.Core.Control;
 using System.Text.Json;
 using LlmPlayer.Bridge;
 using LlmPlayer.Config;
@@ -129,6 +130,7 @@ public static class CombatCommands
                     if (!trash.Contains(name, StringComparer.OrdinalIgnoreCase)) trash.Add(name);
                 }
             }
+            var autoPickup = Params.Has(p, "auto_pickup") ? ParseAutoPickup(p.GetProperty("auto_pickup"), AutoPickup.Settings) : null;
             List<Item>? reserveAmmo = null;
             if (Params.Has(p, "reserve_ammo"))
             {
@@ -157,13 +159,35 @@ public static class CombatCommands
                 threshold = t;
             }
 
+            // on_respawn: [{method, params}] run by the mod right after a respawn (RespawnPlan); [] clears it.
+            List<PlanStep>? plan = null;
+            if (Params.Has(p, "on_respawn"))
+            {
+                var v = p.GetProperty("on_respawn");
+                if (v.ValueKind != JsonValueKind.Array)
+                    throw new CommandError(ErrorCodes.BadParams, "on_respawn must be an array of {method, params} ([] = none)");
+                plan = new List<PlanStep>();
+                foreach (var e in v.EnumerateArray())
+                {
+                    if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("method", out var m) || m.ValueKind != JsonValueKind.String)
+                        throw new CommandError(ErrorCodes.BadParams, $"on_respawn: {e} is not {{method, params}}");
+                    string ps = e.TryGetProperty("params", out var pv) ? pv.GetRawText() : "{}";
+                    if (m.GetString() == "set_reflexes" && pv.ValueKind == JsonValueKind.Object && pv.TryGetProperty("on_respawn", out _))
+                        throw new CommandError(ErrorCodes.BadParams, "on_respawn: a step may not set on_respawn");
+                    plan.Add(new PlanStep(m.GetString()!, ps));
+                }
+                if (RespawnPlan.Validate(plan) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
+            }
+
             // In memory only (the mod config file keeps the user's own defaults).
             var cfg = LlmConfig.Current;
+            if (plan != null) RespawnRunner.Plan.Set(plan);
             if (autoDefend is { } a) cfg.AutoDefend = a;
             if (threshold is { } th) cfg.QuickHealThreshold = th;
             if (pause is { } pw) cfg.PauseWhenIdle = pw;
             if (reserve is { } pr) MoveToTask.DefaultPlatformReserve = pr;
             if (trash != null) InventorySpace.TrashWhenFull = trash;
+            if (autoPickup != null) AutoPickup.Settings = autoPickup;
             if (hasWeapon || hasAmmo) Reflexes.SetDefendLoadout(pl, defWeapon, defAmmo);
             if (reserveAmmo != null) AmmoReserve.Set(reserveAmmo);
             bool sp = Main.netMode == NetmodeID.SinglePlayer;
@@ -177,12 +201,65 @@ public static class CombatCommands
                 PauseWhenIdle = cfg.PauseWhenIdle,
                 PlatformReserve = MoveToTask.DefaultPlatformReserve,
                 TrashWhenFull = InventorySpace.TrashWhenFull,
+                AutoPickup = new
+                {
+                    AutoPickup.Settings.Enabled, AutoPickup.Settings.Radius, MaxDetourS = AutoPickup.Settings.MaxDetourSeconds,
+                    Always = AutoPickup.Settings.AlwaysList, Never = AutoPickup.Settings.NeverList, AutoPickup.Settings.MinValue,
+                    Note = AutoPickup.Settings.Enabled && !AutoPickup.Settings.Active ? "enabled but nothing to fetch: add names/categories to always (or a min_value)" : null,
+                },
+                OnRespawn = RespawnRunner.Plan.Steps.Select(x => x.Method).ToArray(),
                 Note = cfg.PauseWhenIdle && !sp ? "pause_when_idle only works in singleplayer" : null,
             };
         }, isAction: true);
     }
 
     private const float DefaultAllRadius = 25f;
+
+    /// <summary>set_reflexes auto_pickup: {enabled?, radius?, max_detour_s?, always?, never?, min_value?}; omitted fields
+    /// keep their value.</summary>
+    private static AutoPickupSettings ParseAutoPickup(JsonElement v, AutoPickupSettings cur)
+    {
+        if (v.ValueKind != JsonValueKind.Object) throw new CommandError(ErrorCodes.BadParams, "auto_pickup must be an object {enabled, radius, max_detour_s, always, never, min_value}");
+        var s = cur;
+        if (Params.Has(v, "enabled")) s = s with { Enabled = Params.Bool(v, "enabled") };
+        if (Params.Has(v, "radius"))
+        {
+            int r = Params.Int(v, "radius");
+            if (r < 1 || r > AutoPickupSettings.MaxRadius) throw new CommandError(ErrorCodes.BadParams, $"auto_pickup.radius must be 1..{AutoPickupSettings.MaxRadius}");
+            s = s with { Radius = r };
+        }
+        if (Params.Has(v, "max_detour_s"))
+        {
+            double d = Params.Float(v, "max_detour_s");
+            if (!double.IsFinite(d) || d <= 0 || d > AutoPickupSettings.MaxDetourLimit)
+                throw new CommandError(ErrorCodes.BadParams, $"auto_pickup.max_detour_s must be > 0 and <= {AutoPickupSettings.MaxDetourLimit}");
+            s = s with { MaxDetourSeconds = d };
+        }
+        if (Params.Has(v, "min_value"))
+        {
+            var mv = v.GetProperty("min_value");
+            if (mv.ValueKind == JsonValueKind.Null) s = s with { MinValue = null };
+            else if (mv.ValueKind == JsonValueKind.Number && mv.TryGetInt64(out long c) && c >= 0) s = s with { MinValue = c == 0 ? null : c };
+            else throw new CommandError(ErrorCodes.BadParams, "auto_pickup.min_value must be copper >= 0 (0 or null = off)");
+        }
+        if (Params.Has(v, "always")) s = s with { Always = NameList(v.GetProperty("always"), "auto_pickup.always") };
+        if (Params.Has(v, "never")) s = s with { Never = NameList(v.GetProperty("never"), "auto_pickup.never") };
+        return s;
+    }
+
+    private static List<string> NameList(JsonElement v, string what)
+    {
+        if (v.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, $"{what} must be an array of item names or categories");
+        var list = new List<string>();
+        foreach (var e in v.EnumerateArray())
+        {
+            if (e.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(e.GetString()))
+                throw new CommandError(ErrorCodes.BadParams, $"{what}: {e} is not an item name");
+            var n = e.GetString()!.Trim();
+            if (!list.Contains(n, StringComparer.OrdinalIgnoreCase)) list.Add(n);
+        }
+        return list;
+    }
 
     /// <summary>Optional <c>weapon</c>: an item name or inventory slot (0-57); "auto" or absent = null (best weapon).
     /// Must be a weapon the AI may use, with ammo to fire.</summary>

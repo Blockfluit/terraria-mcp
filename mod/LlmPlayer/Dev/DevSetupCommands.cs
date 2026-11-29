@@ -299,6 +299,26 @@ public static class DevSetupCommands
                 stars++;
             }
 
+        // drop_items: [{name, count?, x, y}]: a dropped item lying at tile (x,y) (the feet row it rests on; it falls onto
+        // the floor below if there is air), as a kill or a mined block leaves one (pickup tests).
+        var dropped = new List<object>();
+        if (Params.Has(p, "drop_items") && p.GetProperty("drop_items").ValueKind == JsonValueKind.Array)
+            foreach (var e in p.GetProperty("drop_items").EnumerateArray())
+            {
+                int dx0 = e.GetProperty("x").GetInt32(), dy0 = e.GetProperty("y").GetInt32();
+                string dn = e.GetProperty("name").GetString() ?? "";
+                int dc = e.TryGetProperty("count", out var cv) ? cv.GetInt32() : 1;
+                int dt = LlmPlayer.Observe.ItemLookup.TypeByName(dn);
+                if (dt <= 0) throw new CommandError(ErrorCodes.BadParams, $"drop_items: unknown item {dn}");
+                if (!WorldGen.InWorld(dx0, dy0, 10)) throw new CommandError(ErrorCodes.BadParams, $"drop_items ({dx0},{dy0}) is outside the world");
+                int idx = Item.NewItem(new Terraria.DataStructures.EntitySource_Misc("LlmPlayer dev_setup"), dx0 * 16, dy0 * 16, 16, 16, dt, dc);
+                if (idx >= 0 && idx < Main.maxItems)
+                {
+                    Main.item[idx].velocity = Vector2.Zero;
+                    dropped.Add(new { Id = 1000 + idx, Name = Main.item[idx].Name, Main.item[idx].stack });
+                }
+            }
+
         var summoned = new List<object>();
         foreach (var (summon, types) in bossTypes) summoned.Add(Summon(pl, summon, types));
         object? ritualResult = null;
@@ -334,6 +354,7 @@ public static class DevSetupCommands
                         Nebula = NPC.ShieldStrengthTowerNebula, Stardust = NPC.ShieldStrengthTowerStardust,
                         CultistDown = NPC.downedAncientCultist, NPC.MoonLordCountdown },
             FallingStars = stars == 0 ? (int?)null : stars,
+            Dropped = dropped.Count == 0 ? null : dropped,
             Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
             God = DevGodPlayer.On,
             Main.hardMode,

@@ -49,6 +49,8 @@ public static class StateReader
         var threats = Threats.Summarize(EntityReader.ReadAll(p, Threats.Radius)
             .Where(e => e.Kind == EntityKind.Hostile).Select(e => e.Distance));
         if (threats != null) state["NearbyHostiles"] = threats;
+        // Visible drops (most valuable first; fits, route there and back): the LLM decides what's worth pick_up_items.
+        if (LlmPlayer.Inventory.Drops.StateView(p) is { } drops) state["NearbyDrops"] = drops;
         var bosses = Bosses(p, x, y);
         if (bosses.Count > 0) state["Boss"] = bosses;
         if (Lunar() is { } lunar) state["Lunar"] = lunar;

@@ -1,6 +1,8 @@
+using LlmPlayer.Core.Combat;
 using LlmPlayer.Control;
 using LlmPlayer.Core.Build;
 using LlmPlayer.Core.Gather;
+using LlmPlayer.Core.Inventory;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
@@ -44,8 +46,14 @@ namespace LlmPlayer.Tasks;
 /// call <see cref="OnCancel"/> if the parent is cancelled or abandons it. It finishes cleanly on its own
 /// (keys released, item restored) when it returns Succeeded/Failed.
 /// </summary>
-public sealed class MoveToTask : IGameTask<GameCtx>
+public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 {
+    /// <summary>false (move_to defend: false): auto-defend never pauses this walk to fight (a breakout through a crowd:
+    /// in the Goblin Army engine scenario move_to with auto-defend on stalled 20+ s at the door, fighting each goblin).
+    /// Quick-heal still works.</summary>
+    public bool Defend { get; init; } = true;
+    public bool Uninterruptible => !Defend;
+
     public const int MaxConsecutiveFailures = 5, MaxLearnedReplans = 15;
     private int _learnedReplans;
     private const int UnknownReplanTicks = 120, EntityReplanTicks = 60, RetryDelayTicks = 20, DoorRetryTicks = 10;
@@ -616,12 +624,17 @@ public sealed class MoveToTask : IGameTask<GameCtx>
 
     private bool HoldToolFor(Player p, PathStep? step)
     {
-        int slot = step?.Kind switch
+        // ToolRule: a breaking swing holds the tool for the tile (pickaxe; axe for a cactus), never a placeable; the
+        // rope climb mining a floor tile takes the pickaxe too (it used to keep the rope in hand).
+        var need = step is { } st0
+            ? ToolRule.ForStep(st0.Kind, st0.WorkTile is { } w0 && ChopTreeTask.IsCactusTile(w0.X, w0.Y), _follower?.RopeWantsPickaxe == true)
+            : ToolNeed.None;
+        int slot = need switch
         {
-            // A cactus is cut with an axe (vanilla Main.tileAxe), everything else mined with the pickaxe.
-            MoveKind.Dig => step.Value.WorkTile is { } w && ChopTreeTask.IsCactusTile(w.X, w.Y) ? ChopTreeTask.BestAxe(p) : HeldItemLease.BestPickaxe(p),
-            MoveKind.BuildPlatform or MoveKind.BuildDown => BuildOnly != null ? OnlySlot(p) : BuildSlot(p, step.Value.Kind == MoveKind.BuildDown),
-            MoveKind.RopeDown => HeldItemLease.RopeSlot(p),
+            ToolNeed.Pickaxe => HeldItemLease.BestPickaxe(p),
+            ToolNeed.Axe => ChopTreeTask.BestAxe(p),
+            ToolNeed.Build => BuildOnly != null ? OnlySlot(p) : BuildSlot(p, step!.Value.Kind == MoveKind.BuildDown),
+            ToolNeed.Rope => HeldItemLease.RopeSlot(p),
             _ => -2,
         };
         if (step != _tallyStep)
@@ -633,7 +646,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         if (step is { Kind: MoveKind.BuildPlatform or MoveKind.BuildDown } s)
             _buildUse = BuildTally.Classify(s.Kind == MoveKind.BuildDown, s.Pos.Y, _tallyStepFromY);
         if (slot == -2) return true;
-        return slot >= 0 && _lease.Hold(p, slot);
+        if (slot < 0 || !_lease.HoldNow(p, slot)) return false;
+        var held = p.HeldItem;
+        return ToolRule.MaySwing(need, held.pick, held.axe, held.hammer, held.createTile >= 0 || held.createWall >= 0);
     }
 
     /// <summary>The build item for a step: the usual reserve pick (<see cref="BuildReserve.Pick"/>), except that with

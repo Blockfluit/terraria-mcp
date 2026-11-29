@@ -77,6 +77,49 @@ public class ContactPredictorTests
         Assert.Equal(float.PositiveInfinity, ContactPredictor.FloorBelow(g, new PlayerKinematics(3.375f, 16f, 0, 0.1f, false), 2));
     }
 
+    [Fact]
+    public void LowCeiling_CutsTheJumpShort_SoALowFlyerStillHits()
+    {
+        // The same knee-height flyer as above, but under a 3-high ceiling (air rows 7-9, solid row 6: its bottom edge
+        // is y 7): the head bumps at once and the jump can't clear it.
+        var flyer = new EnemyMotion(PlayerCX(10) + 4f, Floor - 0.5f, 0.5f, 0.5f, -5f / 16f, 0f);
+        var room = new BodySpace(7f, float.NegativeInfinity, float.PositiveInfinity);
+        var jump = ContactPredictor.Forecast(Standing(10), flyer, new Maneuver(0, true), Floor, PlayerPhysics.Vanilla, 36,
+            space: room);
+        Assert.True(jump.Contact);
+        var open = ContactPredictor.Forecast(Standing(10), flyer, new Maneuver(0, true), Floor, PlayerPhysics.Vanilla, 36,
+            space: BodySpace.Open);
+        Assert.False(open.Contact);
+    }
+
+    [Fact]
+    public void Wall_StopsTheStepBack()
+    {
+        // A walker coming from the right; running left gets away in the open but not with a wall 1 tile behind.
+        var me = Standing(10, velX: -3f / 16f);
+        var w = Walker(PlayerCX(10) + 3f, -1.5f / 16f);
+        Assert.False(ContactPredictor.Forecast(me, w, new Maneuver(-1, false), Floor, PlayerPhysics.Vanilla, 36).Contact);
+        var walled = new BodySpace(float.NegativeInfinity, 9.5f, float.PositiveInfinity);
+        Assert.True(ContactPredictor.Forecast(me, w, new Maneuver(-1, false), Floor, PlayerPhysics.Vanilla, 36, space: walled).Contact);
+    }
+
+    [Fact]
+    public void Scan_FindsCeilingAndWalls()
+    {
+        // Floor row 10, a 3-high corridor (rows 7-9 air, ceiling row 6), walls at x 2 and x 14; player feet-left (5, 9).
+        var (g, _) = new GridBuilder(20, 14).Fill(0, 10, 19, 13, '#').Fill(0, 0, 19, 6, '#').Fill(2, 7, 2, 9, '#')
+            .Fill(14, 7, 14, 9, '#').Parse();
+        var s = BodySpace.Scan(g, new PlayerKinematics(5.375f, 9f, 0f, 0f, true));
+        Assert.Equal(7f, s.Ceiling);
+        Assert.Equal(3f, s.MinLeft);
+        Assert.Equal(14f, s.MaxRight);
+        // A 1-tile step (only the feet row solid) is no wall.
+        var (g2, _) = new GridBuilder(20, 24).Fill(0, 20, 19, 23, '#').Fill(8, 19, 8, 19, '#').Parse();
+        var s2 = BodySpace.Scan(g2, new PlayerKinematics(5.375f, 19f, 0f, 0f, true));
+        Assert.Equal(float.PositiveInfinity, s2.MaxRight);
+        Assert.Equal(float.NegativeInfinity, s2.Ceiling);
+    }
+
     [Theory]
     [InlineData(0f, 1, 0.005f)]
     [InlineData(0f, -1, -0.005f)]
@@ -129,6 +172,32 @@ public class EvasionTests
         Assert.True(d.Evading);
         Assert.NotEqual(-1, d.Dir);
         Assert.True(d.Jump);
+    }
+
+    [Fact]
+    public void Corridor_DoesNotJumpUnderALowCeiling()
+    {
+        // A crowd walker closing in from the right in a 3-high corridor with room behind: back off (or stand), never jump
+        // (the jump is cut short at once and changes nothing but the swing timing).
+        var room = new BodySpace(7f, 0f, float.PositiveInfinity);
+        var d = new Evasion().Tick(In(Standing(10), Walker(14, -2f / 16f)) with { Space = room });
+        Assert.True(d.Evading);
+        Assert.False(d.Jump);
+        Assert.Equal(-1, d.Dir);
+    }
+
+    [Fact]
+    public void LowFlyer_UnderLowCeiling_WithWallBehind_StandsInsteadOfJumping()
+    {
+        // Can't back off (wall), can't jump over (ceiling): the open-air pick would be a jump; here every move hits, and
+        // the jump buys nothing, so it must not be the choice that only looks better on paper.
+        var flyer = new EnemyMotion(15f, Floor - 0.5f, 0.5f, 0.5f, -5f / 16f, 0f);
+        var open = new Evasion().Tick(In(Standing(10), flyer, safeLeft: false));
+        Assert.True(open.Jump);
+        var room = new BodySpace(7f, 10.375f, float.PositiveInfinity);
+        var d = new Evasion().Tick(In(Standing(10), flyer, safeLeft: false) with { Space = room });
+        Assert.True(d.Evading);
+        Assert.False(d.Jump);
     }
 
     [Fact]

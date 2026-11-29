@@ -1,0 +1,122 @@
+{
+ "name": "pick_up_items {items, max_detour_s}: fetches the chosen safe drop, skips unsafe and too-far ones with reasons",
+ "why": "targeted pickup for drops the LLM chose from nearbyDrops: same Pathfinder safety (no lava), a detour time cap, and reasons in report.result.skipped",
+ "anchor": {
+  "dx": 1700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -30,
+    "x2": 30,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -18,
+    "y1": 0,
+    "x2": 28,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 19,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 19,
+    "y2": 4,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 30
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "drop_items": [
+   {
+    "name": "Lens",
+    "x": 8,
+    "y": -2
+   },
+   {
+    "name": "Obsidian",
+    "count": 3,
+    "x": 16,
+    "y": 3
+   },
+   {
+    "name": "Silver Coin",
+    "count": 4,
+    "x": 22,
+    "y": -2
+   },
+   {
+    "name": "Gel",
+    "count": 5,
+    "x": -15,
+    "y": -2
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "items": [
+     "Lens",
+     "Obsidian",
+     "Silver Coin",
+     "Gel"
+    ],
+    "max_detour_s": 2.5
+   },
+   "timeout_s": 30
+  }
+ ],
+ "print_result": true,
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "inventory": {
+   "Lens": 1,
+   "Obsidian": 0,
+   "Silver Coin": 0,
+   "Gel": 0,
+   "Wood Platform": 30
+  }
+ }
+}
