@@ -54,10 +54,14 @@ die() { printf '[dev-reload] ERROR: %s\n' "$*" >&2; exit 1; }
 port_open() { timeout 2 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$HOST" "$PORT" 2>/dev/null; }
 
 # bridge_call METHOD PARAMS_JSON [TIMEOUT_S] -> prints the response line ({"id":1,"result"|"error":...}).
-# Note: the mod serves one client at a time, so this briefly replaces the MCP server's connection (it reconnects).
+# Reads (get_state, dev_status) say hello as a reader and leave the MCP server's connection alone; actions
+# (dev_save_and_exit, request_control) replace it as the controller (the MCP server reconnects).
 bridge_call() {
   timeout "${3:-10}" bash -c '
     exec 3<>"/dev/tcp/$0/$1" || exit 1
+    # Read methods say hello {role: "read"} first (id 0, its reply is skipped below): the bridge answers them next to
+    # the controlling client instead of replacing it. Actions connect as a normal client and take over (as before).
+    case "$2" in get_state|get_task|get_control|dev_status|ping) printf "{\"id\":0,\"method\":\"hello\",\"params\":{\"role\":\"read\"}}\n" >&3 ;; esac
     printf "{\"id\":1,\"method\":\"%s\",\"params\":%s}\n" "$2" "$3" >&3
     while IFS= read -r line <&3; do
       case "$line" in "{\"id\":1,"*) printf "%s\n" "$line"; exit 0 ;; esac   # skip events

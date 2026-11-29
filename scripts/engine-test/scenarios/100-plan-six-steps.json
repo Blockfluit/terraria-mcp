@@ -1,0 +1,134 @@
+{
+ "name": "run_plan: walk, mine, craft, place, walk back, wait in one call (no LLM round trips)",
+ "why": "the playing LLM does one tool call at a time with seconds of thinking in between; a plan runs obvious sequences with none",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "move_to",
+      "params": {
+       "x": 30,
+       "y": -1
+      }
+     },
+     {
+      "method": "mine",
+      "params": {
+       "x": 33,
+       "y": -1
+      }
+     },
+     {
+      "method": "craft",
+      "params": {
+       "item": "Torch",
+       "count": 1
+      }
+     },
+     {
+      "method": "place",
+      "params": {
+       "item": "Stone Block",
+       "x": 27,
+       "y": -1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 3,
+       "y": -1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 2
+      }
+     }
+    ],
+    "name": "six"
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 3,
+   "y": -1,
+   "tol": 1
+  },
+  "alive": true,
+  "inventory": {
+   "Torch": ">=3",
+   "Dirt Block": ">=1",
+   "Stone Block": "<=9"
+  },
+  "plan_steps": [
+   "done:move_to",
+   "done:mine",
+   "done:craft",
+   "done:place",
+   "done:move_to",
+   "done:wait"
+  ]
+ },
+ "print_result": false
+}

@@ -107,6 +107,11 @@ export function check(expect = {}, seen) {
     const ok = typeof spec === "boolean" ? v === spec : typeof v === "number" && compare(spec, v);
     if (!ok) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
   }
+  if (expect.plan_steps) {
+    // plan_steps: ["done:move_to", "skipped:mine", ...] = each step's status:method in a run_plan report's result.
+    const got = (report?.result?.steps ?? []).map((st) => `${st.status}:${st.method}`);
+    if (JSON.stringify(got) !== JSON.stringify(expect.plan_steps)) f.push(`plan steps ${JSON.stringify(got)}, expected ${JSON.stringify(expect.plan_steps)}`);
+  }
   if (expect.reason_contains !== undefined && !(report?.reason ?? "").includes(expect.reason_contains))
     f.push(`reason '${report?.reason ?? ""}' does not contain '${expect.reason_contains}'`);
   // breath_full: the scenario ended with the player breathing (get_state.breath only shows while below max).
@@ -183,9 +188,11 @@ export function validate(sc) {
   else
     sc.steps.forEach((s, i) => {
       if (s.await !== undefined) {
-        if (s.await !== "boss_visible") p.push(`steps[${i}].await must be boss_visible`);
+        if (!["boss_visible", "plan_step", "plan_paused", "task_done"].includes(s.await)) p.push(`steps[${i}].await must be boss_visible, plan_step, plan_paused or task_done`);
+        if (s.await === "plan_step" && !(Number.isInteger(s.step) && s.step >= 1)) p.push(`steps[${i}].step (plan step number) missing`);
       } else if (typeof s.method !== "string") p.push(`steps[${i}].method missing`);
       if (s.run_s !== undefined && !(s.run_s > 0)) p.push(`steps[${i}].run_s must be > 0`);
+      if (s.think_s !== undefined && !(s.think_s > 0)) p.push(`steps[${i}].think_s must be > 0`);
     });
   if (!sc.expect || typeof sc.expect !== "object") p.push("expect missing");
   if (sc.terrain !== undefined && !Array.isArray(sc.terrain)) p.push("terrain must be a list of place_tiles entries");

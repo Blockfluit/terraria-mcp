@@ -1,0 +1,126 @@
+{
+ "name": "run_plan step guards: a step gone stale (max_age_s) and one lacking an item are skipped, the rest runs",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      }
+     },
+     {
+      "method": "mine",
+      "params": {
+       "x": 33,
+       "y": -1
+      },
+      "when": {
+       "max_age_s": 2
+      },
+      "on_guard_fail": "skip"
+     },
+     {
+      "method": "craft",
+      "params": {
+       "item": "Iron Pickaxe"
+      },
+      "when": {
+       "has_item": {
+        "name": "Iron Bar",
+        "count": 12
+       }
+      },
+      "on_guard_fail": "skip"
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 12,
+       "y": -1
+      },
+      "when": {
+       "life_above": 0.2,
+       "near": {
+        "x": 3,
+        "y": -1,
+        "r": 3
+       }
+      }
+     }
+    ]
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 12,
+   "y": -1,
+   "tol": 1
+  },
+  "plan_steps": [
+   "done:wait",
+   "skipped:mine",
+   "skipped:craft",
+   "done:move_to"
+  ]
+ }
+}

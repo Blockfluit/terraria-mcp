@@ -58,6 +58,11 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       wait_for_task: "Block until the current task ends or timeout_s passes (MCP-server side, polls get_task).",
       cancel_task: "Stop the running task.",
       wait: "Stand still for up to 60 s with reflexes active.",
+      run_plan: "Run up to 20 actions in a row with no LLM round trip between them; stop_on / pause_on conditions, per-step guards.",
+      edit_plan: "Change the running or paused plan's pending steps or conditions (version-checked).",
+      cancel_plan: "End the plan now or after the current step.",
+      resume_plan: "Continue a paused plan from its paused step.",
+      get_plan: "The plan's steps with status and results, its version and what stopped or paused it.",
     },
   },
   {
@@ -235,6 +240,7 @@ const cell = (t: string) => prose(t).replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 export function kindOf(t: ListedTool): string {
   if (t.name === "wait_for_task") return "read-only, blocks";
+  if (t.name === "run_plan") return "async task (a plan of steps)";
   if (t.annotations?.readOnlyHint) return "read-only";
   const d = t.description ?? "";
   if (d.includes("Starts an async task")) return "async task";

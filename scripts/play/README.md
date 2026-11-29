@@ -3,7 +3,8 @@
 Small scripts the main session uses to drive the game through the mod's TCP bridge (port 7878) without the MCP
 server. Fair play rules apply exactly as through the MCP tools.
 
-- `call.mjs <method> '<json>' [wait_s]`: one bridge call; with `wait_s` it polls `get_task` until the task ends
+- `call.mjs [--read] <method> '<json>' [wait_s]`: one bridge call; with `wait_s` it polls `get_task` until the task ends
+  (read methods say `hello {role: "read"}` first, so they never replace the playing client's connection; actions do)
   (prints `RESULT`, progress lines, `DONE`/`TIMEOUT`, `EVENTS`). Never hangs: hard deadline `wait_s + 60 s`
   (90 s without wait_s), exits on a closed connection or a closed stdout pipe (`| head -1`).
 - `cave_loop.sh N`: N rounds of explore_caves (stops on life crystals), collect + use crystals, mine nearby veins.

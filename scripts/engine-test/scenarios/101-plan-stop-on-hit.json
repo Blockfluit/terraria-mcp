@@ -1,0 +1,125 @@
+{
+ "name": "run_plan stop_on hit: a zombie's hit stops the plan mid-wait, the rest isn't run",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 14,
+    "y": -2
+   }
+  ],
+  "god": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 40
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 40,
+       "y": -1
+      }
+     }
+    ],
+    "stop_on": [
+     "hit"
+    ]
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true
+   }
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "god": false
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "task": "cancelled",
+  "reason_contains": "hit",
+  "plan_steps": [
+   "done:set_reflexes",
+   "stopped:wait",
+   "not_run:wait",
+   "not_run:move_to"
+  ]
+ }
+}

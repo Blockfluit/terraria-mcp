@@ -17,6 +17,7 @@ export const SERVER_INSTRUCTIONS = `You control the user's own Terraria characte
 - Coordinates: absolute tile coordinates, y grows DOWNWARD (smaller y = higher up). The player's position (x,y) is the bottom-left tile of its 2-wide x 3-tall body (feet-left): it occupies x..x+1, y-2..y, standing on tile row y+1.
 - Fair vision: you only see what the player could see. '?' in get_map = unknown/unrevealed tiles; find/get_entities only report visible things (exception: get_state lists every living boss, as the vanilla boss health bar does).
 - Actions start asynchronous tasks and return immediately. Only one task runs at a time; starting a new one cancels the old. Follow an action with wait_for_task (blocks until done) or get_task (poll).
+- Batch: each of your think-act cycles costs seconds of game time. When the next few actions don't depend on what you will see (walk there, mine, craft, place, walk back), send them as ONE run_plan with stop_on/pause_on conditions (e.g. "hit", "life_below:0.5"); change it with edit_plan if things change.
 - Suggested loop: get_state -> get_map -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
 - Never breaks protected tiles (furniture, chests, doors, stations, NPC houses, spawn area), never attacks town NPCs/critters, never teleports or spawns items.
 - Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').`;
@@ -43,7 +44,38 @@ const tileY = () => int().describe("Absolute tile y (grows downward)");
 
 const POLL_MS = 250;
 const MAX_WAIT_S = 300;
-const TASK_STATUSES = ["running", "succeeded", "failed", "cancelled"] as const;
+const TASK_STATUSES = ["running", "succeeded", "failed", "cancelled", "paused"] as const;
+
+/** Methods a run_plan step may use (mirrors CommandPlan.Allowed in the mod). */
+export const PLAN_METHODS = [
+  "move_to", "explore", "explore_caves", "dig_shaft", "mine", "mine_area", "mine_vein", "chop_tree", "collect",
+  "pick_up_items", "place", "plant", "blast", "build_platforms", "build_house", "shelter", "attack", "wait",
+  "use_item", "craft", "equip", "unequip", "select_hotbar", "swap_slots", "drop_item", "open_chest", "close_chest",
+  "chest_deposit", "chest_withdraw", "loot_chest", "door", "use_bed", "talk_to_npc", "buy", "sell", "nurse_heal",
+  "set_reflexes", "cancel_task",
+] as const;
+
+const CONDITIONS =
+  'Conditions (strings): "hit" (you take any damage), "life_below:F" (life fraction, e.g. life_below:0.5), "boss" (a boss appears), "event" (a world event starts: blood moon, goblin army, eclipse...), "inventory_full" (a drop did not fit / no free slot left), "hostile_near:N" (a visible hostile within N tiles, 1-100), "death", "night" (night falls), "day" (the sun rises). hit/boss/event/inventory_full/night/day compare with the moment the plan started or resumed.';
+
+const planStep = () =>
+  z.object({
+    method: z.enum(PLAN_METHODS).describe("A task-starting or instant action tool name"),
+    params: z.record(z.string(), z.unknown()).optional().describe("That tool's params, exactly as you would call it"),
+    when: z
+      .object({
+        life_above: z.number().gt(0).lt(1).optional().describe("Run only above this life fraction"),
+        has_item: z.object({ name: z.string().min(1), count: int().min(1).optional() }).optional().describe("Run only with at least count (default 1) of this item"),
+        near: z.object({ x: int(), y: int(), r: int().min(0).max(500).optional() }).optional().describe("Run only within r (default 5) tiles of x,y (feet-left tile)"),
+        not_event: z.string().min(1).optional().describe('Run only while this world event is not on (e.g. "blood moon"; "any" = no event)'),
+        max_age_s: z.number().positive().optional().describe("Stale after this many game seconds since it was planned (run_plan or the edit that added it)"),
+      })
+      .optional()
+      .describe("Guard checked right before the step starts"),
+    on_guard_fail: z.enum(["skip", "pause"]).optional().describe('A failed guard skips the step or pauses the plan (default "pause")'),
+  });
+
+const conditions = (what: string) => z.array(z.string().min(1)).max(8).optional().describe(what);
 
 type Shape = Record<string, z.ZodType>;
 
@@ -201,12 +233,69 @@ const TOOLS: ToolDef[] = [
   {
     name: "get_task",
     description:
-      "Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled, reason, progress, result?} (result only for tasks that return data, e.g. talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.",
+      "Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled|paused, reason, progress, result?}; while a run_plan runs, current is the plan (name run_plan, progress \"step k/n: <method> (<its progress>)\") and lastFinished becomes the plan's report once it ends or pauses (result only for tasks that return data, e.g. talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.",
     readOnly: true,
   },
   {
     name: "cancel_task",
-    description: "Stop the running task; the player stops moving." + INSTANT_ACTION,
+    description: "Stop the running task (or the running run_plan with its step's task); the player stops moving. A paused plan stays (cancel_plan ends it)." + INSTANT_ACTION,
+  },
+  {
+    name: "run_plan",
+    description:
+      "Run several actions in a row with NO round trip to you between them: the mod sends each step the moment the previous one is done (a task-starting step runs until its task ends, an instant one runs at once). Your think-act cycle takes seconds; a plan of obvious steps saves all of them, so batch every sequence whose next step does not depend on what you will see (max 20 steps; reflexes such as auto-defend and quick-heal keep running). " +
+      "It stops at the first failing step (report.reason says \"step k/n <method> failed/refused: <why>\"), when a stop_on condition fires (the step's task is cancelled cleanly; status cancelled, reason \"stopped at step k/n ...: <condition>\") or when the user takes control; a death, any other task-starting call (or cancel_task) and a new run_plan end it too. A pause_on condition, or a step guard (when) that fails with on_guard_fail \"pause\", PAUSES it instead: status paused, the step goes back to pending; then look, change it with edit_plan (or deal with the danger, e.g. attack, which leaves a paused plan alone) and resume_plan. " +
+      "Follow with wait_for_task like any task: it returns when the plan ends or pauses; report.result is the plan view {name, version, state, current, total, done, steps: [{step, method, status: done|running|pending|failed|stopped|skipped|not_run, kind: task|instant, reason, result, seconds}], stoppedBy, pausedBy, failedStep}; get_task/get_state show progress \"step k/n: <method> (<its progress>)\"; get_plan shows it any time. Step results longer than ~600 characters are left out (ask the tool itself if you need them). Steps' task_finished events arrive as plan_step events. " +
+      CONDITIONS +
+      ' Examples: go down a shaft, dig to y, rope, mine a vein, recall: [{method:"move_to",params:{x:4200,y:310}}, {method:"dig_shaft",params:{to_y:420}}, {method:"mine_vein",params:{x:4203,y:425}}, {method:"use_item",params:{item:"Recall Potion"}}] with stop_on ["life_below:0.4", "boss"]. Crafting run: [{method:"move_to",params:{x,y}}, {method:"craft",params:{item:"Iron Bar",count:10}}, {method:"craft",params:{item:"Iron Pickaxe"}}, {method:"equip",params:{item:"Iron Pickaxe"}}]. Chop and build: [{method:"chop_tree",params:{x,y}}, {method:"chop_tree",params:{x:x2,y:y2}}, {method:"craft",params:{item:"Wood Platform",count:40}}, {method:"build_platforms",params:{...}}]. A step that only makes sense if things went well gets a guard, e.g. {method:"mine_vein",params:{...},when:{life_above:0.5,max_age_s:120},on_guard_fail:"skip"}; pause_on ["hit"] instead of stop_on keeps the rest of the plan for after the fight.' +
+      " Replies {started, task: \"run_plan\", steps, version, report?} (report when it already ended or paused, e.g. all instant steps or step 1 refused). Fails with user_has_control unless the user pressed Insert to hand over control.",
+    shape: {
+      steps: z.array(planStep()).min(1).max(20).describe("The actions, in order"),
+      stop_on: conditions("End the plan when one of these holds, e.g. [\"hit\", \"life_below:0.5\", \"hostile_near:10\"]"),
+      pause_on: conditions("Pause the plan (resumable) when one of these holds, e.g. [\"hit\"]"),
+      name: z.string().min(1).max(40).optional().describe("Label shown in progress, e.g. \"iron trip\""),
+    },
+  },
+  {
+    name: "edit_plan",
+    description:
+      "Change the running or paused plan without restarting it, e.g. when what you see makes later steps stale. Pass if_version = the version from get_plan / run_plan / the last edit: an edit based on an outdated view is refused with version_conflict and the current plan. Positions are 1-based step numbers of that version; only the current step and later ones can change (done steps stay). replace_from k + steps: replace step k and everything after it (steps [] = drop them); insert_at k + steps: put steps before step k (k = total+1 appends; not before a step that is already running); remove: [k, ...]; append: steps at the end; stop_on / pause_on replace the conditions. Editing pending steps never interrupts the running step; removing or replacing the RUNNING step cancels its task cleanly and the plan continues with what now stands there. Returns {edited, version, view}." +
+      INSTANT_ACTION,
+    shape: {
+      if_version: int().min(1).describe("The plan version your edit is based on"),
+      replace_from: int().min(1).optional(),
+      insert_at: int().min(1).optional(),
+      steps: z.array(planStep()).max(20).optional().describe("New steps for replace_from / insert_at"),
+      remove: z.array(int().min(1)).optional().describe("Step numbers to drop"),
+      append: z.array(planStep()).max(20).optional().describe("Steps to add at the end"),
+      stop_on: conditions("New stop_on list ([] = none)"),
+      pause_on: conditions("New pause_on list ([] = none)"),
+    },
+    check: (a) =>
+      a.replace_from !== undefined && a.insert_at !== undefined
+        ? "give replace_from or insert_at, not both"
+        : (a.replace_from !== undefined || a.insert_at !== undefined) !== (a.steps !== undefined)
+          ? "steps goes with replace_from or insert_at (use append to add at the end)"
+          : undefined,
+  },
+  {
+    name: "cancel_plan",
+    description:
+      'End the running or paused plan. when "now" (default) cancels the current step\'s task too; "after_step" lets the running step finish, then ends the plan (status cancelled).' +
+      INSTANT_ACTION,
+    shape: { when: z.enum(["now", "after_step"]).optional() },
+  },
+  {
+    name: "resume_plan",
+    description:
+      "Continue a paused plan from the step it paused at (that step runs again from its start; the edge-triggered conditions such as hit start counting from now). Cancels a task you started meanwhile. Follow with wait_for_task." +
+      STARTS_TASK,
+  },
+  {
+    name: "get_plan",
+    description:
+      "The running or paused plan (else the last one): {active, progress, plan: {name, version, state: running|paused|succeeded|failed|cancelled, current, total, done, steps: [{step, method, status, kind, reason, result, seconds, when, onGuardFail}], stopOn, pauseOn, stoppedBy, pausedBy, failedStep, seconds}}. Use version for edit_plan if_version.",
+    readOnly: true,
   },
 
   // Movement
@@ -635,11 +724,11 @@ const TOOLS: ToolDef[] = [
         .optional()
         .describe("Standing order for drops worth a short detour; default off"),
       on_respawn: z
-        .array(z.object({ method: z.string().min(1), params: z.record(z.string(), z.unknown()).optional() }))
-        .max(8)
+        .array(planStep())
+        .max(20)
         .optional()
         .describe(
-          "Commands the mod runs the moment you respawn, in order (a step that starts a task runs until it ends, then the next is sent; each step shows as a recent event 'on_respawn: <method> started/done/refused'). Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. Allowed: set_reflexes, move_to, shelter, attack, wait, use_item, build_platforms, place, mine, equip, select_hotbar, cancel_task (max 8; dying again restarts it; the user taking control stops it). [] = none (default). E.g. Goblin Army at the bed: [{method:'set_reflexes',params:{auto_defend:false}}, {method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{auto_defend:true,weapon:'Platinum Bow',ammo:\"Jester's Arrow\"}}]",
+          "Commands the mod runs the moment you respawn, in order: a run_plan started by the respawn (same steps, guards and methods; a step that starts a task runs until it ends, then the next is sent; each step shows as a recent event 'on_respawn: <method> started/done', and the end as 'on_respawn succeeded/failed: …'). Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. Max 20 steps; dying again restarts it; the user taking control, a new task call or run_plan stops it; get_plan shows it. [] = none (default). E.g. Goblin Army at the bed: [{method:'set_reflexes',params:{auto_defend:false}}, {method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{auto_defend:true,weapon:'Platinum Bow',ammo:\"Jester's Arrow\"}}]",
         ),
     },
   },
@@ -965,7 +1054,7 @@ export function registerTools(server: McpServer, conn: ModClient): void {
     "wait_for_task",
     {
       description:
-        `Block until the current task finishes (succeeded, failed or cancelled) or timeout_s passes (default 30, max ${MAX_WAIT_S}). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.`,
+        `Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max ${MAX_WAIT_S}). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.`,
       inputSchema: {
         timeout_s: z.number().min(0).max(MAX_WAIT_S).default(30).describe("Seconds to wait, default 30"),
       },
