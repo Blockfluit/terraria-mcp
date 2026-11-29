@@ -234,6 +234,10 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
             && (!hasTarget || target.Y > here.Y + 1)
             && DigPlanner.RoofOverDrop(ctx.Grid, here, power, ProfileBuilder.From(ctx.Player).SafeFallTiles,
                 ProfileBuilder.From(ctx.Player).NoFallDamage) is { } roof
+            // Lava at the bottom: only near the Underworld (higher up another column or a sidestep may avoid the pool);
+            // water at the bottom keeps the old handling (other columns, walling off).
+            && (roof.Kind is DigStopKind.Drop or DigStopKind.Dark
+                || roof.Kind == DigStopKind.Lava && here.Y >= Main.UnderworldLayer - UnderworldRoofRows)
             && TryRopeDown(ctx, here))
         {
             _lastDigStop = roof.Describe(power);
@@ -554,6 +558,9 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
 
     // ---- rope descent: a rope from the shaft's floor down a drop of any depth (RopeClimb) ----------------------------
 
+    /// <summary>Rows above <c>Main.UnderworldLayer</c> where a roof over lava counts as the Underworld's (rope down it).</summary>
+    public const int UnderworldRoofRows = 40;
+
     /// <summary>Ropes kept back (not hung by a descent) and the fewest a descent starts with.</summary>
     public const int RopeReserve = 4, MinRopes = 12, MaxRopeDescents = 8;
     private RopeClimb? _rope;
@@ -642,6 +649,16 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
         if (st == RopeStatus.Landed)
         {
             _ropeDescents++;
+            // Landed on the platforms the rope built over lava/water: no digging or walking down from here (both lead
+            // into it); the LLM chooses the way to dry ground.
+            if (_dir == ExploreDirection.Down && ctx.Grid.Get(here.X, here.Y + 1).Kind != TileKind.Solid
+                && ctx.Grid.Get(here.X + 1, here.Y + 1).Kind != TileKind.Solid && LiquidUnder(ctx, here) is { } under)
+            {
+                _dug += 2;
+                return Fail($"went down a rope from {_ropeFrom} to {here} and stand on platforms: {under} right below "
+                    + "and no dry ground under the rope (get_map, then explore left/right or build_platforms toward ground; "
+                    + "never fight on the platforms: knockback into the lava; the rope above is the way back up)");
+            }
             _dug += 2;
             _stalls = 0;
             _digNext = true;
@@ -813,7 +830,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
                 seal: SealSpecFor(ctx.Player),
                 // Failed earlier only for liquid: again when blocks wall it off now (or it's fully seen and dry).
                 softBlocked: s => _softShafts.Any(b => Math.Abs(b.X - s.X) <= 1 && Math.Abs(b.Y - s.Y) <= ExploreMemory.ShaftRows)
-                                  || Memory.ShaftBlocked(s, now));
+                                  || Memory.ShaftBlocked(s, now),
+                lavaRoofFromY: Main.UnderworldLayer - UnderworldRoofRows);
             return shaft.Plan;
         }
         int sign = _dir == ExploreDirection.Left ? -1 : 1;

@@ -1,0 +1,820 @@
+{
+ "name": "Underworld open cavern, waves (Hellbat + Demon every 60 s, Fire Imps, a Voodoo Demon; 5 min), auto-defend while mine",
+ "why": "instance-0: 3 deaths in the Underworld standing still (mine/place/idle) with Musket auto-defend; kills/min, damage/min, survival per weapon",
+ "anchor": {
+  "above_bottom": 150
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -48,
+    "y1": -36,
+    "x2": 48,
+    "y2": 16,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -46,
+    "y1": -34,
+    "x2": 46,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -46,
+    "y1": 1,
+    "x2": 46,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": 4,
+    "y1": -16,
+    "x2": 34,
+    "y2": 0,
+    "tile": "Ash"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -4,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 500
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Rope",
+    "count": 300
+   }
+  ],
+  "wear": [
+   "Gold Helmet",
+   "Gold Chainmail",
+   "Gold Greaves"
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "open mine musket",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.4,
+       "weapon": "Musket",
+       "ammo": "Musket Ball"
+      }
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": -20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": 26,
+         "y": -12
+        },
+        {
+         "npc": "Fire Imp",
+         "x": -24,
+         "y": -1
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        },
+        {
+         "npc": "Voodoo Demon",
+         "x": 30,
+         "y": -14
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": -20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": 26,
+         "y": -12
+        },
+        {
+         "npc": "Fire Imp",
+         "x": -24,
+         "y": -1
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        },
+        {
+         "npc": "Hellbat",
+         "x": 10,
+         "y": -10
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     }
+    ]
+   },
+   {
+    "label": "open mine bow",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.4,
+       "weapon": "Platinum Bow",
+       "ammo": "Wooden Arrow"
+      }
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": -20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": 26,
+         "y": -12
+        },
+        {
+         "npc": "Fire Imp",
+         "x": -24,
+         "y": -1
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        },
+        {
+         "npc": "Voodoo Demon",
+         "x": 30,
+         "y": -14
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": -20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": 26,
+         "y": -12
+        },
+        {
+         "npc": "Fire Imp",
+         "x": -24,
+         "y": -1
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        },
+        {
+         "npc": "Hellbat",
+         "x": 10,
+         "y": -10
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     }
+    ]
+   },
+   {
+    "label": "open mine sword",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.4,
+       "weapon": "Light's Bane"
+      }
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": -20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": 26,
+         "y": -12
+        },
+        {
+         "npc": "Fire Imp",
+         "x": -24,
+         "y": -1
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        },
+        {
+         "npc": "Voodoo Demon",
+         "x": 30,
+         "y": -14
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": -20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": 26,
+         "y": -12
+        },
+        {
+         "npc": "Fire Imp",
+         "x": -24,
+         "y": -1
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Hellbat",
+         "x": 20,
+         "y": -8
+        },
+        {
+         "npc": "Demon",
+         "x": -26,
+         "y": -12
+        },
+        {
+         "npc": "Hellbat",
+         "x": 10,
+         "y": -10
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_area",
+      "params": {
+       "x1": 4,
+       "y1": -16,
+       "x2": 34,
+       "y2": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     }
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.4,
+    "weapon": "Musket",
+    "ammo": "Musket Ball"
+   }
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Hellbat",
+      "x": 20,
+      "y": -8
+     },
+     {
+      "npc": "Demon",
+      "x": -26,
+      "y": -12
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 4,
+    "y1": -16,
+    "x2": 34,
+    "y2": 0
+   },
+   "run_s": 60,
+   "may_fail": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Hellbat",
+      "x": -20,
+      "y": -8
+     },
+     {
+      "npc": "Demon",
+      "x": 26,
+      "y": -12
+     },
+     {
+      "npc": "Fire Imp",
+      "x": -24,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 4,
+    "y1": -16,
+    "x2": 34,
+    "y2": 0
+   },
+   "run_s": 60,
+   "may_fail": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Hellbat",
+      "x": 20,
+      "y": -8
+     },
+     {
+      "npc": "Demon",
+      "x": -26,
+      "y": -12
+     },
+     {
+      "npc": "Voodoo Demon",
+      "x": 30,
+      "y": -14
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 4,
+    "y1": -16,
+    "x2": 34,
+    "y2": 0
+   },
+   "run_s": 60,
+   "may_fail": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Hellbat",
+      "x": -20,
+      "y": -8
+     },
+     {
+      "npc": "Demon",
+      "x": 26,
+      "y": -12
+     },
+     {
+      "npc": "Fire Imp",
+      "x": -24,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 4,
+    "y1": -16,
+    "x2": 34,
+    "y2": 0
+   },
+   "run_s": 60,
+   "may_fail": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Hellbat",
+      "x": 20,
+      "y": -8
+     },
+     {
+      "npc": "Demon",
+      "x": -26,
+      "y": -12
+     },
+     {
+      "npc": "Hellbat",
+      "x": 10,
+      "y": -10
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 4,
+    "y1": -16,
+    "x2": 34,
+    "y2": 0
+   },
+   "run_s": 60,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

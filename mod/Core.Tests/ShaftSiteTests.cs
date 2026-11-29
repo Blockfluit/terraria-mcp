@@ -523,4 +523,37 @@ public class ShaftSiteTests
         var low = Choose(g, new TilePoint(13, 9));
         Assert.DoesNotContain(low.Plan.Tiles, t => t.X is 13 or 14 && t.Y >= 10);
     }
+
+    // Rock rows 3..10 (the last one the cavern's roof), an open cavern 11..24, lava at its bottom (25), rock under it.
+    private static ArrayTileGrid RoofOverLava()
+    {
+        var g = Ground(40, 30);
+        Fill(g, 0, 11, 39, 24, TileKind.Air);
+        Fill(g, 0, 25, 39, 26, TileKind.Lava);
+        return g;
+    }
+
+    [Fact]
+    public void UnderworldRoof_LavaAtTheCavernsBottom_DigsStraightDownToTheRoof()
+    {
+        var g = RoofOverLava();
+        var here = new TilePoint(10, 2);
+        var c = ShaftSite.Choose(g, here, Chunk, Look, Power, SafeFall, false, lavaRoofFromY: 0);
+        Assert.False(c.Walk);
+        Assert.Null(c.SidestepTo);
+        Assert.True(c.Plan.HasWork);
+        Assert.All(c.Plan.Tiles, t => Assert.InRange(t.X, 10, 11));
+        // Above the Underworld (default) the lava still rules the column out: another column or a sidestep is tried.
+        var high = Choose(g, here);
+        Assert.Contains(high.Rejected, r => r.Stand == here && r.Liquid);
+    }
+
+    [Fact]
+    public void UnderworldRoof_AtTheRoof_TheOwnColumnHasNoWork_RoofOverDropSaysLava()
+    {
+        var g = RoofOverLava();
+        Fill(g, 10, 3, 11, 9, TileKind.Air); // the shaft dug down to the roof row 10
+        var at = new TilePoint(10, 9);
+        Assert.Equal(DigStopKind.Lava, DigPlanner.RoofOverDrop(g, at, Power, SafeFall, false)!.Kind);
+    }
 }
