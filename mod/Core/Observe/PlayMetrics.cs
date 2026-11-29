@@ -282,10 +282,11 @@ public sealed class PlayMetrics
         EndRun();
     }
 
-    /// <summary>A tool swing at a tile ended: did it damage / change the tile?</summary>
-    public void NoteToolSwing(bool effective)
+    /// <summary>A tool swing at a tile ended: did it damage / change the tile? Counted for <paramref name="kind"/>
+    /// (who started the swing; null = the kind of the last sample).</summary>
+    public void NoteToolSwing(bool effective, string? kind = null)
     {
-        int k = Math.Max(0, _lastKind);
+        int k = kind != null ? KindIndex(kind) : Math.Max(0, _lastKind);
         Add(k, Metric.ToolSwings, 1);
         if (!effective) Add(k, Metric.DeadSwings, 1, example: true);
     }
@@ -661,55 +662,75 @@ public sealed record MetricsReport(string Window, double GameSeconds, double Wal
     Dictionary<string, double> Total, Dictionary<string, Dictionary<string, double>> Kinds, List<string> Deaths);
 
 /// <summary>
-/// Judges each tool swing at a tile, for <see cref="PlayMetrics.NoteToolSwing"/>: a swing starts when the item
+/// Judges each tool swing, for <see cref="PlayMetrics.NoteToolSwing(bool, string?)"/>: a swing starts when the item
 /// animation goes up with a tool in hand aimed at a tile, and is judged at the next swing's start (or
-/// <see cref="JudgeTicks"/> later): effective when the tile's recorded damage went up, the tile changed or vanished.
-/// Fed every tick with the values of <see cref="Watching"/> (the open swing's tile) or else the aimed tile. Pure.
+/// <see cref="JudgeTicks"/> later): effective when any update during it changed the tile under the cursor (recorded
+/// damage up, the tile changed or vanished). Vanilla hits every <c>useTime</c> ticks at the cursor of that update,
+/// independent of the animation (Nightmare Pickaxe: a hit every 15 ticks, an animation every 19), so the tile under
+/// the cursor when the animation started is not the one to watch: seen in engine traces, a swing that started on the
+/// update that broke the tile above and then hit the tile below was counted dead, once per dug tile at that phase.
+/// A swing a reflex took over before it hit anything (auto-defend released "use", so vanilla's remaining hits never
+/// come) is cut, not dead: no verdict. A swing is counted for the kind that started it. Fed every tick. Pure.
 /// </summary>
 public sealed class SwingJudge
 {
     public const int JudgeTicks = 40;
-    private TilePoint? _open;
-    private int _damage, _key, _prevAnim, _age;
-    private bool _hadTile;
+    private bool _open, _hit;
+    private int _prevAnim, _age;
+    private string? _owner;
 
-    /// <summary>The tile of the swing being judged, or null.</summary>
-    public TilePoint? Watching => _open;
+    /// <summary>Is a swing being judged?</summary>
+    public bool Open => _open;
 
-    /// <summary>One tick. <paramref name="damage"/>, <paramref name="key"/> and <paramref name="hasTile"/> describe
-    /// <see cref="Watching"/> if set, else <paramref name="target"/>. Returns the verdict of a swing that ended this
-    /// tick (true = it did something), or null.</summary>
-    public bool? Observe(int itemAnimation, bool tool, TilePoint? target, int damage, int key, bool hasTile)
+    /// <summary>Who drove the swing of the last verdict (the kind it is counted for).</summary>
+    public string? JudgedOwner { get; private set; }
+
+    /// <summary>One tick, after a game update.</summary>
+    /// <param name="itemAnimation">The player's item animation now.</param>
+    /// <param name="tool">A pickaxe / axe / hammer is held.</param>
+    /// <param name="target">The cursor tile the update used (null: none).</param>
+    /// <param name="landed">That update changed the tile at <paramref name="target"/> (damage up, type changed,
+    /// broken), compared with the same tile right before the update.</param>
+    /// <param name="owner">Who drives the controls (the task kind, "auto-defend", ...).</param>
+    /// <param name="reflex">A reflex (auto-defend, surfacing, ...) drives them, not a task.</param>
+    /// <returns>The verdict of a swing that ended this tick (true = it did something), or null (none ended, or the
+    /// one that ended was cut by a change of driver).</returns>
+    public bool? Observe(int itemAnimation, bool tool, TilePoint? target, bool landed, string? owner, bool reflex = false)
     {
         bool started = tool && target != null && itemAnimation > _prevAnim;
         _prevAnim = itemAnimation;
         bool? verdict = null;
-        if (_open != null && (started || ++_age > JudgeTicks))
+        if (_open)
         {
-            verdict = damage > _damage || key != _key || hasTile != _hadTile;
-            var was = _open;
-            _open = null;
-            // The next swing at the same tile starts from these values; one at another tile is not judged (the values
-            // given were the old tile's, no baseline for the new one).
-            if (started && target == was) Open(target.Value, damage, key, hasTile);
-            return verdict;
+            // A change seen on the update that restarted the animation belongs to the swing that is ending.
+            if (landed && target != null) _hit = true;
+            bool cut = !_hit && reflex && !string.Equals(owner, _owner, StringComparison.Ordinal);
+            if (cut || started || ++_age > JudgeTicks)
+            {
+                _open = false;
+                JudgedOwner = _owner;
+                verdict = cut ? null : _hit;
+                if (started) Start(landed: false, owner);
+                return verdict;
+            }
+            return null;
         }
-        if (started && _open == null) Open(target!.Value, damage, key, hasTile);
-        return verdict;
+        // A fresh swing's first hit lands on its first update (toolTime was 0).
+        if (started) Start(landed, owner);
+        return null;
     }
 
-    private void Open(TilePoint t, int damage, int key, bool hasTile)
+    private void Start(bool landed, string? owner)
     {
-        _open = t;
-        _damage = damage;
-        _key = key;
-        _hadTile = hasTile;
+        _open = true;
+        _hit = landed;
         _age = 0;
+        _owner = owner;
     }
 
     public void Reset()
     {
-        _open = null;
+        _open = false;
         _prevAnim = 0;
     }
 }

@@ -84,7 +84,6 @@ public static class PlayMetricsHost
         {
             _task = task;
             if (task != null) _runId++;
-            Swings.Reset();
         }
         var intent = ControlState.Pending;
         var (tx, ty) = StateReader.StandingTile(p);
@@ -134,7 +133,7 @@ public static class PlayMetricsHost
             PlaceableSwings = placeableDelta,
             WallMs = wall,
         };
-        JudgeSwing(p, held, intent.CursorTile);
+        JudgeSwing(p, held, intent.CursorTile, kind, reflexOwned);
         M.Sample(s, Main.GameUpdateCount);
         _sampledSinceLog = true;
         if (ms / 1000 - _lastLogS >= LogEveryS)
@@ -145,20 +144,59 @@ public static class PlayMetricsHost
         }
     }
 
-    private static void JudgeSwing(Player p, Item? held, TilePoint? cursor)
+    /// <summary>Judge tool swings (<see cref="SwingJudge"/>): did the update just run change the tile under the cursor it
+    /// used? The tile as it was before the update comes from <see cref="AfterControls"/>.</summary>
+    private static void JudgeSwing(Player p, Item? held, TilePoint? cursor, string kind, bool reflex)
     {
         bool tool = held != null && !held.IsAir && (held.pick > 0 || held.axe > 0 || held.hammer > 0);
-        var t = Swings.Watching ?? cursor;
-        int damage = 0, key = -1;
-        bool has = false;
-        if (t is { } w && WorldGen.InWorld(w.X, w.Y))
+        bool landed = false;
+        if (cursor is { } w && _baseTile == w && WorldGen.InWorld(w.X, w.Y))
         {
-            damage = ToolReach.TileDamage(p, w.X, w.Y);
-            key = ToolReach.TileKey(w.X, w.Y);
-            has = Main.tile[w.X, w.Y].HasTile;
+            int damage = ToolReach.TileDamage(p, w.X, w.Y), key = ToolReach.TileKey(w.X, w.Y);
+            bool has = Main.tile[w.X, w.Y].HasTile;
+            landed = damage > _baseDamage || key != _baseKey || has != _baseHas;
         }
-        if (Swings.Observe(p.itemAnimation, tool, cursor, damage, key, has) is { } ok) M.NoteToolSwing(ok);
+        _baseTile = null; // used once (a stale one after the user drove must not count)
+        bool? ok = Swings.Observe(p.itemAnimation, tool, cursor, landed, kind, reflex);
+        if (ok is { } v)
+        {
+            M.NoteToolSwing(v, Swings.JudgedOwner);
+            // One line now and then, for finding out from a real session's log which swings those were.
+            if (!v && _swingTile is { } t && Clock.Elapsed.TotalSeconds - _lastDeadLogS >= 10)
+            {
+                _lastDeadLogS = Clock.Elapsed.TotalSeconds;
+                LlmPlayerMod.Log($"[metrics] dead tool swing ({Swings.JudgedOwner}): {held?.Name} at ({t.X},{t.Y}) " +
+                    $"tile {ToolReach.TileKey(t.X, t.Y)}, from ({p.position.X / 16f:0.0},{p.position.Y / 16f:0.0}), " +
+                    $"in reach {ToolReach.InReach(p, p.selectedItem, t.X, t.Y)}, protected {Safety.Protection.IsProtected(t.X, t.Y)}");
+            }
+        }
+        if (tool && cursor != null && p.itemAnimation > _prevSwingAnim) _swingTile = cursor; // where the next judged swing began
+        _prevSwingAnim = p.itemAnimation;
     }
+
+    /// <summary>After the reflexes and the task set the controls for the coming update (TaskHost, end of the tick): the
+    /// tile under that cursor as it is before the update, so the next <see cref="Sample"/> sees whether the update's
+    /// hit changed it.</summary>
+    public static void AfterControls(Player p)
+    {
+        try
+        {
+            var c = ControlState.Pending.CursorTile;
+            _baseTile = c;
+            if (c is { } w && WorldGen.InWorld(w.X, w.Y))
+            {
+                _baseDamage = ToolReach.TileDamage(p, w.X, w.Y);
+                _baseKey = ToolReach.TileKey(w.X, w.Y);
+                _baseHas = Main.tile[w.X, w.Y].HasTile;
+            }
+        }
+        catch (Exception e) { LlmPlayerMod.Log($"metrics: {e.Message}"); }
+    }
+
+    private static TilePoint? _baseTile, _swingTile;
+    private static int _baseDamage, _baseKey, _prevSwingAnim;
+    private static bool _baseHas;
+    private static double _lastDeadLogS = -10;
 
     /// <summary>Feet on flat ground: no slope or half block under either foot, at least one solid.</summary>
     private static bool FlatUnder(int x, int y)

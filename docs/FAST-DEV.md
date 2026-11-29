@@ -410,6 +410,22 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
   ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
 
+- Tool swings (`toolSwings` / `deadSwings`): vanilla hits every `useTime` ticks at the cursor of that update, not once
+  per animation at the tile aimed at when it began (Nightmare Pickaxe: a hit every 15 ticks, an animation every 19), so
+  a swing counts as effective when any update during its animation changed the tile under the cursor it used (the tile
+  is read before the update at the end of TaskHost's tick, `PlayMetricsHost.AfterControls`, and after it in the next
+  sample). A swing is counted for the kind that started it; one a reflex takes over before it hit anything (auto-defend
+  releases "use", so vanilla's remaining hits never come) is cut, not counted. The client log gets a `[metrics] dead
+  tool swing (kind): item at (x,y) tile T, from (px,py), in reach R, protected P` line at most every 10 s.
+  Instance 0 flagged "move_to: 11 of 35 tool swings did no damage" and "auto-defend: 6 of 10" in a surface town: both
+  were the old judge (it watched the tile under the cursor when the animation began, and counted a task's swing judged
+  after auto-defend took over for auto-defend). `98-metrics-*` (pass/fail, at most 1 dead swing): `tunnel-hill` (move_to
+  through a grassy dirt hill, zombies about; the old judge counted 11 of 39, 3 of 23, 1 of 57 on three runs, now 0),
+  `mine-zombies-defend` (mine_area a stone block while zombies arrive: the old judge 1-2 dead for auto-defend and 6-7
+  for mine_area per run, now 0-1 of ~130), `dig-town-night` / `dig-town-goblins` (dig down beside a spawn-bed house, sunflowers
+  and plants, at night / with goblins; old 3-6 dead per run, now 0), and the control `dead-swing-control` (a Copper
+  Pickaxe at Lihzahrd Brick: every swing dead).
+
 Use it as a regression check for "obvious" inefficiencies: when a fix lands, add `expect.metrics`/`no_flags` to its
 scenario so a later change that brings the slowdown back fails. Measured on instance 3 (feat/v1 + metrics): ledge run
 (86) plain slowPct 0, 1 stop, walk/route 1.15-1.2; cobweb corridor with a pickaxe 5 web ticks, without a tool 1025 (flagged);

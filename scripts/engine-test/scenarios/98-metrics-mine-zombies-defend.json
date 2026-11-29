@@ -1,0 +1,119 @@
+{
+ "name": "play metrics: mine_area a stone block on the surface while zombies arrive (auto-defend takes over mid-swing)",
+ "why": "instance 0: 'auto-defend: 6 of 10 tool swings did no damage': a task's swing interrupted by auto-defend (use released, vanilla's remaining hits never come) was judged after the takeover and counted for auto-defend",
+ "anchor": {
+  "dx": 2350
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -80,
+    "y1": -30,
+    "x2": 80,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -78,
+    "y1": 1,
+    "x2": 78,
+    "y2": 10,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -78,
+    "y1": 1,
+    "x2": 78,
+    "y2": 1,
+    "tile": "Grass"
+   },
+   {
+    "x1": 4,
+    "y1": -8,
+    "x2": 12,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "21:00",
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 60,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": 70,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -60,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -75,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 4,
+    "y1": -8,
+    "x2": 12,
+    "y2": 0
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "metrics": {
+   "total.deadSwings": "<=1"
+  }
+ }
+}
