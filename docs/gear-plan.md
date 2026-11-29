@@ -67,7 +67,7 @@ be crafted: it stands in the Underworld's ruined houses. The bot never breaks st
 | 50 Hellstone vein (5x3) in an ash floor beside a lava pool, no immunity | died 2 of 3 runs | 15/15 mined, 0 damage, 8+ runs |
 | 53 vein in a corridor's end wall at body height, pool behind it, no immunity | - | 17/20 mined, 2 skipped `lava risk`, never hurt |
 | 54 same with Obsidian Skin | 10-14/20, stand unreachable in the flooded pit | 20/20 mined, 18+ collected (1 run in ~8 stalls on one tile: watchdog "stuck" after 20 s) |
-| 55 4 water buckets poured side by side on a lava pool, then mine_area of the crust + stone beside it | died 3 of 3 | alive 6 of 6; 5 Obsidian from 4 buckets |
+| 55 4 water buckets poured side by side on a lava pool, then mine_area of the crust + stone beside it | died 3 of 3 (swung mid-jump, landed in the flood) | alive 3 of 3 with `no_spawns`; 5 Obsidian from 4 buckets (see the open item on slimes) |
 | 51 bucket Obsidian (sky): scoop, pour on lava, mine | - | works; pouring a Lava Bucket at your feet refused |
 | 56 the same in the Underworld | - | works: bucket water does **not** evaporate there, 3 Obsidian from one bucket |
 | 57 auto-defend (bow) against slimes beside a lava pool, 40 s | - | alive, 0 hits (3 runs) |
