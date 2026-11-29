@@ -1,6 +1,6 @@
 {
  "name": "mine a Hellstone vein beside lava in the Underworld (no lava immunity)",
- "why": "gear plan: Molten armour needs 135 Hellstone; in the Underworld every mined Hellstone tile releases half a tile of lava, and touching hellstone burns",
+ "why": "gear plan: Molten armour needs 135 Hellstone; in the Underworld every mined Hellstone tile releases half a tile of lava, and touching hellstone burns; the real loadout; no_spawns: natural Underworld spawns (Bone Serpents killed the 160-life miner in 2 of ~8 runs) are a combat question, not this terrain test's",
  "anchor": {
   "dx": 300,
   "y": 2290
@@ -78,12 +78,24 @@
    },
    {
     "name": "Ancient Shadow Greaves"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
    }
   ],
   "life": 160,
   "clear_buffs": true,
   "time": "noon",
-  "god": false
+  "god": false,
+  "no_spawns": true
  },
  "settle_s": 1,
  "steps": [

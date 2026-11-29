@@ -84,6 +84,26 @@
    {
     "name": "Torch",
     "count": 20
+   },
+   {
+    "name": "Wood Helmet"
+   },
+   {
+    "name": "Ancient Shadow Scalemail"
+   },
+   {
+    "name": "Ancient Shadow Greaves"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
    }
   ],
   "life": 160,
@@ -95,12 +115,31 @@
     "name": "Obsidian Skin",
     "seconds": 300
    }
-  ]
+  ],
+  "no_spawns": true
  },
  "settle_s": 1,
  "report": true,
  "print_result": true,
  "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Wood Helmet"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Scalemail"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Greaves"
+   }
+  },
   {
    "method": "mine_vein",
    "params": {
@@ -111,7 +150,7 @@
   }
  ],
  "name": "Hellstone in a corridor's end wall, lava behind it, with Obsidian Skin (lava immune)",
- "why": "with lava immunity the lava guard is off: the whole vein (20 tiles) is mined",
+ "why": "with lava immunity the lava guard is off: the whole vein (20 tiles) is mined; the real loadout; no_spawns: natural Underworld spawns (Bone Serpents killed the 160-life miner in 2 of ~8 runs) are a combat question, not this terrain test's",
  "expect": {
   "alive": true,
   "inventory": {

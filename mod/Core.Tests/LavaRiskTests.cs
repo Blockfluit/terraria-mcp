@@ -1,5 +1,6 @@
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Nav;
 using Xunit;
 
 namespace LlmPlayer.Core.Tests;
@@ -126,5 +127,20 @@ public class LavaRiskTests
         Assert.NotNull(stand);
         Assert.False(LavaRisk.Endangers(region, target, stand!.Value));
         Assert.False(stand.Value.X is 8 or 9 && stand.Value.Y == 5);
+    }
+}
+
+public class LavaSourcePathTests
+{
+    [Fact]
+    public void Walks_NeverDigALavaSource()
+    {
+        // A wall too tall to jump: plain rock is dug through, Hellstone in the Underworld (LavaSource) is not.
+        var (g, m) = new GridBuilder(14, 14).Fill(0, 13, 13, 13, '#').Fill(6, 5, 6, 12, '#')
+            .Put(1, 12, 'S').Put(11, 12, 'G').Parse();
+        Assert.True(Pathfinder.FindPath(g, m['S'], m['G'], new(PickPower: 65), new()).Success);
+        for (int y = 5; y <= 12; y++) g.Set(6, y, new TileInfo(TileKind.Solid, 65, LavaSource: true));
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], new(PickPower: 65), new());
+        Assert.False(r.Success && r.Steps.Any(s => s.Kind == MoveKind.Dig && s.WorkTile is { X: 6 }));
     }
 }

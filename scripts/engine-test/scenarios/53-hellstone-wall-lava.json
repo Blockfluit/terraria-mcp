@@ -84,17 +84,56 @@
    {
     "name": "Torch",
     "count": 20
+   },
+   {
+    "name": "Wood Helmet"
+   },
+   {
+    "name": "Ancient Shadow Scalemail"
+   },
+   {
+    "name": "Ancient Shadow Greaves"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
    }
   ],
   "life": 160,
   "clear_buffs": true,
   "time": "noon",
-  "god": false
+  "god": false,
+  "no_spawns": true
  },
  "settle_s": 1,
  "report": true,
  "print_result": true,
  "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Wood Helmet"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Scalemail"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Greaves"
+   }
+  },
   {
    "method": "mine_vein",
    "params": {
@@ -105,7 +144,7 @@
   }
  ],
  "name": "Hellstone in a corridor's end wall at body height, lava pool behind it (no lava immunity)",
- "why": "released lava runs along the corridor floor; the pool behind the vein must stay sealed: skip what can't be mined safely, never die",
+ "why": "released lava runs along the corridor floor; the pool behind the vein must stay sealed: skip what can't be mined safely, never die; the real loadout; no_spawns: natural Underworld spawns (Bone Serpents killed the 160-life miner in 2 of ~8 runs) are a combat question, not this terrain test's",
  "expect": {
   "alive": true,
   "inventory": {

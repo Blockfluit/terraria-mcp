@@ -18,6 +18,9 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// Cactus: a <see cref="TileKind.Hazard"/> that is a cactus (vanilla TileID.Cactus), not spikes or thorns: it hurts on
 /// touch but an axe cuts it from beside it (cutting a segment brings down everything above it). The pathfinder may cut
 /// one as a last resort (<see cref="Nav.MovementProfile.CanChopCactus"/>); every other hazard is never entered or broken.
+/// LavaSource: breaking this solid tile leaves lava (Hellstone in the Underworld, for a player without lava immunity):
+/// walks never dig it (the lava would pour onto the player in the hole); mine/mine_vein still may, with
+/// <see cref="Gather.LavaRisk"/> choosing the stand.
 /// </summary>
 public readonly record struct TileInfo(
     TileKind Kind,
@@ -30,7 +33,8 @@ public readonly record struct TileInfo(
     bool Occupied = false,
     TileSlope Slope = TileSlope.None,
     bool HalfBlock = false,
-    bool Cactus = false)
+    bool Cactus = false,
+    bool LavaSource = false)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);

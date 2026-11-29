@@ -124,10 +124,12 @@ public sealed class GameTileGrid : ITileGrid
                 // Shape (vanilla Tile.Slope / IsHalfBlock): world gen slopes most hill and cave edges.
                 var slope = (TileSlope)(byte)tile.Slope;
                 bool half = tile.IsHalfBlock;
+                // Hellstone in the Underworld leaves half a tile of lava when mined (Tasks.TileWorker.ReleasesLava).
+                bool lavaSource = type == TileID.Hellstone && !_lavaImmune && y >= Main.UnderworldLayer - 10;
                 return TileClass.IsOre(type)
                     ? new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, OreGlyphs.For(type), TileClass.Name(type),
-                        Slope: slope, HalfBlock: half)
-                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half);
+                        Slope: slope, HalfBlock: half, LavaSource: lavaSource)
+                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource);
             }
             // Non-solid decoration (plants, torches, vines): passable; falls through to the liquid check.
         }

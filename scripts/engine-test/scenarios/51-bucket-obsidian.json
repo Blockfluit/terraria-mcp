@@ -1,30 +1,139 @@
 {
-  "name": "make Obsidian with buckets: scoop water, pour it on lava, mine the Obsidian",
-  "why": "gear plan: Hellstone Bars need Obsidian (1 per bar), Obsidian Skull 20; the player can't move liquids except with buckets (Empty Bucket = 2 Iron Bars)",
-  "anchor": { "dx": 300 },
-  "setup": {
-    "place_tiles": [
-      { "x1": -10, "y1": -20, "x2": 30, "y2": 10, "clear": true },
-      { "x1": -10, "y1": 0, "x2": 30, "y2": 6, "tile": "Stone" },
-      { "x1": 2, "y1": 0, "x2": 5, "y2": 2, "clear": true },
-      { "x1": 2, "y1": 0, "x2": 5, "y2": 2, "liquid": "water" },
-      { "x1": 12, "y1": 0, "x2": 17, "y2": 2, "clear": true },
-      { "x1": 12, "y1": 0, "x2": 17, "y2": 2, "liquid": "lava" }
-    ],
-    "clear_hostiles": true, "clear_items": true,
-    "x": 8, "y": -1,
-    "clear_inventory": true,
-    "items": [{ "name": "Nightmare Pickaxe" }, { "name": "Empty Bucket", "count": 2 }, { "name": "Dirt Block", "count": 30 }],
-    "life": 160, "clear_buffs": true, "time": "noon", "god": false
-  },
-  "settle_s": 2,
-  "report": true,
-  "print_result": true,
-  "steps": [
-    { "method": "use_item", "params": { "item": "Empty Bucket", "x": 4, "y": 0 }, "timeout_s": 10 },
-    { "method": "use_item", "params": { "item": "Water Bucket", "x": 13, "y": -1 }, "timeout_s": 10 },
-    { "method": "wait", "params": { "seconds": 3 }, "timeout_s": 10 },
-    { "method": "mine_vein", "params": { "x": 13, "y": 0, "max": 10 }, "timeout_s": 60 }
+ "name": "make Obsidian with buckets: scoop water, pour it on lava, mine the Obsidian; pouring lava at your feet is refused",
+ "why": "gear plan: Hellstone Bars need Obsidian (1 per bar), Obsidian Skull 20; the player can't move liquids except with buckets (Empty Bucket = 2 Iron Bars)",
+ "anchor": {
+  "dx": 300
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -20,
+    "x2": 30,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 30,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 2,
+    "y1": 0,
+    "x2": 5,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 2,
+    "y1": 0,
+    "x2": 5,
+    "y2": 2,
+    "liquid": "water"
+   },
+   {
+    "x1": 12,
+    "y1": 0,
+    "x2": 17,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 12,
+    "y1": 0,
+    "x2": 17,
+    "y2": 2,
+    "liquid": "lava"
+   }
   ],
-  "expect": { "alive": true, "inventory": { "Obsidian": ">=1" } }
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 2
+   },
+   {
+    "name": "Dirt Block",
+    "count": 30
+   }
+  ],
+  "life": 160,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 2,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 4,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 12,
+    "y": 1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Lava Bucket",
+    "x": 10,
+    "y": -1
+   },
+   "expect_error": "bad_params"
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 13,
+    "y": -1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 13,
+    "y": 0,
+    "max": 10
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Obsidian": ">=1",
+   "Lava Bucket": ">=1"
+  }
+ }
 }

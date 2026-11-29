@@ -104,7 +104,7 @@ public sealed class MineTask : IGameTask<GameCtx>
             var s = _worker.Tick(ctx, gone);
             if (s == GameTaskStatus.Running)
             {
-                Progress = _worker.MoveProgress is { } mp ? $"mined {_index}/{_tiles.Count} (walking: {mp})" : $"mined {_index}/{_tiles.Count}";
+                Progress = _worker.MoveProgress is { } mp ? $"mined {_index}/{_tiles.Count}, next {t} (walking: {mp})" : $"mined {_index}/{_tiles.Count}, next {t}";
                 return GameTaskStatus.Running;
             }
             if (s == GameTaskStatus.Failed)

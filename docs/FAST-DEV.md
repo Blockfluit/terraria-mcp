@@ -145,6 +145,7 @@ client anyway, which is what a test instance with `render off` is.
   `NPC.SpawnSkeletron` (the Old Man's curse: night only) and `NPC.SpawnWOF` (underworld only). Known names and aliases:
   `DevSetup.Summons` (EoC, King Slime, EoW, BoC, Queen Bee, Skeletron, Deerclops, WoF, Queen Slime, The Twins, The
   Destroyer, Skeletron Prime, Plantera, Golem, Duke Fishron, Empress of Light). The reply lists what spawned or why not.
+- `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
   bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy}` (reset by any `god` value; the counters also

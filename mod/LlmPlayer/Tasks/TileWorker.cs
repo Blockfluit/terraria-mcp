@@ -131,8 +131,12 @@ internal sealed class TileWorker
         }
         var kNow = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var here = NavMath.StandingTile(kNow, ctx.Grid);
-        if (inReach && lavaAvoid != null && lavaAvoid(here) && (!immune || FindStand(lavaAvoid) != null))
-            inReach = false; // in reach, but in the lava's way: go to a dry stand
+        // Only judged standing on the ground: a walk that jumps over the pit came into reach mid-air, swung from a "safe"
+        // airborne spot and then landed in the flooding trench (engine scenario 55, mining an Obsidian crust).
+        bool grounded = p.velocity.Y == 0f && Math.Abs(p.velocity.X) < 0.5f;
+        // (Lava-immune: no grounded rule; floating in a flooded pit it never stands still and would never swing.)
+        if (inReach && lavaAvoid != null && ((!grounded && !immune) || (lavaAvoid(here) && (!immune || FindStand(lavaAvoid) != null))))
+            inReach = false; // in reach, but airborne or in the lava's way: go to (or land on) a dry stand
 
         if (inReach)
         {
