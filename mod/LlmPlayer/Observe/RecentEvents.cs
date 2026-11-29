@@ -51,6 +51,7 @@ public sealed class RecentEventsPlayer : ModPlayer
         Hits.Clear();
         RecentEvents.Log.Add($"died: {text} at ({x},{y})", sticky: true);
         BridgeSystem.Emit("player_died", new { Text = text, Killer = killer, X = x, Y = y });
+        PlayMetricsHost.M.NoteDeath(killer, x, y);
     }
 
     /// <summary>One call per hit: feeds both get_state's recent events and the <c>took_damage</c> wire event.
@@ -64,6 +65,7 @@ public sealed class RecentEventsPlayer : ModPlayer
         var (hx, hy) = StateReader.StandingTile(Player);
         Hits.Enqueue($"{info.Damage} from {source} ({Player.statLife}/{Player.statLifeMax2}) at ({hx},{hy}) {GameClock.Format(Main.dayTime, Main.time)}");
         while (Hits.Count > HitsKept) Hits.Dequeue();
+        PlayMetricsHost.NoteHit(Player, info);
         BridgeSystem.Emit(EventNames.TookDamage,
             new { Amount = info.Damage, Source = source, Life = Player.statLife, LifeMax = Player.statLifeMax2 });
     }
@@ -91,7 +93,10 @@ public sealed class RecentEventsNpc : GlobalNPC
     public override void OnKill(NPC npc)
     {
         if (npc.playerInteraction[Main.myPlayer] && !npc.townNPC && !npc.CountsAsACritter)
+        {
             RecentEvents.Add($"killed {npc.GivenOrTypeName}");
+            PlayMetricsHost.M.NoteKill();
+        }
     }
 }
 

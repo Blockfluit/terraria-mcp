@@ -1,0 +1,330 @@
+{
+ "name": "play metrics: cobweb corridor without a tool (web flag fires)",
+ "why": "control for 87-metrics-cobweb-cut: no tool, so the walk wades through every web; get_metrics must count the web ticks and flag 'wading through cobwebs' (the inefficiency the user had to point out)",
+ "anchor": {
+  "dx": -1300
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -12,
+    "x2": 80,
+    "y2": 6,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 78,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": -10,
+    "y1": -6,
+    "x2": 78,
+    "y2": -4,
+    "tile": "Stone"
+   },
+   {
+    "x1": -10,
+    "y1": -3,
+    "x2": -10,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 78,
+    "y1": -3,
+    "x2": 78,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 15,
+    "y1": -3,
+    "x2": 15,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 15,
+    "y1": -2,
+    "x2": 15,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 16,
+    "y1": -3,
+    "x2": 16,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 17,
+    "y1": -3,
+    "x2": 17,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 17,
+    "y1": -1,
+    "x2": 17,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 18,
+    "y1": -2,
+    "x2": 18,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 18,
+    "y1": -1,
+    "x2": 18,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 19,
+    "y1": -1,
+    "x2": 19,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 20,
+    "y1": -3,
+    "x2": 20,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 22,
+    "y1": -3,
+    "x2": 22,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 22,
+    "y1": -1,
+    "x2": 22,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 23,
+    "y1": -3,
+    "x2": 23,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 23,
+    "y1": -2,
+    "x2": 23,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 23,
+    "y1": -1,
+    "x2": 23,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 24,
+    "y1": -2,
+    "x2": 24,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 26,
+    "y1": -3,
+    "x2": 26,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 26,
+    "y1": -2,
+    "x2": 26,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "x2": 26,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 27,
+    "y1": -1,
+    "x2": 27,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 28,
+    "y1": -1,
+    "x2": 28,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 29,
+    "y1": -1,
+    "x2": 29,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 31,
+    "y1": -2,
+    "x2": 31,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 32,
+    "y1": -3,
+    "x2": 32,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 33,
+    "y1": -3,
+    "x2": 33,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "x2": 33,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 35,
+    "y1": -2,
+    "x2": 35,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 38,
+    "y1": -2,
+    "x2": 38,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 40,
+    "y1": -3,
+    "x2": 40,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 41,
+    "y1": -3,
+    "x2": 41,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 41,
+    "y1": -1,
+    "x2": 41,
+    "y2": -1,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 42,
+    "y1": -3,
+    "x2": 42,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 42,
+    "y1": -2,
+    "x2": 42,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 43,
+    "y1": -3,
+    "x2": 43,
+    "y2": -3,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 43,
+    "y1": -2,
+    "x2": 43,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 44,
+    "y1": -2,
+    "x2": 44,
+    "y2": -2,
+    "tile": "Cobweb"
+   },
+   {
+    "x1": 20,
+    "y1": -9,
+    "x2": 30,
+    "y2": -7,
+    "tile": "Cobweb"
+   }
+  ],
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wooden Arrow",
+    "count": 1
+   }
+  ],
+  "life": 100,
+  "god": true,
+  "clear_hostiles": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 60,
+    "y": -1,
+    "allow_dig": false,
+    "allow_build": false
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "metrics": {
+   "move_to.webTicks": ">=60"
+  }
+ }
+}

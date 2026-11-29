@@ -243,6 +243,7 @@ public static class Crafting
         var left = p.GetItem(p.whoAmI, item, GetItemSettings.InventoryUIToInventorySettingsShowAsNew);
         if (left == null || left.IsAir) return 0;
         int n = left.stack;
+        Observe.PlayMetricsHost.M.NoteCraftDropped(n);
         p.QuickSpawnItem(p.GetSource_Misc("LlmPlayer:craft"), left, n);
         return n;
     }

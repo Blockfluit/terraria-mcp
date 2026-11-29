@@ -1,0 +1,132 @@
+{
+ "name": "play metrics: ledge run without slowing down (no movement flags)",
+ "why": "play metrics (get_metrics) on scenario 86's ledge course (plain): the running takeoffs keep speed, so no full stops mid-path and no half-speed ticks may be flagged. Measured: the walk before the edgejump fix made 4 full stops (20/min of walking, flagged), slowPct 6, walk/route 1.46 and took 18.4 s; after it 0-1 stops, slowPct 0, 1.15, ~11.7 s. No natural spawns: a slime's knockback is a real slowdown, not the walk's",
+ "anchor": {
+  "dx": -1100
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 168,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 166,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 110,
+    "y1": 0,
+    "x2": 112,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 20,
+    "y1": -2,
+    "x2": 34,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 35,
+    "y1": -5,
+    "x2": 49,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 50,
+    "y1": -9,
+    "x2": 64,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 65,
+    "y1": -4,
+    "x2": 79,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "x2": 94,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 130,
+    "y1": -2,
+    "x2": 130,
+    "y2": -1,
+    "tile": "Stone"
+   }
+  ],
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   }
+  ],
+  "life": 100,
+  "clear_hostiles": true,
+  "god": true,
+  "no_spawns": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 50,
+    "y": -6,
+    "allow_dig": false,
+    "allow_build": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 100,
+    "y": -1,
+    "allow_dig": false,
+    "allow_build": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 150,
+    "y": -1,
+    "allow_dig": false,
+    "allow_build": false
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "metrics": {
+   "move_to.stops": "<=1",
+   "move_to.slowPct": "<5",
+   "move_to.walkPerRoute": "<1.3"
+  },
+  "no_flags": [
+   "half speed",
+   "full stops"
+  ]
+ }
+}

@@ -165,6 +165,11 @@ public sealed class PathFollower
 
     public int RemainingSteps => _steps.Count - _index;
 
+    /// <summary>The step being followed (null when done) and where the path ends (play metrics: planned waits, braking
+    /// near the end).</summary>
+    public PathStep? CurrentStep => _index < _steps.Count ? _steps[_index] : null;
+    public TilePoint? FinalPos => _steps.Count > 0 ? _steps[^1].Pos : null;
+
     /// <summary>Where the current step starts (the previous step's stand, or the start): the failing move's source when
     /// the follower stops Stuck / NeedsReplan (<see cref="FailedMoves.Of"/>).</summary>
     public TilePoint? StepFrom => _prev;

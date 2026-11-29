@@ -1,0 +1,715 @@
+using System.Globalization;
+using System.Text;
+using LlmPlayer.Core.Grid;
+
+namespace LlmPlayer.Core.Observe;
+
+/// <summary>What <see cref="PlayMetrics"/> counts, per task kind. Ticks are game updates (60 per second of play).</summary>
+public enum Metric
+{
+    /// <summary>Ticks the AI had control with this kind acting (the task, or the reflex that paused it).</summary>
+    Ticks,
+    /// <summary>Wall-clock time of those ticks, in microseconds.</summary>
+    WallUs,
+    /// <summary>Task runs that ended (a reflex pausing a task doesn't end it).</summary>
+    Runs, Succeeded, Failed, Cancelled,
+    /// <summary>Tasks the 20 s stall watchdog cancelled ("stuck: no progress").</summary>
+    StuckCancels,
+
+    // ---- movement (only while a planned path with steps left is followed) ----
+    /// <summary>Ticks following a path, standing on flat ground, not working a tile / at a door / on a rope, not near the end.</summary>
+    PathTicks,
+    /// <summary>Of <see cref="PathTicks"/>: slower than half the top running speed (after the start-up acceleration).</summary>
+    SlowTicks,
+    /// <summary>Running → standing still mid-path (not at a planned wait, not near the path's end).</summary>
+    Stops,
+    /// <summary>Ticks standing still mid-path (as <see cref="Stops"/>).</summary>
+    StoppedTicks,
+    /// <summary>Ticks with a cobweb touching the body (speed clamped to ~1 px/tick).</summary>
+    WebTicks,
+    /// <summary>Plans after a run's first one.</summary>
+    Replans,
+    /// <summary>Replans whose new route mostly leaves the route still ahead (a route switch a few tiles in).</summary>
+    RouteSwitches,
+    /// <summary>Route switches back onto a route abandoned at the previous switch (A → B → A).</summary>
+    Oscillations,
+    /// <summary>Distance moved during task runs, the straight line start → end, and the first planned route's length
+    /// (centi-tiles; only runs that ended at least <see cref="PlayMetrics.MinStraightTiles"/> from their start).</summary>
+    WalkedCt, StraightCt, RouteCt,
+
+    // ---- combat ----
+    /// <summary>Ticks a visible hostile was in the weapon's reach (melee) / range with line of sight (ranged).</summary>
+    HittableTicks,
+    /// <summary>Of <see cref="HittableTicks"/>: a weapon was swung / fired.</summary>
+    AttackTicks,
+    /// <summary>Ticks a weapon was swung / fired at all.</summary>
+    WeaponTicks,
+    /// <summary>Dodges started (auto-defend's or attack's evasion).</summary>
+    Dodges,
+    /// <summary>Ticks evading.</summary>
+    DodgeTicks,
+    /// <summary>Of <see cref="DodgeTicks"/>: a hostile was hittable but no weapon was used.</summary>
+    DodgeNoAttackTicks,
+    /// <summary>Dodges followed by a hit within <see cref="PlayMetrics.DodgeHitTicks"/> ticks of their start.</summary>
+    DodgeHits,
+    /// <summary>Dodge jumps pressed from the ground with a ceiling 1-2 tiles above the head (the jump goes nowhere).</summary>
+    CeilingJumps,
+    Hits, ContactHits, ProjectileHits, OtherHits, Damage, Kills,
+
+    // ---- work ----
+    /// <summary>Tool swings (pickaxe, axe, hammer) at a tile.</summary>
+    ToolSwings,
+    /// <summary>Of <see cref="ToolSwings"/>: no damage, no change to the tile.</summary>
+    DeadSwings,
+    /// <summary>Swings with a placeable item in hand at a tile holding a solid block (meant to break it).</summary>
+    PlaceableSwings,
+    /// <summary>Ticks a task ran with no key pressed, no item in use and the body standing still.</summary>
+    StillTicks,
+
+    // ---- items ----
+    /// <summary>Dropped items left on the ground because the inventory was full.</summary>
+    DroppedFull,
+    /// <summary>Tasks that ended with notable drops lying within 12 tiles, not picked up.</summary>
+    LeftBehind,
+    /// <summary>Crafted items dropped at the feet (inventory full).</summary>
+    CraftDropped,
+
+    /// <summary>Hits taken with walls on both sides of the body (a shaft or a 2-3 wide tunnel down).</summary>
+    ShaftHits,
+    Deaths,
+    Count,
+}
+
+/// <summary>Where a hit came from.</summary>
+public enum HitSource { Contact, Projectile, Other }
+
+/// <summary>One tick of the bot's own play, as the mod observed it (fair: the player's own body, controls and the
+/// tiles touching it; hostiles only when visible). Filled by the glue (PlayMetricsSystem) every tick the AI drives.</summary>
+public struct MetricSample
+{
+    /// <summary>Who acts this tick: the task's name ("move_to", "mine", …), a reflex owning the controls
+    /// ("auto-defend", "auto-pickup", "surfacing", "reflex") or "idle" (AI has control, nothing runs).</summary>
+    public string Kind;
+    /// <summary>Changes whenever a new task starts; 0 = no task.</summary>
+    public int RunId;
+    /// <summary>Body position (tiles, fractional) and standing tile (for examples).</summary>
+    public float X, Y;
+    public int TileX, TileY;
+    /// <summary>Velocity, px/tick.</summary>
+    public float VelX, VelY;
+    /// <summary>Top running speed (px/tick, boots included) and the run acceleration (px/tick²).</summary>
+    public float MaxSpeed, RunAccel;
+    /// <summary>A planned path with steps left is being followed by the acting kind.</summary>
+    public bool OnPath;
+    /// <summary>Stopping is expected now: the current step works a tile, a door, a rope, goes straight up/down, an
+    /// item is in use, or the path's end is within a few tiles.</summary>
+    public bool PlannedWait;
+    /// <summary>Standing on flat ground (no slope or half block under the feet, not in liquid).</summary>
+    public bool Flat;
+    public bool InWeb;
+    public bool Hittable;
+    public bool WeaponUse;
+    public bool JumpHeld;
+    /// <summary>Solid tiles 1-2 rows above the head (only read while evading).</summary>
+    public bool LowCeiling;
+    /// <summary>The AI pressed nothing this tick and no item is in use.</summary>
+    public bool NoInput;
+    /// <summary>New swings this tick with a placeable item at a solid block.</summary>
+    public int PlaceableSwings;
+    /// <summary>Wall-clock milliseconds since the previous sample.</summary>
+    public double WallMs;
+}
+
+/// <summary>
+/// Self-measurement of the bot's play efficiency: counters per task kind over the session (since the last reset) and
+/// the last ~10 minutes of play (whole-minute buckets of game ticks), turned into a short list of flags (the worst
+/// anomalies over fixed thresholds, each with an example position). Only the bot's own behaviour is measured, so it is
+/// fair in the real playthrough. Pure; no allocations per <see cref="Sample"/> once every kind has been seen.
+/// </summary>
+public sealed class PlayMetrics
+{
+    public const int BucketTicks = 3600, WindowBuckets = 10, MaxKinds = 32;
+    public const int DodgeHitTicks = 45, MinStraightTiles = 8, RouteHeadSteps = 12;
+    private const int M = (int)Metric.Count, Ring = WindowBuckets + 1;
+
+    private readonly long[] _session = new long[MaxKinds * M];
+    private readonly long[][] _ring = new long[Ring][];
+    private readonly long[] _ringBucket = new long[Ring];
+    private readonly int[] _exX = new int[MaxKinds * M], _exY = new int[MaxKinds * M];
+    private readonly long[] _exTick = new long[MaxKinds * M];
+    private readonly string[] _kinds = new string[MaxKinds];
+    private readonly Dictionary<string, int> _kindIndex = new();
+    private readonly List<string> _deaths = new();
+    private long _now = -1, _sessionStart = -1;
+    private string? _lastKindName;
+    private int _lastKind = -1;
+
+    // per tick (set by Note* before the sample, consumed by it)
+    private bool _evading, _dodgeStarted;
+    // movement state
+    private int _sinceLegit;
+    private bool _wasRunning, _stopped, _prevJump;
+    private long _lastDodgeTick = -1_000_000, _lastHitTick = -1_000_000;
+    /// <summary>Ticks after a hit whose knockback slowdown isn't the walk's doing.</summary>
+    public const int KnockbackTicks = 40;
+    private bool _dodgeHitCounted = true;
+    private int _x, _y;
+    // the task run
+    private int _runId, _runKind = -1, _plansInRun;
+    private float _runStartX, _runStartY, _prevX, _prevY;
+    private double _walked, _route;
+    private readonly HashSet<long> _ahead = new(), _abandoned = new(), _head = new();
+    private bool _haveAhead;
+
+    public PlayMetrics()
+    {
+        for (int i = 0; i < Ring; i++)
+        {
+            _ring[i] = new long[MaxKinds * M];
+            _ringBucket[i] = -1;
+        }
+    }
+
+    /// <summary>Kinds seen so far (index = position).</summary>
+    public IReadOnlyList<string> Kinds => _kinds.TakeWhile(k => k != null).ToList();
+
+    public void Reset()
+    {
+        Array.Clear(_session);
+        foreach (var r in _ring) Array.Clear(r);
+        Array.Fill(_ringBucket, -1);
+        Array.Clear(_exTick);
+        _deaths.Clear();
+        _sessionStart = _now;
+        _runKind = -1;
+        _runId = 0;
+        _plansInRun = 0;
+        _haveAhead = false;
+        _walked = _route = 0;
+    }
+
+    // ---- notes from the game (one call at an existing point each) ----------------------------------------------------
+
+    /// <summary>The evasion (auto-defend's or attack's) ticked: evading now, and whether a dodge started.</summary>
+    public void NoteEvasion(bool started, bool evading)
+    {
+        _evading |= evading;
+        _dodgeStarted |= started;
+    }
+
+    /// <summary>A path was adopted. <paramref name="aheadOfOld"/>: the steps the previous path still had ahead (empty
+    /// when it was completed or there was none). Positions are standing tiles.</summary>
+    public void NotePlan(IEnumerable<TilePoint> steps, IEnumerable<TilePoint>? aheadOfOld)
+    {
+        if (_runKind < 0) return;
+        int k = _runKind;
+        _head.Clear();
+        double len = 0;
+        int i = 0;
+        TilePoint? prev = null;
+        foreach (var s in steps)
+        {
+            if (prev is { } pv) len += Math.Max(Math.Abs(s.X - pv.X), Math.Abs(s.Y - pv.Y));
+            prev = s;
+            if (i >= 1 && i <= RouteHeadSteps) _head.Add(Cell(s));
+            i++;
+        }
+        if (aheadOfOld != null)
+        {
+            _ahead.Clear();
+            foreach (var s in aheadOfOld) _ahead.Add(Cell(s));
+            _haveAhead = _ahead.Count > 0;
+        }
+        if (_plansInRun++ == 0)
+        {
+            _route = len;
+            return;
+        }
+        Add(k, Metric.Replans, 1);
+        if (_haveAhead && _head.Count >= 4 && _ahead.Count >= 4 && Overlap(_head, _ahead) < 0.5)
+        {
+            Add(k, Metric.RouteSwitches, 1, example: true);
+            if (_abandoned.Count >= 4 && Overlap(_head, _abandoned) >= 0.6) Add(k, Metric.Oscillations, 1, example: true);
+            _abandoned.Clear();
+            _abandoned.UnionWith(_ahead);
+        }
+        _haveAhead = false;
+    }
+
+    /// <summary>The path being followed was dropped (stuck, changed, arrived) with these steps still ahead.</summary>
+    public void NoteRouteDropped(IEnumerable<TilePoint> ahead)
+    {
+        _ahead.Clear();
+        foreach (var s in ahead) _ahead.Add(Cell(s));
+        _haveAhead = _ahead.Count > 0;
+    }
+
+    public void NoteHit(int damage, HitSource source, bool inShaft, long tick)
+    {
+        int k = Math.Max(0, _lastKind);
+        _lastHitTick = tick;
+        Add(k, Metric.Hits, 1, example: true);
+        Add(k, source switch { HitSource.Contact => Metric.ContactHits, HitSource.Projectile => Metric.ProjectileHits, _ => Metric.OtherHits }, 1);
+        Add(k, Metric.Damage, Math.Max(0, damage));
+        if (inShaft) Add(k, Metric.ShaftHits, 1, example: true);
+        if (!_dodgeHitCounted && tick - _lastDodgeTick <= DodgeHitTicks)
+        {
+            _dodgeHitCounted = true;
+            Add(k, Metric.DodgeHits, 1, example: true);
+        }
+    }
+
+    public void NoteKill() => Add(Math.Max(0, _lastKind), Metric.Kills, 1);
+
+    public void NoteDeath(string cause, int x, int y)
+    {
+        _x = x;
+        _y = y;
+        Add(Math.Max(0, _lastKind), Metric.Deaths, 1, example: true);
+        _deaths.Add($"{cause} at ({x},{y})");
+        if (_deaths.Count > 5) _deaths.RemoveAt(0);
+    }
+
+    /// <summary>The stall watchdog cancelled the running task.</summary>
+    public void NoteStuck() => Add(RunOrLast(), Metric.StuckCancels, 1, example: true);
+
+    /// <summary>A task ended: 0 succeeded, 1 failed, 2 cancelled.</summary>
+    public void NoteFinished(string kind, int status)
+    {
+        int k = KindIndex(kind);
+        Add(k, Metric.Runs, 1);
+        Add(k, status == 0 ? Metric.Succeeded : status == 1 ? Metric.Failed : Metric.Cancelled, 1);
+        EndRun();
+    }
+
+    /// <summary>A tool swing at a tile ended: did it damage / change the tile?</summary>
+    public void NoteToolSwing(bool effective)
+    {
+        int k = Math.Max(0, _lastKind);
+        Add(k, Metric.ToolSwings, 1);
+        if (!effective) Add(k, Metric.DeadSwings, 1, example: true);
+    }
+
+    /// <summary>A dropped item was left lying because the inventory was full.</summary>
+    public void NoteDroppedFull() => Add(RunOrLast(), Metric.DroppedFull, 1, example: true);
+
+    /// <summary>A task ended with notable drops lying near, not picked up.</summary>
+    public void NoteLeftBehind() => Add(RunOrLast(), Metric.LeftBehind, 1, example: true);
+
+    public void NoteCraftDropped(int count) => Add(KindIndex("craft"), Metric.CraftDropped, count, example: true);
+
+    private int RunOrLast() => _runKind >= 0 ? _runKind : Math.Max(0, _lastKind);
+
+    // ---- the tick sample --------------------------------------------------------------------------------------------
+
+    public void Sample(in MetricSample s, long tick)
+    {
+        Advance(tick);
+        if (_sessionStart < 0) _sessionStart = tick;
+        int k = ReferenceEquals(s.Kind, _lastKindName) && _lastKind >= 0 ? _lastKind : KindIndex(s.Kind);
+        _lastKindName = s.Kind;
+        _lastKind = k;
+        _x = s.TileX;
+        _y = s.TileY;
+
+        // The task run (walk distance, route): a pausing reflex doesn't end it.
+        if (s.RunId != _runId)
+        {
+            EndRun();
+            _runId = s.RunId;
+            if (s.RunId != 0)
+            {
+                _runKind = k;
+                _runStartX = _prevX = s.X;
+                _runStartY = _prevY = s.Y;
+            }
+        }
+        if (_runKind >= 0)
+        {
+            float dx = s.X - _prevX, dy = s.Y - _prevY;
+            double d = Math.Sqrt(dx * dx + dy * dy);
+            if (d < 3) _walked += d; // a respawn / teleport jump is no walk
+            _prevX = s.X;
+            _prevY = s.Y;
+        }
+
+        Add(k, Metric.Ticks, 1);
+        Add(k, Metric.WallUs, (long)(Math.Clamp(s.WallMs, 0, 250) * 1000));
+
+        // Movement along a path.
+        float speed = Math.Abs(s.VelX);
+        bool grounded = s.Flat && s.VelY == 0f;
+        bool legit = !s.OnPath || s.PlannedWait || s.InWeb || _evading || tick - _lastHitTick < KnockbackTicks;
+        if (legit) _sinceLegit = 0;
+        else _sinceLegit++;
+        if (s.OnPath && grounded && !s.PlannedWait && !s.InWeb && !_evading && tick - _lastHitTick >= KnockbackTicks)
+        {
+            Add(k, Metric.PathTicks, 1);
+            int grace = (int)(0.5f * s.MaxSpeed / Math.Max(0.01f, s.RunAccel)) + 6;
+            if (speed < 0.5f * s.MaxSpeed && _sinceLegit > grace) Add(k, Metric.SlowTicks, 1, example: true);
+            bool still = speed < 0.05f;
+            if (still)
+            {
+                Add(k, Metric.StoppedTicks, 1);
+                if (_wasRunning && !_stopped) Add(k, Metric.Stops, 1, example: true);
+                _stopped = true;
+            }
+            else _stopped = false;
+        }
+        else _stopped = false;
+        _wasRunning = speed >= 1f || s.VelY != 0f;
+        if (s.InWeb) Add(k, Metric.WebTicks, 1, example: true);
+
+        // Combat.
+        if (s.WeaponUse) Add(k, Metric.WeaponTicks, 1);
+        if (s.Hittable)
+        {
+            Add(k, Metric.HittableTicks, 1, example: !s.WeaponUse);
+            if (s.WeaponUse) Add(k, Metric.AttackTicks, 1);
+        }
+        if (_dodgeStarted)
+        {
+            Add(k, Metric.Dodges, 1);
+            _lastDodgeTick = tick;
+            _dodgeHitCounted = false;
+        }
+        if (_evading)
+        {
+            Add(k, Metric.DodgeTicks, 1);
+            if (s.Hittable && !s.WeaponUse) Add(k, Metric.DodgeNoAttackTicks, 1, example: true);
+            if (s.JumpHeld && !_prevJump && s.LowCeiling && s.VelY == 0f) Add(k, Metric.CeilingJumps, 1, example: true);
+        }
+        _prevJump = s.JumpHeld;
+        _evading = _dodgeStarted = false;
+
+        // Work.
+        if (s.PlaceableSwings > 0) Add(k, Metric.PlaceableSwings, s.PlaceableSwings, example: true);
+        if (s.NoInput && s.RunId != 0 && speed < 0.05f && s.VelY == 0f && s.Kind is not ("wait" or "idle"))
+            Add(k, Metric.StillTicks, 1, example: true);
+    }
+
+    private void EndRun()
+    {
+        if (_runKind >= 0 && _runId != 0)
+        {
+            float dx = _prevX - _runStartX, dy = _prevY - _runStartY;
+            double straight = Math.Sqrt(dx * dx + dy * dy);
+            if (straight >= MinStraightTiles)
+            {
+                Add(_runKind, Metric.WalkedCt, (long)(_walked * 100));
+                Add(_runKind, Metric.StraightCt, (long)(straight * 100));
+                if (_route > 0) Add(_runKind, Metric.RouteCt, (long)(Math.Max(_route, straight) * 100)); // a partial plan: the line
+            }
+        }
+        _runKind = -1;
+        _runId = 0;
+        _walked = _route = 0;
+        _plansInRun = 0;
+        _haveAhead = false;
+        _abandoned.Clear();
+    }
+
+    // ---- storage ----------------------------------------------------------------------------------------------------
+
+    private static long Cell(TilePoint t) => ((long)(t.X >> 1) << 32) ^ (uint)(t.Y >> 1);
+
+    private static double Overlap(HashSet<long> part, HashSet<long> whole)
+    {
+        int n = 0;
+        foreach (var c in part) if (whole.Contains(c)) n++;
+        return part.Count == 0 ? 0 : (double)n / part.Count;
+    }
+
+    private int KindIndex(string? kind)
+    {
+        kind ??= "idle";
+        if (_kindIndex.TryGetValue(kind, out int i)) return i;
+        int n = _kindIndex.Count;
+        if (n >= MaxKinds - 1)
+        {
+            if (_kindIndex.TryGetValue("other", out int o)) return o;
+            kind = "other";
+        }
+        _kinds[n] = kind;
+        _kindIndex[kind] = n;
+        return n;
+    }
+
+    private void Advance(long tick)
+    {
+        if (tick < _now)
+        {
+            // The tick counter went back (another world loaded): the window starts over, the session stays.
+            foreach (var r in _ring) Array.Clear(r);
+            Array.Fill(_ringBucket, -1);
+        }
+        _now = tick;
+        long b = tick / BucketTicks;
+        int slot = (int)(b % Ring);
+        if (_ringBucket[slot] != b)
+        {
+            Array.Clear(_ring[slot]);
+            _ringBucket[slot] = b;
+        }
+    }
+
+    private void Add(int kind, Metric m, long v, bool example = false)
+    {
+        if (kind < 0 || v == 0) return;
+        int i = kind * M + (int)m;
+        _session[i] += v;
+        if (_now >= 0)
+        {
+            long b = _now / BucketTicks;
+            int slot = (int)(b % Ring);
+            if (_ringBucket[slot] != b)
+            {
+                Array.Clear(_ring[slot]);
+                _ringBucket[slot] = b;
+            }
+            _ring[slot][i] += v;
+        }
+        if (example)
+        {
+            _exX[i] = _x;
+            _exY[i] = _y;
+            _exTick[i] = Math.Max(1, _now);
+        }
+    }
+
+    /// <summary>The counter for a kind over a window ("10m" or "session"); 0 for an unknown kind.</summary>
+    public long Get(string kind, Metric m, string window = "session")
+    {
+        if (!_kindIndex.TryGetValue(kind, out int k)) return 0;
+        return Sum(k, m, window == "10m");
+    }
+
+    private long Sum(int k, Metric m, bool recent)
+    {
+        int i = k * M + (int)m;
+        if (!recent) return _session[i];
+        long cur = _now / BucketTicks, v = 0;
+        for (int s = 0; s < Ring; s++)
+            if (_ringBucket[s] >= 0 && cur - _ringBucket[s] < Ring) v += _ring[s][i];
+        return v;
+    }
+
+    // ---- the report -------------------------------------------------------------------------------------------------
+
+    /// <summary>The numbers for one window: per kind (non-zero counters plus derived percentages), the total, the
+    /// flags (worst first) and the last deaths.</summary>
+    public MetricsReport Report(string window = "session")
+    {
+        bool recent = window == "10m";
+        var kinds = new Dictionary<string, Dictionary<string, double>>();
+        var total = new long[M];
+        var flags = new List<(double Score, string Text)>();
+        long allTicks = 0;
+        for (int k = 0; k < MaxKinds && _kinds[k] != null; k++)
+        {
+            var v = new long[M];
+            for (int m = 0; m < M; m++)
+            {
+                v[m] = Sum(k, (Metric)m, recent);
+                total[m] += v[m];
+            }
+            if (v.All(x => x == 0)) continue;
+            allTicks += v[(int)Metric.Ticks];
+            kinds[_kinds[k]] = View(v);
+            Flag(_kinds[k], k, v, flags);
+        }
+        long idle = _kindIndex.TryGetValue("idle", out int ik) ? Sum(ik, Metric.Ticks, recent) : 0;
+        if (allTicks >= 3600 && idle >= 1800 && idle * 100 / allTicks >= 25)
+            flags.Add((idle * 100.0 / allTicks / 25, $"idle: {Pct(idle, allTicks):0}% of AI-control time with no task running ({idle / 60} s)"));
+        long deaths = total[(int)Metric.Deaths];
+        if (deaths > 0) flags.Add((1000 + deaths, $"{deaths} death(s): {string.Join("; ", _deaths)}"));
+        long span = recent ? Math.Min(_now - _sessionStart, (long)WindowBuckets * BucketTicks) : _now - _sessionStart;
+        return new MetricsReport(window, Math.Round(Math.Max(0, span) / 60.0, 1), Math.Round(total[(int)Metric.WallUs] / 1e6, 1),
+            flags.OrderByDescending(f => f.Score).Take(10).Select(f => f.Text).ToList(), View(total), kinds, _deaths.ToList());
+    }
+
+    /// <summary>One compact line for the client log: the window's totals and its flags.</summary>
+    public string LogLine(string window = "10m")
+    {
+        var r = Report(window);
+        var sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture, $"[metrics] {window}: {r.Total.GetValueOrDefault("seconds"):0} s under AI control");
+        foreach (var (kind, v) in r.Kinds.OrderByDescending(kv => kv.Value.GetValueOrDefault("ticks")).Take(6))
+            sb.Append(CultureInfo.InvariantCulture, $"; {kind} {v.GetValueOrDefault("seconds"):0}s");
+        sb.Append(" | flags: ").Append(r.Flags.Count == 0 ? "none" : string.Join(" | ", r.Flags));
+        return sb.ToString();
+    }
+
+    private static readonly string[] Names = Enum.GetNames<Metric>().Select(n => char.ToLowerInvariant(n[0]) + n[1..]).ToArray();
+
+    private static Dictionary<string, double> View(long[] v)
+    {
+        var d = new Dictionary<string, double>();
+        for (int m = 0; m < M; m++)
+        {
+            if (v[m] == 0) continue;
+            var metric = (Metric)m;
+            switch (metric)
+            {
+                case Metric.WallUs: d["wallS"] = Math.Round(v[m] / 1e6, 1); break;
+                case Metric.WalkedCt: d["walked"] = Math.Round(v[m] / 100.0); break;
+                case Metric.StraightCt: d["straight"] = Math.Round(v[m] / 100.0); break;
+                case Metric.RouteCt: d["route"] = Math.Round(v[m] / 100.0); break;
+                default: d[Names[m]] = v[m]; break;
+            }
+        }
+        long t = v[(int)Metric.Ticks];
+        if (t > 0) d["seconds"] = Math.Round(t / 60.0, 1);
+        Ratio(d, "slowPct", v[(int)Metric.SlowTicks], v[(int)Metric.PathTicks]);
+        Ratio(d, "uptimePct", v[(int)Metric.AttackTicks], v[(int)Metric.HittableTicks]);
+        Ratio(d, "dodgeNoAttackPct", v[(int)Metric.DodgeNoAttackTicks], v[(int)Metric.DodgeTicks]);
+        Ratio(d, "dodgeHitPct", v[(int)Metric.DodgeHits], v[(int)Metric.Dodges]);
+        Ratio(d, "deadSwingPct", v[(int)Metric.DeadSwings], v[(int)Metric.ToolSwings]);
+        Ratio(d, "stillPct", v[(int)Metric.StillTicks], t);
+        if (v[(int)Metric.StraightCt] > 0) d["walkPerStraight"] = Math.Round((double)v[(int)Metric.WalkedCt] / v[(int)Metric.StraightCt], 2);
+        if (v[(int)Metric.RouteCt] > 0) d["walkPerRoute"] = Math.Round((double)v[(int)Metric.WalkedCt] / v[(int)Metric.RouteCt], 2);
+        if (v[(int)Metric.PathTicks] >= 600) d["stopsPerMin"] = Math.Round(v[(int)Metric.Stops] * 3600.0 / v[(int)Metric.PathTicks], 1);
+        return d;
+    }
+
+    private static void Ratio(Dictionary<string, double> d, string key, long part, long whole)
+    {
+        if (whole > 0) d[key] = Math.Round(Pct(part, whole), 1);
+    }
+
+    private static double Pct(long part, long whole) => whole <= 0 ? 0 : part * 100.0 / whole;
+
+    // ---- flags: thresholds (tuned on engine scenarios; docs/FAST-DEV.md "Play metrics") ---------------------------
+
+    public const double SlowPctFlag = 5, StopsPerMinFlag = 3, UptimePctFlag = 60, DodgeNoAttackPctFlag = 40,
+        DodgeHitPctFlag = 40, DeadSwingPctFlag = 15, StillPctFlag = 30, WalkPerRouteFlag = 1.5;
+
+    private void Flag(string kind, int k, long[] v, List<(double, string)> flags)
+    {
+        long V(Metric m) => v[(int)m];
+        void F(double score, string text, Metric ex) => flags.Add((score, text + Example(k, ex)));
+        bool combatKind = kind is "attack" or "auto-defend";
+
+        long path = V(Metric.PathTicks), slow = V(Metric.SlowTicks);
+        if (path >= 300 && Pct(slow, path) >= SlowPctFlag)
+            F(Pct(slow, path) / SlowPctFlag, $"{kind}: {Pct(slow, path):0}% of path ticks below half speed on flat ground ({slow} of {path})", Metric.SlowTicks);
+        long stops = V(Metric.Stops);
+        if (path >= 600 && stops >= 3 && stops * 3600.0 / path >= StopsPerMinFlag)
+            F(stops * 3600.0 / path / StopsPerMinFlag, $"{kind}: {stops} full stops mid-path ({stops * 3600.0 / path:0.0} per minute of walking)", Metric.Stops);
+        long web = V(Metric.WebTicks);
+        if (web >= 30) F(web / 30.0, $"{kind}: {web} ticks wading through cobwebs (speed ~1/3; any swing breaks one)", Metric.WebTicks);
+        long sw = V(Metric.RouteSwitches), osc = V(Metric.Oscillations);
+        if (osc >= 1) F(1.5 + osc, $"{kind}: {osc} route oscillation(s) A→B→A ({sw} switches in {V(Metric.Replans)} replans)", Metric.Oscillations);
+        else if (sw >= 3) F(sw / 3.0, $"{kind}: {sw} route switches a few tiles in ({V(Metric.Replans)} replans)", Metric.RouteSwitches);
+        long walked = V(Metric.WalkedCt), route = V(Metric.RouteCt);
+        if (route >= 3000 && (double)walked / route >= WalkPerRouteFlag)
+            F((double)walked / route / WalkPerRouteFlag, $"{kind}: walked {(double)walked / route:0.0}x the first planned route ({walked / 100} vs {route / 100} tiles)", Metric.Replans);
+        long stuck = V(Metric.StuckCancels);
+        if (stuck >= 1) F(1 + stuck, $"{kind}: {stuck} task(s) cancelled as stuck (20 s without progress)", Metric.StuckCancels);
+
+        long hit = V(Metric.HittableTicks), att = V(Metric.AttackTicks);
+        if (hit >= 120 && Pct(att, hit) < UptimePctFlag)
+            F(UptimePctFlag / Math.Max(5, Pct(att, hit)), $"{kind}: attack uptime {Pct(att, hit):0}% (hittable {hit} ticks, weapon used {att})", Metric.HittableTicks);
+        long dodge = V(Metric.DodgeTicks), dna = V(Metric.DodgeNoAttackTicks);
+        if (dodge >= 60 && dna >= 30 && Pct(dna, dodge) >= DodgeNoAttackPctFlag)
+            F(Pct(dna, dodge) / DodgeNoAttackPctFlag, $"{kind}: {Pct(dna, dodge):0}% of dodge ticks without attacking a hittable enemy ({dna} of {dodge})", Metric.DodgeNoAttackTicks);
+        long dodges = V(Metric.Dodges), dh = V(Metric.DodgeHits);
+        if (dodges >= 3 && Pct(dh, dodges) >= DodgeHitPctFlag)
+            F(Pct(dh, dodges) / DodgeHitPctFlag, $"{kind}: {dh} of {dodges} dodges still ended in a hit", Metric.DodgeHits);
+        long cj = V(Metric.CeilingJumps);
+        if (cj >= 3) F(cj / 3.0, $"{kind}: {cj} dodge jumps under a low ceiling (1-2 tiles above the head)", Metric.CeilingJumps);
+        long hits = V(Metric.Hits);
+        if (!combatKind && hits >= 3) F(hits / 3.0, $"{kind}: {hits} hits taken while not fighting ({V(Metric.ContactHits)} contact, {V(Metric.ProjectileHits)} projectile, {V(Metric.Damage)} damage)", Metric.Hits);
+        long shaft = V(Metric.ShaftHits);
+        if (shaft >= 2) F(shaft / 2.0, $"{kind}: {shaft} hits taken in a shaft (enemies dropping in?)", Metric.ShaftHits);
+
+        long swings = V(Metric.ToolSwings), dead = V(Metric.DeadSwings);
+        if (dead >= 6 && Pct(dead, swings) >= DeadSwingPctFlag)
+            F(Pct(dead, swings) / DeadSwingPctFlag, $"{kind}: {dead} of {swings} tool swings did no damage", Metric.DeadSwings);
+        long pl = V(Metric.PlaceableSwings);
+        if (pl >= 1) F(1 + pl, $"{kind}: {pl} swing(s) with a placeable item at a solid block (not the pickaxe)", Metric.PlaceableSwings);
+        long t = V(Metric.Ticks), still = V(Metric.StillTicks);
+        if (still >= 600 && Pct(still, t) >= StillPctFlag)
+            F(Pct(still, t) / StillPctFlag, $"{kind}: {Pct(still, t):0}% of ticks standing still with no input ({still / 60} s)", Metric.StillTicks);
+
+        long full = V(Metric.DroppedFull);
+        if (full >= 1) F(1 + full, $"{kind}: {full} item(s) left on the ground (inventory full)", Metric.DroppedFull);
+        long left = V(Metric.LeftBehind);
+        if (left >= 2) F(left / 2.0, $"{kind}: {left} task(s) ended with notable drops left lying near", Metric.LeftBehind);
+        long cd = V(Metric.CraftDropped);
+        if (cd >= 1) F(1 + cd, $"{kind}: {cd} crafted result(s) dropped (inventory full)", Metric.CraftDropped);
+    }
+
+    private string Example(int k, Metric m)
+    {
+        int i = k * M + (int)m;
+        if (_exTick[i] <= 0) return "";
+        long ago = Math.Max(0, _now - _exTick[i]) / 60;
+        return $" (e.g. at ({_exX[i]},{_exY[i]}), {(ago >= 60 ? $"{ago / 60}m{ago % 60:00}s" : $"{ago}s")} ago)";
+    }
+}
+
+/// <param name="Window">"10m" (the last 10 minutes of play) or "session" (since the last reset).</param>
+/// <param name="GameSeconds">Play time the window spans.</param>
+/// <param name="WallSeconds">Wall-clock time of the sampled ticks (test instances run faster).</param>
+/// <param name="Flags">The worst anomalies, worst first, each with an example position and when.</param>
+/// <param name="Total">All kinds summed (derived percentages from the sums).</param>
+/// <param name="Kinds">Per kind: the non-zero counters (camelCase <see cref="Metric"/> names; walked/straight/route in
+/// tiles, wallS in seconds) plus derived values: seconds, slowPct, uptimePct, dodgeNoAttackPct, dodgeHitPct,
+/// deadSwingPct, stillPct, walkPerStraight, walkPerRoute, stopsPerMin.</param>
+public sealed record MetricsReport(string Window, double GameSeconds, double WallSeconds, List<string> Flags,
+    Dictionary<string, double> Total, Dictionary<string, Dictionary<string, double>> Kinds, List<string> Deaths);
+
+/// <summary>
+/// Judges each tool swing at a tile, for <see cref="PlayMetrics.NoteToolSwing"/>: a swing starts when the item
+/// animation goes up with a tool in hand aimed at a tile, and is judged at the next swing's start (or
+/// <see cref="JudgeTicks"/> later): effective when the tile's recorded damage went up, the tile changed or vanished.
+/// Fed every tick with the values of <see cref="Watching"/> (the open swing's tile) or else the aimed tile. Pure.
+/// </summary>
+public sealed class SwingJudge
+{
+    public const int JudgeTicks = 40;
+    private TilePoint? _open;
+    private int _damage, _key, _prevAnim, _age;
+    private bool _hadTile;
+
+    /// <summary>The tile of the swing being judged, or null.</summary>
+    public TilePoint? Watching => _open;
+
+    /// <summary>One tick. <paramref name="damage"/>, <paramref name="key"/> and <paramref name="hasTile"/> describe
+    /// <see cref="Watching"/> if set, else <paramref name="target"/>. Returns the verdict of a swing that ended this
+    /// tick (true = it did something), or null.</summary>
+    public bool? Observe(int itemAnimation, bool tool, TilePoint? target, int damage, int key, bool hasTile)
+    {
+        bool started = tool && target != null && itemAnimation > _prevAnim;
+        _prevAnim = itemAnimation;
+        bool? verdict = null;
+        if (_open != null && (started || ++_age > JudgeTicks))
+        {
+            verdict = damage > _damage || key != _key || hasTile != _hadTile;
+            var was = _open;
+            _open = null;
+            // The next swing at the same tile starts from these values; one at another tile is not judged (the values
+            // given were the old tile's, no baseline for the new one).
+            if (started && target == was) Open(target.Value, damage, key, hasTile);
+            return verdict;
+        }
+        if (started && _open == null) Open(target!.Value, damage, key, hasTile);
+        return verdict;
+    }
+
+    private void Open(TilePoint t, int damage, int key, bool hasTile)
+    {
+        _open = t;
+        _damage = damage;
+        _key = key;
+        _hadTile = hasTile;
+        _age = 0;
+    }
+
+    public void Reset()
+    {
+        _open = null;
+        _prevAnim = 0;
+    }
+}
