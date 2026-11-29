@@ -260,18 +260,22 @@ public static class Reflexes
         using (Observe.Perf.Measure("reflex.dodge")) intent = Dodge(p, threat, view.Nearby, rim, incoming);
         // Off the rim first: walking away from the edge beats any dodge there (a dodge hop on the rim is what the next
         // hit's knockback throws over it).
-        if (rim.BackOff != 0 && recover == null)
+        // Once per episode (RimBackOffGate): a hit, the attacker on that side or a long walk hands the movement back to
+        // the fight, and no new back-off follows for a while (seen in instance 0: back-off and defence alternated at a
+        // lake edge, "rim_back_off edgeLeft 3" over and over, until the player died).
+        var gateMain = threat ?? Nearest(p, view.Nearby);
+        var gate = recover != null ? default : RimGate.Tick(new RimGateInputs(rim.BackOff,
+            gateMain == null ? 0 : Math.Sign(gateMain.Center.X - p.Center.X),
+            gateMain != null && CombatKit.Offset(p, gateMain).Length() <= RimBackOffGate.BlockTiles,
+            Hurt: CombatKit.TicksSinceHurt <= 1));
+        if (gate.Started)
         {
-            if (!_backingOff)
-            {
-                _backingOff = true;
-                RimBackOffs++;
-                Report(new { Kind = "rim_back_off", Dir = rim.BackOff, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
-                    $"reflex: backing off a fatal drop ({(rim.BackOff < 0 ? "left" : "right")}) before fighting");
-            }
-            intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, rim.BackOff);
+            RimBackOffs++;
+            Report(new { Kind = "rim_back_off", Dir = rim.BackOff, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
+                $"reflex: backing off a fatal drop ({(rim.BackOff < 0 ? "left" : "right")}) before fighting");
         }
-        else if (rim.BackOff == 0) _backingOff = false;
+        if (gate.Aborted) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "rim_back_off_end", Reason = "fighting here", EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right) });
+        if (gate.Dir != 0) intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, gate.Dir);
         if (recover is { } r) intent = intent with { Left = r < 0, Right = r > 0, Jump = false };
         if (threat != null && _weapon is { } w)
         {
@@ -651,7 +655,7 @@ public static class Reflexes
         public static readonly RimView None = new(int.MaxValue, int.MaxValue, false, 0);
     }
 
-    private static bool _backingOff;
+    private static readonly RimBackOffGate RimGate = new();
     private static bool _recovering;
 
     /// <summary>Times auto-defend backed off a rim / steered against knockback over a fatal drop since the game started.</summary>
@@ -1102,7 +1106,8 @@ public static class Reflexes
         _weapon = null;
         _targetId = -1;
         _lastUse = _lastJump = false;
-        _backingOff = _recovering = false;
+        RimGate.Reset();
+        _recovering = false;
         _evasion.Reset();
         Stall.Reset();
         _pauseReflex = _pauseWho = null;
