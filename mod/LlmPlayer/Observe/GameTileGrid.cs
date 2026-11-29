@@ -19,7 +19,8 @@ namespace LlmPlayer.Observe;
 /// <see cref="OreGlyphs"/> with Name = the localized tile name.</item>
 /// <item>Solid blocks carry their shape (<see cref="TileInfo.Slope"/>, <see cref="TileInfo.HalfBlock"/>).</item>
 /// <item>Hazard: tiles that hurt on touch (<c>TileID.Sets.TouchDamageImmediate</c> &gt; 0: spikes, wooden spikes,
-/// thorns, cactus…). Hot tiles (hellstone, meteorite) aren't hazards; they only hurt without fire immunity.</item>
+/// thorns, cactus…). Hot tiles (hellstone, meteorite: <c>TileID.Sets.TouchDamageHot</c>) stay solid ground but carry
+/// <see cref="TileInfo.Hot"/> for a player without fire-block immunity (<c>fireWalk</c>): they burn on touch.</item>
 /// <item>Liquid at least half full in a non-solid cell → Water / Honey; lava at any amount → Lava. Shimmer → Hazard (it drops you
 /// through blocks).</item>
 /// <item>PickPowerRequired: vanilla <see cref="PickPowerTable"/>, modded <c>ModTile.MinPick</c>; hammer-only
@@ -33,7 +34,7 @@ public sealed class GameTileGrid : ITileGrid
     private readonly Player _player;
     private readonly ScreenRect _screen;
     private readonly PickContext _pick;
-    private readonly bool _lavaImmune;
+    private readonly bool _lavaImmune, _fireWalk;
 
     /// <param name="player">Whose eyes (buffs) to use; defaults to the local player.</param>
     /// <param name="fairVision">False only for safety checks that must see the real world (never for the LLM's view).</param>
@@ -45,6 +46,7 @@ public sealed class GameTileGrid : ITileGrid
         _screen = Visibility.Screen; // snapshot: one grid is used within one frame
         _pick = new PickContext(Main.worldSurface, Main.UnderworldLayer, Main.maxTilesX);
         _lavaImmune = _player.lavaImmune;
+        _fireWalk = _player.fireWalk;
     }
 
     /// <summary>
@@ -126,10 +128,12 @@ public sealed class GameTileGrid : ITileGrid
                 bool half = tile.IsHalfBlock;
                 // Hellstone in the Underworld leaves half a tile of lava when mined (Tasks.TileWorker.ReleasesLava).
                 bool lavaSource = type == TileID.Hellstone && !_lavaImmune && y >= Main.UnderworldLayer - 10;
+                // Burns on touch without fire-block immunity (Obsidian Skull / Obsidian Skin: fireWalk).
+                bool hot = TileID.Sets.TouchDamageHot[type] && !_fireWalk;
                 return TileClass.IsOre(type)
                     ? new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, OreGlyphs.For(type), TileClass.Name(type),
-                        Slope: slope, HalfBlock: half, LavaSource: lavaSource)
-                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource);
+                        Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot)
+                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot);
             }
             // Non-solid decoration (plants, torches, vines): passable; falls through to the liquid check.
         }

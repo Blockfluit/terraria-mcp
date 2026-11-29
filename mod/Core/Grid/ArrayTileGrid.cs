@@ -29,11 +29,16 @@ public sealed class ArrayTileGrid : ITileGrid
 
     public static readonly TileInfo Cactus = new(TileKind.Hazard, int.MaxValue, Name: "Cactus", Cactus: true);
 
+    /// <summary>Hellstone for a player without fire-block immunity: solid, burns on touch (<see cref="TileInfo.Hot"/>),
+    /// needs pick power 65 and leaves lava when mined.</summary>
+    public static readonly TileInfo HotRock = new(TileKind.Solid, 65, Name: "Hellstone", LavaSource: true, Hot: true);
+
     private const string MarkerLetters = "SGABCD";
 
     /// <summary>
     /// Parse ASCII rows (origin 0,0, row 0 = top). Glyphs: '#' solid, 'X' unbreakable,
     /// 'P' protected solid, '=' platform, '.' air, '~' water, 'L' lava, '^' hazard (spikes, thorns), 'Y' cactus (a hazard an axe can cut),
+    /// '%' hellstone for a player without fire immunity (<see cref="HotRock"/>: burns on touch),
     /// '?' unknown, '|' closed door (protected solid that can be opened); any of "SGABCD" is air recorded as a marker.
     /// Shaped solid blocks: '/' floor slope high at the right (SlopeDownRight, the surface rises left to right),
     /// '\' floor slope high at the left (SlopeDownLeft), '_' half block, 'r' / 'q' ceiling slopes UpLeft / UpRight.
@@ -67,6 +72,7 @@ public sealed class ArrayTileGrid : ITileGrid
                     'h' => new TileInfo(TileKind.Honey),
                     '^' => new TileInfo(TileKind.Hazard),
                     'Y' => Cactus,
+                    '%' => HotRock,
                     '?' => new TileInfo(TileKind.Unknown),
                     '|' => ClosedDoor,
                     '/' => new TileInfo(TileKind.Solid, Slope: TileSlope.DownRight),
@@ -96,6 +102,7 @@ public sealed class ArrayTileGrid : ITileGrid
         if (t.Kind == TileKind.Solid)
         {
             if (t.IsClosedDoor) return '|';
+            if (t.Hot) return '%';
             bool hard = t.PickPowerRequired > maxPickPower;
             if (t.HalfBlock) return hard ? '-' : '_';
             switch (t.Slope)
