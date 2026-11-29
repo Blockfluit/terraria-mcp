@@ -168,3 +168,93 @@ public class LavaSourcePathTests
         Assert.False(LavaRisk.Endangers(region, target, new TilePoint(5, 5))); // on the shore
     }
 }
+
+public class LavaStandTests
+{
+    // The engine scenario 64 in miniature: an ash shore (x 0..7), a pool (x 8..19, rows 7..8) whose top row (6) was a
+    // crust that has been mined away; move_to laid platforms into that row (x 8..9) for the far crust tiles.
+    private static readonly string[] MinedCrust =
+    {
+        "..........................",
+        "..........................",
+        "..........................",
+        "..........................",
+        "..........................",
+        "..........................",
+        "########==..........######",
+        "########LLLLLLLLLLLL######",
+        "########LLLLLLLLLLLL######",
+        "##########################",
+    };
+
+    [Fact]
+    public void PlatformOverThePool_IsUnsafe_TheShoreIsNot()
+    {
+        var (g, _) = ArrayTileGrid.Parse(MinedCrust);
+        Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(8, 5)));  // both feet on the platforms
+        Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(7, 5)));  // one foot on the shore, one on a platform
+        Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(10, 5))); // a platform still to be built (air over lava)
+        Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(6, 5))); // the shore
+        Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(1, 5)));
+    }
+
+    [Fact]
+    public void BodyInLava_IsUnsafe()
+    {
+        var (g, _) = ArrayTileGrid.Parse(
+            "......",
+            "..L...",
+            "......",
+            "######");
+        Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(1, 2)));
+        Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(3, 2)));
+    }
+
+    [Fact]
+    public void DeepPitBesideTheStand_FarBelowTheScan_IsSafe()
+    {
+        // Lava much deeper than the scan under an open floor cell: a fall there is FatalAt's business, not this.
+        var rows = new List<string> { "......", "......", "......", "##..##" };
+        for (int i = 0; i < LavaRisk.FloorScan + 2; i++) rows.Add("##..##");
+        rows.Add("##LL##");
+        rows.Add("######");
+        var (g, _) = ArrayTileGrid.Parse(rows.ToArray());
+        Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(1, 2)));
+    }
+
+    [Fact]
+    public void CrustTileMinedFromAPlatformOverThePool_Endangers()
+    {
+        // The far crust tile (14, 6) still to mine: its flow region runs along the mined row, under the platforms.
+        var rows = (string[])MinedCrust.Clone();
+        rows[6] = "########==....#.....######";
+        var (g, _) = ArrayTileGrid.Parse(rows);
+        var target = new TilePoint(14, 6);
+        var region = LavaRisk.FlowRegion(g, target, releases: false);
+        Assert.Contains(new TilePoint(9, 6), region);
+        Assert.True(LavaRisk.Endangers(region, target, new TilePoint(8, 5), g));  // on the platforms
+        Assert.True(LavaRisk.Endangers(region, target, new TilePoint(10, 5), g)); // on a platform still to be built
+        Assert.False(LavaRisk.Endangers(region, target, new TilePoint(7, 5), g)); // one foot on the shore holds it
+        Assert.False(LavaRisk.Endangers(region, target, new TilePoint(5, 5), g)); // on the shore
+    }
+
+    [Fact]
+    public void NearestSafeStand_StepsBackToTheShore()
+    {
+        var (g, _) = ArrayTileGrid.Parse(MinedCrust);
+        var s = LavaRisk.NearestSafeStand(g, new TilePoint(8, 5));
+        Assert.Equal(new TilePoint(6, 5), s);
+        Assert.Null(LavaRisk.NearestSafeStand(g, new TilePoint(13, 5), radius: 3));
+    }
+
+    [Fact]
+    public void StandFinder_WithUnsafeStandAvoided_NeverPicksAPlatformOverLava()
+    {
+        var (g, _) = ArrayTileGrid.Parse(MinedCrust);
+        var target = new TilePoint(13, 5); // something hanging over the pool, out of reach from the shore
+        var s = StandFinder.Best(g, new TilePoint(5, 5), target, new ReachSpec(5, 4, 0), buildSupport: true,
+            avoid: st => LavaRisk.UnsafeStand(g, st));
+        Assert.True(s == null || !LavaRisk.UnsafeStand(g, s.Value));
+        Assert.NotNull(StandFinder.Best(g, new TilePoint(5, 5), target, new ReachSpec(5, 4, 0), buildSupport: true)); // the old pick
+    }
+}

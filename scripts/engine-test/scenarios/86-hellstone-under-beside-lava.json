@@ -1,0 +1,185 @@
+{
+ "name": "mine Hellstone under and beside a lava pool (no lava immunity): never touch the lava",
+ "why": "before mining Hellstone in the real Underworld: Hellstone sits next to and under lava; mining must never open a tile whose removal lets the player stand over or fall into lava or lets lava flow onto them, and never end the task standing over lava (seen in 64: mine_area of a crust ended on a platform over the pool, then 2-3 lava touches). Tiles with no dry stand are skipped as 'lava risk'. life_min: any lava touch (64+) fails it; no_spawns as in 50",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -25,
+    "x2": 45,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -20,
+    "y1": 0,
+    "x2": 45,
+    "y2": 10,
+    "tile": "Ash"
+   },
+   {
+    "x1": 10,
+    "y1": 0,
+    "x2": 17,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 10,
+    "y1": 0,
+    "x2": 17,
+    "y2": 2,
+    "liquid": "lava"
+   },
+   {
+    "x1": 9,
+    "y1": 3,
+    "x2": 18,
+    "y2": 4,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": 18,
+    "y1": 0,
+    "x2": 20,
+    "y2": 2,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": 7,
+    "y1": 1,
+    "x2": 9,
+    "y2": 2,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": -6,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 4,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 24,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Dirt Block",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   },
+   {
+    "name": "Wood Helmet"
+   },
+   {
+    "name": "Ancient Shadow Scalemail"
+   },
+   {
+    "name": "Ancient Shadow Greaves"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   }
+  ],
+  "life": 160,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "no_spawns": true,
+  "life_max": 160
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Wood Helmet"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Scalemail"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Greaves"
+   }
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 8,
+    "y": 1
+   },
+   "timeout_s": 90,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 26,
+    "y": -1
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 6,
+    "y1": 0,
+    "x2": 21,
+    "y2": 5
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 160,
+  "inventory": {
+   "Hellstone": ">=4"
+  }
+ },
+ "report": true,
+ "print_result": true
+}
