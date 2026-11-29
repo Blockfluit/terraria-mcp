@@ -246,7 +246,7 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
     {
         var intent = default(ControlIntent);
         intent.CursorTile = at;
-        intent.UseItem = _lease.Hold(p, slot);
+        intent.UseItem = _lease.HoldNow(p, slot); // the slot is a fresh scan every tick
         ControlState.Pending = intent;
         return true;
     }
