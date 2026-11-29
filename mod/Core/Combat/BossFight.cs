@@ -265,7 +265,12 @@ public readonly record struct BossMoveInputs(
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
-    IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null);
+    IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null);
+
+/// <summary>A place the plan heads for instead of kiting (tiles, the player's centre): within <see cref="Within"/>
+/// tiles of (<see cref="X"/>, <see cref="Y"/>) vertically and 2 horizontally, flying up with wings when it is above
+/// (the Lunatic Cultist's ritual, a boss gone out of sight above). Evasion still overrides it.</summary>
+public readonly record struct MoveGoal(float X, float Y, float Within);
 
 /// <param name="Drop">Hold Down this tick to drop through the platform underfoot.</param>
 /// <param name="Fire">Worth shooting/swinging at the boss now.</param>
@@ -373,6 +378,16 @@ public sealed class BossMovement
                      || (i.Strategy == AttackStrategy.Auto && i.Style == WeaponStyle.Ranged);
         int kiterDir = kites ? _kiter.Plan(stand.X, i.Arena, b.CX - pcx, canL, canR) : 0;
         int plan = Strategies.BossPlan(i.Strategy, i.Style, dx, dist, i.ReachTiles, i.KeepTiles, i.BackOff, kiterDir, canL, canR);
+        // A goal (the Cultist's ritual): head under it instead of kiting.
+        bool goalClimb = false, goalHover = false;
+        if (i.Goal is { } goal)
+        {
+            float gdx = goal.X - pcx;
+            plan = MathF.Abs(gdx) <= GoalSlackTiles ? 0 : gdx < 0 ? (canL ? -1 : 0) : (canR ? 1 : 0);
+            float below = pcy - goal.Y; // > 0: the goal is above
+            goalClimb = below > goal.Within;
+            goalHover = !goalClimb && below > goal.Within - GoalBandTiles && !me.OnGround;
+        }
         float floor = ContactPredictor.FloorBelow(i.Grid, me);
         bool fire = i.CanSeeBoss && (i.Style == WeaponStyle.Ranged
             ? i.LineOfSight && dist <= BossFireTiles(i.Strategy, i.KeepTiles)
@@ -439,13 +454,19 @@ public sealed class BossMovement
             // Wings: the dodges may fly; the plan only jumps (holding the key while a jump rises, letting go once the
             // wings would take over: holding on flew 50-70 tiles up, out of the arena).
             bool hold = me.OnGround ? climb : me.VelY < 0f && !Flown(f2);
-            if (i.Strategy != AttackStrategy.Hold && !spinning && _breakout.Plan(i.Arena, pcx, pcy, b) is { } bo)
+            bool hover = false;
+            if (i.Goal != null)
+            {
+                hold = goalClimb && (f2.WingLeft > 0f || f2.RocketLeft > 0f || me.OnGround);
+                hover = goalHover;
+            }
+            else if (i.Strategy != AttackStrategy.Hold && !spinning && _breakout.Plan(i.Arena, pcx, pcy, b) is { } bo)
             {
                 plan = bo.Dir; // pinned at an end: fly past the boss
                 hold = bo.Climb;
             }
-            var fd = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
-                safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers, i.Punchers), leftOk, rightOk, f2));
+            var fd = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold || hover, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
+                safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers, i.Punchers), leftOk, rightOk, f2, hover));
             return Finish(i, me, fd.Dir, fd.Jump, fd.Evading && fd.Drop, fd.Evading, fd.Evading && fd.Started, fire, dist, cornered,
                 crossing, flying: true, hover: fd.Hover);
         }
@@ -457,6 +478,10 @@ public sealed class BossMovement
             ? Finish(i, me, d.Dir, d.Jump, d.Drop, true, d.Started, fire, dist, cornered, crossing)
             : Finish(i, me, d.Dir, d.Jump, false, false, false, fire, dist, cornered, crossing);
     }
+
+    /// <summary>A goal this close horizontally counts as reached; within this band under <see cref="MoveGoal.Within"/>
+    /// the plan hovers rather than falling back.</summary>
+    public const float GoalSlackTiles = 2f, GoalBandTiles = 6f;
 
     /// <summary>The wings / rockets have been used since the last refill (flight time below what it was on the floor).</summary>
     private bool Flown(FlightNow f) => _phys.Flight is { } s && (s.WingTicks > 0 ? f.WingLeft < _floorWing - 0.5f : f.RocketArmed);

@@ -51,6 +51,7 @@ public static class StateReader
         if (threats != null) state["NearbyHostiles"] = threats;
         var bosses = Bosses(p, x, y);
         if (bosses.Count > 0) state["Boss"] = bosses;
+        if (Lunar() is { } lunar) state["Lunar"] = lunar;
         if (LlmPlayer.Interact.ChestAccess.OpenInfo(p) is { } chest) state["OpenChest"] = chest;
         var events = WorldEvents();
         if (events.Count > 0) state["WorldEvents"] = events;
@@ -77,9 +78,31 @@ public static class StateReader
             double d = Math.Round(Math.Sqrt((double)(bx - px) * (bx - px) + (double)(by - py) * (by - py)), 1);
             sightings.Add(new BossSighting(npc.whoAmI, npc.GivenOrTypeName, npc.life, npc.lifeMax, bx, by, d, Segment: !npc.boss,
                 Visible: Visibility.IsEntityVisible(npc)
+                         || LlmPlayer.Core.Combat.PillarRules.PillarOf(npc.type) != null // the map shows the pillars' icons
                          || (npc.type == Terraria.ID.NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(npc, Visibility.Screen))));
         }
         return BossSummary.Collapse(sightings);
+    }
+
+    /// <summary>The Lunar Events, as the game shows them: each pillar's shield counter (the event's on-screen panel) and
+    /// where it stands (its map icon). Null when the event isn't up.</summary>
+    private static object? Lunar()
+    {
+        if (!NPC.LunarApocalypseIsUp) return null;
+        var pillars = new List<object>();
+        foreach (LlmPlayer.Core.Combat.Pillar k in Enum.GetValues(typeof(LlmPlayer.Core.Combat.Pillar)))
+        {
+            NPC? n = Main.npc.FirstOrDefault(x => x.active && x.life > 0 && LlmPlayer.Core.Combat.PillarRules.PillarOf(x.type) == k);
+            pillars.Add(new
+            {
+                Name = LlmPlayer.Core.Combat.PillarRules.Name(k),
+                Alive = n != null,
+                ShieldKillsLeft = n != null ? LlmPlayer.Tasks.AttackTask.PillarShield(k) : (int?)null,
+                X = n != null ? (int)(n.Center.X / 16f) : (int?)null,
+                Y = n != null ? (int)(n.Center.Y / 16f) : (int?)null,
+            });
+        }
+        return new { Pillars = pillars, MoonLordCountdownS = NPC.MoonLordCountdown > 0 ? NPC.MoonLordCountdown / 60 : (int?)null };
     }
 
     /// <summary>Ongoing world events the player would notice (sky colour, event messages, progress bars).</summary>

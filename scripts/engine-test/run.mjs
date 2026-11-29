@@ -112,7 +112,7 @@ async function runScenario(b, sc) {
   const deathsBefore = ((await b.ok("get_state")).lastDeaths ?? []).map(deathKey);
   await waitGame(b, sc.settle_s ?? 1); // liquids settle, lighting catches up, the player lands
 
-  let report = null;
+  let report = null, attackReport = null;
   const invBefore = sc.report || sc.bench_items ? await b.ok("get_inventory") : null;
   const itemsBefore = sc.report ? buildItemsOf(invBefore) : null;
   const notes = []; // benchmark: steps whose task didn't succeed (e.g. a shelter that failed), shown on the BENCH line
@@ -156,10 +156,15 @@ async function runScenario(b, sc) {
       const t = await b.ok("get_task");
       report = t.current ?? t.lastFinished;
       await b.call("cancel_task");
+      if (step.method === "attack") attackReport = report;
+      // A benchmark run whose player died stops; "stop_if_succeeded": the goal of a repeated step is reached.
+      if (sc.benchmark && report?.reason === "player_died") break;
+      if (step.stop_if_succeeded && report?.status === "succeeded") break;
     } else {
       const how = await waitGame(b, step.timeout_s ?? 120, done);
       const t = await b.ok("get_task");
       report = t.current ?? t.lastFinished;
+      if (step.method === "attack") attackReport = report;
       if (sc.benchmark && r.result?.started && report && report.status !== "succeeded") notes.push(`${report.name} ${report.status}: ${report.reason ?? ""}`);
       if (how !== "done") {
         await b.call("cancel_task");
@@ -200,9 +205,11 @@ async function runScenario(b, sc) {
   // no_spawns, hardmode, invasion and the downed flags are per-scenario settings: never let them leak into the next scenario.
   await b.call("dev_setup", { clear_hostiles: true, ...(sc.setup?.no_spawns ? { no_spawns: false } : {}),
     ...(sc.setup?.hardmode ? { hardmode: false } : {}), ...(sc.setup?.invasion ? { invasion: "none" } : {}),
-    ...(sc.setup?.downed_plantera ? { downed_plantera: false } : {}), ...(sc.setup?.downed_golem ? { downed_golem: false } : {}) });
+    ...(sc.setup?.downed_plantera ? { downed_plantera: false } : {}), ...(sc.setup?.downed_golem ? { downed_golem: false } : {}),
+    ...(sc.setup?.downed ? { downed: Object.fromEntries(Object.keys(sc.setup.downed).map((k) => [k, false])) } : {}),
+    ...(sc.setup?.lunar_event || sc.setup?.pillar_shields ? { lunar_event: false } : {}) });
   return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics,
-    bench: sc.benchmark ? { ...benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS, god: endStatus.god,
+    bench: sc.benchmark ? { ...benchRow(sc.label, { report: sc.bench_from_attack && attackReport ? attackReport : report, state, deathsBefore: 0, deathsAfter, gameS, god: endStatus.god,
       items: sc.bench_items ? itemGains(sc.bench_items, invBefore, inventory) : undefined, invasion: !!sc.setup?.invasion && sc.setup.invasion !== "none" }), notes } : undefined };
 }
 
@@ -246,7 +253,7 @@ await Promise.all(ports.map(async (port) => {
         try { await b.connect(); } catch (e) { console.log(`port ${port}: reconnect failed: ${e.message ?? e}`); results.push({ name: sc.name, port, ...r }); return; }
       }
       results.push({ name: sc.name, port, ...r });
-      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.ammoLeft != null ? `, ammo left ${r.bench.ammoLeft}` : ""}${r.bench.enragedS ? `, ENRAGED ${r.bench.enragedS} s` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.items ? `, gained ${Object.entries(r.bench.items).map(([n, v]) => `${v} ${n}`).join(", ")}` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.underFire ? ` [under fire: ${r.bench.underFire}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
+      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.ammoLeft != null ? `, ammo left ${r.bench.ammoLeft}` : ""}${r.bench.enragedS ? `, ENRAGED ${r.bench.enragedS} s` : ""}${r.bench.shieldLeft != null ? `, shield ${r.bench.shieldLeft} kills left` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.items ? `, gained ${Object.entries(r.bench.items).map(([n, v]) => `${v} ${n}`).join(", ")}` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.underFire ? ` [under fire: ${r.bench.underFire}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
       else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}${sc.print_result && r.report?.result ? "\n  result: " + JSON.stringify(r.report.result) : ""}`);
     }
   } finally { b.close(); }

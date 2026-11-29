@@ -266,6 +266,7 @@ export function benchRow(label, seen) {
     travelled: r.travelledTiles ?? null,
     ammoLeft: r.ammoLeft ?? null,
     enragedS: r.enragedS ?? null,
+    shieldLeft: r.shieldKillsLeft ?? null,
     reason: seen.report?.reason ?? "",
     ...(seen.items ? { items: seen.items } : {}),
     ...(seen.invasion ? { invasionLeftPct: invasionLeft(seen.state?.worldEvents) } : {}),
@@ -313,6 +314,8 @@ export function summarize(rows) {
     ...(rs.some((r) => r.invasionLeftPct != null) ? { invasionLeftPct: mean(rs.filter((r) => r.invasionLeftPct != null).map((r) => r.invasionLeftPct)),
       invasionsBeaten: rs.filter((r) => r.invasionLeftPct === 0).length } : {}),
     enragedRuns: rs.filter((r) => r.enragedS > 0).length,
+    ...(rs.some((r) => r.shieldLeft != null) ? { shieldLeft: mean(rs.filter((r) => r.shieldLeft != null).map((r) => r.shieldLeft)),
+      shieldsBroken: rs.filter((r) => r.shieldLeft === 0).length } : {}),
     ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
       .map((n) => [n, mean(rs.map((r) => r.items?.[n] ?? 0))])) } : {}),
   }));
@@ -324,10 +327,12 @@ export function summaryTable(sum) {
   // bench_items: one more column, the mean gain of each listed item per run.
   const items = sum.some((s) => s.items);
   const inv = sum.some((s) => s.invasionLeftPct != null);
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : ""),
-    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "")];
+  const sh = sum.some((s) => s.shieldLeft != null);
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : "") + (sh ? " shields broken | shield kills left |" : ""),
+    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "") + (sh ? "---|---|" : "")];
   for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} | ${s.enragedRuns ?? 0} |`
     + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : "")
-    + (inv ? ` ${s.invasionsBeaten ?? "-"} | ${f(s.invasionLeftPct)} |` : ""));
+    + (inv ? ` ${s.invasionsBeaten ?? "-"} | ${f(s.invasionLeftPct)} |` : "")
+    + (sh ? ` ${s.shieldsBroken ?? "-"} | ${f(s.shieldLeft)} |` : ""));
   return lines.join("\n");
 }

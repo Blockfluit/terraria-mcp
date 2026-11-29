@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh, the Destroyer, the Twins, Skeletron Prime and Plantera. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh, the Destroyer, the Twins, Skeletron Prime and Plantera, Golem, the Lunatic Cultist, the Celestial Pillars and Moon Lord. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -255,7 +255,70 @@ public static class BossFacts
             "Drops: Picksaw (pick power 210: Lihzahrd Bricks) or a weapon (Stynger, Possessed Hatchet, Sun Stone, Eye of the Golem, Heat Ray, Staff of Earth, Golem Fist), Beetle Husks, Greater Healing Potions.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera, Golem };
+    public static readonly BossFact LunaticCultist = new(
+        Key: "lunatic_cultist",
+        Name: "Lunatic Cultist",
+        Summon: "kill the Lunatic Devotees chanting around the Mysterious Tablet at the Dungeon entrance (their Cultist "
+            + "Archers shoot arrows); when the last devotee dies the Cultist rises from the tablet (can't be hurt for a moment)",
+        Recipe: "none",
+        SummonWhen: "Hardmode, after Golem (and Skeletron); the devotees appear at the Dungeon entrance some time after "
+            + "Golem dies and come back ~12 in-game hours after a lost fight. Any time of day",
+        NaturalSpawn: "never",
+        Leaves: "when every player is dead or far away from where it rose",
+        Stats: "32000 life, defense 42 (27 below half), contact 50. Teleports above you between attacks: 3 homing "
+            + "Fireballs (60), Ice Mist (70, through blocks, sheds shards), Lightning Orb (5 bolts of 90 with line of "
+            + "sight); below half Ancient Light (two volleys of 5, 120, through blocks). Its RITUAL: it vanishes into a "
+            + "ring of decoys (Ancient Cultists): a hit on the real one breaks it, a hit on a decoy or 7 s without a hit "
+            + "summon a Phantasm Dragon (worm, 10000) or, while one lives, an Ancient Vision (2000, contact 90); the "
+            + "decoys that survive fly with it shooting Shadow Fireballs",
+        Tips: new[]
+        {
+            "attack target \"boss\": it shoots only the real Cultist (never a decoy) out to 50 tiles, heads to the far side of the ritual's real one to shoot it before the 7 s run out, and flies up to look when it teleported out of sight. Progress says RITUAL and lists its summons. See docs/bosses/lunatic-cultist.md for the measured arena and kit.",
+            "Fight it on open, flat ground near the Dungeon entrance (it rises where the tablet stood and leaves if you go far).",
+            "Its death starts the Lunar Events at once (four Celestial Pillars, docs/bosses/lunar-pillars.md): be ready, the only way out is beating all four. Drops the Ancient Manipulator.",
+        });
+
+    public static readonly BossFact LunarEvents = new(
+        Key: "lunar_events",
+        Name: "Celestial Pillars (Lunar Events)",
+        Summon: "starts by itself when the Lunatic Cultist dies: four pillars (Solar, Vortex, Nebula, Stardust) rise "
+            + "in four sections of the world; their icons show on the map and get_state.lunar lists them",
+        Recipe: "none",
+        SummonWhen: "right after the Cultist's death; it ends only when all four pillars are destroyed",
+        NaturalSpawn: "never",
+        Leaves: "never: pillars stay until destroyed, also when you die or leave",
+        Stats: "each pillar 20000 life, defense 20, no contact damage; shielded until 100 of its own enemies died "
+            + "in its zone (50 after Moon Lord's first defeat). Solar throws fragments that fall and explode; Vortex "
+            + "opens portals that fire lightning or drop Alien Hornets; Stardust makes constellations that spawn "
+            + "its enemies; Nebula has no attack of its own. Its enemies come thick and fast near it",
+        Tips: new[]
+        {
+            "attack target \"pillar\" (the nearest one): it kites around the pillar and shoots its enemies (shooters first) until the shield is down, then the pillar; progress shows the shield's kills left. Engine: no pillar fell in one life; the shield count survives deaths, and the Solar Pillar fell over two lives (no wings, Venus Magnum + Crystal Bullets, never shooting through a Selenian). See docs/bosses/lunar-pillars.md. See docs/bosses/lunar-pillars.md.",
+            "Solar: Selenians reflect most projectiles; Crawltipedes hit flying players. Vortex: Storm Divers' shotguns, Alien Queens' Distorted debuff. Nebula: Brain Sucklers blind, Predictors and Floaters shoot fast. Stardust: Stargazers' lasers, Flow Invaders.",
+            "Each pillar drops its fragments (the Moon Lord's Celestial Sigil and lunar gear). After the fourth, Moon Lord comes 60 s later.",
+        });
+
+    public static readonly BossFact MoonLord = new(
+        Key: "moon_lord",
+        Name: "Moon Lord",
+        Summon: "comes 60 s after the fourth Celestial Pillar dies (\"Impending doom approaches...\"); later a Celestial "
+            + "Sigil (use_item: 12 s countdown)",
+        Recipe: "Celestial Sigil: 20 of each lunar fragment at the Ancient Manipulator",
+        SummonWhen: "after the pillars; the Sigil any time after Golem",
+        NaturalSpawn: "never",
+        Leaves: "when every player is dead; it teleports to you if you go more than ~150 tiles away",
+        Stats: "Head eye 45000 (defense 50), two hand eyes 25000 each (40): each can be hurt only while open; the core "
+            + "50000 (70) only once all three eyes are down. The head's Phantasmal Deathray (150, a 3 s sweep of ~120 "
+            + "degrees after a 3 s charge), Phantasmal Bolts (60), Moon Leeches (Moon Bite: no lifesteal); the hands "
+            + "Phantasmal Eyes (60) and Spheres (80, through blocks). A dead eye flies on as a True Eye of Cthulhu "
+            + "(can't be hurt) with its own bolts, spheres and a thinner deathray",
+        Tips: new[]
+        {
+            "attack target \"boss\" (= its core): it shoots the open head eye first (that stops the Deathray), then a hand eye, then the core once it opens; the Deathray is dodged as a sweeping beam. Engine: Beetle armour + Frozen Turtle Shell + Cross Necklace + Charm of Myths, Vortex Beater + Chlorophyte Bullets, kite keep_distance 24, target_part hands_first on a long flat bridge won 3 of 3 (~5 min, ~6 Super Healing Potions); Shroomite died every time. See docs/bosses/moon-lord.md.",
+            "Drops Luminite, the Portal Gun and two of ten weapons (S.D.M.G., Celebration Mk2, Terrarian ...).",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera, Golem, LunaticCultist, LunarEvents, MoonLord };
 
     /// <summary>
     /// Queen Bee's enrage, from what the player knows about where it stands (get_state's biome and layer): vanilla
@@ -285,6 +348,10 @@ public static class BossFacts
         if (q is "prime" or "skeletronprime" or "mechanicalskull") return SkeletronPrime;
         if (q is "plantera" or "planterasbulb" or "planterabulb" or "bulb") return Plantera;
         if (q is "golem" or "lihzahrdaltar" or "altar" or "lihzahrdpowercell" or "powercell" or "temple") return Golem;
+        if (q is "cultist" or "lunaticcultist" or "lunaticdevotee" or "devotee" or "mysterioustablet" or "ancientcultist") return LunaticCultist;
+        if (q is "pillars" or "pillar" or "celestialpillars" or "lunarevents" or "lunarevent" or "solarpillar" or "vortexpillar"
+            or "nebulapillar" or "stardustpillar" or "lunarpillars") return LunarEvents;
+        if (q is "moonlord" or "celestialsigil" or "moonlordscore") return MoonLord;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

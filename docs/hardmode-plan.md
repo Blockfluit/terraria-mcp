@@ -377,6 +377,35 @@ Venus Magnum + Chlorophyte Bullets, strategy auto, hands_first and the full kit 
 Boots, 500 life, Ranger Emblem, Cross Necklace, Philosopher's Stone, buffs incl. Lifeforce/Rage, Heart Lantern +
 Campfire) it won 6 of 7 (~110 s), and 2 of 3 end to end with the ladder climb.
 
+## After Golem: the Lunatic Cultist
+
+After Golem (and Skeletron) Lunatic Devotees and Cultist Archers gather around a Mysterious Tablet at the Dungeon
+entrance. Killing the devotees (`attack target "all"`) raises the **Lunatic Cultist**
+([bosses/lunatic-cultist.md](bosses/lunatic-cultist.md)). `attack target "boss"` shoots only the real Cultist (never a
+decoy), out to 50 tiles, breaks its ritual by shooting the real one from the far side of the ring, and flies up to
+look when it teleported out of sight. On an open floor with **Venus Magnum + Crystal Bullets, strategy auto** and the
+full kit (Shroomite armour, wings + Lightning Boots, 500 life, Ranger Emblem, Cross Necklace, Philosopher's Stone,
+Wrath/Lifeforce/Rage, Heart Lantern + Campfire) it won 3 of 3 in ~115 s; the Megashark + Crystal Bullets 6 of 6 in
+~210 s; without the accessories and extra buffs 0 of 5. **Its death starts the Lunar Events at once.**
+
+## The Lunar Events: four Celestial Pillars
+
+The Cultist's death raises four pillars ([bosses/lunar-pillars.md](bosses/lunar-pillars.md)); `get_state.lunar` lists
+them (map icons) with each shield's kills left. `attack target "pillar"` takes the nearest: it kites around it, shoots
+its enemies (shooters first) until 100 have died in its zone, then the pillar. In god mode it destroys each pillar in
+8-10 min. **Mortal, no pillar fell in one life** (0 of 100+ lives); a life is worth ~5-100 shield kills. The shield
+count survives a death (the pillar stays): the **Solar Pillar** fell over two lives. Fight it grounded (no wings),
+with Venus Magnum + Crystal Bullets, never through a Selenian. That broke the shield in 2 of 12 lives (median ~64
+kills). With the shield down, the next life destroyed it in 2 of 3 (~50 s). Order: Solar, Nebula, Vortex, Stardust.
+
+## The end: Moon Lord
+
+Moon Lord comes 60 s after the fourth pillar ([bosses/moon-lord.md](bosses/moon-lord.md)). `attack target "boss"`
+(its core) shoots the open eyes (hands first with `hands_first`), then the core, never the True Eyes, and dodges the
+Phantasmal Deathray as a sweeping beam. **Defense won it:** Beetle armour + Frozen Turtle Shell + Cross Necklace +
+Charm of Myths with the Vortex Beater + Chlorophyte Bullets, kite 24, hands_first won 3 of 3 in ~5 min on a 600-wide
+bridge; with Shroomite and the damage accessories every run died (0 of 18).
+
 ## What the mod already covers / gaps
 
 - **Altars** (verified in the engine, scenario `67-hardmode-altar-ore-chain.json`): `collect {x, y, allow_altar: true}`
@@ -414,6 +443,10 @@ Campfire) it won 6 of 7 (~110 s), and 2 of 3 end to end with the ladder climb.
   uses a power cell. attack shoots the head, then the body (fists with hands_first) and dodges the invincible free
   head. Progress says `GOLEM ENRAGED` outside the Underground Jungle. Fight from a platform row ~28 up
   ([bosses/golem.md](bosses/golem.md)).
+- Lunatic Cultist: `attack target "boss"` (real one only, ritual broken from the far side, long range); progress
+  says RITUAL and lists its summons ([bosses/lunatic-cultist.md](bosses/lunatic-cultist.md)).
+- Celestial Pillars: `attack target "pillar"`; `get_state.lunar` ([bosses/lunar-pillars.md](bosses/lunar-pillars.md)).
+- Moon Lord: `attack target "boss"` (eyes, then the core; Deathray as a beam) ([bosses/moon-lord.md](bosses/moon-lord.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
   puts armour/accessories straight into the equipment slots; `invasion: "goblin army"` starts an army at the world
   spawn.

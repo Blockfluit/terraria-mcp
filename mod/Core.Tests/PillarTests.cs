@@ -1,0 +1,66 @@
+using LlmPlayer.Core.Combat;
+using Xunit;
+
+namespace LlmPlayer.Core.Tests;
+
+public class PillarTests
+{
+    [Fact]
+    public void Pillars_ByNpcType()
+    {
+        Assert.Equal(Pillar.Solar, PillarRules.PillarOf(517));
+        Assert.Equal(Pillar.Vortex, PillarRules.PillarOf(422));
+        Assert.Equal(Pillar.Nebula, PillarRules.PillarOf(507));
+        Assert.Equal(Pillar.Stardust, PillarRules.PillarOf(493));
+        Assert.Null(PillarRules.PillarOf(439));
+        Assert.Equal("Vortex Pillar", PillarRules.Name(Pillar.Vortex));
+    }
+
+    [Fact]
+    public void Step_ShieldFirstThenThePillar()
+    {
+        Assert.Equal(PillarRules.Step.ClearShield, PillarRules.StepFor(100));
+        Assert.Equal(PillarRules.Step.ClearShield, PillarRules.StepFor(1));
+        Assert.Equal(PillarRules.Step.FightPillar, PillarRules.StepFor(0));
+    }
+
+    [Fact]
+    public void Nearest_PillarOnly()
+    {
+        var npcs = new[] { (1, 439, 0f, 0f), (2, 517, 500f, 0f), (3, 422, -200f, 10f) };
+        Assert.Equal((3, Pillar.Vortex), PillarRules.Nearest(npcs, 0, 0));
+        Assert.Null(PillarRules.Nearest(new[] { (1, 439, 0f, 0f) }, 0, 0));
+    }
+
+    [Fact]
+    public void PickEnemy_NearestInSightAndRange()
+    {
+        var e = new[] { new PillarRules.Enemy(1, 5f, false, 100), new PillarRules.Enemy(2, 12f, true, 100),
+            new PillarRules.Enemy(3, 8f, true, 100), new PillarRules.Enemy(4, 60f, true, 100) };
+        Assert.Equal(3, PillarRules.PickEnemy(e, 50f));
+        Assert.Null(PillarRules.PickEnemy(new[] { new PillarRules.Enemy(4, 60f, true, 100) }, 50f));
+        // A shooter in range first; a rolling Selenian never.
+        var f = new[] { new PillarRules.Enemy(1, 5f, true, 100), new PillarRules.Enemy(2, 30f, true, 100, Shooter: true),
+            new PillarRules.Enemy(3, 2f, true, 100, Reflecting: true) };
+        Assert.Equal(2, PillarRules.PickEnemy(f, 50f));
+        Assert.Equal(1, PillarRules.PickEnemy(f.Where(x => !x.Shooter), 50f));
+
+    }
+
+    [Fact]
+    public void Reflectors_InTheLineOfFireBlockTheShot()
+    {
+        Assert.True(PillarRules.InLineOfFire(0, 0, 20, 0, 10, 1.5f));
+        Assert.False(PillarRules.InLineOfFire(0, 0, 20, 0, 10, 5f));
+        Assert.False(PillarRules.InLineOfFire(0, 0, 20, 0, 30, 0)); // behind the target
+        var e = new[] { new PillarRules.Enemy(1, 5f, true, 100, Blocked: true), new PillarRules.Enemy(2, 9f, true, 100) };
+        Assert.Equal(2, PillarRules.PickEnemy(e, 50f));
+    }
+
+    [Fact]
+    public void Status_Text()
+    {
+        Assert.Contains("37 kills left", PillarRules.Status(Pillar.Solar, 37, 20000, 20000));
+        Assert.Contains("shield down: 12000/20000", PillarRules.Status(Pillar.Nebula, 0, 12000, 20000));
+    }
+}

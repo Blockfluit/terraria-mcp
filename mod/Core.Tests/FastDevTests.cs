@@ -223,6 +223,22 @@ public class FastDevTests
     }
 
     [Fact]
+    public void Setup_ParsesDownedFlagsAndPillarShields()
+    {
+        var d = DevSetup.ParseDowned(J("""{"downed":{"Golem":true,"cultist":false}}"""));
+        Assert.True(d["golem"]);
+        Assert.False(d["cultist"]);
+        Assert.Empty(DevSetup.ParseDowned(J("{}")));
+        Assert.Throws<CommandError>(() => DevSetup.ParseDowned(J("""{"downed":{"mothron":true}}""")));
+        Assert.Throws<CommandError>(() => DevSetup.ParseDowned(J("""{"downed":{"golem":1}}""")));
+        var s = DevSetup.ParsePillarShields(J("""{"pillar_shields":{"solar":100,"Vortex":0}}"""));
+        Assert.Equal(100, s["solar"]);
+        Assert.Equal(0, s["vortex"]);
+        Assert.Throws<CommandError>(() => DevSetup.ParsePillarShields(J("""{"pillar_shields":{"solar":101}}""")));
+        Assert.Throws<CommandError>(() => DevSetup.ParsePillarShields(J("""{"pillar_shields":{"moon":5}}""")));
+    }
+
+    [Fact]
     public void Setup_ParsesBossesAndBuffs()
     {
         var one = Assert.Single(DevSetup.ParseBosses(J("""{"boss":"Eater of Worlds"}""")));
@@ -231,7 +247,8 @@ public class FastDevTests
         var two = DevSetup.ParseBosses(J("""{"boss":["eoc","the twins"]}"""));
         Assert.Equal(new[] { "Retinazer", "Spazmatism" }, two[1].Npcs);
         Assert.Equal(SummonKind.Skeletron, DevSetup.FindBoss("Skeletron")!.Kind);
-        Assert.Equal("bad_params", Assert.Throws<CommandError>(() => DevSetup.ParseBosses(J("""{"boss":"Moon Lord"}"""))).Code);
+        Assert.Equal("bad_params", Assert.Throws<CommandError>(() => DevSetup.ParseBosses(J("""{"boss":"Pumpking"}"""))).Code);
+        Assert.Equal(SummonKind.MoonLord, DevSetup.FindBoss("Moon Lord")!.Kind);
         Assert.Empty(DevSetup.ParseBosses(J("{}")));
 
         var buffs = DevSetup.ParseBuffs(J("""{"buffs":[{"name":"Ironskin","seconds":120},{"name":"Swiftness"}]}"""));

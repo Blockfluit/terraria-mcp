@@ -60,11 +60,15 @@ public static class CombatCommands
             if (chosen != null && CombatKit.Candidate(player, CombatKit.Locate(player, chosen)) is { } cc
                 && Strategies.CheckWeapon(strategy, cc.Style, chosen.Name) is { } mismatch)
                 throw new CommandError(ErrorCodes.BadParams, mismatch);
-            var npc = all ? Nearest(player, radius) : ResolveTarget(p, player);
+            // target "pillar": the nearest Celestial Pillar (their map icons show where they are): its enemies until the
+            // shield drops, then the pillar.
+            NPC? pillar = IsWord(p, "pillar") ? NearestPillar(player) ?? throw new CommandError(ErrorCodes.NotVisible,
+                "no Celestial Pillar is up (they appear when the Lunatic Cultist dies)") : null;
+            var npc = pillar ?? (all ? Nearest(player, radius) : ResolveTarget(p, player));
             var weapon = chosen ?? CombatKit.BestWeapon(player, npc.defense, Strategies.RequiredStyle(strategy), ammo?.ammo ?? 0)?.Item
                 ?? throw new CommandError(ErrorCodes.MissingItem, "no usable weapon (need a damaging item with its ammo/mana)");
             var loadout = new WeaponLoadout(chosen, ammo, fallback, strategy);
-            var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep, targetPart, dodgeShots);
+            var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep, targetPart, dodgeShots, pillar);
             TaskHost.Start(task);
             return new
             {
@@ -80,6 +84,8 @@ public static class CombatCommands
                 Fallback = fallback,
                 TargetPart = targetPart != TargetPart.Main ? TargetParts.Name(targetPart) : null,
                 Boss = EntityReader.IsBoss(npc) ? true : (bool?)null,
+                Pillar = pillar != null && PillarRules.PillarOf(pillar.type) is { } pk
+                    ? new { Name = PillarRules.Name(pk), ShieldKillsLeft = AttackTask.PillarShield(pk), X = (int)(pillar.Center.X / 16f), Y = (int)(pillar.Center.Y / 16f) } : null,
                 Arena = arena is { } a ? new { a.X1, a.X2 } : null,
             };
         }, isAction: true);
@@ -258,9 +264,10 @@ public static class CombatCommands
         float bestD = float.MaxValue;
         foreach (var n in Main.npc)
         {
-            if (!n.active || n.life <= 0 || !EntityReader.IsBoss(n)) continue;
-            // Golem's body can't be hurt while its head is on, but it is the boss (attack shoots the head first).
-            if (!TargetRules.IsAttackable(CombatKit.Traits(n)) && n.type != NPCID.Golem) continue;
+            if (!n.active || n.life <= 0 || !EntityReader.IsBoss(n) || CultistRules.NeverShoot(n.type)) continue;
+            // Golem's body (its head first), the rising Cultist, Moon Lord's core (its eyes first) and the shielded pillars
+            // can't be hurt for a while, but they are the boss (LongBosses).
+            if (!TargetRules.IsAttackable(CombatKit.Traits(n)) && !LongBosses.StaysTarget(n.type)) continue;
             // fair vision: only a boss the player can see (the Wall of Flesh: its screen-tall flesh on screen)
             if (!Visibility.IsEntityVisible(n) && !(n.type == NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(n, Visibility.Screen))
                 && !(n.type == NPCID.TheDestroyer && AnySegmentVisible(n))) continue;
@@ -283,6 +290,18 @@ public static class CombatCommands
                 && Visibility.IsEntityVisible(n, screen, Main.LocalPlayer)) return true;
         return false;
     }
+
+    /// <summary>The nearest living Celestial Pillar (fair: the map shows their icons during the Lunar Events).</summary>
+    private static NPC? NearestPillar(Player player)
+    {
+        var c = player.Center / 16f;
+        var list = Main.npc.Where(n => n.active && n.life > 0).Select(n => (n.whoAmI, n.type, n.Center.X / 16f, n.Center.Y / 16f));
+        return PillarRules.Nearest(list, c.X, c.Y) is { } best ? Main.npc[best.Id] : null;
+    }
+
+    private static bool IsWord(JsonElement p, string word) =>
+        Params.Has(p, "target") && p.GetProperty("target") is { ValueKind: JsonValueKind.String } t
+        && string.Equals(t.GetString()?.Trim(), word, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsAll(JsonElement p) =>
         Params.Has(p, "target") && p.GetProperty("target") is { ValueKind: JsonValueKind.String } t
@@ -320,7 +339,8 @@ public static class CombatCommands
             throw new CommandError(ErrorCodes.BadParams, $"no NPC {id} (ids come from get_entities; items can't be attacked)");
         var npc = Main.npc[id];
         string name = npc.GivenOrTypeName;
-        switch (npc.type == NPCID.Golem ? TargetVerdict.Ok : TargetRules.Check(CombatKit.Traits(npc))) // Golem: its head first
+        switch (LongBosses.StaysTarget(npc.type) || GolemRules.IsPiece(npc.type) || MoonLordRules.IsPiece(npc.type)
+                    ? TargetVerdict.Ok : TargetRules.Check(CombatKit.Traits(npc))) // Golem: its head first; Moon Lord: an eye
         {
             case TargetVerdict.TownNpc: throw new CommandError(ErrorCodes.BadParams, $"{name} is a town NPC; attacking town NPCs is not allowed");
             case TargetVerdict.Critter: throw new CommandError(ErrorCodes.BadParams, $"{name} is a critter; attacking critters is not allowed");

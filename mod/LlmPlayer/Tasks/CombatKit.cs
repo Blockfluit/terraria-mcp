@@ -129,6 +129,8 @@ public static class CombatKit
         foreach (var pr in Main.projectile)
         {
             if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
+            // Lasers (Moon Lord's Phantasmal Deathray) hurt along a beam, not at their origin: BeamThreat handles them.
+            if (IsBeam(pr.type)) continue;
             var last = seen[pr.whoAmI];
             float vy = pr.velocity.Y / 16f;
             float g = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity
@@ -139,6 +141,10 @@ public static class CombatKit
         }
         return shots;
     }
+
+    /// <summary>Beams: they hurt along a long line from where they start (the Phantasmal Deathray of Moon Lord and its
+    /// True Eyes), not as a box at their position.</summary>
+    public static bool IsBeam(int type) => type is ProjectileID.PhantasmalDeathray;
 
     /// <summary>Hostiles that hurt from afar with projectiles (<see cref="ThreatRules.RangedShooterDefendTiles"/>): the
     /// Underworld's Demons and Voodoo Demons (sickles through blocks) and Fire Imps (burning spheres).</summary>
@@ -376,7 +382,9 @@ public static class CombatKit
         if (!IsWeapon(it)) return null;
 
         Item? ammo = it.useAmmo <= 0 ? null : spare != null ? SparingAmmo(p, it, spare) ?? p.ChooseAmmo(it) : p.ChooseAmmo(it);
-        if (ammo != null && IsExplosive(ammo.shoot)) return null;
+        if (ammo != null && IsExplosive(ammo.shoot) && !SafeRocket(ammo.type)) return null;
+        // A rocket launcher only with rockets that leave tiles alone (Rocket I/III, Cluster Rocket I, Mini Nuke I).
+        if (it.useAmmo == AmmoID.Rocket && (ammo == null || !SafeRocket(ammo.type))) return null;
 
         bool hasAmmo = it.useAmmo <= 0 || (spare != null ? SparingAmmo(p, it, spare) != null : p.HasAmmo(it));
         bool usable = hasAmmo && (it.mana <= 0 || p.CheckMana(it, -1, false, true));
@@ -405,12 +413,18 @@ public static class CombatKit
         Heals: it.healLife > 0 || it.potion,
         IsSentry: it.sentry,
         IsSummonNonWhip: it.CountsAsClass(DamageClass.Summon) && !IsWhip(it),
-        ShootsExplosive: IsExplosive(it.shoot),
+        // A launcher's own projectile is replaced by its rocket's; Candidate allows only tile-safe rockets.
+        ShootsExplosive: IsExplosive(it.shoot) && it.useAmmo != AmmoID.Rocket,
         Pick: it.pick,
         Axe: it.axe,
         Hammer: it.hammer);
 
     private static bool IsWhip(Item it) => it.shoot > 0 && it.shoot < ProjectileID.Sets.IsAWhip.Length && ProjectileID.Sets.IsAWhip[it.shoot];
+
+    /// <summary>Rockets that don't break tiles (the "I" and "III" kinds): Selenians can't reflect rockets
+    /// (wiki), so a launcher with these is the Solar Pillar's weapon.</summary>
+    public static bool SafeRocket(int itemType) =>
+        itemType is ItemID.RocketI or ItemID.RocketIII or ItemID.ClusterRocketI or ItemID.MiniNukeI;
 
     public static bool IsExplosive(int projType)
     {
