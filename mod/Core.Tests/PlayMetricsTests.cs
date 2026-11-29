@@ -1,0 +1,362 @@
+using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Observe;
+
+namespace LlmPlayer.Core.Tests;
+
+/// <summary>PlayMetrics: the bot's own efficiency numbers and flags, fed synthetic ticks that rebuild the behaviours
+/// the user had to point out (slowing at ledges, wading through webs, dodging without attacking, …) next to the fixed
+/// behaviour, which must stay unflagged.</summary>
+public class PlayMetricsTests
+{
+    private long _tick = 1000;
+
+    private static MetricSample Walk(string kind = "move_to", float vx = 3f, int run = 1) => new()
+    {
+        Kind = kind, RunId = run, VelX = vx, MaxSpeed = 3f, RunAccel = 0.08f, OnPath = true, Flat = true, WallMs = 16.7,
+    };
+
+    /// <summary>n ticks of walking; the position follows the velocity.</summary>
+    private void Run(PlayMetrics m, int n, Func<int, MetricSample> at)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            var s = at(i);
+            _x += s.VelX / 16f;
+            s.X = _x;
+            s.TileX = (int)_x;
+            m.Sample(s, _tick++);
+        }
+    }
+
+    private float _x;
+
+    [Fact]
+    public void FullSpeedWalkIsNotFlagged()
+    {
+        var m = new PlayMetrics();
+        Run(m, 30, i => Walk(vx: i * 0.1f)); // start-up acceleration is within the grace
+        Run(m, 1200, _ => Walk());
+        var r = m.Report();
+        Assert.Equal(0, r.Kinds["move_to"].GetValueOrDefault("slowTicks"));
+        Assert.DoesNotContain(r.Flags, f => f.Contains("half speed"));
+        Assert.Equal(1230, m.Get("move_to", Metric.Ticks));
+    }
+
+    [Fact]
+    public void SlowingDownAtEveryLedgeIsFlagged()
+    {
+        // The old behaviour: 25 ticks at 0.8 px/tick before each jump, every 90 ticks.
+        var m = new PlayMetrics();
+        Run(m, 1800, i => Walk(vx: i % 90 < 25 && i > 60 ? 0.8f : 3f));
+        var r = m.Report();
+        Assert.True(r.Kinds["move_to"]["slowPct"] > 20, $"slowPct {r.Kinds["move_to"]["slowPct"]}");
+        Assert.Contains(r.Flags, f => f.StartsWith("move_to:") && f.Contains("below half speed on flat ground") && f.Contains("e.g. at ("));
+    }
+
+    [Fact]
+    public void StopsMidPathCountButPlannedWaitsDoNot()
+    {
+        var m = new PlayMetrics();
+        // Five stops: 60 ticks running, 30 standing still.
+        Run(m, 450, i => Walk(vx: i % 90 < 60 ? 3f : 0f));
+        Assert.Equal(5, m.Get("move_to", Metric.Stops));
+        // Digging (a planned wait): standing still there is expected.
+        var m2 = new PlayMetrics();
+        Run(m2, 450, i => i % 90 < 60 ? Walk() : Walk(vx: 0f) with { PlannedWait = true });
+        Assert.Equal(0, m2.Get("move_to", Metric.Stops));
+        Assert.Equal(0, m2.Get("move_to", Metric.SlowTicks));
+    }
+
+    [Fact]
+    public void KnockbackFromAHitIsNotTheWalksSlowdown()
+    {
+        var m = new PlayMetrics();
+        Run(m, 100, _ => Walk());
+        m.NoteHit(10, HitSource.Contact, false, _tick);
+        Run(m, 30, _ => Walk(vx: -2f)); // knocked back
+        Run(m, 100, _ => Walk());
+        Assert.Equal(0, m.Get("move_to", Metric.SlowTicks));
+        Assert.Equal(0, m.Get("move_to", Metric.Stops));
+    }
+
+    [Fact]
+    public void WadingThroughCobwebsIsFlagged()
+    {
+        var m = new PlayMetrics();
+        Run(m, 200, _ => Walk());
+        Run(m, 120, _ => Walk(vx: 1f) with { InWeb = true });
+        var r = m.Report();
+        Assert.Equal(120, m.Get("move_to", Metric.WebTicks));
+        Assert.Equal(0, m.Get("move_to", Metric.SlowTicks)); // webs are their own number, not "slow on flat ground"
+        Assert.Contains(r.Flags, f => f.Contains("cobwebs"));
+        // Cut on the way (the fix): no web ticks, no flag.
+        var ok = new PlayMetrics();
+        Run(ok, 320, _ => Walk());
+        Assert.DoesNotContain(ok.Report().Flags, f => f.Contains("cobwebs"));
+    }
+
+    [Fact]
+    public void AttackWalkingPastAHittableGoblinShowsLowUptime()
+    {
+        var m = new PlayMetrics();
+        // attack walks somewhere for 10 s while a goblin is in reach, swinging a third of the time.
+        Run(m, 600, i => Walk("attack") with { Hittable = true, WeaponUse = i % 3 == 0 });
+        var r = m.Report();
+        Assert.Equal(33.3, r.Kinds["attack"]["uptimePct"], 1);
+        Assert.Contains(r.Flags, f => f.StartsWith("attack: attack uptime 33%") && f.Contains("hittable 600 ticks"));
+        // Swinging whenever hittable: no flag.
+        var ok = new PlayMetrics();
+        Run(ok, 600, _ => Walk("attack") with { Hittable = true, WeaponUse = true });
+        Assert.DoesNotContain(ok.Report().Flags, f => f.Contains("uptime"));
+    }
+
+    [Fact]
+    public void DodgingWithoutAttackingAndDodgesEndingInHitsAreFlagged()
+    {
+        var m = new PlayMetrics();
+        for (int d = 0; d < 5; d++)
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                m.NoteEvasion(started: i == 0, evading: true);
+                m.Sample(new MetricSample { Kind = "auto-defend", Hittable = true, WeaponUse = i % 4 == 0, WallMs = 16 }, _tick++);
+                if (i == 20 && d < 3) m.NoteHit(12, HitSource.Contact, false, _tick);
+            }
+            Run(m, 60, _ => new MetricSample { Kind = "auto-defend", Hittable = true, WeaponUse = true });
+        }
+        Assert.Equal(5, m.Get("auto-defend", Metric.Dodges));
+        Assert.Equal(3, m.Get("auto-defend", Metric.DodgeHits));
+        Assert.Equal(150, m.Get("auto-defend", Metric.DodgeNoAttackTicks));
+        var r = m.Report();
+        Assert.Contains(r.Flags, f => f.StartsWith("auto-defend: 75% of dodge ticks without attacking"));
+        Assert.Contains(r.Flags, f => f.StartsWith("auto-defend: 3 of 5 dodges still ended in a hit"));
+        Assert.Equal(3, r.Kinds["auto-defend"]["contactHits"]);
+    }
+
+    [Fact]
+    public void DodgeJumpsUnderALowCeilingAreCounted()
+    {
+        var m = new PlayMetrics();
+        for (int i = 0; i < 200; i++)
+        {
+            m.NoteEvasion(false, true);
+            m.Sample(new MetricSample { Kind = "auto-defend", JumpHeld = i % 20 < 5, LowCeiling = true }, _tick++);
+        }
+        Assert.Equal(10, m.Get("auto-defend", Metric.CeilingJumps));
+        Assert.Contains(m.Report().Flags, f => f.Contains("dodge jumps under a low ceiling"));
+    }
+
+    private static IEnumerable<TilePoint> Line(int x0, int x1, int y) =>
+        Enumerable.Range(0, Math.Abs(x1 - x0) + 1).Select(i => new TilePoint(x0 + Math.Sign(x1 - x0) * i, y));
+
+    private static IEnumerable<TilePoint> Upper(int x0, int x1) => Line(x0, x1, -20); // route A: over the hill
+    private static IEnumerable<TilePoint> Lower(int x0, int x1) => Line(x0, x1, 0); // route B: through the cave
+
+    [Fact]
+    public void RouteSwitchesAndOscillationsAreCounted()
+    {
+        var m = new PlayMetrics();
+        Run(m, 1, _ => Walk());
+        m.NotePlan(Upper(0, 60), null); // first plan: A
+        Run(m, 30, _ => Walk());
+        m.NotePlan(Lower(3, 60), Upper(3, 60)); // switch to B a few tiles in
+        Run(m, 30, _ => Walk());
+        m.NotePlan(Upper(6, 60), Lower(6, 60)); // back to A
+        Run(m, 30, _ => Walk());
+        m.NotePlan(Upper(9, 60), Upper(9, 60)); // the same route again: no switch
+        Assert.Equal(3, m.Get("move_to", Metric.Replans));
+        Assert.Equal(2, m.Get("move_to", Metric.RouteSwitches));
+        Assert.Equal(1, m.Get("move_to", Metric.Oscillations));
+        Assert.Contains(m.Report().Flags, f => f.Contains("route oscillation"));
+    }
+
+    [Fact]
+    public void AReplanAfterTheOldPathWasCompletedIsNoSwitch()
+    {
+        var m = new PlayMetrics();
+        Run(m, 1, _ => Walk());
+        m.NotePlan(Lower(0, 30), null);
+        m.NoteRouteDropped(Array.Empty<TilePoint>()); // arrived at the partial target
+        m.NotePlan(Upper(30, 90), null);
+        Assert.Equal(1, m.Get("move_to", Metric.Replans));
+        Assert.Equal(0, m.Get("move_to", Metric.RouteSwitches));
+        // Dropped while stuck with steps left: the next plan is compared with them.
+        m.NoteRouteDropped(Upper(40, 90));
+        m.NotePlan(Lower(40, 90), null);
+        Assert.Equal(1, m.Get("move_to", Metric.RouteSwitches));
+    }
+
+    [Fact]
+    public void WalkedDistanceIsComparedWithTheRouteAtTheEndOfARun()
+    {
+        var m = new PlayMetrics();
+        _x = 0;
+        Run(m, 1, _ => Walk());
+        m.NotePlan(Line(0, 40, 0), null);
+        // There and back and there again: 120 tiles for 40.
+        Run(m, 320, _ => Walk(vx: 2f)); // 40 tiles
+        Run(m, 320, _ => Walk(vx: -2f));
+        Run(m, 320, _ => Walk(vx: 2f));
+        m.NoteFinished("move_to", 0);
+        var v = m.Report().Kinds["move_to"];
+        Assert.Equal(1, v["runs"]);
+        Assert.Equal(40, v["route"]);
+        Assert.Equal(120, v["walked"]);
+        Assert.Equal(3.0, v["walkPerRoute"], 1);
+        Assert.Contains(m.Report().Flags, f => f.Contains("walked 3.0x the first planned route"));
+    }
+
+    [Fact]
+    public void APausingReflexDoesNotEndTheRun()
+    {
+        var m = new PlayMetrics();
+        _x = 0;
+        Run(m, 1, _ => Walk());
+        m.NotePlan(Line(0, 20, 0), null);
+        Run(m, 160, _ => Walk());
+        Run(m, 60, _ => new MetricSample { Kind = "auto-defend", RunId = 1 });
+        Run(m, 160, _ => Walk());
+        m.NoteFinished("move_to", 0);
+        Assert.InRange(m.Get("move_to", Metric.WalkedCt), 5950, 6050); // 2 x 160 ticks at 3 px/tick
+        Assert.Equal(60, m.Get("auto-defend", Metric.Ticks));
+    }
+
+    [Fact]
+    public void ToolSwingsThatDoNothingAndPlaceableSwingsAreFlagged()
+    {
+        var judge = new SwingJudge();
+        var m = new PlayMetrics();
+        var t = new TilePoint(5, 5);
+        int damage = 0;
+        for (int i = 0; i < 400; i++)
+        {
+            int anim = 20 - i % 20; // a swing every 20 ticks
+            // The first 4 swings work (damage goes up), then the tile takes none (out of real reach).
+            if (i % 20 == 5 && i < 80) damage += 20;
+            if (judge.Observe(anim, tool: true, t, damage, key: 1, hasTile: true) is { } ok) m.NoteToolSwing(ok);
+            m.Sample(new MetricSample { Kind = "mine", RunId = 3, WallMs = 16 }, _tick++);
+        }
+        Assert.Equal(19, m.Get("mine", Metric.ToolSwings)); // the 20th is still open
+        Assert.Equal(15, m.Get("mine", Metric.DeadSwings));
+        m.Sample(new MetricSample { Kind = "mine", RunId = 3, PlaceableSwings = 2 }, _tick++);
+        var r = m.Report();
+        Assert.Contains(r.Flags, f => f.StartsWith("mine: 15 of 19 tool swings did no damage"));
+        Assert.Contains(r.Flags, f => f.StartsWith("mine: 2 swing(s) with a placeable item"));
+    }
+
+    [Fact]
+    public void SwingJudgeCountsABrokenOrChangedTileAsEffective()
+    {
+        var j = new SwingJudge();
+        var t = new TilePoint(1, 1);
+        Assert.Null(j.Observe(10, true, t, 0, 7, true)); // starts
+        Assert.Null(j.Observe(5, true, t, 0, 7, true));
+        Assert.True(j.Observe(10, true, t, 0, 9, true)); // grass → mud: changed
+        Assert.Null(j.Observe(5, true, t, 0, 9, true));
+        Assert.True(j.Observe(10, true, t, 0, 9, false)); // broken
+        Assert.Null(j.Observe(10, false, null, 0, 0, false)); // no tool: no new swing
+    }
+
+    [Fact]
+    public void ItemsCraftsAndDeathsAreFlagged()
+    {
+        var m = new PlayMetrics();
+        Run(m, 10, _ => new MetricSample { Kind = "explore_caves", RunId = 4 });
+        m.NoteDroppedFull();
+        m.NoteCraftDropped(2);
+        m.NoteDeath("Spiked Jungle Slime", 10, 20);
+        var r = m.Report();
+        Assert.Contains(r.Flags, f => f.StartsWith("explore_caves: 1 item(s) left on the ground (inventory full)"));
+        Assert.Contains(r.Flags, f => f.StartsWith("craft: 2 crafted result(s) dropped"));
+        Assert.Contains(r.Flags, f => f.StartsWith("1 death(s): Spiked Jungle Slime at (10,20)"));
+        Assert.Equal("1 death(s): Spiked Jungle Slime at (10,20)", r.Flags[0]); // deaths come first
+    }
+
+    [Fact]
+    public void HitsInAShaftAndWhileWalkingAreFlagged()
+    {
+        var m = new PlayMetrics();
+        Run(m, 10, _ => new MetricSample { Kind = "dig_shaft", RunId = 5 });
+        for (int i = 0; i < 4; i++) m.NoteHit(10, HitSource.Contact, inShaft: true, _tick);
+        var r = m.Report();
+        Assert.Contains(r.Flags, f => f.StartsWith("dig_shaft: 4 hits taken in a shaft"));
+        Assert.Contains(r.Flags, f => f.StartsWith("dig_shaft: 4 hits taken while not fighting"));
+    }
+
+    [Fact]
+    public void StandingStillWithNoInputIsFlagged()
+    {
+        var m = new PlayMetrics();
+        Run(m, 1200, i => new MetricSample { Kind = "mine", RunId = 6, NoInput = i % 2 == 0 });
+        Assert.Contains(m.Report().Flags, f => f.StartsWith("mine: 50% of ticks standing still with no input"));
+        // wait is meant to stand still.
+        var w = new PlayMetrics();
+        Run(w, 1200, _ => new MetricSample { Kind = "wait", RunId = 6, NoInput = true });
+        Assert.Empty(w.Report().Flags);
+    }
+
+    [Fact]
+    public void IdleControlTimeIsFlagged()
+    {
+        var m = new PlayMetrics();
+        Run(m, 2400, _ => new MetricSample { Kind = "idle" });
+        Run(m, 2400, _ => Walk());
+        Assert.Contains(m.Report().Flags, f => f.StartsWith("idle: 50% of AI-control time"));
+    }
+
+    [Fact]
+    public void TheTenMinuteWindowForgetsOlderPlay()
+    {
+        var m = new PlayMetrics();
+        Run(m, 3600 * 15, _ => Walk(vx: 0.5f) with { InWeb = true }); // 15 min in webs
+        Run(m, 3600 * 12, _ => Walk()); // then 12 min clean
+        Assert.Equal(3600 * 15, m.Get("move_to", Metric.WebTicks));
+        Assert.Equal(0, m.Get("move_to", Metric.WebTicks, "10m"));
+        Assert.True(m.Get("move_to", Metric.Ticks, "10m") is >= 3600 * 10 and <= 3600 * 11);
+        Assert.DoesNotContain(m.Report("10m").Flags, f => f.Contains("cobwebs"));
+        Assert.Contains(m.Report("session").Flags, f => f.Contains("cobwebs"));
+        m.Reset();
+        Assert.Equal(0, m.Get("move_to", Metric.Ticks));
+        Assert.Empty(m.Report().Flags);
+    }
+
+    [Fact]
+    public void ALoadedWorldWithAnEarlierTickCounterKeepsTheSession()
+    {
+        var m = new PlayMetrics();
+        Run(m, 100, _ => Walk());
+        _tick = 5;
+        Run(m, 100, _ => Walk());
+        Assert.Equal(200, m.Get("move_to", Metric.Ticks));
+        Assert.Equal(100, m.Get("move_to", Metric.Ticks, "10m"));
+    }
+
+    [Fact]
+    public void SampleDoesNotAllocate()
+    {
+        var m = new PlayMetrics();
+        var kinds = new[] { "move_to", "auto-defend", "idle", "mine" };
+        for (int i = 0; i < 4000; i++)
+        {
+            m.NoteEvasion(i % 50 == 0, i % 7 == 0);
+            m.Sample(Walk(kinds[i / 1000]) with { Hittable = i % 3 == 0, InWeb = i % 11 == 0 }, _tick++);
+        }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 20000; i++)
+        {
+            m.NoteEvasion(i % 50 == 0, i % 7 == 0);
+            m.Sample(Walk(kinds[i % 4], vx: i % 9) with { Hittable = i % 3 == 0, InWeb = i % 11 == 0, X = i * 0.1f }, _tick++);
+        }
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 1024, "Sample allocated");
+    }
+
+    [Fact]
+    public void LogLineIsCompact()
+    {
+        var m = new PlayMetrics();
+        Run(m, 1800, i => Walk(vx: i % 90 < 25 && i > 60 ? 0.8f : 3f));
+        string line = m.LogLine();
+        Assert.StartsWith("[metrics] 10m: 30 s under AI control; move_to 30s | flags: move_to:", line);
+        Assert.DoesNotContain("\n", line);
+    }
+}

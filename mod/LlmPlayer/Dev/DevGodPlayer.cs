@@ -18,7 +18,8 @@ public sealed class DevGodPlayer : ModPlayer
 {
     public static bool On { get; private set; }
     private static int _hits, _saves;
-    private static long _damageTaken, _bossDamage, _ticks;
+    private static long _damageTaken, _bossDamage, _ticks, _damageDealt, _hittableTicks, _useTicks;
+    private static bool? _testInstance;
     private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt;
     private static readonly Dictionary<string, int> HitsBy = new();
     /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
@@ -29,7 +30,7 @@ public sealed class DevGodPlayer : ModPlayer
     {
         On = on;
         _hits = _saves = _worstHit = _kills = 0;
-        _damageTaken = _bossDamage = _ticks = 0;
+        _damageTaken = _bossDamage = _ticks = _damageDealt = _hittableTicks = _useTicks = 0;
         HitsBy.Clear();
         _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
         _dodgesAtReset = LlmPlayer.Tasks.Reflexes.Dodges;
@@ -49,6 +50,12 @@ public sealed class DevGodPlayer : ModPlayer
         WorstHit = _worstHit,
         DeathsPrevented = _saves,
         BossDamageDealt = _bossDamage,
+        // Every hit on an NPC (all of them, not only bosses), and the weapon uptime: ticks with any visible attackable
+        // hostile hittable by the held weapon right now (HittableNow) and how many of them had the weapon in use.
+        DamageDealt = _damageDealt,
+        HittableTicks = _hittableTicks,
+        UseTicks = _useTicks,
+        Uptime = _hittableTicks == 0 ? (double?)null : Math.Round((double)_useTicks / _hittableTicks, 3),
         Seconds = Math.Round(_ticks / 60.0, 1),
         Kills = _kills,
         PotionsUsed = LlmPlayer.Tasks.Reflexes.PotionsUsed - _potionsAtReset,
@@ -61,7 +68,34 @@ public sealed class DevGodPlayer : ModPlayer
         LastHits = _lastHits.ToArray(),
     };
 
-    public override void OnEnterWorld() => On = false;
+    public override void OnEnterWorld()
+    {
+        On = false;
+        _testInstance = null;
+    }
+
+    /// <summary>Is any visible attackable hostile hittable with the held weapon right now? Melee: within its reach
+    /// (to the nearest point of the hitbox) and not behind tiles (vanilla's melee hit needs Collision.CanHit unless the
+    /// NPC passes through tiles); ranged: line of sight within 20 tiles. Measurement only (dev_status.god.uptime).</summary>
+    public static bool HittableNow(Player p)
+    {
+        if (p.dead || !LlmPlayer.Tasks.CombatKit.IsWeapon(p.HeldItem)) return false;
+        int slot = p.selectedItem;
+        if (slot < 0 || slot >= 58 || LlmPlayer.Tasks.CombatKit.Candidate(p, slot) is not { Usable: true } c) return false;
+        var screen = Visibility.Screen;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0 || !LlmPlayer.Core.Combat.TargetRules.IsAttackable(LlmPlayer.Tasks.CombatKit.Traits(n))) continue;
+            if (!Visibility.IsEntityVisible(n, screen, p)) continue;
+            float d = LlmPlayer.Tasks.CombatKit.Offset(p, n).Length();
+            bool melee = c.Style == LlmPlayer.Core.Combat.WeaponStyle.Melee;
+            if (d > (melee ? c.ReachTiles : 20f)) continue;
+            if (melee ? n.noTileCollide || Collision.CanHit(p.position, p.width, p.height, n.position, n.width, n.height)
+                    : LlmPlayer.Tasks.CombatKit.LineOfSight(p, n))
+                return true;
+        }
+        return false;
+    }
 
     public override void OnHurt(Player.HurtInfo info)
     {
@@ -96,6 +130,13 @@ public sealed class DevGodPlayer : ModPlayer
     {
         if (Player.whoAmI != Main.myPlayer) return;
         _ticks++;
+        // Uptime (test instances only: it scans every NPC each tick): an independent "could a hit land now" check.
+        _testInstance ??= FastDevSystem.Gate().Allowed;
+        if (_testInstance == true && HittableNow(Player))
+        {
+            _hittableTicks++;
+            if (Player.itemAnimation > 0) _useTicks++;
+        }
         if (!On) return;
         Player.statLife = Player.statLifeMax2;
         Player.breath = Player.breathMax;
@@ -105,6 +146,7 @@ public sealed class DevGodPlayer : ModPlayer
     {
         if (Player.whoAmI != Main.myPlayer) return;
         if (target.life <= 0 && !target.townNPC && !target.friendly) _kills++;
+        if (!target.townNPC && !target.friendly) _damageDealt += damageDone;
         if (EntityReader.IsBoss(target) || target.type is Terraria.ID.NPCID.EaterofWorldsHead or Terraria.ID.NPCID.EaterofWorldsBody
                 or Terraria.ID.NPCID.EaterofWorldsTail)
             _bossDamage += damageDone;

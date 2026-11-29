@@ -315,6 +315,7 @@ public static class Crafting
         var left = p.GetItem(p.whoAmI, item, GetItemSettings.InventoryUIToInventorySettingsShowAsNew);
         if (left == null || left.IsAir) return 0;
         int n = left.stack;
+        Observe.PlayMetricsHost.M.NoteCraftDropped(n); // the result really drops here (CraftRoom refuses most of these first)
         int id = p.QuickSpawnItem(p.GetSource_Misc("LlmPlayer:craft"), left, n);
         var (tx, ty) = id >= 0 && id < Main.maxItems ? EntityReader.TileOf(Main.item[id]) : StateReader.StandingTile(p);
         drops.Add(new DroppedView(left.Name, n, tx, ty, id));

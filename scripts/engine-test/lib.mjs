@@ -192,6 +192,45 @@ export function validate(sc) {
   return p;
 }
 
+/**
+ * Failures of `expect.metrics` / `expect.no_flags` against get_metrics (window session, reset when the steps began):
+ * metrics keys are "kind.field" ("move_to.slowPct", "attack.uptimePct", "total.deadSwings"); a counter missing from the
+ * reply is 0 (zero counters are left out). no_flags: substrings no flag may contain ("cobwebs", "half speed").
+ */
+export function checkMetrics(expect = {}, play) {
+  const f = [];
+  if (!expect.metrics && !expect.no_flags) return f;
+  if (!play) return ["get_metrics: no reply (an older mod build?)"];
+  for (const [key, spec] of Object.entries(expect.metrics ?? {})) {
+    const dot = key.indexOf(".");
+    const kind = key.slice(0, dot), field = key.slice(dot + 1);
+    const src = kind === "total" ? play.total : play.kinds?.[kind];
+    const v = src?.[field] ?? 0;
+    if (!compare(spec, v)) f.push(`metrics ${key} = ${v}, expected ${spec}`);
+  }
+  for (const s of [].concat(expect.no_flags ?? [])) {
+    const hit = (play.flags ?? []).find((x) => x.includes(s));
+    if (hit) f.push(`metrics flag: ${hit}`);
+  }
+  return f;
+}
+
+/** One line of play metrics for a run: the flags, then per kind the headline numbers. */
+export function formatPlay(play) {
+  if (!play) return "";
+  const parts = [];
+  for (const [k, v] of Object.entries(play.kinds ?? {})) {
+    const bits = [`${v.seconds ?? 0}s`];
+    for (const [f, label] of [["slowPct", "slow%"], ["stops", "stops"], ["webTicks", "web"], ["replans", "replans"], ["routeSwitches", "switches"],
+      ["walkPerRoute", "walk/route"], ["uptimePct", "uptime%"], ["dodgeNoAttackPct", "dodgeNoAtk%"], ["dodges", "dodges"], ["hits", "hits"],
+      ["deadSwings", "deadSwings"], ["stillPct", "still%"]])
+      if (v[f] !== undefined && v[f] !== 0) bits.push(`${label} ${v[f]}`);
+    parts.push(`${k} ${bits.join(" ")}`);
+  }
+  return `${parts.join("; ")}${play.flags?.length ? `
+  flags: ${play.flags.join(" | ")}` : ""}`;
+}
+
 /** Benchmark numbers of a "report" scenario: dev_status.god counters and get_state's bosses (life left of each). */
 export function metricsOf(god, bosses) {
   const m = {};
@@ -261,8 +300,12 @@ export function benchRow(label, seen) {
     potions: r.potionsUsed ?? g.potionsUsed ?? 0,
     hits: g.hits ?? null,
     // An invasion run spans many attack/wait steps: the whole run's kills (god's counter), not the last attack's.
-    kills: seen.invasion ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
+    // bench_all_kills: every kill the player made (god's counter), not only the attack's own targets.
+    kills: seen.invasion || seen.allKills ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
     hitsBy: g.hitsBy ?? null,
+    // dev_status.god: damage dealt to every NPC, and the weapon uptime (share of hittable ticks with the weapon in use).
+    damageDealt: g.damageDealt ?? null,
+    uptime: g.uptime ?? null,
     dodges: r.dodges ?? g.defendDodges ?? 0,
     underFire: g.underFire ?? null,
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
@@ -318,6 +361,8 @@ export function summarize(rows) {
     ...(rs.some((r) => r.invasionLeftPct != null) ? { invasionLeftPct: mean(rs.filter((r) => r.invasionLeftPct != null).map((r) => r.invasionLeftPct)),
       invasionsBeaten: rs.filter((r) => r.invasionLeftPct === 0).length } : {}),
     enragedRuns: rs.filter((r) => r.enragedS > 0).length,
+    ...(rs.some((r) => r.uptime != null) ? { damageDealt: mean(rs.filter((r) => r.damageDealt != null).map((r) => r.damageDealt)),
+      uptime: mean(rs.filter((r) => r.uptime != null).map((r) => r.uptime)) } : {}),
     ...(rs.some((r) => r.shieldLeft != null) ? { shieldLeft: mean(rs.filter((r) => r.shieldLeft != null).map((r) => r.shieldLeft)),
       shieldsBroken: rs.filter((r) => r.shieldLeft === 0).length } : {}),
     ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
@@ -332,11 +377,13 @@ export function summaryTable(sum) {
   const items = sum.some((s) => s.items);
   const inv = sum.some((s) => s.invasionLeftPct != null);
   const sh = sum.some((s) => s.shieldLeft != null);
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : "") + (sh ? " shields broken | shield kills left |" : ""),
-    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "") + (sh ? "---|---|" : "")];
+  const up = sum.some((s) => s.uptime != null);
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : "") + (sh ? " shields broken | shield kills left |" : "") + (up ? " damage dealt | uptime % |" : ""),
+    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "") + (sh ? "---|---|" : "") + (up ? "---|---|" : "")];
   for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} | ${s.enragedRuns ?? 0} |`
     + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : "")
     + (inv ? ` ${s.invasionsBeaten ?? "-"} | ${f(s.invasionLeftPct)} |` : "")
-    + (sh ? ` ${s.shieldsBroken ?? "-"} | ${f(s.shieldLeft)} |` : ""));
+    + (sh ? ` ${s.shieldsBroken ?? "-"} | ${f(s.shieldLeft)} |` : "")
+    + (up ? ` ${f(s.damageDealt)} | ${s.uptime == null ? "-" : (s.uptime * 100).toFixed(0)} |` : ""));
   return lines.join("\n");
 }

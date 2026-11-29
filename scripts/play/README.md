@@ -14,6 +14,9 @@ server. Fair play rules apply exactly as through the MCP tools.
   (or patrols x1..x2 in legs). Fair (only visible stars), one bridge connection, bounded; exits 3 on a dead bridge
   (it never reloads the game).
 - `caves.py`: summarises an explore_caves result.
+- `metrics.sh [port] [10m|session] [--reset]`: the bot's own play metrics (get_metrics): flags (worst first, with an
+  example position) and a per-kind table (slow %, stops, webs, route switches, attack uptime, dodges, dead swings, …).
+  Read-only and fair; use it on instance 0 now and then to spot inefficiencies before the user does.
 
 Rule for scripts: every loop must end on its own (bounded iterations, and every bridge call has a deadline), and
 background jobs must be fully detached (`setsid … </dev/null >/dev/null 2>&1 &`) so they never keep a caller's

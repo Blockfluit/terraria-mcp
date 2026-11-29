@@ -150,7 +150,7 @@ client anyway, which is what a test instance with `render off` is.
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
   bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire, placeableBreakSwings}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
-  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
+  `damageDealt` (every hit on a non-town NPC), `hittableTicks` / `useTicks` / `uptime` (ticks with a visible attackable hostile hittable by the held weapon right now — melee: within reach, swing not blocked; ranged: line of sight within 20 tiles — and the share of them with the weapon in use; ~0.93 is the ceiling, the gaps between uses; test instances only); BENCH lines show `dealt` and `uptime`, tables a damage dealt / uptime % column, and `"bench_all_kills": true` counts every kill (god's counter) instead of the attack's own targets; `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
 
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
@@ -358,6 +358,15 @@ player below). `87-held-tool-pillar-then-dig` (pass/fail, user report "the bot t
 instead of a pickaxe"): move_to up a 2-wide Lihzahrd Brick shaft capped by Dirt with only Dirt Blocks, kept in the main inventory:
 pillar up, then dig the plug; `dev_status.god.placeableBreakSwings` (new swings with a placeable item in hand at a solid block) must
 stay 0.
+`89-goblin-crowd-uptime` / `89-goblin-dodge-uptime` (benchmarks, user report "attacking the goblins is really
+inefficient... fixed on getting somewhere even though it could hit a goblin... when it's dodging it stops with
+everything else"): 12 goblins (peons, thieves, warriors, archers, two sorcerers) / 4 archers + 2 sorcerers + a peon
+spawned on a 200-wide sky floor with a Goblin Army running (it adds its own), 300 life, 18 defense, Light's Bane /
+Platinum Bow, attack all 90 s vs auto-defend; read kills, dealt, uptime, damage, deaths. Before the weapon layer
+(`OpportunisticFire`: the weapon goes at whatever can be hit now, whatever the movement does) attack all with Light's
+Bane had 16-25 % uptime and died 2 of 3 times in the dodge case; after, 93-94 % and no deaths (bow 39 → 93 % in the
+crowd). `89-boss-eye-king-slime-weapon-layer` (benchmark): Eye of Cthulhu at night / King Slime by day on a lit floor,
+90 s, bow and sword: the regression check for boss fights.
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.
@@ -374,6 +383,38 @@ grass row itself / one row too high (the y to use, spots where it fits), on and 
 rule); placed over grass plants, on a platform and beside a chair (find sees all three); and near a spawn bed: placing
 outside and inside the house succeeds while mining the grass there names the bed-spawn rule.
 They are regression tests: some may fail until the behaviour they describe is fixed.
+
+## Play metrics (get_metrics) in engine scenarios
+
+`get_metrics` (MCP tool and bridge command, every instance: it measures only the bot's own play, so it is fair in
+instance 0 too; Core `PlayMetrics`, glue `Observe/PlayMetricsHost`) counts per task kind how the bot plays: path
+ticks below half the top speed on flat ground, full stops mid-path, cobweb ticks, replans / route switches / A→B→A
+oscillations, walked vs route length, attack uptime (a visible enemy in weapon reach or range with line of sight vs
+a weapon used), dodges (without attacking, ending in a hit anyway, jumps under a low ceiling), hits by source and in a
+shaft, tool swings that did nothing, swings with a placeable, still ticks, items left (full inventory, notable drops,
+crafted results), deaths, idle control time. `flags` lists the worst over fixed thresholds (`PlayMetrics.*Flag`) with an
+example position. The client log gets a `[metrics] 10m: …` line every 5 minutes of wall time;
+`scripts/play/metrics.sh [port] [10m|session] [--reset]` prints the flags and a table.
+
+The runner resets the metrics right before a scenario's steps and reads them (window `session`) after:
+
+- `"expect": {"metrics": {"move_to.slowPct": "<12", "move_to.webTicks": "<=20", "total.deadSwings": "<=2"}}`: keys
+  `kind.field` (or `total.field`) of the reply, compared like `expect.result`; a counter missing from the reply is 0.
+- `"expect": {"no_flags": ["cobwebs", "half speed"]}`: no flag may contain these texts.
+- `"print_metrics": true` (implied by `report`, `expect.metrics`, `expect.no_flags`) prints a `play:` line (headline
+  numbers per kind) and the flags under the scenario's PASS/FAIL or BENCH line. A benchmark only shows them.
+- `87-metrics-cobweb-cut` (pass/fail): scenario 86's cobweb corridor with a pickaxe must stay below every movement
+  flag; `87-metrics-cobweb-wade-control`: the same without a tool must count ≥ 60 web ticks (the flag fires).
+  `87-metrics-ledge-run`: scenario 86's ledge course (no natural spawns): at most 1 full stop, slowPct < 5,
+  walk/route < 1.3, no movement flag. Checked against the walk from before the edgejump fix (feat/v1 with 1101b9a
+  reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
+  ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
+
+Use it as a regression check for "obvious" inefficiencies: when a fix lands, add `expect.metrics`/`no_flags` to its
+scenario so a later change that brings the slowdown back fails. Measured on instance 3 (feat/v1 + metrics): ledge run
+(86) plain slowPct 0, 1 stop, walk/route 1.15-1.2; cobweb corridor with a pickaxe 5 web ticks, without a tool 1025 (flagged);
+King Slime (05) attack uptime 86%, 24 dodges; Goblin Army defend (79, Musket) auto-defend uptime 94%, dodges without
+attacking 1.7%; explore down 40 (86-dig-walkers) 73 tool swings, 4-5 without damage.
 
 ## 4. Other speed-ups
 

@@ -1,0 +1,244 @@
+using System.Diagnostics;
+using LlmPlayer.Control;
+using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Nav;
+using LlmPlayer.Core.Observe;
+using LlmPlayer.Core.Tasks;
+using LlmPlayer.Tasks;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+
+namespace LlmPlayer.Observe;
+
+/// <summary>
+/// Glue for Core's <see cref="PlayMetrics"/> (get_metrics): one <see cref="Sample"/> per tick the AI drives
+/// (TaskHost), one-line <c>Note…</c> calls at existing points (path adopted / dropped, hit, kill, death, stall cancel,
+/// dodge, item left behind, craft dropped), and a <c>[metrics]</c> line in the client log every 5 minutes of wall
+/// time. Fair: only the player's own body, controls and the tiles touching it; hostiles only when visible (the same
+/// check auto-defend uses). Main thread only.
+/// </summary>
+public static class PlayMetricsHost
+{
+    public static readonly PlayMetrics M = new();
+
+    public const double LogEveryS = 300;
+    private static readonly Stopwatch Clock = Stopwatch.StartNew();
+    private static double _lastMs = -1, _lastLogS;
+    private static bool _sampledSinceLog;
+    private static IGameTask<GameCtx>? _task;
+    private static int _runId, _placeableSeen;
+    private static readonly SwingJudge Swings = new();
+    private static Weapon? _weapon;
+    private static int _weaponItem = -1, _weaponAge;
+
+    // ---- one-line hooks ---------------------------------------------------------------------------------------------
+
+    /// <summary>The evasion ticked (Reflexes.Dodge, AttackTask).</summary>
+    public static void NoteEvasion(bool started, bool evading) => M.NoteEvasion(started, evading);
+
+    /// <summary>A movement task adopted a new path; <paramref name="replaced"/> = the follower it replaced while still
+    /// being followed (null when the old one had been dropped).</summary>
+    public static void NotePlan(PathFollower follower, PathFollower? replaced)
+    {
+        try { M.NotePlan(follower.Remaining.Select(s => s.Pos), replaced?.Remaining.Select(s => s.Pos)); }
+        catch (Exception e) { LlmPlayerMod.Log($"metrics: {e.Message}"); }
+    }
+
+    public static void NoteDropped(PathFollower follower)
+    {
+        try { M.NoteRouteDropped(follower.Remaining.Select(s => s.Pos)); }
+        catch (Exception e) { LlmPlayerMod.Log($"metrics: {e.Message}"); }
+    }
+
+    public static void NoteHit(Player p, Player.HurtInfo info)
+    {
+        var r = info.DamageSource;
+        var src = r.SourceProjectileType > 0 ? HitSource.Projectile : r.SourceNPCIndex >= 0 ? HitSource.Contact : HitSource.Other;
+        M.NoteHit(info.Damage, src, InShaft(p), Main.GameUpdateCount);
+    }
+
+    public static void NoteFinished(TaskReport r) =>
+        M.NoteFinished(r.Name, r.Status == GameTaskStatus.Succeeded ? 0 : r.Status == GameTaskStatus.Failed ? 1 : 2);
+
+    // ---- the tick ---------------------------------------------------------------------------------------------------
+
+    /// <summary>Once per tick while the AI drives, before the reflexes and the task act: the state the last update left
+    /// (velocity, the controls that were applied, the task and reflex that applied them).</summary>
+    public static void Sample(Player p, IGameTask<GameCtx>? task, bool reflexOwned)
+    {
+        try { SampleCore(p, task, reflexOwned); }
+        catch (Exception e)
+        {
+            // Never break play over a metric.
+            LlmPlayerMod.Log($"metrics: sample failed: {e.Message}");
+        }
+    }
+
+    private static void SampleCore(Player p, IGameTask<GameCtx>? task, bool reflexOwned)
+    {
+        double ms = Clock.Elapsed.TotalMilliseconds;
+        double wall = _lastMs < 0 ? 0 : ms - _lastMs;
+        _lastMs = ms;
+        if (!ReferenceEquals(task, _task))
+        {
+            _task = task;
+            if (task != null) _runId++;
+            Swings.Reset();
+        }
+        var intent = ControlState.Pending;
+        var (tx, ty) = StateReader.StandingTile(p);
+        string kind = task?.Name ?? "idle";
+        if (reflexOwned)
+            kind = Reflexes.Defending ? "auto-defend" : Reflexes.Surfacing ? "surfacing" : AutoPickup.Active ? "auto-pickup" : "reflex";
+
+        var follower = PathOverlayState.Follower;
+        bool onPath = !reflexOwned && task != null && follower != null && follower.RemainingSteps > 0;
+        bool plannedWait = false;
+        if (onPath)
+        {
+            var step = follower!.CurrentStep;
+            plannedWait = p.itemAnimation > 0
+                || step is { } st && (st.Kind is not (MoveKind.Walk or MoveKind.Jump or MoveKind.StepUp or MoveKind.Fall or MoveKind.DropThrough)
+                                      || st.Pos.X == tx && st.Pos.Y != ty) // straight up / down
+                || follower.FinalPos is { } end && Math.Max(Math.Abs(end.X - tx), Math.Abs(end.Y - ty)) <= 3;
+        }
+        var held = p.HeldItem;
+        bool weaponUse = p.itemAnimation > 0 && held != null && !held.IsAir && CombatKit.IsWeapon(held);
+        int placeable = Control.AiModPlayer.PlaceableBreakSwings;
+        int placeableDelta = Math.Max(0, placeable - _placeableSeen);
+        _placeableSeen = placeable;
+
+        var s = new MetricSample
+        {
+            Kind = kind,
+            RunId = task != null ? _runId : 0,
+            X = p.position.X / 16f,
+            Y = p.position.Y / 16f,
+            TileX = tx,
+            TileY = ty,
+            VelX = p.velocity.X,
+            VelY = p.velocity.Y,
+            MaxSpeed = Math.Max(Math.Max(p.maxRunSpeed, p.accRunSpeed), 0.5f),
+            RunAccel = Math.Max(p.runAcceleration, 0.01f),
+            OnPath = onPath,
+            PlannedWait = plannedWait,
+            Flat = !p.wet && FlatUnder(tx, ty),
+            InWeb = InWeb(p),
+            Hittable = Hittable(p),
+            WeaponUse = weaponUse,
+            JumpHeld = intent.Jump,
+            LowCeiling = intent.Jump && p.velocity.Y == 0f && LowCeiling(tx, ty),
+            NoInput = !intent.Left && !intent.Right && !intent.Jump && !intent.Down && !intent.Up && !intent.UseItem && !intent.Hook
+                      && p.itemAnimation == 0,
+            PlaceableSwings = placeableDelta,
+            WallMs = wall,
+        };
+        JudgeSwing(p, held, intent.CursorTile);
+        M.Sample(s, Main.GameUpdateCount);
+        _sampledSinceLog = true;
+        if (ms / 1000 - _lastLogS >= LogEveryS)
+        {
+            _lastLogS = ms / 1000;
+            if (_sampledSinceLog) LlmPlayerMod.Log(M.LogLine("10m"));
+            _sampledSinceLog = false;
+        }
+    }
+
+    private static void JudgeSwing(Player p, Item? held, TilePoint? cursor)
+    {
+        bool tool = held != null && !held.IsAir && (held.pick > 0 || held.axe > 0 || held.hammer > 0);
+        var t = Swings.Watching ?? cursor;
+        int damage = 0, key = -1;
+        bool has = false;
+        if (t is { } w && WorldGen.InWorld(w.X, w.Y))
+        {
+            damage = ToolReach.TileDamage(p, w.X, w.Y);
+            key = ToolReach.TileKey(w.X, w.Y);
+            has = Main.tile[w.X, w.Y].HasTile;
+        }
+        if (Swings.Observe(p.itemAnimation, tool, cursor, damage, key, has) is { } ok) M.NoteToolSwing(ok);
+    }
+
+    /// <summary>Feet on flat ground: no slope or half block under either foot, at least one solid.</summary>
+    private static bool FlatUnder(int x, int y)
+    {
+        bool any = false;
+        for (int c = x; c <= x + 1; c++)
+        {
+            if (!WorldGen.InWorld(c, y + 1)) return false;
+            var t = Main.tile[c, y + 1];
+            if (!t.HasTile || !(Main.tileSolid[t.TileType] || Main.tileSolidTop[t.TileType])) continue;
+            if (t.IsHalfBlock || t.Slope != Terraria.ID.SlopeType.Solid) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    /// <summary>A cobweb touching the hitbox (vanilla's sticky tile).</summary>
+    private static bool InWeb(Player p)
+    {
+        int x0 = (int)(p.position.X / 16f), x1 = (int)((p.position.X + p.width - 1) / 16f);
+        int y0 = (int)(p.position.Y / 16f), y1 = (int)((p.position.Y + p.height - 1) / 16f);
+        for (int x = x0; x <= x1; x++)
+            for (int y = y0; y <= y1; y++)
+                if (WorldGen.InWorld(x, y) && Main.tile[x, y] is { HasTile: true } t && t.TileType == TileID.Cobweb) return true;
+        return false;
+    }
+
+    /// <summary>A solid tile 1-2 rows above the head (head = feet row - 2).</summary>
+    private static bool LowCeiling(int x, int y)
+    {
+        for (int c = x; c <= x + 1; c++)
+            for (int r = y - 4; r <= y - 3; r++)
+                if (WorldGen.InWorld(c, r) && Main.tile[c, r] is { HasTile: true } t && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType])
+                    return true;
+        return false;
+    }
+
+    /// <summary>Walls on both sides of the body (a shaft, or a 3-wide tunnel down): at least 2 of the 3 body rows
+    /// solid within 1 tile left and right.</summary>
+    private static bool InShaft(Player p)
+    {
+        var (x, y) = StateReader.StandingTile(p);
+        return Side(x - 1, x - 2, y) && Side(x + 2, x + 3, y);
+
+        static bool Side(int a, int b, int y)
+        {
+            int n = 0;
+            for (int r = y - 2; r <= y; r++)
+                if (Solid(a, r) || Solid(b, r)) n++;
+            return n >= 2;
+        }
+    }
+
+    private static bool Solid(int x, int y) =>
+        WorldGen.InWorld(x, y) && Main.tile[x, y] is { HasTile: true } t && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType];
+
+    /// <summary>A visible hostile the weapon in hand (else auto-defend's, else the best one) can hit right now
+    /// (<see cref="CombatKit.NearestThreat"/>: melee reach, or ranged range with line of sight).</summary>
+    private static bool Hittable(Player p)
+    {
+        var held = p.HeldItem;
+        int key = held != null && !held.IsAir && CombatKit.IsWeapon(held) ? p.selectedItem : -1;
+        if (key != _weaponItem || ++_weaponAge > 120 || _weapon != null && !ReferenceEquals(_weapon.Item, p.inventory[_weapon.Slot]))
+        {
+            _weaponItem = key;
+            _weaponAge = 0;
+            _weapon = key >= 0 && CombatKit.Candidate(p, key) is { } c ? new Weapon(key, p.inventory[key], c)
+                : Reflexes.DefendWeapon is { } dw && CombatKit.Locate(p, dw) is >= 0 and var slot && CombatKit.Candidate(p, slot) is { } dc
+                    ? new Weapon(slot, p.inventory[slot], dc)
+                    : CombatKit.BestWeapon(p);
+        }
+        return _weapon != null && CombatKit.NearestThreat(p, _weapon) != null;
+    }
+
+    // ---- the command ------------------------------------------------------------------------------------------------
+
+    public static MetricsReport Report(string window, bool reset)
+    {
+        var r = M.Report(window);
+        if (reset) M.Reset();
+        return r;
+    }
+}

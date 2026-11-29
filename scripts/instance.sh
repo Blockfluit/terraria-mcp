@@ -53,7 +53,7 @@ case "$CMD" in
 esac
 
 PLAYER="" WORLD="" FRESH=0 MODSRC="" RES="" ALLMODS=0 CONTROL=1 WAIT=1 FORCE=0 LAUNCH=1
-RENDER="off" TIMESCALE="max" NOAUDIO=1 SPEED_SET=""
+RENDER="off" TIMESCALE="max" NOAUDIO=1 SPEED_SET="" PROBE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --player) [[ $# -ge 2 && -n "$2" ]] || { echo "--player needs a name" >&2; exit 2; }; PLAYER="$2"; shift 2 ;;
@@ -66,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     --no-wait) WAIT=0; shift ;;
     --no-launch) LAUNCH=0; shift ;;
     --force) FORCE=1; shift ;;
+    --probe) PROBE=1; shift ;;
     --render) [[ $# -ge 2 && "$2" =~ ^(off|minimal|full)$ ]] || { echo "--render needs off, minimal or full" >&2; exit 2; }
               RENDER="$2"; SPEED_SET+=r; shift 2 ;;
     --timescale) [[ $# -ge 2 && "$2" =~ ^([1-8]|max)$ ]] || { echo "--timescale needs 1..8 or max" >&2; exit 2; }
@@ -425,9 +426,13 @@ case "$CMD" in
       found=1
       if instance_running "$n"; then
         p="$(instance_port "$n")"
-        st="$(bridge_call "$p" get_state '{}' 3 || true)"
-        printf 'instance %s: running, pid %s, port %s, %s\n' "$n" "$(cat "$(pid_file "$n")")" "$p" \
-          "$( [[ "$st" == '{"id":1,"result"'* ]] && echo "in world: ${st:0:160}" || echo "no world / bridge busy")"
+        # The bridge takes one client and a new one replaces it, so probing kicks whoever owns the instance (seen: an
+        # agent's engine runs died with "connection closed"). Only probe with --probe.
+        if (( PROBE )); then
+          st="$(bridge_call "$p" get_state '{}' 3 || true)"
+          detail="$( [[ "$st" == '{"id":1,"result"'* ]] && echo "in world: ${st:0:160}" || echo "no world / bridge busy")"
+        else detail="bridge not probed (--probe to check; it disconnects the instance's current client)"; fi
+        printf 'instance %s: running, pid %s, port %s, %s\n' "$n" "$(cat "$(pid_file "$n")")" "$p" "$detail"
       else
         printf 'instance %s: stopped (%s)\n' "$n" "$(ls "$d"Worlds 2>/dev/null | grep '\.wld$' | tr '\n' ' ')"
       fi

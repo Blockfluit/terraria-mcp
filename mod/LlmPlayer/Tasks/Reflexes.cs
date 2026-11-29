@@ -336,7 +336,7 @@ public static class Reflexes
         }
         if (d.RetreatEnded) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "under_fire_retreat_end", Retreats = Fire.Retreats });
 
-        if (d.Action != FireAction.Shoot && _blindHeld)
+        if (d.Action is not (FireAction.Shoot or FireAction.Retreat) && _blindHeld)
         {
             // Blind fire over: let the shot finish, then give the task back its item (the defence restores its own).
             if (Arbiter.Defending) _blindHeld = false;
@@ -405,6 +405,16 @@ public static class Reflexes
                 if (!intent.Left && !intent.Right) _retreatBlocked = true;
                 _retreatStill = Math.Abs(p.velocity.X) < 0.1f ? _retreatStill + 1 : 0;
                 if (_retreatStill >= RetreatStillTicks) _retreatBlocked = true;
+                // Backing off owns only the run keys: a hostile in reach on the way is still hit (it used to walk away
+                // with the weapon idle while goblins stood in reach). The item goes back when the episode ends.
+                if (threat != null && _weapon is { } rw)
+                {
+                    _blindHeld = true;
+                    _loadout.ApplyAmmo(p);
+                    bool held = _lease.Hold(p, rw.Slot);
+                    bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
+                    intent = CombatKit.Aim(intent, p, rw, threat, fire: held && !voodoo, ref _lastUse, ballistics: DefendShots);
+                }
                 ControlState.Pending = intent;
                 return true;
             }
@@ -690,6 +700,7 @@ public static class Reflexes
             Others: others, LeftOk: RimGuard.DodgeAllowed(-1, rim.Left, rim.Right), RightOk: RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
             Space: BodySpace.Scan(grid, k)));
         if (dodge.Started) Dodges++;
+        Observe.PlayMetricsHost.NoteEvasion(dodge.Started, dodge.Evading);
         if (!dodge.Evading)
         {
             _lastJump = false;

@@ -1,0 +1,224 @@
+{
+ "name": "goblin crowd on a sky floor: attack all vs auto-defend (uptime)",
+ "why": "user report (Goblin Army, Light's Bane + Platinum Bow): attacking goblins is inefficient: fixed on getting somewhere while a goblin could be hit, and dodging stops everything else. 12 spawned goblins 16-34 tiles away (all inside attack's 40-tile radius, so attack all has to kill every one) (peons, thieves, warriors, archers, two sorcerers) on both sides of a 200-wide stone floor, natural spawns off; 300 life, 18 defense. Read kills (all of the player's), damage dealt, uptime (share of ticks with something hittable that had the weapon in use), damage taken and deaths. A Goblin Army is started (no_spawns: it adds no goblins of its own) so the spawned ones fight like invaders instead of wandering off by day.",
+ "anchor": {
+  "dx": -700
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -50,
+   "x2": 210,
+   "y2": 8,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 1,
+   "x2": 200,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "bench_all_kills": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 100,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 200
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "wear": [
+   "Platinum Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "Goblin Peon",
+    "x": 78,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 84,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 118,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 124,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Warrior",
+    "x": 72,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Warrior",
+    "x": 130,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 68,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 126,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": 66,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": 134,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Sorcerer",
+    "x": 74,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Sorcerer",
+    "x": 128,
+    "y": -1
+   }
+  ],
+  "invasion": "goblin army"
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "auto"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 90,
+   "stop_when_done": true,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "melee Light's Bane, attack all",
+    "params": {
+     "weapon": "Light's Bane"
+    }
+   },
+   {
+    "label": "Platinum Bow + Wooden Arrow, attack all",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Wooden Arrow"
+    }
+   },
+   {
+    "label": "melee Light's Bane, auto-defend (2 x wait 45 s)",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Light's Bane"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 45
+      },
+      "timeout_s": 120
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 45
+      },
+      "timeout_s": 120
+     }
+    ]
+   },
+   {
+    "label": "Platinum Bow, auto-defend (2 x wait 45 s)",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 45
+      },
+      "timeout_s": 120
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 45
+      },
+      "timeout_s": 120
+     }
+    ]
+   }
+  ]
+ }
+}

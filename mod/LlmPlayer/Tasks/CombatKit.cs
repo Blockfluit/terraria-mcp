@@ -203,6 +203,46 @@ public static class CombatKit
         return new DefendView(best, danger, nearby, flyer);
     }
 
+    /// <summary>A visible hostile the weapon layer may use the weapon on (<see cref="OpportunisticFire"/>).</summary>
+    public readonly record struct FireTarget(NPC Npc, FireCandidate C);
+
+    /// <summary>
+    /// Every visible attackable hostile within <paramref name="maxTiles"/> as <see cref="OpportunisticFire"/> sees it
+    /// (fair vision). Never town NPCs, critters or friendlies (<see cref="TargetRules"/>), never a Cultist decoy or a
+    /// Voodoo Demon over lava; <paramref name="exclude"/> drops more (a worm's own segments). Clear: melee = vanilla's
+    /// swing check (Collision.CanHit, or the NPC passes through tiles); ranged = line of sight.
+    /// </summary>
+    public static List<FireTarget> FireTargets(Player p, Weapon w, float maxTiles, Func<NPC, bool>? exclude = null)
+    {
+        var screen = Visibility.Screen;
+        var list = new List<FireTarget>();
+        GameTileGrid? grid = null;
+        bool melee = w.Style == WeaponStyle.Melee;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0 || !TargetRules.IsAttackable(Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            if (CultistRules.NeverShoot(n.type) || (exclude != null && exclude(n))) continue;
+            var off = Offset(p, n);
+            float d = off.Length();
+            if (d > maxTiles) continue;
+            if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
+            bool clear = melee ? n.noTileCollide || Collision.CanHit(p.position, p.width, p.height, n.position, n.width, n.height)
+                : LineOfSight(p, n);
+            float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
+            list.Add(new FireTarget(n, new FireCandidate(n.whoAmI, d, clear, n.life, closing, IsShooter(n), IsCaster(n))));
+        }
+        return list;
+    }
+
+    /// <summary>The hostile to use the weapon on now among <paramref name="targets"/> (<see cref="OpportunisticFire.Pick"/>):
+    /// <paramref name="preferred"/> if hittable, else the best hittable one; null if none.</summary>
+    public static NPC? PickFire(List<FireTarget> targets, Weapon w, float fireRange, int? preferred = null)
+    {
+        var cs = new List<FireCandidate>(targets.Count);
+        foreach (var t in targets) cs.Add(t.C);
+        return OpportunisticFire.Pick(cs, w.Style, w.Reach, fireRange, preferred, w.Stats.Damage) is { } id ? Main.npc[id] : null;
+    }
+
     /// <summary>Every visible hostile that hurts on contact, as <see cref="ShaftGuard"/> sees it (fair vision: on screen
     /// and lit, or Hunter): walkers, hoppers (slime AI) and flyers (noGravity), flagged when they pass through tiles.</summary>
     public static List<ShaftIntruder> ShaftIntruders(Player p)
