@@ -2,7 +2,7 @@ namespace LlmPlayer.Core.Nav;
 
 /// <summary>
 /// What the player's wings / rocket boots can do, in pixels and ticks. Measured in the engine (tModLoader 1.4.4,
-/// test instance, <c>dev_controls</c> traces; docs/bosses/flight.md): every standard wing climbs the same way and
+/// test instance, <c>dev_controls</c> traces; docs/flight.md): every standard wing climbs the same way and
 /// only the flight time and the horizontal speed differ.
 /// <list type="bullet">
 /// <item>Angel / Demon Wings 100 ticks, 6.25 px/tick in the air; Frozen 130, 6.75; Leaf 160, 7.5; Fledgling 25, no

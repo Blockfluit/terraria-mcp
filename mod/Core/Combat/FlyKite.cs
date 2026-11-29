@@ -93,3 +93,44 @@ public static class DashThreat
         return list;
     }
 }
+
+/// <summary>
+/// With wings, getting out of an arena end that a boss pins the player against (seen with the Twins: phase-2
+/// Spazmatism sat 10-15 tiles off the end and flamed the player there six times in 4 s, knockback pushing it into the
+/// wall): fly past the boss, over it when it isn't well above the player (else under it), until the boss is behind.
+/// Starts when less than <see cref="RoomTiles"/> of arena are left behind the player and the boss is within
+/// <see cref="NearTiles"/> on the open side.
+/// </summary>
+public sealed class Breakout
+{
+    public const float RoomTiles = 20f, NearTiles = 25f, OverMarginTiles = 3f;
+
+    private int _dir;
+    private bool _over;
+
+    public bool Active => _dir != 0;
+
+    public void Reset() => _dir = 0;
+
+    /// <returns>Direction and whether to climb (hold) while breaking out; null when not breaking out.</returns>
+    public (int Dir, bool Climb)? Plan(ArenaBounds? arena, float playerCx, float playerCy, in EnemyMotion boss)
+    {
+        if (arena is not { } a) return null;
+        float dx = boss.CX - playerCx;
+        if (_dir != 0)
+        {
+            // Done once the boss is behind (passed it), or the room ahead ran out.
+            bool passed = Math.Sign(dx) != _dir && MathF.Abs(dx) > boss.HalfW + 2f;
+            if (passed) _dir = 0;
+            else return (_dir, _over);
+        }
+        int toBoss = Math.Sign(dx);
+        if (toBoss == 0 || MathF.Abs(dx) > NearTiles) return null;
+        const float hw = PlayerPhysics.HitboxWidth / 2f;
+        float behind = toBoss > 0 ? playerCx - hw - a.X1 : a.X2 + 1f - (playerCx + hw);
+        if (behind >= RoomTiles) return null;
+        _dir = toBoss;
+        _over = boss.CY >= playerCy - OverMarginTiles; // not well above: go over it
+        return (_dir, _over);
+    }
+}

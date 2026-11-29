@@ -481,7 +481,7 @@ const TOOLS: ToolDef[] = [
         .enum(["head", "hands_first", "spazmatism_first"])
         .optional()
         .describe(
-          'Bosses with parts (Skeletron): "head" (default) shoots the head; "hands_first" shoots a visible hand (least life first) while one is alive, then the head. Movement and dodging always follow the head. The Twins: "spazmatism_first" targets Spazmatism (cursed flames) while it is alive and in sight, then Retinazer (without it: the nearer eye first, then the other).',
+          'Bosses with parts (Skeletron, Skeletron Prime): "head" (default) shoots the head; "hands_first" shoots a visible hand / arm (Prime: Cannon, Saw, Vice, Laser; least life first) while one is alive, then the head. Movement and dodging always follow the head. The Twins: "spazmatism_first" targets Spazmatism (cursed flames) while it is alive and in sight, then Retinazer (without it: the nearer eye first, then the other).',
         ),
       fallback: z
         .boolean()

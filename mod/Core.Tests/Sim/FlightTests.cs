@@ -7,7 +7,7 @@ namespace LlmPlayer.Core.Tests.Sim;
 
 /// <summary>
 /// Flight (wings, rocket boots, run boots) against the engine: control scripts played in a test instance with
-/// <c>dev_controls</c> (tModLoader 1.4.4, Classic; docs/bosses/flight.md) and the measured velocity every tick,
+/// <c>dev_controls</c> (tModLoader 1.4.4, Classic; docs/flight.md) and the measured velocity every tick,
 /// replayed through <see cref="FlightMath"/> (what the planners use) and <see cref="MiniPhysics"/> (the sim, written
 /// separately). Velocities in px/tick; each row k is the velocity after the k-th scripted tick.
 /// </summary>

@@ -408,7 +408,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).
         bool backOff = SwingRhythm(p, strategy, _lastBossDist, w.Reach);
         // Skeletron: whether the head spins, from its sprite's rotation (what the player sees) while it is visible.
-        bool? spinning = _type == NPCID.SkeletronHead ? _spin.Tick(visible ? npc.rotation : null) : null;
+        bool? spinning = _type is NPCID.SkeletronHead or NPCID.SkeletronPrime ? _spin.Tick(visible ? npc.rotation : null) : null;
         float keep = _isWall ? Math.Clamp(_keepGiven ?? WallRunner.DefaultGap, Strategies.MinKeepTiles, WallMaxKeep) : _keep;
         if (k.OnGround) _rocketArmed = false;
         var flight = ProfileBuilder.FlightLeft(p, _rocketArmed);
@@ -525,6 +525,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
 
+    /// <summary>Separately damageable parts: Skeletron's hands, Skeletron Prime's Cannon, Saw, Vice and Laser.</summary>
+    private static bool IsPartOf(int part, int boss) => boss == NPCID.SkeletronHead
+        ? part == NPCID.SkeletronHand
+        : part is NPCID.PrimeCannon or NPCID.PrimeSaw or NPCID.PrimeVice or NPCID.PrimeLaser;
+
     /// <summary>Bosses whose dashes fly_kite anticipates (<see cref="DashThreat"/>): Retinazer and Spazmatism.</summary>
     private static bool IsDasher(int type) => type is NPCID.Retinazer or NPCID.Spazmatism;
 
@@ -626,16 +631,16 @@ public sealed class AttackTask : IGameTask<GameCtx>
                + (eye ? ", shooting an eye" : "") + (end ? ", END OF THE BRIDGE" : "");
     }
 
-    /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands: visible, in line of sight,
-    /// least life first; <see cref="PartFocus"/>), or null.</summary>
+    /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands, Skeletron Prime's four arms:
+    /// visible, in line of sight, least life first; <see cref="PartFocus"/>), or null.</summary>
     private NPC? PickPart(Player p, NPC boss)
     {
-        if (boss.type != NPCID.SkeletronHead) return null;
+        if (boss.type is not (NPCID.SkeletronHead or NPCID.SkeletronPrime)) return null;
         var screen = Visibility.Screen;
         var parts = new List<PartFocus.Part>();
         foreach (var n in Main.npc)
         {
-            if (!n.active || n.type != NPCID.SkeletronHand || (int)n.ai[1] != boss.whoAmI) continue;
+            if (!n.active || !IsPartOf(n.type, boss.type) || (int)n.ai[1] != boss.whoAmI) continue;
             if (!TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
             parts.Add(new PartFocus.Part(n.whoAmI, n.life, CombatKit.Offset(p, n).Length(),
                 Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n)));

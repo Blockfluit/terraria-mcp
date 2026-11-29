@@ -154,16 +154,8 @@
   "alive": true
  },
  "benchmark": {
-  "repeat": 4,
+  "repeat": 6,
   "variants": [
-   {
-    "label": "fly_kite 20 spazmatism_first",
-    "params": {
-     "target_part": "spazmatism_first",
-     "strategy": "fly_kite",
-     "keep_distance": 20
-    }
-   },
    {
     "label": "kite 20 spazmatism_first (flight dodges)",
     "params": {

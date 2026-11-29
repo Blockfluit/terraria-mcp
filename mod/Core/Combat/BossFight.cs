@@ -306,6 +306,7 @@ public sealed class BossMovement
     private readonly Evasion _evasion;
     private readonly PlayerPhysics _phys;
     private readonly FlyKite _fly = new();
+    private readonly Breakout _breakout = new();
     private readonly Kiter _kiter = new();
     private readonly JumperDodge _jumper;
     private readonly SpinnerDodge _spinner = new();
@@ -332,6 +333,7 @@ public sealed class BossMovement
         _spinner.Reset();
         _wall.Reset();
         _fly.Reset();
+        _breakout.Reset();
         _jumperDodging = false;
     }
 
@@ -353,9 +355,12 @@ public sealed class BossMovement
         float nx = Math.Clamp(pcx, b.CX - b.HalfW, b.CX + b.HalfW), ny = Math.Clamp(pcy, b.CY - b.HalfH, b.CY + b.HalfH);
         float dx = nx - pcx, dy = ny - pcy, dist = MathF.Sqrt(dx * dx + dy * dy);
 
-        bool canL = leftOk && safeL, canR = rightOk && safeR;
-        if (i.Wall) return WallTick(i, me, pcx, dist, leftOk, rightOk, safeL, safeR);
         FlightNow? flight = _phys.Flight is { CanFly: true } ? i.Flight : null;
+        if (flight is { } fw && me.OnGround) _floorWing = fw.WingLeft;
+        // Flying, nothing underfoot is a step to fall from: only the arena's ends bound the plan in the air.
+        bool airFree = flight != null && !me.OnGround;
+        bool canL = leftOk && (safeL || airFree), canR = rightOk && (safeR || airFree);
+        if (i.Wall) return WallTick(i, me, pcx, dist, leftOk, rightOk, safeL, safeR);
         if (flight is { } fl && i.Strategy == AttackStrategy.FlyKite && !JumperDodge.IsJumper(b))
             return FlyTick(i, me, stand, fl, dx, dist, leftOk, rightOk, safeL, safeR);
         bool kites = i.Strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot or AttackStrategy.FlyKite
@@ -425,8 +430,14 @@ public sealed class BossMovement
 
         if (flight is { } f2)
         {
-            // Wings: the dodges may fly. In the air the plan holds the key while rising, as the jump pulse does.
-            bool hold = me.OnGround ? climb : me.VelY < 0f;
+            // Wings: the dodges may fly; the plan only jumps (holding the key while a jump rises, letting go once the
+            // wings would take over: holding on flew 50-70 tiles up, out of the arena).
+            bool hold = me.OnGround ? climb : me.VelY < 0f && !Flown(f2);
+            if (i.Strategy != AttackStrategy.Hold && !spinning && _breakout.Plan(i.Arena, pcx, pcy, b) is { } bo)
+            {
+                plan = bo.Dir; // pinned at an end: fly past the boss
+                hold = bo.Climb;
+            }
             var fd = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
                 safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers), leftOk, rightOk, f2));
             return Finish(i, me, fd.Dir, fd.Jump, fd.Evading && fd.Drop, fd.Evading, fd.Evading && fd.Started, fire, dist, cornered,
@@ -440,6 +451,11 @@ public sealed class BossMovement
             ? Finish(i, me, d.Dir, d.Jump, d.Drop, true, d.Started, fire, dist, cornered, crossing)
             : Finish(i, me, d.Dir, d.Jump, false, false, false, fire, dist, cornered, crossing);
     }
+
+    /// <summary>The wings / rockets have been used since the last refill (flight time below what it was on the floor).</summary>
+    private bool Flown(FlightNow f) => _phys.Flight is { } s && (s.WingTicks > 0 ? f.WingLeft < _floorWing - 0.5f : f.RocketArmed);
+
+    private float _floorWing = float.MaxValue;
 
     /// <summary>How far below the feet the flight forecasts look for the floor they would land on.</summary>
     public const int FlightFloorDepth = 24;
@@ -472,6 +488,13 @@ public sealed class BossMovement
         int kiterDir = _kiter.Plan(stand.X, i.Arena, b.CX - pcx, canL, canR, Kiter.TurnMargin(me.VelX, FlyTurnExtraTiles));
         int plan = Strategies.BossPlan(AttackStrategy.FlyKite, i.Style, dx, dist, i.ReachTiles, i.KeepTiles, false, kiterDir, canL, canR);
         var (hold, hover) = _fly.Plan(me, FlyKite.GroundBelow(i.Grid, me), fl);
+        float pcy = me.Y + 1f - PlayerPhysics.HitboxHeightPx / 32f;
+        if (_breakout.Plan(i.Arena, pcx, pcy, b) is { } bo)
+        {
+            plan = bo.Dir; // pinned at an end: fly past the boss
+            hold = bo.Climb;
+            hover = false;
+        }
         bool fire = i.CanSeeBoss && i.LineOfSight && dist <= FireTiles;
         bool cornered = Cornered(i.Arena, pcx, b);
         var others = WithDashes(me, i.Others, i.Dashers);

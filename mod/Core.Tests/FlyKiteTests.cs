@@ -105,4 +105,28 @@ public class FlyKiteTests
         Assert.True(f.Flying);
         Assert.True(f.Jump); // takes off
     }
+
+    [Fact]
+    public void Breakout_PinnedAtAnEnd_FliesPastTheBoss_OverItWhenLevel()
+    {
+        var b = new Breakout();
+        var arena = new ArenaBounds(0, 300);
+        var level = new EnemyMotion(16f, 40f, 2.5f, 2.5f, 0f, 0f);
+        Assert.Equal((1, true), b.Plan(arena, 5f, 40f, level));
+        // Keeps going until the boss is behind.
+        Assert.Equal((1, true), b.Plan(arena, 12f, 34f, level));
+        Assert.Null(b.Plan(arena, 21f, 30f, level));
+        Assert.False(b.Active);
+    }
+
+    [Fact]
+    public void Breakout_BossWellAbove_GoesUnder_AndNotWithRoomBehind()
+    {
+        var b = new Breakout();
+        var arena = new ArenaBounds(0, 300);
+        var high = new EnemyMotion(290f, 25f, 2.5f, 2.5f, 0f, 0f);
+        Assert.Equal((-1, false), b.Plan(arena, 296f, 40f, high));
+        var b2 = new Breakout();
+        Assert.Null(b2.Plan(arena, 150f, 40f, new EnemyMotion(160f, 40f, 2.5f, 2.5f, 0f, 0f)));
+    }
 }
