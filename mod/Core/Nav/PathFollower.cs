@@ -261,6 +261,7 @@ public sealed class PathFollower
         _carryJump = null;
         _ride = null;
         _rideDone = false;
+        _winStep = -1;
     }
 
     private static float Tx(TilePoint p) => p.X + PlayerPhysics.CenterOffset;
@@ -418,7 +419,7 @@ public sealed class PathFollower
                     _airborne = true;
                     int fd = Math.Sign(step.Pos.X - prev.X);
                     if (Carries(k, grid, fd, RunningArc.JumpPlan.None)) Press(fd, ref intent);
-                    else SteerInto(step.Pos, k, ref intent, LandingAim(_index, grid));
+                    else Land(_index, prev, k, grid, ref intent);
                 }
                 else Flow(k, ref intent);
                 return null;
@@ -503,7 +504,7 @@ public sealed class PathFollower
             // (e.g. on a platform above the planned row).
             else if (dir != 0 && (_carryJump != null || _phys.Flight?.CanFly != true)
                      && Carries(k, grid, dir, arc with { Sustain = _sustain, Held = _jumpHeld })) Press(dir, ref intent);
-            else SteerInto(t, k, ref intent, LandingAim(_index, grid));
+            else Land(_index, s, k, grid, ref intent);
             return null;
         }
 
@@ -957,8 +958,16 @@ public sealed class PathFollower
 
     private bool LandsOnPath(RunningArc.Landing l, int from, int dir, int depth)
     {
-        if (_grid == null || dir == 0 || l.FallTiles > MaxCarryFall) return false;
+        if (_grid == null) return false;
         var g = Cached(_grid);
+        int i = LandingStand(g, l, from, dir);
+        return i >= 0 && ContinuesFrom(g, l.X, l.VelX, i, dir, depth);
+    }
+
+    /// <summary>The step whose stand (or stretch) the landing stands on, -1 when it is off the path.</summary>
+    private int LandingStand(ITileGrid g, RunningArc.Landing l, int from, int dir)
+    {
+        if (dir == 0 || l.FallTiles > MaxCarryFall) return -1;
         var lk = l.Kinematics;
         int last = Math.Min(_steps.Count - 1, from + ResyncWindow - 1);
         for (int i = from; i <= last; i++)
@@ -967,17 +976,68 @@ public sealed class PathFollower
             if (i > from)
             {
                 // Stands the arc flies over: only plain moves the same way.
-                if (s.Kind is not (MoveKind.Walk or MoveKind.StepUp or MoveKind.Fall or MoveKind.Jump)) return false;
-                if ((s.Pos.X - _steps[i - 1].Pos.X) * dir <= 0) return false;
+                if (s.Kind is not (MoveKind.Walk or MoveKind.StepUp or MoveKind.Fall or MoveKind.Jump)) return -1;
+                if ((s.Pos.X - _steps[i - 1].Pos.X) * dir <= 0) return -1;
             }
-            if (BodyInLiquidOrLava(g, s.Pos)) return false;
+            if (BodyInLiquidOrLava(g, s.Pos)) return -1;
             if (MathF.Abs(lk.Y - s.Pos.Y) > 0.01f) continue;
             float along = (lk.X - Tx(s.Pos)) * dir;
-            if (along < -LandMargin) return false;
+            if (along < -LandMargin)
+            {
+                // Short of the planned landing on its own floor: the rest is walked (as after a jump an obstacle cut short).
+                return i == from && s.Kind is MoveKind.Jump or MoveKind.Fall && along >= -(ShortExt(g, s.Pos, dir) + LandMargin) ? i : -1;
+            }
             if (along > Stretch(g, i, dir) + LandMargin) continue;
-            return ContinuesFrom(g, lk.X, l.VelX, i, dir, depth);
+            return i;
         }
-        return false;
+        return -1;
+    }
+
+    /// <summary>
+    /// The landing keeps the run's speed over what comes next (a quality, not a safety check: <see cref="LandsOnRun"/>
+    /// already holds): the next jump has a running takeoff from where the body lands (or simply runs off its edge), the
+    /// next drop is run off. A landing a tile from the next ledge's wall is safe but loses all speed against it (the
+    /// careful jump there starts from a standstill), so among the takeoffs that work <see cref="RunningTakeoff"/>
+    /// prefers one that lands where the next one works too.
+    /// </summary>
+    private bool FlowsOn(ITileGrid g, RunningArc.Landing l, int from, int dir)
+    {
+        int i = LandingStand(g, l, from, dir);
+        if (i < 0) return false;
+        float x = l.X, v = l.VelX;
+        for (int guard = 0; guard < MaxLookahead; guard++)
+        {
+            int feet = _steps[i].Pos.Y;
+            int n = i + 1;
+            while (n < _steps.Count && n < i + MaxLookahead && IsFlatWalk(n, dir)) n++;
+            if (n >= _steps.Count) return true;
+            var next = _steps[n];
+            var src = _steps[n - 1].Pos;
+            int dx = next.Pos.X - src.X, dy = next.Pos.Y - src.Y;
+            if (Math.Sign(dx) != dir) return true; // a turn, a stop: nothing to keep
+            // Far enough before it that the takeoff is looked for on the way, at full speed.
+            if ((Tx(src) - x) * dir > 4f) return true;
+            switch (next.Kind)
+            {
+                case MoveKind.Jump when Math.Abs(dx) >= 2:
+                {
+                    var k = new PlayerKinematics(x, feet, v, 0f, true);
+                    if (dy >= 0 && RunningArc.Predict(g, k, dir, _phys, RunningArc.JumpPlan.None) is { } off
+                        && LandsOnPath(off, n, dir, 0)) return true;
+                    return FindTakeoff(g, k, n, src, dir, 0, false, out _, out _);
+                }
+                case MoveKind.Fall when dy > 1:
+                    return RunOffLands(g, x, v, feet, n, dir, 0);
+                case MoveKind.StepUp when Math.Abs(dx) == 1 && dy == -1:
+                case MoveKind.Fall when Math.Abs(dx) == 1 && dy == 1:
+                    x = Tx(next.Pos) - dir * ArriveTolerance;
+                    i = n;
+                    continue;
+                default:
+                    return true;
+            }
+        }
+        return true;
     }
 
     /// <summary>How far past the stand of step <paramref name="i"/> (tiles, the run's way) a landing still stands on the
@@ -995,11 +1055,11 @@ public sealed class PathFollower
     }
 
     /// <summary>Whole tiles past the jump source <paramref name="s"/> toward its target <paramref name="t"/> the body
-    /// can stand on the source's row (clear body, a full block or platform under the leading column), short of the
-    /// target's columns: the jump's approach (the follower runs it anyway: it takes off at the support's edge).</summary>
+    /// can stand on the source's row (clear body; a full block or platform under the leading column, or under the
+    /// trailing one at the floor's end), short of the target's stand: the jump's approach (the follower runs it anyway: it takes off at the support's edge).</summary>
     private int ApproachExt(ITileGrid g, TilePoint s, TilePoint t, int dir)
     {
-        int max = Math.Min(MaxApproach, Math.Abs(t.X - s.X) - 2), a = 0;
+        int max = Math.Min(MaxApproach, Math.Abs(t.X - s.X) - 1), a = 0;
         for (; a < max; a++)
         {
             int lead = dir > 0 ? s.X + a + 2 : s.X - a - 1;
@@ -1009,6 +1069,27 @@ public sealed class PathFollower
                 if (b.Kind is not (TileKind.Air or TileKind.Platform) || b.Web) return a;
             }
             var f = g.Get(lead, s.Y + 1);
+            // Past the floor's end the body still stands with its trailing column on the last tile.
+            if (!f.IsStandable || f.IsLowTop) return a + 1;
+        }
+        return a;
+    }
+
+    /// <summary>Whole tiles short of the landing stand <paramref name="t"/> (coming from -dir) the body can stand on
+    /// its row with clear body and a full block or platform under its trailing column: at most 2, what the Jump step
+    /// walks after a short landing.</summary>
+    private static int ShortExt(ITileGrid g, TilePoint t, int dir)
+    {
+        int a = 0;
+        for (; a < 2; a++)
+        {
+            int trail = dir > 0 ? t.X - a - 1 : t.X + a + 2;
+            for (int r = t.Y - 2; r <= t.Y; r++)
+            {
+                var b = g.Get(trail, r);
+                if (b.Kind is not (TileKind.Air or TileKind.Platform) || b.Web) return a;
+            }
+            var f = g.Get(trail, t.Y + 1);
             if (!f.IsStandable || f.IsLowTop) return a;
         }
         return a;
@@ -1076,14 +1157,15 @@ public sealed class PathFollower
         RunningArc.Predict(g, new PlayerKinematics(x, feet, v, 0f, true), dir, _phys, RunningArc.JumpPlan.None) is { } l
         && LandsOnPath(l, n, dir, depth);
 
-    /// <summary>A predicted careful landing (<see cref="BrakeFallLands"/>, <see cref="CarefulJumpLands"/>) stands at t,
-    /// slow enough to stop there.</summary>
-    private bool LandsAt(ITileGrid g, RunningArc.Landing? landing, TilePoint t)
+    /// <summary>A predicted careful landing (<see cref="BrakeFallLands"/>, <see cref="CarefulJumpLands"/>) stands in t's
+    /// landing window (<see cref="Window"/>), slow enough to stop before its far side.</summary>
+    private bool LandsAt(ITileGrid g, RunningArc.Landing? landing, TilePoint t, LandWindow win)
     {
         if (landing is not { } l || l.FallTiles > MaxCarryFall || BodyInLiquidOrLava(g, t)) return false;
-        if (MathF.Abs(l.Y - t.Y) > 0.01f || MathF.Abs(l.X - Tx(t)) > 0.4f) return false;
-        float stop = l.VelX * l.VelX / (2f * _brake);
-        return stop <= 0.3f && RunningArc.StandClear(g, l.X - stop - 0.2f, l.X + stop + PlayerPhysics.HitboxWidth + 0.2f, t.Y);
+        if (MathF.Abs(l.Y - t.Y) > 0.01f || l.X < win.Lo - 0.03f || l.X > win.Hi + 0.03f) return false;
+        float stopX = l.X + Math.Sign(l.VelX) * l.VelX * l.VelX / (2f * _brake);
+        if (stopX < win.Lo - 0.3f || stopX > win.Hi + 0.3f) return false;
+        return RunningArc.StandClear(g, Math.Min(l.X, stopX) - 0.2f, Math.Max(l.X, stopX) + PlayerPhysics.HitboxWidth + 0.2f, t.Y);
     }
 
     /// <summary>What the follower does at a drop it can't run through, predicted with its own steering: brake on the
@@ -1091,12 +1173,13 @@ public sealed class PathFollower
     /// landing in the air. True when that touches nothing and stands at the planned landing.</summary>
     private bool BrakeFallLands(ITileGrid g, float x, float v, int feet, TilePoint src, TilePoint t, int n, int dir)
     {
-        float brake = _brake, srcX = Tx(src), aim = LandingAim(n, g);
+        float brake = _brake, srcX = Tx(src);
+        var win = Window(n, src, g, cache: false);
         int Key(float px, float pv, bool ground) =>
-            !ground ? SteerIntoKey(t, px, pv, brake, aim)
+            !ground ? WindowKey(win, px, pv, brake)
             : SteerKey((px - srcX) * dir < ArriveTolerance ? srcX : Tx(t), px, pv, brake);
         return LandsAt(g, RunningArc.Predict(g, new PlayerKinematics(x, feet, v, 0f, true), dir, _phys, RunningArc.JumpPlan.None,
-            RunningArc.MaxTicks, Key), t);
+            RunningArc.MaxTicks, Key), t, win);
     }
 
     /// <summary>The careful jump (pressed now, held to the apex or the platform ceiling, steered into the target in the
@@ -1107,10 +1190,11 @@ public sealed class PathFollower
         if (_phys.Flight?.CanFly == true || ShaftLaunch(g, src, t, dir) != 0) return false;
         int ceiling = Pathfinder.JumpPlatformCeiling(g, src, t, 30);
         float rel = ceiling == int.MaxValue ? float.MaxValue : ceiling * PlayerPhysics.TilePx - 2f;
-        float brake = _brake, aim = LandingAim(n, g);
-        int Key(float px, float pv, bool ground) => ground ? dir : SteerIntoKey(t, px, pv, brake, aim);
+        float brake = _brake;
+        var win = Window(n, src, g, cache: false);
+        int Key(float px, float pv, bool ground) => ground ? dir : WindowKey(win, px, pv, brake);
         return LandsAt(g, RunningArc.Predict(g, new PlayerKinematics(x, feet, v, 0f, true), dir, _phys,
-            new RunningArc.JumpPlan(0, rel, (src.Y + 1) * PlayerPhysics.TilePx), RunningArc.MaxTicks, Key), t);
+            new RunningArc.JumpPlan(0, rel, (src.Y + 1) * PlayerPhysics.TilePx), RunningArc.MaxTicks, Key), t, win);
     }
 
     /// <summary>In mid-air (or about to leave the ground) on step _index: holding the key toward dir lands on the run.</summary>
@@ -1180,20 +1264,60 @@ public sealed class PathFollower
             _tkTick = int.MaxValue;
             return Takeoff.Wait;
         }
-        int ceiling = Pathfinder.JumpPlatformCeiling(grid, s, t, 30);
+        if (FindTakeoff(cg, k, j, s, dir, ChainDepth, true, out var best, out int delay, ticksToEdge))
+        {
+            _tkStep = j;
+            _tkNone = false;
+            _tkPlan = best;
+            _tkTick = _tick + delay;
+            return _tick >= _tkTick ? Takeoff.Now : Takeoff.Wait;
+        }
+        _tkStep = j;
+        _tkNone = true;
+        _tkRetry = _tick + 6;
+        return Takeoff.Fallback;
+    }
+
+    /// <summary>
+    /// The running jump for Jump step <paramref name="j"/> from <paramref name="k"/> (on the ground, moving toward it):
+    /// for a few release heights (lowest first) the first window of at least <see cref="MinWindow"/> takeoff ticks
+    /// whose arcs land on the path (<see cref="LandsOnPath"/>, chain depth <paramref name="depth"/>); the takeoff is the
+    /// window's middle. With <paramref name="preferFlow"/> the first such window whose landing also keeps the speed over
+    /// what follows (<see cref="FlowsOn"/>) wins; without one, the first window.
+    /// </summary>
+    private bool FindTakeoff(ITileGrid cg, PlayerKinematics k, int j, TilePoint s, int dir, int depth, bool preferFlow,
+        out RunningArc.JumpPlan best, out int delay, float ticksToEdge = -1f)
+    {
+        best = default;
+        delay = 0;
+        var t = _steps[j].Pos;
+        float speed = k.VelX * dir * PlayerPhysics.TilePx;
+        if (speed < 1f) return false;
+        if (ticksToEdge < 0f) ticksToEdge = ((Tx(s) - k.X) * dir + 1f) * PlayerPhysics.TilePx / speed;
+        int ceiling = Pathfinder.JumpPlatformCeiling(cg, s, t, 30);
         float ceilPx = ceiling == int.MaxValue ? float.MaxValue : ceiling * PlayerPhysics.TilePx - 2f;
-        float need = NeedRisePx(grid, s, t, dir);
-        int horizon = Math.Min(TakeoffHorizon, (int)MathF.Ceiling(ticksToEdge) + 2);
+        float need = NeedRisePx(cg, s, t, dir);
+        int horizon = Math.Clamp((int)MathF.Ceiling(ticksToEdge) + 2, 2, TakeoffHorizon);
         float refBottom = (s.Y + 1) * PlayerPhysics.TilePx;
+        bool found = false;
+        Span<RunningArc.Landing> lands = stackalloc RunningArc.Landing[TakeoffHorizon + 2];
+        float lastRel = float.NaN;
         foreach (float extra in new[] { 4f, 8f, 12f, 18f, 26f, 40f, float.MaxValue })
         {
             float rel = extra == float.MaxValue ? ceilPx : Math.Min(ceilPx, need + extra);
+            if (rel == lastRel) continue;
+            lastRel = rel;
             var plan = new RunningArc.JumpPlan(0, rel, refBottom);
             int bestLo = -1, bestLen = 0, lo = -1;
             for (int d = 0; d <= horizon + 1; d++)
             {
-                bool ok = d <= horizon && RunningArc.Predict(cg, k, dir, _phys, plan with { Delay = d }, RunningArc.MaxTicks + d) is
-                    { Jumped: true } l && LandsOnRun(l, j, runEnd, dir);
+                bool ok = false;
+                if (d <= horizon && RunningArc.Predict(cg, k, dir, _phys, plan with { Delay = d }, RunningArc.MaxTicks + d) is
+                        { Jumped: true } l && LandsOnPath(l, j, dir, depth))
+                {
+                    ok = true;
+                    lands[d] = l;
+                }
                 if (ok && lo < 0) lo = d;
                 if (!ok && lo >= 0)
                 {
@@ -1203,16 +1327,22 @@ public sealed class PathFollower
                 }
             }
             if (bestLen < MinWindow) continue;
-            _tkStep = j;
-            _tkNone = false;
-            _tkPlan = plan;
-            _tkTick = _tick + bestLo + (bestLen - 1) / 2;
-            return _tick >= _tkTick ? Takeoff.Now : Takeoff.Wait;
+            int mid = bestLo + (bestLen - 1) / 2;
+            if (!found)
+            {
+                found = true;
+                best = plan;
+                delay = mid;
+            }
+            if (!preferFlow) return true;
+            if (FlowsOn(cg, lands[mid], j, dir))
+            {
+                best = plan;
+                delay = mid;
+                return true;
+            }
         }
-        _tkStep = j;
-        _tkNone = true;
-        _tkRetry = _tick + 6;
-        return Takeoff.Fallback;
+        return found;
     }
 
     /// <summary>Running on without jumping (a little slower or faster than now too) lands on the run.</summary>
@@ -1281,15 +1411,72 @@ public sealed class PathFollower
     private void SteerInto(TilePoint t, PlayerKinematics k, ref ControlIntent intent, float? aim = null) =>
         Press(SteerIntoKey(t, k.X, k.VelX, _brake, aim ?? Tx(t)), ref intent);
 
-    internal static int SteerIntoKey(TilePoint t, float x, float vx, float brake, float aim)
+    internal static int SteerIntoKey(TilePoint t, float x, float vx, float brake, float aim) =>
+        WindowKey(new LandWindow(t.X, t.X + 2f - PlayerPhysics.HitboxWidth, aim, 0), x, vx, brake);
+
+    /// <summary>Where a careful landing may touch down (hitbox left edge between Lo and Hi) and where it settles (Aim);
+    /// Run != 0: the window goes on that way over the flat the path walks next (<see cref="Window"/>), so the landing
+    /// only has to be able to stop before its far side.</summary>
+    internal readonly record struct LandWindow(float Lo, float Hi, float Aim, int Run);
+
+    /// <summary>The move key of a careful landing into <paramref name="w"/>: -1 left, +1 right, 0 none.</summary>
+    internal static int WindowKey(in LandWindow w, float x, float vx, float brake)
     {
-        float lo = t.X, hi = t.X + 2f - PlayerPhysics.HitboxWidth;
-        if (x >= lo && x <= hi) return SteerKey(aim, x, vx, brake);
-        int dir = x < lo ? 1 : -1;
-        float room = dir > 0 ? hi - x : x - lo; // distance to the far side of the window
+        bool inside = x >= w.Lo && x <= w.Hi;
+        if (inside && w.Run == 0) return SteerKey(w.Aim, x, vx, brake);
+        int dir = inside ? w.Run : x < w.Lo ? 1 : -1;
+        float room = dir > 0 ? w.Hi - x : x - w.Lo; // distance to the far side of the window
         float allowed = MathF.Sqrt(2f * brake * Math.Max(0f, room - 0.15f));
         return vx * dir < allowed ? dir : -dir;
     }
+
+    /// <summary>Most flat tiles a landing window is extended over.</summary>
+    private const int MaxLandRun = 12;
+    private LandWindow _win;
+    private int _winStep = -1;
+
+    /// <summary>
+    /// The landing window of step <paramref name="i"/> (reached from <paramref name="from"/>). When the path walks on
+    /// the same way over flat ground (plain Walk steps on the landing's row) the window goes on over those stands, as far
+    /// as the air above them is open up to the highest a jump from here gets: landing anywhere on that flat is on the
+    /// path (every stand there was planned), nothing can catch the body on the way down, and the speed limit of
+    /// <see cref="WindowKey"/> leaves room to stop before the flat's end. So a careful landing no longer brakes to a
+    /// stop on its exact tile when the walk goes on (user report: "it knows where it is going to land and it stops at that
+    /// block for a fraction of a second"); this is what keeps the speed where <see cref="RunningArc"/> declines to
+    /// predict (slopes and half blocks under the landing: most natural terrain).
+    /// </summary>
+    private LandWindow Window(int i, TilePoint from, ITileGrid grid, bool cache = true)
+    {
+        if (cache && _winStep == i) return _win;
+        var t = _steps[i].Pos;
+        float lo = t.X, hi = t.X + 2f - PlayerPhysics.HitboxWidth;
+        int dir = Math.Sign(t.X - from.X), n = 0;
+        if (dir != 0 && !BodyInLiquidOrLava(grid, t))
+        {
+            int top = Math.Min(from.Y, t.Y) - 10;
+            while (n < MaxLandRun && i + n + 1 < _steps.Count && IsFlatWalk(i + n + 1, dir))
+            {
+                int col = dir > 0 ? t.X + n + 2 : t.X - n - 1; // the column the window grows into
+                bool clear = true;
+                for (int r = top; r <= t.Y && clear; r++) clear = grid.Get(col, r) is { Kind: TileKind.Air, Web: false };
+                if (!clear) break;
+                n++;
+            }
+        }
+        if (dir > 0) hi += n;
+        else lo -= n;
+        var w = new LandWindow(lo, hi, n > 0 ? Tx(t) : LandingAim(i, grid), n > 0 ? dir : 0);
+        if (cache)
+        {
+            _win = w;
+            _winStep = i;
+        }
+        return w;
+    }
+
+    /// <summary>Steer a careful landing of step <paramref name="i"/> into its <see cref="Window"/>.</summary>
+    private void Land(int i, TilePoint from, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent) =>
+        Press(WindowKey(Window(i, from, grid), k.X, k.VelX, _brake), ref intent);
 
     /// <summary>
     /// Where in the landing window of step <paramref name="i"/> a careful landing settles: the side the next step leaves
