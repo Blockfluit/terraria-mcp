@@ -103,7 +103,11 @@ public static class InventoryCommands
             }
             it.stack -= count;
             if (it.stack <= 0) it.TurnToAir();
-            return new { Dropped = name, Count = count, Slot = slot, Direction = pl.direction > 0 ? "right" : "left" };
+            return new
+            {
+                Dropped = name, Count = count, Slot = slot, Direction = pl.direction > 0 ? "right" : "left",
+                Warning = dropped.type == ItemID.EncumberingStone ? LlmPlayer.Inventory.PickupBlock.DropWarning : null,
+            };
         }, isAction: true);
 
         CommandRouter.Register("unequip", p =>

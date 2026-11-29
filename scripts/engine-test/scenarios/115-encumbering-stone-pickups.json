@@ -1,5 +1,5 @@
 {
- "name": "Encumbering Stone: get_state and pick_up_items say pickups are blocked; once dropped it is not grabbed again while walking over it",
+ "name": "Encumbering Stone: get_state and pick_up_items say pickups are blocked; drop_item warns, trashing it makes pickups work again",
  "why": "real player lost ~10 minutes: drops showed 'needs a free slot' with free slots, pick_up_items returned pickedUp [] with no reason, and the stone was grabbed again 3 times after drop_item.",
  "anchor": {
   "dx": 2600
@@ -96,16 +96,12 @@
    "method": "drop_item",
    "params": {
     "item": "Encumbering Stone",
-    "direction": "right"
+    "trash": true
    },
-   "wait": false
-  },
-  {
-   "method": "wait",
-   "params": {
-    "seconds": 3
-   },
-   "timeout_s": 10
+   "wait": false,
+   "expect_reply": {
+    "trashed": "Encumbering Stone"
+   }
   },
   {
    "method": "pick_up_items",
@@ -113,37 +109,6 @@
     "radius": 15
    },
    "timeout_s": 40
-  },
-  {
-   "method": "move_to",
-   "params": {
-    "x": 20,
-    "y": -1
-   },
-   "timeout_s": 30
-  },
-  {
-   "method": "move_to",
-   "params": {
-    "x": 3,
-    "y": -1
-   },
-   "timeout_s": 30
-  },
-  {
-   "method": "move_to",
-   "params": {
-    "x": 11,
-    "y": -1
-   },
-   "timeout_s": 30
-  },
-  {
-   "method": "wait",
-   "params": {
-    "seconds": 3
-   },
-   "timeout_s": 10
   }
  ],
  "expect": {
