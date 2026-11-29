@@ -1,0 +1,213 @@
+{
+ "name": "benchmark: explore down into an Underworld cavern with Demons and Hellbats waiting (gold armour, 260 life, bow + Light's Bane)",
+ "why": "instance-0 death: explore down entering the Underworld stayed ~60 s at the cavern's roof taking Demon sickles, Demon and Hellbat contact hits, died; metric deaths / hits / time",
+ "anchor": {
+  "dx": 300,
+  "y": 2170
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -44,
+    "y1": -14,
+    "x2": 44,
+    "y2": 74,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -42,
+    "y1": -12,
+    "x2": 42,
+    "y2": 72,
+    "clear": true
+   },
+   {
+    "x1": -42,
+    "y1": 0,
+    "x2": 42,
+    "y2": 30,
+    "tile": "Stone"
+   },
+   {
+    "x1": -42,
+    "y1": 68,
+    "x2": 42,
+    "y2": 72,
+    "tile": "Ash"
+   },
+   {
+    "x1": 8,
+    "y1": 68,
+    "x2": 22,
+    "y2": 69,
+    "clear": true
+   },
+   {
+    "x1": 8,
+    "y1": 68,
+    "x2": 22,
+    "y2": 69,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Musket Ball",
+    "count": 110
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 150
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   }
+  ],
+  "wear": [
+   "Gold Helmet",
+   "Gold Chainmail",
+   "Gold Greaves"
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "Demon",
+    "x": -18,
+    "y": 46
+   },
+   {
+    "npc": "Demon",
+    "x": 20,
+    "y": 50
+   },
+   {
+    "npc": "Hellbat",
+    "x": -8,
+    "y": 40
+   },
+   {
+    "npc": "Hellbat",
+    "x": 10,
+    "y": 38
+   },
+   {
+    "npc": "Hellbat",
+    "x": 2,
+    "y": 56
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 67
+   },
+   "timeout_s": 300
+  }
+ ],
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "platforms"
+   },
+   {
+    "label": "rope",
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 300
+      },
+      {
+       "name": "Musket Ball",
+       "count": 110
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 20
+      },
+      {
+       "name": "Torch",
+       "count": 60
+      },
+      {
+       "name": "Stone Block",
+       "count": 150
+      },
+      {
+       "name": "Wood Platform",
+       "count": 100
+      },
+      {
+       "name": "Rope",
+       "count": 300
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "expect": {}
+}

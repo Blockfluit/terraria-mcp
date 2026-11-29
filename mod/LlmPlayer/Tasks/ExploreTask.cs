@@ -1,4 +1,5 @@
 using LlmPlayer.Control;
+using LlmPlayer.Core.Combat;
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Inventory;
@@ -124,10 +125,21 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     /// <summary>explore_caves' platform cap and blocks-first rule, handed to every walk of this task
     /// (<see cref="MoveToTask.Budget"/>, <see cref="MoveToTask.PreferBlocks"/>).</summary>
     public Core.Build.PlatformBudget? Budget { get; init; }
+
+    /// <summary>Called between sub-tasks while standing (dig_shaft's lining); true = it is busy, skip this tick.</summary>
+    public Func<GameCtx, TilePoint, bool>? Between { get; init; }
+    /// <summary>Columns sideways a walking leg may end (down/up: <see cref="LateralReach"/>; dig_shaft: 0, straight).</summary>
+    public int Lateral { get; init; } = LateralReach;
+    /// <summary>A column torches never go into (dig_shaft's rope column: a torch there breaks the rope).</summary>
+    public int? NoTorchColumn { get; init; }
     public bool PreferBlocks { get; init; }
 
     private MoveToTask Walk(TilePoint to, bool allowDig, int tolerance = 1) =>
-        new(to, allowDig: allowDig, tolerance: tolerance, name: "explore") { Budget = Budget, PreferBlocks = PreferBlocks };
+        new(to, allowDig: allowDig, tolerance: tolerance, name: "explore") { Budget = Budget, PreferBlocks = PreferBlocks, Failures = _walkFailures };
+
+    /// <summary>Moves that failed in any of this call's walks: later legs avoid them too (seen in game: each leg went back
+    /// to the jump the last one got stuck at, five explore calls in a row).</summary>
+    private readonly Core.Nav.FailedMoves _walkFailures = new();
 
     public ExploreTask(ExploreDirection dir, int distance, bool allowDig = true, bool torches = true, bool surface = false)
     {
@@ -158,9 +170,15 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         }
 
         if (_torch != null) return TickTorch(ctx);
+        if (_lidQueue != null) return TickLid(ctx);
         if (_sealQueue != null) return TickSeal(ctx);
         if (_breakStep >= 0) return TickBreakThrough(ctx, here);
         if (_shaftWalk != null) return TickShaftWalk(ctx);
+        if (_dir == ExploreDirection.Down && --_lidCheckIn <= 0)
+        {
+            _lidCheckIn = LidCheckTicks;
+            if (TryLid(ctx, here)) return GameTaskStatus.Running;
+        }
         if (_alignTo != null) return TickAlign(ctx, here);
         if (_mine != null) return TickMine(ctx, here);
         if (_leg != null)
@@ -179,6 +197,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             _torchCheckIn = TorchCheckTicks;
             if (TryAutoTorch(ctx, here)) return GameTaskStatus.Running;
         }
+        // The caller's work between dig chunks (dig_shaft lines the shaft with rope here): true = busy this tick.
+        if (Between != null && Between(ctx, here)) return GameTaskStatus.Running;
         return Decide(ctx, here);
     }
 
@@ -336,7 +356,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             _failedTargets.Add(here);
             _shaftTop = _shaftStand = null;
             _shaftWalkTo = shaftTop;
-            _shaftWalk = Walk(shaftTop, allowDig: false, tolerance: 0);
+            // A lid this call put over the shaft is dug through on the way up.
+            _shaftWalk = Walk(shaftTop, allowDig: _lidBlocks > 0, tolerance: 0);
             _mode = $"climbing out of the shaft to {shaftTop}";
             return GameTaskStatus.Running;
         }
@@ -417,6 +438,93 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         return GameTaskStatus.Running;
     }
 
+    // ---- shaft lid: a row of blocks over the head when a walker is about to fall in (ShaftGuard) ---------------------
+
+    /// <summary>Lids (rows of 2 blocks) one explore call may place, and refused placements before it stops trying.</summary>
+    public const int MaxLids = 6, MaxLidRefusals = 3, LidCheckTicks = 10;
+    private List<TilePoint>? _lidQueue;
+    private PlaceTask? _lidPlace;
+    private int _lids, _lidRefusals, _lidCheckIn, _lidBlocks;
+    private string? _lidFor;
+
+    /// <summary>Blocks placed as shaft lids (counted in blocksUsed too).</summary>
+    public int LidBlocks => _lidBlocks;
+
+    /// <summary>
+    /// Down a shaft (at least <see cref="ShaftGuard.MinDepth"/> rows in, standing): when a visible hostile that walks,
+    /// hops or flies (not through tiles) is predicted to reach the open shaft above the head soon
+    /// (<see cref="ShaftGuard.Predict"/> over the fair-vision grid), stop the dig and close the shaft above the head with
+    /// two cheap blocks (<see cref="ShaftGuard.LidRow"/>, in vanilla reach). Fighters and slimes drop through platforms
+    /// toward a player below, so never platforms. The lid stays: the shaft below goes on.
+    /// </summary>
+    private bool TryLid(GameCtx ctx, TilePoint here)
+    {
+        var p = ctx.Player;
+        if (_lids >= MaxLids || _lidRefusals >= MaxLidRefusals || _shaftTop is not { } top || _rope != null) return false;
+        if (p.velocity.Y != 0f || _sidestepTo != null) return false;
+        int slot = HeldItemLease.BlockSlot(p);
+        if (slot < 0 || p.inventory[slot].stack < 2) return false;
+        var view = new ShaftView(here.X, top.Y + 1, here.Y);
+        if (view.FeetRow - view.TopRow < ShaftGuard.MinDepth) return false;
+        // Our own shaft columns, open above the head.
+        for (int y = view.HeadRow; y <= view.FeetRow; y++)
+            if (ctx.Grid.Get(here.X, y).IsSolid || ctx.Grid.Get(here.X + 1, y).IsSolid) return false;
+        var threat = ShaftGuard.Predict(ctx.Grid, view, CombatKit.ShaftIntruders(p));
+        if (threat is not { } t) return false;
+        int boost = p.inventory[slot].tileBoost;
+        var row = ShaftGuard.LidRow(ctx.Grid, view, (x, y) =>
+            ReachMath.InItemRange(p.position.X, p.position.Y, p.width, p.height, Player.tileRangeX, Player.tileRangeY, boost, x, y));
+        if (row is not { } r) return false;
+        // Stop the dig (it is planned again under the lid).
+        if (_mine != null)
+        {
+            _mine.OnCancel(ctx);
+            if (_mineTiles != null) _dug += _mineTiles.Count(m => !MineTask.HasMinableTile(m.X, m.Y));
+            _mine = null;
+            _mineTiles = null;
+        }
+        _alignTo = null;
+        _digNext = true;
+        _lidQueue = new List<TilePoint> { new(here.X, r), new(here.X + 1, r) };
+        _lidFor = t.Who.Name;
+        _mode = $"covering the shaft at row {r} ({t.Who.Name ?? "a hostile"} coming in ~{t.Ticks / 60f:0.0} s)";
+        Bridge.BridgeSystem.Emit(Bridge.EventNames.Reflex, new { Kind = "shaft_lid", Row = r, X = here.X, Threat = t.Who.Name, EtaTicks = t.Ticks });
+        RecentEvents.Add($"explore: covering the shaft above the head at row {r} ({t.Who.Name ?? "a hostile"} would fall in)");
+        ControlState.Pending = default;
+        return true;
+    }
+
+    private GameTaskStatus TickLid(GameCtx ctx)
+    {
+        var p = ctx.Player;
+        if (_lidPlace != null)
+        {
+            var st = _lidPlace.Tick(ctx);
+            if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
+            _lidPlace = null;
+            ControlState.Pending = default;
+            if (st == GameTaskStatus.Succeeded) { _blocksUsed++; _lidBlocks++; }
+            else _lidRefusals++;
+        }
+        while (_lidQueue!.Count > 0 && _lidRefusals < MaxLidRefusals)
+        {
+            var t = _lidQueue[0];
+            _lidQueue.RemoveAt(0);
+            if (!WorldGen.InWorld(t.X, t.Y)) continue;
+            var tile = Main.tile[t.X, t.Y];
+            if (tile.HasTile && Main.tileSolid[tile.TileType] && !Main.tileSolidTop[tile.TileType]) continue;
+            int slot = HeldItemLease.BlockSlot(p);
+            if (slot < 0) break;
+            _lidPlace = new PlaceTask(p, slot, t);
+            return GameTaskStatus.Running;
+        }
+        _lidQueue = null;
+        _lids++;
+        _mode = "digging";
+        _digNext = true;
+        return GameTaskStatus.Running;
+    }
+
     // ---- rope descent: a rope from the shaft's floor down a drop of any depth (RopeClimb) ----------------------------
 
     /// <summary>Ropes kept back (not hung by a descent) and the fewest a descent starts with.</summary>
@@ -486,7 +594,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
                     : _rope.WantsPlatform ? HeldItemLease.BuildItemFor(p, buildDown: true, 0)
                     : HeldItemLease.RopeSlot(p);
                 if (slot < 0) intent.UseItem = false;
-                else if (!_ropeLease.Hold(p, slot)) intent.UseItem = false;
+                else if (!_ropeLease.HoldNow(p, slot) || (_rope.WantsPickaxe && p.HeldItem.pick <= 0)) intent.UseItem = false;
                 if (slot < 0 && !_rope.WantsPickaxe && !_rope.WantsPlatform)
                 {
                     _rope = null;
@@ -714,7 +822,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _stallBest = Math.Max(_stallBest, _bestAlong);
         _leg = new MoveToTask(goal, allowDig: true, tolerance: ArrivalTolerance, name: "explore")
         {
-            Budget = Budget, PreferBlocks = PreferBlocks, DigToGoal = true,
+            Budget = Budget, PreferBlocks = PreferBlocks, DigToGoal = true, Failures = _walkFailures,
         };
         _mode = "digging up";
         return GameTaskStatus.Running;
@@ -937,7 +1045,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
 
     private TorchCell TorchCellAt(TilePoint t)
     {
-        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorchSpots.Contains(t)) return new TorchCell(false, false);
+        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorchSpots.Contains(t) || t.X == NoTorchColumn) return new TorchCell(false, false);
         var tile = Main.tile[t.X, t.Y];
         bool free = (!tile.HasTile || Main.tileCut[tile.TileType]) && tile.LiquidAmount == 0;
         return new TorchCell(free, tile.WallType != WallID.None);
@@ -1014,6 +1122,9 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _sealPlace?.OnCancel(ctx);
         _sealPlace = null;
         _sealQueue = null;
+        _lidPlace?.OnCancel(ctx);
+        _lidPlace = null;
+        _lidQueue = null;
         _breakTask?.OnCancel(ctx);
         _breakTask = null;
         _rope = null;
@@ -1079,7 +1190,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         int sign = _dir is ExploreDirection.Left or ExploreDirection.Up ? -1 : 1;
         var t = Surface
             ? ExploreTargets.Surface(ctx.Grid, here, sign, reach, stand, _failedTargets)
-            : ExploreTargets.Ahead(ctx.Grid, here, sign, horizontal, reach, LateralReach, stand, _failedTargets);
+            : ExploreTargets.Ahead(ctx.Grid, here, sign, horizontal, reach, horizontal ? LateralReach : Lateral, stand, _failedTargets);
         best = t ?? default;
         return t != null;
     }

@@ -147,8 +147,17 @@ public static class CombatKit
     public static bool IsBeam(int type) => type is ProjectileID.PhantasmalDeathray;
 
     /// <summary>Hostiles that hurt from afar with projectiles (<see cref="ThreatRules.RangedShooterDefendTiles"/>): the
-    /// Underworld's Demons and Voodoo Demons (sickles through blocks) and Fire Imps (burning spheres).</summary>
-    public static bool IsShooter(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp;
+    /// Underworld's Demons and Voodoo Demons (sickles through blocks), Fire Imps (burning spheres), the Goblin Army's
+    /// Archers (arrows: most of the hits in the spawn-camp engine scenario) and the teleporting casters
+    /// (<see cref="IsCaster"/>).</summary>
+    public static bool IsShooter(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp or NPCID.GoblinArcher
+        || IsCaster(n);
+
+    /// <summary>Casters that teleport next to the player and fire through blocks, frail and stopped by any hit: the Goblin
+    /// Sorcerer (40 life; a hit cancels its Chaos Ball volley until its next teleport, wiki) and the Dungeon's Dark Caster.
+    /// They come first (<see cref="ThreatRules.CasterPriorityTiles"/>): in the engine scenario a box beside a goblin
+    /// crowd died to Chaos Balls (42-56 hits) while the sword only reached the melee goblins.</summary>
+    public static bool IsCaster(NPC n) => n.type is NPCID.GoblinSorcerer or NPCID.DarkCaster;
 
     /// <summary>Hostiles this close (tiles) are forecast by auto-defend's evasion.</summary>
     public const float DodgeTiles = 16f;
@@ -185,13 +194,32 @@ public static class CombatKit
             bool shooter = IsShooter(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact, shooter)) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
-            float score = ThreatRules.Priority(d, closing, shooter);
+            float score = ThreatRules.Priority(d, closing, shooter, IsCaster(n));
             if (score >= bestScore) continue;
             if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
             best = n;
             bestScore = score;
         }
         return new DefendView(best, danger, nearby, flyer);
+    }
+
+    /// <summary>Every visible hostile that hurts on contact, as <see cref="ShaftGuard"/> sees it (fair vision: on screen
+    /// and lit, or Hunter): walkers, hoppers (slime AI) and flyers (noGravity), flagged when they pass through tiles.</summary>
+    public static List<ShaftIntruder> ShaftIntruders(Player p)
+    {
+        var screen = Visibility.Screen;
+        var list = new List<ShaftIntruder>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.damage <= 0 || n.friendly || n.townNPC || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var traits = Traits(n);
+            if (!TargetRules.IsAttackable(traits) && !TargetRules.IsUntouchableHazard(traits, n.damage)) continue;
+            var move = n.noGravity ? IntruderMove.Flyer
+                : n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? IntruderMove.Hopper : IntruderMove.Walker;
+            list.Add(new ShaftIntruder(n.Center.X / 16f, (n.position.Y + n.height) / 16f, n.velocity.X / 16f, move,
+                (int)MathF.Ceiling(n.height / 16f), n.noTileCollide, n.GivenOrTypeName));
+        }
+        return list;
     }
 
     /// <summary>The target's hitbox and motion for <see cref="ContactPredictor"/>, in tiles. Slimes and King Slime

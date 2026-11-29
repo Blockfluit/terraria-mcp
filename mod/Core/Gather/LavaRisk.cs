@@ -74,7 +74,8 @@ public static class LavaRisk
 
     /// <summary>Would the player standing at <paramref name="stand"/> (feet-left tile) be caught by lava from
     /// breaking <paramref name="target"/>, given its <paramref name="region"/> (<see cref="FlowRegion"/>)?</summary>
-    public static bool Endangers(IReadOnlySet<TilePoint> region, TilePoint target, TilePoint stand)
+    /// <param name="g">The grid, for the bridge rule (no block under either foot); without it that rule is skipped.</param>
+    public static bool Endangers(IReadOnlySet<TilePoint> region, TilePoint target, TilePoint stand, ITileGrid? g = null)
     {
         if (region.Count == 0) return false;
         if (target.Y == stand.Y + 1 && (target.X == stand.X || target.X == stand.X + 1)) return true;
@@ -88,9 +89,93 @@ public static class LavaRisk
             // Only a solid floor tile (region cells are never solid) with the lava's way right under it.
             if (!region.Contains(floor) && region.Contains(new TilePoint(floor.X, floor.Y + 1))) return true;
         }
+        // No block under either foot (a platform, or one still to be built) and the lava's way runs through the floor
+        // row: standing on a bridge over the pool. Seen in the engine test "Underworld end to end": the far crust tiles
+        // were mined from platforms move_to laid into the just-mined crust row; the sweep after the mine stepped to a
+        // platform's edge and the player dropped into the pool (2-3 x 64 damage, one death in 3 runs). One foot on a
+        // block holds the body (a ledge above a pit that fills).
+        var f0 = new TilePoint(stand.X, stand.Y + 1);
+        var f1 = new TilePoint(stand.X + 1, stand.Y + 1);
+        if (g != null && (region.Contains(f0) || region.Contains(f1)) && !g.Get(f0).BlocksBody && !g.Get(f1).BlocksBody)
+            return true;
         for (int dy = 0; dy < 3; dy++)
             for (int dx = 0; dx < 2; dx++)
                 if (region.Contains(new TilePoint(stand.X + dx, stand.Y - dy))) return true;
+        return false;
+    }
+
+    /// <summary>Rows under a floor cell that isn't a block <see cref="UnsafeStand"/> looks down for lava.</summary>
+    public const int FloorScan = 6;
+
+    /// <summary>
+    /// Is a stand (feet-left tile) itself exposed to lava, whatever is mined from it? True when a body cell holds lava,
+    /// or when one of the two floor cells isn't a block (a platform, open air, a cell where a platform would be built)
+    /// and lava lies under it within <see cref="FloorScan"/> rows before the next block: one step, a drop through the
+    /// platform or the lava filling that cell puts the player in it. A floor of blocks over lava (a crust) is
+    /// <see cref="Endangers"/>' business (only mining it opens the way). Unknown cells stop the scan (no lava seen).
+    /// For players without lava immunity; seen in the engine test "Underworld end to end": crust tiles mined from a
+    /// platform laid over the pool, then the walk off the platform's edge into the lava.
+    /// </summary>
+    /// <param name="oneBlockHolds">A stand with one foot on a block is fine (standing still to grab a drop, never for
+    /// working: a walk's last step or the sweep slid off such stands in engine scenarios 64 and 66).</param>
+    public static bool UnsafeStand(ITileGrid g, TilePoint stand, bool oneBlockHolds = false)
+    {
+        for (int dy = 0; dy < 3; dy++)
+            for (int dx = 0; dx < 2; dx++)
+                if (g.Get(stand.X + dx, stand.Y - dy).Kind == TileKind.Lava) return true;
+        int fy = stand.Y + 1;
+        bool b0 = g.Get(stand.X, fy).BlocksBody, b1 = g.Get(stand.X + 1, fy).BlocksBody;
+        if (g.Get(stand.X, fy).Kind == TileKind.Lava || g.Get(stand.X + 1, fy).Kind == TileKind.Lava) return true;
+        if (oneBlockHolds && (b0 || b1)) return false;
+        // A 1-wide gap between blocks: the 1.25-tile hitbox can't go in (the pathfinder's OverLava rule); the rim of a
+        // released half tile's hole in a vein (engine scenario 50).
+        if (b0 && !b1 && g.Get(stand.X + 2, fy).BlocksBody) return false;
+        if (b1 && !b0 && g.Get(stand.X - 1, fy).BlocksBody) return false;
+        // Either foot over lava counts, even with the other on a block: a relaxed rule (one block underfoot is enough)
+        // brought the touches back in engine scenarios 64 and 66 (the walk's last step or the drop sweep ended half on
+        // a platform over the pool and slid off). Costs a few tiles at a pit's bottom (scenario 50: 12 of 15).
+        for (int dx = 0; dx < 2; dx++)
+            for (int r = 1; r <= FloorScan + 1; r++)
+            {
+                var t = g.Get(stand.X + dx, stand.Y + r);
+                if (t.Kind == TileKind.Lava) return true;
+                if (t.BlocksBody || t.Kind == TileKind.Unknown) break;
+            }
+        return false;
+    }
+
+    /// <summary>The nearest stand (Manhattan distance, within <paramref name="radius"/>) that
+    /// <see cref="Nav.Pathfinder.CanStand(ITileGrid, TilePoint)"/> and isn't <see cref="UnsafeStand"/>: where to step
+    /// back to when a mine left the player over lava. Null if there is none.</summary>
+    public static TilePoint? NearestSafeStand(ITileGrid g, TilePoint from, int radius = 10)
+    {
+        TilePoint? best = null;
+        int bestCost = int.MaxValue;
+        for (int y = from.Y - radius; y <= from.Y + radius; y++)
+            for (int x = from.X - radius; x <= from.X + radius; x++)
+            {
+                // Higher up costs a little more (climbing), lower a little more too (a drop), sideways least.
+                int cost = Math.Abs(x - from.X) * 2 + Math.Abs(y - from.Y) * 3;
+                if (cost >= bestCost) continue;
+                var s = new TilePoint(x, y);
+                if (!Nav.Pathfinder.CanStand(g, s) || UnsafeStand(g, s)) continue;
+                // Both feet on blocks beats one over the edge.
+                if (!g.Get(x, y + 1).BlocksBody || !g.Get(x + 1, y + 1).BlocksBody) cost += 5;
+                if (cost >= bestCost) continue;
+                bestCost = cost;
+                best = s;
+            }
+        return best;
+    }
+
+    /// <summary>Does the flow region hold a dry pocket lava is about to cover: a cell without lava with a block right
+    /// under it (somewhere a walk could step)? Then the miner waits for the lava to settle before walking on (engine
+    /// scenario 86: a walk planned at once stepped into the shore's mined floor tiles as the pool flowed in). Holes over
+    /// the pool itself (a mined crust) are no such place, and waiting there let the drops sink (scenario 51).</summary>
+    public static bool FloodsAFloor(ITileGrid g, IReadOnlySet<TilePoint> region)
+    {
+        foreach (var c in region)
+            if (g.Get(c).Kind != TileKind.Lava && g.Get(c.X, c.Y + 1).BlocksBody) return true;
         return false;
     }
 

@@ -179,9 +179,18 @@ public sealed class RopeClimb
         return RopeStatus.Running;
     }
 
+    /// <summary>Feet row to hang at while digging the floor out: just above the stand (the rig's top row + the
+    /// measured 2.25), never higher. Holding Up all the time climbed an older rope above the rig (the same column of a
+    /// shaft used before) out of the pickaxe's reach: "couldn't dig (x,y) while hanging on the rope" (seen in play).</summary>
+    public float DigHangFeet => Math.Min(_srcY - 0.5f, _rigTop + RopeRide.TopFeet);
+
     private RopeStatus Dig(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
     {
-        intent.Up = true; // stay on the rope while the floor goes
+        // Stay on the rope while the floor goes: nothing held hangs still; Up only to get back up to the dig height,
+        // a little Down when an older rope above let the body climb past it.
+        float hang = DigHangFeet;
+        if (k.Y > hang + 0.25f) intent.Up = true;
+        else if (k.Y < hang - 0.4f && k.VelY < 0.05f) intent.Down = true;
         foreach (var t in _dig)
         {
             if (!g.Get(t).IsStandable) continue;

@@ -130,6 +130,8 @@ public sealed class MiniPhysics
         int jh = honey ? JumpModel.HoneyJumpHeight : _wet ? WetJumpHeight : JumpHeight;
         float liquidMove = honey ? JumpModel.HoneyMoveFactor : 0.5f;
 
+        if (Rope(c, tool)) return;
+
         Horizontal(c);
 
         if (c.Jump)
@@ -222,6 +224,76 @@ public sealed class MiniPhysics
         FallDamage(wetNow);
         UseItem(c, tool);
         Interact(c);
+    }
+
+    /// <summary>On a rope (rope tiles in the grid, '!'): the hitbox hangs centred on the column, Up/Down climb, Jump
+    /// lets go. Constants measured in the engine (see <see cref="RopeRide"/>). True when the tick was a rope tick.</summary>
+    public bool OnRope { get; private set; }
+    private int _ropeCol;
+    /// <summary>Ticks spent on a rope.</summary>
+    public int RopeTicks { get; private set; }
+
+    private int GrabRow(float y) => (int)MathF.Floor((y - 8f) / 16f);
+
+    private bool Rope(ControlIntent c, SimTool tool)
+    {
+        int centreCol = (int)MathF.Floor((X + W / 2f) / 16f);
+        if (!OnRope)
+        {
+            if (!(c.Up || c.Down) || !_g.Get(centreCol, GrabRow(Y)).Rope) return false;
+            OnRope = true;
+            _ropeCol = centreCol;
+            _jump = 0;
+        }
+        if (c.Jump && _releaseJump)
+        {
+            // Jump off: as from the ground (the normal code path takes it from velocity 0).
+            OnRope = false;
+            VY = 0f;
+            return false;
+        }
+        if (!c.Jump) _releaseJump = true;
+        RopeTicks++;
+        float cx = _ropeCol * 16 + 8 - W / 2f;
+        X = cx + (c.Right ? 6f : c.Left ? -6f : 0f);
+        // (Approximation: a snap into a wall beside the rope keeps the hitbox off it, leaning the other way.)
+        if (BoxBlocked(X, Y, X + W, Y + H))
+            foreach (float off in new[] { 6f, -6f })
+                if (!BoxBlocked(cx + off, Y, cx + off + W, Y + H)) { X = cx + off; break; }
+        VX = 0f;
+        if (c.Up) VY = VY > -3f ? Math.Max(-3f, Math.Min(VY, 0f) - 0.2f) : Math.Max(-8f, VY - 0.02f);
+        else if (c.Down) VY = Math.Min(10f, Math.Max(VY, 0f) + (VY < 2f ? 0.2f : 0.1f));
+        else
+        {
+            VY *= 0.7f;
+            if (Math.Abs(VY) < 0.1f) VY = 0f;
+        }
+        if (VY < 0f)
+        {
+            float ny = Y + VY;
+            if (!_g.Get(_ropeCol, GrabRow(ny)).Rope)
+            {
+                // The top: the feet stop 2.25 rows under the top rope tile (grab row = the top tile).
+                int top = GrabRow(Y);
+                while (_g.Get(_ropeCol, top - 1).Rope) top--;
+                ny = Math.Max(ny, (top + 2.25f + 1f) * 16f - H);
+                VY = 0f;
+            }
+            float up = CollideY(ny - Y, false, out _);
+            Y += up;
+        }
+        else if (VY > 0f)
+        {
+            float d = CollideY(VY, c.Down, out _);
+            if (d < VY) VY = 0f; // landed (a floor under the rope)
+            Y += d;
+            if (!_g.Get(_ropeCol, GrabRow(Y)).Rope) OnRope = false; // off the bottom: falls from here
+        }
+        _fallStart = (int)(Y / 16f);
+        if (c.Down) DownTicks++;
+        if (Overlaps(X, Y, k => k is TileKind.Lava or TileKind.Hazard)) Hurt ??= $"touched lava/hazard at tick {Ticks}";
+        UseItem(c, tool);
+        return true;
     }
 
     private void Horizontal(ControlIntent c)

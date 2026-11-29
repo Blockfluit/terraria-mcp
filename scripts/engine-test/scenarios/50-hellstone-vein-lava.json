@@ -1,6 +1,6 @@
 {
  "name": "mine a Hellstone vein beside lava in the Underworld (no lava immunity)",
- "why": "gear plan: Molten armour needs 135 Hellstone; in the Underworld every mined Hellstone tile releases half a tile of lava, and touching hellstone burns; the real loadout; no_spawns: natural Underworld spawns (Bone Serpents killed the 160-life miner in 2 of ~8 runs) are a combat question, not this terrain test's",
+ "why": "gear plan: Molten armour needs 135 Hellstone; in the Underworld every mined Hellstone tile releases half a tile of lava, and touching hellstone burns; the real loadout; no_spawns: natural Underworld spawns (Bone Serpents killed the 160-life miner in 2 of ~8 runs) are a combat question, not this terrain test's; >=11 of 15 since the dry-stand rule: the bottom-row tiles under the lava the vein released (and stands straddling that pit) are skipped as 'lava risk' (that needs Obsidian Skin)",
  "anchor": {
   "dx": 300,
   "y": 2290
@@ -130,7 +130,7 @@
   "task": "succeeded",
   "alive": true,
   "inventory": {
-   "Hellstone": ">=14"
+   "Hellstone": ">=11"
   }
  },
  "report": true,

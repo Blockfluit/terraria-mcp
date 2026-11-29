@@ -335,7 +335,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (kiting) planDir = _kiter.Plan(sx, _arena, off.X, safeL && (_arena?.Allows(sx, -1) ?? true), safeR && (_arena?.Allows(sx, 1) ?? true));
         // Everything else nearby too (other segments, a flock, a crowd) and the shots coming in: NearbyThreats.
         var dodge = _evasion.Tick(new EvasionInputs(k, wormSegs != null && aimAt != npc ? SegMotion(aimAt) : Motion(npc), w.Style, planDir, false,
-            ContactPredictor.FloorBelow(ctx.Grid, k), safeL, safeR, Others: OthersNear(p, aimAt.whoAmI)));
+            ContactPredictor.FloorBelow(ctx.Grid, k), safeL, safeR, Others: OthersNear(p, aimAt.whoAmI),
+            Space: BodySpace.Scan(ctx.Grid, k)));
         if (dodge.Started) _stats.AddDodge();
 
         Progress = $"{_targetName} {npc.life}/{npc.lifeMax} life, {dist:0} tiles, {_loadout.Label(p)}, {Strategies.Name(strategy)}"

@@ -1,0 +1,44 @@
+{
+ "name": "Melee crowd in a 3-high corridor (dodges under a low ceiling)",
+ "why": "the user saw the bot dodge by jumping in a restricted space where the jump is cut short, taking the hit anyway. Evasion now forecasts with the real ceiling and walls (BodySpace): a jump that can't clear the threat isn't chosen. A 100-wide corridor 3 tiles high (stone floor and roof, closed ends) in the sky, Goblin Warriors/Thieves/Peons and Zombies walking in from both sides, the real kit (18 defense, 300 life); attack all for 90 s. Compare hits taken before/after the fix.",
+ "anchor": { "dx": 300 },
+ "terrain": [
+  { "x1": -60, "y1": -20, "x2": 60, "y2": 10, "clear": true },
+  { "x1": -55, "y1": 1, "x2": 55, "y2": 4, "tile": "Stone" },
+  { "x1": -55, "y1": -6, "x2": 55, "y2": -3, "tile": "Stone" },
+  { "x1": -55, "y1": -2, "x2": -52, "y2": 0, "tile": "Stone" },
+  { "x1": 52, "y1": -2, "x2": 55, "y2": 0, "tile": "Stone" },
+  { "x1": -51, "y1": -2, "x2": 51, "y2": 0, "wall": "Stone" },
+  { "x1": -40, "y1": -2, "tile": "Torches" },
+  { "x1": -20, "y1": -2, "tile": "Torches" },
+  { "x1": 0, "y1": -2, "tile": "Torches" },
+  { "x1": 20, "y1": -2, "tile": "Torches" },
+  { "x1": 40, "y1": -2, "tile": "Torches" }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true, "clear_items": true, "no_spawns": true, "x": 0, "y": 0, "clear_inventory": true,
+  "items": [ { "name": "Light's Bane" }, { "name": "Platinum Bow" }, { "name": "Wooden Arrow", "count": 999 }, { "name": "Healing Potion", "count": 4 } ],
+  "life_max": 300, "life": 300,
+  "wear": [ "Ancient Gold Helmet", "Ancient Shadow Scalemail", "Ancient Shadow Greaves", "Shackle", "Hermes Boots" ],
+  "clear_buffs": true, "time": "12:00", "hardmode": false, "god": false, "invasion": "none",
+  "spawn": [
+   { "npc": "Goblin Warrior", "x": 14, "y": 0 }, { "npc": "Goblin Thief", "x": 20, "y": 0 }, { "npc": "Goblin Peon", "x": 26, "y": 0 },
+   { "npc": "Goblin Warrior", "x": 34, "y": 0 }, { "npc": "Goblin Thief", "x": -16, "y": 0 }, { "npc": "Goblin Peon", "x": -24, "y": 0 },
+   { "npc": "Zombie", "x": -32, "y": 0 }, { "npc": "Goblin Warrior", "x": -40, "y": 0 }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  { "method": "set_reflexes", "params": { "auto_defend": true, "quick_heal_threshold": 0.4 }, "timeout_s": 5 },
+  { "method": "attack", "params": { "target": "all", "weapon": "Light's Bane", "radius": 40, "heal_below": 0.4, "retreat_below": 0 }, "run_s": 90, "stop_when_done": true, "may_fail": true }
+ ],
+ "expect": { "alive": true },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   { "label": "corridor 3-high, Light's Bane, attack all" },
+   { "label": "corridor 3-high, Platinum Bow, attack all", "params": { "weapon": "Platinum Bow", "ammo": "Wooden Arrow" } }
+  ]
+ }
+}

@@ -48,7 +48,7 @@ describe("registerTools", () => {
     expect(names).toEqual(
       [
         "get_control", "request_control", "set_nameplate", "get_state", "get_map", "get_entities", "find",
-        "get_inventory", "get_task", "cancel_task", "move_to", "explore", "mine", "mine_area",
+        "get_inventory", "get_task", "cancel_task", "move_to", "explore", "dig_shaft", "mine", "mine_area",
         "chop_tree", "pick_up_items", "select_hotbar", "equip", "use_item", "place", "craft",
         "list_recipes", "attack", "set_reflexes", "wait", "talk_to_npc", "wait_for_task",
         "build_platforms", "unequip", "buy", "sell", "nurse_heal", "mine_vein",

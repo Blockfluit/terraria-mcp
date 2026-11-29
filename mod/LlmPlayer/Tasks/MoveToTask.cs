@@ -1,6 +1,8 @@
+using LlmPlayer.Core.Combat;
 using LlmPlayer.Control;
 using LlmPlayer.Core.Build;
 using LlmPlayer.Core.Gather;
+using LlmPlayer.Core.Inventory;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
@@ -22,6 +24,13 @@ namespace LlmPlayer.Tasks;
 /// that moved, and on reaching the end of a partial plan (goal beyond the planning window).</item>
 /// <item>Replans keep the current partial target (<see cref="RouteCommitment"/>): each plan used to choose one from
 /// scratch, and plans from either end of a pool flipped between two (seen in game, until the stall watchdog).</item>
+/// <item>A periodic replan's path replaces the one being followed only when it reaches the goal where the current one is
+/// partial, or heads for the same target and is clearly cheaper on what's left (<see cref="ReplanPolicy"/>); one that
+/// finds nothing leaves the current path alone. Seen in game: walks switched routes a few tiles in, again and again.</item>
+/// <item>Moves the follower gets stuck on (Stuck: a NeedsReplan is the path changing, not failing) cost more in later plans and are
+/// left out after two failures; <see cref="FailedMoves.MaxFailures"/> of them without getting closer ends the walk with
+/// the moves and reasons (<see cref="FailedMoves"/>). Seen in game: route A stuck, B taken, A again, until the 20 s
+/// watchdog, five explore calls in a row.</item>
 /// <item>Fails after 5 consecutive failed replans (a plan that fails, or a follower that gets stuck/derailed
 /// without completing any step), with the last reason, and after the same Stuck/NeedsReplan from the same tile
 /// <see cref="ReplanGuard"/> times however much the plans in between progressed.</item>
@@ -44,8 +53,14 @@ namespace LlmPlayer.Tasks;
 /// call <see cref="OnCancel"/> if the parent is cancelled or abandons it. It finishes cleanly on its own
 /// (keys released, item restored) when it returns Succeeded/Failed.
 /// </summary>
-public sealed class MoveToTask : IGameTask<GameCtx>
+public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 {
+    /// <summary>false (move_to defend: false): auto-defend never pauses this walk to fight (a breakout through a crowd:
+    /// in the Goblin Army engine scenario move_to with auto-defend on stalled 20+ s at the door, fighting each goblin).
+    /// Quick-heal still works.</summary>
+    public bool Defend { get; init; } = true;
+    public bool Uninterruptible => !Defend;
+
     public const int MaxConsecutiveFailures = 5, MaxLearnedReplans = 15;
     private int _learnedReplans;
     private const int UnknownReplanTicks = 120, EntityReplanTicks = 60, RetryDelayTicks = 20, DoorRetryTicks = 10;
@@ -71,7 +86,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             int platforms = HeldItemLease.PlatformCount(p), blocks = HeldItemLease.BlockCount(p);
             return new MoveToResult(TorchesPlaced, Math.Max(0, _startPlatforms - platforms), Math.Max(0, _startBlocks - blocks),
                 platforms, _reserveReleased,
-                _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null);
+                _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null,
+                RopeRides > 0 ? RopeRides : null);
         }
     }
 
@@ -145,6 +161,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     private TrailLeg Trail => _trail ??= new TrailLeg(_entityId == null ? TravelMemory.Current : null);
     private readonly ReplanGuard _repeats = new();
     private readonly RouteCommitment _route = new();
+    /// <summary>Moves that failed while followed: later plans avoid them; failing on and on without getting closer ends
+    /// the walk with what failed (<see cref="FailedMoves"/>). A task's walks may share one (explore's legs).</summary>
+    public FailedMoves Failures { get; init; } = new();
+    private FailedMoves _failedMoves => Failures;
+    /// <summary>Where the followed plan heads (goal or partial target), and whether the job in flight is a periodic
+    /// replan (unseen tiles on the path): its path is only taken when clearly better (<see cref="ReplanPolicy"/>).</summary>
+    private TilePoint _planTarget;
+    private bool _jobPeriodic;
     private int _ticksSincePlan, _retryIn, _failures, _stepsAtPlan;
     private string? _lastFailure;
 
@@ -203,6 +227,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         var here = NavMath.StandingTile(k, ctx.Grid);
         if (_startPlatforms < 0)
         {
+            Failures.NewGoal();
             _startPlatforms = HeldItemLease.PlatformCount(p);
             _startBlocks = HeldItemLease.BlockCount(p);
         }
@@ -212,8 +237,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>
 
         int dist = Chebyshev(here, _goal);
         Progress = $"{dist} tiles remaining" + (_trail?.Active == true ? " (following a known trail)" : "");
-        if ((dist <= _tolerance || InGoalSet(here)) && k.OnGround) return Finish(ctx, GameTaskStatus.Succeeded, null);
+        if ((dist <= _tolerance || InGoalSet(here)) && k.OnGround && _express == null && !RopeRide.Hanging(k, ctx.Grid))
+            return Finish(ctx, GameTaskStatus.Succeeded, null);
 
+        if (_express != null) return TickExpress(ctx, k, here);
         if (_torch != null) return TickTorch(ctx, here);
         if (Torches && _follower != null && TryStartTorch(ctx, k, here)) return GameTaskStatus.Running;
 
@@ -237,11 +264,11 @@ public sealed class MoveToTask : IGameTask<GameCtx>
 
         _ticksSincePlan++;
         // Never while on a rope: a plan from mid-rope sees only the unsafe fall (it would fail and drop the follower).
-        bool onRope = _follower.Remaining.FirstOrDefault().Kind == MoveKind.RopeDown;
+        bool onRope = _follower.Remaining.FirstOrDefault().Kind is MoveKind.RopeDown or MoveKind.Climb;
         if (!onRope && ((_pathCrossesUnknown && _ticksSincePlan >= UnknownReplanTicks)
             || (_entityId != null && _ticksSincePlan >= EntityReplanTicks)))
         {
-            StartPlan(p, here); // keep following the old path until the new one is ready
+            StartPlan(p, here, periodic: _entityId == null); // keep following the old path until the new one is ready
         }
 
         var o = _follower.Tick(k, ctx.Grid);
@@ -251,6 +278,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
                 _failures = 0;
                 DropFollower();
                 _route.OnArrived();
+                _failedMoves.Progress(Trail.Distance(here, _goal));
                 Trail.OnArrived(here);
                 // A complete plan whose goal was snapped (the requested tile wasn't standable) ends within tolerance
                 // of the snapped goal, maybe 2-4 tiles from _goal: that's as close as the body can get, so done.
@@ -291,7 +319,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>
                     NoteNoWork(far);
                     what = $"{far} out of tool reach";
                 }
-                _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}";
+                _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}" + (_follower.RideFailure is { } ride ? $" ({ride})" : "");
+                var failedMove = FailedMoves.Of(_follower.StepFrom, _follower.Remaining);
                 if (_follower.RopeFailure is { } rf)
                 {
                     // Hanging on the rope above lava / water / the dark: stay there, the caller decides (a replan from
@@ -306,6 +335,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>
                 // next plan knows more (seen in game: 5 such replans in a row ended move_to at a cave pool). Capped so
                 // it can't replan forever.
                 bool learned = o.Status == FollowerStatus.NeedsReplan && _pathCrossesUnknown && ++_learnedReplans <= MaxLearnedReplans;
+                // Remember the move that failed (the next plans avoid it); failing again and again without getting closer:
+                // stop with what failed instead of alternating between routes until the stall watchdog.
+                if (o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, _lastFailure, Trail.Distance(here, _goal)))
+                    return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
                 if (!progressed && !learned && ++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
                 // The same failure from the same spot over and over (each plan in between walking a step or two, so the
                 // count above keeps resetting): give up instead of looping until cancelled.
@@ -415,6 +448,21 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         }
         _job = null;
         var r = job.Result!;
+        bool periodic = _jobPeriodic && _follower != null;
+        if (!r.Success && periodic)
+        {
+            // The path being followed still works (else the follower says so): keep it.
+            _ticksSincePlan = 0;
+            FollowWhilePlanning(ctx, k);
+            return GameTaskStatus.Running;
+        }
+        if (periodic && !ReplanPolicy.Adopt(ctx.Grid, here, _follower!.Remaining, _planTarget, _partial, r.Steps, job.PlannedGoal,
+                job.IsPartial || job.RequestedGoal != _goal))
+        {
+            _ticksSincePlan = 0;
+            FollowWhilePlanning(ctx, k);
+            return GameTaskStatus.Running;
+        }
         if (!r.Success)
         {
             _lastFailure = r.FailureReason;
@@ -451,6 +499,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         }
         PlannedBuilds ??= r.Steps.Count(st => st.Kind is MoveKind.BuildPlatform or MoveKind.BuildDown);
         _partial = job.IsPartial || job.RequestedGoal != _goal; // a trail waypoint is an intermediate target too
+        _planTarget = job.PlannedGoal;
         _resolvedGoal = r.ResolvedGoal;
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         // The search started from the normalized start (FindPath): the follower's first "previous position" must match.
@@ -482,9 +531,11 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         ControlState.Pending = intent;
     }
 
-    private void StartPlan(Player p, TilePoint here)
+    private void StartPlan(Player p, TilePoint here, bool periodic = false)
     {
+        if (TryExpress(p, here)) return;
         _job?.Cancel();
+        _jobPeriodic = periodic;
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
             BuildOnly != null ? (OnlyCount(p), BuildOnlyPlatforms) : null);
         if (EscapeBreath) profile = profile with { MaxSubmergedSteps = BreathMath.MaxSteps };
@@ -512,7 +563,62 @@ public sealed class MoveToTask : IGameTask<GameCtx>
                 MaxNodes: EscapeBreath ? EscapeMaxNodes : 20000);
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
+        // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
+        options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties() };
         _job = new PlanJob(here, target, profile, options, hint);
+    }
+
+    // ---- main-shaft express: a long rope ride in one go (RopeExpress) -------------------------------------------
+
+    private RopeRide? _express;
+    private TilePoint _expressFrom;
+    private readonly HashSet<TilePoint> _expressTried = new();
+
+    /// <summary>Rope rides taken by this walk (the shaft express), for the result.</summary>
+    public int RopeRides { get; private set; }
+
+    /// <summary>Not following anything: the goal is far above / below and a rope here leads much closer to it (a main
+    /// shaft): ride it in one go instead of planning window by window (<see cref="RopeExpress"/>). Once per stand.</summary>
+    private bool TryExpress(Player p, TilePoint here)
+    {
+        if (_follower != null || _express != null || _entityId != null || p.velocity.Y != 0f) return false;
+        if (Math.Abs(_goal.Y - here.Y) < RopeExpress.MinGoalRows || !_expressTried.Add(here)) return false;
+        var grid = new GameTileGrid(p);
+        if (RopeExpress.Pick(grid, here, _goal, ProfileBuilder.From(p).SafeFallTiles) is not { } r) return false;
+        if (_failedMoves.Penalties() is { } failed && failed.ContainsKey((here, r.Exit))) return false; // that ride failed before
+        _job?.Cancel();
+        _job = null;
+        _express = new RopeRide(r.Col, r.Hang, r.HangFeet, r.Exit);
+        _expressFrom = here;
+        RopeRides++;
+        Progress = $"riding the rope in column {r.Col} to {r.Exit} ({r.Rows} rows)";
+        return true;
+    }
+
+    private GameTaskStatus TickExpress(GameCtx ctx, PlayerKinematics k, TilePoint here)
+    {
+        var intent = default(ControlIntent);
+        var st = _express!.Tick(k, ctx.Grid, ref intent);
+        if (st == RideStatus.Running)
+        {
+            Progress = $"{_express.Phase} to {_express.Exit} ({Math.Abs(_express.Exit.Y - here.Y)} rows left)";
+            ControlState.Pending = intent;
+            return GameTaskStatus.Running;
+        }
+        if (st == RideStatus.Failed)
+        {
+            _lastFailure = $"rope ride: {_express.Failure}";
+            // Remembered like a stuck path step: later plans of this walk avoid that ride (RouteKeeper).
+            if (_failedMoves.Record(_expressFrom, new PathStep(_express.Exit, MoveKind.Climb), _lastFailure, Trail.Distance(here, _goal)))
+            {
+                _express = null;
+                return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
+            }
+        }
+        _express = null;
+        ControlState.Pending = default;
+        StartPlan(ctx.Player, here); // plan on from wherever it ended (hanging: the planner can ride on)
+        return GameTaskStatus.Running;
     }
 
     /// <summary>The trail started or ended: the progress measure changed meaning, so start a fresh guard.</summary>
@@ -573,12 +679,18 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     /// breaks it (wiki: Cobweb), the pickaxe (else the axe) does; without either the walk wades through.</param>
     private bool HoldToolFor(Player p, PathStep? step, bool clearWeb = false)
     {
-        int slot = clearWeb ? (HeldItemLease.BestPickaxe(p) is >= 0 and var pk ? pk : ChopTreeTask.BestAxe(p)) : step?.Kind switch
+        // ToolRule: a breaking swing holds the tool for the tile (pickaxe; axe for a cactus), never a placeable; the
+        // rope climb mining a floor tile takes the pickaxe too (it used to keep the rope in hand).
+        var need = step is { } st0
+            ? ToolRule.ForStep(st0.Kind, st0.WorkTile is { } w0 && ChopTreeTask.IsCactusTile(w0.X, w0.Y), _follower?.RopeWantsPickaxe == true)
+            : ToolNeed.None;
+        if (clearWeb) need = HeldItemLease.BestPickaxe(p) >= 0 ? ToolNeed.Pickaxe : ToolNeed.Axe;
+        int slot = need switch
         {
-            // A cactus is cut with an axe (vanilla Main.tileAxe), everything else mined with the pickaxe.
-            MoveKind.Dig => step.Value.WorkTile is { } w && ChopTreeTask.IsCactusTile(w.X, w.Y) ? ChopTreeTask.BestAxe(p) : HeldItemLease.BestPickaxe(p),
-            MoveKind.BuildPlatform or MoveKind.BuildDown => BuildOnly != null ? OnlySlot(p) : BuildSlot(p, step.Value.Kind == MoveKind.BuildDown),
-            MoveKind.RopeDown => HeldItemLease.RopeSlot(p),
+            ToolNeed.Pickaxe => HeldItemLease.BestPickaxe(p),
+            ToolNeed.Axe => ChopTreeTask.BestAxe(p),
+            ToolNeed.Build => BuildOnly != null ? OnlySlot(p) : BuildSlot(p, step!.Value.Kind == MoveKind.BuildDown),
+            ToolNeed.Rope => HeldItemLease.RopeSlot(p),
             _ => -2,
         };
         if (step != _tallyStep)
@@ -590,7 +702,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         if (step is { Kind: MoveKind.BuildPlatform or MoveKind.BuildDown } s)
             _buildUse = BuildTally.Classify(s.Kind == MoveKind.BuildDown, s.Pos.Y, _tallyStepFromY);
         if (slot == -2) return true;
-        return slot >= 0 && _lease.Hold(p, slot);
+        if (slot < 0 || !_lease.HoldNow(p, slot)) return false;
+        var held = p.HeldItem;
+        return ToolRule.MaySwing(need, held.pick, held.axe, held.hammer, held.createTile >= 0 || held.createWall >= 0);
     }
 
     /// <summary>The build item for a step: the usual reserve pick (<see cref="BuildReserve.Pick"/>), except that with

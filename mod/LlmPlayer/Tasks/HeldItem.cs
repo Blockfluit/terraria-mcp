@@ -12,59 +12,28 @@ namespace LlmPlayer.Tasks;
 /// </summary>
 public sealed class HeldItemLease
 {
-    private int _originalSelected = -1;
-    private int _swapA = -1, _swapB = -1;
-    private Item? _itemInA, _itemInB;
+    private readonly Core.Inventory.SlotLease<Item> _lease = new();
 
-    public bool Active => _originalSelected >= 0;
+    private static ArraySegment<Item> Inv(Player p) => new(p.inventory, 0, 58);
+    private static bool Busy(Player p) => p.itemAnimation > 0 || p.itemTime > 0 || p.channel;
+    private static bool Empty(Item it) => it == null || it.IsAir;
 
-    /// <summary>Hold inventory slot <paramref name="slot"/> (0..57). Returns true once it is the held item.</summary>
-    public bool Hold(Player p, int slot)
-    {
-        if (slot < 0 || slot >= 58 || p.inventory[slot].IsAir) return false;
-        if (IsHeld(p, slot)) return true;
-        if (p.itemAnimation > 0 || p.itemTime > 0 || p.channel) return false;
+    public bool Active => _lease.Active;
 
-        if (_originalSelected < 0) _originalSelected = p.selectedItem;
-        UndoSwap(p);
-        if (slot < 10)
-        {
-            p.selectedItem = slot;
-            return true;
-        }
-        int target = p.selectedItem is >= 0 and < 10 ? p.selectedItem : _originalSelected is >= 0 and < 10 ? _originalSelected : 0;
-        (p.inventory[slot], p.inventory[target]) = (p.inventory[target], p.inventory[slot]);
-        _swapA = target;
-        _swapB = slot;
-        _itemInA = p.inventory[target];
-        _itemInB = p.inventory[slot];
-        p.selectedItem = target;
-        return true;
-    }
+    /// <summary>Hold the item that was in inventory slot <paramref name="slot"/> (0..57) when the caller picked it,
+    /// before any swap of this lease (a slot remembered for a whole task: place, use_item, a weapon). Returns true
+    /// once it is the held item. For a slot found by a fresh scan this tick use <see cref="HoldNow"/>.</summary>
+    public bool Hold(Player p, int slot) => _lease.Hold(Inv(p), ref p.selectedItem, slot, Busy(p), Empty);
+
+    /// <summary>Hold the item that is in <paramref name="slot"/> right now (a fresh scan: <see cref="BestPickaxe"/>,
+    /// the build item, the rope): never answers "held" for an item an earlier swap of this lease put in hand instead
+    /// (<see cref="Core.Inventory.SlotLease{T}.HoldNow"/>: a walk swung a placed block at the tile it meant to dig).</summary>
+    public bool HoldNow(Player p, int slot) => _lease.HoldNow(Inv(p), ref p.selectedItem, slot, Busy(p), Empty);
 
     /// <summary>Is the item that was in <paramref name="slot"/> (before any swap of ours) the held item?</summary>
-    public bool IsHeld(Player p, int slot)
-    {
-        if (_swapB == slot && _swapA >= 0) return p.selectedItem == _swapA && ReferenceEquals(p.inventory[_swapA], _itemInA);
-        return p.selectedItem == slot;
-    }
+    public bool IsHeld(Player p, int slot) => _lease.IsHeld(Inv(p), p.selectedItem, slot);
 
-    public void Restore(Player p)
-    {
-        if (_originalSelected < 0) return;
-        UndoSwap(p);
-        p.selectedItem = _originalSelected;
-        _originalSelected = -1;
-    }
-
-    private void UndoSwap(Player p)
-    {
-        if (_swapA < 0) return;
-        if (ReferenceEquals(p.inventory[_swapA], _itemInA) && ReferenceEquals(p.inventory[_swapB], _itemInB))
-            (p.inventory[_swapA], p.inventory[_swapB]) = (p.inventory[_swapB], p.inventory[_swapA]);
-        _swapA = _swapB = -1;
-        _itemInA = _itemInB = null;
-    }
+    public void Restore(Player p) => _lease.Restore(Inv(p), ref p.selectedItem);
 
     // ---- item choice -------------------------------------------------------------------------------------------
 

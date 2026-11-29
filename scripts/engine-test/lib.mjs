@@ -1,7 +1,7 @@
 // Pure helpers of the engine test runner (run.mjs): coordinate translation, expectation checks. Tested by lib.test.mjs.
 
 const X_KEYS = new Set(["x", "x1", "x2"]);
-const Y_KEYS = new Set(["y", "y1", "y2"]);
+const Y_KEYS = new Set(["y", "y1", "y2", "to_y"]);
 
 /** Deep copy of `v` with every numeric x/x1/x2 shifted by ax and y/y1/y2 by ay (scenario coords are anchor-relative). */
 export function translate(v, ax, ay) {
@@ -103,7 +103,9 @@ export function check(expect = {}, seen) {
   for (const [key, spec] of Object.entries(expect.result ?? {})) {
     // result: {field: comparison} on the last task's report.result, e.g. {"placed": ">=58", "platformsUsed": "<=3"}.
     const v = report?.result?.[key];
-    if (typeof v !== "number" || !compare(spec, v)) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
+    // A boolean spec must be equal (e.g. dig_shaft's "reached": true); anything else is a numeric comparison.
+    const ok = typeof spec === "boolean" ? v === spec : typeof v === "number" && compare(spec, v);
+    if (!ok) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
   }
   if (expect.reason_contains !== undefined && !(report?.reason ?? "").includes(expect.reason_contains))
     f.push(`reason '${report?.reason ?? ""}' does not contain '${expect.reason_contains}'`);
@@ -235,7 +237,9 @@ export function expandRuns(sc) {
         scenario: {
           ...sc,
           setup: { ...sc.setup, ...(v.setup ?? {}) },
-          steps: sc.steps.map((s, i) => (into(s, i) ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s)),
+          // A variant's own "steps" replace the scenario's (whole strategies compared on one scene); "pre_steps" run
+          // before them (e.g. the scene's own set-up actions such as use_bed, shared by every variant).
+          steps: [...(sc.pre_steps ?? []), ...(v.steps ?? sc.steps).map((s, i) => (into(s, i) ? { ...s, params: { ...(s.params ?? {}), ...(v.params ?? {}) } } : s))],
         },
       });
   return runs;

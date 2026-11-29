@@ -171,6 +171,19 @@ public static class DevSetupCommands
             Nav.TravelMemory.ForgetAll();
         }
 
+        // Reveal a rectangle of the map as if the player had seen it (a shaft dug in an earlier session: the game keeps
+        // the map across reloads, the travel trail not). Test instances only, like every dev_setup option.
+        if (Params.Has(p, "reveal_map") && p.GetProperty("reveal_map") is { ValueKind: JsonValueKind.Object } rv)
+        {
+            int rx1 = Params.Int(rv, "x1"), ry1 = Params.Int(rv, "y1"), rx2 = Params.Int(rv, "x2"), ry2 = Params.Int(rv, "y2");
+            if ((long)(Math.Abs(rx2 - rx1) + 1) * (Math.Abs(ry2 - ry1) + 1) > 200000)
+                throw new CommandError(ErrorCodes.BadParams, "reveal_map: at most 200000 tiles");
+            for (int ry = Math.Min(ry1, ry2); ry <= Math.Max(ry1, ry2); ry++)
+                for (int rx = Math.Min(rx1, rx2); rx <= Math.Max(rx1, rx2); rx++)
+                    if (WorldGen.InWorld(rx, ry)) Main.Map.Update(rx, ry, 255);
+            Main.refreshMap = true;
+        }
+
         int cleared = 0;
         if (Params.Bool(p, "clear_hostiles", false))
         {
@@ -286,6 +299,26 @@ public static class DevSetupCommands
                 stars++;
             }
 
+        // drop_items: [{name, count?, x, y}]: a dropped item lying at tile (x,y) (the feet row it rests on; it falls onto
+        // the floor below if there is air), as a kill or a mined block leaves one (pickup tests).
+        var dropped = new List<object>();
+        if (Params.Has(p, "drop_items") && p.GetProperty("drop_items").ValueKind == JsonValueKind.Array)
+            foreach (var e in p.GetProperty("drop_items").EnumerateArray())
+            {
+                int dx0 = e.GetProperty("x").GetInt32(), dy0 = e.GetProperty("y").GetInt32();
+                string dn = e.GetProperty("name").GetString() ?? "";
+                int dc = e.TryGetProperty("count", out var cv) ? cv.GetInt32() : 1;
+                int dt = LlmPlayer.Observe.ItemLookup.TypeByName(dn);
+                if (dt <= 0) throw new CommandError(ErrorCodes.BadParams, $"drop_items: unknown item {dn}");
+                if (!WorldGen.InWorld(dx0, dy0, 10)) throw new CommandError(ErrorCodes.BadParams, $"drop_items ({dx0},{dy0}) is outside the world");
+                int idx = Item.NewItem(new Terraria.DataStructures.EntitySource_Misc("LlmPlayer dev_setup"), dx0 * 16, dy0 * 16, 16, 16, dt, dc);
+                if (idx >= 0 && idx < Main.maxItems)
+                {
+                    Main.item[idx].velocity = Vector2.Zero;
+                    dropped.Add(new { Id = 1000 + idx, Name = Main.item[idx].Name, Main.item[idx].stack });
+                }
+            }
+
         var summoned = new List<object>();
         foreach (var (summon, types) in bossTypes) summoned.Add(Summon(pl, summon, types));
         object? ritualResult = null;
@@ -321,6 +354,7 @@ public static class DevSetupCommands
                         Nebula = NPC.ShieldStrengthTowerNebula, Stardust = NPC.ShieldStrengthTowerStardust,
                         CultistDown = NPC.downedAncientCultist, NPC.MoonLordCountdown },
             FallingStars = stars == 0 ? (int?)null : stars,
+            Dropped = dropped.Count == 0 ? null : dropped,
             Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
             God = DevGodPlayer.On,
             Main.hardMode,

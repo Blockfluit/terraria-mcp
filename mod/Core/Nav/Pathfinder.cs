@@ -552,7 +552,7 @@ public static class Pathfinder
 
         private static bool Standing(MoveKind k) =>
             k is MoveKind.Walk or MoveKind.StepUp or MoveKind.Jump or MoveKind.Fall or MoveKind.DropThrough or MoveKind.BuildDown
-                or MoveKind.RopeDown;
+                or MoveKind.RopeDown or MoveKind.Climb;
 
         private static bool Covers(TilePoint body, int column) => column == body.X || column == body.X + 1;
 
@@ -718,6 +718,17 @@ public static class Pathfinder
                 }
             }
             float g = _nodes[parent].G + cost;
+            if (_o.AvoidMoves is { } avoid
+                && avoid.TryGetValue((new TilePoint(_nodes[parent].X, _nodes[parent].Y), new TilePoint(x, y)), out float failed))
+            {
+                if (float.IsPositiveInfinity(failed)) return; // failed twice while followed: never again this walk
+                g += failed;
+            }
+            if (_o.AvoidStands is { } stands && stands.TryGetValue(new TilePoint(x, y), out float missed))
+            {
+                if (float.IsPositiveInfinity(missed)) return;
+                g += missed;
+            }
             if (BodyHas(x, y, TileCache.Unknown)) g += UnknownPenalty;
             int sub = 0;
             if (_trackBreath && HeadWet(x, y))
@@ -1169,7 +1180,9 @@ public static class Pathfinder
 
             if (!built && !HasSupport(x, y))
             {
-                // Mid-air (e.g. the start while jumping): the only thing that can happen is falling.
+                // Mid-air (e.g. the start while jumping): the only thing that can happen is falling. A start hanging on a
+                // rope (a ride that was interrupted) may also ride on.
+                if (ni == 0) Climb(ni, x, y, builds, hanging: true);
                 if (FallScan(x, y, out int ly, out bool lq) && (lq || FallOk(ly - y)))
                     Add(ni, x, ly, builds, false, FallCost(ly - y), MoveKind.Fall);
                 return;
@@ -1186,6 +1199,7 @@ public static class Pathfinder
             BuildUp(ni, x, y, builds);
             BuildDown(ni, x, y, builds, built);
             if (!built) RopeDown(ni, x, y, builds);
+            Climb(ni, x, y, builds, hanging: false);
         }
 
         /// <summary>Base cost of a rope descent (rigging, grabbing) and per row: a 60-row drop costs ~12, a BuildDown
@@ -1221,6 +1235,108 @@ public static class Pathfinder
                 if (!ok) continue;
                 Add(ni, tx, ly, builds, false, RopeBase + RopePerRow * d, MoveKind.RopeDown, wx: col, wy: ly, hasWork: true);
             }
+        }
+
+        /// <summary>Cost of a Climb step: grabbing and getting off, per row ridden up / down (vanilla: ~4-7 px/tick up,
+        /// 10 px/tick down, against ~3 px/tick walking at cost 1 a tile) and per column of a side exit.</summary>
+        private const float ClimbBase = 4f, ClimbUpPerRow = 0.3f, ClimbDownPerRow = 0.15f, ClimbSidePerColumn = 0.5f;
+        /// <summary>Rows a walk-off entry may fall before the grab row meets the rope's top.</summary>
+        private const int ClimbGrabFall = 4;
+        /// <summary>Rows a side exit may lie above the hanging feet (a jump off the rope rises ~5.8).</summary>
+        private const int ClimbJumpUp = 4;
+        private const int MaxClimbRun = 4096;
+
+        /// <summary>A body at (x, y) may hang / move there on a rope: no block, hazard, liquid or unseen cell in it.</summary>
+        private bool RideCell(int x, int y)
+        {
+            for (int r = y - 2; r <= y; r++)
+                for (int c = x; c <= x + 1; c++)
+                {
+                    if (InSource(c, r)) continue;
+                    if ((_t.F(c, r) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown)) != 0) return false;
+                }
+            return true;
+        }
+
+        /// <summary>Read through, never classified: probing for rope around every stand must not add to the cells the
+        /// search "saw" (TileCache.Seen decides SawUnknown and with it the DigUnknown retry).</summary>
+        private bool RopeCell(int x, int y) => _t.Rope(x, y);
+
+        /// <summary>
+        /// Ride a rope that already hangs here (a main shaft's, an earlier descent's): grab it from this stand (walking
+        /// up to two tiles over, or off an edge onto a rope that starts up to <see cref="ClimbGrabFall"/> rows lower),
+        /// go up or down it and get off at any stand along it: under the hanging body (a platform stop, the floor), up
+        /// to <see cref="RopeRide.MaxSide"/> columns beside it at the hanging height (a jump off the rope), or off the
+        /// rope's bottom within a safe fall. One edge per exit, however long the rope: a straight rope column is a single
+        /// step for the search. Fair: only known rope and known open cells (see <see cref="RopeRide"/> for the physics).
+        /// </summary>
+        private void Climb(int ni, int x, int y, int builds, bool hanging)
+        {
+            for (int col = x - 1; col <= x + 2; col++)
+            {
+                int probe = int.MinValue, last = hanging ? y - 2 : y - 3 + ClimbGrabFall;
+                for (int r = y - 3; r <= last; r++)
+                    if (RopeCell(col, r)) { probe = r; break; }
+                if (probe == int.MinValue) continue;
+                int rt = probe, rb = probe;
+                while (rb - rt < MaxClimbRun && RopeCell(col, rt - 1)) rt--;
+                while (rb - rt < MaxClimbRun && RopeCell(col, rb + 1)) rb++;
+                for (int h = col - 1; h <= col; h++)
+                {
+                    if (hanging ? h != x : Math.Abs(h - x) > 2) continue;
+                    // The follower reads the rope's column back from the hanging body (RopeRide.RopeColumn): rope in the
+                    // column right of the body means the body leans left onto it, so a body leaning right needs none there.
+                    if (h == col && (RopeCell(col + 1, probe) || RopeCell(col + 1, probe - 1) || RopeCell(col + 1, probe + 1))) continue;
+                    ClimbFrom(ni, x, y, builds, col, h, rt, rb);
+                }
+            }
+        }
+
+        private void ClimbFrom(int ni, int x, int y, int builds, int col, int h, int rt, int rb)
+        {
+            // Walk over to the hanging spot at this height.
+            int sd = Math.Sign(h - x);
+            for (int xx = x; xx != h; xx += sd)
+                if (!RideCell(xx + sd, y)) return;
+            // The grab: at once (the rope is at the grab row), or after falling until the grab row meets the rope's top.
+            int enter = Math.Max(y, rt + 3);
+            for (int f = y + 1; f <= enter; f++)
+                if (!RideCell(h, f) || HasSupport(h, f - 1) && f - 1 > y) return;
+            if (enter > y && HasSupport(h, y)) return; // standing there: nothing to fall from
+            int top = rt + 2, bot = rb + 3;
+            int lo = enter, hi = enter;
+            while (lo - 1 >= top && enter - lo < MaxClimbRun && RideCell(h, lo - 1)) lo--;
+            while (hi + 1 <= bot && hi - enter < MaxClimbRun && RideCell(h, hi + 1)) hi++;
+            float Ride(int he) => ClimbBase + (he < enter ? (enter - he) * ClimbUpPerRow : (he - enter) * ClimbDownPerRow);
+
+            for (int f = lo; f <= hi; f++)
+            {
+                // Under the hanging body: a platform stop or the floor (a solid floor ends the slide).
+                if ((h != x || f != y) && HasSupport(h, f))
+                    Add(ni, h, f, builds, false, Ride(f), MoveKind.Climb, wx: h, wy: f, hasWork: true);
+            }
+            // Beside: a stand level with the hanging feet, or up to ClimbJumpUp rows higher (a jump off the rope).
+            int jumpFrom = Math.Max(lo, Math.Min(rt + 3, hi));
+            for (int f = Math.Max(lo - ClimbJumpUp, top - ClimbJumpUp); f <= hi; f++)
+            {
+                int he = Math.Clamp(f, jumpFrom, hi);
+                if (he - f > ClimbJumpUp || he < lo) continue;
+                bool rise = true;
+                for (int r = f; r < he && rise; r++) rise = RideCell(h, r);
+                if (!rise) continue;
+                for (int sgn = -1; sgn <= 1; sgn += 2)
+                    for (int d = 1; d <= RopeRide.MaxSide; d++)
+                    {
+                        int tx = h + sgn * d;
+                        if (!RideCell(tx, f)) break; // the way across is blocked from here on
+                        if (tx == x && f == y) continue;
+                        if (!HasSupport(tx, f)) continue;
+                        Add(ni, tx, f, builds, false, Ride(he) + d * ClimbSidePerColumn, MoveKind.Climb, wx: h, wy: he, hasWork: true);
+                    }
+            }
+            // Off the rope's bottom: the fall counts from there.
+            if (hi == bot && !HasSupport(h, bot) && FallScan(h, bot, out int ly, out bool lq) && !lq && ly > bot && FallOk(ly - bot))
+                Add(ni, h, ly, builds, false, Ride(bot) + FallCost(ly - bot), MoveKind.Climb, wx: h, wy: ly, hasWork: true);
         }
 
         private void Horizontal(int ni, int x, int y, int builds, int dx)

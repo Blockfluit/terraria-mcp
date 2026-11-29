@@ -65,6 +65,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       move_to: "A* walk to a tile or entity: jumps, drops, swims, digs, builds platforms, opens doors, lights tunnels.",
       explore: "Travel a distance in a direction, digging a shaft or tunnel when nothing visible is walkable.",
       explore_caves: "Systematic cave exploration frontier by frontier; stops when loot such as a Life Crystal comes into view; direction/bias and x_min..y_max bounds steer it.",
+      dig_shaft: "Build or extend a main shaft (hellevator): straight down, lined with rope (climbed both ways by move_to), optional platform stops, torches.",
       door: "Open or close a door within reach.",
     },
   },

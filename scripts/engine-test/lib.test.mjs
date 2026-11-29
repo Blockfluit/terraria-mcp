@@ -81,6 +81,14 @@ test("expandRuns merges variant params into attack steps and repeats", () => {
   assert.equal(expandRuns({ name: "plain", setup: {}, steps: [] }).length, 1);
 });
 
+test("expandRuns: a variant's own steps replace the scenario's, pre_steps run first for every variant", () => {
+  const sc = { name: "s", setup: {}, pre_steps: [{ method: "use_bed" }], steps: [{ method: "wait" }],
+    benchmark: { variants: [{ label: "base" }, { label: "own", steps: [{ method: "move_to" }, { method: "shelter" }] }] } };
+  const runs = expandRuns(sc);
+  assert.deepEqual(runs[0].scenario.steps.map((s) => s.method), ["use_bed", "wait"]);
+  assert.deepEqual(runs[1].scenario.steps.map((s) => s.method), ["use_bed", "move_to", "shelter"]);
+});
+
 test("benchRow without an attack report takes god's counters", () => {
   const r = benchRow("w", { report: { name: "wait", result: { damageTaken: 5, potionsUsed: 0 } }, god: { damageTaken: 90, hits: 7, potionsUsed: 3, kills: 12 }, deathsBefore: 0, deathsAfter: 1, gameS: 120 });
   assert.equal(r.damage, 90);
@@ -142,6 +150,9 @@ test("check compares fields of the last task's result", () => {
   assert.deepEqual(check({ result: { placed: ">=58", skipped: 0 } }, { report, state: {}, inventory: {} }), []);
   assert.deepEqual(check({ result: { placed: ">=60", remaining: 0 } }, { report, state: {}, inventory: {} }),
     ["result.placed = 58, expected >=60", "result.remaining = missing, expected 0"]);
+  const shaft = { name: "dig_shaft", status: "succeeded", result: { reached: true, ropesPlaced: 300 } };
+  assert.deepEqual(check({ result: { reached: true, ropesPlaced: ">=295" } }, { report: shaft, state: {}, inventory: {} }), []);
+  assert.deepEqual(check({ result: { reached: false } }, { report: shaft, state: {}, inventory: {} }), ["result.reached = true, expected false"]);
 });
 
 test("checkReply compares dotted paths: booleans and strings equal, numbers by comparison", () => {

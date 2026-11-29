@@ -15,7 +15,8 @@ public static class TaskCommands
     {
         CommandRouter.Register("move_to", p =>
         {
-            bool dig = Params.Bool(p, "allow_dig", true), build = Params.Bool(p, "allow_build", true), torches = Params.Bool(p, "torches", true);
+            bool dig = Params.Bool(p, "allow_dig", true), build = Params.Bool(p, "allow_build", true), torches = Params.Bool(p, "torches", true),
+                defend = Params.Bool(p, "defend", true);
             int reserve = Params.Has(p, "platform_reserve") ? Params.Int(p, "platform_reserve") : MoveToTask.DefaultPlatformReserve;
             if (reserve < 0 || reserve > 9999) throw new CommandError(ErrorCodes.BadParams, "platform_reserve must be 0..9999");
             MoveToTask task;
@@ -26,7 +27,7 @@ public static class TaskCommands
                     throw new CommandError(ErrorCodes.BadParams, $"no entity {id} (ids come from get_entities)");
                 if (!Visibility.IsEntityVisible(e))
                     throw new CommandError(ErrorCodes.NotVisible, $"entity {id} is not visible");
-                task = new MoveToTask(id, dig, build) { Torches = torches, PlatformReserve = reserve };
+                task = new MoveToTask(id, dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend };
             }
             else
             {
@@ -35,7 +36,7 @@ public static class TaskCommands
                 int x = Params.Int(p, "x"), y = Params.Int(p, "y");
                 if (!WorldGen.InWorld(x, y, 10))
                     throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
-                task = new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve };
+                task = new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend };
             }
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
@@ -55,6 +56,21 @@ public static class TaskCommands
             if (distance < 1 || distance > 500) throw new CommandError(ErrorCodes.BadParams, "distance must be 1..500");
             var task = new ExploreTask(dir, distance, Params.Bool(p, "allow_dig", true), Params.Bool(p, "torches", true),
                 Params.Bool(p, "surface", false));
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
+        CommandRouter.Register("dig_shaft", p =>
+        {
+            int? x = Params.Has(p, "x") ? Params.Int(p, "x") : null;
+            int? y = Params.Has(p, "y") ? Params.Int(p, "y") : null;
+            int? toY = Params.Has(p, "to_y") ? Params.Int(p, "to_y") : null;
+            if (y != null && x == null) throw new CommandError(ErrorCodes.BadParams, "y needs x");
+            if (x is int xx && !WorldGen.InWorld(xx, y ?? 100, 10)) throw new CommandError(ErrorCodes.BadParams, $"x {xx} is outside the world");
+            if (toY is int ty && (ty < 10 || ty >= Main.maxTilesY - 10)) throw new CommandError(ErrorCodes.BadParams, $"to_y {ty} is outside the world");
+            int every = Params.Int(p, "platforms_every", 0);
+            if (every != 0 && (every < 10 || every > 200)) throw new CommandError(ErrorCodes.BadParams, "platforms_every must be 0 (none) or 10..200");
+            var task = new DigShaftTask(x, y, toY, Params.Bool(p, "rope", true), every, Params.Bool(p, "torches", true));
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);

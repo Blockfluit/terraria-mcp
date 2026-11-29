@@ -44,7 +44,14 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
     public sealed record Case(string Fixture, int Index, Category Cat, TilePoint Start, TilePoint Goal);
 
     public sealed record Result(Case C, Verdict V, string? Reason, int Ticks, int Plans, int Replans, int FailedPlans,
-        IReadOnlyList<string> Events);
+        IReadOnlyList<string> Events)
+    {
+        /// <summary>Route switches (<see cref="MoveToSim.Switches"/>), the periodic ones among them, and tiles walked off
+        /// the loop-erased route (<see cref="MoveToSim.WastedTiles"/>).</summary>
+        public int Switches { get; init; }
+        public int PeriodicSwitches { get; init; }
+        public int Wasted { get; init; }
+    }
 
     internal static MovementProfile Profile() =>
         JumpModel.Apply(new MovementProfile(PickPower: 35, BuildItemCount: Platforms), PlayerPhysics.Vanilla);
@@ -222,6 +229,7 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
         {
             LogTicks = log != null && Environment.GetEnvironmentVariable("FUZZ_TICKS") == "1",
             Commit = Environment.GetEnvironmentVariable("FUZZ_NOCOMMIT") != "1",
+            Keep = Environment.GetEnvironmentVariable("FUZZ_NOKEEP") != "1",
         };
         int dist = Math.Abs(c.Start.X - c.Goal.X) + Math.Abs(c.Start.Y - c.Goal.Y);
         var outcome = move.Run(4000 + 100 * dist);
@@ -236,12 +244,14 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
             _ => Verdict.FollowerFailed,
         };
         return new Result(c, v, outcome == MoveOutcome.Arrived ? null : move.Reason, sim.Ticks, move.Plans, move.Replans,
-            move.FailedPlans, move.Events);
+            move.FailedPlans, move.Events)
+        { Switches = move.Switches, PeriodicSwitches = move.PeriodicSwitches, Wasted = move.WastedTiles };
     }
 
     /// <summary>FUZZ_FOG=r (diagnostic, not asserted): plan and follow with only the tiles within r of the start and of
     /// the goal revealed at first (move_to targets something the player has seen), the rest coming into view within
-    /// <see cref="FogGrid.Radius"/> as the player moves, like in game. FUZZ_NOCOMMIT=1 turns the route commitment off.</summary>
+    /// <see cref="FogGrid.Radius"/> as the player moves, like in game. FUZZ_NOCOMMIT=1 turns the route commitment off,
+    /// FUZZ_NOKEEP=1 the kept routes and failed-move memory (<see cref="MoveToSim.Keep"/>).</summary>
     private static FogGrid? Fog(ArrayTileGrid g, TilePoint start, TilePoint goal)
     {
         if (!int.TryParse(Environment.GetEnvironmentVariable("FUZZ_FOG"), out int r)) return null;
@@ -256,7 +266,9 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
     [Fact]
     public void Summary()
     {
-        var cases = Fixtures.SelectMany(Cases).ToList();
+        // FUZZ_EVERY=n (diagnostic): every n-th case only (fog runs are slow).
+        int every = int.TryParse(Environment.GetEnvironmentVariable("FUZZ_EVERY"), out int ev) && ev > 1 ? ev : 1;
+        var cases = Fixtures.SelectMany(Cases).Where((_, i) => i % every == 0).ToList();
         var results = new Result[cases.Count];
         // Half the cores: each run's PlanJob searches on the thread pool while the run spins waiting for it.
         var par = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) };
@@ -271,6 +283,9 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
         foreach (var grp in results.GroupBy(r => r.C.Cat))
             sb.AppendLine($"  {grp.Key,-18} " + Line(grp));
         sb.AppendLine($"  {"TOTAL",-18} " + Line(results));
+        sb.AppendLine($"route switches {results.Sum(r => r.Switches)} ({results.Sum(r => r.PeriodicSwitches)} periodic), " +
+                      $"{results.Average(r => r.Switches):F2} per move, wasted {results.Sum(r => r.Wasted)} tiles " +
+                      $"({results.Average(r => r.Wasted):F1} per move)");
         sb.AppendLine("verdicts: " + string.Join(", ", results.GroupBy(r => r.V).Select(g => $"{g.Key} {g.Count()}")));
         sb.AppendLine("events (Stuck/NeedsReplan/plan failures, by kind):");
         foreach (var e in results.SelectMany(r => r.Events).GroupBy(Kind).OrderByDescending(g => g.Count()))

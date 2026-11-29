@@ -165,6 +165,10 @@ public sealed class PathFollower
 
     public int RemainingSteps => _steps.Count - _index;
 
+    /// <summary>Where the current step starts (the previous step's stand, or the start): the failing move's source when
+    /// the follower stops Stuck / NeedsReplan (<see cref="FailedMoves.Of"/>).</summary>
+    public TilePoint? StepFrom => _prev;
+
     /// <summary>The steps not yet completed (for overlays).</summary>
     public IEnumerable<PathStep> Remaining
     {
@@ -250,6 +254,8 @@ public sealed class PathFollower
         _outOfReach = 0;
         _rope = null;
         _carryJump = null;
+        _ride = null;
+        _rideDone = false;
     }
 
     private static float Tx(TilePoint p) => p.X + PlayerPhysics.CenterOffset;
@@ -280,6 +286,8 @@ public sealed class PathFollower
         MoveKind.CloseDoor => WorkDone(s, grid) || _closeTicks >= CloseDoorPatience,
         MoveKind.BuildPlatform or MoveKind.BuildDown => WorkDone(s, grid) && StandingAt(s.Pos, k),
         MoveKind.Swim => SwimReached(s.Pos, k),
+        // Hanging still on the rope reads as "on the ground" (velocity 0): only the ride itself says it got off.
+        MoveKind.Climb => _rideDone || (_ride == null && StandingAt(s.Pos, k) && RopeRide.Floored(k, grid)),
         // Falling/jumping into water: the player sinks (no swimming without Flippers), so anywhere at or below
         // the planned entry point counts; the Swim steps that follow lift it back up.
         _ when BodyInLiquid(grid, s.Pos) => Math.Abs(k.X - Tx(s.Pos)) <= ArriveTolerance && k.Y >= s.Pos.Y - ArriveTolerance,
@@ -346,6 +354,8 @@ public sealed class PathFollower
     /// <summary>Landed or drifted onto a later waypoint (e.g. carried past by momentum): skip ahead to it.</summary>
     private void Resync(PlayerKinematics k, ITileGrid grid)
     {
+        if (_ride != null && !_rideDone) return; // on the rope: "standing" by the velocity only
+        if (!RopeRide.Floored(k, grid) && k.OnGround && _index < _steps.Count && _steps[_index].Kind == MoveKind.Climb) return;
         int end = Math.Min(_steps.Count, _index + ResyncWindow);
         for (int j = end - 1; j > _index; j--)
         {
@@ -438,6 +448,9 @@ public sealed class PathFollower
 
             case MoveKind.RopeDown:
                 return RopeDown(step, prev, k, grid, ref intent);
+
+            case MoveKind.Climb:
+                return Climb(step, k, grid, ref intent);
 
             case MoveKind.Swim:
                 Steer(Tx(step.Pos), k, ref intent);
@@ -676,6 +689,37 @@ public sealed class PathFollower
         for (int i = _index; i < end; i++) Check(_steps[i].Pos);
         return best;
     }
+
+    /// <summary>A Climb step (<see cref="RopeRide"/>): grab the rope hanging there, ride it to the hang row, get off at Pos.</summary>
+    private FollowerStatus? Climb(PathStep step, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
+    {
+        if (step.WorkTile is not { } w) return FollowerStatus.NeedsReplan;
+        _ride ??= new RopeRide(RopeRide.RopeColumn(grid, w.X, w.Y), w.X, w.Y, step.Pos);
+        var st = _ride.Tick(k, grid, ref intent);
+        switch (st)
+        {
+            case RideStatus.Arrived:
+                _rideDone = true;
+                return null;
+            case RideStatus.Failed:
+                // A real failure (couldn't grab, stalled, missed the exit 3 times): Stuck, so the walk's failed-move
+                // memory (RouteKeeper) avoids this ride next time.
+                RideFailure = _ride.Failure;
+                return FollowerStatus.Stuck;
+            case RideStatus.LandedElsewhere:
+                return FollowerStatus.NeedsReplan;
+        }
+        return null;
+    }
+
+    /// <summary>Set with NeedsReplan when a Climb step gave up (couldn't grab, stalled on the rope ...).</summary>
+    public string? RideFailure { get; private set; }
+
+    /// <summary>The running Climb step's controller (null otherwise) and whether it got off at the step's stand.</summary>
+    private RopeRide? _ride;
+    private bool _rideDone;
+    /// <summary>The running Climb step's phase ("riding the rope" ...), for progress.</summary>
+    public string? RidePhase => _ride?.Phase;
 
     /// <summary>Hitbox left edge pressed toward the dir side of the body at s, without entering the next column.</summary>
     private static float EdgeX(TilePoint s, int dir) => dir > 0 ? s.X + 2f - PlayerPhysics.HitboxWidth - 0.15f : s.X + 0.15f;
@@ -1115,6 +1159,11 @@ public sealed class PathFollower
             _noProgress = 0;
         }
         float dist = Math.Abs(Tx(s.Pos) - k.X) + Math.Abs(s.Pos.Y - k.Y);
+        if (s.Kind == MoveKind.Climb && _ride != null)
+        {
+            _noProgress = 0; // RopeRide has its own stall limits
+            return false;
+        }
         if (_ropeWorking && s.Kind == MoveKind.RopeDown)
         {
             // Hanging rope tiles (no motion meanwhile): RopeClimb has its own stall limit.

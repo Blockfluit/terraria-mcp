@@ -162,6 +162,9 @@ public static class InventorySpace
         it.healLife > 0 || it.healMana > 0 || (it.buffType > 0 && it.consumable), it.rare,
         ItemID.Sets.BossBag[it.type] || it.questItem);
 
+    /// <summary>Main-inventory slots with their sell values (pick_up_items' "cheapest stacks").</summary>
+    public static List<InvSlot> SlotsOf(Player p) => Slots(p);
+
     private static List<InvSlot> Slots(Player p)
     {
         var list = new List<InvSlot>();
@@ -171,7 +174,7 @@ public static class InventorySpace
             var it = p.inventory[i];
             if (it == null || it.IsAir) continue;
             list.Add(new InvSlot(i, it.Name, it.stack, it.favorited, FullInventory.IsValuable(Traits(it)),
-                it.createTile >= 0 || it.createWall > 0, InUse: busy && i == p.selectedItem));
+                it.createTile >= 0 || it.createWall > 0, InUse: busy && i == p.selectedItem, Value: Drops.Value(it)));
         }
         return list;
     }

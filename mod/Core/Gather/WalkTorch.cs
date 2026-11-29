@@ -101,4 +101,5 @@ public sealed class WalkTorch
 /// left, whether the platform reserve had to be used, and a note when platforms run short.</summary>
 public sealed record MoveToResult(int TorchesPlaced, int PlatformsUsed = 0, int BlocksUsed = 0, int PlatformsLeft = 0,
     bool ReserveReleased = false,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Note = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Note = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? RopeRides = null);

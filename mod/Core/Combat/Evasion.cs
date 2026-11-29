@@ -52,15 +52,19 @@ public static class ContactPredictor
 
     /// <param name="jumpLeft">Ticks of a jump already under way that the held jump key still sustains (vanilla
     /// keeps velocity.Y at -jumpSpeed for up to jumpHeight ticks while the key is held).</param>
+    /// <param name="space">The walls and ceiling around the body (<see cref="BodySpace.Scan"/>): a jump stops at the
+    /// ceiling (vanilla zeroes the rise when the head bumps), steps stop at the walls. Default: open air.</param>
     public static ContactForecast Forecast(in PlayerKinematics me, in EnemyMotion e, Maneuver m, float floorBottom,
-        PlayerPhysics phys, int horizonTicks, int jumpLeft = 0, FlightNow? flight = null) =>
-        Trace(me, e, m, floorBottom, phys, horizonTicks, jumpLeft, flight: flight).Forecast;
+        PlayerPhysics phys, int horizonTicks, int jumpLeft = 0, FlightNow? flight = null, BodySpace space = default) =>
+        Trace(me, e, m, floorBottom, phys, horizonTicks, jumpLeft, space.MinLeftOrOpen, space.MaxRightOrOpen, flight,
+            space.CeilingOrOpen).Forecast;
 
     /// <summary><see cref="Forecast"/> that also reports the end positions. <paramref name="minLeft"/>/<paramref name="maxRight"/>
     /// (tiles): the player's hitbox stops at these edges (an arena's ends); the enemy is unbounded.</summary>
     public static ContactTrace Trace(in PlayerKinematics me, in EnemyMotion e, Maneuver m, float floorBottom,
         PlayerPhysics phys, int horizonTicks, int jumpLeft = 0,
-        float minLeft = float.NegativeInfinity, float maxRight = float.PositiveInfinity, FlightNow? flight = null)
+        float minLeft = float.NegativeInfinity, float maxRight = float.PositiveInfinity, FlightNow? flight = null,
+        float ceiling = float.NegativeInfinity)
     {
         if (phys.Flight != null && flight is { } fl)
             return TraceFlight(me, e, m, floorBottom, phys, horizonTicks, jumpLeft, minLeft, maxRight, fl);
@@ -94,6 +98,13 @@ public static class ContactPredictor
             if (px - HalfW < minLeft) { px = minLeft + HalfW; vx = 0f; }
             else if (px + HalfW > maxRight) { px = maxRight - HalfW; vx = 0f; }
             bottom += vy;
+            if (vy < 0f && bottom - 2f * HalfH < ceiling)
+            {
+                // The head bumps the ceiling: vanilla ends the jump (velocity.Y = 0, the held key no longer lifts).
+                bottom = ceiling + 2f * HalfH;
+                vy = 0f;
+                jumpLeft = 0;
+            }
             onGround = false;
             if (vy > 0f && bottom >= floorBottom && me.Y + 1f <= floorBottom + 0.01f)
             {
@@ -212,6 +223,45 @@ public static class ContactPredictor
     }
 }
 
+/// <summary>
+/// The room around the player's body for a dodge forecast (tiles, y down): <see cref="Ceiling"/> = the bottom edge of
+/// the lowest solid tile above the head (a jump stops there), <see cref="MinLeft"/>/<see cref="MaxRight"/> = the walls
+/// the hitbox can't pass (a column whose upper body rows are solid; a 1-tile step is climbed). default (not
+/// <see cref="Known"/>) = open air. In a 3-high corridor a jump gains nothing, so the dodge steps back or stands instead.
+/// Ground runs only (the flight forecast ignores it).
+/// </summary>
+public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxRight, bool Known = true)
+{
+    public const int ScanUp = 8, ScanSide = 12;
+
+    public float CeilingOrOpen => Known ? Ceiling : float.NegativeInfinity;
+    public float MinLeftOrOpen => Known ? MinLeft : float.NegativeInfinity;
+    public float MaxRightOrOpen => Known ? MaxRight : float.PositiveInfinity;
+
+    public static readonly BodySpace Open = new(float.NegativeInfinity, float.NegativeInfinity, float.PositiveInfinity);
+
+    /// <summary>Head room (up to <see cref="ScanUp"/> rows above the head, over the hitbox's columns) and the nearest
+    /// walls (up to <see cref="ScanSide"/> columns each way) at the body's upper two rows, where the player stands now.</summary>
+    public static BodySpace Scan(ITileGrid g, in PlayerKinematics me)
+    {
+        int x0 = (int)MathF.Floor(me.X), x1 = (int)MathF.Floor(me.X + PlayerPhysics.HitboxWidth - 0.001f);
+        float bottom = me.Y + 1f;
+        int headRow = (int)MathF.Floor(bottom - PlayerPhysics.HitboxHeightPx / 16f + 0.001f);
+        float ceiling = float.NegativeInfinity;
+        for (int y = headRow - 1; y >= headRow - ScanUp && float.IsNegativeInfinity(ceiling); y--)
+            for (int x = x0; x <= x1; x++)
+                if (g.Get(x, y).IsSolid) { ceiling = y + 1; break; }
+        int r0 = (int)MathF.Floor(bottom - 0.001f) - 1, r1 = r0 - 1; // the two rows above the feet row
+        bool Wall(int x) => g.Get(x, r0).IsSolid || g.Get(x, r1).IsSolid;
+        float minLeft = float.NegativeInfinity, maxRight = float.PositiveInfinity;
+        for (int x = x0 - 1; x >= x0 - ScanSide; x--)
+            if (Wall(x)) { minLeft = x + 1; break; }
+        for (int x = x1 + 1; x <= x1 + ScanSide; x++)
+            if (Wall(x)) { maxRight = x; break; }
+        return new BodySpace(ceiling, minLeft, maxRight);
+    }
+}
+
 /// <summary>Inputs for one <see cref="Evasion"/> tick. <see cref="PlanDir"/>/<see cref="PlanJump"/> is what the
 /// attack would do this tick without evasion (-1/0/+1). SafeLeft/SafeRight gate steps on the ground
 /// (<see cref="StepSafety"/>); <see cref="LeftOk"/>/<see cref="RightOk"/> gate moves even in the air (arena edges).
@@ -224,7 +274,7 @@ public readonly record struct EvasionInputs(
     PlayerKinematics Me, EnemyMotion Enemy, WeaponStyle Style, int PlanDir, bool PlanJump, float FloorBottom,
     bool SafeLeft, bool SafeRight, float DropFloorBottom = float.PositiveInfinity,
     IReadOnlyList<EnemyMotion>? Others = null, bool LeftOk = true, bool RightOk = true,
-    FlightNow? Flight = null, bool PlanHover = false);
+    FlightNow? Flight = null, bool PlanHover = false, BodySpace Space = default);
 
 /// <param name="Evading">True: move with <see cref="Dir"/>/<see cref="Jump"/>/<see cref="Drop"/> instead of the
 /// attack's plan.</param>
@@ -357,13 +407,13 @@ public sealed class Evasion
     {
         float floor = m.Drop ? i.DropFloorBottom : i.FloorBottom;
         var fl = Flies(i) ? i.Flight : null;
-        var f = ContactPredictor.Forecast(i.Me, i.Enemy, m, floor, _phys, horizon, _jumpLeft, fl);
+        var f = ContactPredictor.Forecast(i.Me, i.Enemy, m, floor, _phys, horizon, _jumpLeft, fl, i.Space);
         if (i.Others is not { Count: > 0 } others) return f;
         int? first = f.FirstContactTick;
         float gap = f.MinGap;
         foreach (var o in others)
         {
-            var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon, _jumpLeft, fl);
+            var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon, _jumpLeft, fl, i.Space);
             gap = Math.Min(gap, g.MinGap);
             if (g.FirstContactTick is { } t && (first == null || t < first)) first = t;
         }
