@@ -1,0 +1,110 @@
+{
+ "name": "Sky tower: build_platforms staircases ~360 tiles up from a surface-height floor to the bottom of the space layer, then a 100-wide sky floor",
+ "why": "pass/fail: the Wyvern/Harpy farm needs a floor at sky height (y < 0.35 x worldSurface, ~227 on the large world; ~210-225 keeps normal gravity) and the character has no wings yet. A row needs something to attach to and a support column (max 50) is only built from the row below and only as high as the player can reach, so a tall single column stalls after ~7 tiles; a staircase of short rows 5 apart (rows 20, spacing 5: each row's 4-tile support column is reachable from the row below and each row is a jump up) climbs ~95 tiles per call (~120 + 80 platforms). Four calls, then the arena row. Absolute anchor y 575 (surface height), cleared box, no natural spawns.",
+ "anchor": {
+  "dx": -1500,
+  "y": 575
+ },
+ "terrain": [
+  {
+   "x1": -20,
+   "y1": -380,
+   "x2": 120,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": 1,
+   "x2": 120,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "no_spawns": true,
+  "items": [
+   {
+    "name": "Wood Platform",
+    "count": 999
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 3,
+    "x2": 8,
+    "y": 0,
+    "rows": 20,
+    "spacing": 5
+   },
+   "timeout_s": 300,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 3,
+    "x2": 8,
+    "y": -95,
+    "rows": 20,
+    "spacing": 5
+   },
+   "timeout_s": 300,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 3,
+    "x2": 8,
+    "y": -190,
+    "rows": 20,
+    "spacing": 5
+   },
+   "timeout_s": 300,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 3,
+    "x2": 8,
+    "y": -285,
+    "rows": 16,
+    "spacing": 5
+   },
+   "timeout_s": 300,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 9,
+    "x2": 108,
+    "y": -360
+   },
+   "timeout_s": 200
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "near": {
+   "x": 108,
+   "y": -361,
+   "tol": 10
+  }
+ }
+}

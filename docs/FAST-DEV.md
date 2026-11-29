@@ -157,6 +157,10 @@ client anyway, which is what a test instance with `render off` is.
 - `falling_stars: [{"x": 10, "y": -30, "vx": 1}]`: a falling star at that tile (vanilla's star-fall projectile, 12 px/tick
   down, `vx` px/tick sideways): it falls visibly and lands as a Fallen Star item (scenario 74, the star-night routine).
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
+- `invasion: "goblin army" | "none"` (`invasion_size: N` points, default the game's: 120 on this world): starts a Goblin
+  Army that has already reached the world spawn (`Main.StartInvasion`, then `invasionX = spawnTileX`, no delay), or ends
+  any invasion; the reply's `invasion` shows type, size and x. The runner ends it after a scenario that set it.
+  get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
@@ -223,6 +227,9 @@ instances in parallel. A scenario:
   `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
+- `"bench_items": ["Soul of Flight", "Feather"]` (benchmarks): each BENCH line adds how many of each the run gained
+  (inventory after minus before) and the table a mean `items gained / run` column. A scenario whose setup starts an
+  `invasion` adds `invasion N% left` per run and `invasions beaten` / `invasion left %` columns.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
   counters, the last task's outcome, the bosses left) and switches god mode off. Scenario 08 (Eater of Worlds, 60 s,
   god mode) is one: it passes unless a step errors; read the numbers.
@@ -245,7 +252,14 @@ instances in parallel. A scenario:
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
   `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)
   ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `73-plantera-jungle-tunnel.json` / `76-plantera-end-to-end.json` (benchmarks: Plantera in a 160-wide Underground Jungle room 14/22/30 tall; the bulb broken with collect, then the fight) with `74-plantera-bulb-collect.json` / `75-plantera-arena-dig.json` (pass/fail: the bulb refused without allow_boss_summon, broken with it; mine_area 9x22 slices out of jungle mud) ([bosses/plantera.md](bosses/plantera.md)), `78-temple-*.json` (pass/fail: a Lihzahrd Brick corridor with Lihzahrd pressure plates wired to dart traps and a wooden spike pit: move_to lit, explore dark, explore with Dangersense, a held-right control that must get hurt, and a locked Lihzahrd Door unlocked with the Temple Key), `79-golem-*.json` (benchmarks: Golem summoned at the Lihzahrd Altar with collect, floor vs a platform row 28 up, weapons, hands_first, end to end with a ladder climb; [bosses/golem.md](bosses/golem.md)), `80-cultist-*.json` (benchmarks: the Cultist ritual on a sky floor, devotees killed with the real tools, then the fight; [bosses/lunatic-cultist.md](bosses/lunatic-cultist.md)), `81-pillar-*.json` (benchmarks: one Celestial Pillar on a sky floor with natural spawns, attack target "pillar" from a full shield; [bosses/lunar-pillars.md](bosses/lunar-pillars.md)), `82-moon-lord-*.json` (benchmarks: Moon Lord on a 600-wide sky bridge; [bosses/moon-lord.md](bosses/moon-lord.md)), `68-destroyer-god-probe-alternatives.json` /
-  `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Hardmode chain (pass/fail):
+  `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Wings and boots route ([hardmode-plan.md](hardmode-plan.md),
+  "Wings, boots, Hallowed and Chlorophyte gear"): `77-wyvern-sky-fight.json` (a spawned Wyvern on a sky floor at y 215:
+  armour, buffs, arrows, strategies), `78-sky-farm-idle.json` (5 min idle there with natural Harpy/Wyvern spawns, noon vs
+  night: Feathers and Souls of Flight per run), `79-goblin-army.json` / `79-goblin-army-defend.json` (a Goblin Army on a
+  600-wide floor over the world spawn: attack rounds vs standing with auto-defend; pre-hardmode, town-NPC, Molten and
+  post-WoF kits, floor vs platform perch), `81-sky-tower-build.json` (pass/fail: a build_platforms staircase 360 tiles
+  up to sky height), `82-chlorophyte-megashark-chain.json` (pass/fail: Pickaxe Axe, Chlorophyte, bullets, Megashark), `80-soul-farm-cavern.json` (5 min idle in a lit
+  cavern-layer Pearlstone / Ebonstone tunnel: Souls of Light / Night). Hardmode chain (pass/fail):
   `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
   Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
@@ -285,6 +299,15 @@ it as air, vanilla drowns in it; failed on the old build with a no-op walk-out e
 `38-drown-thin-water-move-to` (wading such a basin: surfacing first, then the reflex takes over the route at 45 %). Every 37/38 scenario sets `forget_map`: several share one anchor, and the map revealed by an earlier one (its dug
 shafts and tunnels) misled the next one's planner (38-drown-deep-honey-pool-idle drowned after 38-drown-flooded-shaft-explore,
 also on the old build).
+`37-shaft-wet-cavern-*` (instance 0: explore down 500 gave up 6 times in caverns full of small pools, "liquid below …
+would flood the hole", "liquid … next to the stand", "a shaft there failed before"): explore down 60 must succeed
+without drowning from a platform over a 10-wide pool with small pools all around (`-platform-pool`), from a narrow pocket
+over a pool (tunnel into dry rock, `-pocket-tunnel`), through rock full of 2x2 water pockets every 4 columns (no dry
+4-column strip anywhere: wall the pockets off with blocks, `-pocket-field`, expects blocksUsed ≥ 4), through staggered
+pocket layers (sidestep between layers, walling a pocket over the tunnel off first, `-shifted-field`) and past a chest in
+a pocket under the player (`-chest-below`). Engine probe behind the walling rule: a Stone Block placed into a water tile
+keeps the water inside (inspect still shows it) and mining the block lets it out again, so only tiles the shaft never
+digs are sealed, and the planners never dig such a block (`ExploreMemory.Sealed`).
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.
@@ -296,12 +319,24 @@ right 90 s: the instance-0 deaths "impaled by Jungle Spike" (it never saw the sl
 world: mined Hellstone leaves lava there) beside lava, without and with Obsidian Skin (`no_spawns`), bucket Obsidian
 (sky and Underworld), mine_area of an Obsidian crust over a lava pool, Hellforge smelting + Molten Helmet + Obsidian
 Skull crafted and equipped.
+`83-rope-*` (ropes and falls, pass/fail, 0 fall damage expected): explore down from a shaft's 1-tile floor into a
+60-deep, 100-wide cave on a rope, lit and dark (stone walls behind: by touch); move_to off a ledge into a 34-row drop
+(RopeDown step); the same drop with a Cloud in a Bottle and no rope (the fall-break jump), and a control with nothing
+(refused). `84-hellevator-rope`: scenario 60 with 300 Rope and only 20 platforms (rope through the roof, platforms
+from the rope over the lava basin).
 `60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
 into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
 weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);
 move_to across a lava pool (65); bucket Obsidian twice on a flush pool (66). dev_setup extras they use: `life_max`,
 `style` on a tile entry (herbs: `{"tile": "BloomingHerbs", "style": 5}` = a blooming Fireblossom; furniture styles),
 `despawn: ["Guide"]` (remove every NPC of those names, town NPCs too).
+`83-town-*` (pass/fail, town services, a Nurse / Merchant spawned on a sky floor): `nurse-heal` (122 life + Poisoned
+healed, Potion Sickness kept; result shows tier, happiness and the price), `nurse-no-money`, `nurse-max-cost`,
+`sell-count` (3 of 5 Rubies), `sell-all` (every Iron Bar; selling coins refused), `sleep-until-dawn` (3:00 AM → dawn in
+~19 s: the first ~2 s falling asleep run at 1x, then 5x), `sleep-seconds`, `sleep-wake-on-hostile` (a Zombie walking up
+ends the sleep 25 tiles away), `sleep-refused-boss`, `teleport-guard-queen-bee` (Magic Mirror / Recall refused, `force`
+uses it), `teleport-guard-horrified` (a Wall of Flesh in an Underworld box: vanilla drops the Horrified buff at once
+without a Wall, so dev_setup buffs can't fake it).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

@@ -93,6 +93,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private float _lastBossDist = float.MaxValue;
     private bool _lastUse, _lastJump;
     private int _retreatTicks = -1;
+    /// <summary>Where (tile) and when the target itself (a worm: its head) was last seen, for the kill's drop spot.</summary>
+    private (int X, int Y, uint Tick)? _headSeen;
+    private const int HeadSeenTicks = 30;
 
     // Boss fight state.
     private bool _boss;
@@ -249,7 +252,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (!npc.active || npc.type != _type)
         {
             bool killed = CombatKit.WasKilled(_id, _type, _targetSince);
-            if (killed) _stats.AddKill(_targetName);
+            // Seen dying (within the last half second): report where, its loot lies there (a worm's at its head).
+            if (killed && _headSeen is { } hs && Main.GameUpdateCount - hs.Tick <= HeadSeenTicks) _stats.AddKill(_targetName, hs.X, hs.Y);
+            else if (killed) _stats.AddKill(_targetName);
             if (!_all)
                 return killed
                     ? Finish(ctx, GameTaskStatus.Succeeded, $"killed {_targetName}")
@@ -259,7 +264,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (!TargetRules.IsAttackable(CombatKit.Traits(npc)))
             return _all ? Skip(ctx) : Finish(ctx, GameTaskStatus.Failed, $"{_targetName} is no longer a valid target");
 
-        if (!Visibility.IsEntityVisible(npc))
+        // A worm (a Wyvern): it is in sight while any segment is; the shot goes at the segment worth most.
+        if (!_isWorm && !_isWall && HasSegments(_id)) _isWorm = true; // its segments appear on the head's first tick
+        var wormSegs = _isWorm ? ScanSegments(p, npc) : null;
+        if (!Visibility.IsEntityVisible(npc) && (wormSegs == null || wormSegs.Count == 0))
         {
             StopMove(ctx);
             ControlState.Pending = default;
@@ -270,15 +278,27 @@ public sealed class AttackTask : IGameTask<GameCtx>
             return GameTaskStatus.Running;
         }
         _lastSeen = Main.GameUpdateCount;
+        if (Visibility.IsEntityVisible(npc)) _headSeen = (EntityReader.TileOf(npc).X, EntityReader.TileOf(npc).Y, Main.GameUpdateCount);
 
         _weapon = _loadout.Tick(p, npc.defense);
         if (_weapon is not { } w) return Finish(ctx, GameTaskStatus.Failed, _loadout.StopReason ?? "no usable weapon (out of ammo or mana?)");
         var strategy = Strategies.Effective(_loadout.Strategy, w.Style);
         UpdateStats(p, w, strategy);
 
-        var off = CombatKit.Offset(p, npc);
+        // Worm: aim at (and keep the distance from) the segment worth most per shot, else the nearest seen one.
+        NPC aimAt = npc;
+        if (wormSegs is { Count: > 0 })
+        {
+            bool sky = CombatKit.FromSky(w.Item);
+            var parts = wormSegs.Select(t => new WormTarget.Part(t.N.whoAmI, t.N.defense, t.M.CX, t.M.CY, t.D, true,
+                sky || CombatKit.LineOfSight(p, t.N))).ToList();
+            aimAt = WormTarget.Pick(parts, p.GetWeaponDamage(w.Item), sky) is { } segId ? Main.npc[segId]
+                : wormSegs.OrderBy(t => t.D).First().N;
+        }
+
+        var off = CombatKit.Offset(p, aimAt);
         float dist = off.Length();
-        bool los = CombatKit.LineOfSight(p, npc);
+        bool los = CombatKit.LineOfSight(p, aimAt);
         bool backOff = SwingRhythm(p, strategy, dist, w.Reach);
         var stance = Strategies.Decide(strategy, w.Style, off.X, off.Y, w.Reach, los, _keep, backOff);
         bool fire = Strategies.ShouldFire(strategy, w.Style, dist, w.Reach, los, _keep);
@@ -292,11 +312,13 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Kite: inside the band keep running along the ground (turning at walls, drops and the arena's ends).
         bool kiting = stance == StanceMove.Hold && Strategies.KeepsMoving(strategy);
         if (kiting) planDir = _kiter.Plan(sx, _arena, off.X, safeL && (_arena?.Allows(sx, -1) ?? true), safeR && (_arena?.Allows(sx, 1) ?? true));
-        var dodge = _evasion.Tick(new EvasionInputs(k, Motion(npc), w.Style, planDir, false,
-            ContactPredictor.FloorBelow(ctx.Grid, k), safeL, safeR));
+        // Everything else nearby too (other segments, a flock, a crowd) and the shots coming in: NearbyThreats.
+        var dodge = _evasion.Tick(new EvasionInputs(k, wormSegs != null && aimAt != npc ? SegMotion(aimAt) : Motion(npc), w.Style, planDir, false,
+            ContactPredictor.FloorBelow(ctx.Grid, k), safeL, safeR, Others: OthersNear(p, aimAt.whoAmI)));
         if (dodge.Started) _stats.AddDodge();
 
         Progress = $"{_targetName} {npc.life}/{npc.lifeMax} life, {dist:0} tiles, {_loadout.Label(p)}, {Strategies.Name(strategy)}"
+            + (wormSegs != null ? $", shooting a {SegmentName(aimAt)} ({wormSegs.Count} segments in sight)" : "")
             + (dodge.Evading ? ", dodging" : "")
             + (_all ? $"; killed {_stats.Kills.Count}" : "") + $", dodges {_stats.Dodges}";
 
@@ -350,9 +372,37 @@ public sealed class AttackTask : IGameTask<GameCtx>
             fire = false;
             Progress += "; HOLDING FIRE: a Voodoo Demon over lava drops its Guide Voodoo Doll into it (that summons the Wall of Flesh) - wait until it is over solid ground";
         }
-        intent = CombatKit.Aim(intent, p, w, npc, fire && held, ref _lastUse, ballistics: Shots);
+        if (wormSegs != null && aimAt != npc)
+        {
+            // A body segment reports no velocity: lead it with the motion seen from its positions.
+            var (svx, svy) = _segments.Velocity(aimAt.whoAmI);
+            intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse, new Vector2(svx * 16f, svy * 16f), ballistics: Shots);
+        }
+        else intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse, ballistics: Shots);
         ControlState.Pending = intent;
         return GameTaskStatus.Running;
+    }
+
+    /// <summary>Outside boss fights: the other visible hostiles near the player (a worm's other segments with their seen
+    /// motion, a flock, a crowd; invincible contact hazards too) and the hostile shots about to pass close, for evasion
+    /// (<see cref="NearbyThreats"/>).</summary>
+    private List<EnemyMotion> OthersNear(Player p, int exceptId)
+    {
+        var screen = Visibility.Screen;
+        var near = new List<(float, EnemyMotion)>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.whoAmI == exceptId) continue;
+            var traits = CombatKit.Traits(n);
+            if (!TargetRules.IsAttackable(traits) && !TargetRules.IsUntouchableHazard(traits, n.damage)) continue;
+            if (n.damage <= 0 || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            float d = CombatKit.Offset(p, n).Length();
+            if (d > NearbyThreats.Tiles) continue;
+            near.Add((d, _isWorm && IsSegmentOf(n, _id) ? SegMotion(n) : Motion(n)));
+        }
+        var others = NearbyThreats.Nearest(near);
+        if (_dodgeShots) others.AddRange(ProjectileThreats.Select(CombatKit.HostileShots(p, _shotSeen, screen), p.Center.X / 16f, p.Center.Y / 16f));
+        return others;
     }
 
     /// <summary>
@@ -392,7 +442,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         {
             if (CombatKit.WasKilled(_id, _type, _targetSince))
             {
-                _stats.AddKill(_targetName);
+                if (_headSeen is { } hs && Main.GameUpdateCount - hs.Tick <= HeadSeenTicks) _stats.AddKill(_targetName, hs.X, hs.Y);
+                else _stats.AddKill(_targetName);
                 _stats.BossKilled = true;
                 _stats.ObserveBoss(_targetName, 0, npc.lifeMax);
                 if (_all) return NextTarget(ctx);
@@ -422,6 +473,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (visible)
         {
             _lastSeen = Main.GameUpdateCount;
+            _headSeen = (EntityReader.TileOf(npc).X, EntityReader.TileOf(npc).Y, Main.GameUpdateCount);
             _bossSeen = WormMotion(npc);
         }
         else if (nearestSeg is { } ns0)
@@ -706,9 +758,16 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return null;
     }
 
-    /// <summary>A Destroyer segment (head, body or tail) of the worm whose head is <paramref name="headId"/>.</summary>
-    private static bool IsSegmentOf(NPC n, int headId) =>
-        n.type is NPCID.TheDestroyer or NPCID.TheDestroyerBody or NPCID.TheDestroyerTail && (n.whoAmI == headId || n.realLife == headId);
+    /// <summary>A segment (head, body or tail) of the worm whose head is <paramref name="headId"/> (it shares its life).</summary>
+    private static bool IsSegmentOf(NPC n, int headId) => SegmentLinks.IsPartOf(n.whoAmI, n.realLife, headId);
+
+    /// <summary>Some active NPC shares <paramref name="headId"/>'s life (a worm's body segments).</summary>
+    private static bool HasSegments(int headId)
+    {
+        foreach (var n in Main.npc)
+            if (n.active && n.whoAmI != headId && n.realLife == headId) return true;
+        return false;
+    }
 
     /// <summary>The Destroyer's Probes the player can see, with distance and line of sight.</summary>
     /// <param name="fromSky">The weapon shoots from the sky (Daedalus Stormbow): no line of sight needed (from inside a
@@ -727,8 +786,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return list;
     }
 
-    private static string SegmentName(NPC n) =>
-        n.type == NPCID.TheDestroyer ? "head" : n.type == NPCID.TheDestroyerTail ? "tail" : "body segment";
+    private string SegmentName(NPC n) =>
+        n.whoAmI == _id ? "head" : NPCID.Search.GetName(n.type).EndsWith("Tail") ? "tail" : "body segment";
 
     /// <summary>The worm's visible segments (head included if seen), each with its motion from its seen positions
     /// (<see cref="SegmentTracker"/>) and its distance to the player.</summary>
@@ -752,7 +811,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     {
         var m = Motion(n);
         var (vx, vy) = _segments.Velocity(n.whoAmI);
-        return n.type == NPCID.TheDestroyer ? m : m with { VX = vx, VY = vy };
+        return n.whoAmI == _id ? m : m with { VX = vx, VY = vy };
     }
 
     /// <summary>The boss's motion; for the worm the head flies, it doesn't fall.</summary>
@@ -1057,8 +1116,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private void SetTarget(NPC npc)
     {
-        // A Wall of Flesh eye shares the mouth's life: the mouth is the target (the eyes are aimed at by PickWallPart).
-        if (npc.type == NPCID.WallofFleshEye && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } mouth) npc = mouth;
+        // A segment that shares another NPC's life (realLife: a Wall of Flesh eye -> the mouth, a Destroyer or Wyvern body
+        // or tail segment -> the head): that NPC is the target (eyes are aimed at by PickWallPart, segments by WormTarget).
+        if (SegmentLinks.HeadOf(npc.whoAmI, npc.realLife) is var headId && headId != npc.whoAmI && Main.npc[headId] is { active: true } head) npc = head;
         // A Golem piece (head, fist, free head): the body is the boss (its death ends the fight).
         if (GolemRules.IsPiece(npc.type))
             foreach (var g in Main.npc)
@@ -1071,8 +1131,6 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (CultistRules.NeverShoot(npc.type))
             foreach (var c in Main.npc)
                 if (c.active && c.type == NPCID.CultistBoss && c.life > 0) { npc = c; break; }
-        // A Destroyer body/tail segment shares the head's life: the head is the target (segments are aimed at by WormTarget).
-        if (npc.type is NPCID.TheDestroyerBody or NPCID.TheDestroyerTail && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } wormHead) npc = wormHead;
         // target_part spazmatism_first: Retinazer chosen while Spazmatism lives and is in sight: Spazmatism first.
         // retinazer_first: the other way round (Spazmatism stays in its milder first phase until it is alone).
         int first = _targetPart switch { TargetPart.SpazmatismFirst => NPCID.Spazmatism, TargetPart.RetinazerFirst => NPCID.Retinazer, _ => -1 };
@@ -1080,15 +1138,18 @@ public sealed class AttackTask : IGameTask<GameCtx>
             foreach (var n in Main.npc)
                 if (n.active && n.type == first && n.life > 0 && Visibility.IsEntityVisible(n)) { npc = n; break; }
         _isWall = npc.type == NPCID.WallofFlesh;
-        _isWorm = npc.type == NPCID.TheDestroyer;
         _isGolem = npc.type == NPCID.Golem;
         _isCultist = npc.type == NPCID.CultistBoss;
         _isMoonLord = npc.type == NPCID.MoonLordCore;
+        // A worm: the Destroyer, or any NPC whose segments share its life (a Wyvern's 15, a Bone Serpent's ...); never
+        // the Golem (its pieces are handled by GolemRules).
+        _isWorm = npc.type == NPCID.TheDestroyer || (!_isWall && !_isGolem && HasSegments(npc.whoAmI));
         _segments.Reset();
         _id = npc.whoAmI;
         _type = npc.type;
         _targetName = npc.GivenOrTypeName;
         _targetSince = _lastSeen = Main.GameUpdateCount;
+        _headSeen = null;
         _moveFailures = 0;
         _evasion.Reset();
         _kiter.Reset();
@@ -1119,7 +1180,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         ControlState.Pending = default;
         var p = ctx.Player;
         var c = p.Center / 16f;
-        var candidates = CombatKit.VisibleNpcs(p).Where(n => !_skipped.Contains(n.Id));
+        var candidates = CombatKit.VisibleNpcs(p).Where(n => !_skipped.Contains(n.Id)
+            && !_skipped.Contains(SegmentLinks.HeadOf(n.Id, Main.npc[n.Id].realLife)));
         if (TargetRules.PickNearest(candidates, c.X, c.Y, _radius) is not { } next)
         {
             int n = _stats.Kills.Count;

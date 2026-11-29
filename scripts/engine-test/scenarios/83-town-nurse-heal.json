@@ -1,0 +1,83 @@
+{
+ "name": "nurse: heal 120 life and Poisoned (keeps Potion Sickness)",
+ "why": "wiki-audit item 9: nurse_heal walks to the Nurse, presses Heal: 1 copper per life + 1 silver per debuff (no boss defeated in this world copy? the tier multiplies it), coins taken, life full, Poisoned removed, Potion Sickness kept",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "life_max": 200,
+  "life": 80,
+  "spawn": [
+   {
+    "npc": "Nurse",
+    "x": 10,
+    "y": -1
+   }
+  ],
+  "items": [
+   {
+    "name": "Gold Coin",
+    "count": 20
+   },
+   {
+    "name": "Copper Shortsword"
+   }
+  ],
+  "buffs": [
+   {
+    "name": "Poisoned",
+    "seconds": 120
+   },
+   {
+    "name": "Potion Sickness",
+    "seconds": 60
+   }
+  ],
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "nurse_heal",
+   "params": {},
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "life_min": 200,
+  "result": {
+   "healed": ">=100",
+   "costCopper": ">0"
+  }
+ },
+ "print_result": true
+}

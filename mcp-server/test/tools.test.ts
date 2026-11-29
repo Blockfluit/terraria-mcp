@@ -51,7 +51,7 @@ describe("registerTools", () => {
         "get_inventory", "get_task", "cancel_task", "move_to", "explore", "mine", "mine_area",
         "chop_tree", "pick_up_items", "select_hotbar", "equip", "use_item", "place", "craft",
         "list_recipes", "attack", "set_reflexes", "wait", "talk_to_npc", "wait_for_task",
-        "build_platforms", "unequip", "buy", "mine_vein",
+        "build_platforms", "unequip", "buy", "sell", "nurse_heal", "mine_vein",
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
@@ -465,7 +465,63 @@ describe("registerTools", () => {
     expect(conn.calls).toHaveLength(2);
   });
 
+  it("sell forwards npc, item and count; coins and favorites are the mod's to refuse", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "sell" }));
+    const client = await setup(conn);
+    expect((await call(client, "sell", { name: "Merchant", item: "Ruby", count: 3 })).isError).toBeFalsy();
+    expect((await call(client, "sell", { entity_id: 4, item: "Iron Bar" })).isError).toBeFalsy();
+    expect(conn.calls).toEqual([
+      { method: "sell", params: { name: "Merchant", item: "Ruby", count: 3 } },
+      { method: "sell", params: { entity_id: 4, item: "Iron Bar" } },
+    ]);
+    expect((await call(client, "sell", { item: "Ruby" })).isError).toBe(true); // no NPC
+    expect((await call(client, "sell", { name: "Merchant" })).isError).toBe(true); // no item
+    expect((await call(client, "sell", { name: "Merchant", item: "Ruby", count: 0 })).isError).toBe(true);
+    expect(conn.calls).toHaveLength(2);
+  });
+
+  it("nurse_heal takes an optional NPC and max_cost", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "nurse_heal" }));
+    const client = await setup(conn);
+    expect((await call(client, "nurse_heal", {})).isError).toBeFalsy();
+    expect((await call(client, "nurse_heal", { name: "Nurse", max_cost: 5000 })).isError).toBeFalsy();
+    expect(conn.calls).toEqual([
+      { method: "nurse_heal", params: {} },
+      { method: "nurse_heal", params: { name: "Nurse", max_cost: 5000 } },
+    ]);
+    expect((await call(client, "nurse_heal", { name: "Nurse", entity_id: 2 })).isError).toBe(true);
+    expect((await call(client, "nurse_heal", { max_cost: -1 })).isError).toBe(true);
+    expect(conn.calls).toHaveLength(2);
+    const tools = (await client.listTools()).tools;
+    const desc = tools.find((t) => t.name === "nurse_heal")?.description ?? "";
+    for (const word of ["Potion Sickness", "Skeletron or Queen Bee 25", "max_cost", "happiness"]) expect(desc).toContain(word);
+  });
+
+  it("use_item forwards force; the description names the teleport guard", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "use_item" }));
+    const client = await setup(conn);
+    expect((await call(client, "use_item", { item: "Recall Potion", force: true })).isError).toBeFalsy();
+    expect(conn.calls).toEqual([{ method: "use_item", params: { item: "Recall Potion", force: true } }]);
+    const desc = (await client.listTools()).tools.find((t) => t.name === "use_item")?.description ?? "";
+    for (const word of ["Horrified", "Queen Bee", "force: true"]) expect(desc).toContain(word);
+  });
+
   describe("chests and beds", () => {
+    it("use_bed sleep needs until or seconds, which need sleep", async () => {
+      const conn = new FakeConn(() => ({ started: true, task: "use_bed" }));
+      const client = await setup(conn);
+      expect((await call(client, "use_bed", { x: 5, y: 6, sleep: true, until: "dawn" })).isError).toBeFalsy();
+      expect((await call(client, "use_bed", { sleep: true, seconds: 30 })).isError).toBeFalsy();
+      expect(conn.calls).toEqual([
+        { method: "use_bed", params: { x: 5, y: 6, sleep: true, until: "dawn" } },
+        { method: "use_bed", params: { sleep: true, seconds: 30 } },
+      ]);
+      expect((await call(client, "use_bed", { sleep: true })).isError).toBe(true);
+      expect((await call(client, "use_bed", { until: "dusk" })).isError).toBe(true);
+      expect((await call(client, "use_bed", { sleep: true, seconds: 301 })).isError).toBe(true);
+      expect(conn.calls).toHaveLength(2);
+    });
+
     it("open_chest forwards x,y or nothing, and rejects a lone coordinate", async () => {
       const conn = new FakeConn(() => ({ started: true, task: "open_chest" }));
       const client = await setup(conn);

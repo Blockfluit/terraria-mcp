@@ -102,8 +102,15 @@ internal sealed class NpcApproach
         _move = null;
     }
 
-    private static HashSet<TilePoint> Stands(GameCtx ctx, NPC npc) =>
-        TalkStands.Find(ctx.Grid, (int)npc.position.X, (int)npc.position.Y, npc.width, npc.height, Player.tileRangeX, Player.tileRangeY);
+    /// <summary>Stands well inside talk range (one tile of margin, so a wandering NPC is still in range on arrival) when
+    /// there are any, else every stand in range. Without the margin, walks kept ending on the range's edge just as a
+    /// Merchant in the open stepped out of it ("keeps moving" after 6 walks, engine scenario 83-town-sell).</summary>
+    private static HashSet<TilePoint> Stands(GameCtx ctx, NPC npc)
+    {
+        int x = (int)npc.position.X, y = (int)npc.position.Y;
+        var inner = TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, Player.tileRangeX - 1, Player.tileRangeY - 1);
+        return inner.Count > 0 ? inner : TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, Player.tileRangeX, Player.tileRangeY);
+    }
 
     private static int Chebyshev(TilePoint a, TilePoint b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
 }

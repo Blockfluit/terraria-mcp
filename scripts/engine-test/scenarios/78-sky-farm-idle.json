@@ -1,0 +1,153 @@
+{
+ "name": "Sky farm: idle on a sky floor at the bottom of the space layer, natural Harpy/Wyvern spawns, auto-defend",
+ "why": "benchmark: how fast do Feathers (Harpies, 50%) and Wyverns (Soul of Flight 5-10) come to a character that just waits on a long stone floor at sky height (y 215 on the large world: sky height, normal gravity) with auto-defend (Adamantite Repeater, Unholy Arrows only, so a Wyvern isn't fought with Wooden Arrows), 5 game minutes, then pick_up_items. Results: docs/hardmode-plan.md (Wings)",
+ "anchor": {
+  "dx": -1500,
+  "y": 215
+ },
+ "terrain": [
+  {
+   "x1": -30,
+   "y1": -80,
+   "x2": 330,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": 1,
+   "x2": 310,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "bench_items": [
+  "Feather",
+  "Soul of Flight"
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 150,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Adamantite Repeater"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "wear": [
+   "Adamantite Mask",
+   "Adamantite Breastplate",
+   "Adamantite Leggings",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 400
+   },
+   {
+    "name": "Regeneration",
+    "seconds": 400
+   },
+   {
+    "name": "Endurance",
+    "seconds": 400
+   }
+  ],
+  "time": "noon",
+  "hardmode": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.6,
+    "weapon": "Adamantite Repeater",
+    "ammo": "Unholy Arrow"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 40
+   },
+   "timeout_s": 30,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "step": 0,
+  "variants": [
+   {
+    "label": "noon"
+   },
+   {
+    "label": "night",
+    "setup": {
+     "time": "22:00"
+    }
+   }
+  ]
+ }
+}

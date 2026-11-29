@@ -1,0 +1,306 @@
+using LlmPlayer.Core.Gather;
+using LlmPlayer.Core.Grid;
+
+namespace LlmPlayer.Core.Nav;
+
+public enum RopeStatus { Running, Landed, Failed }
+
+/// <summary>
+/// Goes down a drop of any depth on a rope it hangs itself (vanilla Rope / Vine / Silk / Web Rope: one item per tile),
+/// placing it one tile at a time below the rope's end while hanging on it. Per tick: kinematics + fair grid in, keys and
+/// cursor out (the glue holds the rope item, or the pickaxe while <see cref="WantsPickaxe"/>).
+///
+/// Vanilla behaviour this relies on (measured in the engine, instance 2, <c>dev_controls</c>):
+/// <list type="bullet">
+/// <item>A rope tile is placed into any empty cell with a tile (solid block, platform or rope) beside, above or below
+/// it, also overlapping the player's body (it is not solid). A rope hanging beside a floor edge is held by the edge.</item>
+/// <item>Holding Down or Up grabs a rope when the hitbox centre's column holds rope at the row 8 px above the hitbox
+/// top (<see cref="GrabRow"/>); the player then hangs beside it on the side it came from (from the left: hitbox left
+/// edge at rope column + 0.25, from the right: column - 0.5), horizontal speed zeroed.</item>
+/// <item>On the rope with nothing held the player hangs still (vertical speed decays within ~5 ticks); Down slides
+/// down accelerating 0.1 px/tick² up to 10 px/tick; Up climbs at ~3-3.8 px/tick to the rope's top; the player leaves
+/// the rope's bottom when the grab row passes it and then falls normally.</item>
+/// <item>Fall damage counts only from leaving the rope: 41 rows down a rope and off its end took no damage.</item>
+/// </list>
+/// Fair play: a rope tile is only placed into a cell the grid knows is air (seen, or touching the body: in an unlit cave
+/// the cell under the feet is known by touch, so the descent goes a tile at a time in the dark); it stops at the first
+/// floor under the body (landed), or fails when lava / water / a hazard comes within <see cref="LiquidStopRows"/> rows
+/// below (it hangs there: the caller decides), when the rope budget or <see cref="MaxRows"/> runs out, or when nothing
+/// moves for <see cref="StallTicks"/> ticks.
+/// </summary>
+public sealed class RopeClimb
+{
+    /// <summary>Rows under the feet checked for lava / water before going lower ("stop 3 above lava").</summary>
+    public const int LiquidStopRows = 3;
+    public const int StallTicks = 240, DarkTicks = 90, GrabTicks = 120;
+    /// <summary>Slide speed limit while more rope has to be placed (tiles/tick, 3.2 px): stops within a few px.</summary>
+    private const float SlowSlide = 0.2f;
+
+    private readonly int _col, _rigTop, _rigBottom, _srcY;
+    private readonly int? _landY;
+    private readonly int _maxRows;
+    private readonly float _hangX;
+    private readonly bool _grabWithUp;
+    private readonly ReachSpec _reach;
+    private readonly List<TilePoint> _dig;
+    private int _phase; // 0 rig, 1 grab, 2 dig, 3 descend
+    private int _grabTicks, _darkTicks, _stall, _bestRow = int.MinValue, _rb = int.MinValue;
+
+    public string? Failure { get; private set; }
+    /// <summary>The cursor points at a tile to mine (hold the pickaxe), not at one to place rope into.</summary>
+    public bool WantsPickaxe { get; private set; }
+    /// <summary>Placing or digging right now (not moving): callers' no-progress watchdogs should wait.</summary>
+    public bool Working { get; private set; }
+    public int MaxRows => _maxRows;
+    public string Phase => _phase switch { 0 => "rigging the rope", 1 => "grabbing the rope", 2 => "digging out the floor", _ => "climbing down the rope" };
+
+    /// <param name="col">The rope's column.</param>
+    /// <param name="srcY">Feet row of the stand the descent starts from.</param>
+    /// <param name="rigTop">Rope rows placed from the stand before grabbing: rigTop..rigBottom (only cells that are air).</param>
+    /// <param name="landY">Known landing feet row (a planned step): ropes down to it, then slide. Null: down to the first
+    /// floor that comes into view.</param>
+    /// <param name="maxRows">Most rope rows below srcY (the rope budget).</param>
+    /// <param name="hangX">Hitbox left edge (tiles) to steer to for the grab: the centre must be over the rope column.</param>
+    /// <param name="grabWithUp">Grab standing still with Up (a shaft: the floor is dug out after the grab) instead of
+    /// walking off an edge holding Down.</param>
+    /// <param name="digFirst">Floor tiles to mine once hanging (a shaft's floor), before going down.</param>
+    public RopeClimb(int col, int srcY, int rigTop, int rigBottom, int? landY, int maxRows, float hangX, bool grabWithUp,
+        ReachSpec reach, IEnumerable<TilePoint>? digFirst = null)
+    {
+        _col = col;
+        _srcY = srcY;
+        _rigTop = rigTop;
+        _rigBottom = rigBottom;
+        _landY = landY;
+        _maxRows = maxRows;
+        _hangX = hangX;
+        _grabWithUp = grabWithUp;
+        _reach = reach;
+        _dig = digFirst?.ToList() ?? new List<TilePoint>();
+    }
+
+    /// <summary>The row whose rope the hitbox centre grabs: 8 px above the hitbox top (k.Y = bottom / 16 - 1).</summary>
+    public static int GrabRow(PlayerKinematics k) =>
+        (int)MathF.Floor(k.Y + 1f - PlayerPhysics.HitboxHeightPx / 16f - 0.5f);
+
+    public static int CentreColumn(PlayerKinematics k) => (int)MathF.Floor(k.X + PlayerPhysics.HitboxWidth / 2f);
+
+    /// <summary>The hanging body's hitbox left edge for a rope in column <paramref name="col"/> reached moving in
+    /// direction <paramref name="dir"/> (measured: from the left col + 0.25, from the right col - 0.5).</summary>
+    public static float HangLeft(int col, int dir) => dir > 0 ? col + 0.25f : col - 0.5f;
+
+    /// <summary>Lowest rope row of the chain in the rope column that starts at or above <paramref name="from"/>
+    /// (int.MinValue: no rope there).</summary>
+    public int RopeBottom(ITileGrid g, int from)
+    {
+        // Rope tiles above, out of touch in a dark cave, read as Unknown: the bottom found once is kept and only extended.
+        if (_rb != int.MinValue)
+        {
+            while (g.Get(_col, _rb + 1).Rope && _rb - _srcY < _maxRows + 8) _rb++;
+            return _rb;
+        }
+        int r = from;
+        if (!g.Get(_col, r).Rope)
+        {
+            // The chain may start a little lower (the rig skipped solid cells).
+            int s = r;
+            while (s <= _rigBottom + 1 && !g.Get(_col, s).Rope) s++;
+            if (s > _rigBottom + 1) return int.MinValue;
+            r = s;
+        }
+        while (g.Get(_col, r + 1).Rope && r - _srcY < _maxRows + 8) r++;
+        if (_phase >= 2) _rb = r; // hanging: from now on tracked
+        return r;
+    }
+
+    public RopeStatus Tick(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
+    {
+        intent = default;
+        WantsPickaxe = false;
+        WantsPlatform = false;
+        Working = false;
+        if (Failure != null) return RopeStatus.Failed;
+        if (_phase == 0) return Rig(k, g, ref intent);
+        if (_phase == 1) return Grab(k, g, ref intent);
+        if (_phase == 2) return Dig(k, g, ref intent);
+        return Descend(k, g, ref intent);
+    }
+
+    private RopeStatus Fail(string why)
+    {
+        Failure = why;
+        return RopeStatus.Failed;
+    }
+
+    private static bool Anchors(TileInfo t) => t.IsStandable || t.Rope;
+
+    private bool Anchored(ITileGrid g, TilePoint p) =>
+        Anchors(g.Get(p.X - 1, p.Y)) || Anchors(g.Get(p.X + 1, p.Y)) || Anchors(g.Get(p.X, p.Y - 1)) || Anchors(g.Get(p.X, p.Y + 1));
+
+    private static bool FreeForRope(TileInfo t) => t.Kind == TileKind.Air && !t.Rope && !t.Occupied;
+
+    private RopeStatus Rig(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
+    {
+        bool missing = false;
+        for (int r = _rigTop; r <= _rigBottom; r++)
+        {
+            var p = new TilePoint(_col, r);
+            var t = g.Get(p);
+            if (!FreeForRope(t)) continue;
+            missing = true;
+            if (!Anchored(g, p) || !Reach.FromKinematics(k, p, _reach)) continue;
+            intent.UseItem = true;
+            intent.CursorTile = p;
+            Working = true;
+            if (++_stall > StallTicks) return Fail($"couldn't hang a rope at {p} (the game refused it)");
+            return RopeStatus.Running;
+        }
+        if (missing && RopeBottom(g, _rigTop) == int.MinValue) return Fail($"no spot to hang a rope in column {_col} (rows {_rigTop}..{_rigBottom})");
+        _stall = 0;
+        _phase = 1;
+        return Grab(k, g, ref intent);
+    }
+
+    private RopeStatus Grab(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
+    {
+        SteerTo(_hangX, k, ref intent);
+        if (_grabWithUp) intent.Up = true;
+        else intent.Down = true;
+        bool onRopeColumn = CentreColumn(k) == _col && g.Get(_col, GrabRow(k)).Rope;
+        bool hanging = onRopeColumn && Math.Abs(k.VelX) < 0.01f && Math.Abs(k.X - _hangX) < 0.6f;
+        if (_grabWithUp ? hanging && ++_grabTicks >= 8 : onRopeColumn && (k.Y > _srcY + 0.05f || !k.OnGround))
+        {
+            _phase = _dig.Count > 0 ? 2 : 3;
+            _grabTicks = 0;
+            return RopeStatus.Running;
+        }
+        if (!_grabWithUp && k.Y > _srcY + 3f && !onRopeColumn) return Fail($"missed the rope in column {_col}");
+        if (++_stall > GrabTicks + StallTicks / 2) return Fail($"couldn't grab the rope in column {_col}");
+        return RopeStatus.Running;
+    }
+
+    private RopeStatus Dig(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
+    {
+        intent.Up = true; // stay on the rope while the floor goes
+        foreach (var t in _dig)
+        {
+            if (!g.Get(t).IsStandable) continue;
+            intent.UseItem = true;
+            intent.CursorTile = t;
+            WantsPickaxe = true;
+            Working = true;
+            if (++_stall > StallTicks * 2) return Fail($"couldn't dig {t} while hanging on the rope");
+            return RopeStatus.Running;
+        }
+        _stall = 0;
+        _phase = 3;
+        return RopeStatus.Running;
+    }
+
+    private RopeStatus Descend(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
+    {
+        int x0 = (int)MathF.Floor(k.X), x1 = (int)MathF.Floor(k.X + PlayerPhysics.HitboxWidth - 0.01f);
+        int feet = (int)MathF.Floor(k.Y + 1f - 1f / 16f);
+        // On a floor: done.
+        if (k.OnGround && Math.Abs(k.Y - MathF.Round(k.Y)) < 0.06f)
+        {
+            int fr = (int)MathF.Round(k.Y);
+            for (int c = x0; c <= x1; c++)
+                if (g.Get(c, fr + 1).IsStandable && fr > _srcY) return RopeStatus.Landed;
+        }
+        if (feet > _bestRow) { _bestRow = feet; _stall = 0; }
+        else if (++_stall > StallTicks) return Fail($"stopped going down the rope at row {feet}");
+
+        // Lava, water or a hazard right below: stop here, hanging (stopping above lava, not in it).
+        for (int r = feet + 1; r <= feet + LiquidStopRows; r++)
+            for (int c = Math.Min(x0, _col); c <= Math.Max(x1, _col); c++)
+            {
+                var kind = g.Get(c, r).Kind;
+                if (kind is TileKind.Solid or TileKind.Platform) goto checkedLiquid;
+                if (kind == TileKind.Lava) return StopAbove(k, g, ref intent, x0, x1, feet, $"lava at ({c},{r}) below the rope");
+                if (kind is TileKind.Water or TileKind.Honey) return StopAbove(k, g, ref intent, x0, x1, feet, $"liquid at ({c},{r}) below the rope");
+                if (kind == TileKind.Hazard) return StopAbove(k, g, ref intent, x0, x1, feet, $"hazard at ({c},{r}) below the rope");
+            }
+        checkedLiquid:
+
+        int rb = RopeBottom(g, _rigTop);
+        if (rb == int.MinValue) return Fail($"the rope in column {_col} is gone");
+        bool slideAll = _landY is int ly && rb >= ly;
+        var next = new TilePoint(_col, rb + 1);
+        var nt = g.Get(next);
+        if (!slideAll && nt.IsStandable) slideAll = true; // the rope reaches the floor
+        if (slideAll)
+        {
+            intent.Down = true;
+            return RopeStatus.Running;
+        }
+        if (rb + 1 - _srcY > _maxRows) return Fail($"rope ran out {rb - _srcY} rows down (no floor in view)");
+        if (nt.Kind == TileKind.Unknown)
+        {
+            // Not seen yet: get the feet down to it (touch reveals the cell under the feet), else wait for light.
+            if (GrabRow(k) + 1 < rb && k.VelY < SlowSlide) intent.Down = true;
+            else if (++_darkTicks > DarkTicks) return Fail($"too dark to see {next} below the rope");
+            return RopeStatus.Running;
+        }
+        _darkTicks = 0;
+        if (!FreeForRope(nt))
+        {
+            // Liquid, a hazard or furniture in the rope's column: hang here.
+            return Fail($"can't hang the rope on through {next} ({nt.Kind})");
+        }
+        if (Reach.FromKinematics(k, next, _reach) && Math.Abs(k.VelY) < 0.12f)
+        {
+            intent.UseItem = true;
+            intent.CursorTile = next;
+            Working = true;
+            return RopeStatus.Running;
+        }
+        // Slide toward the rope's end, slowly, never past it (the grab row must stay on rope).
+        float grabAhead = k.Y + 1f - PlayerPhysics.HitboxHeightPx / 16f - 0.5f + Math.Max(0f, k.VelY) * 6f;
+        intent.Down = k.VelY < SlowSlide && grabAhead < rb + 0.4f;
+        return RopeStatus.Running;
+    }
+
+    /// <summary>
+    /// Lava (water, a hazard) a few rows under the hanging body: with platforms (<see cref="PlatformsOk"/>), place one
+    /// under each body column (a rope beside it anchors it), then jump off the rope and land on them: a stand over the
+    /// lava the walks bridge on from. Without: fail, hanging there.
+    /// </summary>
+    private RopeStatus StopAbove(PlayerKinematics k, ITileGrid g, ref ControlIntent intent, int x0, int x1, int feet, string why)
+    {
+        if (!PlatformsOk) return Fail(why);
+        _stall = 0;
+        if (++_stopTicks > StallTicks) return Fail(why + " (couldn't place platforms to stand on)");
+        for (int c = x0; c <= x1; c++)
+        {
+            var t = g.Get(c, feet + 1);
+            if (t.IsStandable) continue;
+            if (!FreeForRope(t) || !Anchored(g, new TilePoint(c, feet + 1)) && !(c != x0 && g.Get(x0, feet + 1).IsStandable)) continue;
+            intent.UseItem = true;
+            intent.CursorTile = new TilePoint(c, feet + 1);
+            WantsPlatform = true;
+            Working = true;
+            return RopeStatus.Running;
+        }
+        if (!g.Get(x0, feet + 1).IsStandable && !g.Get(x1, feet + 1).IsStandable) return Fail(why + " (no spot for a platform)");
+        // Off the rope onto them: a fresh jump press, then nothing held (Down would drop through).
+        intent.Jump = _jumpTicks++ < 2;
+        return RopeStatus.Running;
+    }
+
+    /// <summary>The glue holds platforms: on lava / water below, <see cref="StopAbove"/> builds a stand.</summary>
+    public bool PlatformsOk { get; init; }
+    /// <summary>The cursor points at a cell to put a platform into (hold a platform).</summary>
+    public bool WantsPlatform { get; private set; }
+    private int _stopTicks, _jumpTicks;
+
+    /// <summary>Steer the hitbox left edge to <paramref name="target"/> at walking pace (a tile in ~6 ticks).</summary>
+    private static void SteerTo(float target, PlayerKinematics k, ref ControlIntent intent)
+    {
+        float d = target - k.X;
+        float want = Math.Clamp(d * 0.35f, -0.12f, 0.12f);
+        if (Math.Abs(d) < 0.04f && Math.Abs(k.VelX) < 0.02f) return;
+        if (k.VelX < want - 0.01f) intent.Right = true;
+        else if (k.VelX > want + 0.01f) intent.Left = true;
+    }
+}

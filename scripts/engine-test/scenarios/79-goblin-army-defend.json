@@ -1,0 +1,286 @@
+{
+ "name": "Goblin Army, standing ground with auto-defend only (arena over the world spawn, the army already arrived)",
+ "why": "benchmark: the same army and arena as 79-goblin-army, but the character only waits (wait 60 s x 6, auto-defend on, quick heal 0.5): auto-defend holds its ground, shoots the nearest threat and steps out of predicted contact, where attack all walks toward each next target (into the crowd). A probe with Adamantite armour, 300 life and the Platinum Bow took an army from 100% to 6% in 4 minutes this way. Results: docs/hardmode-plan.md (Goblin Army)",
+ "anchor": {
+  "dx": 0
+ },
+ "terrain": [
+  {
+   "x1": -160,
+   "y1": -60,
+   "x2": 460,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -150,
+   "y1": 1,
+   "x2": 450,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "bench_items": [
+  "Tattered Cloth"
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 150,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 300
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 500
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 14
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 2
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "wear": [
+   "Wood Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 480
+   }
+  ],
+  "time": "8:00",
+  "hardmode": false,
+  "god": false,
+  "invasion": "goblin army"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Platinum Bow",
+    "ammo": "Unholy Arrow"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "step": 0,
+  "variants": [
+   {
+    "label": "pre-HM real kit, bow Unholy, defend"
+   },
+   {
+    "label": "pre-HM real kit, Musket, defend",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    }
+   },
+   {
+    "label": "pre-HM real kit, bow Unholy, defend, 5 town NPCs",
+    "setup": {
+     "despawn": [
+      "Arms Dealer",
+      "Demolitionist",
+      "Nurse",
+      "Guide",
+      "Merchant"
+     ],
+     "spawn": [
+      {
+       "npc": "Arms Dealer",
+       "x": 140,
+       "y": 0
+      },
+      {
+       "npc": "Demolitionist",
+       "x": 145,
+       "y": 0
+      },
+      {
+       "npc": "Nurse",
+       "x": 150,
+       "y": 0
+      },
+      {
+       "npc": "Guide",
+       "x": 155,
+       "y": 0
+      },
+      {
+       "npc": "Merchant",
+       "x": 160,
+       "y": 0
+      }
+     ]
+    }
+   },
+   {
+    "label": "Molten + Molten Fury Hellfire, 400 life, buffs, defend",
+    "params": {
+     "weapon": "Molten Fury",
+     "ammo": "Hellfire Arrow"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Molten Fury"
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 300
+      },
+      {
+       "name": "Healing Potion",
+       "count": 20
+      },
+      {
+       "name": "Ironskin Potion",
+       "count": 2
+      }
+     ],
+     "wear": [
+      "Molten Helmet",
+      "Molten Breastplate",
+      "Molten Greaves",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "post-WoF Adamantite + Repeater Unholy, defend",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Adamantite Repeater"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Adamantite Mask",
+      "Adamantite Breastplate",
+      "Adamantite Leggings",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "hardmode": true
+    }
+   }
+  ]
+ }
+}

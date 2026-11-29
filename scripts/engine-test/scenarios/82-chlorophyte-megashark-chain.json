@@ -1,0 +1,178 @@
+{
+ "name": "After the mechanical bosses: Pickaxe Axe -> Chlorophyte -> bars -> Chlorophyte Bullets; Megashark crafted",
+ "why": "pass/fail: the post-mech gear chain with the real tools: mine_vein refuses Chlorophyte (pick power 200) with the Molten Pickaxe, craft the Pickaxe Axe (18 Hallowed Bar + one soul of each mechanical boss), mine the vein, smelt Chlorophyte Bars (5 ore, Adamantite Forge), craft Chlorophyte Bullets (60 Musket Balls + 1 bar) and the Megashark (Minishark + Illegal Gun Parts + 5 Shark Fin + 20 Soul of Might) at a Mythril Anvil. Built in the sky on a mud floor. docs/hardmode-plan.md",
+ "anchor": {
+  "dx": -1200
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -20,
+   "x2": 60,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": 0,
+   "x2": 60,
+   "y2": 3,
+   "tile": "Mud"
+  },
+  {
+   "x1": 30,
+   "y1": 0,
+   "x2": 34,
+   "y2": 2,
+   "tile": "Chlorophyte"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 5,
+  "y": -1,
+  "clear_inventory": true,
+  "no_spawns": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Hallowed Bar",
+    "count": 18
+   },
+   {
+    "name": "Soul of Fright"
+   },
+   {
+    "name": "Soul of Might",
+    "count": 21
+   },
+   {
+    "name": "Soul of Sight"
+   },
+   {
+    "name": "Adamantite Forge"
+   },
+   {
+    "name": "Mythril Anvil"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 200
+   },
+   {
+    "name": "Minishark"
+   },
+   {
+    "name": "Illegal Gun Parts"
+   },
+   {
+    "name": "Shark Fin",
+    "count": 5
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "find",
+   "params": {
+    "category": "ore",
+    "name": "Chlorophyte"
+   }
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 30,
+    "y": 0
+   },
+   "expect_error": "bad_params"
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Mythril Anvil",
+    "x": 8,
+    "y": -1
+   },
+   "timeout_s": 15
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Adamantite Forge",
+    "x": 12,
+    "y": -1
+   },
+   "timeout_s": 15
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Pickaxe Axe"
+   }
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 30,
+    "y": 0
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 20
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 10,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Chlorophyte Bar",
+    "count": 3
+   }
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Chlorophyte Bullet",
+    "count": 3
+   }
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Megashark"
+   }
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Pickaxe Axe": ">=1",
+   "Chlorophyte Bullet": ">=180",
+   "Megashark": ">=1"
+  }
+ }
+}

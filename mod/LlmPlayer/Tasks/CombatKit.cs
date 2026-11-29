@@ -195,10 +195,32 @@ public static class CombatKit
     }
 
     /// <summary>The target's hitbox and motion for <see cref="ContactPredictor"/>, in tiles. Slimes and King Slime
-    /// lose 20% of their horizontal speed per tick on the ground (vanilla slime AI), so a landing doesn't slide on.</summary>
-    public static EnemyMotion Motion(NPC n) =>
-        new(n.Center.X / 16f, n.Center.Y / 16f, n.width / 32f, n.height / 32f, n.velocity.X / 16f, n.velocity.Y / 16f,
+    /// lose 20% of their horizontal speed per tick on the ground (vanilla slime AI), so a landing doesn't slide on.
+    /// A worm's body/tail segment (linked to its head by realLife) reports no velocity of its own: its motion is the one
+    /// seen from its positions (<see cref="SegmentLinks.Velocity"/>, <see cref="SeenSegments"/>), so a Wyvern's body
+    /// sweeping at the player is forecast instead of looking parked.</summary>
+    public static EnemyMotion Motion(NPC n)
+    {
+        float vx = n.velocity.X / 16f, vy = n.velocity.Y / 16f;
+        bool linked = SegmentLinks.HeadOf(n.whoAmI, n.realLife) != n.whoAmI;
+        if (linked)
+        {
+            if (SeenSegmentsTick != Main.GameUpdateCount)
+            {
+                SeenSegmentsTick = Main.GameUpdateCount;
+                SeenSegments.Prune(Main.GameUpdateCount);
+            }
+            var (sx, sy) = SeenSegments.Observe(n.whoAmI, n.Center.X / 16f, n.Center.Y / 16f, Main.GameUpdateCount);
+            (vx, vy) = SegmentLinks.Velocity(true, vx, vy, sx, sy);
+        }
+        return new(n.Center.X / 16f, n.Center.Y / 16f, n.width / 32f, n.height / 32f, vx, vy,
             n.noGravity ? 0f : AttackTask.NpcGravityPx / 16f, GroundFriction: n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? 0.8f : 1f);
+    }
+
+    /// <summary>Where every linked worm segment was seen (shared by attack and auto-defend; fair: only segments that
+    /// are looked at, i.e. visible ones, are observed).</summary>
+    private static readonly SegmentTracker SeenSegments = new();
+    private static uint SeenSegmentsTick;
 
     // ---- contact hits -------------------------------------------------------------------------------------------
 

@@ -1,0 +1,73 @@
+{
+ "name": "sleep: refused while a boss is alive",
+ "why": "vanilla doesn't speed time while a boss lives; use_bed sleep must refuse with the reason",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "tile": "Beds"
+   }
+  ],
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   }
+  ],
+  "god": true,
+  "boss": "Eye of Cthulhu",
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 12,
+    "y": -1,
+    "sleep": true,
+    "until": "dawn"
+   },
+   "expect_error": "bad_params"
+  },
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 12,
+    "y": -1
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

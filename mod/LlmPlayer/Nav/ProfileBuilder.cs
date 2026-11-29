@@ -15,8 +15,9 @@ namespace LlmPlayer.Nav;
 /// <item>Wet, mounted or with reversed gravity, those statics describe a different movement mode (water: 6.01 x30),
 /// so the vanilla dry values are used, and never anything better than measured.</item>
 /// <item>Extra jumps (bottles), wings and rocket boots are ignored; run boots too (maxRunSpeed only).</item>
-/// <item>SafeFallTiles = 25 + extraFall (vanilla's damage threshold) - 5 margin; NoFallDamage = noFallDmg or wings
-/// equipped (vanilla skips fall damage for both).</item>
+/// <item>SafeFallTiles = 25 + extraFall (vanilla's damage threshold, measured) - 1 margin (<see cref="FallBreak"/>), or
+/// <see cref="FallBreak.ExtraJumpSafeFall"/> with an extra jump ready (the fall-break reflex jumps before landing);
+/// NoFallDamage = noFallDmg or wings equipped (vanilla skips fall damage for both). RopeCount = rope items (RopeDown).</item>
 /// <item>Breath: MaxSubmergedSteps from breathMax × breathCDMax (<see cref="BreathMath"/>; Breathing Reed / Diving
 /// Gear raise breathCDMax); WaterBreathing = gills or merfolk (no breath loss at all).</item>
 /// <item>CanSwim (<see cref="CanSwim"/>): without it the pathfinder treats water like vanilla does for a player
@@ -112,8 +113,12 @@ public static class ProfileBuilder
         }
         return _cachedJumps with
         {
-            SafeFallTiles = Math.Max(0, 25 + p.extraFall - 5),
+            // Vanilla: 25 + extraFall rows free (FallBreak); with an extra jump ready the fall-break reflex resets the fall
+            // just above any floor in view (Tasks.FallBreakReflex).
+            SafeFallTiles = ExtraJumpReady(p) ? Math.Max(FallBreak.ExtraJumpSafeFall, FallBreak.SafeFallRows(p.extraFall)) : FallBreak.SafeFallRows(p.extraFall),
             NoFallDamage = p.noFallDmg || p.equippedWings != null,
+            ExtraJump = ExtraJumpReady(p),
+            RopeCount = allowBuild ? HeldItemLease.RopeCount(p) : 0,
             PickPower = allowDig ? HeldItemLease.PickPower(p) : 0,
             CanChopCactus = allowDig && ChopTreeTask.BestAxe(p) >= 0,
             // How far the axe really reaches (tileBoost: -1 for Copper/Tin), so planned cuts are ones it can make.
@@ -133,6 +138,10 @@ public static class ProfileBuilder
             MaxRunSpeed = phys.MaxRunSpeed,
         };
     }
+
+    /// <summary>An extra jump (bottles, Fart in a Jar …) is ready now (vanilla <c>AnyExtraJumpUsable</c>), on a normal
+    /// body (not mounted, normal gravity).</summary>
+    public static bool ExtraJumpReady(Player p) => !p.mount.Active && p.gravDir == 1f && p.AnyExtraJumpUsable();
 
     /// <summary>
     /// Water walking (wiki "Water Walking Potion", "Water Walking Boots"): vanilla's <c>waterWalk</c> (the potion's

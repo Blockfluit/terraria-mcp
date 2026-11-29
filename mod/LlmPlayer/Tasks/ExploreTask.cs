@@ -1,6 +1,7 @@
 using LlmPlayer.Control;
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Inventory;
 using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Nav;
@@ -34,9 +35,16 @@ public enum ExploreDirection { Left, Right, Down, Up }
 /// with the own column's stop and the nearest liquid-free column rejected. Liquid that only came into view down the
 /// shaft (it was dark when chosen): climbs back to the shaft's top (at most <see cref="MaxClimbOuts"/> times, up to
 /// <see cref="MaxClimbOut"/> rows) and chooses again without that column.</item>
-/// <item><b>Sidestep</b> (down, inside a shaft): when every column is out because of liquid and none is walkable,
-/// <see cref="ShaftSite.Sidestep"/> digs a 3-tall tunnel 2..8 columns away from it and the shaft goes on from its end
-/// (a hellevator past a lava pocket).</item>
+/// <item><b>Sidestep</b> (down, inside a shaft or a pocket): when every column is out because of liquid (or a tile no
+/// shaft gets past: protected, too hard) and none is walkable, <see cref="ShaftSite.Sidestep"/> digs a 3-tall tunnel
+/// 2..<see cref="ShaftSite.SidestepMax"/> columns away through dry rock and the shaft goes on from its end (a hellevator
+/// past a lava pocket).</item>
+/// <item><b>Walling water off</b> (down): a column whose only problem is water/honey beside the shaft or the stand is
+/// taken when cheap blocks placed into those tiles make it clean (<see cref="ShaftChoice.Seal"/>, at most
+/// <see cref="MaxSealBlocks"/> per call, counted in blocksUsed): the player places them from its dry stand (vanilla item
+/// reach, top-down, real placement), then digs on. Never into the shaft's own columns (checked in the engine: a block
+/// placed into water only hides it; mining the block lets it out again), never lava (vanilla refuses). A stand that
+/// failed only for liquid (<see cref="ExploreMemory.ShaftFailed"/> with liquid) is taken again once blocks fix it.</item>
 /// <item><b>Breakthrough</b> (down): the next row would open a drop longer than a safe fall (the Underworld's roof):
 /// the two tiles under the feet are mined and replaced with platforms one at a time (2 platforms), and the walk goes on
 /// from them (move_to descends with platforms, never digs them out).</item>
@@ -96,7 +104,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
     public object? Result => new ExploreResult(_covered, _dug, _torchesPlaced, _stopped, _platformsUsed + LegUsed().Platforms,
-        _blocksUsed + LegUsed().Blocks, HeldItemLease.PlatformCount(Main.LocalPlayer));
+        _blocksUsed + LegUsed().Blocks, HeldItemLease.PlatformCount(Main.LocalPlayer),
+        _ropesAtStart is int r0 && r0 > HeldItemLease.RopeCount(Main.LocalPlayer) ? r0 - HeldItemLease.RopeCount(Main.LocalPlayer) : null);
 
     /// <summary>Build items placed by the legs that finished; the running leg's come from <see cref="LegUsed"/>.</summary>
     private int _platformsUsed, _blocksUsed;
@@ -138,6 +147,9 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _bestAlong = Math.Max(_bestAlong, along);
         _covered = Math.Max(0, along);
         UpdateProgress();
+        _ropesAtStart ??= HeldItemLease.RopeCount(ctx.Player);
+        // On a rope: get down to a floor first (a success mid-rope would leave the player hanging over the drop).
+        if (_rope != null) return TickRope(ctx, here);
         // Legs are MoveToTasks with tolerance 1, so the last one may stop a tile short: that counts as covered.
         if (along >= _distance - ArrivalTolerance)
         {
@@ -146,6 +158,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         }
 
         if (_torch != null) return TickTorch(ctx);
+        if (_sealQueue != null) return TickSeal(ctx);
         if (_breakStep >= 0) return TickBreakThrough(ctx, here);
         if (_shaftWalk != null) return TickShaftWalk(ctx);
         if (_alignTo != null) return TickAlign(ctx, here);
@@ -228,6 +241,23 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             _mode = $"walking to a shaft column at {plan.Stand}";
             return GameTaskStatus.Running;
         }
+        if (shaft is { Walk: false, Seal.Count: > 0 })
+        {
+            // Water beside the shaft or the stand: wall it off with blocks first (never into the shaft's own columns:
+            // a block only hides water, mining it lets the water out again), then choose again. The tiles were picked in
+            // reach of the stand: line up over it first when it's a step aside.
+            if (plan.Stand != here && ++_sealAligns <= 3)
+            {
+                _alignTo = plan.Stand;
+                _alignTicks = 0;
+                _mode = $"lining up at {plan.Stand} to wall off water";
+                return GameTaskStatus.Running;
+            }
+            _sealQueue = shaft.Seal.ToList();
+            _sealPlacedRound = 0;
+            _mode = $"walling off water beside the shaft at {plan.Stand} ({shaft.SealCost} blocks)";
+            return GameTaskStatus.Running;
+        }
         if (plan.HasWork && shaft?.SidestepTo is { } side)
         {
             // Liquid beside/under a shaft in rock: dig a short tunnel sideways, walk into it, shaft on from there.
@@ -262,6 +292,10 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             if (hasTarget) return StartLeg(target, Along(here - _origin!.Value));
             return Fail($"stuck at {_covered}/{_distance} tiles: the way {DirName} is open but can't be walked{LastDigStop}");
         }
+        // The floor is a thin crust over an open space whose bottom is out of sight (dark, or below the screen): a rope
+        // goes down it and finds the floor on the way (the shaft would only stop at "too dark" / a drop).
+        if (stop.Kind == DigStopKind.Dark && _dir == ExploreDirection.Down && stop.At.Y >= here.Y + 2
+            && OpenUnderFloor(ctx, here) && TryRopeDown(ctx, here)) return GameTaskStatus.Running;
         if (stop.Kind == DigStopKind.Dark) return HandleDark(ctx, here, stop);
         // Digging down inside the protected spawn/NPC-house area: walk out of it and dig there instead (seen in game:
         // explore down / explore_caves from spawn failed at once with "protected tile at (4191,553)").
@@ -273,9 +307,13 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         }
         // The shaft reached the ceiling of a deep open space (the Underworld's roof, a big cavern): swap the two tiles
         // under the feet for platforms, then walk down from them (move_to builds a platform descent, never a long fall).
+        // With rope: hang one from the shaft's floor and climb down it to the first floor that comes into view (any
+        // depth, no fall); the Underworld's roof too (it stops 3 rows above lava).
+        if (_dir == ExploreDirection.Down && stop.Kind == DigStopKind.Drop && TryRopeDown(ctx, here)) return GameTaskStatus.Running;
         if (_dir == ExploreDirection.Down && stop.Kind == DigStopKind.Drop && _breakStand == null
             && TryBreakThrough(ctx, here)) return GameTaskStatus.Running;
         _lastDigStop = shaft?.Why ?? stop.Describe(power); // Why names the own column's stop too
+        _lastDigStopKind = stop.Kind;
         // Liquid came into view down our own shaft (it was dark when the column was chosen) and no other column is
         // reachable from in here: climb back to where this shaft started and choose again without it (seen in a test:
         // a shaft one column from a pond's unlit edge).
@@ -284,11 +322,18 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         {
             _climbOuts++;
             long now = Main.GameUpdateCount;
-            foreach (var b in new[] { shaftTop, here })
-            {
-                _badShafts.Add(b);
-                Memory.ShaftFailed(b, now);
-            }
+            // The top for good (its own look may not reach the water down there); the spot where the water showed up
+            // only for liquid: once blocks are in the inventory (mined stone) it may be walled off from there
+            // (engine 37-shaft-wet-cavern-retry: the hard block left "a shaft there failed before" at the only column).
+            _badShafts.Add(shaftTop);
+            Memory.ShaftFailed(shaftTop, now);
+            bool water = stop.Kind == DigStopKind.Liquid;
+            if (water) _softShafts.Add(here);
+            else _badShafts.Add(here);
+            Memory.ShaftFailed(here, now, liquid: water);
+            // Never a walking leg's target again: the bottom of this shaft is the deepest standable spot in view, and
+            // a leg there dropped the player back in (engine 37-shaft-wet-cavern-shifted-field).
+            _failedTargets.Add(here);
             _shaftTop = _shaftStand = null;
             _shaftWalkTo = shaftTop;
             _shaftWalk = Walk(shaftTop, allowDig: false, tolerance: 0);
@@ -300,6 +345,177 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     }
 
     private int _leftProtected;
+    private DigStopKind? _lastDigStopKind;
+
+    // ---- walling water off: blocks into the water/honey tiles beside the shaft (ShaftChoice.Seal) -------------------
+
+    /// <summary>Blocks one explore call may place to wall water off, and refusals before it stops trying.</summary>
+    public const int MaxSealBlocks = 60, MaxSealRefusals = 4;
+    private List<TilePoint>? _sealQueue;
+    private PlaceTask? _sealPlace;
+    private TilePoint _sealAt;
+    private int _sealed, _sealRefusals, _sealPlacedRound, _sealAligns;
+    private readonly HashSet<TilePoint> _sealRefused = new();
+
+    /// <summary>What <see cref="ShaftSite.Choose"/> may seal with: cheap blocks (<see cref="HeldItemLease.BlockSlot"/>)
+    /// up to <see cref="MaxSealBlocks"/> per call, vanilla item reach with the block's tileBoost.</summary>
+    private SealSpec SealSpecFor(Player p)
+    {
+        int slot = HeldItemLease.BlockSlot(p);
+        int budget = Math.Max(0, MaxSealBlocks - _sealed);
+        int blocks = slot < 0 || _sealRefusals >= MaxSealRefusals ? 0 : Math.Min(HeldItemLease.BlockCount(p), budget);
+        int boost = slot >= 0 ? p.inventory[slot].tileBoost : 0;
+        return new SealSpec(blocks, new ReachSpec(Player.tileRangeX, Player.tileRangeY, boost), _sealRefused, budget);
+    }
+
+    /// <summary>Place a block into each queued tile that still holds water/honey and is in reach from where the player
+    /// stands (never walking: the stand is dry, the water is beside it), then plan again. A refused tile is never planned
+    /// again; a round that placed nothing counts as a stall.</summary>
+    private GameTaskStatus TickSeal(GameCtx ctx)
+    {
+        var p = ctx.Player;
+        if (_sealPlace != null)
+        {
+            var st = _sealPlace.Tick(ctx);
+            if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
+            ControlState.Pending = default;
+            _sealPlace = null;
+            if (st == GameTaskStatus.Succeeded)
+            {
+                Memory.Sealed(_sealAt); // never dug again: the water is still in there
+                _sealed++;
+                _blocksUsed++;
+                _sealPlacedRound++;
+            }
+            else
+            {
+                _sealRefused.Add(_sealAt);
+                _sealRefusals++;
+            }
+        }
+        while (_sealQueue!.Count > 0 && _sealRefusals < MaxSealRefusals && _sealed < MaxSealBlocks)
+        {
+            var t = _sealQueue[0];
+            _sealQueue.RemoveAt(0);
+            if (!WorldGen.InWorld(t.X, t.Y)) continue;
+            var tile = Main.tile[t.X, t.Y];
+            if (tile.HasTile && Main.tileSolid[tile.TileType]) continue; // already walled
+            if (tile.LiquidAmount == 0 || tile.LiquidType == LiquidID.Lava) continue; // gone (or lava: vanilla refuses)
+            int slot = HeldItemLease.BlockSlot(p);
+            if (slot < 0) break;
+            if (!ReachMath.InItemRange(p.position.X, p.position.Y, p.width, p.height, Player.tileRangeX, Player.tileRangeY,
+                    p.inventory[slot].tileBoost, t.X, t.Y)) continue;
+            _sealAt = t;
+            _sealPlace = new PlaceTask(p, slot, t);
+            _mode = $"walling off water at {t}";
+            return GameTaskStatus.Running;
+        }
+        _sealQueue = null;
+        _mode = "walking";
+        _digNext = true; // plan the shaft again with the walls in
+        if (_sealPlacedRound == 0 && RecordStall(false) is { } fail) return Fail($"{fail}: couldn't wall off the water beside the shaft");
+        return GameTaskStatus.Running;
+    }
+
+    // ---- rope descent: a rope from the shaft's floor down a drop of any depth (RopeClimb) ----------------------------
+
+    /// <summary>Ropes kept back (not hung by a descent) and the fewest a descent starts with.</summary>
+    public const int RopeReserve = 4, MinRopes = 12, MaxRopeDescents = 8;
+    private RopeClimb? _rope;
+    private TilePoint _ropeFrom;
+    private int _ropeDescents, _ropeFailures, _ropePlatforms;
+    private int? _ropesAtStart;
+    private readonly HeldItemLease _ropeLease = new();
+
+    /// <summary>
+    /// Standing in a shaft (or anywhere) whose floor opens into a drop longer than a safe fall: a rope in the body
+    /// column beside a wall (it holds the rope once the floor is gone), rows y-3..y rigged from the stand, grabbed with
+    /// Up, the two floor tiles mined while hanging, then down tile by tile (<see cref="RopeClimb"/>, fair: only cells
+    /// seen or touching). Needs <see cref="MinRopes"/> ropes; the floor tiles must be diggable or platforms.
+    /// </summary>
+    private bool TryRopeDown(GameCtx ctx, TilePoint here)
+    {
+        var p = ctx.Player;
+        int ropes = HeldItemLease.RopeCount(p);
+        if (ropes < MinRopes || _ropeDescents >= MaxRopeDescents || _ropeFailures >= 2 || p.velocity.Y != 0f) return false;
+        int power = HeldItemLease.PickPower(p);
+        var floor = new[] { new TilePoint(here.X, here.Y + 1), new TilePoint(here.X + 1, here.Y + 1) };
+        foreach (var t in floor)
+        {
+            var info = ctx.Grid.Get(t);
+            if (info.Kind == TileKind.Platform) continue;
+            if (info.Kind != TileKind.Solid || info.Protected || info.PickPowerRequired > power) return false;
+        }
+        bool Free(int x, int y) => ctx.Grid.Get(x, y) is { Kind: TileKind.Air, Occupied: false } or { Rope: true };
+        bool Wall(int x) => ctx.Grid.Get(x, here.Y).IsSolid && ctx.Grid.Get(x, here.Y - 1).IsSolid;
+        int col;
+        float hang;
+        if (Wall(here.X - 1)) { col = here.X; hang = here.X + 0.15f; }
+        else if (Wall(here.X + 2)) { col = here.X + 1; hang = here.X + 0.6f; }
+        else return false;
+        for (int y = here.Y - 2; y <= here.Y; y++)
+            if (!Free(col, y)) return false;
+        int top = Free(col, here.Y - 3) ? here.Y - 3 : here.Y - 2;
+        int remaining = Math.Max(1, _distance - _covered);
+        int maxRows = Math.Min(ropes - RopeReserve - (here.Y - top + 1), remaining + 40);
+        var slot = HeldItemLease.RopeSlot(p);
+        _rope = new RopeClimb(col, here.Y, top, here.Y, null, maxRows, hang, grabWithUp: true,
+            ToolReach.Of(p, slot) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2 };
+        _ropeFrom = here;
+        _ropePlatforms = HeldItemLease.PlatformCount(p);
+        _shaftTop = _shaftStand = null;
+        _mode = $"hanging a rope at {here} over the drop";
+        return true;
+    }
+
+    /// <summary>The row under the body's floor is known open air in both columns (a 1-tile floor over a cave).</summary>
+    private static bool OpenUnderFloor(GameCtx ctx, TilePoint here) =>
+        ctx.Grid.Get(here.X, here.Y + 2).Kind == TileKind.Air && ctx.Grid.Get(here.X + 1, here.Y + 2).Kind == TileKind.Air;
+
+    private GameTaskStatus TickRope(GameCtx ctx, TilePoint here)
+    {
+        var p = ctx.Player;
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var intent = default(ControlIntent);
+        var st = _rope!.Tick(k, ctx.Grid, ref intent);
+        if (st == RopeStatus.Running)
+        {
+            if (intent.UseItem)
+            {
+                int slot = _rope.WantsPickaxe ? HeldItemLease.BestPickaxe(p)
+                    : _rope.WantsPlatform ? HeldItemLease.BuildItemFor(p, buildDown: true, 0)
+                    : HeldItemLease.RopeSlot(p);
+                if (slot < 0) intent.UseItem = false;
+                else if (!_ropeLease.Hold(p, slot)) intent.UseItem = false;
+                if (slot < 0 && !_rope.WantsPickaxe && !_rope.WantsPlatform)
+                {
+                    _rope = null;
+                    _ropeLease.Restore(p);
+                    ControlState.Pending = default;
+                    return Fail($"ran out of rope going down from {_ropeFrom} (hanging at {here})");
+                }
+            }
+            ControlState.Pending = intent;
+            _mode = $"{_rope.Phase} from {_ropeFrom}";
+            return GameTaskStatus.Running;
+        }
+        ControlState.Pending = default;
+        _ropeLease.Restore(p);
+        _platformsUsed += Math.Max(0, _ropePlatforms - HeldItemLease.PlatformCount(p)); // a stand over lava
+        string? why = _rope.Failure;
+        _rope = null;
+        if (st == RopeStatus.Landed)
+        {
+            _ropeDescents++;
+            _dug += 2;
+            _stalls = 0;
+            _digNext = true;
+            _mode = "walking";
+            return GameTaskStatus.Running;
+        }
+        _ropeFailures++;
+        return Fail($"rope descent from {_ropeFrom} stopped at {here}: {why}");
+    }
 
     // ---- breakthrough: replace the floor of the shaft's last stand with platforms over a deep drop -----------------
 
@@ -411,6 +627,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     private int _shaftWalks;
     /// <summary>This task's failed shaft stands (walks there failed); <see cref="Memory"/> keeps them for later calls.</summary>
     private readonly List<TilePoint> _badShafts = new();
+    /// <summary>Stands whose shaft met water (a climb-out): taken again only when blocks wall the water off.</summary>
+    private readonly List<TilePoint> _softShafts = new();
     /// <summary>The current shaft's first stand and the last one dug from: remembered as failed when the task fails on a
     /// dig stop.</summary>
     private TilePoint? _shaftTop, _shaftStand;
@@ -456,7 +674,11 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             shaft = ShaftSite.Choose(ctx.Grid, here, Math.Min(DigPlanner.ShaftChunk, remaining),
                 Math.Min(ShaftSite.LookRows, remaining), power, profile.SafeFallTiles, profile.NoFallDamage,
                 blocked: s => _badShafts.Any(b => Math.Abs(b.X - s.X) <= 1 && Math.Abs(b.Y - s.Y) <= ExploreMemory.ShaftRows)
-                              || Memory.ShaftBlocked(s, now));
+                              || Memory.ShaftBlockedHard(s, now),
+                seal: SealSpecFor(ctx.Player),
+                // Failed earlier only for liquid: again when blocks wall it off now (or it's fully seen and dry).
+                softBlocked: s => _softShafts.Any(b => Math.Abs(b.X - s.X) <= 1 && Math.Abs(b.Y - s.Y) <= ExploreMemory.ShaftRows)
+                                  || Memory.ShaftBlocked(s, now));
             return shaft.Plan;
         }
         int sign = _dir == ExploreDirection.Left ? -1 : 1;
@@ -789,8 +1011,13 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         CountLeg();
         _mine?.OnCancel(ctx);
         _torch?.OnCancel(ctx);
+        _sealPlace?.OnCancel(ctx);
+        _sealPlace = null;
+        _sealQueue = null;
         _breakTask?.OnCancel(ctx);
         _breakTask = null;
+        _rope = null;
+        _ropeLease.Restore(ctx.Player);
         _breakStep = -1;
         if (_shaftWalk != null)
         {
@@ -812,9 +1039,12 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         // A shaft that ended on a dig stop (liquid, too hard, …) isn't dug again by the next call: it picks another column.
         if (_dir == ExploreDirection.Down && _lastDigStop != null)
         {
+            // Stopped for liquid: remembered softly (a later call may wall it off), except a shaft's top when it was dug
+            // deeper (its own look from up there may not reach the water down the shaft).
             long now = Main.GameUpdateCount;
-            if (_shaftTop is { } top) Memory.ShaftFailed(top, now);
-            if (_shaftStand is { } cur) Memory.ShaftFailed(cur, now);
+            bool liquid = _lastDigStopKind is DigStopKind.Liquid or DigStopKind.Lava;
+            if (_shaftTop is { } top) Memory.ShaftFailed(top, now, liquid && top == _shaftStand);
+            if (_shaftStand is { } cur) Memory.ShaftFailed(cur, now, liquid);
         }
         Reason = reason;
         _stopped = reason;

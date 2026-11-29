@@ -269,4 +269,258 @@ public class ShaftSiteTests
         Assert.Equal(new TilePoint(15, 2), c.SidestepTo); // right (away from the lava), as far as the tunnel sees: column 17 is unseen ahead
         Assert.All(c.Plan.Tiles, t => Assert.InRange(t.X, 15, 16));
     }
+
+    // ---- walling water off with blocks (SealSpec) -----------------------------------------------------------------
+
+    private static readonly SealSpec Blocks60 = new(60, ReachSpec.Vanilla(0));
+
+    private static ShaftChoice ChooseSealing(ArrayTileGrid g, TilePoint here, SealSpec? seal = null,
+        Func<TilePoint, bool>? blocked = null, Func<TilePoint, bool>? soft = null) =>
+        ShaftSite.Choose(g, here, Chunk, Look, Power, SafeFall, false, blocked, seal: seal ?? Blocks60, softBlocked: soft);
+
+    // 2x2 water pockets every 4 columns (x = 4k, 4k+1) in two layers: no 4 dry columns in a row anywhere.
+    private static ArrayTileGrid PocketField(int width = 40)
+    {
+        var g = Ground(width, depth: 24);
+        foreach (int y in new[] { 5, 11 })
+            for (int x = 0; x + 1 < width; x += 4) Fill(g, x, y, x + 1, y + 1, TileKind.Water);
+        return g;
+    }
+
+    [Fact]
+    public void PocketsBesideEveryColumn_WithoutBlocks_Fails()
+    {
+        var c = ChooseSealing(PocketField(), new TilePoint(13, 2), new SealSpec(0, ReachSpec.Vanilla(0)));
+        Assert.False(c.Plan.HasWork);
+        Assert.Contains("no blocks to wall water off", c.Why);
+    }
+
+    [Fact]
+    public void PocketsBesideEveryColumn_WallsThemOffAndDigsBetween()
+    {
+        var c = ChooseSealing(PocketField(), new TilePoint(13, 2));
+        Assert.True(c.Plan.HasWork);
+        // Body 14,15 between the pockets at 12,13 and 16,17: walls 13 and 16 (4 blocks per layer, 2 layers).
+        Assert.Equal(new TilePoint(14, 2), c.Plan.Stand);
+        Assert.Equal(8, c.SealCost);
+        Assert.All(c.Plan.Tiles, t => Assert.InRange(t.X, 14, 15));
+        // Only the walls in reach now (item reach: 3 rows under the feet), never a shaft column.
+        Assert.Equal(new[] { new TilePoint(13, 5), new TilePoint(16, 5) }, c.Seal.ToArray());
+    }
+
+    [Fact]
+    public void AfterTheTopWallsAreIn_DigsDownToTheNextOnes()
+    {
+        var g = PocketField();
+        foreach (var t in new[] { new TilePoint(13, 5), new TilePoint(16, 5) }) g.Set(t.X, t.Y, new TileInfo(TileKind.Solid));
+        var c = ChooseSealing(g, new TilePoint(14, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(new TilePoint(14, 2), c.Plan.Stand);
+        Assert.False(c.Walk);
+        // Row 6 is next: in reach from the feet at row 2 is row 5 at most, so nothing to seal yet; dig rows 3..4 only
+        // (row 5's walls are in, row 6's aren't: digging row 5 would open the hole beside them).
+        Assert.Empty(c.Seal);
+        Assert.All(c.Plan.Tiles, t => Assert.InRange(t.Y, 3, 5));
+        Assert.DoesNotContain(c.Plan.Tiles, t => t.Y >= 6);
+    }
+
+    [Fact]
+    public void ADryColumnAFewStepsAway_BeatsSealing()
+    {
+        var g = Ground();
+        Fill(g, 12, 5, 12, 6, TileKind.Water); // one pocket left of the body
+        var c = ChooseSealing(g, new TilePoint(13, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(0, c.SealCost);
+        Assert.Empty(c.Seal);
+        Assert.Equal(new TilePoint(14, 2), c.Plan.Stand); // one step right: 13 is the wall
+    }
+
+    [Fact]
+    public void WaterInTheShaftsOwnColumns_IsNeverSealed()
+    {
+        var g = Ground(width: 30);
+        Fill(g, 0, 5, 29, 7, TileKind.Water); // a layer under everything: a block would only hide it
+        var c = ChooseSealing(g, new TilePoint(13, 2));
+        Assert.False(c.Plan.HasWork);
+        Assert.Empty(c.Seal);
+        Assert.Contains("a block only hides it", c.Why);
+    }
+
+    [Fact]
+    public void Lava_IsNeverSealed()
+    {
+        var g = PocketField();
+        for (int y = 0; y < 30; y++) for (int x = 0; x < 40; x++) if (g.Get(x, y).Kind == TileKind.Water) g.Set(x, y, new TileInfo(TileKind.Lava));
+        var c = ChooseSealing(g, new TilePoint(13, 2));
+        Assert.False(c.Plan.HasWork);
+        Assert.Empty(c.Seal);
+    }
+
+    [Fact]
+    public void SealingCostsMoreThanAllowed_IsNotPlanned()
+    {
+        // Every column needs 8 blocks (the one at the field's right edge, 4: its right wall is the world's edge).
+        var c = ChooseSealing(PocketField(), new TilePoint(13, 2), new SealSpec(60, ReachSpec.Vanilla(0), Budget: 3));
+        Assert.False(c.Plan.HasWork);
+        // The blocks in hand must cover the walls of the next chunk and the reach under it (rows 5..6 here: 4).
+        var few = ChooseSealing(PocketField(), new TilePoint(13, 2), new SealSpec(1, ReachSpec.Vanilla(0)));
+        Assert.False(few.Plan.HasWork);
+        var enough = ChooseSealing(PocketField(), new TilePoint(13, 2), new SealSpec(4, ReachSpec.Vanilla(0)));
+        Assert.Equal(new TilePoint(14, 2), enough.Plan.Stand); // all 8 later: digging mines more
+    }
+
+    [Fact]
+    public void ARefusedTile_RulesTheColumnOut()
+    {
+        var refused = new HashSet<TilePoint> { new(13, 5) };
+        var c = ChooseSealing(PocketField(), new TilePoint(13, 2), new SealSpec(60, ReachSpec.Vanilla(0), refused));
+        Assert.True(c.Plan.HasWork);
+        Assert.NotEqual(new TilePoint(14, 2), c.Plan.Stand); // that column needed (13,5)
+        Assert.DoesNotContain(new TilePoint(13, 5), c.Seal);
+    }
+
+    [Fact]
+    public void WaterBesideTheStand_IsWalledOff()
+    {
+        var g = Ground(width: 20);
+        // A dry room 2 wide between two water pockets at the body's height; rock under it.
+        for (int x = 0; x < 20; x++) for (int y = 0; y <= 2; y++) g.Set(x, y, new TileInfo(TileKind.Solid));
+        Fill(g, 8, 0, 9, 2, TileKind.Air);
+        Fill(g, 7, 1, 7, 2, TileKind.Water);
+        Fill(g, 10, 2, 10, 2, TileKind.Water);
+        var c = ChooseSealing(g, new TilePoint(8, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(new TilePoint(8, 2), c.Plan.Stand);
+        Assert.Equal(new[] { new TilePoint(7, 1), new TilePoint(7, 2), new TilePoint(10, 2) }, c.Seal.ToArray());
+    }
+
+    [Fact]
+    public void WaterInTheBody_IsNeverSealed()
+    {
+        var g = Ground(width: 20);
+        for (int x = 0; x < 20; x++) for (int y = 0; y <= 2; y++) g.Set(x, y, new TileInfo(TileKind.Solid));
+        Fill(g, 8, 0, 9, 2, TileKind.Air);
+        Fill(g, 9, 2, 9, 2, TileKind.Water);
+        var c = ChooseSealing(g, new TilePoint(8, 2));
+        Assert.Empty(c.Seal); // (a sidestep tunnel into the dry rock is fine)
+        Assert.Equal(0, c.SealCost);
+        Assert.NotEqual(new TilePoint(8, 2), c.SidestepTo ?? c.Plan.Stand);
+    }
+
+    [Fact]
+    public void LiquidFailedColumn_IsRetriedWhenBlocksWallItOff()
+    {
+        var g = PocketField();
+        bool Soft(TilePoint s) => Math.Abs(s.X - 14) <= 1;
+        var c = ChooseSealing(g, new TilePoint(13, 2), soft: Soft);
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(new TilePoint(14, 2), c.Plan.Stand);
+        // The same failure remembered as hard: never again.
+        var hard = ChooseSealing(g, new TilePoint(13, 2), blocked: Soft);
+        Assert.NotEqual(14, hard.Plan.Stand.X);
+    }
+
+    [Fact]
+    public void LiquidFailedColumn_IsNotRetriedWhileStillWet()
+    {
+        var g = Ground();
+        Fill(g, 12, 5, 17, 7, TileKind.Water);
+        bool Soft(TilePoint s) => s.X is >= 8 and <= 10;
+        var c = ChooseSealing(g, new TilePoint(13, 2), new SealSpec(0, ReachSpec.Vanilla(0)), soft: Soft);
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(new TilePoint(9, 2), c.Plan.Stand); // column 9 is dry and fully seen: retried
+        Assert.Contains(c.Rejected, r => r.Stand.X == 10 && r.Why == "a shaft there failed before");
+    }
+
+    [Fact]
+    public void ShaftInRock_SealsInsteadOfSidesteppingWhenThatIsAll()
+    {
+        var g = InShaft();
+        Fill(g, 15, 6, 15, 9, TileKind.Water); // a 1-wide seam right beside the shaft
+        Fill(g, 4, 0, 11, 12, TileKind.Water);  // left: a big pool
+        Fill(g, 17, 0, 24, 12, TileKind.Water); // right: another one
+        var c = ChooseSealing(g, new TilePoint(13, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.Null(c.SidestepTo);
+        Assert.Equal(4, c.SealCost);
+        // The seam starts at row 6, out of item reach from the feet at row 2 (row 5 at most): dig rows 3..5 first.
+        Assert.Empty(c.Seal);
+        Assert.All(c.Plan.Tiles, t => Assert.InRange(t.Y, 3, 5));
+        Fill(g, 13, 3, 14, 5, TileKind.Air); // dug
+        var below = ChooseSealing(g, new TilePoint(13, 5));
+        Assert.Equal(new[] { new TilePoint(15, 6), new TilePoint(15, 7), new TilePoint(15, 8) }, below.Seal.ToArray());
+    }
+
+    [Fact]
+    public void ProtectedTileUnderAShaftInRock_Sidesteps()
+    {
+        var g = InShaft();
+        g.Set(13, 3, new TileInfo(TileKind.Solid, Protected: true));
+        var c = Choose(g, new TilePoint(13, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.NotNull(c.SidestepTo);
+    }
+
+    [Fact]
+    public void Memory_LiquidFailuresAreSoft()
+    {
+        var m = new ExploreMemory();
+        m.ShaftFailed(new TilePoint(100, 50), 0, liquid: true);
+        Assert.True(m.ShaftBlocked(new TilePoint(100, 50), 1));
+        Assert.False(m.ShaftBlockedHard(new TilePoint(100, 50), 1));
+        m.ShaftFailed(new TilePoint(100, 51), 2); // a hard failure at the same spot wins
+        Assert.True(m.ShaftBlockedHard(new TilePoint(100, 50), 3));
+        m.ShaftFailed(new TilePoint(100, 50), 4, liquid: true);
+        Assert.True(m.ShaftBlockedHard(new TilePoint(100, 50), 5));
+    }
+
+    [Fact]
+    public void SidestepUnderAPocket_WallsTheCeilingOffFirst()
+    {
+        var g = InShaft();
+        Fill(g, 13, 3, 14, 5, TileKind.Air);       // the shaft so far: feet on row 5
+        Fill(g, 11, 8, 16, 9, TileKind.Water);     // under the shaft and beside it
+        Fill(g, 10, 2, 12, 2, TileKind.Water);     // pockets right over where a tunnel would go
+        Fill(g, 15, 2, 17, 2, TileKind.Water);
+        var c = ChooseSealing(g, new TilePoint(13, 5));
+        Assert.Equal(new TilePoint(9, 5), c.SidestepTo); // body 9,10; its right wall 11 gets walled off later
+        Assert.Equal(new[] { new TilePoint(10, 2), new TilePoint(11, 2), new TilePoint(12, 2) }, c.Seal.OrderBy(t => t.X).ToArray());
+        Assert.All(c.Plan.Tiles, t => Assert.InRange(t.Y, 3, 5));
+        var without = ChooseSealing(g, new TilePoint(13, 5), new SealSpec(0, ReachSpec.Vanilla(0)));
+        Assert.Null(without.SidestepTo);
+    }
+
+    [Fact]
+    public void Memory_SealedBlocksOutliveTheClockButNotTheWorld()
+    {
+        var m = new ExploreMemory();
+        m.UseWorld("a");
+        m.ShaftFailed(new TilePoint(1, 1), 100);
+        m.Sealed(new TilePoint(5, 6));
+        Assert.True(m.IsSealed(new TilePoint(5, 6)));
+        m.ShaftBlocked(new TilePoint(1, 1), 10); // the clock went back (a reload): timed entries go
+        Assert.False(m.ShaftBlocked(new TilePoint(1, 1), 11));
+        Assert.True(m.IsSealed(new TilePoint(5, 6)));
+        m.UseWorld("b");
+        Assert.False(m.IsSealed(new TilePoint(5, 6)));
+    }
+
+    [Fact]
+    public void WaterDeepUnderAShaftInRock_NoWayAside_DigsTheSafeRowsFirst()
+    {
+        var g = InShaft();
+        Fill(g, 11, 12, 16, 13, TileKind.Water); // deep under the shaft
+        Fill(g, 9, 0, 10, 4, TileKind.Water);    // and right beside every tunnel out of it at this height
+        Fill(g, 17, 0, 18, 4, TileKind.Water);
+        var c = Choose(g, new TilePoint(13, 2));
+        Assert.Null(c.SidestepTo);
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(new TilePoint(13, 2), c.Plan.Stand);
+        Assert.All(c.Plan.Tiles, t => { Assert.InRange(t.X, 13, 14); Assert.InRange(t.Y, 3, 6); });
+        // Down at the last safe rows nothing is dug toward the water.
+        Fill(g, 13, 3, 14, 9, TileKind.Air);
+        var low = Choose(g, new TilePoint(13, 9));
+        Assert.DoesNotContain(low.Plan.Tiles, t => t.X is 13 or 14 && t.Y >= 10);
+    }
 }

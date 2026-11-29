@@ -141,8 +141,12 @@ explore {direction: "down", distance: 500}   # repeat until get_state.layer == "
 
 What `explore down` does on the way (all fair vision, real swings):
 - a 2-wide shaft; lava/water in or beside it: another column within 20 tiles it can walk to; **deep in rock (no
-  column to walk to) it digs a 3-tall sidestep tunnel 1-8 columns away from the liquid and goes on there** (new; it
-  used to stop with "no shaft column within 20 tiles works ... can't walk there" at the first lava pocket);
+  column to walk to) it digs a 3-tall sidestep tunnel 2-10 columns through dry rock and goes on there** (it used to
+  stop with "no shaft column within 20 tiles works ... can't walk there" at the first lava pocket); with cheap blocks
+  in the inventory (Stone from the shaft itself is enough) it **walls water off**: blocks placed from the dry stand into
+  the water tiles beside the shaft or the stand (max 60 per call; never into the shaft's own columns: a block only hides
+  water, mining it lets it out again; never lava); in a pocket with water deep under its own column only it digs the
+  safe rows first and sidesteps from lower down (engine `37-shaft-wet-cavern-*`: caverns full of small pools);
 - **the Underworld's roof** (the next row would open a drop longer than a safe fall): it swaps the 2 tiles under the
   feet for platforms (needs 2), then goes down one platform at a time (a platform under the one it stands on, drop
   through) until ground comes into view, then walks to dry ground. Over a lava lake with no ground in view it stops
@@ -154,6 +158,28 @@ What `explore down` does on the way (all fair vision, real swings):
 |---|---|---|
 | result | failed at row 33 (lava beside the shaft, "can't walk there") | 4 runs: reached the cavern floor, 186 rows, 0 damage, 26 platforms, ~168 game s |
 | over an all-lava floor (first version of the scene) | - | stopped on its platform column 3 rows above the lava, unhurt |
+
+**With Rope (preferred, scenario 84):** carry 150+ Rope (the real character has 739). At the roof (or any 1-tile floor
+over a deep cave, scenario 83: the instance-0 stall "digging on would drop 21 tiles") explore hangs a rope from the shaft
+floor (held by the shaft wall), grabs it (Up), digs the floor out while hanging, then climbs down placing one rope tile
+under the rope's end at a time, only into cells it sees or touches (in a dark cave the cell under the feet is known by
+touch), and stops at the first floor. Lava / water within 3 rows below: it stops there; with 2+ platforms it places two
+under the body from the rope, jumps off onto them and walks / bridges on (scenario 84: 186 rows, 0 damage, 41 Rope,
+0 platforms). The rope stays: climbing back up a rope is not planned yet (move_to builds platforms to climb).
+
+Fall facts (measured in the engine, instance 2, see `mod/Core/Nav/FallBreak.cs`): 25 rows fall free (26: 8 damage,
+30: 38, 41: 158); damage = 10 × (rows − 25 − extraFall); the planners now take falls up to 24 rows (was 20). No fall
+damage with the Lucky Horseshoe (35 rows: 0), wings, into liquid, or once a rope / hook catches the player. An extra jump
+(Cloud in a Bottle …) pressed in mid-fall resets the fall: 41 rows with a Cloud jump ~15 rows above the floor took 0;
+with one ready the planners take any drop onto a seen floor and a reflex presses the jump ~8 rows above it
+(scenario 83-rope-cloud-drop).
+
+Not done yet (wiki research, worth adding): the standard arrival is to stop 15-20 rows above the Underworld, wall off a
+small room and shoot Hellbats before opening the floor; water evaporates in the Underworld (buckets won't make a pool
+there); a Rolling Cactus (underground desert) starts rolling when hit by a projectile or pickaxe or when the blocks under
+it are mined (70 damage, knockback 10: it knocked the real bot into lava). The grid already marks it protected solid
+(never dug); its supporting blocks and keeping distance are not handled yet. Falls longer than 24 rows that would only
+cost a margin of life (10 per row) are not taken yet.
 
 Time: ~1 game s per row in rock with torches (150 rows of stone + 36 of descent: 168 s). From the jungle base (y 608)
 to y ~2200 that is roughly 25-30 game minutes in 4 calls; Bone Serpents may come through the walls near the bottom.
@@ -274,7 +300,7 @@ Blaster (10 Hellstone Bars); Muramasa → keep for Night's Edge later.
 ### G. Arms Dealer
 
 `talk_to_npc {name: "Arms Dealer"}` (reads the shop), `buy {name: "Arms Dealer", item: "Minishark"}` (35 gold) and
-Musket Balls. Needs coins: sell nothing (no sell tool), so coins come from chests, pots and enemies.
+Musket Balls. Needs coins: from chests, pots and enemies, plus `sell` (spare gems, bars, duplicate chest weapons and accessories).
 
 ## Still to explore (fair: nothing about the real Underworld is known)
 

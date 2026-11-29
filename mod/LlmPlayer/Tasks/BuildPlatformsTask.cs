@@ -497,7 +497,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     /// <summary><see cref="BridgeTip.Margin"/> when row tile <paramref name="t"/> hangs over lava or a deadly drop
     /// (a support column tile never: it is placed from below), else 0.</summary>
     private int TipGap(GameCtx ctx, Player p, TilePoint t) =>
-        !_targetIsSupport && !_targetIsGuard && !p.noFallDmg && BridgeTip.Dangerous(ctx.Grid, t.X, t.Y, Math.Max(0, 20 + p.extraFall)) ? BridgeTip.Margin : 0;
+        !_targetIsSupport && !_targetIsGuard && !p.noFallDmg && BridgeTip.Dangerous(ctx.Grid, t.X, t.Y, FallBreak.SafeFallRows(p.extraFall) - 4) ? BridgeTip.Margin : 0;
 
     private TilePoint? MarginStand(GameCtx ctx, Player p, TilePoint t, Item item, bool solid, int minGap) =>
         PlatformPlan.BestStand(ctx.Grid, StandingAt(ctx, p), Upcoming(t), Reach(p, item), solid, minGap: minGap);

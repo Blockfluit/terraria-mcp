@@ -46,6 +46,11 @@ namespace LlmPlayer.Core.Nav;
 /// hold Down) or step one tile sideways off the edge (Pos one column over), and land on it. Only generated where the
 /// plain fall/drop from there is not safe, finds no floor or ends in liquid (a non-swimmer can't climb back out of a pool:
 /// spots above the water are only reached on platforms), so real routes and safe dry falls always win.</item>
+/// <item>RopeDown (<see cref="MovementProfile.RopeCount"/> &gt; 0): a drop longer than a safe fall off a floor edge onto
+/// known dry ground: hang a rope in the drop's inner column (held by the edge tile; rows from the body's head down to
+/// the landing, every cell known air), walk off holding Down to grab it and climb down (<see cref="RopeClimb"/>). Pos
+/// is the landing (the drop body's columns), WorkTile = (rope column, landing row). Cheap per row, so a long drop takes
+/// a rope instead of a BuildDown platform staircase.</item>
 /// <item>OpenDoor: stand at Pos (= the previous position) and open the closed door at WorkTile (any of its tiles);
 /// always followed by the Walk into the door's column. Only plain walks pass doors (no digging, jumping or
 /// falling through a door column).</item>
@@ -536,7 +541,8 @@ public static class Pathfinder
         }
 
         private static bool Standing(MoveKind k) =>
-            k is MoveKind.Walk or MoveKind.StepUp or MoveKind.Jump or MoveKind.Fall or MoveKind.DropThrough or MoveKind.BuildDown;
+            k is MoveKind.Walk or MoveKind.StepUp or MoveKind.Jump or MoveKind.Fall or MoveKind.DropThrough or MoveKind.BuildDown
+                or MoveKind.RopeDown;
 
         private static bool Covers(TilePoint body, int column) => column == body.X || column == body.X + 1;
 
@@ -1054,6 +1060,42 @@ public static class Pathfinder
             if (!built) DigDown(ni, x, y, builds);
             BuildUp(ni, x, y, builds);
             BuildDown(ni, x, y, builds, built);
+            if (!built) RopeDown(ni, x, y, builds);
+        }
+
+        /// <summary>Base cost of a rope descent (rigging, grabbing) and per row: a 60-row drop costs ~12, a BuildDown
+        /// staircase over the same drop ~150.</summary>
+        private const float RopeBase = 6f, RopePerRow = 0.1f;
+
+        /// <summary>
+        /// Off a floor edge into a drop that isn't a safe fall, onto known dry ground: a rope in the drop body's inner
+        /// column (beside the edge tile that holds it), rows y-2..landing, all known plain air (see the class doc).
+        /// </summary>
+        private void RopeDown(int ni, int x, int y, int builds)
+        {
+            if (_p.RopeCount <= 0 || !_o.AllowBuild) return;
+            for (int dx = -1; dx <= 1; dx += 2)
+            {
+                int tx = x + dx, col = dx > 0 ? tx : tx + 1, anchor = dx > 0 ? x : x + 1;
+                if (!BodyClear(tx, y) || HasSupport(tx, y) || BodyHas(tx, y, TileCache.Liquid)) continue;
+                ushort af = _t.F(anchor, y + 1);
+                if ((af & TileCache.Stand) == 0 || (af & TileCache.Surface) != 0) continue;
+                if (!FallScan(tx, y, out int ly, out bool lq) || lq) continue;
+                int d = ly - y;
+                if (FallOk(d) || d + 3 > _p.RopeCount) continue; // the plain fall covers it / not enough rope
+                bool ok = true;
+                for (int r = y - 2; r <= ly && ok; r++)
+                {
+                    if (((_t.F(tx, r) | _t.F(tx + 1, r)) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown)) != 0
+                        && !InSource(tx, r) && !InSource(tx + 1, r)) ok = false;
+                    ushort f = _t.F(col, r);
+                    bool free = (f & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown | TileCache.Plat)) == 0
+                                && ((f & TileCache.Occupied) == 0 || _t.Rope(col, r));
+                    if (!free) ok = false;
+                }
+                if (!ok) continue;
+                Add(ni, tx, ly, builds, false, RopeBase + RopePerRow * d, MoveKind.RopeDown, wx: col, wy: ly, hasWork: true);
+            }
         }
 
         private void Horizontal(int ni, int x, int y, int builds, int dx)
@@ -1952,6 +1994,9 @@ public static class Pathfinder
 
         /// <summary>Is the tile hot to touch (<see cref="TileInfo.Hot"/>)? Cached with the classification (window-indexed,
         /// a separate array: the flag ushort is full).</summary>
+        /// <summary>A rope tile (<see cref="TileInfo.Rope"/>), read through (only rope moves ask).</summary>
+        public bool Rope(int x, int y) => _g.Get(x, y).Rope;
+
         public bool Hot(int x, int y)
         {
             if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Hot;

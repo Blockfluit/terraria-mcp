@@ -93,6 +93,16 @@ public sealed class PathFollower
     private readonly bool _canSwim, _waterWalk, _lavaWalk;
     private readonly ReachSpec? _digReach, _cutReach;
     private int _outOfReach;
+    private readonly ReachSpec _ropeReach;
+    /// <summary>The running RopeDown step's controller (null otherwise).</summary>
+    private RopeClimb? _rope;
+    private bool _ropeWorking;
+
+    /// <summary>Set when a RopeDown step gave up (lava / water below, rope gone, too dark …), with Stuck.</summary>
+    public string? RopeFailure { get; private set; }
+
+    /// <summary>The running RopeDown step wants the pickaxe in hand (never for planned steps; kept for symmetry).</summary>
+    public bool RopeWantsPickaxe => _rope?.WantsPickaxe == true;
 
     /// <summary>Ticks standing centred at a Dig step with its WorkTile out of the tool's reach before giving up on the
     /// step (NeedsReplan, <see cref="UnreachableWork"/>).</summary>
@@ -110,8 +120,10 @@ public sealed class PathFollower
     /// <param name="digReach">The pickaxe's reach (null: not checked, every Dig step swings).</param>
     /// <param name="cutReach">The axe's reach, for Dig steps at a cactus (null: not checked).</param>
     public PathFollower(IReadOnlyList<PathStep> steps, int stuckTicks = 90, TilePoint? start = null, PlayerPhysics? physics = null,
-        bool canSwim = false, bool waterWalk = false, bool lavaWalk = false, ReachSpec? digReach = null, ReachSpec? cutReach = null)
+        bool canSwim = false, bool waterWalk = false, bool lavaWalk = false, ReachSpec? digReach = null, ReachSpec? cutReach = null,
+        ReachSpec? ropeReach = null)
     {
+        _ropeReach = ropeReach ?? ReachSpec.Vanilla(0);
         _digReach = digReach;
         _cutReach = cutReach;
         _canSwim = canSwim;
@@ -187,6 +199,7 @@ public sealed class PathFollower
         _shaftCleared = false;
         _closeTicks = 0;
         _outOfReach = 0;
+        _rope = null;
     }
 
     private static float Tx(TilePoint p) => p.X + PlayerPhysics.CenterOffset;
@@ -339,6 +352,9 @@ public sealed class PathFollower
 
             case MoveKind.Jump:
                 return Jump(step, prev, k, grid, ref intent);
+
+            case MoveKind.RopeDown:
+                return RopeDown(step, prev, k, grid, ref intent);
 
             case MoveKind.Swim:
                 Steer(Tx(step.Pos), k, ref intent);
@@ -496,6 +512,29 @@ public sealed class PathFollower
             else Steer(Tx(s), k, ref intent);
         }
         else Steer(Tx(step.Pos), k, ref intent); // walk off the edge (slowly: the landing is right below)
+    }
+
+    /// <summary>A RopeDown step (<see cref="RopeClimb"/>): rig the rope from the source (rows from the head down to 3 under
+    /// the feet), walk off holding Down to grab it, then hang the rest tile by tile while climbing down to the landing.</summary>
+    private FollowerStatus? RopeDown(PathStep step, TilePoint s, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
+    {
+        if (step.WorkTile is not { } w) return FollowerStatus.NeedsReplan;
+        if (_rope == null)
+        {
+            int dir = Math.Sign(step.Pos.X - s.X);
+            _rope = new RopeClimb(w.X, s.Y, s.Y - 2, Math.Min(s.Y + 3, w.Y), w.Y, w.Y - s.Y + 2,
+                dir > 0 ? w.X + 0.15f : w.X - 0.4f, grabWithUp: false, _ropeReach);
+        }
+        var st = _rope.Tick(k, grid, ref intent);
+        _ropeWorking = _rope.Working;
+        if (st == RopeStatus.Failed)
+        {
+            RopeFailure = _rope.Failure;
+            return FollowerStatus.Stuck;
+        }
+        // Landed somewhere else than planned (a ledge in the other body column): plan on from there.
+        if (st == RopeStatus.Landed && !StandingAt(step.Pos, k)) return FollowerStatus.NeedsReplan;
+        return null;
     }
 
     /// <summary>Hitbox left edge pressed toward the dir side of the body at s, without entering the next column.</summary>
@@ -705,6 +744,13 @@ public sealed class PathFollower
             _noProgress = 0;
         }
         float dist = Math.Abs(Tx(s.Pos) - k.X) + Math.Abs(s.Pos.Y - k.Y);
+        if (_ropeWorking && s.Kind == MoveKind.RopeDown)
+        {
+            // Hanging rope tiles (no motion meanwhile): RopeClimb has its own stall limit.
+            _ropeWorking = false;
+            _noProgress = 0;
+            return false;
+        }
         if (working || _bestDist == float.MaxValue || dist >= _bestDist - ProgressEpsilon)
         {
             if (_bestDist == float.MaxValue) _bestDist = dist;

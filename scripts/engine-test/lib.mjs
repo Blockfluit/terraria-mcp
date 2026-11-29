@@ -256,7 +256,8 @@ export function benchRow(label, seen) {
     damage: r.damageTaken ?? g.damageTaken ?? null,
     potions: r.potionsUsed ?? g.potionsUsed ?? 0,
     hits: g.hits ?? null,
-    kills: r.killed ?? g.kills ?? null,
+    // An invasion run spans many attack/wait steps: the whole run's kills (god's counter), not the last attack's.
+    kills: seen.invasion ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
     hitsBy: g.hitsBy ?? null,
     dodges: r.dodges ?? g.defendDodges ?? 0,
     underFire: g.underFire ?? null,
@@ -267,7 +268,18 @@ export function benchRow(label, seen) {
     enragedS: r.enragedS ?? null,
     reason: seen.report?.reason ?? "",
     ...(seen.items ? { items: seen.items } : {}),
+    ...(seen.invasion ? { invasionLeftPct: invasionLeft(seen.state?.worldEvents) } : {}),
   };
+}
+
+/** A scenario that started an invasion (setup.invasion): the share of its points left at the end, from get_state's
+ * worldEvents ("goblin army (62% left)"); 0 when it is no longer listed (beaten). */
+export function invasionLeft(events) {
+  for (const e of events ?? []) {
+    const m = /^(goblin army|frost legion|pirate invasion|martian madness|invasion)(?: \((\d+)% left\))?$/.exec(e);
+    if (m) return m[2] !== undefined ? Number(m[2]) : 100;
+  }
+  return 0;
 }
 
 /** `bench_items` (a benchmark scenario's list of item names): how many of each the run gained (inventory after minus
@@ -298,6 +310,8 @@ export function summarize(rows) {
     hits: mean(rs.filter((r) => r.hits != null).map((r) => r.hits)),
     enemyKills: mean(rs.filter((r) => r.kills != null).map((r) => r.kills)),
     bossLeftPct: mean(rs.filter((r) => r.bossLeftPct != null).map((r) => r.bossLeftPct)),
+    ...(rs.some((r) => r.invasionLeftPct != null) ? { invasionLeftPct: mean(rs.filter((r) => r.invasionLeftPct != null).map((r) => r.invasionLeftPct)),
+      invasionsBeaten: rs.filter((r) => r.invasionLeftPct === 0).length } : {}),
     enragedRuns: rs.filter((r) => r.enragedS > 0).length,
     ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
       .map((n) => [n, mean(rs.map((r) => r.items?.[n] ?? 0))])) } : {}),
@@ -309,9 +323,11 @@ export function summaryTable(sum) {
   const f = (v, d = 0) => (v == null ? "-" : v.toFixed(d));
   // bench_items: one more column, the mean gain of each listed item per run.
   const items = sum.some((s) => s.items);
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : ""),
-    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "")];
+  const inv = sum.some((s) => s.invasionLeftPct != null);
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : ""),
+    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "")];
   for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} | ${s.enragedRuns ?? 0} |`
-    + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : ""));
+    + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : "")
+    + (inv ? ` ${s.invasionsBeaten ?? "-"} | ${f(s.invasionLeftPct)} |` : ""));
   return lines.join("\n");
 }

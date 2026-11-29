@@ -25,7 +25,8 @@ namespace LlmPlayer.Observe;
 /// through blocks).</item>
 /// <item>PickPowerRequired: vanilla <see cref="PickPowerTable"/>, modded <c>ModTile.MinPick</c>; hammer-only
 /// tiles → int.MaxValue. Protected: <see cref="Protection.IsProtected"/>, or locked right now
-/// (<c>WorldGen.CanKillTile</c> false, e.g. grass holding up a tree).</item>
+/// (<c>WorldGen.CanKillTile</c> false, e.g. grass holding up a tree), or a block the player placed into water that
+/// still holds it (<see cref="Core.Gather.ExploreMemory.IsSealed"/>: mining it would let the water out).</item>
 /// </list>
 /// </summary>
 public sealed class GameTileGrid : ITileGrid
@@ -89,7 +90,7 @@ public sealed class GameTileGrid : ITileGrid
         // A non-solid tile that isn't cuttable grass (furniture, torches, vines…) is passable but nothing can be placed
         // into it (seen in game: a planned platform into a cabin's furniture was never placed; the walk stalled).
         if (t.HasTile && !t.IsActuated && !Main.tileSolid[t.TileType] && !Main.tileCut[t.TileType] && info.Kind is not (TileKind.Solid or TileKind.Platform))
-            info = info with { Occupied = true };
+            info = info with { Occupied = true, Rope = Main.tileRope[t.TileType] };
         return info;
     }
 
@@ -108,6 +109,9 @@ public sealed class GameTileGrid : ITileGrid
             // broken right now: treat them as protected so neither the pathfinder nor explore's digging plans on
             // breaking them (seen in game: explore swung at the grass under a tree root for 15 s).
             if (!prot && !Main.tileAxe[type] && !WorldGen.CanKillTile(x, y)) prot = true;
+            // A block the player placed into water to wall it off (explore down): the water is still inside and would
+            // pour out if it were mined (checked in the engine), so nothing plans to dig it.
+            if (!prot && tile.LiquidAmount > 0 && Tasks.ExploreCavesTask.Memory.IsSealed(new Core.Grid.TilePoint(x, y))) prot = true;
             if (TileClass.IsTree(type)) return new TileInfo(TileKind.Air, 0, prot, 'T', TileClass.Name(type));
             if (Main.tileSolid[type] && TileLoader.IsClosedDoor(type))
                 return new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, 'D', TileClass.Name(type),

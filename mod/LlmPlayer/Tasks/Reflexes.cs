@@ -568,7 +568,7 @@ public static class Reflexes
     public static int RimBackOffs { get; private set; }
     public static int RimRecoveries { get; private set; }
 
-    private static int SafeFall(Player p) => Math.Max(0, 25 + p.extraFall - 5);
+    private static int SafeFall(Player p) => FallBreak.SafeFallRows(p.extraFall);
     private static bool NoFallDamage(Player p) => p.noFallDmg || p.equippedWings != null;
     private static int? Cap(int edge) => edge == int.MaxValue ? null : edge;
 
