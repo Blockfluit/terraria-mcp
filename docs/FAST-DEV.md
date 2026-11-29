@@ -543,6 +543,35 @@ scenario so a later change that brings the slowdown back fails. Measured on inst
 King Slime (05) attack uptime 86%, 24 dodges; Goblin Army defend (79, Musket) auto-defend uptime 94%, dodges without
 attacking 1.7%; explore down 40 (86-dig-walkers) 73 tool swings, 4-5 without damage.
 
+## Game-thread time (get_perf) in engine scenarios
+
+`"expect": {"perf": {"task:explore_caves.maxMs": "<16", "task:explore_caves.slow": "<=3"}}` checks `get_perf` rows
+(reset right before the steps): keys are `name.field` with field `maxMs`, `avgMs`, `slow` (measurements over 8 ms) or
+`count`; a name that never ran is 0. `"print_perf": true` (or a list of name prefixes, e.g. `["task:", "caves.",
+"move."]`) prints the rows under the result. The numbers are milliseconds of the game thread per measured piece, so
+they hold at any timescale; the first run after a mod (re)load includes JIT (`update.jit`), so judge the second run.
+`expect.result` keys may be dotted (`"hazards.length": ">=3"`).
+
+explore_caves' own rows: `caves.survey_step` (copying tiles for a decision, 2000 a tick, and collecting the result),
+`caves.decide`, `caves.leg` / `caves.pot` / `caves.tunnel` / `caves.descend` / `caves.relocate` (the sub-task's tick),
+`caves.break_check`, `caves.scan` (`caves.scan_valuables`, `caves.scan_hazards`), `caves.reveal_count`,
+`caves.torch_check`; walks: `move.start_plan`, `move.poll_plan` (`move.plan_step`), `move.follower`.
+
+`scripts/engine-test/gen-big-cave.mjs` writes the `88-*` scenarios (seeded, so they can be regenerated):
+
+- `88-caves-big-perf`: a closed 200x110 stone/dirt box underground with worm caves, 40 cobweb pockets, 40 pots, 8
+  chests, 2 Life Crystals, ore veins, natural spawns, god mode; explore_caves 150 s with `collect_pots`. Instance 0 had
+  logged 255 `[perf] slow: task:explore_caves` lines in 10 minutes (ticks of 14-70 ms).
+- `88-caves-big-full-junk`: the same kind of cave, all 50 slots taken, nothing valuable to dig: no item may be noted as
+  left behind (`ignore_junk`), no oscillation.
+- `88-caves-full-valuable-pause`: a full inventory and ore veins everywhere: the first ore a walk digs through fails
+  the call with "inventory full: … cheapest stacks: …".
+- `88-caves-trap-only-way` / `-alternative`: a pressure plate wired to Explosives under a corridor floor: alive at
+  full life, `result.hazards` lists the plate and the charges. `88-caves-max-damage`: four zombies, no weapon,
+  `max_damage: 60`: fails with "took N damage during this call (max_damage 60)".
+- `88-web-*`: move_to / pick_up_items through dense cobweb pockets (every cell a web), starting inside one with a
+  torch in hand, and down a pit hung with webs.
+
 ## 4. Other speed-ups
 
 - **Reuse running instances.** Scenarios rebuild their own terrain, so `engine-test.sh` runs on instances that are

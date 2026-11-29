@@ -171,6 +171,7 @@ public sealed class TaskHost : ModSystem
             using var s = Perf.Measure(Perf.Name("task:", Runner.CurrentTask?.Name ?? "?"));
             Runner.Tick(GameCtx.ForLocalPlayer());
         }
+        if (!reflexOwnsControls && !Runner.IsIdle) CutWebOnBody(p);
         using (Perf.Measure("host.inventory_space"))
             if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
         using (Perf.Measure("host.stall_check")) CheckStalled(p, reflexOwnsControls);
@@ -181,6 +182,52 @@ public sealed class TaskHost : ModSystem
             PathOverlayState.Clear();
         }
         using (Perf.Measure("host.play_metrics_after")) PlayMetricsHost.AfterControls(p); // the cursor tile before the update (get_metrics)
+    }
+
+    /// <summary>
+    /// A cobweb on the body while the task's controls leave the hand free (waiting for a plan, looking around, walking a
+    /// step that doesn't swing) and a pickaxe or axe is in hand: swing at it. The walk's own look-ahead
+    /// (<see cref="Core.Nav.PathFollower"/>) cuts the webs on its way; this covers every phase without a path. Seen in
+    /// game: "explore_caves: 416 ticks wading through cobwebs", most of them not on a walk step that swings. The held
+    /// item is only switched after <see cref="WebIdleTicks"/> idle ticks in a web (a task that holds a torch or a
+    /// platform is about to use it).
+    /// </summary>
+    public const int WebIdleTicks = 8;
+    private static int _webIdle;
+
+    private static void CutWebOnBody(Player p)
+    {
+        var intent = ControlState.Pending;
+        if (intent.UseItem || intent.Interact != null || intent.Hook)
+        {
+            _webIdle = 0;
+            return;
+        }
+        var held = p.HeldItem;
+        bool tool = held != null && !held.IsAir && (held.pick > 0 || held.axe > 0);
+        if (!tool && (!Observe.PlayMetricsHost.TouchesWeb(p) || ++_webIdle < WebIdleTicks || p.itemAnimation > 0 || p.itemTime > 0)) return;
+        if (!tool)
+        {
+            // Hands idle in a web for a while with something else held (a torch after placing one, the weapon after a
+            // fight): take the pickaxe. Not at once: a task that just selected an item uses it within a tick or two.
+            int slot = HeldItemLease.BestPickaxe(p);
+            if (slot < 0) return;
+            p.selectedItem = slot;
+            return;
+        }
+        int x0 = (int)(p.position.X / 16f), x1 = (int)((p.position.X + p.width - 1) / 16f);
+        int y0 = (int)(p.position.Y / 16f), y1 = (int)((p.position.Y + p.height - 1) / 16f);
+        for (int y = y1; y >= y0; y--)
+            for (int x = x0; x <= x1; x++)
+            {
+                if (!WorldGen.InWorld(x, y) || Main.tile[x, y] is not { HasTile: true } t || t.TileType != Terraria.ID.TileID.Cobweb) continue;
+                if (Safety.Protection.IsProtected(x, y) || !ToolReach.InReach(p, p.selectedItem, x, y)) continue;
+                intent.UseItem = true;
+                intent.CursorTile = new Core.Grid.TilePoint(x, y);
+                intent.ClearWeb = true;
+                ControlState.Pending = intent;
+                return;
+            }
     }
 
     private static readonly StallWatchdog Watchdog = new();

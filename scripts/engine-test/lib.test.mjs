@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay, checkPerf, formatPerf } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -206,4 +206,20 @@ test("checkMetrics: kind.field comparisons (missing counters are 0) and flags th
   assert.deepEqual(checkMetrics({ no_flags: "cobwebs" }, play), []);
   assert.deepEqual(checkMetrics({ metrics: { "move_to.slowPct": "<10" } }, undefined), ["get_metrics: no reply (an older mod build?)"]);
   assert.equal(formatPlay(play), "move_to 31s slow% 22\n  flags: move_to: 22% of path ticks below half speed on flat ground (412 of 1870)");
+});
+
+test("checkPerf: name.field comparisons on get_perf rows (a name that never ran is 0)", () => {
+  const perf = { rows: [{ name: "task:explore_caves", count: 9001, avgMs: 0.12, maxMs: 3.3, slow: 0 }, { name: "caves.survey_step", count: 200, avgMs: 0.5, maxMs: 1.5, slow: 0 }] };
+  assert.deepEqual(checkPerf({}, perf), []);
+  assert.deepEqual(checkPerf({ perf: { "task:explore_caves.maxMs": "<16", "task:explore_caves.slow": "<=3", "caves.pick.maxMs": "<1" } }, perf), []);
+  assert.deepEqual(checkPerf({ perf: { "task:explore_caves.maxMs": "<3" } }, perf), ["perf task:explore_caves.maxMs = 3.3, expected <3"]);
+  assert.deepEqual(checkPerf({ perf: { "task:explore_caves.maxMs": "<3" } }, null), ["get_perf: no reply (an older mod build?)"]);
+  assert.equal(formatPerf(perf, ["caves."]), "caves.survey_step max 1.5 avg 0.50 x200");
+});
+
+test("check: a dotted result key walks into the result; a missing list has length 0", () => {
+  const seen = { report: { status: "succeeded", result: { hazards: [{ kind: "explosives" }, { kind: "pressure_plate" }], steer: { progress: 12 } } }, state: {}, inventory: {} };
+  assert.deepEqual(check({ result: { "hazards.length": ">=2", "steer.progress": ">10" } }, seen), []);
+  assert.equal(check({ result: { "hazards.length": ">=3" } }, seen).length, 1);
+  assert.equal(check({ result: { "avoided.length": 0 } }, seen).length, 0);
 });

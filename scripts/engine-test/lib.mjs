@@ -102,7 +102,9 @@ export function check(expect = {}, seen) {
   }
   for (const [key, spec] of Object.entries(expect.result ?? {})) {
     // result: {field: comparison} on the last task's report.result, e.g. {"placed": ">=58", "platformsUsed": "<=3"}.
-    const v = report?.result?.[key];
+    // A dotted key walks into the result ("hazards.length": ">=2" = the list's length; a missing list is length 0).
+    let v = key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), report?.result);
+    if (v === undefined && key.endsWith(".length")) v = 0;
     // A boolean spec must be equal (e.g. dig_shaft's "reached": true); anything else is a numeric comparison.
     const ok = typeof spec === "boolean" ? v === spec : typeof v === "number" && compare(spec, v);
     if (!ok) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
@@ -228,6 +230,31 @@ export function checkMetrics(expect = {}, play) {
     if (hit) f.push(`metrics flag: ${hit}`);
   }
   return f;
+}
+
+/**
+ * Failures of `expect.perf` against get_perf (reset when the steps began): keys "name.field" with field one of maxMs,
+ * avgMs, slow (measurements over 8 ms), count, e.g. {"task:explore_caves.maxMs": "<16", "task:explore_caves.slow": "<=2"}.
+ * A name that never ran counts as 0. Game-thread milliseconds: the first run after a mod (re)load includes JIT.
+ */
+export function checkPerf(expect = {}, perf) {
+  const f = [];
+  if (!expect.perf) return f;
+  if (!perf?.rows) return ["get_perf: no reply (an older mod build?)"];
+  for (const [key, spec] of Object.entries(expect.perf)) {
+    const dot = key.lastIndexOf(".");
+    const name = key.slice(0, dot), field = key.slice(dot + 1);
+    const v = perf.rows.find((r) => r.name === name)?.[field] ?? 0;
+    if (!compare(spec, v)) f.push(`perf ${key} = ${v}, expected ${spec}`);
+  }
+  return f;
+}
+
+/** One line of get_perf rows whose name starts with one of `prefixes`: "name max/avg ms xcount (slow n)", worst first. */
+export function formatPerf(perf, prefixes) {
+  if (!perf?.rows) return "";
+  return perf.rows.filter((r) => prefixes.some((p) => r.name.startsWith(p)))
+    .map((r) => `${r.name} max ${r.maxMs.toFixed(1)} avg ${r.avgMs.toFixed(2)} x${r.count}${r.slow ? ` (slow ${r.slow})` : ""}`).join("; ");
 }
 
 /** One line of play metrics for a run: the flags, then per kind the headline numbers. */

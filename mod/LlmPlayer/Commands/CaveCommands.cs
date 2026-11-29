@@ -18,6 +18,13 @@ public static class CaveCommands
 {
     public const int MaxRadius = 200, DefaultRadius = 80, MaxSeconds = 600, DefaultSeconds = 120;
 
+    /// <summary>explore_caves avoid: biome names as get_state reports them, with underscores.</summary>
+    public static readonly string[] AvoidBiomes =
+    {
+        "underground_desert", "desert", "jungle", "corruption", "crimson", "hallow", "snow", "dungeon", "glowing_mushroom", "hive",
+        "underworld", "meteorite", "shimmer",
+    };
+
     public static void Register()
     {
         CommandRouter.Register("collect", p =>
@@ -119,9 +126,25 @@ public static class CaveCommands
                 if (!bounds.Contains(at))
                     throw new CommandError(ErrorCodes.BadParams, $"you are at ({at.X},{at.Y}), outside the bounds ({bounds}): move_to inside them first");
             }
+            var avoid = new List<string>();
+            if (Params.Has(p, "avoid"))
+            {
+                var v = p.GetProperty("avoid");
+                if (v.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, $"avoid must be an array of: {string.Join(", ", AvoidBiomes)}");
+                foreach (var e in v.EnumerateArray())
+                {
+                    string b = (e.GetString() ?? "").Trim().ToLowerInvariant().Replace(' ', '_');
+                    if (!AvoidBiomes.Contains(b)) throw new CommandError(ErrorCodes.BadParams, $"avoid: unknown biome '{b}' (one of: {string.Join(", ", AvoidBiomes)})");
+                    avoid.Add(b);
+                }
+                string now = StateReader.Biome(Main.LocalPlayer).Replace(' ', '_');
+                if (avoid.Contains(now)) throw new CommandError(ErrorCodes.BadParams, $"you are in the {now}, which avoid excludes: leave it first");
+            }
+            int maxDamage = Params.Int(p, "max_damage", -1);
+            if (maxDamage < -1) throw new CommandError(ErrorCodes.BadParams, "max_damage must be >= 0 (0 = no limit)");
             var ignore = Ignore(p);
             var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms, steer)
-                { Ignore = ignore };
+                { Ignore = ignore, IgnoreJunk = Params.Bool(p, "ignore_junk", true), Avoid = avoid, MaxDamage = maxDamage };
             TaskHost.Start(task);
             return new
             {

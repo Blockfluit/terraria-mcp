@@ -218,6 +218,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     public TilePoint Goal => _goal;
 
+    /// <summary>Why the last plan or path of this walk failed (null: none did).</summary>
+    public string? LastFailure => _lastFailure;
+
+    /// <summary>The kind of the step being followed (null: planning, or no path).</summary>
+    public MoveKind? CurrentStep => _follower?.Remaining.Select(st => (MoveKind?)st.Kind).FirstOrDefault();
+
     /// <summary>Build steps (platforms/blocks to place) in the first plan, once it is made; null before.</summary>
     public int? PlannedBuilds { get; private set; }
 
@@ -286,7 +292,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             if (_follower != null || _job != null) StartPlan(p, here); // (re)plan to the new goal; keep following meanwhile
         }
         if (_ropeScan != null) return TickRopeScan(ctx, here);
-        if (_job != null) return PollPlan(ctx, k, here);
+        if (_job != null) { using (Observe.Perf.Measure("move.poll_plan")) return PollPlan(ctx, k, here); }
         if (_follower == null)
         {
             ControlState.Pending = default;
@@ -295,7 +301,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 _retryIn--;
                 return GameTaskStatus.Running;
             }
-            StartPlan(p, here);
+            using (Observe.Perf.Measure("move.start_plan")) StartPlan(p, here);
             return GameTaskStatus.Running;
         }
 

@@ -252,6 +252,14 @@ public sealed class PlayMetrics
         _haveAhead = _ahead.Count > 0;
     }
 
+    /// <summary>The route just dropped was never walked (a plan made only to learn what it needs, then put off): the next
+    /// plan to another goal is no route switch.</summary>
+    public void NoteRouteUnwalked()
+    {
+        _ahead.Clear();
+        _haveAhead = false;
+    }
+
     public void NoteHit(int damage, HitSource source, bool inShaft, long tick)
     {
         int k = Math.Max(0, _lastKind);

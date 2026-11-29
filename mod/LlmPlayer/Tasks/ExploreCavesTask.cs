@@ -28,7 +28,9 @@ public sealed record ExploreCavesResult(int RevealedTiles, List<FoundThing> Foun
     int FailedTunnels = 0, int Relocations = 0, int Relocated = 0,
     int PlatformsUsed = 0, int BlocksUsed = 0, int PlatformsLeft = 0, int MaxPlatforms = 0, BuiltFor? Built = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlatformNote = null, int Deferred = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SteerReport? Steer = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SteerReport? Steer = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<FoundThing>? Hazards = null, int DamageTaken = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? Avoided = null);
 
 /// <summary>How a steered explore_caves went: Direction/Bias/Bounds as asked; LegsToward/LegsAway: walks that ended at
 /// least 2 tiles farther that way / back; TunnelsToward: tunnels and relocations dug that way; Progress: tiles the
@@ -76,16 +78,49 @@ public sealed record BuiltFor(int BridgePlatforms, int ClimbPlatforms, int Desce
 /// region (<see cref="CaveRelocate"/>: a long tunnel left/right at the current depth or a shaft down, through known
 /// caves where they lie on the way, torches in the dark, DigPlanner's safety rules) and explores again there; it
 /// stops early when a frontier well along the way appears. At most <see cref="MaxRelocations"/> per task.</item>
+/// <item>Game-thread budget: every decision's searches (frontier flood, tunnel and relocation scans: tens of
+/// thousands of tile reads) run on the thread pool against a <see cref="GridSnapshot"/> that is filled
+/// <see cref="SurveyTilesPerTick"/> tiles per tick and kept between decisions (only what was on screen since is copied
+/// again): <see cref="CaveSurvey"/>. The reveal count is spread over ticks (<see cref="RevealRowsPerTick"/>). Seen in
+/// game: 255 "[perf] slow: task:explore_caves" lines in 10 minutes, ticks of 14-70 ms.</item>
+/// <item>Torches on a walk are the walk's own (<see cref="MoveToTask.Torches"/>): the leg and its target are kept.</item>
+/// <item>Full inventory (<see cref="LlmPlayer.Inventory.IFullInventoryPolicy"/>): <c>ignore_junk</c> (default on) leaves
+/// the common dug blocks and Cobweb lying without a note; a valuable drop that still doesn't fit after the
+/// trash_when_full list had its go fails the task with the cheapest stacks.</item>
+/// <item>Traps and retreat: visible pressure plates, Explosives, traps, boulders and Land Mines are listed
+/// (<c>hazards</c>) and kept away from (<see cref="CaveHazards"/>; wire is never looked at); <c>avoid</c> biomes are
+/// left as soon as the player stands in one; <c>max_damage</c> ends the call once that much life was lost.</item>
 /// <item>Ends (succeeded) on the time limit or when nothing of the above is left; fails when walks keep failing and
 /// no tunnel or relocation is possible either.</item>
 /// </list>
 /// </summary>
-public sealed class ExploreCavesTask : IGameTask<GameCtx>
+public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullInventoryPolicy
 {
+    /// <summary>Full inventory: leave the common dug blocks and Cobweb (<see cref="Core.Inventory.DigJunk"/>) lying
+    /// without a note (explore_caves ignore_junk, default on).</summary>
+    public bool IgnoreJunk { get; init; } = true;
+    /// <summary>A valuable drop that doesn't fit stops the task (<see cref="LlmPlayer.Inventory.InventorySpace.PauseReason"/>).</summary>
+    public bool PauseWhenFull => true;
+    public string TaskName => "explore_caves";
+
+    /// <summary>Biomes to keep out of (<see cref="StateReader.Biome"/> names with underscores, e.g. underground_desert):
+    /// on entering one the walk is dropped and the area around is kept away from.</summary>
+    public IReadOnlyCollection<string> Avoid { get; init; } = Array.Empty<string>();
+    /// <summary>Stop when the life lost during the call passes this (explore_caves max_damage); 0: no limit; -1: 40 % of
+    /// the maximum life.</summary>
+    public int MaxDamage { get; init; } = -1;
+    public const int AvoidRadius = 30;
+
+    private readonly List<FoundThing> _hazards = new();
+    private readonly List<KeepAway> _keepAway = new();
+    private readonly List<string> _avoided = new();
+    private int _damage, _lastLife = -1;
+
     public const int ScanTicks = 30, ScanRadius = 35, RevealRadius = 30, SeedRadius = 50, PotReach = 12;
     public const int MaxStalls = 6, LegTimeoutTicks = 30 * 60, LegStallTicks = 8 * 60, MaxFound = 30;
     private int _legBest = int.MaxValue, _legStallTicks;
-    private const int TorchCheckTicks = 60, LightSettleTicks = 20, MaxTorchFailures = 4, NearRejected = 2;
+    private string? _legWhy;
+    private const int TorchCheckTicks = 60, LightSettleTicks = 20, MaxTorchFailures = 4;
     public const int MaxTunnels = 10, BreakCheckTicks = 45, MaxRelocations = 4;
 
     /// <summary>Failed walks/tunnels, kept across calls (per world, expiring).</summary>
@@ -110,7 +145,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
 
     private readonly List<TilePoint> _rejected = new(), _visited = new();
     private readonly HashSet<TilePoint> _badTorchSpots = new(), _potsTried = new();
-    private readonly HashSet<long> _known = new();
+    private readonly HashSet<long> _known = new(1 << 15); // sized up front: growing it re-hashes every entry in one tick
     private readonly HashSet<(int, int)> _initial = new();
     private readonly List<FoundThing> _found = new();
     private List<ValuableHit> _lastHits = new();
@@ -151,7 +186,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
                 plat, _budget.Limit,
                 new BuiltFor(b.BridgePlatforms, b.ClimbPlatforms, b.DescentPlatforms, b.BridgeBlocks, b.ClimbBlocks, b.DescentBlocks),
                 _budget.Exhausted ? $"platform budget used up ({_budget.Limit}, max_platforms): walks built with blocks only after that; "
-                                    + "openings that need platforms were skipped" : null, _deferrals, SteerResult(p));
+                                    + "openings that need platforms were skipped" : null, _deferrals, SteerResult(p),
+                _hazards.Count > 0 ? _hazards : null, _damage, _avoided.Count > 0 ? _avoided : null);
         }
     }
 
@@ -163,7 +199,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
 
     /// <summary>A walk of this task: under the call's platform budget, blocks before platforms for bridges and climbs.</summary>
     private MoveToTask Walk(TilePoint to, int tolerance) =>
-        new(to, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name) { Budget = _budget, PreferBlocks = true };
+        new(to, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name) { Budget = _budget, PreferBlocks = true, Torches = _torches };
 
     private ExploreTask Explore(ExploreDirection dir, int distance) =>
         new(dir, distance, allowDig: true, torches: _torches) { Budget = _budget, PreferBlocks = true };
@@ -216,10 +252,14 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             Seed(p, here);
         }
         _elapsed++;
+        // Everything on screen may have become known since the last survey copy.
+        var sr = Visibility.Screen;
+        _dirty = _dirty.Union(new GridRect(sr.Left, sr.Top, sr.Right, sr.Bottom));
+        using (Perf.Measure("caves.reveal_count")) CountRevealed(p, here);
         if (--_scanIn <= 0)
         {
             _scanIn = ScanTicks;
-            Scan(p, here);
+            using (Perf.Measure("caves.scan")) Scan(p, here);
             if (_stopHit is { } hit)
                 return Finish(ctx, GameTaskStatus.Succeeded, hit.Kind == Valuables.Key(ValuableKind.LifeCrystal)
                     ? $"found a Life Crystal at ({hit.X},{hit.Y}): collect it for +20 max life"
@@ -228,10 +268,22 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         UpdateProgress();
         if (_elapsed > _maxTicks)
             return Finish(ctx, GameTaskStatus.Succeeded, $"time limit ({_maxTicks / 60} s) reached");
+        // A valuable drop doesn't fit (the trash_when_full list had its go): stop on solid ground, the LLM decides.
+        if (LlmPlayer.Inventory.InventorySpace.PauseReason is { } full && p.velocity.Y == 0f)
+            return Finish(ctx, GameTaskStatus.Failed, $"paused at {here}: {full}");
+        NoteWeb(p);
+        // Retreat rule: the damage taken during this call (seen in game: 365 damage in 3 minutes wandering on through
+        // an Underground Desert).
+        if (_lastLife >= 0 && p.statLife < _lastLife) _damage += _lastLife - p.statLife;
+        _lastLife = p.statLife;
+        int limit = MaxDamage < 0 ? p.statLifeMax2 * 2 / 5 : MaxDamage;
+        if (limit > 0 && _damage >= limit && p.velocity.Y == 0f)
+            return Finish(ctx, GameTaskStatus.Failed, $"took {_damage} damage during this call (max_damage {limit}), life {p.statLife}/{p.statLifeMax2} at {here}"
+                + $" in the {StateReader.Biome(p)}: stopped instead of wandering on; heal or leave, steer away (direction/bounds/avoid), or raise max_damage");
 
-        if (_descend != null) return TickDescend(ctx, here);
-        if (_tunnelWalk != null || _tunnel != null) return TickTunnel(ctx, here);
-        if (_relocTask != null) return TickRelocate(ctx, here);
+        if (_descend != null) { using (Perf.Measure("caves.descend")) return TickDescend(ctx, here); }
+        if (_tunnelWalk != null || _tunnel != null) { using (Perf.Measure("caves.tunnel")) return TickTunnel(ctx, here); }
+        if (_relocTask != null) { using (Perf.Measure("caves.relocate")) return TickRelocate(ctx, here); }
         if (!_descendTried)
         {
             _descendTried = true;
@@ -245,9 +297,13 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             }
         }
 
-        if (_torch != null) return TickTorch(ctx);
-        if (_collect != null) return TickCollect(ctx);
-        if (_leg != null && TickLeg(ctx, here) is { } st) return st;
+        if (_torch != null) { using (Perf.Measure("caves.torch_place")) return TickTorch(ctx); }
+        if (_collect != null) { using (Perf.Measure("caves.pot")) return TickCollect(ctx); }
+        if (_leg != null)
+        {
+            using var legScope = Perf.Measure("caves.leg");
+            if (TickLeg(ctx, here) is { } st) return st;
+        }
         if (_leg != null) return GameTaskStatus.Running;
         if (_settle > 0)
         {
@@ -265,29 +321,57 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             }
         }
         if (_collectPots && TryStartPot(ctx, here)) return GameTaskStatus.Running;
-        return Decide(ctx, here);
+        using (Perf.Measure("caves.decide")) return Decide(ctx, here);
     }
 
-    public void OnCancel(GameCtx ctx) => CancelSubTasks(ctx);
+    public void OnCancel(GameCtx ctx)
+    {
+        CancelSubTasks(ctx);
+        LogWeb();
+    }
 
     // ---- decisions ---------------------------------------------------------------------------------------------
 
     private GameTaskStatus Decide(GameCtx ctx, TilePoint here)
     {
         int power = HeldItemLease.PickPower(ctx.Player);
-        var pick = _pocketExhausted ? null
-            : CaveFrontier.Pick(ctx.Grid, here, _origin!.Value, _radius, IsRejected, power, ignoreFrontier: IgnoreFrontier, steer: _steer);
+        // The searches behind a decision read tens of thousands of tiles: they run off the game thread on a copy that
+        // is filled a few thousand tiles per tick (CaveSurvey), while the player holds still for those few ticks.
+        if (_survey == null)
+        {
+            StartSurvey(here, power, _wantDeep);
+            ControlState.Pending = default;
+            return GameTaskStatus.Running;
+        }
+        bool done;
+        using (Perf.Measure("caves.survey_step")) done = _survey.Step(ctx.Grid, SurveyTilesPerTick);
+        if (!done)
+        {
+            ControlState.Pending = default;
+            return GameTaskStatus.Running;
+        }
+        var res = _survey.Result;
+        _survey = null;
+        _wantDeep = false;
+        // Moved, lit a torch or broke a pot meanwhile: what was copied is out of date, look again.
+        if (_surveyStale || CaveFrontier.Chebyshev(res.Request.Here, here) > 1 || res.Request.PickPower != power
+            || res.Request.Origin != _origin!.Value || res.Request.Pick == _pocketExhausted)
+        {
+            ControlState.Pending = default;
+            return GameTaskStatus.Running;
+        }
+        var pick = res.Pick;
         if (pick == null && _deferred.Count > 0 && !_buildTolerant && !_pocketExhausted)
         {
             _buildTolerant = true; // only openings that need building are left: take them now
+            ControlState.Pending = default;
             return GameTaskStatus.Running;
         }
         if (pick == null)
         {
             // Nothing known to walk to: light up where we stand once (toward the nearest dark opening, if any), then
             // look again.
-            var focus = _torches && !_pocketExhausted && _darkFixAt != here
-                ? CaveFrontier.NearestFrontier(ctx.Grid, here, _origin!.Value, _radius, power, ignoreFrontier: IgnoreFrontier, steer: _steer) : null;
+            var focus = _torches && !_pocketExhausted && _darkFixAt != here ? res.Nearest : null;
             if (_torches && !_pocketExhausted && _darkFixAt != here && ExploreTask.TorchSlot(ctx.Player) is var slot and >= 0
                 && ExploreTask.NearestTorch(here, 3) == null && TorchSpot(ctx, here, slot, focus) is { } spot)
             {
@@ -304,12 +388,18 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             var status = _stallNote != null ? GameTaskStatus.Failed : GameTaskStatus.Succeeded;
             if (power <= 0)
                 return Finish(ctx, status, $"{nothing}, and no pickaxe to tunnel with");
+            if (!res.Request.Deep && (!_tally.LimitReached(MaxTunnels) || _relocations < MaxRelocations))
+            {
+                _wantDeep = true; // the tunnel and relocation scans read farther out: one more survey
+                ControlState.Pending = default;
+                return GameTaskStatus.Running;
+            }
             string tunnelWhy;
             if (_tally.LimitReached(MaxTunnels))
                 tunnelWhy = $"tunnel limit reached ({_tally.CountedHere} tunnels, {_tally.WastedHere} failed starts here)";
             else
             {
-                var decision = CaveTunnel.Choose(ctx.Grid, here, _origin!.Value, _radius, power, TunnelTried, steer: _steer);
+                var decision = res.Tunnel!;
                 if (decision.Choice is { } choice)
                 {
                     StartTunnel(choice, here);
@@ -321,7 +411,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             if (_relocations >= MaxRelocations) relocWhy = $"relocation limit ({MaxRelocations}) reached";
             else
             {
-                var reloc = CaveRelocate.Choose(ctx.Grid, here, power, RelocTried, steer: _steer);
+                var reloc = res.Reloc!;
                 if (reloc.Choice is { } r)
                 {
                     StartRelocate(r);
@@ -342,29 +432,24 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _legBest = int.MaxValue;
         _legStallTicks = 0;
         _legChecked = false;
+        _legDanger = false;
         _mode = $"walking to {pick.Stand}";
         return GameTaskStatus.Running;
     }
 
-    /// <summary>Frontier cells not worth walking to: the surface layer, and the faces of our own shafts/tunnels.</summary>
-    private bool IgnoreFrontier(TilePoint c) =>
-        c.Y <= Main.worldSurface || _corridors.Any(k => CaveTunnel.InCorridor(k.Start, k.Dir, k.Length, c))
-        || Memory.FrontierBlocked(c, Now);
 
-    private bool TunnelTried(TunnelDir dir, TilePoint s) =>
-        _triedTunnels.Any(t => t.Dir == dir && CaveFrontier.Chebyshev(t.Start, s) <= NearRejected) || Memory.TunnelBlocked(dir, s, Now);
 
-    private bool RelocTried(TunnelDir dir, TilePoint s) =>
-        _triedRelocs.Any(t => t.Dir == dir && CaveFrontier.Chebyshev(t.Start, s) <= NearRejected) || Memory.TunnelBlocked(dir, s, Now);
 
     private void StartRelocate(RelocateChoice r)
     {
         _reloc = r;
         _tunnelTicks = 0;
         _breakCheckIn = BreakCheckTicks;
+        _breakJob = null;
         _triedRelocs.Add((r.Start, r.Dir));
         _corridors.Add((r.Start, r.Dir, r.Distance));
         _relocTask = Explore(ToExplore(r.Dir), r.Distance);
+        Note($"relocating {DirName(r.Dir)} {r.Distance} tiles from {r.Start}");
         _mode = $"relocating {DirName(r.Dir)} {r.Distance} tiles from {r.Start} (unexplored region {r.RegionAt} tiles away, {r.UnknownShare}% unknown)";
     }
 
@@ -405,8 +490,10 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _tunnelChoice = choice;
         _tunnelTicks = 0;
         _breakCheckIn = BreakCheckTicks;
+        _breakJob = null;
         _triedTunnels.Add((choice.Start, choice.Dir));
         _corridors.Add((choice.Start, choice.Dir, choice.Length));
+        Note($"tunnel {DirName(choice.Dir)} from {choice.Start} (at {here}): {_stallNote ?? "no opening left"}");
         if (choice.Start != here)
         {
             _tunnelWalk = Walk(choice.Start, tolerance: 0);
@@ -435,10 +522,83 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     /// broke into a cave.</summary>
     private bool BrokeThrough(GameCtx ctx, TilePoint here, Func<TilePoint, bool>? accept = null)
     {
-        if (here.Y <= Main.worldSurface || --_breakCheckIn > 0) return false;
+        if (here.Y <= Main.worldSurface) return false;
+        if (_breakJob != null)
+        {
+            bool done;
+            using (Perf.Measure("caves.break_check")) done = _breakJob.Step(ctx.Grid, SurveyTilesPerTick);
+            if (!done) return false;
+            bool found = _breakJob.Result.Pick != null;
+            _breakJob = null;
+            return found;
+        }
+        if (--_breakCheckIn > 0) return false;
         _breakCheckIn = BreakCheckTicks;
-        return CaveFrontier.Pick(ctx.Grid, here, here, _radius, IsRejected, HeldItemLease.PickPower(ctx.Player),
-            ignoreFrontier: c => IgnoreFrontier(c) || (accept != null && !accept(c)), steer: _steer) != null;
+        // A frontier within BreakRadius of the player is enough to say "this is a cave": the copy stays small.
+        int radius = Math.Min(_radius, BreakRadius);
+        var snap = new GridSnapshot();
+        snap.Cover(CaveSurvey.Region(here, radius));
+        var req = Request(here, here, radius, HeldItemLease.PickPower(ctx.Player)) with { Accept = accept };
+        _breakJob = new SnapshotJob<SurveyResult>(() => CaveSurvey.Run(snap, req), snap);
+        return false;
+    }
+
+    /// <summary>Tiles copied per tick for a survey (1-2 ms of tile reads).</summary>
+    public const int SurveyTilesPerTick = 2000;
+    /// <summary>How far around the player a tunnel looks for a cave it broke into.</summary>
+    public const int BreakRadius = 48;
+
+    private SnapshotJob<SurveyResult>? _survey, _breakJob;
+    private GridSnapshot? _snap;
+    private TilePoint _snapOrigin;
+    private GridRect _dirty = GridRect.Empty;
+    private bool _wantDeep, _surveyStale, _snapDeep;
+
+    /// <summary>This decision's inputs, copied (the search runs on another thread).</summary>
+    private SurveyRequest Request(TilePoint here, TilePoint origin, int radius, int power) => new(here, origin, radius, power)
+    {
+        Rejected = _rejected.Concat(_visited).ToArray(),
+        Deferred = _buildTolerant || _deferred.Count == 0 ? null : _deferred.ToArray(),
+        DeferredFrontiers = _buildTolerant || _deferredFrontiers.Count == 0 ? null : _deferredFrontiers.ToArray(),
+        Memory = Memory.View(Now),
+        Corridors = _corridors.ToArray(),
+        WorldSurface = Main.worldSurface,
+        Steer = _steer.Snapshot(),
+        KeepAway = _keepAway.ToArray(),
+    };
+
+    private void StartSurvey(TilePoint here, int power, bool deep)
+    {
+        var origin = _origin!.Value;
+        if (_snap == null || _snapOrigin != origin)
+        {
+            _snap = new GridSnapshot();
+            _snapOrigin = origin;
+            _snapDeep = false;
+            _snap.Cover(CaveSurvey.Region(origin, _radius));
+        }
+        else if (!_dirty.IsEmpty) _snap.Refresh(_dirty); // only what the player saw since the last copy
+        _dirty = GridRect.Empty;
+        if (deep && !_snapDeep)
+        {
+            _snapDeep = true;
+            foreach (var r in CaveSurvey.DeepFrame(origin, _radius)) _snap.Cover(r);
+        }
+        var req = Request(here, origin, _radius, power) with
+        {
+            Pick = !_pocketExhausted, Deep = deep, TunnelLimit = _tally.LimitReached(MaxTunnels), RelocLimit = _relocations >= MaxRelocations,
+            TriedTunnels = _triedTunnels.ToArray(), TriedRelocs = _triedRelocs.ToArray(),
+        };
+        var snap = _snap;
+        _surveyStale = false;
+        if (deep && !req.RelocLimit)
+        {
+            var far = new GridSnapshot();
+            foreach (var r in CaveSurvey.RelocStrips(here)) far.Cover(r);
+            _survey = new SnapshotJob<SurveyResult>(() => CaveSurvey.Run(snap, req, far), snap, far);
+        }
+        else _survey = new SnapshotJob<SurveyResult>(() => CaveSurvey.Run(snap, req), snap);
+        _mode = deep ? "looking for a way on (tunnel or relocation)" : "looking for the next opening";
     }
 
     private GameTaskStatus TickDescend(GameCtx ctx, TilePoint here)
@@ -470,6 +630,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             if (ws == GameTaskStatus.Running) return GameTaskStatus.Running;
             if (_tunnelTicks > LegTimeoutTicks) _tunnelWalk.OnCancel(ctx);
             string? why = _tunnelWalk.Reason;
+            _torchesPlaced += _tunnelWalk.TorchesPlaced;
             _tunnelWalk = null;
             ControlState.Pending = default;
             if (ws != GameTaskStatus.Succeeded)
@@ -510,7 +671,9 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     private GameTaskStatus Resume(TilePoint here, string mode)
     {
         _origin = here;
+        _breakJob = null;
         _deferred.Clear();
+        _deferredFrontiers.Clear();
         _buildTolerant = false;
         _stalls = 0;
         _darkFixAt = null;
@@ -524,15 +687,13 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     private static int Dug(ExploreTask t) => (t.Result as ExploreResult)?.Dug ?? 0;
     private static int Covered(ExploreTask t) => (t.Result as ExploreResult)?.Covered ?? 0;
 
-    private bool IsRejected(TilePoint s) =>
-        _rejected.Any(r => CaveFrontier.Chebyshev(r, s) <= NearRejected) || _visited.Any(v => CaveFrontier.Chebyshev(v, s) <= NearRejected)
-        || (!_buildTolerant && _deferred.Contains(s)) || Memory.StandBlocked(s, Now);
 
     /// <summary>Openings whose walk needs more than <see cref="FreeBuilds"/> platforms/blocks are put off while openings
     /// that need no building are left (seen in game: 200 Wood Platforms to 18 in about a game day of explore_caves);
     /// when none is left they are taken after all (<see cref="_buildTolerant"/>).</summary>
     public const int FreeBuilds = 8;
     private readonly HashSet<TilePoint> _deferred = new();
+    private readonly List<TilePoint> _deferredFrontiers = new();
     private bool _buildTolerant, _legChecked;
     private int _deferrals;
 
@@ -550,6 +711,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         {
             var target = CollectTask.Resolve(ctx.Player, pot.X, pot.Y);
             _collect = new CollectTask(target, Name);
+            _surveyStale = true;
             _mode = $"breaking a pot at {at}";
             return true;
         }
@@ -564,25 +726,16 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     /// <summary>Null: the leg finished; decide next tick.</summary>
     private GameTaskStatus? TickLeg(GameCtx ctx, TilePoint here)
     {
-        if (_torches && ctx.Player.velocity.Y == 0f && --_torchCheckIn <= 0)
-        {
-            _torchCheckIn = TorchCheckTicks;
-            if (WantsAutoTorch(ctx, here, out int slot, out var spot))
-            {
-                // Light the way: drop this leg (the frontier is picked again afterwards).
-                _leg!.OnCancel(ctx);
-                _leg = null;
-                StartTorch(ctx.Player, slot, spot);
-                return GameTaskStatus.Running;
-            }
-        }
+        // Torches on the way are the walk's own (MoveToTask.Torches): it places one and goes on to the same stand. This
+        // task used to drop the leg for every torch and pick a target again (seen in game: "1 route oscillation A→B→A,
+        // 14 switches in 21 replans", a new search and plan per torch).
         // A walk that stops getting closer for LegStallTicks is abandoned (that spot is rejected) so the exploration
         // goes on; before, it ran into the task-wide stall watchdog, which cancelled the whole explore_caves (seen in
         // game at a cave pool).
         int dist = Math.Max(Math.Abs(here.X - _legStand.X), Math.Abs(here.Y - _legStand.Y));
         if (dist < _legBest) { _legBest = dist; _legStallTicks = 0; }
         else _legStallTicks++;
-        bool giveUp = ++_legTicks > LegTimeoutTicks || _legStallTicks > LegStallTicks;
+        bool giveUp = ++_legTicks > LegTimeoutTicks || _legStallTicks > LegStallTicks || _legDanger;
         var st = giveUp ? GameTaskStatus.Failed : _leg!.Tick(ctx);
         if (st == GameTaskStatus.Running && !_legChecked && _leg!.PlannedBuilds is { } builds)
         {
@@ -591,16 +744,22 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
             {
                 // Put this opening off while others need no building (picked again once none of those is left).
                 _leg.OnCancel(ctx);
+                PlayMetricsHost.M.NoteRouteUnwalked(); // planned only to count its builds: not a route switch
+                _torchesPlaced += _leg.TorchesPlaced;
                 _leg = null;
                 _legs--;
                 _deferred.Add(_legStand);
+                _deferredFrontiers.Add(_legFrontier);
                 _deferrals++;
+                Note($"put off {_legStand} (opening {_legFrontier}): its walk needs {builds} platforms/blocks");
                 ControlState.Pending = default;
                 return null;
             }
         }
         if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
+        _legWhy = _legDanger ? "its stand is too close to a trap or an avoided biome" : giveUp ? $"{_legBest} tiles away, {_leg!.Progress}; last failure: {_leg.LastFailure ?? "none"}" : _leg!.Reason;
         if (giveUp) _leg!.OnCancel(ctx);
+        _torchesPlaced += _leg!.TorchesPlaced;
         _leg = null;
         if (_steer.Direction != null)
         {
@@ -610,6 +769,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         }
         ControlState.Pending = default;
         bool revealedSomething = _revealed > _revealedAtLegStart;
+        Note($"leg {_legs} to {_legStand} (opening {_legFrontier}): {(giveUp ? "gave up" : st.ToString().ToLowerInvariant())}"
+             + $" after {_legTicks} ticks, revealed +{_revealed - _revealedAtLegStart}" + (st != GameTaskStatus.Succeeded ? $" ({_legWhy})" : ""));
         // New openings may need no building: back to putting off the ones that do (those already put off stay so
         // until nothing else is left; re-planning them after every reveal cost more time than it saved).
         if (revealedSomething) _buildTolerant = false;
@@ -683,6 +844,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
 
     private void StartTorch(Player p, int slot, TilePoint spot)
     {
+        _surveyStale = true; // the light changes what is known
         _torch = new PlaceTask(p, slot, spot);
         _torchSpot = spot;
         _mode = "placing a torch";
@@ -693,6 +855,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         slot = -1;
         spot = default;
         if (here.Y <= Main.worldSurface) return false;
+        using var scope = Perf.Measure("caves.torch_check");
         if (!TorchPlanner.ShouldPlace(ExploreTask.BodyBrightness(here), ExploreTask.NearestTorch(here, TorchPlanner.SpacingTiles))) return false;
         slot = ExploreTask.TorchSlot(ctx.Player);
         if (slot < 0) return false;
@@ -731,16 +894,78 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
                 if (Visibility.IsTileVisible(x, y, screen, p)) _known.Add(Key(x, y));
     }
 
-    private void Scan(Player p, TilePoint here)
+    /// <summary>Rows of the reveal window counted per tick (the whole window every ~20 ticks; it used to be counted
+    /// in one go every <see cref="ScanTicks"/> ticks: 3721 visibility checks in one tick).</summary>
+    public const int RevealRowsPerTick = 3;
+    private int _revealRow;
+
+    /// <summary>Count newly visible tiles around the player, a few rows of the window per tick.</summary>
+    private void CountRevealed(Player p, TilePoint here)
     {
         var screen = Visibility.Screen;
-        for (int y = here.Y - RevealRadius; y <= here.Y + RevealRadius; y++)
+        var origin = _origin!.Value;
+        for (int i = 0; i < RevealRowsPerTick; i++)
+        {
+            int y = here.Y - RevealRadius + _revealRow;
+            _revealRow = (_revealRow + 1) % (2 * RevealRadius + 1);
+            if (Math.Abs(y - origin.Y) > _radius + RevealRadius) continue;
             for (int x = here.X - RevealRadius; x <= here.X + RevealRadius; x++)
-                if (CaveFrontier.Chebyshev(new TilePoint(x, y), _origin!.Value) <= _radius + RevealRadius
-                    && Visibility.IsTileVisible(x, y, screen, p) && _known.Add(Key(x, y)))
+                if (Math.Abs(x - origin.X) <= _radius + RevealRadius && Visibility.IsTileVisible(x, y, screen, p) && _known.Add(Key(x, y)))
                     _revealed++;
+        }
+    }
 
-        _lastHits = ValuableScan.Scan(p, here.X, here.Y - 1, ScanRadius, _wantOre);
+    private static string? HazardKind(int type) => type switch
+    {
+        TileID.PressurePlates or TileID.WeightedPressurePlate or TileID.ProjectilePressurePad => CaveHazards.PressurePlate,
+        TileID.Explosives => CaveHazards.Explosives,
+        TileID.Traps => CaveHazards.Trap,
+        TileID.Boulder or TileID.RollingCactus => CaveHazards.Boulder,
+        TileID.LandMine => CaveHazards.LandMine,
+        _ => null,
+    };
+
+    /// <summary>Visible traps around the player (fair vision; wire is never looked at) and the biome it stands in: new
+    /// ones are listed (<c>hazards</c>), kept away from, and a walk heading into one is dropped.</summary>
+    private void ScanHazards(Player p, TilePoint here)
+    {
+        using var scope = Perf.Measure("caves.scan_hazards");
+        var screen = Visibility.Screen;
+        int before = _keepAway.Count;
+        for (int y = here.Y - ScanRadius; y <= here.Y + ScanRadius; y++)
+        for (int x = here.X - ScanRadius; x <= here.X + ScanRadius; x++)
+        {
+            if (!WorldGen.InWorld(x, y)) continue;
+            var tile = Main.tile[x, y];
+            if (!tile.HasTile || HazardKind(tile.TileType) is not { } kind || !Visibility.IsTileVisible(x, y, screen, p)) continue;
+            int hx = x, hy = y;
+            if (kind == CaveHazards.Boulder) (hx, hy) = (x - tile.TileFrameX / 18 % 2, y - tile.TileFrameY / 18 % 2); // one entry per boulder
+            if (_keepAway.Any(k => k.At.X == hx && k.At.Y == hy)) continue;
+            _keepAway.Add(new KeepAway(new TilePoint(hx, hy), CaveHazards.Radius(kind), kind));
+            if (_hazards.Count < CaveHazards.MaxListed) _hazards.Add(new FoundThing(kind, TileClass.Name(tile.TileType), hx, hy));
+            if (kind == CaveHazards.Explosives) Note($"Explosives at ({hx},{hy}): keeping {CaveHazards.ExplosivesRadius} tiles away");
+        }
+        string biome = StateReader.Biome(p).Replace(' ', '_');
+        if (Avoid.Contains(biome) && !_keepAway.Any(k => k.Why == "biome:" + biome && CaveFrontier.Chebyshev(k.At, here) <= AvoidRadius / 2))
+        {
+            _keepAway.Add(new KeepAway(here, AvoidRadius, "biome:" + biome));
+            _avoided.Add($"{biome} at ({here.X},{here.Y})");
+            Note($"entered the {biome} at {here} (avoid): turning back");
+        }
+        if (_keepAway.Count == before) return;
+        _surveyStale = true;
+        // A walk heading into what was just seen is dropped (its stand is rejected).
+        if (_leg != null && InKeepAway(_legStand)) _legDanger = true;
+    }
+
+    private bool _legDanger;
+
+    private bool InKeepAway(TilePoint c) => _keepAway.Any(k => CaveFrontier.Chebyshev(k.At, c) <= k.Radius);
+
+    private void Scan(Player p, TilePoint here)
+    {
+        ScanHazards(p, here);
+        using (Perf.Measure("caves.scan_valuables")) _lastHits = ValuableScan.Scan(p, here.X, here.Y - 1, ScanRadius, _wantOre);
         foreach (var h in _lastHits)
         {
             if (_initial.Contains((h.X, h.Y))) continue;
@@ -806,6 +1031,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string reason)
     {
         CancelSubTasks(ctx);
+        LogWeb();
         Reason = reason;
         _stopped = reason;
         UpdateProgress();
@@ -815,6 +1041,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
     private void CancelSubTasks(GameCtx ctx)
     {
         _leg?.OnCancel(ctx);
+        if (_leg != null) _torchesPlaced += _leg.TorchesPlaced;
+        if (_tunnelWalk != null) _torchesPlaced += _tunnelWalk.TorchesPlaced;
         _torch?.OnCancel(ctx);
         _collect?.OnCancel(ctx);
         if (_descend != null) { _descended += Dug(_descend); _descend.OnCancel(ctx); }
@@ -833,7 +1061,34 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         _leg = null;
         _torch = null;
         _collect = null;
+        _survey = null;
+        _breakJob = null;
         ControlState.Pending = default;
+    }
+
+    // ---- cobwebs: where the task's web ticks come from (one log line at the end) ------------------------------------
+
+    private readonly Dictionary<string, int> _webTicks = new();
+
+    /// <summary>Count a tick with a cobweb on the body under what the task is doing (a walk: its step kind).</summary>
+    private void NoteWeb(Player p)
+    {
+        if (!PlayMetricsHost.TouchesWeb(p)) return;
+        var walk = _leg ?? _tunnelWalk;
+        string phase = _torch != null ? "torch" : _collect != null ? "pot" : _descend != null ? "descend" : _tunnel != null ? "tunnel"
+            : _relocTask != null ? "relocate" : walk != null ? "walk:" + (walk.CurrentStep?.ToString() ?? "planning") : _survey != null ? "survey" : "other";
+        _webTicks[phase] = _webTicks.GetValueOrDefault(phase) + 1;
+    }
+
+    /// <summary>One client-log line per decision (legs, deferrals, tunnels): what the hourly review reads to see why a
+    /// run switched targets or stood still.</summary>
+    private void Note(string what) => LlmPlayerMod.Log($"[caves] {_elapsed / 60}s {what}");
+
+    private void LogWeb()
+    {
+        if (_webTicks.Count == 0) return;
+        LlmPlayerMod.Log("[caves] web ticks: " + string.Join(", ", _webTicks.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
+        _webTicks.Clear();
     }
 
     private static TilePoint Here(Player p) =>

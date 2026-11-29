@@ -148,6 +148,12 @@ public sealed class GameTileGrid : ITileGrid
             // (seen in game: "Bot was turned into monster food by Boulder" while exploring caves).
             if (type is TileID.PressurePlates or TileID.WeightedPressurePlate or TileID.ProjectilePressurePad)
                 return new TileInfo(TileKind.Hazard, int.MaxValue, true, '^', TileClass.Name(type));
+            // A Land Mine blows up under whoever steps on it: never stepped on, never dug.
+            if (type == TileID.LandMine)
+                return new TileInfo(TileKind.Hazard, int.MaxValue, true, '^', TileClass.Name(type));
+            // Explosives (a wired trap's charge): nothing digs it or builds into it.
+            if (type == TileID.Explosives)
+                return new TileInfo(Main.tileSolid[type] ? TileKind.Solid : TileKind.Air, int.MaxValue, true, 'F', TileClass.Name(type));
             // A boulder is a trap too: it rolls when anything under it goes.
             if (type is TileID.Boulder or TileID.RollingCactus)
                 return new TileInfo(TileKind.Solid, int.MaxValue, true, 'F', TileClass.Name(type));

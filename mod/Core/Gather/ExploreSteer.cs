@@ -68,6 +68,9 @@ public sealed class ExploreSteer
         Bounds = bounds;
     }
 
+    /// <summary>A copy as of now (the farthest point reached included), for a search on another thread.</summary>
+    public ExploreSteer Snapshot() => new(Direction, Direction == null ? null : Bias, Bounds, Radius) { Front = Front };
+
     public static readonly ExploreSteer None = new();
 
     /// <summary>explore_caves' params to a steer, or why they're wrong (an error message for bad_params).</summary>

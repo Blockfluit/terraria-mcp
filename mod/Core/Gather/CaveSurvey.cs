@@ -1,0 +1,192 @@
+using LlmPlayer.Core.Grid;
+
+namespace LlmPlayer.Core.Gather;
+
+/// <summary>What explore_caves' memory blocks right now, copied so a search on another thread can ask
+/// (<see cref="ExploreMemory.View"/>).</summary>
+public sealed record MemoryView(TilePoint[] Stands, TilePoint[] Frontiers, (TunnelDir Dir, TilePoint Start)[] Tunnels)
+{
+    public static readonly MemoryView None = new(Array.Empty<TilePoint>(), Array.Empty<TilePoint>(), Array.Empty<(TunnelDir, TilePoint)>());
+
+    public bool StandBlocked(TilePoint s)
+    {
+        foreach (var w in Stands)
+            if (CaveFrontier.Chebyshev(w, s) <= ExploreMemory.StandRadius) return true;
+        return false;
+    }
+
+    public bool FrontierBlocked(TilePoint f)
+    {
+        foreach (var c in Frontiers)
+            if (CaveFrontier.Chebyshev(c, f) <= ExploreMemory.FrontierRadius) return true;
+        return false;
+    }
+
+    public bool TunnelBlocked(TunnelDir dir, TilePoint start)
+    {
+        foreach (var t in Tunnels)
+            if (t.Dir == dir && CaveFrontier.Chebyshev(t.Start, start) <= ExploreMemory.TunnelRadius) return true;
+        return false;
+    }
+}
+
+/// <summary>A place explore_caves keeps away from: <see cref="Why"/> is a trap kind (<see cref="CaveHazards"/>) or
+/// "biome:name".</summary>
+public readonly record struct KeepAway(TilePoint At, int Radius, string Why);
+
+/// <summary>
+/// Traps a player can see without wiring tools (terraria.wiki.gg: Pressure Plates, Explosives, Traps, Boulder, Land
+/// Mine are ordinary visible tiles; wire is invisible without a wiring tool in hand, so it is never used) and how far
+/// explore_caves stays away from each: Explosives blow up everything within about 10 tiles when any plate wired to them
+/// is stepped on (also by an enemy), so its stands keep out of that; a plate, a mine or a boulder only needs not to be
+/// touched.
+/// </summary>
+public static class CaveHazards
+{
+    public const string PressurePlate = "pressure_plate", Explosives = "explosives", Trap = "trap", Boulder = "boulder", LandMine = "land_mine";
+    public const int ExplosivesRadius = 12, TouchRadius = 2, MaxListed = 30;
+
+    public static int Radius(string kind) => kind == Explosives ? ExplosivesRadius : kind == Trap ? 0 : TouchRadius;
+}
+
+/// <summary>
+/// One explore_caves decision's inputs, all copied (nothing here refers to live game or task state), so
+/// <see cref="CaveSurvey.Run"/> can run on the thread pool against a <see cref="GridSnapshot"/>.
+/// <list type="bullet">
+/// <item>Stands: <see cref="Rejected"/> (failed or visited, within <see cref="NearRejected"/>), <see cref="Deferred"/>
+/// (openings that need building, put off) and the memory's failed walks are skipped.</item>
+/// <item>Frontiers: the surface layer (above <see cref="WorldSurface"/>), the task's own shafts and tunnels
+/// (<see cref="Corridors"/>), frontiers the memory blocks and those <see cref="Accept"/> refuses don't count.</item>
+/// <item><see cref="Deep"/>: also choose a tunnel (<see cref="CaveTunnel.Choose"/>, unless <see cref="TunnelLimit"/>)
+/// and a relocation (<see cref="CaveRelocate.Choose"/>, unless <see cref="RelocLimit"/>; read from <c>relocGrid</c>).</item>
+/// </list>
+/// </summary>
+public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius, int PickPower)
+{
+    public const int NearRejected = 2;
+
+    public IReadOnlyList<TilePoint> Rejected { get; init; } = Array.Empty<TilePoint>();
+    public IReadOnlyList<TilePoint>? Deferred { get; init; }
+    /// <summary>The frontier cells of the walks put off: frontier cells within <see cref="DeferRadius"/> of one are the
+    /// same opening (a neighbouring stand would be planned and put off again), so they don't count either.</summary>
+    public IReadOnlyList<TilePoint>? DeferredFrontiers { get; init; }
+    public const int DeferRadius = 6;
+    /// <summary>Places to stay away from (a visible trap's blast or trigger area, a biome the caller avoids): stands and
+    /// frontier cells within the radius of one don't count.</summary>
+    public IReadOnlyList<KeepAway> KeepAway { get; init; } = Array.Empty<KeepAway>();
+
+    public bool InKeepAway(TilePoint c)
+    {
+        foreach (var k in KeepAway)
+            if (CaveFrontier.Chebyshev(k.At, c) <= k.Radius) return true;
+        return false;
+    }
+    public MemoryView Memory { get; init; } = MemoryView.None;
+    public IReadOnlyList<(TilePoint Start, TunnelDir Dir, int Length)> Corridors { get; init; } = Array.Empty<(TilePoint, TunnelDir, int)>();
+    public double WorldSurface { get; init; } = double.MinValue;
+    /// <summary>A pure extra frontier test (e.g. <see cref="CaveRelocate.Beyond"/> of an immutable choice), or null.</summary>
+    public Func<TilePoint, bool>? Accept { get; init; }
+    public ExploreSteer? Steer { get; init; }
+    /// <summary>False: no stand is picked (the pocket is exhausted); the nearest frontier is still found.</summary>
+    public bool Pick { get; init; } = true;
+    public bool Deep { get; init; }
+    public bool TunnelLimit { get; init; }
+    public bool RelocLimit { get; init; }
+    public IReadOnlyList<(TilePoint Start, TunnelDir Dir)> TriedTunnels { get; init; } = Array.Empty<(TilePoint, TunnelDir)>();
+    public IReadOnlyList<(TilePoint Start, TunnelDir Dir)> TriedRelocs { get; init; } = Array.Empty<(TilePoint, TunnelDir)>();
+
+    public bool StandRejected(TilePoint s)
+    {
+        foreach (var r in Rejected)
+            if (CaveFrontier.Chebyshev(r, s) <= NearRejected) return true;
+        if (InKeepAway(s)) return true;
+        if (Deferred != null)
+            foreach (var d in Deferred)
+                if (CaveFrontier.Chebyshev(d, s) <= NearRejected) return true;
+        return Memory.StandBlocked(s);
+    }
+
+    public bool FrontierIgnored(TilePoint c)
+    {
+        if (c.Y <= WorldSurface) return true;
+        foreach (var k in Corridors)
+            if (CaveTunnel.InCorridor(k.Start, k.Dir, k.Length, c)) return true;
+        if (InKeepAway(c)) return true;
+        if (DeferredFrontiers != null)
+            foreach (var d in DeferredFrontiers)
+                if (CaveFrontier.Chebyshev(d, c) <= DeferRadius) return true;
+        return Memory.FrontierBlocked(c) || (Accept != null && !Accept(c));
+    }
+
+    public bool TunnelTried(TunnelDir dir, TilePoint s) => Tried(TriedTunnels, dir, s) || Memory.TunnelBlocked(dir, s);
+    public bool RelocTried(TunnelDir dir, TilePoint s) => Tried(TriedRelocs, dir, s) || Memory.TunnelBlocked(dir, s);
+
+    private static bool Tried(IReadOnlyList<(TilePoint Start, TunnelDir Dir)> list, TunnelDir dir, TilePoint s)
+    {
+        foreach (var t in list)
+            if (t.Dir == dir && CaveFrontier.Chebyshev(t.Start, s) <= NearRejected) return true;
+        return false;
+    }
+}
+
+/// <summary>What <see cref="CaveSurvey.Run"/> found: the next walk (<see cref="Pick"/>), the nearest frontier to aim a
+/// torch at, and for a deep survey the tunnel and relocation decisions (null when not asked or over the limit).</summary>
+public sealed record SurveyResult(SurveyRequest Request, FrontierPick? Pick, TilePoint? Nearest, TunnelDecision? Tunnel, RelocateDecision? Reloc);
+
+/// <summary>
+/// explore_caves' decision as one pure function over copied inputs (<see cref="SurveyRequest"/>), and the tile windows
+/// it reads (<see cref="Region"/>, <see cref="DeepFrame"/>, <see cref="RelocStrips"/>). Seen in game: the same searches
+/// run inside one tick on live tiles took 14-70 ms (a visible freeze every few seconds).
+/// </summary>
+public static class CaveSurvey
+{
+    /// <summary>Tiles past the radius the frontier search reads (unknown counts, lava margins, stand checks).</summary>
+    public const int Margin = 8;
+    /// <summary>Tiles past the radius a tunnel evaluation reads (its length, the unknown mass beyond, lava margins).</summary>
+    public const int DeepMargin = CaveTunnel.MaxTiles + CaveTunnel.LookBeyond + CaveTunnel.LavaMargin + 3;
+
+    public static GridRect Region(TilePoint origin, int radius) => GridRect.Around(origin, radius + Margin);
+
+    /// <summary>The four strips around <see cref="Region"/> a tunnel choice also reads.</summary>
+    public static GridRect[] DeepFrame(TilePoint origin, int radius)
+    {
+        var inner = Region(origin, radius);
+        var outer = GridRect.Around(origin, radius + DeepMargin);
+        return new[]
+        {
+            new GridRect(outer.X0, outer.Y0, outer.X1, inner.Y0 - 1),
+            new GridRect(outer.X0, inner.Y1 + 1, outer.X1, outer.Y1),
+            new GridRect(outer.X0, inner.Y0, inner.X0 - 1, inner.Y1),
+            new GridRect(inner.X1 + 1, inner.Y0, outer.X1, inner.Y1),
+        };
+    }
+
+    /// <summary>The windows <see cref="CaveRelocate.Choose"/> reads from <paramref name="here"/>: a strip left and
+    /// right, and one down.</summary>
+    public static GridRect[] RelocStrips(TilePoint here, int maxScan = CaveRelocate.MaxScan)
+    {
+        int reach = maxScan + CaveRelocate.Along + 2, half = CaveRelocate.Across / 2, m = CaveTunnel.LavaMargin + 2;
+        return new[]
+        {
+            new GridRect(here.X - reach - m, here.Y - 1 - half - m, here.X + 1 + reach + m, here.Y - 1 + half + m),
+            new GridRect(here.X - half - m, here.Y - 2 - m, here.X + 1 + half + m, here.Y + reach + m),
+        };
+    }
+
+    /// <param name="g">The grid around the origin (<see cref="Region"/>, plus <see cref="DeepFrame"/> when deep).</param>
+    /// <param name="relocGrid">The grid of <see cref="RelocStrips"/> (deep surveys); null: <paramref name="g"/>.</param>
+    public static SurveyResult Run(ITileGrid g, SurveyRequest q, ITileGrid? relocGrid = null)
+    {
+        var (pick, nearest) = CaveFrontier.Survey(g, q.Here, q.Origin, q.Radius, q.StandRejected, q.PickPower,
+            ignoreFrontier: q.FrontierIgnored, steer: q.Steer, pick: q.Pick);
+        TunnelDecision? tunnel = null;
+        RelocateDecision? reloc = null;
+        if (q.Deep && pick == null && q.PickPower > 0)
+        {
+            if (!q.TunnelLimit) tunnel = CaveTunnel.Choose(g, q.Here, q.Origin, q.Radius, q.PickPower, q.TunnelTried, steer: q.Steer);
+            if (tunnel?.Choice == null && !q.RelocLimit)
+                reloc = CaveRelocate.Choose(relocGrid ?? g, q.Here, q.PickPower, q.RelocTried, steer: q.Steer);
+        }
+        return new SurveyResult(q, pick, nearest, tunnel, reloc);
+    }
+}
