@@ -19,7 +19,7 @@ public static class BossCommands
             if (!string.IsNullOrWhiteSpace(query))
             {
                 var one = BossFacts.Find(query)
-                    ?? throw new CommandError(ErrorCodes.BadParams, $"no info for '{query}' (known: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, Wall of Flesh, The Destroyer)");
+                    ?? throw new CommandError(ErrorCodes.BadParams, $"no info for '{query}' (known: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, Wall of Flesh, The Destroyer, The Twins)");
                 facts = new[] { one };
             }
             return new
@@ -50,6 +50,7 @@ public static class BossCommands
         "queen_bee" => NPC.downedQueenBee,
         "wall_of_flesh" => Main.hardMode,
         "the_destroyer" => NPC.downedMechBoss1,
+        "the_twins" => NPC.downedMechBoss2,
         _ => null,
     };
 }

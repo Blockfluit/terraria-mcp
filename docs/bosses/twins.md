@@ -12,7 +12,8 @@ built in the sky. Only one loadout has won so far, and it needs gear the charact
 - **Wings change it**: Angel Wings + Lightning Boots doubled to tripled the time alive (90-300 s); one eye died in
   some runs. Then Spazmatism's phase-2 flamethrower (Eye Fire) is the main damage.
 - **Winning so far**: Hallowed armour + wings + boots, 500 life, `strategy "kite", keep_distance 20,
-  target_part "spazmatism_first"`: 2 wins, 0 deaths in 3 (the third timed out at 2%), ~290 s per fight.
+  target_part "spazmatism_first"`: 3 wins, 2 deaths, 1 timeout (at 2%) in 6 runs, ~4-5 min per fight. Rough odds:
+  coin flip. More defense, Life Fruit and a better gun are what would push it.
 - Needed before trying it in instance 0: **wings** (Soul of Flight), Hallowed armour (Destroyer's bars), 500 life
   (Life Fruit after the first mechanical boss), Megashark + Crystal Bullets, Greater Healing Potions, all buffs.
 - attack: `target "boss", weapon "Megashark", ammo "Crystal Bullet", target_part "spazmatism_first",
@@ -91,7 +92,17 @@ Round 4, Hallowed + Lightning Boots + Angel Wings, 500 life, `target_part "spazm
 kept Spazmatism's flamethrower (short range) off the player: Eye Fire hits fell from ~10 to ~7 per fight and the deaths
 went away; Retinazer's phase-2 lasers (Death Laser) became the main damage.
 
-ROUND5
+Round 5 (repeat of the best row, a longer keep, and on foot; up to 420 s):
+
+| Variant | Runs | Wins | Deaths | Time s | Damage | Hits | Left % | Eyes |
+|---|---|---|---|---|---|---|---|---|
+| Hallowed + wings, 500 life, kite 20, spazmatism_first | 3 | 1 | 2 | 218 | 1180 | 39 | 0, 49, 2 | 2, 0, 1 |
+| Hallowed + wings, 500 life, kite 28, spazmatism_first | 3 | 0 | 3 | 149 | 824 | 22 | 36, 38, 44 | 0 |
+| Titanium on foot, kite 20, spazmatism_first | 3 | 0 | 3 | 88 | 649 | 24 | 46, 52, 46 | 0 |
+
+**Pooled, the best setup (Hallowed + wings + boots, 500 life, kite 20, spazmatism_first): 6 runs, 3 wins, 2 deaths,
+1 timeout at 2%.** Keeping 28 tiles was worse (the shots fall off and the eyes still close in); on foot the same plan
+lasted 88 s instead of ~55 s but never killed an eye.
 
 Reading it:
 
@@ -116,7 +127,7 @@ wait_for_task {"timeout_s": 300}
    A fight takes ~5 minutes: wait again while the task runs; summon right after dusk.
 
 4. Re-test in a dev instance with the real character's gear first (`dev_setup wear`/`items`): only one loadout has
-   won, in 3 runs.
+   won, half of its 6 runs.
 
 ## Gaps
 

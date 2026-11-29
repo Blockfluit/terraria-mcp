@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh and the Destroyer. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh, the Destroyer and the Twins. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -160,7 +160,29 @@ public static class BossFacts
             "Drops: 25-40 Soul of Might (Megashark), 15-30 Hallowed Bar, 5-15 Greater Healing Potion.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer };
+    public static readonly BossFact Twins = new(
+        Key: "the_twins",
+        Name: "The Twins",
+        Summon: "Mechanical Eye (consumed on use)",
+        Recipe: "3 Lens + 5 Iron/Lead Bar + 6 Soul of Light at a Mythril or Orichalcum Anvil (Souls of Light drop from "
+            + "enemies in the underground Hallow in Hardmode)",
+        SummonWhen: "night only (7:30 PM - 4:30 AM), Hardmode",
+        NaturalSpawn: "Hardmode, after an altar was smashed: a small chance each night until defeated (\"This is going "
+            + "to be a terrible night...\")",
+        Leaves: "at dawn (4:30 AM) or when every player is dead; loot only when both eyes are dead",
+        Stats: "Retinazer 20000 life, defense 10 (20 below 40%), contact 45/67, lasers 40 (phase 2: 50, rapid 36, line of "
+            + "sight only). Spazmatism 23000 life, defense 10 (28 below 40%), contact 50/75, cursed flames 50, phase 2 a "
+            + "short-range flamethrower (60) and chasing charges. Both dash at you at ~13 px/tick (4x your run speed) "
+            + "from 5-15 tiles away; they fly through blocks.",
+        Tips: new[]
+        {
+            "Wings first: on foot the dashes can't be outrun or jumped (engine benchmarks: every fight lost on foot). With Angel/Demon Wings + Lightning Boots it was winnable.",
+            "attack target \"boss\", target_part \"spazmatism_first\", strategy \"kite\", keep_distance 20 (out of the flamethrower's reach), heal_below 0.6, retreat_below 0, a wide flat arena (300 tiles, 2 platform rows); it goes on with the other eye after one dies. ~5 minutes per fight: summon right after dusk.",
+            "Hallowed armour (from the Destroyer's bars), 500 life (Life Fruit), Megashark + Crystal Bullets, Greater Healing Potions, Ironskin/Regeneration/Endurance/Archery. See docs/bosses/twins.md.",
+            "Drops: 25-40 Soul of Sight, 15-30 Hallowed Bar, Greater Healing Potions.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins };
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -172,6 +194,7 @@ public static class BossFacts
         if (q is "qb" or "bee" or "queen") return QueenBee;
         if (q is "wof" or "wall" or "wallofflesh" or "flesh" or "guidevoodoodoll") return WallOfFlesh;
         if (q is "destroyer" or "mechanicalworm" or "mechworm") return Destroyer;
+        if (q is "twins" or "mechanicaleye" or "retinazer" or "spazmatism") return Twins;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

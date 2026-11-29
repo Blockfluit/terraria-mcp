@@ -701,7 +701,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "get_boss_info",
     description:
-      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron, Queen Bee and Wall of Flesh: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
+      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron, Queen Bee, Wall of Flesh, The Destroyer and The Twins: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
     shape: {
       boss: z.string().min(1).optional().describe('"Eye of Cthulhu", "eoc", "King Slime", "Skeletron", "Queen Bee", ...; omit for all'),
     },

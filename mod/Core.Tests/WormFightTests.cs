@@ -118,4 +118,16 @@ public class WormFightTests
         Assert.Same(d, BossFacts.Find("the_destroyer"));
         Assert.Contains(d, BossFacts.All);
     }
+
+    [Fact]
+    public void Twins_facts_are_found_by_either_eye()
+    {
+        var t = BossFacts.Twins;
+        Assert.Contains("Mechanical Eye", t.Summon);
+        Assert.Contains("Soul of Light", t.Recipe);
+        Assert.Contains(t.Tips, x => x.Contains("spazmatism_first"));
+        Assert.Same(t, BossFacts.Find("Retinazer"));
+        Assert.Same(t, BossFacts.Find("the twins"));
+        Assert.Contains(t, BossFacts.All);
+    }
 }

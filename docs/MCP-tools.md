@@ -143,7 +143,7 @@ Town NPC housing status. With x,y (any visible open tile inside a room): vanilla
 
 Kind: **read-only** · annotations: readOnlyHint=true
 
-Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron, Queen Bee and Wall of Flesh: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target "boss".
+Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron, Queen Bee, Wall of Flesh, The Destroyer and The Twins: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target "boss".
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
