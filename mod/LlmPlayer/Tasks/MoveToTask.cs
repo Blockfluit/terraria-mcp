@@ -24,6 +24,13 @@ namespace LlmPlayer.Tasks;
 /// that moved, and on reaching the end of a partial plan (goal beyond the planning window).</item>
 /// <item>Replans keep the current partial target (<see cref="RouteCommitment"/>): each plan used to choose one from
 /// scratch, and plans from either end of a pool flipped between two (seen in game, until the stall watchdog).</item>
+/// <item>A periodic replan's path replaces the one being followed only when it reaches the goal where the current one is
+/// partial, or heads for the same target and is clearly cheaper on what's left (<see cref="ReplanPolicy"/>); one that
+/// finds nothing leaves the current path alone. Seen in game: walks switched routes a few tiles in, again and again.</item>
+/// <item>Moves the follower gets stuck on (Stuck: a NeedsReplan is the path changing, not failing) cost more in later plans and are
+/// left out after two failures; <see cref="FailedMoves.MaxFailures"/> of them without getting closer ends the walk with
+/// the moves and reasons (<see cref="FailedMoves"/>). Seen in game: route A stuck, B taken, A again, until the 20 s
+/// watchdog, five explore calls in a row.</item>
 /// <item>Fails after 5 consecutive failed replans (a plan that fails, or a follower that gets stuck/derailed
 /// without completing any step), with the last reason, and after the same Stuck/NeedsReplan from the same tile
 /// <see cref="ReplanGuard"/> times however much the plans in between progressed.</item>
@@ -153,6 +160,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private TrailLeg Trail => _trail ??= new TrailLeg(_entityId == null ? TravelMemory.Current : null);
     private readonly ReplanGuard _repeats = new();
     private readonly RouteCommitment _route = new();
+    /// <summary>Moves that failed while followed: later plans avoid them; failing on and on without getting closer ends
+    /// the walk with what failed (<see cref="FailedMoves"/>). A task's walks may share one (explore's legs).</summary>
+    public FailedMoves Failures { get; init; } = new();
+    private FailedMoves _failedMoves => Failures;
+    /// <summary>Where the followed plan heads (goal or partial target), and whether the job in flight is a periodic
+    /// replan (unseen tiles on the path): its path is only taken when clearly better (<see cref="ReplanPolicy"/>).</summary>
+    private TilePoint _planTarget;
+    private bool _jobPeriodic;
     private int _ticksSincePlan, _retryIn, _failures, _stepsAtPlan;
     private string? _lastFailure;
 
@@ -211,6 +226,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         var here = NavMath.StandingTile(k, ctx.Grid);
         if (_startPlatforms < 0)
         {
+            Failures.NewGoal();
             _startPlatforms = HeldItemLease.PlatformCount(p);
             _startBlocks = HeldItemLease.BlockCount(p);
         }
@@ -249,7 +265,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (!onRope && ((_pathCrossesUnknown && _ticksSincePlan >= UnknownReplanTicks)
             || (_entityId != null && _ticksSincePlan >= EntityReplanTicks)))
         {
-            StartPlan(p, here); // keep following the old path until the new one is ready
+            StartPlan(p, here, periodic: _entityId == null); // keep following the old path until the new one is ready
         }
 
         var o = _follower.Tick(k, ctx.Grid);
@@ -259,6 +275,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 _failures = 0;
                 DropFollower();
                 _route.OnArrived();
+                _failedMoves.Progress(Trail.Distance(here, _goal));
                 Trail.OnArrived(here);
                 // A complete plan whose goal was snapped (the requested tile wasn't standable) ends within tolerance
                 // of the snapped goal, maybe 2-4 tiles from _goal: that's as close as the body can get, so done.
@@ -300,6 +317,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                     what = $"{far} out of tool reach";
                 }
                 _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}";
+                var failedMove = FailedMoves.Of(_follower.StepFrom, _follower.Remaining);
                 if (_follower.RopeFailure is { } rf)
                 {
                     // Hanging on the rope above lava / water / the dark: stay there, the caller decides (a replan from
@@ -314,6 +332,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 // next plan knows more (seen in game: 5 such replans in a row ended move_to at a cave pool). Capped so
                 // it can't replan forever.
                 bool learned = o.Status == FollowerStatus.NeedsReplan && _pathCrossesUnknown && ++_learnedReplans <= MaxLearnedReplans;
+                // Remember the move that failed (the next plans avoid it); failing again and again without getting closer:
+                // stop with what failed instead of alternating between routes until the stall watchdog.
+                if (o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, _lastFailure, Trail.Distance(here, _goal)))
+                    return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
                 if (!progressed && !learned && ++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
                 // The same failure from the same spot over and over (each plan in between walking a step or two, so the
                 // count above keeps resetting): give up instead of looping until cancelled.
@@ -423,6 +445,21 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         }
         _job = null;
         var r = job.Result!;
+        bool periodic = _jobPeriodic && _follower != null;
+        if (!r.Success && periodic)
+        {
+            // The path being followed still works (else the follower says so): keep it.
+            _ticksSincePlan = 0;
+            FollowWhilePlanning(ctx, k);
+            return GameTaskStatus.Running;
+        }
+        if (periodic && !ReplanPolicy.Adopt(ctx.Grid, here, _follower!.Remaining, _planTarget, _partial, r.Steps, job.PlannedGoal,
+                job.IsPartial || job.RequestedGoal != _goal))
+        {
+            _ticksSincePlan = 0;
+            FollowWhilePlanning(ctx, k);
+            return GameTaskStatus.Running;
+        }
         if (!r.Success)
         {
             _lastFailure = r.FailureReason;
@@ -459,6 +496,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         }
         PlannedBuilds ??= r.Steps.Count(st => st.Kind is MoveKind.BuildPlatform or MoveKind.BuildDown);
         _partial = job.IsPartial || job.RequestedGoal != _goal; // a trail waypoint is an intermediate target too
+        _planTarget = job.PlannedGoal;
         _resolvedGoal = r.ResolvedGoal;
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         // The search started from the normalized start (FindPath): the follower's first "previous position" must match.
@@ -490,9 +528,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         ControlState.Pending = intent;
     }
 
-    private void StartPlan(Player p, TilePoint here)
+    private void StartPlan(Player p, TilePoint here, bool periodic = false)
     {
         _job?.Cancel();
+        _jobPeriodic = periodic;
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
             BuildOnly != null ? (OnlyCount(p), BuildOnlyPlatforms) : null);
         if (EscapeBreath) profile = profile with { MaxSubmergedSteps = BreathMath.MaxSteps };
@@ -520,6 +559,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 MaxNodes: EscapeBreath ? EscapeMaxNodes : 20000);
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
+        // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
+        options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties() };
         _job = new PlanJob(here, target, profile, options, hint);
     }
 
