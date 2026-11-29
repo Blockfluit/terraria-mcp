@@ -25,7 +25,8 @@ namespace LlmPlayer.Observe;
 /// through blocks).</item>
 /// <item>PickPowerRequired: vanilla <see cref="PickPowerTable"/>, modded <c>ModTile.MinPick</c>; hammer-only
 /// tiles → int.MaxValue. Protected: <see cref="Protection.IsProtected"/>, or locked right now
-/// (<c>WorldGen.CanKillTile</c> false, e.g. grass holding up a tree).</item>
+/// (<c>WorldGen.CanKillTile</c> false, e.g. grass holding up a tree), or a block the player placed into water that
+/// still holds it (<see cref="Core.Gather.ExploreMemory.IsSealed"/>: mining it would let the water out).</item>
 /// </list>
 /// </summary>
 public sealed class GameTileGrid : ITileGrid
@@ -34,7 +35,7 @@ public sealed class GameTileGrid : ITileGrid
     private readonly Player _player;
     private readonly ScreenRect _screen;
     private readonly PickContext _pick;
-    private readonly bool _lavaImmune, _fireWalk, _lavaAsAir, _breathView;
+    private readonly bool _lavaImmune, _fireWalk, _lavaAsAir, _breathView, _fillLiquid;
 
     /// <param name="player">Whose eyes (buffs) to use; defaults to the local player.</param>
     /// <param name="fairVision">False only for safety checks that must see the real world (never for the LLM's view).</param>
@@ -46,8 +47,13 @@ public sealed class GameTileGrid : ITileGrid
     /// top cell under half full looked like air to the reflex while the player drowned in it (engine scenario
     /// 38-drown-thin-water-head; seen in play: "Bot is sleeping with the fish." on a pool's ledge, fixture
     /// drown_shaft_flood).</param>
-    public GameTileGrid(Player? player = null, bool fairVision = true, bool lavaAsAir = false, bool breathView = false)
+    /// <param name="fillLiquid">An unseen cell with known water/honey above and below it in its column (only unseen
+    /// cells between, <see cref="UnseenLiquid"/>) reads as that liquid. For the surfacing reflex: the dark middle of a
+    /// deep flooded pit was unknown, so its walk out found no way up.</param>
+    public GameTileGrid(Player? player = null, bool fairVision = true, bool lavaAsAir = false, bool breathView = false,
+        bool fillLiquid = false)
     {
+        _fillLiquid = fillLiquid && fairVision;
         _lavaAsAir = lavaAsAir;
         _breathView = breathView;
         _player = player ?? Main.LocalPlayer;
@@ -76,6 +82,8 @@ public sealed class GameTileGrid : ITileGrid
     public TileInfo Get(int x, int y)
     {
         var info = GetCore(x, y);
+        if (info.Kind == TileKind.Unknown && _fillLiquid && UnseenLiquid.Between((cx, cy) => GetCore(cx, cy).Kind, x, y) is { } lq)
+            return new TileInfo(lq, Protected: info.Protected);
         if (info.Kind == TileKind.Unknown || !WorldGen.InWorld(x, y)) return info;
         var t = Main.tile[x, y];
         if (t.WallType != 0) info = info with { Wall = true };
@@ -101,6 +109,9 @@ public sealed class GameTileGrid : ITileGrid
             // broken right now: treat them as protected so neither the pathfinder nor explore's digging plans on
             // breaking them (seen in game: explore swung at the grass under a tree root for 15 s).
             if (!prot && !Main.tileAxe[type] && !WorldGen.CanKillTile(x, y)) prot = true;
+            // A block the player placed into water to wall it off (explore down): the water is still inside and would
+            // pour out if it were mined (checked in the engine), so nothing plans to dig it.
+            if (!prot && tile.LiquidAmount > 0 && Tasks.ExploreCavesTask.Memory.IsSealed(new Core.Grid.TilePoint(x, y))) prot = true;
             if (TileClass.IsTree(type)) return new TileInfo(TileKind.Air, 0, prot, 'T', TileClass.Name(type));
             if (Main.tileSolid[type] && TileLoader.IsClosedDoor(type))
                 return new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, 'D', TileClass.Name(type),

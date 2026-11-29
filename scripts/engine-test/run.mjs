@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains } from "./lib.mjs";
+import { checkReply, terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -137,6 +137,15 @@ async function runScenario(b, sc) {
       return { failures: [`step ${i} ${step.method}: ${r.error.code}: ${r.error.message}`], wallS: (Date.now() - t0) / 1000 };
     }
     if (step.expect_error) return { failures: [`step ${i} ${step.method}: expected error ${step.expect_error}`] };
+    // "expect_reply": check the bridge reply itself (read-only commands such as check_biome); "print_reply" shows it.
+    if (step.print_reply) console.log(`  step ${i} ${step.method}: ${JSON.stringify(r.result)}`);
+    if (step.expect_reply) {
+      const bad = checkReply(step.expect_reply, r.result);
+      if (bad.length) {
+        if (!sc.benchmark) return { failures: bad.map((m) => `step ${i} ${step.method}: ${m}`), wallS: (Date.now() - t0) / 1000 };
+        notes.push(`step ${i} ${step.method}: ${bad.join(", ")}`);
+      }
+    }
     if (step.wait === false) continue;
     // A poll that times out (the game paused for a moment at max speed) just counts as "not done yet".
     const done = async () => { const r = await b.call("get_task"); if (r.error?.code === "closed") throw new Error("get_task: connection closed"); return !r.error && (!r.result.current || r.result.current.status !== "running"); };
@@ -188,9 +197,10 @@ async function runScenario(b, sc) {
   }
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
-  // no_spawns, hardmode and invasion are per-scenario settings: never let them leak into the next scenario.
+  // no_spawns, hardmode, invasion and the downed flags are per-scenario settings: never let them leak into the next scenario.
   await b.call("dev_setup", { clear_hostiles: true, ...(sc.setup?.no_spawns ? { no_spawns: false } : {}),
-    ...(sc.setup?.hardmode ? { hardmode: false } : {}), ...(sc.setup?.invasion ? { invasion: "none" } : {}) });
+    ...(sc.setup?.hardmode ? { hardmode: false } : {}), ...(sc.setup?.invasion ? { invasion: "none" } : {}),
+    ...(sc.setup?.downed_plantera ? { downed_plantera: false } : {}), ...(sc.setup?.downed_golem ? { downed_golem: false } : {}) });
   return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics,
     bench: sc.benchmark ? { ...benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS, god: endStatus.god,
       items: sc.bench_items ? itemGains(sc.bench_items, invBefore, inventory) : undefined, invasion: !!sc.setup?.invasion && sc.setup.invasion !== "none" }), notes } : undefined };
@@ -236,7 +246,7 @@ await Promise.all(ports.map(async (port) => {
         try { await b.connect(); } catch (e) { console.log(`port ${port}: reconnect failed: ${e.message ?? e}`); results.push({ name: sc.name, port, ...r }); return; }
       }
       results.push({ name: sc.name, port, ...r });
-      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.ammoLeft != null ? `, ammo left ${r.bench.ammoLeft}` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.items ? `, gained ${Object.entries(r.bench.items).map(([n, v]) => `${v} ${n}`).join(", ")}` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.underFire ? ` [under fire: ${r.bench.underFire}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
+      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.ammoLeft != null ? `, ammo left ${r.bench.ammoLeft}` : ""}${r.bench.enragedS ? `, ENRAGED ${r.bench.enragedS} s` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.items ? `, gained ${Object.entries(r.bench.items).map(([n, v]) => `${v} ${n}`).join(", ")}` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.underFire ? ` [under fire: ${r.bench.underFire}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
       else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}${sc.print_result && r.report?.result ? "\n  result: " + JSON.stringify(r.report.result) : ""}`);
     }
   } finally { b.close(); }

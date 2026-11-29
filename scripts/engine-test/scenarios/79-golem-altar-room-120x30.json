@@ -1,0 +1,354 @@
+{
+ "name": "Golem in a 120x30 Lihzahrd altar room, the kit",
+ "why": "benchmark: as 79-golem-altar-room in a bigger room (docs/bosses/golem.md)",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": 300
+ },
+ "terrain": [
+  {
+   "x1": -20,
+   "y1": -50,
+   "x2": 140,
+   "y2": 8,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": -50,
+   "x2": 140,
+   "y2": 8,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -20,
+   "y1": -50,
+   "x2": 140,
+   "y2": 8,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -30,
+   "x2": 120,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -30,
+   "x2": 120,
+   "y2": -1,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 60,
+   "y1": -1,
+   "tile": "LihzahrdAltar"
+  },
+  {
+   "x1": 2,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 10,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 14,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 18,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 22,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 26,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 30,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 34,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 38,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 42,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 46,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 50,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 54,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 58,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 62,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 66,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 70,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 74,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 78,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 82,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 86,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 90,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 94,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 98,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 102,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 106,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 110,
+   "y1": -30,
+   "tile": "Torches"
+  },
+  {
+   "x1": 114,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 118,
+   "y1": -30,
+   "tile": "Torches"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 54,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Lihzahrd Power Cell",
+    "count": 1
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed_plantera": true,
+  "no_spawns": true,
+  "god": false,
+  "wear": [
+   "Chlorophyte Helmet",
+   "Chlorophyte Plate Mail",
+   "Chlorophyte Greaves",
+   "Lightning Boots",
+   "Angel Wings"
+  ],
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 480
+   },
+   {
+    "name": "Regeneration",
+    "seconds": 480
+   },
+   {
+    "name": "Endurance",
+    "seconds": 240
+   },
+   {
+    "name": "Swiftness",
+    "seconds": 480
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "collect",
+   "params": {
+    "x": 60,
+    "y": -1,
+    "allow_boss_summon": true
+   },
+   "timeout_s": 20,
+   "stop_unless_succeeded": true
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 20
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Megashark",
+    "ammo": "Chlorophyte Bullet",
+    "strategy": "kite",
+    "keep_distance": 28,
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 118
+    }
+   },
+   "run_s": 400,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "120x30 kit kite 28",
+    "setup": {
+     "wear": [
+      "Chlorophyte Helmet",
+      "Chlorophyte Plate Mail",
+      "Chlorophyte Greaves",
+      "Lightning Boots",
+      "Angel Wings",
+      "Ranger Emblem",
+      "Cross Necklace",
+      "Philosopher's Stone"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 240
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 480
+      },
+      {
+       "name": "Wrath",
+       "seconds": 240
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 600
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 600
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -5,14 +5,17 @@ using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Control;
 
-public enum TileOpKind { Clear, Tile, Liquid, Wall }
+public enum TileOpKind { Clear, Tile, Liquid, Wall, Wire }
 
 /// <summary>One <c>place_tiles</c> entry of dev_setup, normalized (X1 ≤ X2, Y1 ≤ Y2). <see cref="Name"/>: the tile
 /// name (Tile) or water/lava/honey (Liquid). <see cref="Slope"/> / <see cref="Half"/>: the block's shape (Tile only;
 /// Slope as vanilla SlopeType, 0 = none). <see cref="Style"/>: the placement style (Tile only; -1 = default), e.g. the
-/// herb kind of <c>BloomingHerbs</c> (5 = Fireblossom) or a furniture style.</summary>
+/// herb kind of <c>BloomingHerbs</c> (5 = Fireblossom), a furniture style, a trap kind (<c>Traps</c>: 0 dart, 1 super dart,
+/// 2 flame, 3 spiky ball, 4 spear) or a pressure plate kind (<c>PressurePlates</c>: 6 = Lihzahrd).
+/// <see cref="Wire"/>: red wire on every cell too (a <see cref="TileOpKind.Wire"/> entry lays only wire).
+/// <see cref="Dir"/>: a trap's facing (-1 left, 1 right, 0 default left).</summary>
 public sealed record TileOp(TileOpKind Kind, int X1, int Y1, int X2, int Y2, string? Name, TileSlope Slope = TileSlope.None,
-    bool Half = false, int Style = -1)
+    bool Half = false, int Style = -1, bool Wire = false, int Dir = 0)
 {
     public long Count => (long)(X2 - X1 + 1) * (Y2 - Y1 + 1);
 }
@@ -82,14 +85,22 @@ public static class DevSetup
             string? tile = Params.Has(e, "tile") ? Params.String(e, "tile") : null;
             string? liquid = Params.Has(e, "liquid") ? Params.String(e, "liquid").Trim().ToLowerInvariant() : null;
             string? wall = Params.Has(e, "wall") ? Params.String(e, "wall").Trim() : null;
+            bool wire = Params.Bool(e, "wire", false);
             int kinds = (clear ? 1 : 0) + (tile != null ? 1 : 0) + (liquid != null ? 1 : 0) + (wall != null ? 1 : 0);
-            if (kinds != 1) throw Bad($"place_tiles[{i}] needs exactly one of clear: true, tile, liquid or wall");
+            if (kinds > 1 || (kinds == 0 && !wire)) throw Bad($"place_tiles[{i}] needs exactly one of clear: true, tile, liquid, wall (or only wire: true)");
+            int dir = 0;
+            if (Params.Has(e, "dir"))
+            {
+                string d = Params.String(e, "dir").Trim().ToLowerInvariant();
+                dir = d == "left" ? -1 : d == "right" ? 1 : throw Bad($"place_tiles[{i}].dir must be left or right");
+            }
             TileOp op;
-            if (clear) op = new TileOp(TileOpKind.Clear, x1, y1, x2, y2, null);
+            if (kinds == 0) op = new TileOp(TileOpKind.Wire, x1, y1, x2, y2, null, Wire: true);
+            else if (clear) op = new TileOp(TileOpKind.Clear, x1, y1, x2, y2, null);
             else if (wall != null)
             {
                 if (wall.Length == 0) throw Bad($"place_tiles[{i}].wall is empty");
-                op = new TileOp(TileOpKind.Wall, x1, y1, x2, y2, wall);
+                op = new TileOp(TileOpKind.Wall, x1, y1, x2, y2, wall, Wire: wire);
             }
             else if (tile != null)
             {
@@ -100,7 +111,7 @@ public static class DevSetup
                     throw Bad($"place_tiles[{i}].shape must be half, down-left, down-right, up-left, up-right (or _ \\ / r q)");
                 int style = Params.Int(e, "style", -1);
                 if (style < -1 || style > 1000) throw Bad($"place_tiles[{i}].style must be 0..1000");
-                op = new TileOp(TileOpKind.Tile, x1, y1, x2, y2, tile.Trim(), slope, half, style);
+                op = new TileOp(TileOpKind.Tile, x1, y1, x2, y2, tile.Trim(), slope, half, style, wire, dir);
             }
             else
             {

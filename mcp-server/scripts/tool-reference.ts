@@ -46,6 +46,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       get_inventory: "Hotbar, inventory, armor, accessories, ammo and coins, with weapon/tool/consumable tags.",
       list_recipes: "Recipes craftable now, or every recipe for a named item.",
       check_housing: "Vanilla housing query for a room, plus residents, homeless NPCs and who could move in.",
+      check_biome: "The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check).",
       get_boss_info: "Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated).",
     },
   },
@@ -83,6 +84,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
     area: "Building",
     tools: {
       place: "Place one block, platform, torch or piece of furniture.",
+      plant: "Plant grass seeds (e.g. Jungle Grass Seeds on Mud) on every reachable exposed soil tile of an area.",
       build_platforms: "Lay rows of platforms or blocks (bridges, floors, boss arenas).",
       build_house: "Build a valid town-NPC house from your own materials, crafting what is missing.",
       shelter: "Wall yourself in where you stand (box), dig a covered hole or build a partial pillbox (auto picks), e.g. to wait out a night in the wild.",

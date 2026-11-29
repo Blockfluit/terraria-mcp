@@ -72,6 +72,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private bool _isWall;
     /// <summary>The target is the Destroyer's head (one life pool over 80 segments): <see cref="WormTarget"/>.</summary>
     private bool _isWorm;
+    /// <summary>Golem: the body is the target (its death wins the fight); the head / body / fists are aimed at by
+    /// <see cref="PickGolemPart"/>.</summary>
+    private bool _isGolem;
+    private bool _golemEnrageNoted;
     private readonly SegmentTracker _segments = new();
     private readonly ProbeFocus _probes = new();
     private readonly bool _killMinions;
@@ -423,6 +427,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var contenders = new List<Contender>();
         var screen = Visibility.Screen;
         var near = new List<(float D, EnemyMotion M)>();
+        var fliers = new List<EnemyMotion>();
+        var punchers = new List<EnemyMotion>();
         foreach (var n in Main.npc)
         {
             if (!n.active || n.whoAmI == _id) continue;
@@ -432,6 +438,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if ((!attackable && !TargetRules.IsUntouchableHazard(traits, n.damage)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
             var o = CombatKit.Offset(p, n);
             float od = o.Length();
+            // Something flying at the player from beyond the usual watch range (Golem's fists punch out at ~1-1.5
+            // tiles/tick from 20-40 tiles): watched like a projectile, so the dodge starts before it is close.
+            if (od > MinionFocus.KeepRange && !n.boss && FastMover(n)) fliers.Add(Motion(n));
+            // Golem's fists punch straight at the player (~1-1.5 tiles/tick) from where they hang: anticipated like a
+            // Twin's dash (with wings the dodges keep to paths such a punch would miss).
+            if (_isGolem && n.type is NPCID.GolemFistLeft or NPCID.GolemFistRight) punchers.Add(Motion(n));
             if (!attackable)
             {
                 if (od <= MinionFocus.KeepRange) near.Add((od, Motion(n)));
@@ -452,6 +464,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Visible hostile projectiles coming at the player (stingers): evasion keeps clear of them too.
         var shots = CombatKit.HostileShots(p, _shotSeen, screen);
         if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f));
+        others.AddRange(ProjectileThreats.Select(fliers, p.Center.X / 16f, p.Center.Y / 16f));
 
         bool los = CombatKit.LineOfSight(p, npc);
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).
@@ -462,7 +475,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (k.OnGround) _rocketArmed = false;
         var flight = ProfileBuilder.FlightLeft(p, _rocketArmed);
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers));
+            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
 
@@ -496,6 +509,17 @@ public sealed class AttackTask : IGameTask<GameCtx>
             // Wall of Flesh: an eye (defense 0) before the mouth (12); they share one life pool.
             aimAt = wallPart;
             fire = CombatKit.Offset(p, wallPart).Length() <= BossMovement.WallFireTiles;
+        }
+        else if (_isGolem)
+        {
+            // Golem: the head while it can be hurt (the body can't until then), then the body; hands_first: a fist first.
+            if (PickGolemPart(p, npc) is { } gp)
+            {
+                aimAt = gp;
+                fire = CombatStance.ShouldFire(w.Style, CombatKit.Offset(p, gp).Length(), w.Reach, true);
+                if (gp != npc && _minion?.Id != gp.whoAmI) _minion = (gp.whoAmI, gp.type, Main.GameUpdateCount);
+            }
+            else fire = false;
         }
         else if (_targetPart == TargetPart.PartsFirst && PickPart(p, npc) is { } part)
         {
@@ -558,6 +582,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Queen Bee enrages outside the Underground Jungle (the player's own biome and layer, which get_state shows).
         string? enrage = npc.type == NPCID.QueenBee
             ? BossFacts.QueenBeeEnrage(p.ZoneJungle, p.position.Y < Main.worldSurface * 16.0, Observe.StateReader.Biome(p)) : null;
+        if (enrage != null) _stats.EnragedTicks++;
         if (enrage != null && !_enrageNoted)
         {
             _enrageNoted = true;
@@ -571,6 +596,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
                : aimAt != npc && !_isWall ? $", shooting {aimAt.GivenOrTypeName} first" : "")
             + (_isWall ? WallProgress(p, aimAt != npc && aimAt.type == NPCID.WallofFleshEye) : "")
             + (spinning == true ? $", it SPINS (running from it)" : "")
+            + (_isGolem ? GolemProgress(p) : "")
             + (_type == NPCID.Plantera && PlanteraRules.Enraged(p.ZoneJungle, StateReader.StandingTile(p).Y, Main.worldSurface, Main.UnderworldLayer)
                 ? PlanteraRules.EnragedNote : "")
             + (strategy == AttackStrategy.FlyKite && flight is { } fl ? (k.OnGround ? ", on the ground (taking off)"
@@ -584,6 +610,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+    /// <summary>A non-boss NPC this fast (tiles/tick) is watched like a projectile from any distance (<see cref="FastMover"/>).</summary>
+    public const float FastMoverTilesPerTick = 0.75f;
+
+    private static bool FastMover(NPC n) => n.velocity.Length() / 16f >= FastMoverTilesPerTick;
 
     /// <summary>Separately damageable parts: Skeletron's hands, Skeletron Prime's Cannon, Saw, Vice and Laser.</summary>
     private static bool IsPartOf(int part, int boss) => boss == NPCID.SkeletronHead
@@ -710,6 +740,41 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return (a.HasTile && TileID.Sets.Platforms[a.TileType]) || (b.HasTile && TileID.Sets.Platforms[b.TileType]);
     }
 
+    /// <summary>Golem: the piece to shoot now (<see cref="GolemRules.Pick"/>: the head while it can be hurt, then the
+    /// body; hands_first: a fist first), or null when none that can be hurt is in sight and line of sight.</summary>
+    private NPC? PickGolemPart(Player p, NPC body)
+    {
+        var screen = Visibility.Screen;
+        var parts = new List<GolemRules.Part>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0 || GolemRules.PartOf(n.type) is not { } kind) continue;
+            parts.Add(new GolemRules.Part(n.whoAmI, kind, TargetRules.IsAttackable(CombatKit.Traits(n)),
+                Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n), n.life, CombatKit.Offset(p, n).Length()));
+        }
+        return GolemRules.Pick(parts, _targetPart == TargetPart.PartsFirst) is { } id ? Main.npc[id] : null;
+    }
+
+    /// <summary>Golem progress: the head's life (the body can't be hurt until it is down) and the enrage warning.</summary>
+    private string GolemProgress(Player p)
+    {
+        var body = Main.npc[_id];
+        NPC? head = null;
+        foreach (var n in Main.npc)
+            if (n.active && n.type == NPCID.GolemHead && n.life > 0) { head = n; break; }
+        string s = ", " + GolemRules.Phase(head?.life ?? 0, head?.lifeMax ?? 0, head != null, body.life, body.lifeMax);
+        if (GolemRules.Enraged(p.ZoneJungle, StateReader.StandingTile(p).Y, Main.worldSurface, Main.UnderworldLayer))
+        {
+            s += GolemRules.EnragedNote;
+            if (!_golemEnrageNoted)
+            {
+                _golemEnrageNoted = true;
+                RecentEvents.Add("attack: Golem is enraged: you are outside the Underground Jungle (get_state biome must say jungle, below the surface)");
+            }
+        }
+        return s;
+    }
+
     /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands, Skeletron Prime's four arms:
     /// visible, in line of sight, least life first; <see cref="PartFocus"/>), or null.</summary>
     private NPC? PickPart(Player p, NPC boss)
@@ -801,6 +866,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // A segment that shares another NPC's life (realLife: a Wall of Flesh eye -> the mouth, a Destroyer or Wyvern body
         // or tail segment -> the head): that NPC is the target (eyes are aimed at by PickWallPart, segments by WormTarget).
         if (SegmentLinks.HeadOf(npc.whoAmI, npc.realLife) is var headId && headId != npc.whoAmI && Main.npc[headId] is { active: true } head) npc = head;
+        // A Golem piece (head, fist, free head): the body is the boss (its death ends the fight).
+        if (GolemRules.IsPiece(npc.type))
+            foreach (var g in Main.npc)
+                if (g.active && g.type == NPCID.Golem && g.life > 0) { npc = g; break; }
         // target_part spazmatism_first: Retinazer chosen while Spazmatism lives and is in sight: Spazmatism first.
         // retinazer_first: the other way round (Spazmatism stays in its milder first phase until it is alone).
         int first = _targetPart switch { TargetPart.SpazmatismFirst => NPCID.Spazmatism, TargetPart.RetinazerFirst => NPCID.Retinazer, _ => -1 };
@@ -808,8 +877,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
             foreach (var n in Main.npc)
                 if (n.active && n.type == first && n.life > 0 && Visibility.IsEntityVisible(n)) { npc = n; break; }
         _isWall = npc.type == NPCID.WallofFlesh;
-        // A worm: the Destroyer, or any NPC whose segments share its life (a Wyvern's 15, a Bone Serpent's ...).
-        _isWorm = npc.type == NPCID.TheDestroyer || (!_isWall && HasSegments(npc.whoAmI));
+        _isGolem = npc.type == NPCID.Golem;
+        // A worm: the Destroyer, or any NPC whose segments share its life (a Wyvern's 15, a Bone Serpent's ...); never
+        // the Golem (its pieces are handled by GolemRules).
+        _isWorm = npc.type == NPCID.TheDestroyer || (!_isWall && !_isGolem && HasSegments(npc.whoAmI));
         _segments.Reset();
         _id = npc.whoAmI;
         _type = npc.type;

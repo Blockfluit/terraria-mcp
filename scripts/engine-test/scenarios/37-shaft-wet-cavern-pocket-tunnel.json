@@ -1,0 +1,204 @@
+{
+ "name": "explore down 60 from a narrow pocket over a pool: tunnels into the dry rock, never drowns",
+ "why": "the pocket's floor is a platform over a 12-wide pool that runs under the rock on both sides; no other column can be walked to: dig a short tunnel through the dry rock to a column clear of the pool",
+ "anchor": {
+  "dx": -1500
+ },
+ "terrain": [
+  {
+   "x1": -45,
+   "y1": -28,
+   "x2": 65,
+   "y2": 90,
+   "clear": true
+  },
+  {
+   "x1": -40,
+   "y1": -24,
+   "x2": 60,
+   "y2": 86,
+   "tile": "Stone"
+  },
+  {
+   "x1": -40,
+   "y1": -24,
+   "x2": 60,
+   "y2": 86,
+   "wall": "Stone"
+  },
+  {
+   "x1": 6,
+   "y1": -3,
+   "x2": 11,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": 6,
+   "y1": -3,
+   "x2": 11,
+   "y2": 0,
+   "wall": "Stone"
+  },
+  {
+   "x1": 12,
+   "y1": -3,
+   "x2": 12,
+   "y2": 0,
+   "tile": "GreenMoss"
+  },
+  {
+   "x1": 2,
+   "y1": 2,
+   "x2": 13,
+   "y2": 7,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": 2,
+   "x2": 13,
+   "y2": 7,
+   "wall": "Stone"
+  },
+  {
+   "x1": 2,
+   "y1": 2,
+   "x2": 13,
+   "y2": 7,
+   "liquid": "water"
+  },
+  {
+   "x1": 20,
+   "y1": -2,
+   "x2": 22,
+   "y2": 1,
+   "clear": true
+  },
+  {
+   "x1": 20,
+   "y1": -2,
+   "x2": 22,
+   "y2": 1,
+   "wall": "Stone"
+  },
+  {
+   "x1": 20,
+   "y1": -2,
+   "x2": 22,
+   "y2": 1,
+   "liquid": "water"
+  },
+  {
+   "x1": -8,
+   "y1": 3,
+   "x2": -6,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -8,
+   "y1": 3,
+   "x2": -6,
+   "y2": 6,
+   "wall": "Stone"
+  },
+  {
+   "x1": -8,
+   "y1": 3,
+   "x2": -6,
+   "y2": 6,
+   "liquid": "water"
+  },
+  {
+   "x1": 6,
+   "y1": 2,
+   "x2": 11,
+   "y2": 2,
+   "clear": true
+  },
+  {
+   "x1": 6,
+   "y1": 2,
+   "x2": 11,
+   "y2": 2,
+   "wall": "Stone"
+  },
+  {
+   "x1": 6,
+   "y1": 1,
+   "x2": 11,
+   "y2": 1,
+   "clear": true
+  },
+  {
+   "x1": 6,
+   "y1": 1,
+   "x2": 11,
+   "y2": 1,
+   "wall": "Stone"
+  },
+  {
+   "x1": 6,
+   "y1": 1,
+   "x2": 11,
+   "y2": 1,
+   "tile": "Platforms"
+  }
+ ],
+ "setup": {
+  "x": 8,
+  "y": 0,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Gold Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Stone Block",
+    "count": 500
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 300
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 60
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "breath_full": true
+ },
+ "print_result": true
+}

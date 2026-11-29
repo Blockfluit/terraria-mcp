@@ -55,7 +55,7 @@ describe("registerTools", () => {
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
-        "build_house", "check_housing", "shelter",
+        "build_house", "check_housing", "shelter", "check_biome", "plant",
       ].sort(),
     );
   });
@@ -669,6 +669,34 @@ describe("registerTools", () => {
       const res = await call(client, "build_house", {});
       expect(res.isError).toBe(true);
       expect(res.content[0].text).toContain("missing_item: Missing: Wood x12");
+    });
+
+    it("check_biome is read-only, takes x1,x2 together (y optional) and forwards them", async () => {
+      const conn = new FakeConn(() => ({ here: { zoneJungle: false, jungleTiles: 108, threshold: 140 } }));
+      const client = await setup(conn);
+      const tool = (await client.listTools()).tools.find((t) => t.name === "check_biome")!;
+      expect(tool.annotations?.readOnlyHint).toBe(true);
+      for (const word of ["Mud", "140", "seen", "plant", "ENRAGED"]) expect(tool.description).toContain(word);
+      const res = await call(client, "check_biome", { x1: 10, x2: 99, y: 700 });
+      expect(JSON.parse(res.content[0].text).here.jungleTiles).toBe(108);
+      await call(client, "check_biome", {});
+      expect((await call(client, "check_biome", { x1: 3 })).isError).toBe(true);
+      expect(conn.calls).toEqual([
+        { method: "check_biome", params: { x1: 10, x2: 99, y: 700 } },
+        { method: "check_biome", params: {} },
+      ]);
+    });
+
+    it("plant starts a task, bounds the area and forwards spacing/max", async () => {
+      const conn = new FakeConn();
+      const client = await setup(conn);
+      const tool = (await client.listTools()).tools.find((t) => t.name === "plant")!;
+      expect(tool.annotations?.readOnlyHint).toBe(false);
+      await call(client, "plant", { item: "Jungle Grass Seeds", x1: 0, y1: 0, x2: 40, y2: 25, spacing: 2 });
+      expect((await call(client, "plant", { item: "Jungle Grass Seeds", x1: 0, y1: 0, x2: 300, y2: 5 })).isError).toBe(true);
+      expect(conn.calls).toEqual([
+        { method: "plant", params: { item: "Jungle Grass Seeds", x1: 0, y1: 0, x2: 40, y2: 25, spacing: 2 } },
+      ]);
     });
 
     it("check_housing is read-only, takes x,y or nothing, and returns the verdict unchanged", async () => {

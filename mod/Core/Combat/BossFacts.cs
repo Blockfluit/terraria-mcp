@@ -99,7 +99,7 @@ public static class BossFacts
             + "stingers and more aggressive movement.",
         Tips: new[]
         {
-            "Fight in the UNDERGROUND Jungle (below the surface layer, jungle blocks around you: get_state biome must say jungle at the fight spot; a room dug in plain mud reads caverns and enrages her, attack progress then says ENRAGED). In engine tests the same 160-life character died every time within ~25-50 s on the surface (sky or surface jungle: enraged) and won every time underground.",
+            "Fight in the UNDERGROUND Jungle (below the surface layer, jungle blocks around you: get_state biome must say jungle at the fight spot; a room dug in plain mud reads caverns and enrages her, attack progress then says ENRAGED). The whole arena must count: check_biome x1 x2 before summoning, stand at each end and read jungleTiles (140+ needed: Jungle Grass, jungle plants, vines, Hive, Lihzahrd Brick in a 169 x 124 box, not Mud); short ends get Jungle Grass Seeds on exposed Mud (plant). In engine tests the same 160-life character died every time within ~25-50 s on the surface (sky or surface jungle: enraged) and won every time underground.",
             "Arena: a room at least ~90 tiles WIDE (60-wide rooms: 18 deaths in 24 fights; 90-wide: no deaths in ~50), 24+ tall, lit by torches every ~6 tiles (fair vision sees nothing in the dark), a flat floor without holes; 2 extra platform rows 5 apart cut the damage taken a bit more.",
             "attack: target \"boss\", weapon Platinum Bow (or any bow), ammo Jester's Arrow (Unholy is as good; Flaming Arrows or a Musket with Musket Balls also won 3/3 for a 300-life character, Wooden Arrows only slowly), strategy hold, heal_below 0.5, retreat_below 0, arena = the room's columns; killed her in ~2-2.5 min taking ~90-155 damage. kite keep_distance 12 is as safe, a bit slower. Leave kill_minions off (it only slowed the kill) and dodge_projectiles on (off: ~2x the damage).",
             "Summon flow (engine-tested): explore_caves stop_on [\"larva\"] / find valuable 'Larva' and find liquid 'Honey' at the hive; craft the Abeemination (Recipe), then dig the room beside the hive with mine_area slices of 8x24 (one call each; tiles behind the lit face are mined as they come into view), place torches every ~6 tiles, use_item Abeemination standing in the room. Or, if a Larva touches the dug room, drink the potions, break it with collect allow_boss_summon, then move_to the room's middle before attack (fighting from the end wall cost a death). A 12-tall room lost every fight (no kills in 6, 1 death): dig the full 24.",
@@ -228,7 +228,32 @@ public static class BossFacts
             "Drops: Temple Key (Jungle Temple, Golem), a weapon (Grenade Launcher on the first kill), 5-15 Greater Healing Potions; after her Chlorophyte and the biome chests (biome keys) open up.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera };
+    public static readonly BossFact Golem = new(
+        Key: "golem",
+        Name: "Golem",
+        Summon: "a Lihzahrd Power Cell used on the Lihzahrd Altar (in the Jungle Temple's altar room): stand by the altar, "
+            + "collect {x, y, allow_boss_summon: true} on it (one cell is used up); Golem appears right over the altar",
+        Recipe: "none: Lihzahrd Power Cells drop from temple enemies (Lihzahrds, Flying Snakes) and lie in Lihzahrd Chests",
+        SummonWhen: "Hardmode, after Plantera; the temple's door opens only with the Temple Key (Plantera's drop): door "
+            + "{x, y, action: \"open\"} unlocks it (the key is used up). Any time of day",
+        NaturalSpawn: "never",
+        Leaves: "when every player is dead or far away",
+        Stats: "Body 15000 life, defense 26, contact 72: can't be hurt while its head is on; it hops at you (up to ~20 tiles "
+            + "high, through blocks when it can't see you). Head 25000, defense 20, contact 64: bouncing Fireballs (36, 48 below "
+            + "half; may set you on fire), Eye Beams through blocks (56) from half life; once it is down it flies free (16000, "
+            + "can't be hurt, Eye Beams) and the body can be hurt. Two Fists 10000 each, defense 28, contact 59: punch straight "
+            + "at you from across the room (~1-1.5 tiles/tick, 30-47 tiles out), through blocks. ENRAGES outside the Underground "
+            + "Jungle (jumps faster, Eye Beams faster): the temple counts as jungle (engine: the Lihzahrd room reads biome jungle)",
+        Tips: new[]
+        {
+            "Temple: walks never step on pressure plates (they fire the darts, flames, spears and spiky balls) and never break Lihzahrd Bricks (pick power 210: only after Golem). explore lights dark corridors with torches; a Dangersense Potion shows plates and traps in the dark (engine: both walked a trapped corridor without a hit).",
+            "Arena (engine-benchmarked): a full-width platform row ~28 tiles above the altar room's floor (Golem can't jump that high) and a ladder of platforms beside the altar (3 wide, every 4 rows) built BEFORE the summon. On the floor every fight was lost (0 of 33, 0 of 6 with the best kit); from the row 6 of 7, end to end 2 of 3.",
+            "Flow: drink the buffs, collect {x, y, allow_boss_summon: true} on the altar, set_reflexes auto_defend false, move_to the row (up the ladder), set_reflexes auto_defend true, then attack target \"boss\", weapon Venus Magnum (or Megashark), ammo Chlorophyte Bullet, strategy auto, target_part hands_first, heal_below 0.6, retreat_below 0, arena = the room's columns. ~1.5-2 minutes.",
+            "Kit: Chlorophyte (ranged) armour, wings + Lightning Boots, 500 life, Ranger Emblem, Cross Necklace, Philosopher's Stone, Greater Healing Potions, Ironskin/Regeneration/Endurance/Swiftness/Wrath/Rage/Lifeforce, Heart Lantern + Campfire. See docs/bosses/golem.md.",
+            "Drops: Picksaw (pick power 210: Lihzahrd Bricks) or a weapon (Stynger, Possessed Hatchet, Sun Stone, Eye of the Golem, Heat Ray, Staff of Earth, Golem Fist), Beetle Husks, Greater Healing Potions.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera, Golem };
 
     /// <summary>
     /// Queen Bee's enrage, from what the player knows about where it stands (get_state's biome and layer): vanilla
@@ -241,7 +266,8 @@ public static class BossFacts
         inJungle && !aboveSurface ? null
             : "Queen Bee is ENRAGED: " + (inJungle ? "you are above the surface layer" : $"biome is {biome}, not jungle")
               + " (she enrages outside the Underground Jungle). Get below the surface layer with jungle grass / hive "
-              + "blocks around you (get_state biome must say jungle), or expect to lose";
+              + "blocks around you (get_state biome must say jungle; check_biome shows the jungle tile count, plant Jungle Grass "
+              + "Seeds on exposed Mud where it is short), or expect to lose";
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -256,6 +282,7 @@ public static class BossFacts
         if (q is "twins" or "mechanicaleye" or "retinazer" or "spazmatism") return Twins;
         if (q is "prime" or "skeletronprime" or "mechanicalskull") return SkeletronPrime;
         if (q is "plantera" or "planterasbulb" or "planterabulb" or "bulb") return Plantera;
+        if (q is "golem" or "lihzahrdaltar" or "altar" or "lihzahrdpowercell" or "powercell" or "temple") return Golem;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

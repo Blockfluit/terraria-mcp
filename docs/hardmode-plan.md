@@ -362,6 +362,21 @@ Mythril Anvil.
 | 11 | Pickaxe Axe → Chlorophyte → Chlorophyte Bullets/Arrows | above |
 | 12 | Plantera | [bosses/plantera.md](bosses/plantera.md) |
 
+## After Plantera: Golem
+
+The Temple Key opens the Jungle Temple's Lihzahrd Door (`door {x, y, action: "open"}` unlocks it and uses the key).
+Walks never step on the temple's pressure plates, which are wired to dart, flame, spear and spiky-ball traps
+(engine-tested in lit and dark corridors). A Dangersense Potion shows the plates in the dark. Lihzahrd Power Cells
+come from temple enemies and chests. `collect {x, y, allow_boss_summon: true}` on the Lihzahrd Altar uses one cell and
+summons **Golem** ([bosses/golem.md](bosses/golem.md)). `attack target "boss"` shoots the head first (the body can't
+be hurt until then), then the body, and `hands_first` shoots the fists first.
+
+**On the altar room's floor every fight was lost (0 of 33).** The fists punch across the room. What worked was a
+full-width platform row ~28 above the floor (Golem can't jump that high) plus a platform ladder beside the altar. With
+Venus Magnum + Chlorophyte Bullets, strategy auto, hands_first and the full kit (Chlorophyte armour, wings + Lightning
+Boots, 500 life, Ranger Emblem, Cross Necklace, Philosopher's Stone, buffs incl. Lifeforce/Rage, Heart Lantern +
+Campfire) it won 6 of 7 (~110 s), and 2 of 3 end to end with the ladder climb.
+
 ## What the mod already covers / gaps
 
 - **Altars** (verified in the engine, scenario `67-hardmode-altar-ore-chain.json`): `collect {x, y, allow_altar: true}`
@@ -395,6 +410,10 @@ Mythril Anvil.
 - Plantera: `find`/`explore_caves` report a visible Plantera's Bulb (`plantera_bulb`), protected unless `collect
   allow_boss_summon`; attack dodges her invincible hooks, treats tentacles and spores as minions, and says
   `PLANTERA ENRAGED` outside the Underground Jungle ([bosses/plantera.md](bosses/plantera.md)).
+- Golem: the Lihzahrd Door unlocks with `door open` (Temple Key). `collect allow_boss_summon` on the Lihzahrd Altar
+  uses a power cell. attack shoots the head, then the body (fists with hands_first) and dodges the invincible free
+  head. Progress says `GOLEM ENRAGED` outside the Underground Jungle. Fight from a platform row ~28 up
+  ([bosses/golem.md](bosses/golem.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
   puts armour/accessories straight into the equipment slots; `invasion: "goblin army"` starts an army at the world
   spawn.

@@ -76,6 +76,11 @@ public static class DashThreat
     /// dash is anticipated.</summary>
     public const float Speed = 13f / 16f, Range = 20f;
     public const int Ticks = 12;
+    /// <summary>Golem's fists (engine: they punch straight at where the player is at ~0.9-1.5 tiles/tick and fly out
+    /// 30-47 tiles from the body): anticipated as punches at <see cref="PunchSpeed"/> for <see cref="PunchTicks"/>
+    /// from up to <see cref="PunchRange"/> tiles.</summary>
+    public const float PunchSpeed = 1.2f, PunchRange = 50f;
+    public const int PunchTicks = 45;
 
     /// <summary>The hypothetical dash of each dasher within <paramref name="range"/> that isn't already dashing at the
     /// player (its real motion covers that one).</summary>

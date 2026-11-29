@@ -14,6 +14,12 @@ real character's loadout; the scenario files are `scripts/engine-test/scenarios/
   and ceiling won. **Before summoning, `get_state` must say biome `jungle` and layer underground/caverns at the fight
   spot** (keep jungle grass around: leave the grass ceiling/walls, or place Jungle Grass Seeds on mud).
   attack's progress now starts with `ENRAGED` (and a recent event says why) when she is.
+- **The whole arena must count as jungle, not just its middle** ([what the game counts](#what-makes-a-room-count-as-jungle-verified)):
+  140 jungle tiles (Jungle Grass, jungle plants, vines, Hive, Lihzahrd Brick; **not Mud**) in a 169 x 124 box around
+  the player. `check_biome {x1, x2}` shows it; stand at each end to read the game's own count there. Scenario 78: a mud
+  room that reads jungle in the middle but not at its west end: fighting from the west end she was enraged in 3/3 runs
+  (1 death in 3, 290 damage, 2 potions); after `plant` put 50 Jungle Grass Seeds on the west wall and the mud under the
+  water, 3/3 kills, never enraged, 160 damage, 0.3 potions. Steps for the real room: [The existing room](#3b-the-existing-room-x-5963-6052-y-1120-1143).
 - **Loadout (real character, jungle room, scenario 73, 3 runs each, all hold unless noted):** every bow arrow and the
   Musket won 3/3 with `hold`; Wooden Arrows only slowly (~250 s, ~420 damage, 2.7 potions; 1 death in 3 more control
   runs). **Cheapest that wins comfortably: Flaming Arrows** (10 Wooden Arrows + 1 Torch, no Fallen Stars; ~170 s,
@@ -36,6 +42,37 @@ real character's loadout; the scenario files are `scripts/engine-test/scenarios/
 - **attack**: `target "boss"`, Platinum Bow + Jester's Arrow (or Flaming Arrows / Musket + Musket Balls, see above), `strategy "hold"`, `heal_below 0.5`,
   `retreat_below 0`, `arena` = the room's columns; `dodge_projectiles` on (default), `kill_minions` off (default).
   ~2-2.5 min, ~90-155 damage taken, usually no potion needed (Ironskin + Regeneration + Archery active).
+
+## What makes a room count as jungle (verified)
+
+Measured in test instance 2 (sky and underground test boxes built with `dev_setup`, read with `check_biome`, whose
+`here.jungleTiles` is the game's own scene-metrics count `Main.SceneMetrics.JungleTileCount`):
+
+| Rule | Engine result |
+|---|---|
+| Scan area | `Main.buffScanAreaWidth x Height` = **169 x 124 tiles**, centred on the player's centre tile: a column of grass 84 columns left or right of the centre counted, 85 didn't; rows centre-62 .. centre+61 counted. |
+| Threshold | `SceneMetrics.JungleTileThreshold` = **140**: 139 jungle tiles read "forest", 140 read "jungle" (ZoneJungle). |
+| Tiles that count | Jungle Grass, Jungle Plants (short and tall), Jungle Vines, Hive, Lihzahrd Brick: 200 placed = 200 counted (grass with plants on top or vines below: both count). |
+| Tiles that don't | Mud, Jungle Thorns, Mushroom Grass, Living Mahogany (wood and leaves), jungle walls (200 each: 0). |
+| Underground | Queen Bee also enrages while the player's top edge is above `Main.worldSurface * 16`: `check_biome.surfaceLine.minFeetRow` is the highest feet row that is still below it (`safeFloorRow` adds 8 rows for jumps). |
+| Seen vs real | Away from the player only seen tiles are counted (fair): the scenario-78 room's west end read 106 seen vs 108 real; a natural jungle with grass inside unseen caves reads lower. |
+
+How to add jungle tiles, measured:
+
+- **Jungle Grass Seeds** (`plant`, or `use_item`/`place` aimed at a Mud tile): each turns one Mud tile into Jungle
+  Grass, also Mud under water (the player walks into the water under a platform floor to reach it) and buried Mud.
+  Reach: ~5 tiles beside the body, 3 rows below the feet (4 failed), a few above the head: **a 24-tall room's ceiling is
+  out of reach from the floor** (plant skips it and says so). 50 seeds planted = +51 tiles.
+- **Spreading is too slow to count on**: 24 seeds on an underground wall and floor became 31 grass tiles after 10 game
+  minutes; 3 seeds on a sky ceiling became 17 (the surface spreads faster).
+- **Seeds are rare**: cutting 400 jungle plants (mine_area over them) dropped 5 seeds (~1 in 80). The Dryad (pre-Hardmode,
+  standing in a jungle) sells Grass Seeds but not Jungle Grass Seeds.
+- **Hive blocks can't be placed by hand**: the Hive item has no tile to place (`place "Hive"` says it can't be
+  placed); placing needs the Hive Wand. The Hive blocks of a nearby hive count where they are.
+- **The arena itself**: a room's tiles count for every spot within 84 columns, so moving the arena (digging on) toward
+  the side that reads jungle is free; check_biome's `countsForAll` is the box whose tiles count for the whole arena.
+- Digging: mining Jungle Grass leaves Mud, so a room dug out of mud has only Mud faces; a room dug from a natural jungle
+  cave keeps the cave's grass walls.
 
 ## The boss (Classic, 1.4.4)
 
@@ -169,6 +206,22 @@ Reading it:
   died before 200 s. The lighting (torches on the floor only) made no difference (lit high: same kill time).
 - Bees did most of the damage in every jungle run (~70-80% of the hits); stingers dominate when enraged.
 
+Scenario 78 (`78-queen-bee-jungle-zone-seeds.json`): a 90 x 24 room dug in Mud, platform floor over water, a jungle
+grass ceiling over columns 10-90 and buried jungle grass above it and east of the room (the "nearby jungle"): the
+middle reads 231 (jungle), the west end 108 (caverns). The steps check exactly that (`expect_reply`), plant 50 Jungle
+Grass Seeds in columns -1..40 (west wall, Mud under the water), check again (west end 159: jungle; every arena sample
+157+), summon with the Abeemination at x 30, walk to x 4 and fight there: Platinum Bow + Flaming Arrows, hold,
+Ironskin, the real character (300 life, 15 defense), up to 300 game s:
+
+| Variant | Kills | Deaths | Kill time (s) | Damage | Potions | Enraged runs |
+|---|---|---|---|---|---|---|
+| 50 seeds planted at the west end | 3/3 | 0 | 157 | 160 | 0.3 | 0 |
+| not planted (control) | 2/3 | 1 | 148 | 289 | 2.0 | 3/3 (21-46 s each) |
+
+A first planted set (summoned at x 45) also won 3/3 (168 s, 205 damage, 0 potions, never enraged). Reading it: with
+hold the player stays near where the fight starts, so the enraged share of a fight depends on how long it spends
+in the short end; the real death at the west end matches the control.
+
 ## The summon, verified in the engine
 
 Checked in test instance 2 on sky- and underground-built test terrain (Hive blocks, honey and water pools, a Larva,
@@ -225,11 +278,35 @@ Dig it next to the hive, underground (`get_state.layer` underground/caverns, `bi
 flat floor. From the side of a lit opening: `mine_area` slices 8 wide x 24 tall (192 tiles, one call each, ~11
 calls; each slice must touch the dug or lit part so its first tiles are visible), torches every ~6 tiles on the floor
 (`place "Torch" x y`), fill holes in the floor (`place` a block). A 12-tall room lost every fight in the engine: dig
-the full 24.
+the full 24. Then **check the whole width** (next section): a room dug out of mud loses its jungle tiles.
+
+### 3b. The existing room (x 5963-6052, y 1120-1143)
+
+The room dug in instance 0 (90 x 24, mostly out of Mud, a platform floor over shallow water, a small Bee Hive near its
+middle) read `jungle` in the middle, but the player died at its west end, most likely to the enrage. Before the next
+summon (F = the feet row standing on the platform floor, `get_state.y` there, ~1143):
+
+1. Stand in the middle and run `check_biome {"x1": 5964, "x2": 6051}`: `here.jungleTiles` (game count) and the
+   seen-tile samples along the room. `surfaceLine.minFeetRow` must be far above F (it is: the room is deep).
+2. `move_to {"x": 5965, "y": F}` (west end), `check_biome {}` → W = `here.jungleTiles`; then
+   `move_to {"x": 6049, "y": F}` (east end) → E. Need: both at least **155** (140 + a margin, the count moves with
+   the player and with every mined/planted tile). If both are, go to the fight.
+3. Short at an end by D tiles (D = 155 - W): plant there. Seeds: `get_inventory` (Jungle Grass Seeds); more from
+   cutting jungle plants (`mine_area` over plants on Jungle Grass, `pick_up_items`; ~1 seed per 80 plants).
+   From the west end: `plant {"item": "Jungle Grass Seeds", "x1": 5961, "y1": 1118, "x2": 6000, "y2": 1148}` (the
+   west wall's lower rows and the Mud under the water; tiles within 84 columns of the end count for it, so anything up
+   to ~x 6047 helps the west end and the middle alike). Then repeat step 2.
+4. Not enough seeds: move the arena instead. Dig on beyond the end that reads jungle (e.g. east: `mine_area` slices 8
+   wide x 24 tall from x 6053 on, torches every ~6 tiles) and fight in the 90 columns where both ends read 155+
+   (check them as in step 2), or combine: a few seeds plus a few dug columns.
+5. Fight as below from the middle, `arena` = the checked columns. The attack's progress must never start with
+   `ENRAGED`; its result has `enragedS` (seconds enraged) when it did: if so, cancel, walk back toward the middle, and
+   fix that end before the next try.
 
 ### 4. The fight
 
-1. Stand in the middle of the room. `get_state`: biome jungle, layer not surface.
+1. Stand in the middle of the room. `get_state`: biome jungle, layer not surface; `check_biome` with the arena: both
+   ends checked as in 3b.
 2. `use_item "Ironskin Potion"`, `use_item "Regeneration Potion"`, `use_item "Archery Potion"` (queued), then
    `use_item "Abeemination"`.
 3. The attack (x1/x2 = the room's inner columns, 1 tile inside each wall):

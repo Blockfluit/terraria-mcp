@@ -1,0 +1,96 @@
+{
+ "name": "idle at the bottom of a 2-wide shaft flooded 35 rows deep (no flippers) gets out",
+ "why": "seen in play (instance 0, fixture drown_jungle_shaft): drowned at the bottom of a pit flooded 23 rows deep. Vanilla can't swim up without Flippers (measured: a held water jump rises 8 tiles, never again before the feet are back on the bottom) and the nearest air was more than the reflex's 20-tile search away, so it jumped in place. It now looks up to 64 rows above and pillars out on platforms",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -30,
+    "x2": 75,
+    "y2": 75,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": -6,
+    "x2": 59,
+    "y2": 70,
+    "tile": "Stone"
+   },
+   {
+    "x1": 20,
+    "y1": -6,
+    "x2": 40,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 30,
+    "y1": 0,
+    "x2": 31,
+    "y2": 45,
+    "clear": true
+   },
+   {
+    "x1": 30,
+    "y1": 11,
+    "x2": 31,
+    "y2": 45,
+    "liquid": "water"
+   },
+   {
+    "x1": -25,
+    "y1": -6,
+    "x2": 75,
+    "y2": 75,
+    "wall": "StoneSlab"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "x": 30,
+  "y": 45,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Mud Block",
+    "count": 50
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ }
+}

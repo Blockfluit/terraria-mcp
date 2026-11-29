@@ -165,6 +165,11 @@ client anyway, which is what a test instance with `render off` is.
   conversion). The runner switches it off after a scenario that set it.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
   slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
+- `downed_plantera` / `downed_golem: true|false`: the world's defeated flags (the Lihzahrd Altar and Door need Plantera
+  dead; the runner resets them after a scenario that set them). place_tiles: `wire: true` (red wire on the entry's cells,
+  or alone: only wire), `Traps` with `style` 0-4 (dart, super dart, flame, spiky ball, spear) and `dir: left|right`,
+  `PressurePlates` with `style` (6 = Lihzahrd), `ClosedDoor` with `style` at its middle tile (11 = the locked Lihzahrd
+  Door). `expect.life_below: N`: the player must end hurt (control scenarios).
 - `life_max: 200`: the character's base max life (sets the consumed Life Crystals/Fruit, 100..500), e.g. the real
   character's, before `life`.
 - `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
@@ -208,6 +213,10 @@ instances in parallel. A scenario:
   Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
 - A step with `"may_fail": true` doesn't fail the scenario when the bridge refuses it (the error is noted and the
   next step runs): for steps whose refusal is a normal outcome of the scene (a pour that made no Obsidian to mine).
+- A step with `"expect_reply": {"here.zoneJungle": false, "here.jungleTiles": "<140", "arena.allEnough": true}` checks
+  the bridge reply itself (dotted paths; booleans/strings equal, numbers by comparison), for read-only commands such as
+  `check_biome` between actions; it fails the scenario (a benchmark only notes it on the BENCH line).
+  `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
 - `"bench_items": ["Soul of Flight", "Feather"]` (benchmarks): each BENCH line adds how many of each the run gained
@@ -230,11 +239,11 @@ instances in parallel. A scenario:
   died stops its remaining steps. `--filter` also matches a variant label. A run
   that ended in a death waits for the respawn before the next scene. Boss benchmarks: `40-wall-of-flesh-stone-bridge.json`, `41-wall-of-flesh-platform-bridge.json` (results in
   [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)), `1[0-7]-queen-bee-*.json`
-  (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `73-queen-bee-real-loadouts.json` (the real character's loadouts: arrows, Musket, Light's Bane, potions, hold vs kite), `75-queen-bee-enrage-check.json` (jungle room vs plain mud room vs a room at the surface line), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
+  (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `73-queen-bee-real-loadouts.json` (the real character's loadouts: arrows, Musket, Light's Bane, potions, hold vs kite), `75-queen-bee-enrage-check.json` (jungle room vs plain mud room vs a room at the surface line), `78-queen-bee-jungle-zone-seeds.json` (a mud room jungle only in the middle: check_biome before/after `plant` Jungle Grass Seeds, then the fight from the short end; BENCH lines show `ENRAGED N s` and the table an "enraged runs" column from attack's `enragedS`), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
   `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)
-  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `73-plantera-jungle-tunnel.json` / `76-plantera-end-to-end.json` (benchmarks: Plantera in a 160-wide Underground Jungle room 14/22/30 tall; the bulb broken with collect, then the fight) with `74-plantera-bulb-collect.json` / `75-plantera-arena-dig.json` (pass/fail: the bulb refused without allow_boss_summon, broken with it; mine_area 9x22 slices out of jungle mud) ([bosses/plantera.md](bosses/plantera.md)), `68-destroyer-god-probe-alternatives.json` /
+  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `73-plantera-jungle-tunnel.json` / `76-plantera-end-to-end.json` (benchmarks: Plantera in a 160-wide Underground Jungle room 14/22/30 tall; the bulb broken with collect, then the fight) with `74-plantera-bulb-collect.json` / `75-plantera-arena-dig.json` (pass/fail: the bulb refused without allow_boss_summon, broken with it; mine_area 9x22 slices out of jungle mud) ([bosses/plantera.md](bosses/plantera.md)), `78-temple-*.json` (pass/fail: a Lihzahrd Brick corridor with Lihzahrd pressure plates wired to dart traps and a wooden spike pit: move_to lit, explore dark, explore with Dangersense, a held-right control that must get hurt, and a locked Lihzahrd Door unlocked with the Temple Key), `79-golem-*.json` (benchmarks: Golem summoned at the Lihzahrd Altar with collect, floor vs a platform row 28 up, weapons, hands_first, end to end with a ladder climb; [bosses/golem.md](bosses/golem.md)), `68-destroyer-god-probe-alternatives.json` /
   `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Wings and boots route ([hardmode-plan.md](hardmode-plan.md),
   "Wings, boots, Hallowed and Chlorophyte gear"): `77-wyvern-sky-fight.json` (a spawned Wyvern on a sky floor at y 215:
   armour, buffs, arrows, strategies), `78-sky-farm-idle.json` (5 min idle there with natural Harpy/Wyvern spawns, noon vs
@@ -282,6 +291,15 @@ it as air, vanilla drowns in it; failed on the old build with a no-op walk-out e
 `38-drown-thin-water-move-to` (wading such a basin: surfacing first, then the reflex takes over the route at 45 %). Every 37/38 scenario sets `forget_map`: several share one anchor, and the map revealed by an earlier one (its dug
 shafts and tunnels) misled the next one's planner (38-drown-deep-honey-pool-idle drowned after 38-drown-flooded-shaft-explore,
 also on the old build).
+`37-shaft-wet-cavern-*` (instance 0: explore down 500 gave up 6 times in caverns full of small pools, "liquid below …
+would flood the hole", "liquid … next to the stand", "a shaft there failed before"): explore down 60 must succeed
+without drowning from a platform over a 10-wide pool with small pools all around (`-platform-pool`), from a narrow pocket
+over a pool (tunnel into dry rock, `-pocket-tunnel`), through rock full of 2x2 water pockets every 4 columns (no dry
+4-column strip anywhere: wall the pockets off with blocks, `-pocket-field`, expects blocksUsed ≥ 4), through staggered
+pocket layers (sidestep between layers, walling a pocket over the tunnel off first, `-shifted-field`) and past a chest in
+a pocket under the player (`-chest-below`). Engine probe behind the walling rule: a Stone Block placed into a water tile
+keeps the water inside (inspect still shows it) and mining the block lets it out again, so only tiles the shaft never
+digs are sealed, and the planners never dig such a block (`ExploreMemory.Sealed`).
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.

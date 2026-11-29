@@ -21,6 +21,8 @@ namespace LlmPlayer.Tasks;
 /// <item>Succeeds as soon as the target holds the item's tile (or wall). Each attempt holds "use" for
 /// <see cref="AttemptTicks"/> then releases for a tick; fails after <see cref="MaxAttempts"/> attempts, or after
 /// <see cref="MaxMoves"/> moves that still leave the target out of reach.</item>
+/// <item>Grass seeds (<see cref="Core.Observe.GrassSeeds.SoilFor"/>: Jungle Grass Seeds on Mud, Grass Seeds on Dirt, …) are
+/// aimed at the soil tile itself, which turns into the grass; succeeds once the tile is that grass.</item>
 /// </list>
 /// </summary>
 public sealed class PlaceTask : IGameTask<GameCtx>
@@ -33,6 +35,8 @@ public sealed class PlaceTask : IGameTask<GameCtx>
     private readonly int _itemType;
     private readonly string _itemName;
     private readonly int _createTile, _createWall;
+    /// <summary>Grass seeds: the soil tile they turn into grass (-1 for anything else).</summary>
+    private readonly int _soil;
     private readonly HeldItemLease _lease = new();
     private MoveToTask? _move;
     private int _moves, _attempts, _attemptTick, _holdTicks;
@@ -41,14 +45,19 @@ public sealed class PlaceTask : IGameTask<GameCtx>
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
 
-    public PlaceTask(Player p, int slot, TilePoint target)
+    /// <summary>Where to walk when out of reach (a planned stand, e.g. plant's); null = near the target.</summary>
+    private readonly TilePoint? _stand;
+
+    public PlaceTask(Player p, int slot, TilePoint target, TilePoint? stand = null)
     {
+        _stand = stand;
         _slot = slot;
         _item = p.inventory[slot];
         _itemName = _item.Name;
         _itemType = _item.type;
         _createTile = _item.createTile;
         _createWall = _item.createWall;
+        _soil = Core.Observe.GrassSeeds.SoilFor(_createTile);
         _target = target;
     }
 
@@ -85,7 +94,7 @@ public sealed class PlaceTask : IGameTask<GameCtx>
 
         bool inReach = ReachMath.InItemRange(p.position.X, p.position.Y, p.width, p.height,
             Player.tileRangeX, Player.tileRangeY, item.tileBoost, _target.X, _target.Y);
-        bool overlaps = PlacesTile && Main.tileSolid[_createTile] && !Main.tileSolidTop[_createTile]
+        bool overlaps = PlacesTile && _soil < 0 && Main.tileSolid[_createTile] && !Main.tileSolidTop[_createTile]
             && ReachMath.OverlapsBody(p.position.X, p.position.Y, p.width, p.height, _target.X, _target.Y);
         if (!inReach || overlaps)
         {
@@ -100,6 +109,7 @@ public sealed class PlaceTask : IGameTask<GameCtx>
             var here = NavMath.StandingTile(k, ctx.Grid);
             _move = overlaps
                 ? new MoveToTask(ReachMath.StepAsideGoal(here, _target), tolerance: 1, name: Name)
+                : _stand is { } st && _moves == 1 ? new MoveToTask(st, tolerance: 0, name: Name)
                 : new MoveToTask(_target, tolerance: 3, name: Name);
             ControlState.Pending = default;
             return GameTaskStatus.Running;
@@ -152,11 +162,14 @@ public sealed class PlaceTask : IGameTask<GameCtx>
         return PlacesTile ? t.HasTile && t.TileType == _createTile : t.WallType == _createWall;
     }
 
-    /// <summary>Something else took the spot (a different tile, or a wall when placing a wall). Cuttable plants
+    /// <summary>Something else took the spot (seeds: the soil is gone or became something else) (a different tile, or a wall when placing a wall). Cuttable plants
     /// don't count: placing replaces them.</summary>
     private string? BlockedBy()
     {
         var t = Main.tile[_target.X, _target.Y];
+        if (_soil >= 0)
+            return !t.HasTile ? $"nothing (seeds go on a {TileName(_soil)} tile)"
+                : t.TileType != _soil && t.TileType != _createTile ? TileName(t.TileType) : null;
         if (PlacesTile)
             return t.HasTile && t.TileType != _createTile && !Main.tileCut[t.TileType] ? TileName(t.TileType) : null;
         return t.WallType != WallID.None && t.WallType != _createWall ? "another wall" : null;

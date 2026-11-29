@@ -708,7 +708,10 @@ public static class Reflexes
 
     /// <summary>The grid the surfacing reflex plans on: fair vision, with water/honey at any amount as liquid (vanilla
     /// drowns with any liquid in the head's row; the default grid shows a cell under half full as air).</summary>
-    private static Observe.GameTileGrid BreathGrid(Player p) => new(p, breathView: true);
+    private static Observe.GameTileGrid BreathGrid(Player p) => new(p, breathView: true, fillLiquid: true);
+
+    /// <summary>The escape walk's context: it plans on the <see cref="BreathGrid"/>.</summary>
+    private static GameCtx BreathCtx(Player p) => new() { Player = p, Grid = BreathGrid(p) };
 
     /// <summary>Gills (potion, Neptune's Shell / merfolk form) stop vanilla's breath loss.</summary>
     public static bool CanBreatheInLiquid(Player p) => p.gills || p.merman;
@@ -730,8 +733,9 @@ public static class Reflexes
         _trappedCheckIn = TrappedCheckTicks;
         var grid = BreathGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
-        return _trapped = !SurfaceDirection.Choose(grid, NavMath.StandingTile(k, grid), canSwim: Nav.ProfileBuilder.CanSwim(p),
-            startIsAir: false).Found;
+        // Trapped also when the only air is at the top of a water jump (nothing to stand on: the walk out builds there).
+        var c = SurfaceDirection.Choose(grid, NavMath.StandingTile(k, grid), canSwim: Nav.ProfileBuilder.CanSwim(p), startIsAir: false);
+        return _trapped = !c.Known || !c.Standing;
     }
 
     // The walk out (AirEscape): a move_to to the nearest air stand, building and digging, while swimming can't do it.
@@ -760,7 +764,7 @@ public static class Reflexes
         if (_escapeDig != null)
         {
             // Digging up out of a water tunnel's ceiling (the walk found no route): then walk out again at once.
-            var ds = ++_escapeTicks > AirEscape.MaxTicks ? GameTaskStatus.Failed : _escapeDig.Tick(GameCtx.ForLocalPlayer());
+            var ds = ++_escapeTicks > AirEscape.MaxTicks ? GameTaskStatus.Failed : _escapeDig.Tick(BreathCtx(p));
             if (ds == GameTaskStatus.Running) return true;
             if (_escapeTicks > AirEscape.MaxTicks) _escapeDig.OnCancel(GameCtx.ForLocalPlayer());
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_dig_end", Ok = ds == GameTaskStatus.Succeeded, Reason = _escapeDig.Reason });
@@ -770,13 +774,13 @@ public static class Reflexes
         // Not while still sinking (just dropped in, or surfacing started at once on a new task): a walk planned
         // mid-fall from a body in liquid failed "stuck at Swim" for its whole 20 s (engine 38-drown-deep-honey-pool-idle).
         bool settled = p.velocity.Y == 0f || p.breath < AirEscape.EscapeBelow * p.breathMax;
-        if (_escape == null && _escapeRetry <= 0 && settled && AirEscape.Wanted(Surfacer.Choice?.Found == true, p.breath, p.breathMax,
+        if (_escape == null && _escapeRetry <= 0 && settled && AirEscape.Wanted(Surfacer.Choice?.Known == true, p.breath, p.breathMax,
                 Surfacer.Choice?.Standing ?? true))
             StartEscape(p, grid, NavMath.StandingTile(k, grid), task);
         if (_escape != null)
         {
             bool timedOut = ++_escapeTicks > AirEscape.MaxTicks;
-            var st = timedOut ? GameTaskStatus.Failed : _escape.Tick(GameCtx.ForLocalPlayer());
+            var st = timedOut ? GameTaskStatus.Failed : _escape.Tick(BreathCtx(p));
             if (timedOut) _escape.OnCancel(GameCtx.ForLocalPlayer());
             if (st == GameTaskStatus.Running)
             {
@@ -820,7 +824,7 @@ public static class Reflexes
 
     private static void StartEscape(Player p, Observe.GameTileGrid grid, TilePoint body, IGameTask<GameCtx>? task)
     {
-        var stands = AirEscape.Stands(grid, body);
+        var stands = AirEscape.StandsNear(grid, body);
         if (AirEscape.Nearest(stands, body) is not { } goal)
         {
             _escapeRetry = AirEscape.RetryTicks;

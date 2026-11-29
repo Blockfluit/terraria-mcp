@@ -1,0 +1,299 @@
+{
+ "name": "Temple corridor: move_to past Lihzahrd pressure plates (wired to a dart and a super dart trap) and a wooden spike pit, lit",
+ "why": "pass/fail: plates and spikes are hazards: the walk jumps them, no trap fires, no damage. Plates at 14, 26-27, 40, 58, 66, spikes 48-50; Lihzahrd Brick needs pick power 210 (Picksaw in the bag: it must not dig the bricks around them either). docs/bosses/golem.md",
+ "anchor": {
+  "dx": 700,
+  "below_surface": 300
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 90,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 90,
+   "y2": 6,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 90,
+   "y2": 6,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 80,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 80,
+   "y2": -1,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 14,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 14,
+   "y1": 0,
+   "x2": 14,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 26,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 26,
+   "y1": 0,
+   "x2": 26,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 27,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 27,
+   "y1": 0,
+   "x2": 27,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 40,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 40,
+   "y1": 0,
+   "x2": 40,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 58,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 58,
+   "y1": 0,
+   "x2": 58,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 66,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 66,
+   "y1": 0,
+   "x2": 66,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 14,
+   "y1": 1,
+   "x2": 81,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 81,
+   "y1": -2,
+   "x2": 81,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 81,
+   "y1": -2,
+   "tile": "Traps",
+   "style": 0,
+   "dir": "left",
+   "wire": true
+  },
+  {
+   "x1": -1,
+   "y1": -2,
+   "tile": "Traps",
+   "style": 1,
+   "dir": "right",
+   "wire": true
+  },
+  {
+   "x1": -1,
+   "y1": -2,
+   "x2": -1,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": -1,
+   "y1": 1,
+   "x2": 14,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 48,
+   "y1": 0,
+   "x2": 50,
+   "y2": 0,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 3,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 9,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 15,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 21,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 27,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 33,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 39,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 45,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 51,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 57,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 63,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 69,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 75,
+   "y1": -4,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "no_spawns": true,
+  "forget_map": true,
+  "wear": [
+   "Hermes Boots"
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 44,
+    "y": -1
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 77,
+    "y": -1
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 77,
+   "y": -1,
+   "tol": 2
+  },
+  "alive": true,
+  "life_min": 500
+ }
+}

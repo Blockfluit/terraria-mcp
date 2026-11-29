@@ -74,6 +74,22 @@ export function compare(spec, n) {
 }
 
 /**
+ * Failures of a step's `expect_reply` against the bridge reply: keys are dotted paths ("arena.allEnough",
+ * "here.jungleTiles"); a boolean or string spec must be equal, a number or comparison string (">=140") is compared.
+ */
+export function checkReply(expect = {}, reply) {
+  const f = [];
+  for (const [path, spec] of Object.entries(expect)) {
+    const v = path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), reply);
+    const ok = typeof spec === "boolean" || (typeof spec === "string" && !/^\s*(>=|<=|==|>|<)?\s*-?\d/.test(spec))
+      ? v === spec
+      : typeof v === "number" && compare(spec, v);
+    if (!ok) f.push(`${path} = ${JSON.stringify(v)}, expected ${spec}`);
+  }
+  return f;
+}
+
+/**
  * Failures (strings) of `expect` against what the run saw: {report (last waited task's report), state (get_state),
  * inventory (get_inventory), deathsBefore, deathsAfter}. Empty = pass. All coordinates already absolute.
  */
@@ -113,6 +129,8 @@ export function check(expect = {}, seen) {
   if (expect.alive && (state.life <= 0 || seen.deathsAfter > seen.deathsBefore))
     f.push(`the player died (${seen.deathsAfter - seen.deathsBefore} death(s), life ${state.life})`);
   if (expect.life_min !== undefined && state.life < expect.life_min) f.push(`life ${state.life} < ${expect.life_min}`);
+  // life_below: a control scenario that must hurt (a trap that fires when stepped on).
+  if (expect.life_below !== undefined && state.life >= expect.life_below) f.push(`life ${state.life} >= ${expect.life_below} (expected to be hurt)`);
   if (expect.buff && !(state.buffs ?? []).some((b) => b.toLowerCase() === expect.buff.toLowerCase()))
     f.push(`no buff '${expect.buff}' (buffs: ${(state.buffs ?? []).join(", ") || "none"})`);
   for (const [name, spec] of Object.entries(expect.inventory ?? {})) {
@@ -247,6 +265,7 @@ export function benchRow(label, seen) {
     life: seen.state?.life ?? null,
     travelled: r.travelledTiles ?? null,
     ammoLeft: r.ammoLeft ?? null,
+    enragedS: r.enragedS ?? null,
     reason: seen.report?.reason ?? "",
     ...(seen.items ? { items: seen.items } : {}),
     ...(seen.invasion ? { invasionLeftPct: invasionLeft(seen.state?.worldEvents) } : {}),
@@ -293,6 +312,7 @@ export function summarize(rows) {
     bossLeftPct: mean(rs.filter((r) => r.bossLeftPct != null).map((r) => r.bossLeftPct)),
     ...(rs.some((r) => r.invasionLeftPct != null) ? { invasionLeftPct: mean(rs.filter((r) => r.invasionLeftPct != null).map((r) => r.invasionLeftPct)),
       invasionsBeaten: rs.filter((r) => r.invasionLeftPct === 0).length } : {}),
+    enragedRuns: rs.filter((r) => r.enragedS > 0).length,
     ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
       .map((n) => [n, mean(rs.map((r) => r.items?.[n] ?? 0))])) } : {}),
   }));
@@ -304,9 +324,9 @@ export function summaryTable(sum) {
   // bench_items: one more column, the mean gain of each listed item per run.
   const items = sum.some((s) => s.items);
   const inv = sum.some((s) => s.invasionLeftPct != null);
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : ""),
-    "|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "")];
-  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} |`
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : ""),
+    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "")];
+  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} | ${s.enragedRuns ?? 0} |`
     + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : "")
     + (inv ? ` ${s.invasionsBeaten ?? "-"} | ${f(s.invasionLeftPct)} |` : ""));
   return lines.join("\n");
