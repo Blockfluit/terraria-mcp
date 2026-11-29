@@ -48,6 +48,12 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
         public bool ToolOnTile;
         public int TileTypeBefore, DamageBefore;
         public bool Started, Ended;
+        /// <summary>A bucket (<see cref="BucketUse"/>): "use" stays held into the animation until it acted.</summary>
+        public readonly BucketKind Bucket = Buckets.Kind(item.type);
+        public bool SawItemTimeZero, BucketActed;
+        public int LiquidBefore;
+        public string? LiquidTypeBefore;
+        public bool SolidBefore;
     }
 
     private readonly Queue<Use> _queue = new();
@@ -98,6 +104,16 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
         {
             // Consumption / buff land within the use; a few more ticks cover a late frame before calling it failed.
             ControlState.Pending = default(ControlIntent) with { CursorTile = aim };
+            if (u.Bucket != BucketKind.None && u.Aim is { } ba)
+            {
+                var (after, typeAfter) = Buckets.Liquid(ba.X, ba.Y);
+                var lo = new LiquidOutcome(ba.X, ba.Y, u.Bucket, u.LiquidBefore, u.LiquidTypeBefore, after, typeAfter);
+                bool stackChanged = u.Item.IsAir || u.Item.type != u.Type || u.Item.stack != u.StackBefore;
+                bool becameBlock = u.Bucket == BucketKind.Pour && !u.SolidBefore && Main.tile[ba.X, ba.Y].HasTile && Main.tileSolid[Main.tile[ba.X, ba.Y].TileType];
+                if (BucketUse.Changed(lo, becameBlock) || stackChanged || ++u.GraceTicks > UseOutcome.GraceTicks)
+                    return BucketUse.Judge(u.Name, lo, stackChanged, becameBlock);
+                return null;
+            }
             var o = Observe(p, u);
             if (UseOutcome.Happened(o) || ++u.GraceTicks > UseOutcome.GraceTicks) return UseOutcome.Judge(o);
             return null;
@@ -105,8 +121,18 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
 
         if (u.Started)
         {
-            // Release "use" (one use only) but keep aiming until the animation ends.
-            ControlState.Pending = default(ControlIntent) with { CursorTile = aim };
+            // Release "use" (one use only) but keep aiming until the animation ends. A bucket acts mid-animation and
+            // only while "use" is held (BucketUse): hold it until it scooped/poured.
+            if (u.Bucket != BucketKind.None)
+            {
+                if (p.itemTime == 0) u.SawItemTimeZero = true;
+                else if (u.SawItemTimeZero) u.BucketActed = true;
+                if (u.Item.IsAir || u.Item.type != u.Type || u.Item.stack != u.StackBefore) u.BucketActed = true;
+            }
+            ControlState.Pending = default(ControlIntent) with
+            {
+                CursorTile = aim, UseItem = BucketUse.KeepPressed(u.Bucket, p.itemAnimation, u.BucketActed),
+            };
             if ((p.itemAnimation == 0 && p.itemTime == 0) || ++u.AnimTicks > MaxAnimationTicks) u.Ended = true;
             return null;
         }
@@ -154,11 +180,17 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
                 u.TileTypeBefore = Main.tile[a.X, a.Y].TileType;
                 u.DamageBefore = ToolReach.TileDamage(p, a.X, a.Y);
             }
+            if (u.Bucket != BucketKind.None && u.Aim is { } la && WorldGen.InWorld(la.X, la.Y))
+            {
+                (u.LiquidBefore, u.LiquidTypeBefore) = Buckets.Liquid(la.X, la.Y);
+                u.SolidBefore = Main.tile[la.X, la.Y].HasTile && Main.tileSolid[Main.tile[la.X, la.Y].TileType];
+            }
         }
 
         if (++u.PressTicks > StartTimeoutTicks)
-            return new UseResult(u.Name, false,
-                $"the game didn't use {u.Name} (on cooldown, conditions not met, or target out of reach/invalid)");
+            return new UseResult(u.Name, false, BossFacts.SummonConditionHint(u.Name) is { } why
+                ? $"the game didn't use {u.Name}: {why}"
+                : $"the game didn't use {u.Name} (on cooldown, conditions not met, or target out of reach/invalid)");
         Progress = tag + "pressing use";
         ControlState.Pending = default(ControlIntent) with { UseItem = true, CursorTile = aim };
         return null;
@@ -218,4 +250,34 @@ public static class TaskItems
             if (ReferenceEquals(p.inventory[i], item)) return true;
         return false;
     }
+}
+
+/// <summary>Vanilla liquid items (<see cref="BucketKind"/>) and the liquid on a tile, for <see cref="BucketUse"/>.</summary>
+public static class Buckets
+{
+    public static BucketKind Kind(int type) => type switch
+    {
+        Terraria.ID.ItemID.EmptyBucket or Terraria.ID.ItemID.SuperAbsorbantSponge or Terraria.ID.ItemID.LavaAbsorbantSponge
+            or Terraria.ID.ItemID.HoneyAbsorbantSponge or Terraria.ID.ItemID.UltraAbsorbantSponge => BucketKind.Scoop,
+        Terraria.ID.ItemID.WaterBucket or Terraria.ID.ItemID.LavaBucket or Terraria.ID.ItemID.HoneyBucket
+            or Terraria.ID.ItemID.BottomlessBucket or Terraria.ID.ItemID.BottomlessLavaBucket
+            or Terraria.ID.ItemID.BottomlessHoneyBucket or Terraria.ID.ItemID.BottomlessShimmerBucket => BucketKind.Pour,
+        _ => BucketKind.None,
+    };
+
+    /// <summary>Liquid amount (0..255) and its name ("water", "lava", "honey", "shimmer"; null when none).</summary>
+    public static (int Amount, string? Type) Liquid(int x, int y)
+    {
+        var t = Main.tile[x, y];
+        if (t.LiquidAmount == 0) return (0, null);
+        return (t.LiquidAmount, LiquidName(t.LiquidType));
+    }
+
+    public static string LiquidName(int liquidType) => liquidType switch
+    {
+        Terraria.ID.LiquidID.Lava => "lava",
+        Terraria.ID.LiquidID.Honey => "honey",
+        Terraria.ID.LiquidID.Shimmer => "shimmer",
+        _ => "water",
+    };
 }

@@ -30,6 +30,17 @@ public sealed class SkipReport
         if (!_quiet.Contains(reason) && Examples.Count < MaxExamples) Examples.Add(new SkippedTile(t.X, t.Y, reason));
     }
 
+    /// <summary>Take back one skip (a tile skipped as "not visible" that came into view and is mined after all, or
+    /// skipped again for another reason). False if no such skip was recorded.</summary>
+    public bool Remove(TilePoint t, string reason)
+    {
+        if (!ByReason.TryGetValue(reason, out int n) || n <= 0) return false;
+        Count--;
+        if (n == 1) ByReason.Remove(reason); else ByReason[reason] = n - 1;
+        Examples.RemoveAll(e => e.X == t.X && e.Y == t.Y && e.Reason == reason);
+        return true;
+    }
+
     /// <summary>"3 protected, 2 occupied" (most frequent first, ties by name); "" when nothing was skipped.</summary>
     public string Summary() =>
         string.Join(", ", ByReason.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)

@@ -81,8 +81,14 @@ public static class BossFacts
         Key: "queen_bee",
         Name: "Queen Bee",
         Summon: "Abeemination (consumed on use), or break a Bee Larva inside a Bee Hive in the Underground Jungle",
-        Recipe: "5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand (no station). Honey Block: honey meeting "
-            + "water; Hive: mined in Bee Hives; Stinger: Hornets; Bottled Honey: a Bottle filled at honey",
+        Recipe: "5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand (no station). Hive: mine Hive blocks "
+            + "(any pickaxe; about 2 in 3 drop a Hive, and mining them releases honey). Honey Block: no recipe from "
+            + "liquids; it forms where honey meets water, 1-2 per bucket: dig a 2-wide, 3-deep pit in dry floor, pour a "
+            + "Honey Bucket into it, then a Water Bucket on top, mine the blocks at the pit bottom (drops land dry; blocks "
+            + "made on a honey pool's surface drop into the honey and sink out of reach), repeat. Empty Bucket: 2 Iron/Lead "
+            + "Bars at an Anvil; use_item it aimed at honey or water (within reach) to fill it, then aimed at an empty tile "
+            + "to pour. Natural Honey Blocks near hives: find block 'Honey Block'. Bottled Honey: craft with a Bottle "
+            + "while within ~4 tiles of honey (Bottle: Glass at a Furnace). Stinger: Hornets (Underground Jungle)",
         SummonWhen: "any time, but only while in the Jungle (surface or underground)",
         NaturalSpawn: "never on her own; only the Larva or the Abeemination",
         Leaves: "never despawns because you are far away (she follows you, even across the map); only if every player dies",
@@ -96,6 +102,7 @@ public static class BossFacts
             "Fight in the UNDERGROUND Jungle (below the surface layer, jungle blocks around you). In engine tests the same 160-life character died every time within ~25-50 s on the surface (sky or surface jungle: enraged) and won every time underground.",
             "Arena: a room at least ~90 tiles WIDE (60-wide rooms: 18 deaths in 24 fights; 90-wide: no deaths in ~50), 24+ tall, lit by torches every ~6 tiles (fair vision sees nothing in the dark), a flat floor without holes; 2 extra platform rows 5 apart cut the damage taken a bit more.",
             "attack: target \"boss\", weapon Platinum Bow (or any bow), ammo Jester's Arrow (Unholy is as good), strategy hold, heal_below 0.5, retreat_below 0, arena = the room's columns; killed her in ~2-2.5 min taking ~90-155 damage. kite keep_distance 12 is as safe, a bit slower. Leave kill_minions off (it only slowed the kill) and dodge_projectiles on (off: ~2x the damage).",
+            "Summon flow (engine-tested): explore_caves stop_on [\"larva\"] / find valuable 'Larva' and find liquid 'Honey' at the hive; craft the Abeemination (Recipe), then dig the room beside the hive with mine_area slices of 8x24 (one call each; tiles behind the lit face are mined as they come into view), place torches every ~6 tiles, use_item Abeemination standing in the room. Or, if a Larva touches the dug room, drink the potions, break it with collect allow_boss_summon, then move_to the room's middle before attack (fighting from the end wall cost a death). A 12-tall room lost every fight (no kills in 6, 1 death): dig the full 24.",
             "Drink Ironskin, Regeneration and Archery potions right before summoning; bring 10+ Lesser Healing Potions (tests rarely needed one underground).",
             "Her charges run level with you, far faster than you run: the dodge is vertical (a jump or a drop through a platform), which attack does itself; keep headroom above you.",
             "Drops one of Bee Gun / Bee Keeper / The Bee's Knees, Bee Wax, Bottled Honey, Beenades, often the Hive Wand or Bee armor.",
@@ -115,6 +122,18 @@ public static class BossFacts
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;
     }
+
+    /// <summary>Why a boss summon item may refuse to work (vanilla's CanUseItem conditions), for use_item's failure
+    /// reason; null for other items. Seen in the engine: the Abeemination used in the sky just "didn't use".</summary>
+    public static string? SummonConditionHint(string itemName) => Norm(itemName) switch
+    {
+        "suspiciouslookingeye" => "the Suspicious Looking Eye works only at night, with no Eye of Cthulhu alive",
+        "abeemination" => "the Abeemination works only in the Jungle (get_state biome must say jungle: enough jungle grass / mud around you), with no Queen Bee alive",
+        "wormfood" => "Worm Food works only in the Corruption, with no Eater of Worlds alive",
+        "bloodyspine" => "the Bloody Spine works only in the Crimson, with no Brain of Cthulhu alive",
+        "slimecrown" => "the Slime Crown fails while King Slime is alive",
+        _ => null,
+    };
 
     private static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 }

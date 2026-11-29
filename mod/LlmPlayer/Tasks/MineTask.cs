@@ -20,7 +20,11 @@ namespace LlmPlayer.Tasks;
 /// </summary>
 public sealed class MineTask : IGameTask<GameCtx>
 {
-    private readonly IReadOnlyList<TilePoint> _tiles;
+    private readonly List<TilePoint> _tiles;
+    /// <summary>Area mines: tiles skipped as "not visible" at the start. Digging lights and reveals the rock behind
+    /// (seen in the engine: an 8x24 block of mud beside a lit cave had 40 of 192 tiles visible), so they are checked
+    /// again when the list runs out and mined if they came into view (fair vision: only what the player now sees).</summary>
+    private readonly List<TilePoint> _deferred;
     private readonly HashSet<TilePoint> _pending;
     private readonly HeldItemLease _lease = new();
     private readonly TileWorker _worker;
@@ -63,13 +67,16 @@ public sealed class MineTask : IGameTask<GameCtx>
 
     /// <param name="skips">Area mode: tiles skipped by <see cref="Validate"/>; tiles that become protected are added.</param>
     /// <param name="torches">Light the walks between tiles with torches (<see cref="MoveToTask.Torches"/>).</param>
+    /// <param name="notVisible">Area mode: tiles <see cref="Validate"/> skipped as not visible (retried later).</param>
     private readonly bool _allowBed;
 
-    public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false, bool allowBed = false)
+    public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false,
+        bool allowBed = false, IReadOnlyList<TilePoint>? notVisible = null)
     {
         _skips = skips;
         _allowBed = allowBed;
-        _tiles = tiles;
+        _tiles = tiles.ToList();
+        _deferred = notVisible?.ToList() ?? new List<TilePoint>();
         _pending = new HashSet<TilePoint>(tiles);
         foreach (var t in tiles)
             if (WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
@@ -94,6 +101,10 @@ public sealed class MineTask : IGameTask<GameCtx>
             var t = _tiles[_index];
             // Gone also when a different tile now sits there: walking to a stand spot can dig the tile out and put a
             // platform in its place (seen in game mining a vein beside a shaft: it then tried to mine its own platform).
+            // A first hit on grass/moss turns it into its soil (TileDegrade): keep mining that instead of calling it gone.
+            if (HasMinableTile(t.X, t.Y) && _typeAtStart.TryGetValue(t, out var typeWas)
+                && TileDegrade.IsDegraded(typeWas, Main.tile[t.X, t.Y].TileType, SoilOf))
+                _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
             bool gone = !HasMinableTile(t.X, t.Y)
                         || (_typeAtStart.TryGetValue(t, out var type0) && Main.tile[t.X, t.Y].TileType != type0);
             if (!gone && Protection.IsProtected(t.X, t.Y) && !(_allowBed && Main.tile[t.X, t.Y].TileType == Terraria.ID.TileID.Beds))
@@ -128,6 +139,12 @@ public sealed class MineTask : IGameTask<GameCtx>
             }
             _failsInARow = 0;
             Next(ctx); // succeeded: tile gone; move on in the same tick
+        }
+        if (TakeNowVisible(ctx.Player) > 0)
+        {
+            _worker.Begin(ctx, _tiles[_index], _pending);
+            Progress = $"mined {_index}/{_tiles.Count}";
+            return GameTaskStatus.Running;
         }
         Progress = $"mined {_mined}/{_tiles.Count}";
         if (_skips != null && _mined == 0 && _lastFailure != null)
@@ -175,6 +192,41 @@ public sealed class MineTask : IGameTask<GameCtx>
         Cleanup(ctx);
     }
 
+    /// <summary>Move deferred tiles that are visible now into the list (validated like the rest, nearest-top first);
+    /// ones now skipped for another reason change their skip reason. Returns how many were appended.</summary>
+    private int TakeNowVisible(Player p)
+    {
+        if (_skips == null || _deferred.Count == 0) return 0;
+        var visible = _deferred.Where(t => Visibility.IsTileVisible(t.X, t.Y)).ToList();
+        if (visible.Count == 0) return 0;
+        foreach (var t in visible)
+        {
+            _deferred.Remove(t);
+            _skips.Remove(t, "not visible");
+        }
+        var (px, py) = StateReader.StandingTile(p);
+        var ordered = MiningOrder.Order(visible, new TilePoint(px, py));
+        List<TilePoint> ok;
+        SkipReport again;
+        try { ok = Validate(p, ordered, area: true, out again, _allowBed); }
+        catch (CommandError) { return 0; } // no pickaxe any more: leave them skipped
+        foreach (var t in ordered.Except(ok))
+        {
+            // The reason it is skipped now ("air" when a walk dug it, "protected", "too hard", ...).
+            string reason = "air";
+            try { Validate(p, new[] { t }, area: true, out var one, _allowBed); reason = one.ByReason.Keys.FirstOrDefault() ?? reason; }
+            catch (CommandError) { }
+            _skips.Add(t, reason);
+        }
+        foreach (var t in ok)
+        {
+            _tiles.Add(t);
+            _pending.Add(t);
+            if (Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
+        }
+        return ok.Count;
+    }
+
     private void Next(GameCtx ctx)
     {
         if (_index >= 0 && _index < _tiles.Count)
@@ -199,6 +251,31 @@ public sealed class MineTask : IGameTask<GameCtx>
         _lease.Restore(ctx.Player);
     }
 
+    /// <summary>Grass and moss types → the soil a pickaxe hit turns them into (<see cref="TileDegrade"/>).</summary>
+    private static readonly Dictionary<int, int> SoilOf = new()
+    {
+        [Terraria.ID.TileID.Grass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.CorruptGrass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.CrimsonGrass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.HallowedGrass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.JungleGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.MushroomGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.CorruptJungleGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.CrimsonJungleGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.AshGrass] = Terraria.ID.TileID.Ash,
+        [Terraria.ID.TileID.GreenMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.BrownMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.RedMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.BlueMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.PurpleMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.LavaMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.KryptonMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.XenonMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.ArgonMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.VioletMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.RainbowMoss] = Terraria.ID.TileID.Stone,
+    };
+
     /// <summary>Is there something a pickaxe can break at (x,y)? (A tile that isn't a tree/axe or hammer-only tile.)</summary>
     public static bool HasMinableTile(int x, int y)
     {
@@ -216,7 +293,8 @@ public sealed class MineTask : IGameTask<GameCtx>
     /// "not visible", "protected", "locked" (holds up an object), "tree" / "hammer-only", "too hard (needs pick power N)").
     /// Outside the world and having no pickaxe at all still throw. Returns the tiles to mine, in the given order.
     /// </summary>
-    public static List<TilePoint> Validate(Player p, IEnumerable<TilePoint> tiles, bool area, out SkipReport skipped, bool allowBed = false)
+    public static List<TilePoint> Validate(Player p, IEnumerable<TilePoint> tiles, bool area, out SkipReport skipped,
+        bool allowBed = false, List<TilePoint>? notVisible = null)
     {
         skipped = new SkipReport("air");
         var result = new List<TilePoint>();
@@ -229,7 +307,7 @@ public sealed class MineTask : IGameTask<GameCtx>
                 throw new CommandError(ErrorCodes.BadParams, $"{t} is outside the world");
             if (!Visibility.IsTileVisible(t.X, t.Y))
             {
-                if (area) { skipped.Add(t, "not visible"); continue; }
+                if (area) { skipped.Add(t, "not visible"); notVisible?.Add(t); continue; }
                 throw new CommandError(ErrorCodes.NotVisible, $"{t} is not visible (unexplored or dark)");
             }
 

@@ -71,7 +71,7 @@ export const PROMPTS: PromptDef[] = [
         `Prepare for ${boss} and fight it when ready. ${FAIR_PLAY} ${CONTROL}`,
         "",
         `1. get_boss_info boss "${boss}": summon item and recipe, when it can be summoned, stats, tips, defeated. ` +
-          "It covers Eye of Cthulhu, King Slime and Skeletron; for other bosses use your own knowledge of vanilla 1.4.4 Classic.",
+          "It covers Eye of Cthulhu, King Slime, Skeletron and Queen Bee (its tips spell out the summon flow and the arena); for other bosses use your own knowledge of vanilla 1.4.4 Classic.",
         "2. get_state and get_inventory: life, defense, armor, weapons (damage, useTime, ammoType), ammo, potions, " +
           "coins. List what is missing and gather or craft it first, one task at a time (craft with_intermediates).",
         "3. Gear: the best armor equipped (equip), a ranged weapon with plenty of ammo (hundreds of arrows) or a strong " +

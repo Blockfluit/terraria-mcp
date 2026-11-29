@@ -19,9 +19,8 @@ namespace LlmPlayer.Commands;
 public static class InventoryCommands
 {
     /// <summary>Empty / filled buckets (vanilla bucket items, incl. the bottomless ones and the sponges that soak liquid).</summary>
-    private static bool IsBucket(int type) => type is ItemID.EmptyBucket or ItemID.WaterBucket or ItemID.LavaBucket or ItemID.HoneyBucket
-        or ItemID.BottomlessBucket or ItemID.BottomlessLavaBucket or ItemID.BottomlessHoneyBucket or ItemID.BottomlessShimmerBucket
-        or ItemID.SuperAbsorbantSponge or ItemID.LavaAbsorbantSponge or ItemID.HoneyAbsorbantSponge or ItemID.UltraAbsorbantSponge;
+    /// <summary>A liquid item (buckets, sponges): one list, <see cref="LlmPlayer.Tasks.Buckets.Kind"/>.</summary>
+    private static bool IsBucket(int type) => LlmPlayer.Tasks.Buckets.Kind(type) != LlmPlayer.Core.Inventory.BucketKind.None;
 
     public static void Register()
     {
