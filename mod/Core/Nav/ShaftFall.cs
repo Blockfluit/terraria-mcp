@@ -1,0 +1,117 @@
+using LlmPlayer.Core.Grid;
+
+namespace LlmPlayer.Core.Nav;
+
+/// <summary>A fall down an open column (a hellevator) caught by a rope segment near its bottom (or ending in liquid):
+/// the body drops in columns <see cref="Col"/>/Col+1 from the stand row and holds Up while its grab row passes rope rows
+/// <see cref="RopeTop"/>..<see cref="RopeBottom"/> in <see cref="RopeCol"/> (grabbing a rope ends the fall: no fall
+/// damage). <see cref="LandFeet"/>: the feet row of the floor (or liquid) under it.</summary>
+public sealed record ShaftFallPlan(int Col, int RopeCol, int RopeTop, int RopeBottom, int LandFeet, bool WaterLanding, int Rows);
+
+/// <summary>
+/// move_to's hellevator fall: a goal far below, straight down an open column the player knows (seen or on the map,
+/// e.g. a column dug with dig_column), longer than a safe fall, with a rope segment near its bottom to catch onto
+/// (wiki Guide:Hellevator: "a line of Rope to catch on") or water/honey to land in. The planner's window
+/// (<see cref="PlanJob.MaxHeight"/> rows) can't judge a 500-row fall, so without this it built platforms down the shaft.
+/// <list type="bullet">
+/// <item>The column: the body's own columns or up to <see cref="MaxAside"/> columns aside (walked into at the stand's row), every cell open
+/// air (no platform: it would stop the fall), nothing unseen, down to the landing.</item>
+/// <item>The rope: the lowest segment (at least <see cref="MinRopeRows"/> rows) in either body column whose bottom is
+/// within a safe fall of the landing; ropes higher up (a cave crossing) are fallen past without Up.</item>
+/// <item>The goal must lie at or below the rope's top and within a few columns of the column.</item>
+/// </list>
+/// </summary>
+public static class ShaftFall
+{
+    public const int MinGoalRows = 60, MinRopeRows = 3, MaxRows = 3000, MaxAside = 3;
+
+    private static bool Open(TileInfo t) => t.Kind == TileKind.Air; // rope and plants are Air too
+
+    private static bool BodyOpen(ITileGrid g, int x, int y)
+    {
+        for (int r = y - 2; r <= y; r++)
+            if (!Open(g.Get(x, r)) || !Open(g.Get(x + 1, r))) return false;
+        return true;
+    }
+
+    private static bool IsLiquid(TileKind k) => k is TileKind.Water or TileKind.Honey or TileKind.Lava;
+
+    public static ShaftFallPlan? Pick(ITileGrid g, TilePoint here, TilePoint goal, int safeFall) => Pick(g, here, goal, safeFall, out _);
+
+    /// <param name="why">No plan: why not, for the column nearest the stand that has an open way down (else "").</param>
+    public static ShaftFallPlan? Pick(ITileGrid g, TilePoint here, TilePoint goal, int safeFall, out string why)
+    {
+        why = "";
+        if (goal.Y - here.Y < MinGoalRows) return null;
+        ShaftFallPlan? best = null;
+        foreach (int cx in Enumerable.Range(-MaxAside, 2 * MaxAside + 1).OrderBy(Math.Abs).Select(d => here.X + d))
+        {
+            if (Math.Abs(goal.X - cx) > 4) continue;
+            // Walked into at the stand's row.
+            int step = Math.Sign(cx - here.X);
+            bool reach = true;
+            for (int x = here.X + step; step != 0 && reach && x != cx + step; x += step) reach = BodyOpen(g, x, here.Y);
+            if (!reach) continue;
+            var plan = Scan(g, cx, here.Y, goal, safeFall, out string w);
+            if (plan == null && why == "" && w != "") why = $"column {cx}: {w}";
+            if (plan != null && (best == null || Math.Abs(cx - here.X) < Math.Abs(best.Col - here.X))) best = plan;
+            if (best != null && best.Col == here.X) break;
+        }
+        return best;
+    }
+
+    private static ShaftFallPlan? Scan(ITileGrid g, int cx, int y0, TilePoint goal, int safeFall, out string why)
+    {
+        why = "";
+        if (!BodyOpen(g, cx, y0 + 1)) return null;
+        var segs = new List<(int Col, int Top, int Bottom)>();
+        var open = new int[2];
+        int y = y0;
+        bool water = false;
+        for (int n = 0; n < MaxRows; n++)
+        {
+            int next = y + 1;
+            var a = g.Get(cx, next);
+            var b = g.Get(cx + 1, next);
+            if (a.Kind == TileKind.Unknown || b.Kind == TileKind.Unknown) { why = $"unseen cell at row {next}"; return null; }
+            if (a.Kind == TileKind.Lava || b.Kind == TileKind.Lava) { why = $"lava at row {next}"; return null; }
+            if (IsLiquid(a.Kind) || IsLiquid(b.Kind)) { water = true; break; }
+            if (!Open(a) || !Open(b)) break; // the floor (or a platform) under the feet at y
+            y = next;
+            for (int i = 0; i < 2; i++)
+            {
+                bool isRope = g.Get(cx + i, y).Rope;
+                if (isRope && open[i] == 0) open[i] = y;
+                if (!isRope && open[i] != 0) { segs.Add((cx + i, open[i], y - 1)); open[i] = 0; }
+            }
+        }
+        for (int i = 0; i < 2; i++) if (open[i] != 0) segs.Add((cx + i, open[i], y));
+        int land = y, rows = land - y0;
+        if (rows <= safeFall) return null;
+        why = $"lands at row {land} ({rows} rows)";
+        var rope = segs.Where(s => s.Bottom - s.Top + 1 >= MinRopeRows && land - s.Bottom <= safeFall)
+            .OrderByDescending(s => s.Bottom).FirstOrDefault();
+        if (rope == default && !water) { why += $" with no rope ({MinRopeRows}+ rows) ending within {safeFall} rows above it and no water"; return null; }
+        int ropeTop = rope == default ? land : rope.Top;
+        if (goal.Y < ropeTop - 3) { why += ": the goal is above the rope"; return null; } // the planner's business
+        return new ShaftFallPlan(cx, rope == default ? cx : rope.Col, ropeTop, rope == default ? land : rope.Bottom, land, water, rows);
+    }
+
+    /// <summary>Left/right to bring the hitbox's left edge to <paramref name="targetX"/> (tiles) and stop there: a wanted
+    /// speed proportional to the distance (at most 0.1 tiles/tick), pressed toward when slower, against when faster.</summary>
+    public static (bool Left, bool Right) Steer(PlayerKinematics k, float targetX)
+    {
+        float want = Math.Clamp((targetX - k.X) * 0.15f, -0.1f, 0.1f);
+        if (k.VelX < want - 0.015f) return (false, true);
+        if (k.VelX > want + 0.015f) return (true, false);
+        return (false, false);
+    }
+
+    /// <summary>The grab row (hitbox top - 8 px) passes the rope: hold Up.</summary>
+    public static bool WantsUp(ShaftFallPlan plan, PlayerKinematics k)
+    {
+        if (plan.RopeTop >= plan.LandFeet && plan.WaterLanding) return false;
+        int grab = RopeClimb.GrabRow(k);
+        return grab >= plan.RopeTop - 1 && grab <= plan.RopeBottom;
+    }
+}

@@ -161,6 +161,16 @@ Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently E
 |---|---|---|---|---|---|
 | `boss` | `string` | no | non-empty |  | "Eye of Cthulhu", "eoc", "King Slime", "Skeletron", "Queen Bee", ...; omit for all |
 
+### get_playbook
+
+Kind: **read-only** · annotations: readOnlyHint=true
+
+How-to playbooks for multi-step jobs you compose from the other tools (e.g. hellevator: dig_column, drain, place, use_item): how real players do it and the decision procedure. Without name: {playbooks: [{name, title}]}; with name: {name, title, text} (Markdown). Read the matching one before such a job.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `name` | `string` | no | non-empty |  | Playbook name, e.g. "hellevator"; omit to list them |
+
 ### get_metrics
 
 Kind: **read-only** · annotations: readOnlyHint=true
@@ -279,6 +289,24 @@ Build (or extend) a main shaft, the way players build a hellevator: from (x, y) 
 | `platforms_every` | `integer` | no | ≥ 0, ≤ 200 |  | A platform stop every N rows (10..200), default 0 = none |
 | `torches` | `boolean` | no |  |  | Place torches on the way, default true |
 
+### dig_column
+
+Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
+
+Dig a strictly straight column (a hellevator: read get_playbook {name: "hellevator"} first) at x..x+width-1 from where you stand (with from_y or when you stand elsewhere: first walk to its top) down to to_y, descending inside it (walking/falling only in the column, never sidestepping). It STOPS before anything that needs your decision and then succeeds with result.stopped {kind, x, y, detail, liquidTiles?, liquidOpenEdge?, liquidTop?, liquidBottom?, floorY?, next}: kind liquid (water/honey in the column or flowing into it from a side cell; liquidTiles = the pocket's size as seen), lava (within lava_margin columns, under the drop or released by hellstone), drop (a cave below deeper than a safe fall: floorY), dark (no torches to see what is ahead), protected / too_hard / hazard, inventory_full. Decide (drain it, wall_liquid, drops:"rope", lava_margin:1 behind a rock wall, another x), then call again with the same x/width/to_y: it resumes from where you stand. Torches: only where it must see what is ahead (and every torches_every rows), never in the column's left column (the bottom rope's). Hostiles about to fall in get a lid of blocks over your head (reflex). Result {x, width, top, bottom, reached, rowsDug, dug, torchesPlaced, blocksPlaced, ropesPlaced, ropeDescents, bodyMinX, bodyMaxX (columns the body used), maxFallRows, stopped?, note}. Coordinates are absolute tiles, y grows downward; player position = feet-left tile of its 2x3 body. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `x` | `integer` | yes |  |  | The column's left tile column |
+| `width` | `integer` | no | ≥ 2, ≤ 3 |  | 2 (default) or 3 tiles wide |
+| `from_y` | `integer` | no |  |  | Feet row to start from (default: where you stand, else the topmost known stand in column x) |
+| `to_y` | `integer` | yes |  |  | Feet row to dig down to (the Underworld's roof: about 20 rows above where the Underworld starts) |
+| `torches_every` | `integer` | no | ≥ 0, ≤ 500 |  | A torch at least every N rows (default 0: only where needed to see ahead) |
+| `wall_liquid` | `boolean` | no |  |  | Water/honey in a side cell: place a block into it (wall it off) instead of stopping; default false |
+| `drops` | `"stop" \| "rope"` | no |  |  | A cave deeper than a safe fall: stop (default) or climb down a rope hung in the column's left column |
+| `rope_bottom` | `integer` | no | ≥ 0, ≤ 60 |  | Hang rope in the left column over the last N rows above to_y (catches the fall on later trips; 10-15 is plenty), default 0 |
+| `lava_margin` | `integer` | no | ≥ 1, ≤ 4 |  | Stop for lava this many columns beside the column (default 2; 1 = only lava touching it, e.g. behind a 1-tile rock wall) |
+
 ### door
 
 Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
@@ -373,6 +401,23 @@ Break one piece of natural cave loot with your best pickaxe and pick up what dro
 | `allow_boss_summon` | `boolean` | no |  |  | Also allow breaking the 3rd orb, which summons the Eater of Worlds / Brain of Cthulhu, a Bee Larva, which summons Queen Bee at once, or Plantera's Bulb, which summons Plantera; on the Lihzahrd Altar it uses a Lihzahrd Power Cell (summons Golem) |
 | `allow_altar` | `boolean` | no |  |  | Smash a Demon / Crimson Altar with your best hammer (Hardmode and hammer power 80+ only, e.g. the Pwnhammer; refused otherwise, since a weaker hit hurts you): adds hardmode ore to the world, may spawn Wraiths |
 | `torches` | `boolean` | no |  |  | Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true |
+
+### drain
+
+Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
+
+Remove the liquid body holding tile (x,y) (as you see it) out of the way, e.g. a pocket dig_column stopped at (get_playbook hellevator). method channel (gravity, fast for big water/honey bodies): digs a 1-wide channel from the body's lowest row, only down or sideways, into a seen open space below it that can hold the volume, never into or beside the column to keep dry (column_x/column_width, default your own 2 columns) or your stand; the cell touching the liquid is opened last, from your stand when in reach; then waits until it stops draining. method bucket (small bodies under ~10 tiles, and lava, which is never channelled): Empty Buckets scoop the body's cells within reach of where you stand, through rock (one tile each; filled buckets stack and are carried, or poured out at dump_x/dump_y if given); never while you stand next to lava. auto (default): lava -> bucket; under 10 tiles with enough buckets -> bucket; else channel; else bucket. Fails with the reason (no channel: why; no buckets) and what would help. Result {method, liquid, tilesBefore, drained, remaining, openEdge, channel? {fromX, fromY, intoX, intoY, length, dug, capacity, capacityOpen}, bucketsFilled, poured, seconds, note}. Coordinates are absolute tiles, y grows downward; player position = feet-left tile of its 2x3 body. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `x` | `integer` | yes |  |  | Absolute tile x |
+| `y` | `integer` | yes |  |  | Absolute tile y (grows downward) |
+| `method` | `"auto" \| "channel" \| "bucket"` | no |  |  | auto (default), channel or bucket |
+| `column_x` | `integer` | no |  |  | Left column of the shaft to keep dry (default: your body's columns) |
+| `column_width` | `integer` | no | ≥ 1, ≤ 6 |  | Width of that shaft, default 2 |
+| `max_tiles` | `integer` | no | ≥ 1, ≤ 500 |  | Bucket method: at most this many scoops, default 60 |
+| `dump_x` | `integer` | no |  |  | Bucket method: pour the filled buckets out at this tile afterwards (an empty cell in reach, away from the body and your shaft) |
+| `dump_y` | `integer` | no |  |  | Absolute tile y (grows downward) |
 
 ### blast
 
@@ -778,4 +823,88 @@ The character died. Recover and adjust before trying again. Fair play, always: u
 3. Recover: in Classic mode about half your coins drop where you died (other items too in Mediumcore). Walk back with move_to to the death x,y if the way is safe, then pick_up_items; dropped items despawn after a while.
 4. Adjust the plan: better armor or weapon, more potions, a higher quick_heal_threshold or heal_below, a different strategy or arena, fighting in daylight, or skip the danger.
 5. Say what you will change, then continue with the next step.
+```
+
+### prompt: playbook-hellevator
+
+**Playbook: hellevator (a straight shaft to the Underworld)**: How to hellevator (a straight shaft to the underworld) with the tools (docs/playbooks/hellevator.md; also get_playbook).
+
+Arguments: none.
+
+```text
+# Playbook: hellevator (a straight shaft to the Underworld)
+
+How players build one, and how you build one with the tools. `get_playbook {name: "hellevator"}` returns this file;
+the MCP prompt `playbook-hellevator` does the same.
+
+## How real players do it
+
+Sources: terraria.wiki.gg [Guide:Practical tips](https://terraria.wiki.gg/wiki/Guide:Practical_tips) (Hellevator),
+[The Underworld](https://terraria.wiki.gg/wiki/The_Underworld), Steam community threads on hellevators.
+
+- **One straight shaft**, 2-3 tiles wide (3 wide also stops Corruption/Crimson/Hallow spreading across it), from the
+  surface down to just above the Underworld. Never next to the Jungle (the Lihzahrd Temple can't be mined before
+  Plantera) and away from your NPC houses' spawn area.
+- **You fall down it.** Climbing a 1000-row rope both ways is slow; players fall and come back with a **Magic Mirror /
+  Recall Potion** (faster than a mirror, consumable).
+- **Landing**: fall damage is cancelled by landing in liquid (a few tiles of water in a pool just above the
+  Underworld, where it doesn't evaporate; honey too), by **grabbing a rope** (a short segment at the bottom is enough),
+  cobwebs, a hook, a Cloud in a Bottle jump, Featherfall, or a Lucky Horseshoe / wings.
+- **Caves** are crossed by continuing straight: the shaft just passes through the cave's air. A cave deeper than a safe
+  fall (~20 rows) needs something to break the fall the first time down (a rope down the column), afterwards the whole
+  shaft is one fall to the bottom rope.
+- **Water** met on the way is drained or kept out: small pockets just drain down, big ones are walled off with a row of
+  blocks along the shaft side, or drained by a channel into a cave below. Gills potions help.
+- **Lava**: keep at least a 1-tile wall of rock between you and lava; lava next to the shaft is removed with a bucket or
+  turned into obsidian with water (a Water Bucket poured onto it); Obsidian Skin for emergencies.
+- **Sand / silt** only falls straight down: in a shaft dug top-down it is just mined on the way.
+
+## The tools
+
+| Tool | What it does |
+|---|---|
+| `dig_column {x, width, to_y, from_y?, torches_every?, wall_liquid?, drops?, rope_bottom?, lava_margin?}` | Mines a strictly straight column x..x+width-1 (never sidesteps), descending inside it, and **stops before anything that needs a decision** with `result.stopped {kind, x, y, detail, liquidTiles?, floorY?, next}`. Call it again with the same x/width/to_y to resume. |
+| `drain {x, y, method?: auto\|channel\|bucket, column_x?, column_width?, max_tiles?, dump_x?, dump_y?}` | Removes the liquid body holding (x,y): **channel** (gravity: a 1-wide channel from the body's low end into a seen open space below that holds it, away from the column) or **bucket** (Empty Buckets scoop it through rock; filled buckets stack and are carried or poured at dump). auto: lava → bucket, under 10 tiles → bucket, else channel. |
+| `place` | Blocks to wall off a side, a rope, a torch by hand. |
+| `use_item {item: "Recall Potion"}` / Magic Mirror | Back home from the bottom. |
+| `move_to` | From the column's top down to its bottom: falls the shaft and grabs the bottom rope (no fall damage). |
+
+## Procedure
+
+0. **Prepare**: a pickaxe, ~99 torches, ~50 blocks (dirt/stone), ~20 rope, 5-10 Empty Buckets (2 Iron/Lead Bars each),
+   Recall Potions or a Magic Mirror, healing potions. Note `x` in your notes.
+1. **Pick x** on the surface, away from the Jungle, NPC houses and the spawn point, on flat ground. width 2 (3 if you
+   want an evil-spread barrier).
+2. `dig_column {x, width: 2, to_y: <Underworld top - 20>, rope_bottom: 12, torches_every: 25}` in one call; it runs
+   until done or a stop. Then `wait_for_task` (long timeouts) and read `result`.
+3. On `result.stopped`, decide by `kind`:
+   - **liquid** (water/honey):
+     - `liquidTiles` small (< ~10): `drain {x, y, method: "bucket"}` (or just `auto`).
+     - big, and **outside the column** (a lake beside it): wall it: `dig_column ... wall_liquid: true` (blocks go into
+       the side cells; the column stays dry), or `drain {x, y, column_x, column_width}` if a cave is in view below.
+     - big and **in the column**: `drain {x, y, column_x: x, column_width: width}` (channel); if it says "no drain
+       channel" (no seen space below), use buckets in a few rounds (pour them out with dump_x/dump_y somewhere dry far
+       from the shaft, or keep them), or choose another x.
+     - `liquidOpenEdge: true` = it runs on into unseen tiles (a lake): wall it, don't drain it.
+   - **lava**: never stand next to it. `drain {x, y, method: "bucket"}` scoops it through the rock (keep the lava
+     buckets or pour them into a pit far away); or pour a Water Bucket onto it (obsidian). Lava 2 columns away behind
+     a 1-tile rock wall is fine: call again with `lava_margin: 1`.
+   - **drop** (a cave deeper than a safe fall, floor at `floorY`): `dig_column ... drops: "rope"` hangs a rope down
+     the column's left column and climbs down to the floor; the column then goes on straight below the cave. (One
+     rope per cave crossing: the later fall is caught by the bottom rope.)
+   - **dark**: get torches. **protected / too_hard / hazard**: choose another x (or a better pickaxe).
+   - **inventory_full**: trash/deposit stone, then resume.
+   Then call `dig_column` again with the same arguments.
+4. At `to_y`: the last `rope_bottom` rows hold a rope (in column x). Write down x, top and bottom.
+5. **Return**: `use_item {item: "Recall Potion"}` (or Magic Mirror). **Next trips**: `move_to` the column's bottom from
+   its top: the planner falls the shaft and grabs the rope (no fall damage); or fall in yourself and hold Up over the
+   rope.
+
+## Checks while digging
+
+- The column's straightness: `result.bodyMinX..bodyMaxX` must stay inside x..x+width-1.
+- `result.maxFallRows` > 20 with no rope or water below means the cave rule failed: report it.
+- Hostiles falling in: the column gets a lid of two blocks over your head (a reflex); that lid is mined on the next
+  trip down only by `move_to` (it digs), so prefer resuming right away.
+
 ```

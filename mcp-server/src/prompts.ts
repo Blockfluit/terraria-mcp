@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
+import { getPlaybook, listPlaybooks } from "./playbooks.js";
 
 /**
  * MCP prompts: user-invoked templates (Claude Code shows them as /mcp__terraria__<name>). They only package how to
@@ -124,5 +125,10 @@ export function registerPrompts(server: McpServer): void {
     else
       server.registerPrompt(p.name, { ...config, argsSchema: shape as z.ZodRawShape }, ((args: Record<string, string | undefined>) =>
         text(p.render(args))) as never);
+  }
+  // Playbooks (docs/playbooks/*.md) as prompts playbook-<name>: the file's text, read when the prompt is fetched.
+  for (const pb of listPlaybooks()) {
+    server.registerPrompt(`playbook-${pb.name}`, { title: `Playbook: ${pb.title}`, description: `How to ${pb.title.toLowerCase()} with the tools (docs/playbooks/${pb.name}.md; also get_playbook).` },
+      () => text((getPlaybook(pb.name) ?? pb).text));
   }
 }
