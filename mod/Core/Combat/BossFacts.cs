@@ -241,7 +241,7 @@ public static class BossFacts
         Stats: "Body 15000 life, defense 26, contact 72: can't be hurt while its head is on; it hops around the room. "
             + "Head 25000, defense 20, contact 64: Fireballs (18) and eye lasers; once it is down it flies free (can't be "
             + "hurt) and the body can be hurt. Two Fists 10000 each, defense 28, contact 59: punch out at you on chains "
-            + "(measured in the engine). ENRAGES while you are not in front of a Lihzahrd Brick Wall (outside the temple)",
+            + "(measured in the engine). ENRAGES while you are outside the Underground Jungle (jumps faster; Eye Beams faster): Lihzahrd Brick counts as jungle, so the altar room is fine",
         Tips: new[]
         {
             "Temple: walks never step on pressure plates (they fire the darts, flames, spears and spiky balls) and never break Lihzahrd Bricks (pick power 210: only after Golem). Unseen plates in the dark are a risk: light the corridor or drink a Dangersense Potion (plates and traps show in the dark).",

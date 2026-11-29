@@ -14,13 +14,11 @@ public enum GolemPart { Body, Head, Fist, FreeHead }
 /// </list>
 /// The fight is won when the body dies (the parts go with it). What to shoot: the head while it can be hurt, then the
 /// body (target_part hands_first: a fist first, least life first); parts that can't be hurt are only dodged.
-/// Golem enrages while the player is not in front of a Lihzahrd Brick Wall (outside the temple, wiki 1.4).
+/// Golem enrages while the player is outside the Underground Jungle (wiki 1.4.4).
 /// </summary>
 public static class GolemRules
 {
     public const int Body = 245, Head = 246, FistLeft = 247, FistRight = 248, FreeHead = 249;
-    /// <summary>WallID.LihzahrdBrickUnsafe: the temple's natural background wall.</summary>
-    public const int TempleWall = 87;
 
     public static GolemPart? PartOf(int type) => type switch
     {
@@ -59,11 +57,14 @@ public static class GolemRules
         return null;
     }
 
-    /// <summary>Golem enrages while the player's centre tile has no Lihzahrd Brick Wall (outside the temple).</summary>
-    public static bool Enraged(int wallTypeAtPlayer) => wallTypeAtPlayer != TempleWall;
+    /// <summary>Golem enrages while its target is outside the Underground Jungle (wiki, 1.4.4: it jumps faster and, below
+    /// half head life, fires its Eye Beams faster); the same biome test as Plantera's (<see cref="PlanteraRules.Enraged"/>):
+    /// Lihzahrd Brick counts as jungle, so inside the temple it is calm.</summary>
+    public static bool Enraged(bool zoneJungle, float feetTileY, double worldSurface, int underworldTop) =>
+        PlanteraRules.Enraged(zoneJungle, feetTileY, worldSurface, underworldTop);
 
     public const string EnragedNote =
-        ", GOLEM ENRAGED: no Lihzahrd Brick Wall behind you (you are outside the temple): fight in the altar room";
+        ", GOLEM ENRAGED: you are outside the Underground Jungle (it jumps faster): fight in the temple's altar room";
 
     /// <summary>"head 80%" / "head down, body 60%": where the fight stands, for progress.</summary>
     public static string Phase(int headLife, int headLifeMax, bool headAlive, int bodyLife, int bodyLifeMax) =>

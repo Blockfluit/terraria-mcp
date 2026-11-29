@@ -56,11 +56,11 @@ public class GolemTests
     }
 
     [Fact]
-    public void Enraged_WithoutTheTempleWall()
+    public void Enraged_OutsideTheUndergroundJungle()
     {
-        Assert.False(GolemRules.Enraged(GolemRules.TempleWall));
-        Assert.True(GolemRules.Enraged(0));
-        Assert.True(GolemRules.Enraged(1)); // stone wall
+        Assert.False(GolemRules.Enraged(true, 900, 400, 1800));
+        Assert.True(GolemRules.Enraged(false, 900, 400, 1800));
+        Assert.True(GolemRules.Enraged(true, 300, 400, 1800));
     }
 
     [Fact]

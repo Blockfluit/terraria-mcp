@@ -375,6 +375,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var contenders = new List<Contender>();
         var screen = Visibility.Screen;
         var near = new List<(float D, EnemyMotion M)>();
+        var fliers = new List<EnemyMotion>();
+        var punchers = new List<EnemyMotion>();
         foreach (var n in Main.npc)
         {
             if (!n.active || n.whoAmI == _id) continue;
@@ -384,6 +386,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if ((!attackable && !TargetRules.IsUntouchableHazard(traits, n.damage)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
             var o = CombatKit.Offset(p, n);
             float od = o.Length();
+            // Something flying at the player from beyond the usual watch range (Golem's fists punch out at ~1-1.5
+            // tiles/tick from 20-40 tiles): watched like a projectile, so the dodge starts before it is close.
+            if (od > MinionFocus.KeepRange && !n.boss && FastMover(n)) fliers.Add(Motion(n));
+            // Golem's fists punch straight at the player (~1-1.5 tiles/tick) from where they hang: anticipated like a
+            // Twin's dash (with wings the dodges keep to paths such a punch would miss).
+            if (_isGolem && n.type is NPCID.GolemFistLeft or NPCID.GolemFistRight) punchers.Add(Motion(n));
             if (!attackable)
             {
                 if (od <= MinionFocus.KeepRange) near.Add((od, Motion(n)));
@@ -404,6 +412,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Visible hostile projectiles coming at the player (stingers): evasion keeps clear of them too.
         var shots = CombatKit.HostileShots(p, _shotSeen, screen);
         if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f));
+        others.AddRange(ProjectileThreats.Select(fliers, p.Center.X / 16f, p.Center.Y / 16f));
 
         bool los = CombatKit.LineOfSight(p, npc);
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).
@@ -414,7 +423,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (k.OnGround) _rocketArmed = false;
         var flight = ProfileBuilder.FlightLeft(p, _rocketArmed);
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers));
+            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
 
@@ -548,6 +557,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+    /// <summary>A non-boss NPC this fast (tiles/tick) is watched like a projectile from any distance (<see cref="FastMover"/>).</summary>
+    public const float FastMoverTilesPerTick = 0.75f;
+
+    private static bool FastMover(NPC n) => n.velocity.Length() / 16f >= FastMoverTilesPerTick;
 
     /// <summary>Separately damageable parts: Skeletron's hands, Skeletron Prime's Cannon, Saw, Vice and Laser.</summary>
     private static bool IsPartOf(int part, int boss) => boss == NPCID.SkeletronHead
@@ -690,15 +703,13 @@ public sealed class AttackTask : IGameTask<GameCtx>
         foreach (var n in Main.npc)
             if (n.active && n.type == NPCID.GolemHead && n.life > 0) { head = n; break; }
         string s = ", " + GolemRules.Phase(head?.life ?? 0, head?.lifeMax ?? 0, head != null, body.life, body.lifeMax);
-        var c = p.Center / 16f;
-        int cx = (int)c.X, cy = (int)c.Y;
-        if (WorldGen.InWorld(cx, cy) && GolemRules.Enraged(Main.tile[cx, cy].WallType))
+        if (GolemRules.Enraged(p.ZoneJungle, StateReader.StandingTile(p).Y, Main.worldSurface, Main.UnderworldLayer))
         {
             s += GolemRules.EnragedNote;
             if (!_golemEnrageNoted)
             {
                 _golemEnrageNoted = true;
-                RecentEvents.Add("attack: Golem is enraged: no Lihzahrd Brick Wall behind you (outside the temple)");
+                RecentEvents.Add("attack: Golem is enraged: you are outside the Underground Jungle (get_state biome must say jungle, below the surface)");
             }
         }
         return s;
