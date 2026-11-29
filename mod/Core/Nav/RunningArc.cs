@@ -20,7 +20,8 @@ public static class RunningArc
 
     /// <summary>Where a prediction ended standing: hitbox left edge (tiles), feet row as <see cref="PlayerKinematics.Y"/>,
     /// the speed at touchdown (tiles/tick) and the ticks it took.</summary>
-    public readonly record struct Landing(float X, float Y, float VelX, int Ticks, bool Jumped)
+    /// <paramref name="FallTiles"/>: how far the feet came down from the arc's highest point.
+    public readonly record struct Landing(float X, float Y, float VelX, int Ticks, bool Jumped, float FallTiles = 0f)
     {
         public PlayerKinematics Kinematics => new(X, Y, VelX, 0f, true);
     }
@@ -49,7 +50,11 @@ public static class RunningArc
     /// <summary>Simulate from <paramref name="k"/> holding <paramref name="dir"/>. Null when the body would touch
     /// anything, or not land within <paramref name="maxTicks"/>. A prediction that never leaves the ground ends with null
     /// too (there is nothing to carry over).</summary>
-    public static Landing? Predict(ITileGrid grid, PlayerKinematics k, int dir, PlayerPhysics p, JumpPlan jump, int maxTicks = MaxTicks)
+    /// <param name="steer">The move key per tick instead of holding <paramref name="dir"/>: (hitbox left edge in tiles,
+    /// speed in tiles/tick, on the ground) → -1 / 0 / +1 (the follower's own steering rules, to predict what its careful
+    /// fallback would do).</param>
+    public static Landing? Predict(ITileGrid grid, PlayerKinematics k, int dir, PlayerPhysics p, JumpPlan jump, int maxTicks = MaxTicks,
+        Func<float, float, bool, int>? steer = null)
     {
         const float W = PlayerPhysics.HitboxWidthPx, H = PlayerPhysics.HitboxHeightPx, Tile = PlayerPhysics.TilePx;
         float x = k.X * Tile, bottom = (k.Y + 1f) * Tile, vx = k.VelX * Tile, vy = k.VelY * Tile;
@@ -57,9 +62,10 @@ public static class RunningArc
         int sustain = jump.Sustain;
         bool held = jump.Held;
         if (Touches(grid, x, bottom - H, W, H)) return null;
+        float top = bottom;
         for (int t = 0; t < maxTicks; t++)
         {
-            vx = Run(vx, dir, ground, p);
+            vx = Run(vx, steer?.Invoke(x / Tile, vx / Tile, ground) ?? dir, ground, p);
             // Jump: the follower decides from the state before the tick (as PathFollower.Jump does).
             if (held && !(vy < 0 && sustain > 0 && !Release(jump, bottom, vy, p.Gravity))) { held = false; sustain = 0; }
             if (ground && jump.Delay == t)
@@ -95,7 +101,8 @@ public static class RunningArc
             // Two half moves, so a fast diagonal can't skip a corner between the samples.
             // (The middle sample spares its bottom 2 px: running off an edge, the half-way hitbox still grazes the edge's top.)
             if (Touches(grid, (x + nx) / 2f, (bottom + nb) / 2f - H, W, H - 2f) || Touches(grid, nx, nb - H, W, H)) return null;
-            if (landed && (airborne || jumped)) return new Landing(nx / Tile, nb / Tile - 1f, vx / Tile, t + 1, jumped);
+            top = Math.Min(top, nb);
+            if (landed && (airborne || jumped)) return new Landing(nx / Tile, nb / Tile - 1f, vx / Tile, t + 1, jumped, (nb - top) / Tile);
             if (vy != 0f)
             {
                 ground = false;
@@ -114,6 +121,12 @@ public static class RunningArc
     public static float Run(float vx, int dir, bool ground, PlayerPhysics p)
     {
         if (dir < 0) return -Run(-vx, 1, ground, p);
+        if (dir == 0)
+        {
+            // No key: friction (half in the air).
+            float f = ground ? p.RunSlowdown : p.RunSlowdown * 0.5f;
+            return vx > f ? vx - f : vx < -f ? vx + f : 0f;
+        }
         float max = p.MaxRunSpeed;
         if (p.Flight is { } fl)
         {
