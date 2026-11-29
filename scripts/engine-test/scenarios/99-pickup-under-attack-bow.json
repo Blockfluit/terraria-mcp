@@ -1,0 +1,169 @@
+{
+ "name": "pick_up_items over scattered drops while 4 zombies and 2 goblin archers arrive (bow): auto-defend fights, then the pickups finish",
+ "why": "instance 0 (user watching): during pick_up_items the bot kept collecting items while several enemies attacked it and never fought back. Every non-combat task must let auto-defend take over against a hostile that can reach the player (move_to defend:false is the only exception)",
+ "anchor": {
+  "dx": 2900
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -70,
+    "y1": -30,
+    "x2": 70,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -68,
+    "y1": 1,
+    "x2": 68,
+    "y2": 10,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -68,
+    "y1": 1,
+    "x2": 68,
+    "y2": 1,
+    "tile": "Grass"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 500
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "21:00",
+  "drop_items": [
+   {
+    "name": "Gel",
+    "count": 5,
+    "x": -16,
+    "y": -1
+   },
+   {
+    "name": "Lens",
+    "count": 1,
+    "x": -11,
+    "y": -1
+   },
+   {
+    "name": "Iron Ore",
+    "count": 8,
+    "x": -6,
+    "y": -1
+   },
+   {
+    "name": "Silver Coin",
+    "count": 3,
+    "x": 5,
+    "y": -1
+   },
+   {
+    "name": "Rotten Chunk",
+    "count": 2,
+    "x": 10,
+    "y": -1
+   },
+   {
+    "name": "Torch",
+    "count": 10,
+    "x": 15,
+    "y": -1
+   },
+   {
+    "name": "Gel",
+    "count": 4,
+    "x": 19,
+    "y": -1
+   },
+   {
+    "name": "Lens",
+    "count": 1,
+    "x": -19,
+    "y": -1
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 30,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": 36,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -30,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -36,
+    "y": 0
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": 42,
+    "y": 0
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": -42,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "auto",
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 25
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "metrics": {
+   "auto-defend.ticks": ">=60"
+  },
+  "recent_contains": "auto-defend vs"
+ }
+}

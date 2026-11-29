@@ -130,7 +130,7 @@ public static class CombatKit
     public static bool CanReach(Player p, NPC n)
     {
         bool shooter = IsShooter(n) || LosShooter(n);
-        return Reachability.Threatens(n.noTileCollide, n.boss, ThreatRules.RecentContact(TicksSinceContact(n)),
+        return Reachability.Threatens(n.noTileCollide, n.boss, ThreatRules.ContactWithin(TicksSinceContact(n), ThreatRules.ReachContactTicks),
             shooter && ShotsPassTiles(n), shooter && !ShotsPassTiles(n) && Collision.CanHit(n.position, n.width, n.height, p.position, p.width, p.height),
             () => WalkReach(p, n));
     }

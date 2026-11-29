@@ -75,7 +75,7 @@ public sealed class Reachability
     /// <summary>
     /// Does a visible hostile threaten the player, i.e. may auto-defend engage, dodge, turn or back off for it? Yes when
     /// no block stops it (<paramref name="passesTiles"/>), it is a boss, it touched the player within
-    /// <see cref="ThreatRules.ContactMemoryTicks"/>, its projectiles pass through tiles (<paramref name="shotsPassTiles"/>:
+    /// <see cref="ThreatRules.ReachContactTicks"/>, its projectiles pass through tiles (<paramref name="shotsPassTiles"/>:
     /// Demons' sickles, Goblin Sorcerers' Chaos Balls), it shoots tile-bound projectiles and has a clear line for them
     /// (<paramref name="shooterClearShot"/>: vanilla Collision.CanHit from it to the player), or its body can get to the
     /// player (<paramref name="canReach"/>, only asked when nothing else decides).
