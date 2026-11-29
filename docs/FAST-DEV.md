@@ -208,6 +208,8 @@ instances in parallel. A scenario:
             "buff": "Water Walking", "inventory": {"Life Crystal": ">=1"}, "reason_contains": "..."}}
 ```
 
+- `expect.recent_contains` / `expect.recent_excludes`: text the final get_state's recent events must / must not
+  include (a string or a list; e.g. a reflex that must not have fired).
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
   `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
   `expect.min_breath_pct: ">=40"`: the lowest breath the runner saw while the steps ran (it polls get_state on every
@@ -389,6 +391,27 @@ Platinum Bow, attack all 90 s vs auto-defend; read kills, dealt, uptime, damage,
 Bane had 16-25 % uptime and died 2 of 3 times in the dodge case; after, 93-94 % and no deaths (bow 39 → 93 % in the
 crowd). `89-boss-eye-king-slime-weapon-layer` (benchmark): Eye of Cthulhu at night / King Slime by day on a lit floor,
 90 s, bow and sword: the regression check for boss fights.
+`99-reach-*` (pass/fail, user report "auto defense triggers even though the enemy can't physically reach me since
+there is a wall in between"): zombies behind 1-wide walls (wait with Light's Bane / Wooden Bow, move_to), outside a
+closed room with a closed door (wait, move_to), across a 12-wide 10-deep chasm (wait, move_to with a bow: passing fire
+may shoot) and in a lit cave under a 1-thick floor: `auto-defend.ticks` must stay 0 (metrics), no recent event may
+contain "auto-defend vs" / "can't reach them" / "paused" (`expect.recent_excludes`), and with melee no hittable ticks;
+the `-control` files (a 3-tall opening at the wall's foot, the doorway open, a 3-wide hole they jump) must engage
+(`auto-defend.ticks >= 60`). Before the fix (feat/v1 3d49279) all 8 non-control scenarios failed (auto-defend
+211-568 ticks); after, 0. Core: `Reachability` (bounded search, `CombatKit.CanReach`, cached 12 ticks per NPC).
+`99-pickup-under-attack-{sword,bow}` (pass/fail) / `-bench` (instance 0, user watching: pick_up_items went on
+collecting with "attack uptime 0% (hittable 1091 ticks, weapon used 0)"): 8 drops on a sky floor, 4 zombies + 2
+Goblin Archers arriving; auto-defend must take over (`auto-defend.ticks >= 60`) and the pickups finish. The game's
+cause was DefendStall: a defence whose hits didn't land for 4 s released its task, and projectile hits never counted
+as useful, so archers kept it released; now a target in reach or a contact hit within 2 s
+(`ThreatRules.ReachContactTicks`) never stalls. Bench (3 runs, god counters reset): damage sword 6 → 10, bow 24 → 23
+(this layout fights on both builds); `89-goblin-*` auto-defend variants unchanged within noise (uptime 89-93 %).
+`99-rim-edge-attackers-bench` (instance 0: a Nymph and a Giant Shelly at a lake edge, "rim_back_off edgeLeft 3" over
+and over alternating with the defence, 28 engagements, death): a cliff with 3 tiles of floor to a fatal drop, Giant
+Shelly + Nymph + 2 zombies, wait 30 s with Light's Bane. `RimBackOffGate`: one back-off per episode, stopped by a hit,
+the attacker close on that side, safe floor or 90 ticks; none restarts for 240 ticks. Before (3d49279) → after, 3 runs:
+damage 156 → 35-56, hits 7.7 → 1.3-2.7, auto_defend engagements 18-30 → 3-8. `33-bench-chasm-eaters-rim` (5 runs,
+mortal): sword 2 → 3 deaths (damage 82 → 109; feat/v1 already loses 2 of 5 there), bow 0 → 0.
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.

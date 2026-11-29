@@ -104,12 +104,92 @@ public static class CombatKit
             if (d >= bestDist) continue;
             int sinceContact = TicksSinceContact(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact)) continue;
-            if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
+            // Melee too: a swing through a wall does nothing (the metrics counted a Zombie behind one as hittable).
+            if (!ThreatRules.RecentContact(sinceContact) && !ClearHit(p, n, w.Style)) continue;
             best = n;
             bestDist = d;
         }
         return best;
     }
+
+    // ---- reachability ---------------------------------------------------------------------------------------------
+
+    private static readonly Reachability Reach = new();
+    private static readonly (int Type, uint Tick, bool Reach)[] ReachCache = new (int, uint, bool)[Main.maxNPCs];
+
+    /// <summary>Checks worked out (not served from the cache) since the game started.</summary>
+    public static int ReachChecks { get; private set; }
+
+    /// <summary>
+    /// Can this visible hostile get at the player soon (<see cref="Reachability.Threatens"/>)? Only those make
+    /// auto-defend engage, dodge or back off: a Zombie pressing against a wall between it and the player doesn't (user
+    /// report: "auto defense triggers even though the enemy can't physically reach me since there is a wall in between").
+    /// The walk is searched on the fair-vision grid (unknown cells count as open) and kept for
+    /// <see cref="Reachability.CacheTicks"/> per NPC slot.
+    /// </summary>
+    public static bool CanReach(Player p, NPC n)
+    {
+        bool shooter = IsShooter(n) || LosShooter(n);
+        return Reachability.Threatens(n.noTileCollide, n.boss, ThreatRules.ContactWithin(TicksSinceContact(n), ThreatRules.ReachContactTicks),
+            shooter && ShotsPassTiles(n), shooter && !ShotsPassTiles(n) && Collision.CanHit(n.position, n.width, n.height, p.position, p.width, p.height),
+            () => WalkReach(p, n));
+    }
+
+    private static bool WalkReach(Player p, NPC n)
+    {
+        int id = n.whoAmI;
+        if (id < 0 || id >= Main.maxNPCs) return true;
+        var c = ReachCache[id];
+        uint now = Main.GameUpdateCount;
+        if (c.Tick != 0 && c.Type == n.type && now >= c.Tick && now - c.Tick < Reachability.CacheTicks) return c.Reach;
+        using var perf = Observe.Perf.Measure("reflex.reach");
+        ReachChecks++;
+        var move = n.noGravity ? ReachMove.Flyer
+            : n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? ReachMove.Hopper : ReachMove.Walker;
+        bool r = Reach.CanReach(new GameTileGrid(p), move, Cells(n.position, n.width, n.height), Cells(p.position, p.width, p.height), OpensDoors(n));
+        ReachCache[id] = (n.type, now == 0 ? 1u : now, r);
+        return r;
+    }
+
+    private static CellRect Cells(Vector2 pos, int w, int h) =>
+        new((int)MathF.Floor(pos.X / 16f), (int)MathF.Floor(pos.Y / 16f),
+            (int)MathF.Floor((pos.X + Math.Max(1, w) - 1) / 16f), (int)MathF.Floor((pos.Y + Math.Max(1, h) - 1) / 16f));
+
+    /// <summary>Shooters whose projectiles pass through tiles: Demons' and Voodoo Demons' sickles, Fire Imps' burning
+    /// spheres, Goblin Sorcerers' Chaos Balls, Dark Casters' water bolts.</summary>
+    public static bool ShotsPassTiles(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp
+        or NPCID.GoblinSorcerer or NPCID.DarkCaster;
+
+    /// <summary>Shooters of tile-bound arrows: a threat with a clear line to the player (Collision.CanHit).</summary>
+    public static bool LosShooter(NPC n) => n.type is NPCID.GoblinArcher or NPCID.SkeletonArcher or NPCID.ElfArcher;
+
+    /// <summary>Does this hostile get through a closed door (wiki, Fighter AI: most fighters always, zombies and
+    /// skeletons only during a Blood Moon; the Goblin Peon breaks it)? Every walker counts during a Blood Moon.</summary>
+    public static bool OpensDoors(NPC n) =>
+        (Main.bloodMoon && !n.noGravity) || DoorOpeners.Contains(n.type);
+
+    private static readonly HashSet<int> DoorOpeners = new()
+    {
+        NPCID.BigBoned, NPCID.ShortBones, NPCID.GoblinPeon, NPCID.GoblinThief, NPCID.GoblinWarrior, NPCID.AngryBones,
+        NPCID.DoctorBones, NPCID.TheGroom, NPCID.TheBride, NPCID.GoblinScout, NPCID.Mummy, NPCID.DarkMummy, NPCID.LightMummy,
+        NPCID.BloodMummy, NPCID.Werewolf, NPCID.PossessedArmor, NPCID.Vampire, NPCID.Frankenstein, NPCID.FaceMonster,
+        NPCID.Lihzahrd, NPCID.PirateDeckhand, NPCID.PirateCorsair, NPCID.ZombieMushroom, NPCID.ZombieMushroomHat,
+        NPCID.RustyArmoredBonesAxe, NPCID.RustyArmoredBonesFlail, NPCID.RustyArmoredBonesSword,
+        NPCID.RustyArmoredBonesSwordNoArmor, NPCID.BlueArmoredBones, NPCID.BlueArmoredBonesMace,
+        NPCID.BlueArmoredBonesNoPants, NPCID.BlueArmoredBonesSword, NPCID.HellArmoredBones,
+        NPCID.HellArmoredBonesSpikeShield, NPCID.HellArmoredBonesMace, NPCID.HellArmoredBonesSword, NPCID.BoneLee,
+        NPCID.AngryBonesBig, NPCID.AngryBonesBigMuscle, NPCID.AngryBonesBigHelmet, NPCID.Scarecrow6, NPCID.Scarecrow7,
+        NPCID.Scarecrow8, NPCID.Scarecrow9, NPCID.Scarecrow10, NPCID.Splinterling, NPCID.ZombieElf, NPCID.ZombieElfBeard,
+        NPCID.ZombieElfGirl, NPCID.GingerbreadMan, NPCID.GrayGrunt, NPCID.GigaZapper, NPCID.VortexSoldier, NPCID.Butcher,
+        NPCID.CreatureFromTheDeep, NPCID.Fritz, NPCID.Nailhead, NPCID.BloodZombie, NPCID.SolarSpearman,
+        NPCID.ZombieMerman, NPCID.MaggotZombie,
+    };
+
+    /// <summary>Can the weapon's hit get through to <paramref name="n"/> (nothing solid in between)? Melee: vanilla's
+    /// swing check (Collision.CanHit, or the NPC passes through tiles); ranged: line of sight.</summary>
+    public static bool ClearHit(Player p, NPC n, WeaponStyle style) => style == WeaponStyle.Melee
+        ? n.noTileCollide || Collision.CanHit(p.position, p.width, p.height, n.position, n.width, n.height)
+        : LineOfSight(p, n);
 
     /// <summary>What auto-defend sees this tick (<see cref="DefendScan"/>).</summary>
     /// <param name="Target">The threat to shoot/swing at: in reach (<see cref="ThreatRules"/>), lowest
@@ -118,7 +198,12 @@ public static class CombatKit
     /// <param name="Nearby">Every visible hostile within <see cref="DodgeTiles"/>, for evasion (the target included).</param>
     /// <param name="NearestFlyer">Distance (tiles) to the nearest visible flying hostile (noGravity), +∞ if none: near a
     /// fatal drop a flyer can reach the player mid-jump over it (<see cref="RimGuard.FlyerAlertTiles"/>).</param>
-    public readonly record struct DefendView(NPC? Target, bool Danger, List<NPC> Nearby, float NearestFlyer = float.PositiveInfinity);
+    /// <param name="Passing">What passing fire may shoot at without stopping the walk: <paramref name="Target"/>, else
+    /// the best hostile that can't reach the player but can be hit (clear line, in reach / range). Never engaged.</param>
+    /// <param name="Unreachable">Visible hostiles within <see cref="DodgeTiles"/> left out because they can't get at the
+    /// player (<see cref="CanReach"/>).</param>
+    public readonly record struct DefendView(NPC? Target, bool Danger, List<NPC> Nearby, float NearestFlyer = float.PositiveInfinity,
+        NPC? Passing = null, int Unreachable = 0);
 
     /// <summary>Every visible hostile projectile that does damage, as <see cref="EnemyMotion"/> (tiles), with its fall
     /// estimated from last tick's vertical speed (<paramref name="seen"/>: the caller's per-projectile memory, sized
@@ -173,6 +258,9 @@ public static class CombatKit
         float flyer = float.PositiveInfinity;
         var nearby = new List<NPC>();
         GameTileGrid? grid = null;
+        NPC? passing = null;
+        float passingScore = float.MaxValue;
+        int unreachable = 0;
         foreach (var n in Main.npc)
         {
             if (!n.active || !Visibility.IsEntityVisible(n, screen, p)) continue;
@@ -182,6 +270,24 @@ public static class CombatKit
             if (!attackable && !TargetRules.IsUntouchableHazard(traits, n.damage)) continue;
             var off = Offset(p, n);
             float d = off.Length();
+            float range = ThreatRules.Range(w.Style, w.Reach, int.MaxValue, IsShooter(n));
+            // Beyond every distance below: nothing to decide (and no reach search).
+            if (d > Math.Max(DodgeTiles, n.noGravity ? Math.Max(range, RimGuard.FlyerAlertTiles) : range)) continue;
+            if (!CanReach(p, n))
+            {
+                // Can't get at the player (a wall, a closed door, a gap, a floor in between): no engaging, dodging,
+                // turning or backing off for it. Passing fire may still shoot it if the weapon's hit gets through.
+                if (d <= DodgeTiles) unreachable++;
+                if (!attackable || CultistRules.NeverShoot(n.type) || d > range) continue;
+                if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
+                float ps = ThreatRules.Priority(d, 0f, IsShooter(n), IsCaster(n));
+                if (ps < passingScore && ClearHit(p, n, w.Style))
+                {
+                    passing = n;
+                    passingScore = ps;
+                }
+                continue;
+            }
             if (d <= DodgeTiles) nearby.Add(n);
             if (n.noGravity && d < flyer) flyer = d;
             if (d <= ThreatRules.DangerTiles) danger = true;
@@ -197,10 +303,13 @@ public static class CombatKit
             float score = ThreatRules.Priority(d, closing, shooter, IsCaster(n));
             if (score >= bestScore) continue;
             if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
+            // A swing at a reachable hostile behind a block (around a corner) does nothing yet: it stays nearby (dodged)
+            // and becomes the target once the swing gets through.
+            if (w.Style == WeaponStyle.Melee && !ThreatRules.RecentContact(sinceContact) && !ClearHit(p, n, w.Style)) continue;
             best = n;
             bestScore = score;
         }
-        return new DefendView(best, danger, nearby, flyer);
+        return new DefendView(best, danger, nearby, flyer, best ?? passing, unreachable);
     }
 
     /// <summary>A visible hostile the weapon layer may use the weapon on (<see cref="OpportunisticFire"/>).</summary>
@@ -217,7 +326,6 @@ public static class CombatKit
         var screen = Visibility.Screen;
         var list = new List<FireTarget>();
         GameTileGrid? grid = null;
-        bool melee = w.Style == WeaponStyle.Melee;
         foreach (var n in Main.npc)
         {
             if (!n.active || n.life <= 0 || !TargetRules.IsAttackable(Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
@@ -226,8 +334,7 @@ public static class CombatKit
             float d = off.Length();
             if (d > maxTiles) continue;
             if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
-            bool clear = melee ? n.noTileCollide || Collision.CanHit(p.position, p.width, p.height, n.position, n.width, n.height)
-                : LineOfSight(p, n);
+            bool clear = ClearHit(p, n, w.Style);
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
             list.Add(new FireTarget(n, new FireCandidate(n.whoAmI, d, clear, n.life, closing, IsShooter(n), IsCaster(n))));
         }

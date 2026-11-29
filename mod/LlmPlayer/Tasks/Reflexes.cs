@@ -40,7 +40,10 @@ namespace LlmPlayer.Tasks;
 /// then it steps or jumps out of the way (safe columns only, never dropping through the floor). It aims and swings/shoots; it switches
 /// to its weapon only after a tool swing in progress ends (<see cref="HeldItemLease.Hold"/> waits; meanwhile "use" is
 /// released, so the swing does end). The previously held item comes back (<see cref="EndDefense"/>) before the task
-/// ticks again, so a task lease that swapped a main-inventory tool into the hotbar finds it where it left it.</item>
+/// ticks again, so a task lease that swapped a main-inventory tool into the hotbar finds it where it left it.
+/// Only hostiles that can get at the player count (<see cref="CombatKit.CanReach"/>: no wall, closed door it can't open,
+/// gap or floor in between; shooters with a clear shot; tile passers always): user report "auto defense triggers even
+/// though the enemy can't physically reach me since there is a wall in between".</item>
 /// <item>Passing fire (<see cref="PassingTarget"/>, move_to <c>passing_fire</c>, default on): a walk the defence doesn't
 /// pause (defend false, a stalled defence released) still shoots / swings at auto-defend's target on plain walking steps,
 /// without stopping.</item>
@@ -187,7 +190,8 @@ public static class Reflexes
         bool engaged = threat != null || view.Danger || rimAlert || incoming != null;
         var (nearest, nearestName) = NearestHostile(p, view);
         var stall = Stall.Tick(new StallInputs(engaged && cfg.AutoDefend, phase == TaskPhase.Defendable, nearest,
-            HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceContactHurt <= 1));
+            HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceContactHurt <= 1, Target: threat != null,
+            HurtRecently: CombatKit.TicksSinceContactHurt <= ThreatRules.ReachContactTicks));
         if (stall.Released) StallReleased(task, view, nearestName);
         if (stall.Reengaged)
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_reengaged", Name = nearestName, Distance = MathF.Round(nearest, 1), Paused = task?.Name });
@@ -256,18 +260,22 @@ public static class Reflexes
         using (Observe.Perf.Measure("reflex.dodge")) intent = Dodge(p, threat, view.Nearby, rim, incoming);
         // Off the rim first: walking away from the edge beats any dodge there (a dodge hop on the rim is what the next
         // hit's knockback throws over it).
-        if (rim.BackOff != 0 && recover == null)
+        // Once per episode (RimBackOffGate): a hit, the attacker on that side or a long walk hands the movement back to
+        // the fight, and no new back-off follows for a while (seen in instance 0: back-off and defence alternated at a
+        // lake edge, "rim_back_off edgeLeft 3" over and over, until the player died).
+        var gateMain = threat ?? Nearest(p, view.Nearby);
+        var gate = recover != null ? default : RimGate.Tick(new RimGateInputs(rim.BackOff,
+            gateMain == null ? 0 : Math.Sign(gateMain.Center.X - p.Center.X),
+            gateMain != null && CombatKit.Offset(p, gateMain).Length() <= RimBackOffGate.BlockTiles,
+            Hurt: CombatKit.TicksSinceHurt <= 1));
+        if (gate.Started)
         {
-            if (!_backingOff)
-            {
-                _backingOff = true;
-                RimBackOffs++;
-                Report(new { Kind = "rim_back_off", Dir = rim.BackOff, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
-                    $"reflex: backing off a fatal drop ({(rim.BackOff < 0 ? "left" : "right")}) before fighting");
-            }
-            intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, rim.BackOff);
+            RimBackOffs++;
+            Report(new { Kind = "rim_back_off", Dir = rim.BackOff, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
+                $"reflex: backing off a fatal drop ({(rim.BackOff < 0 ? "left" : "right")}) before fighting");
         }
-        else if (rim.BackOff == 0) _backingOff = false;
+        if (gate.Aborted) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "rim_back_off_end", Reason = "fighting here", EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right) });
+        if (gate.Dir != 0) intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, gate.Dir);
         if (recover is { } r) intent = intent with { Left = r < 0, Right = r > 0, Jump = false };
         if (threat != null && _weapon is { } w)
         {
@@ -295,7 +303,9 @@ public static class Reflexes
     /// DefendStall, a target the defence hasn't engaged yet) may shoot at in passing, without stopping: auto-defend's
     /// weapon and target (<see cref="CombatKit.DefendScan"/>: in reach / range with line of sight, fair vision), only
     /// with auto-defend on. Seen in game: "move_to: attack uptime 0% (hittable 976 ticks, weapon used 0)" walking
-    /// through goblins with defend false. The scan auto-defend made this tick is reused.
+    /// through goblins with defend false. The scan auto-defend made this tick is reused. A hostile that can't reach the
+    /// player (<see cref="CombatKit.CanReach"/>: behind a wall, across a gap) never pauses the walk, but passing fire
+    /// still shoots it when the hit gets through (<see cref="CombatKit.DefendView.Passing"/>).
     /// </summary>
     public static (NPC Npc, Weapon W)? PassingTarget(Player p)
     {
@@ -306,7 +316,7 @@ public static class Reflexes
             _scanView = _weapon != null ? CombatKit.DefendScan(p, _weapon) : default;
             _scanTick = Main.GameUpdateCount;
         }
-        if (_weapon is not { } w || _scanView.Target is not { } t) return null;
+        if (_weapon is not { } w || _scanView.Passing is not { } t) return null;
         _loadout.ApplyAmmo(p);
         _passingAmmo = true;
         return (t, w);
@@ -645,7 +655,7 @@ public static class Reflexes
         public static readonly RimView None = new(int.MaxValue, int.MaxValue, false, 0);
     }
 
-    private static bool _backingOff;
+    private static readonly RimBackOffGate RimGate = new();
     private static bool _recovering;
 
     /// <summary>Times auto-defend backed off a rim / steered against knockback over a fatal drop since the game started.</summary>
@@ -1099,7 +1109,8 @@ public static class Reflexes
         _weapon = null;
         _targetId = -1;
         _lastUse = _lastJump = false;
-        _backingOff = _recovering = false;
+        RimGate.Reset();
+        _recovering = false;
         _evasion.Reset();
         Stall.Reset();
         _pauseReflex = _pauseWho = null;
