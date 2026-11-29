@@ -431,6 +431,26 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
   ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
 
+- Full stops, causes and planned stops (flowhook): a "full stop mid-path" is a tick standing still (< 0.05 px/tick) on
+  flat ground right after running or being in the air, in a walk / jump / fall step: mostly a landing with no sideways
+  speed, after which the walk needs ~12 ticks to get going again (the user's "it stops at that block for a fraction of a
+  second"). `get_metrics` now returns `stopCauses` (cause → count) and the stop flag names the top two ("…; mostly
+  Walk→Fall 31, replan 12"): `replan` (a new path took over within 30 ticks), `after reflex` (a reflex had the controls
+  within 45 ticks), `torch` (pausing to place one), `before Dig` / `before BuildPlatform` / … (work within the next 3
+  steps), `Walk→Jump` (the step it stopped in → the next move of another kind), `path end`, else the step's kind
+  (`StopCause.Of`). Not counted (planned, `PlannedStop`): standing at the stand the next step works from, and the 12
+  ticks after a work step ended (the landing on a platform a climb just placed); with the old rules a third of all
+  "stops" were those. Reproduced without the game: the real-terrain fuzz (640 walks over terrain crops) counts the same
+  metric: 45.4 stops per minute of walking with the old rules (instance 0: 49-58), 43.0 with the planned-stop rules on
+  feat/v1 e6f3992, 34.4 after the flowhook change (1499 → 1022 stops, path ticks 125 k → 107 k); `STOP_DEBUG=1` lists
+  the stops by the step that just ended and the one that follows. What is left: landings in vertical jump chains
+  (zigzag climbs: no sideways speed to keep), turns, drops whose landing has no room to run on.
+  `114-cave-mix-course-bench` (dark corridor with plugs, pits, torches and a rope underground) does not reproduce it
+  (0-4 stops a run): a flat corridor has no landings.
+- Flow and hook scenarios: `110-flow-chain-course(-bench)` (landings followed by another jump, a step-up, a drop, a
+  turn; `allow_hook: false`): move_to 13.7-13.8 s on feat/v1 e6f3992 → 12.1-12.2 s (3 runs each).
+  `111-hook-cliff20`, `112-hook-gap12`, `113-hook-shaft60` (+ `-bench` with the `allow_hook false` variant): see
+  [hook.md](hook.md).
 - `98-goblin-town-fight-move` (benchmark): a sky town (two wooden houses with doors 3 tiles apart, a low wall) and 12
   goblins; Musket with auto-defend. Variants: move_to `defend:false` across the town, move_to with auto-defend pausing,
   attack all kite then pick_up_items, and attack all kite over 3 waves then pick_up_items (3 runs each). Before

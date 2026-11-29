@@ -35,6 +35,14 @@ public readonly record struct FollowerOutput(ControlIntent Intent, FollowerStatu
 /// once high enough), a drop is run off at speed, and in the air the key stays held while the predicted landing is on
 /// the path ahead (same row, room to stop). Only when no such arc is clean (touches nothing, lands on full blocks) the
 /// careful way below is used.</item>
+/// <item>Landings flow into the next move (user report: "it knows where it is going to land and it stops at that block
+/// for a fraction of a second"): a carried arc may land on any stand of the path ahead, on the approach of the next
+/// jump or short of its stand on the same floor, and chains of drops and jumps are run through
+/// (<see cref="LandsOnRun"/>, <see cref="FlowsOn"/>); a careful landing comes down anywhere on the stands the path walks
+/// on from (<see cref="Window"/>) and settles on the side the next step leaves by (<see cref="LandingAim"/>); a drop
+/// with such a landing zone is run off at speed (<see cref="DropHasRoom"/>); a stand run past on its own row counts
+/// as done.</item>
+/// <item>Hook / HookHang: the grappling hook (<see cref="HookRide"/>, <see cref="HookSim"/>).</item>
 /// <item>Jump (|dx| ≥ 2): run to the support edge (or a wall) and take off there, hold jump to the apex, steer and
 /// brake in the air. |dx| ≤ 1: take off near the source. Landing back on the source retries (3 attempts); landing
 /// anywhere else reports NeedsReplan.</item>
@@ -979,7 +987,25 @@ public sealed class PathFollower
         float dist = (Tx(src) - k.X) * dir;
         if (dist > top * top / (2f * _brake) + 2f) return true;
         if (!k.OnGround || k.VelX * dir < 0.5f / PlayerPhysics.TilePx) return false;
-        return RunsOff(Cached(_grid), k, dir, drop, runEnd);
+        return RunsOff(Cached(_grid), k, dir, drop, runEnd) || DropHasRoom(drop, src, dir, top);
+    }
+
+    /// <summary>
+    /// A drop run off at speed without a predicted landing (slopes or half blocks below: <see cref="RunningArc"/>
+    /// declines): the landing window of the drop (<see cref="Window"/>: its stand and the stands the path walks on
+    /// from it, with open air above them up to the edge's height) is long enough for the whole flight at top speed plus
+    /// the room to stop. The body can then come down anywhere in it and is on the path. (The walk used to brake to a
+    /// standstill at the edge of every such 2-3 row drop: in the real-terrain fuzz ~250 of 1700 full stops.)
+    /// </summary>
+    private bool DropHasRoom(int drop, TilePoint src, int dir, float top)
+    {
+        var t = _steps[drop].Pos;
+        int rows = t.Y - src.Y;
+        if (rows < 2 || rows > MaxCarryFall || t.X - src.X != dir) return false;
+        var w = Window(drop, src, _grid!, cache: false);
+        if (w.Run != dir) return false;
+        float ticks = MathF.Sqrt(2f * (rows + 1) * PlayerPhysics.TilePx / _gravityPx) + 2f;
+        return w.Hi - w.Lo >= top * ticks + top * top / (2f * _brake) + 0.5f;
     }
 
     /// <summary>Carried landings checked ahead of one (a chain of drops / jumps run through without stopping).</summary>
@@ -1149,6 +1175,13 @@ public sealed class PathFollower
         }
         return a;
     }
+
+    /// <summary>Step n walks on the same way from the stand before it: a walk on the level or a row up / down (a slope,
+    /// a half block), or a step up. Every such stand is on the path, so a careful landing may come down on any of them
+    /// (<see cref="Window"/>).</summary>
+    private bool WalksOn(int n, int dir) =>
+        _steps[n].Kind is MoveKind.Walk or MoveKind.StepUp && _steps[n].Pos.X - _steps[n - 1].Pos.X == dir
+        && Math.Abs(_steps[n].Pos.Y - _steps[n - 1].Pos.Y) <= 1 && (_grid == null || !BodyInLiquidOrLava(_grid, _steps[n].Pos));
 
     private bool IsFlatWalk(int n, int dir) =>
         _steps[n].Kind == MoveKind.Walk && _steps[n].Pos.Y == _steps[n - 1].Pos.Y && _steps[n].Pos.X - _steps[n - 1].Pos.X == dir;
@@ -1492,7 +1525,7 @@ public sealed class PathFollower
 
     /// <summary>
     /// The landing window of step <paramref name="i"/> (reached from <paramref name="from"/>). When the path walks on
-    /// the same way over flat ground (plain Walk steps on the landing's row) the window goes on over those stands, as far
+    /// the same way over walkable ground (Walk steps on the level or a row up / down, step-ups) the window goes on over those stands, as far
     /// as the air above them is open up to the highest a jump from here gets: landing anywhere on that flat is on the
     /// path (every stand there was planned), nothing can catch the body on the way down, and the speed limit of
     /// <see cref="WindowKey"/> leaves room to stop before the flat's end. So a careful landing no longer brakes to a
@@ -1509,18 +1542,25 @@ public sealed class PathFollower
         if (dir != 0 && !BodyInLiquidOrLava(grid, t))
         {
             int top = Math.Min(from.Y, t.Y) - 10;
-            while (n < MaxLandRun && i + n + 1 < _steps.Count && IsFlatWalk(i + n + 1, dir))
+            while (n < MaxLandRun && i + n + 1 < _steps.Count && WalksOn(i + n + 1, dir))
             {
                 int col = dir > 0 ? t.X + n + 2 : t.X - n - 1; // the column the window grows into
                 bool clear = true;
-                for (int r = top; r <= t.Y && clear; r++) clear = grid.Get(col, r) is { Kind: TileKind.Air, Web: false };
+                for (int r = top; r <= _steps[i + n + 1].Pos.Y && clear; r++) clear = grid.Get(col, r) is { Kind: TileKind.Air, Web: false };
                 if (!clear) break;
                 n++;
             }
         }
         if (dir > 0) hi += n;
         else lo -= n;
-        var w = new LandWindow(lo, hi, n > 0 ? Tx(t) : LandingAim(i, grid), n > 0 ? dir : 0);
+        // No flat to go on over, but the path goes on the same way with a move that is run into (a step up, a walk down
+        // a slope, the next jump's run-up): no braking to a standstill inside the stand's own two columns either, only
+        // slow enough to stop before their far side. (Natural terrain is mostly this: in the real-terrain fuzz the walk
+        // came to a full stop on landing ~45 times per minute of walking, as in instance 0's play metrics.)
+        bool on = n == 0 && dir != 0 && i + 1 < _steps.Count && Math.Sign(_steps[i + 1].Pos.X - t.X) == dir
+                  && Flowing(_steps[i + 1], t) && !(_steps[i + 1].Kind == MoveKind.Jump && Math.Abs(_steps[i + 1].Pos.X - t.X) <= 1)
+                  && !BodyInLiquidOrLava(grid, t) && ShaftLaunch(grid, t, _steps[i + 1].Pos, dir) == 0;
+        var w = new LandWindow(lo, hi, n > 0 || on ? Tx(t) : LandingAim(i, grid), n > 0 || on ? dir : 0);
         if (cache)
         {
             _win = w;

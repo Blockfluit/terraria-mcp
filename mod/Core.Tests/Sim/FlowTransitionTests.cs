@@ -220,8 +220,16 @@ public class FlowTransitionTests(ITestOutputHelper output)
         return new(6000, false, "timeout", stops, still, slow, replans, turns);
     }
 
+    /// <summary>
+    /// Measured (ticks over the ideal = path length at top speed; full stops): before the flowhook change (feat/v1
+    /// e6f3992) 9328 ticks, 14 stops, 38 still ticks over the list; after 8381 ticks, 8 stops (4 of them the turns of
+    /// zigzag-up5, 1 each in zigzag-down4 / drop-then-back: a turn; 2 in halfblock-stairs). Per course before → after:
+    /// stairs-down3-tread4 533 → 379, stairs-down4-tread3 540 → 346, gaps3-island3 479 → 411, up2-then-step1 469 → 368,
+    /// platform-stairs 430 → 351, halfblock-stairs 559 → 459, stairs-up2-tread3 536 → 463 (3 stops → 0). Tight stairs
+    /// up (2-3 rows every 3-4 tiles) still lose speed against the next step's wall: there is no room for the run-up.
+    /// </summary>
     [Fact]
-    public void Measure()
+    public void LandingsFlowIntoTheNextMove()
     {
         int total = 0, totalStops = 0, totalStill = 0;
         foreach (var c in Courses)
@@ -231,10 +239,17 @@ public class FlowTransitionTests(ITestOutputHelper output)
             total += r.Ticks;
             totalStops += r.Stops;
             totalStill += r.StillTicks;
+            Assert.True(r.Arrived && rm.Arrived, $"{c}: {r.Hurt} / {rm.Hurt}");
+            Assert.Null(r.Hurt);
+            Assert.Equal(0, r.Replans);
+            Assert.True(r.Stops <= Math.Max(r.Turns, c == "halfblock-stairs" ? 3 : 0), $"{c}: {r.Stops} full stops ({r.Turns} turns)");
+            if (c.StartsWith("stairs-down") && c != "stairs-down2-tread3" || c.StartsWith("gaps") || c.Contains("then-step") || c == "platform-stairs")
+                Assert.True(r.Ticks - r.Ideal <= 15, $"{c}: +{r.Ticks - r.Ideal} ticks over the ideal");
             output.WriteLine($"{c,-22} {r.Ticks,5} ticks (+{r.Ticks - r.Ideal,4})  stops {r.Stops,2} (turns {r.Turns})  still {r.StillTicks,3}  below 90% {r.SlowTicks,3}  mirrored {rm.Ticks,5}/{rm.Stops}" +
                              $"{(r.Arrived ? "" : " FAILED " + r.Hurt)}{(rm.Arrived ? "" : " MIRROR FAILED " + rm.Hurt)}{(r.Replans > 0 ? $" replans {r.Replans}" : "")}");
         }
         output.WriteLine($"total {total} ticks, {totalStops} stops, {totalStill} still ticks");
+        Assert.True(total <= 8700, $"total {total} ticks");
     }
 
     [Theory]

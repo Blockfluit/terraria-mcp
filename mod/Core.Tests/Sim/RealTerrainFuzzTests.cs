@@ -276,6 +276,8 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
         // FUZZ_EVERY=n (diagnostic): every n-th case only (fog runs are slow).
         int every = int.TryParse(Environment.GetEnvironmentVariable("FUZZ_EVERY"), out int ev) && ev > 1 ? ev : 1;
         var cases = Fixtures.SelectMany(Cases).Where((_, i) => i % every == 0).ToList();
+        MoveToSim.StopsAll = MoveToSim.PathTicksAll = 0;
+        lock (MoveToSim.StopCausesAll) MoveToSim.StopCausesAll.Clear();
         var results = new Result[cases.Count];
         // Half the cores: each run's PlanJob searches on the thread pool while the run spins waiting for it.
         var par = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) };
@@ -294,6 +296,7 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
                       $"{results.Average(r => r.Switches):F2} per move, wasted {results.Sum(r => r.Wasted)} tiles " +
                       $"({results.Average(r => r.Wasted):F1} per move)");
         if (HookShots > 0) sb.AppendLine($"hooks thrown {HookShots}");
+        sb.AppendLine($"full stops mid-path {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {MoveToSim.StopsAll * 3600.0 / Math.Max(1, MoveToSim.PathTicksAll):F1} per minute of walking" + (MoveToSim.StopCausesAll.Count > 0 ? "; causes: " + string.Join(", ", MoveToSim.StopCausesAll.OrderByDescending(kv => kv.Value).Take(Environment.GetEnvironmentVariable("STOP_DEBUG") != null ? 45 : 8).Select(kv => $"{kv.Key} {kv.Value}")) : ""));
         sb.AppendLine("verdicts: " + string.Join(", ", results.GroupBy(r => r.V).Select(g => $"{g.Key} {g.Count()}")));
         sb.AppendLine("events (Stuck/NeedsReplan/plan failures, by kind):");
         foreach (var e in results.SelectMany(r => r.Events).GroupBy(Kind).OrderByDescending(g => g.Count()))
@@ -309,11 +312,16 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
         int hurt = results.Count(r => r.V is Verdict.Hurt or Verdict.Drowning);
         Assert.True(arrival >= MinArrival, $"arrival {arrival:P1} < {MinArrival:P0}\n{sb}");
         Assert.True(hurt <= MaxHurt, $"{hurt} hurt/drowning runs\n{sb}");
+        // Full stops mid-path as the play metric counts them (instance 0 showed 49-58 per minute of walking in caves;
+        // this fuzz 43.0 before the flowhook change with the same planned-wait rules, 34.4 after).
+        if (every == 1 && Environment.GetEnvironmentVariable("FUZZ_HOOK") != "1")
+            Assert.True(MoveToSim.StopsAll * 3600.0 / Math.Max(1, MoveToSim.PathTicksAll) <= MaxStopsPerMinute, $"full stops per minute of walking\n{sb}");
     }
 
     /// <summary>Aggregate floors the fuzz holds (raise them as navigation improves).</summary>
     private const double MinArrival = 0.97;
     private const int MaxHurt = 0;
+    private const double MaxStopsPerMinute = 38;
 
     private static string Line(IEnumerable<Result> rs)
     {
