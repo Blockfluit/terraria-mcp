@@ -65,7 +65,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-48 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+50 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -87,6 +87,7 @@ The index below is generated; do not edit between the markers.
 | [`get_inventory`](MCP-tools.md#get_inventory) | read-only | Hotbar, inventory, armor, accessories, ammo and coins, with weapon/tool/consumable tags. |
 | [`list_recipes`](MCP-tools.md#list_recipes) | read-only | Recipes craftable now, or every recipe for a named item. |
 | [`check_housing`](MCP-tools.md#check_housing) | read-only | Vanilla housing query for a room, plus residents, homeless NPCs and who could move in. |
+| [`check_biome`](MCP-tools.md#check_biome) | read-only | The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check). |
 | [`get_boss_info`](MCP-tools.md#get_boss_info) | read-only | Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated). |
 
 **Tasks**
@@ -124,6 +125,7 @@ The index below is generated; do not edit between the markers.
 | Tool | Kind | Purpose |
 |---|---|---|
 | [`place`](MCP-tools.md#place) | async task | Place one block, platform, torch or piece of furniture. |
+| [`plant`](MCP-tools.md#plant) | async task | Plant grass seeds (e.g. Jungle Grass Seeds on Mud) on every reachable exposed soil tile of an area. |
 | [`build_platforms`](MCP-tools.md#build_platforms) | async task | Lay rows of platforms or blocks (bridges, floors, boss arenas). |
 | [`build_house`](MCP-tools.md#build_house) | async task | Build a valid town-NPC house from your own materials, crafting what is missing. |
 | [`shelter`](MCP-tools.md#shelter) | async task | Wall yourself in where you stand (box), dig a covered hole or build a partial pillbox (auto picks), e.g. to wait out a night in the wild. |

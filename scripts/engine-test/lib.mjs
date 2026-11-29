@@ -74,6 +74,22 @@ export function compare(spec, n) {
 }
 
 /**
+ * Failures of a step's `expect_reply` against the bridge reply: keys are dotted paths ("arena.allEnough",
+ * "here.jungleTiles"); a boolean or string spec must be equal, a number or comparison string (">=140") is compared.
+ */
+export function checkReply(expect = {}, reply) {
+  const f = [];
+  for (const [path, spec] of Object.entries(expect)) {
+    const v = path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), reply);
+    const ok = typeof spec === "boolean" || (typeof spec === "string" && !/^\s*(>=|<=|==|>|<)?\s*-?\d/.test(spec))
+      ? v === spec
+      : typeof v === "number" && compare(spec, v);
+    if (!ok) f.push(`${path} = ${JSON.stringify(v)}, expected ${spec}`);
+  }
+  return f;
+}
+
+/**
  * Failures (strings) of `expect` against what the run saw: {report (last waited task's report), state (get_state),
  * inventory (get_inventory), deathsBefore, deathsAfter}. Empty = pass. All coordinates already absolute.
  */
@@ -246,6 +262,7 @@ export function benchRow(label, seen) {
     life: seen.state?.life ?? null,
     travelled: r.travelledTiles ?? null,
     ammoLeft: r.ammoLeft ?? null,
+    enragedS: r.enragedS ?? null,
     reason: seen.report?.reason ?? "",
     ...(seen.items ? { items: seen.items } : {}),
   };
@@ -279,6 +296,7 @@ export function summarize(rows) {
     hits: mean(rs.filter((r) => r.hits != null).map((r) => r.hits)),
     enemyKills: mean(rs.filter((r) => r.kills != null).map((r) => r.kills)),
     bossLeftPct: mean(rs.filter((r) => r.bossLeftPct != null).map((r) => r.bossLeftPct)),
+    enragedRuns: rs.filter((r) => r.enragedS > 0).length,
     ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
       .map((n) => [n, mean(rs.map((r) => r.items?.[n] ?? 0))])) } : {}),
   }));
@@ -289,9 +307,9 @@ export function summaryTable(sum) {
   const f = (v, d = 0) => (v == null ? "-" : v.toFixed(d));
   // bench_items: one more column, the mean gain of each listed item per run.
   const items = sum.some((s) => s.items);
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % |" + (items ? " items gained / run |" : ""),
-    "|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "")];
-  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} |`
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : ""),
+    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "")];
+  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} | ${s.enragedRuns ?? 0} |`
     + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : ""));
   return lines.join("\n");
 }

@@ -22,6 +22,17 @@ public static class ObserveCommands
     {
         CommandRouter.Register("get_state", _ => StateReader.Read(), isAction: false);
 
+        // Jungle biome check (Queen Bee enrages outside the Underground Jungle): the game's count here, seen-tile counts
+        // along an optional arena row x1..x2 at y (default the player's row).
+        CommandRouter.Register("check_biome", p =>
+        {
+            int? Opt(string n) => Params.Has(p, n) ? Params.Int(p, n) : null;
+            int? x1 = Opt("x1"), x2 = Opt("x2");
+            if ((x1 == null) != (x2 == null)) throw new CommandError(ErrorCodes.BadParams, "give both x1 and x2 (the arena's columns), or neither");
+            if (x1 != null && Math.Abs(x2!.Value - x1.Value) > 3000) throw new CommandError(ErrorCodes.BadParams, "arena is at most 3000 wide");
+            return JungleCheck.Read(Main.LocalPlayer, x1, x2, Opt("y"));
+        }, isAction: false);
+
         // Open or close a door in interaction reach, like a right-click (vanilla WorldGen.OpenDoor/CloseDoor path).
         CommandRouter.Register("door", p =>
         {

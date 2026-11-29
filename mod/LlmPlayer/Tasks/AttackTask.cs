@@ -506,6 +506,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Queen Bee enrages outside the Underground Jungle (the player's own biome and layer, which get_state shows).
         string? enrage = npc.type == NPCID.QueenBee
             ? BossFacts.QueenBeeEnrage(p.ZoneJungle, p.position.Y < Main.worldSurface * 16.0, Observe.StateReader.Biome(p)) : null;
+        if (enrage != null) _stats.EnragedTicks++;
         if (enrage != null && !_enrageNoted)
         {
             _enrageNoted = true;
