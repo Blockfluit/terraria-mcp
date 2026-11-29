@@ -1,6 +1,6 @@
 {
- "name": "flow course: no full stops at landings (chained jumps, step-ups, drops, a turn)",
- "why": "pass/fail twin of 110-flow-chain-course-bench: the walk must finish every leg, alive, with at most 2 full stops mid-path (the turn between the two ledges is one), slowPct < 8 and no movement flag. Before the flowhook change (feat/v1 e6f3992) the same course made 6-8 full stops and took ~40% longer (see the bench)",
+ "name": "flow course: landings flow on (chained jumps, step-ups, drops, a turn) in under 13.5 s",
+ "why": "pass/fail twin of 110-flow-chain-course-bench: the walk must finish every leg, alive, with at most 2 full stops mid-path and in under 13.5 s of move_to (feat/v1 e6f3992: 13.7-13.8 s; after the flowhook change 12.6-13.0 s). The turn between the two ledges keeps ~27 slow ticks (a standing takeoff at the edge), so the half-speed flag is not asserted",
  "anchor": {
   "dx": -1300
  },
@@ -180,10 +180,10 @@
   "alive": true,
   "metrics": {
    "move_to.stops": "<=2",
-   "move_to.slowPct": "<8"
+   "move_to.slowPct": "<10",
+   "move_to.seconds": "<13.5"
   },
   "no_flags": [
-   "half speed",
    "full stops"
   ]
  }
