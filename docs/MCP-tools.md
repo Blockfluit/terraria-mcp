@@ -907,4 +907,18 @@ Sources: terraria.wiki.gg [Guide:Practical tips](https://terraria.wiki.gg/wiki/G
 - Hostiles falling in: the column gets a lid of two blocks over your head (a reflex); that lid is mined on the next
   trip down only by `move_to` (it digs), so prefer resuming right away.
 
+## Measured (engine, `scripts/engine-test/flows/hellevator.mjs`, 3 runs each)
+
+500-row column with a 13-row cave, a 6-tile and a 55-tile water pocket in the column (a lit cave below-left), a lake
+beside it, a 41-row cave across it, lava 2 columns away and lava touching it, sand:
+
+| | this playbook (dig_column + drain …) | old dig_shaft (rope all the way) |
+|---|---|---|
+| columns the body used outside x..x+1 while digging | none | 40 (sidesteps to x+41; 2 rope segments) |
+| calls (LLM decisions) | 11 (6 stops: bucket drain, channel drain, wall_liquid, drops rope, lava_margin 1, bucket lava) | 1 |
+| digging time | ~505 game s, of it ~45 s draining (the 55-tile pocket: channel, 42 s) | ~623 game s |
+| rope / torches | 60 rope (46 for the cave crossing, 14 at the bottom) / 22 torches | 358 rope / 36 torches |
+| damage | 0 | 0 |
+| later trip down (move_to from beside the mouth) | 15.8-17.1 s, 0 damage, one fall onto the bottom rope | rides the rope (~37 rows/s) |
+
 ```
