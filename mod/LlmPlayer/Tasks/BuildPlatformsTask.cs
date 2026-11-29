@@ -82,6 +82,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private readonly HashSet<TilePoint> _protectedAbove = new();
     /// <summary>Times the player stepped back from the bridge's tip before placing over danger (<see cref="BridgeTip"/>).</summary>
     private int _tipRetreats;
+    /// <summary>Row tiles left unattachable after the row had started: the bridge is cut off (fails the task).</summary>
+    private int _cutOff;
 
     public string Name => "build_platforms";
     public string? Reason { get; private set; }
@@ -124,7 +126,15 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         for (int pass = 0; pass < 4; pass++)
         {
             if (_target == null && !PickTarget(p))
+            {
+                if (_cutOff > 0)
+                {
+                    var (fx, fy) = StateReader.StandingTile(p);
+                    return Finish(ctx, GameTaskStatus.Failed,
+                        $"the row is cut off: {_cutOff} tiles left with nothing to attach to (you are at ({fx},{fy}); knocked off the bridge?): " + Summary("stopped"));
+                }
                 return Finish(ctx, GameTaskStatus.Succeeded, Summary("done"));
+            }
             var t = _target!.Value;
 
             if (_clearAbove > 0 && !_targetIsSupport && ClearCorridor(ctx, p, t) is { } clearing) return clearing;
@@ -316,6 +326,10 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
             }
             if (i < 0)
             {
+                // A single row that already has tiles of ours but whose rest can't attach: the row is cut off (a tile out
+                // of reach left a gap, e.g. the player was knocked off the bridge). Seen in the engine (46): three later
+                // pieces "succeeded" with 0 placed while the player sat in the lava below.
+                if (_rowYs.Count == 1 && (_placed > 0 || _skips.ByReason.ContainsKey("out of reach"))) _cutOff = _remaining.Count;
                 foreach (var t in _remaining) _skips.Add(t, "nothing to attach to");
                 _remaining.Clear();
                 continue;

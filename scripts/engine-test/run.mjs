@@ -123,6 +123,7 @@ async function runScenario(b, sc) {
       continue;
     }
     const r = await b.call(step.method, step.params ?? {});
+    if (b.trace) b.trace.push({ wall: Date.now(), event: "step", i, method: step.method, reply: r.error ?? r.result });
     // A benchmark run that ended in a death stops here (the remaining steps can't run while dead); it is counted.
     if (r.error && sc.benchmark && ((await b.call("get_state")).result?.life ?? 1) <= 0) break;
     if (r.error) {
@@ -206,6 +207,14 @@ await Promise.all(ports.map(async (port) => {
       const sc = queue.shift();
       let r;
       try { r = await runScenario(b, sc); } catch (e) { r = { failures: [String(e.message ?? e)] }; }
+      if (b.trace?.length) {
+        // A run that failed before its end (the trace is written there): dump what it saw.
+        const st = (await b.call("get_state")).result;
+        fs.mkdirSync(process.env.ENGINE_TRACE, { recursive: true });
+        fs.writeFileSync(path.join(process.env.ENGINE_TRACE, `FAILED-${(sc.label ?? sc.name).replace(/[^a-z0-9]+/gi, "-").slice(0, 50)}-${Date.now()}.json`),
+          JSON.stringify({ name: sc.name, label: sc.label, failures: r.failures, state: st, events: b.trace }, null, 1));
+        b.trace = [];
+      }
       if (sc.benchmark && r.bench) r.failures = []; // benchmarks measure; they don't pass or fail
       if (b.sock.destroyed) {
         // The bridge serves one client: another connection (call.mjs, instance.sh status) drops ours. That scenario
