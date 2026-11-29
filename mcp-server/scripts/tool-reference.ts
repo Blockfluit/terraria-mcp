@@ -114,6 +114,8 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
     tools: {
       talk_to_npc: "Walk into talk range of a town NPC, open its chat and read its shop.",
       buy: "Buy items from a town NPC's shop with your own coins.",
+      sell: "Sell inventory items to a town NPC's shop (1/5 of value, happiness applies).",
+      nurse_heal: "Pay the Nurse to restore all life and remove debuffs.",
     },
   },
   {
@@ -124,7 +126,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       chest_withdraw: "Take items out of the open chest (item or Loot All).",
       close_chest: "Close the open chest.",
       loot_chest: "open_chest + Loot All + close_chest in one task.",
-      use_bed: "Set the spawn point at a bed.",
+      use_bed: "Set the spawn point at a bed, or sleep in it to fast-forward time (5x) until a clock time.",
     },
   },
 ];

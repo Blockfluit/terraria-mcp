@@ -165,6 +165,13 @@ public static class InventoryCommands
             }
             if (LlmPlayer.Tasks.CombatKit.IsExplosive(item.shoot))
                 throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is an explosive: use_item never throws explosives (they destroy tiles, furniture and walls in a radius): use blast, which checks the radius and keeps you clear");
+            // Teleports away (Recall Potion, mirrors, phones, conches) are refused while Horrified or while a boss that
+            // follows you (Queen Bee) is alive, unless force: true (docs/wiki-audit.md item 8).
+            var bossesAlive = Main.npc.Where(n => n.active && LlmPlayer.Observe.EntityReader.IsBoss(n))
+                .Select(n => NPCID.Search.TryGetName(n.type, out var bn) ? bn : n.TypeName).ToList();
+            if (Core.Npc.TeleportGuard.Refusal(ItemLookup.InternalName(item.type), item.Name, pl.HasBuff(BuffID.Horrified),
+                    bossesAlive, Params.Bool(p, "force", false)) is { } tpNo)
+                throw new CommandError(ErrorCodes.BadParams, tpNo);
             if (item.potion && pl.potionDelay > 0)
                 throw new CommandError(ErrorCodes.BadParams, $"potion sickness: can't drink {item.Name} for another {(pl.potionDelay + 59) / 60}s");
             // A use_item already running (e.g. buff potions drunk one after another): queue behind it instead of

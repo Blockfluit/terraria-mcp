@@ -300,7 +300,7 @@ Blaster (10 Hellstone Bars); Muramasa → keep for Night's Edge later.
 ### G. Arms Dealer
 
 `talk_to_npc {name: "Arms Dealer"}` (reads the shop), `buy {name: "Arms Dealer", item: "Minishark"}` (35 gold) and
-Musket Balls. Needs coins: sell nothing (no sell tool), so coins come from chests, pots and enemies.
+Musket Balls. Needs coins: from chests, pots and enemies, plus `sell` (spare gems, bars, duplicate chest weapons and accessories).
 
 ## Still to explore (fair: nothing about the real Underworld is known)
 

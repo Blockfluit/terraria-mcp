@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LlmPlayer.Bridge;
+using LlmPlayer.Core.Npc;
 using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Interact;
 using LlmPlayer.Interact;
@@ -55,9 +56,32 @@ public static class ChestCommands
                           ?? throw new CommandError(ErrorCodes.BadParams, "no visible bed nearby (give x,y or explore)");
                 bed = BedAccess.Resolve(hit.X, hit.Y) ?? throw new CommandError(ErrorCodes.BadParams, $"no bed at ({hit.X},{hit.Y})");
             }
-            var task = new UseBedTask(bed);
+            SleepSpec? sleep = null;
+            bool wantSleep = Params.Bool(p, "sleep", false);
+            if (!wantSleep && (Params.Has(p, "until") || Params.Has(p, "seconds")))
+                throw new CommandError(ErrorCodes.BadParams, "until / seconds only go with sleep: true");
+            if (wantSleep)
+            {
+                int? target = null;
+                string? text = null;
+                if (Params.Has(p, "until"))
+                {
+                    text = Params.String(p, "until").Trim();
+                    if (!SleepRules.TryParseTarget(text, out int pos))
+                        throw new CommandError(ErrorCodes.BadParams, "until must be dawn, dusk, noon, midnight or a clock time H:MM (24 h, or with AM/PM)");
+                    target = pos;
+                }
+                double? secs = Params.Has(p, "seconds") ? Params.Float(p, "seconds") : null;
+                if (secs is { } sv && (sv <= 0 || sv > SleepRules.MaxSeconds))
+                    throw new CommandError(ErrorCodes.BadParams, $"seconds must be in (0, {SleepRules.MaxSeconds}]");
+                if (target == null && secs == null) throw new CommandError(ErrorCodes.BadParams, "sleep: true needs until (dawn, dusk, H:MM) or seconds");
+                if (UseBedTask.NoFastTime() is { } no)
+                    throw new CommandError(ErrorCodes.BadParams, $"sleeping wouldn't make time pass faster now: {no}");
+                sleep = new SleepSpec(target, text, secs);
+            }
+            var task = new UseBedTask(bed, sleep);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Bed = new { bed.X, bed.Y } };
+            return new { Started = true, Task = task.Name, Bed = new { bed.X, bed.Y }, Sleep = wantSleep };
         }, isAction: true);
     }
 

@@ -185,7 +185,7 @@ public sealed class BuyTask : IGameTask<GameCtx>
         it.shopSpecialCurrency == -1 ? CoinMath.Format(price) : $"{price} (special currency)";
 
     /// <summary>As closing the inventory while a shop is open: shop, chat and inventory close.</summary>
-    private static void CloseShop(Player p)
+    internal static void CloseShop(Player p)
     {
         Main.SetNPCShopIndex(0);
         Main.playerInventory = false;

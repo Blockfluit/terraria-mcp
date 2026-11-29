@@ -1,0 +1,92 @@
+{
+ "name": "sell: every Iron Bar to the Merchant (coins refused)",
+ "why": "wiki-audit item 2: sell through the shop's sell path: coins gained, items gone; coins themselves are refused",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Ruby",
+    "count": 5
+   },
+   {
+    "name": "Iron Bar",
+    "count": 12
+   },
+   {
+    "name": "Silver Coin",
+    "count": 3
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Merchant",
+    "x": 10,
+    "y": -1
+   }
+  ],
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "sell",
+   "params": {
+    "name": "Merchant",
+    "item": "Silver Coin"
+   },
+   "expect_error": "bad_params"
+  },
+  {
+   "method": "sell",
+   "params": {
+    "name": "Merchant",
+    "item": "Iron Bar"
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "result": {
+   "sold": "==12",
+   "gainedCopper": ">0"
+  },
+  "inventory": {
+   "Iron Bar": "==0"
+  }
+ },
+ "print_result": true
+}

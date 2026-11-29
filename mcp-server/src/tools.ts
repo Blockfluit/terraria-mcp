@@ -338,7 +338,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "use_item",
     description:
-      "Use an item once (potion, tool, summon), aiming at tile x,y if given. Identify it by item name or inventory slot. Explosives are refused: use blast. Waits for any swing still running, then checks the use really happened (a consumable lost one, a buff item's buff is active) and fails with a reason otherwise. Calling use_item while another use_item is still running queues it (reply has queued: n) instead of cancelling the first, so several buff potions can be drunk back to back; one wait_for_task then covers them all and report.result is {used: [{item, ok, detail}]} (the task fails if any use failed). A pickaxe or axe aimed at a tile beyond its vanilla reach is refused with out_of_reach (reach = 5 tiles across / 4 up-down from the hitbox plus the tool's tileBoost: Copper/Tin tools reach about 3 tiles beside the body and only 2 rows below the feet); a swing that leaves the tile undamaged fails (\"took no damage\"), otherwise detail says \"hit (x,y), damage N%\" or \"broke (x,y)\". Buckets need x,y within the same reach: an Empty Bucket aimed at a liquid tile scoops it (Water/Honey/Lava Bucket; the liquid must hold more than 100/255 in the 3x3 around the tile); a filled bucket aimed at an empty, non-solid tile pours it (Honey Blocks form where honey meets water, Crispy Honey Blocks where honey meets lava, Obsidian where water meets lava: pour a Water Bucket on the empty tile just above a lava pool's surface, 1-3 Obsidian per bucket, most when each bucket hits fresh lava a few tiles from the last; works in the Underworld too; then mine_vein the Obsidian; pouring onto a tile holding a different liquid is refused by the game); detail says \"scooped honey at (x,y)\" / \"poured water at (x,y)\", or why nothing happened. Pouring a Lava Bucket where it could run into your own stand is refused unless you are lava-immune." +
+      "Use an item once (potion, tool, summon), aiming at tile x,y if given. Identify it by item name or inventory slot. Explosives are refused: use blast. Waits for any swing still running, then checks the use really happened (a consumable lost one, a buff item's buff is active) and fails with a reason otherwise. Calling use_item while another use_item is still running queues it (reply has queued: n) instead of cancelling the first, so several buff potions can be drunk back to back; one wait_for_task then covers them all and report.result is {used: [{item, ok, detail}]} (the task fails if any use failed). A pickaxe or axe aimed at a tile beyond its vanilla reach is refused with out_of_reach (reach = 5 tiles across / 4 up-down from the hitbox plus the tool's tileBoost: Copper/Tin tools reach about 3 tiles beside the body and only 2 rows below the feet); a swing that leaves the tile undamaged fails (\"took no damage\"), otherwise detail says \"hit (x,y), damage N%\" or \"broke (x,y)\". Buckets need x,y within the same reach: an Empty Bucket aimed at a liquid tile scoops it (Water/Honey/Lava Bucket; the liquid must hold more than 100/255 in the 3x3 around the tile); a filled bucket aimed at an empty, non-solid tile pours it (Honey Blocks form where honey meets water, Crispy Honey Blocks where honey meets lava, Obsidian where water meets lava: pour a Water Bucket on the empty tile just above a lava pool's surface, 1-3 Obsidian per bucket, most when each bucket hits fresh lava a few tiles from the last; works in the Underworld too; then mine_vein the Obsidian; pouring onto a tile holding a different liquid is refused by the game); detail says \"scooped honey at (x,y)\" / \"poured water at (x,y)\", or why nothing happened. Pouring a Lava Bucket where it could run into your own stand is refused unless you are lava-immune. Teleports away (Recall Potion, Potion of Return, Teleportation Potion, Magic / Ice Mirror, Cell Phone, Shellphone, Magic / Demon Conch) are refused while you are Horrified (the Wall of Flesh is alive: The Tongue drags you back, or the Wall kills Horrified players when it reaches the world's edge) or while Queen Bee is alive (she never despawns for distance and follows you home, ENRAGED outside the Jungle); force: true uses them anyway." +
       COORDS +
       STARTS_TASK,
     shape: {
@@ -346,6 +346,10 @@ const TOOLS: ToolDef[] = [
       slot: int().min(0).optional().describe("Inventory slot index, instead of item"),
       x: tileX().optional(),
       y: tileY().optional(),
+      force: z
+        .boolean()
+        .optional()
+        .describe("Use a teleport item (Recall Potion, mirrors, phones, conches) even while Horrified or with Queen Bee alive"),
     },
     check: (a) => {
       if ((a.item === undefined) === (a.slot === undefined)) return "give exactly one of item or slot";
@@ -603,7 +607,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "buy",
     description:
-      "Buy `count` of an item from a visible town NPC's shop with your own coins: walks within talk range of the NPC (as talk_to_npc: through walls, from the nearest reachable spot), opens its shop, buys through the game's normal shop purchase (price includes happiness and discounts), then closes the shop. All of the NPC's shops are searched. Stops early if money or inventory space runs out (still succeeds if at least one was bought). report.result: {npc, item, bought, requested, spent, stopped}. Use talk_to_npc first to see the shop and prices. Selling is not supported." +
+      "Buy `count` of an item from a visible town NPC's shop with your own coins: walks within talk range of the NPC (as talk_to_npc: through walls, from the nearest reachable spot), opens its shop, buys through the game's normal shop purchase (price includes happiness and discounts), then closes the shop. All of the NPC's shops are searched. Stops early if money or inventory space runs out (still succeeds if at least one was bought). report.result: {npc, item, bought, requested, spent, stopped}. Use talk_to_npc first to see the shop and prices; sell sells to an NPC." +
       STARTS_TASK,
     shape: {
       entity_id: int().optional().describe("Town NPC id from get_entities"),
@@ -612,6 +616,31 @@ const TOOLS: ToolDef[] = [
       count: int().min(1).max(999).optional().describe("How many, default 1"),
     },
     check: oneNpc,
+  },
+  {
+    name: "sell",
+    description:
+      "Sell an item from your inventory to a visible town NPC that has a shop (any shopkeeper buys anything): walks within talk range (as buy), opens the shop and sells through the game's normal sell (vanilla shift-click): you get 1/5 of the item's value, times the NPC's happiness (67% unhappy / homeless / far from home .. 133% very happy), at least 1 copper; the sold items go into the shop's buy-back slots. Refused: coins, favorited items (vanilla never sells them; all copies favorited = refused), items worth nothing, items only in ammo slots. count defaults to every unfavorited one (stack by stack); fewer than asked still succeeds. report.result: {npc, item, sold, requested, gained, gainedCopper, stopped}. Worth selling for money (Minishark 35 gold, Nurse heals, pylons, reforges): spare gems (a Ruby fetched ~23 silver in tests), spare bars and ore beyond the next crafts, banners, duplicate or off-class weapons and accessories from chests (a second Band of Regeneration, Flare Gun, Mace, Shoe Spikes; Golden Key chest items you won't use), Life Crystals once at 400 max life, Fallen Stars and Gel you don't need. Keep keys, the weapons and ammo you fight with, healing/buff potions and boss summon materials. get_inventory shows what you carry." +
+      STARTS_TASK,
+    shape: {
+      entity_id: int().optional().describe("Town NPC id from get_entities"),
+      name: z.string().min(1).optional().describe("Instead of entity_id: the NPC's name or profession, e.g. 'Merchant'"),
+      item: z.string().min(1).describe("Inventory item name (case-insensitive)"),
+      count: int().min(1).max(9999).optional().describe("How many, default all unfavorited ones"),
+    },
+    check: oneNpc,
+  },
+  {
+    name: "nurse_heal",
+    description:
+      "Walk within talk range of the Nurse, open her chat and press Heal (the game's own button rules): restores all missing life and removes every debuff she can (not Potion Sickness) for coins (inventory, then Piggy Bank / Safe). Price (vanilla): 1 copper per missing life + 1 silver per debuff, times the world's progress (only the highest: Eye of Cthulhu 3, Eater of Worlds / Brain 10, Skeletron or Queen Bee 25, Hardmode 60, a mechanical boss 100, Plantera 150, Golem 200), x2 in Expert/Master, times her happiness (0.75 happy .. 1.5 unhappy; she loves the Arms Dealer as a neighbour). E.g. 100 life after Skeletron, Classic: ~25 silver. She heals during boss fights too (no surcharge): fight near her house and run in between waves. Fails without paying: nothing to heal, price above max_cost, or too poor (reason has the price). Omit entity_id/name for the nearest visible Nurse. report.result: {npc, lifeBefore, lifeAfter, lifeMax, healed, debuffsRemoved, cost, costCopper, tier, expert, happiness}." +
+      STARTS_TASK,
+    shape: {
+      entity_id: int().optional().describe("The Nurse's id from get_entities"),
+      name: z.string().min(1).optional().describe("Instead of entity_id: her name or 'Nurse'"),
+      max_cost: int().min(0).optional().describe("Refuse if the heal costs more than this many copper (100 copper = 1 silver, 10000 = 1 gold)"),
+    },
+    check: (a) => (a.entity_id !== undefined && a.name !== undefined ? "give at most one of entity_id or name" : undefined),
   },
 
   // Chests, beds
@@ -665,11 +694,23 @@ const TOOLS: ToolDef[] = [
   {
     name: "use_bed",
     description:
-      "Walk to a bed and set your spawn point there, like right-clicking the bed's foot (vanilla rules: the bed must be in valid housing and not obstructed). Give any tile of the bed as x,y, or omit both for the nearest visible bed. When the task succeeds, report.result is {spawnX, spawnY, message}; on failure the reason is vanilla's (e.g. obstructed, room too small, not valid housing)." +
+      "Walk to a bed and set your spawn point there, like right-clicking the bed's foot (vanilla rules: the bed must be in valid housing and not obstructed). Give any tile of the bed as x,y, or omit both for the nearest visible bed. When the task succeeds, report.result is {spawnX, spawnY, message}; on failure the reason is vanilla's (e.g. obstructed, room too small, not valid housing). " +
+      "sleep: true instead lies down in it (the head half; no housing needed) to fast-forward time: after ~2 s falling asleep the world runs 5x (an in-game hour in ~12 s; dusk to dawn ~110 s), then you get up at `until` (dawn, dusk, noon, midnight or a clock time like '19:30' / '7:30 PM') or after `seconds` (game seconds asleep, max 300; one call sleeps at most 300 s). Refused when time can't speed up: a boss alive, an invasion, Blood Moon, Solar Eclipse, Pumpkin/Frost Moon, lunar events, or an enemy within 25 tiles. Wakes early (task fails with the reason, result still filled) when hit, when a visible hostile comes within 25 tiles, or when such an event starts. report.result {sleptSeconds, worldMinutes, clockStart, clockEnd, wokeBecause, targetReached, life, lifeMax}. Use it to wait for night (the Eye, mechanical bosses, star nights) or dawn, and for herbs to grow; build the bed in a closed house so nothing walks up." +
       COORDS +
       STARTS_TASK,
-    shape: { x: tileX().optional(), y: tileY().optional() },
-    check: (a) => ((a.x === undefined) === (a.y === undefined) ? undefined : "give both x and y, or neither"),
+    shape: {
+      x: tileX().optional(),
+      y: tileY().optional(),
+      sleep: z.boolean().optional().describe("Lie down and sleep (fast-forward time) instead of setting the spawn point"),
+      until: z.string().min(1).optional().describe("With sleep: get up at 'dawn', 'dusk', 'noon', 'midnight' or a clock time 'H:MM' (24 h, or with AM/PM)"),
+      seconds: z.number().positive().max(300).optional().describe("With sleep: get up after this many game seconds asleep (max 300)"),
+    },
+    check: (a) => {
+      if ((a.x === undefined) !== (a.y === undefined)) return "give both x and y, or neither";
+      if (a.sleep !== true && (a.until !== undefined || a.seconds !== undefined)) return "until / seconds only go with sleep: true";
+      if (a.sleep === true && a.until === undefined && a.seconds === undefined) return "sleep: true needs until or seconds";
+      return undefined;
+    },
   },
 
   // Caves: loot and exploration
