@@ -21,6 +21,11 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// LavaSource: breaking this solid tile leaves lava (Hellstone in the Underworld, for a player without lava immunity):
 /// walks never dig it (the lava would pour onto the player in the hole); mine/mine_vein still may, with
 /// <see cref="Gather.LavaRisk"/> choosing the stand.
+/// Hot: a solid block that burns on touch for this player (vanilla <c>TileID.Sets.TouchDamageHot</c>: Hellstone,
+/// Meteorite, Hellstone Brick …, unless the player has fire-block immunity, <c>Player.fireWalk</c>: Obsidian Skull and
+/// its upgrades, the Obsidian Skin buff). Standing on one or brushing against it sets the player on fire (Burning:
+/// rapid life loss and half speed); seen in the engine: a walk over a hellstone hill without Obsidian Skin burnt the
+/// player to death. The pathfinder charges every position touching one (<see cref="Nav.Pathfinder.HotTouchPenalty"/>).
 /// </summary>
 public readonly record struct TileInfo(
     TileKind Kind,
@@ -34,7 +39,8 @@ public readonly record struct TileInfo(
     TileSlope Slope = TileSlope.None,
     bool HalfBlock = false,
     bool Cactus = false,
-    bool LavaSource = false)
+    bool LavaSource = false,
+    bool Hot = false)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);

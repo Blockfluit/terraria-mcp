@@ -123,8 +123,8 @@ Reading it:
 
 ### With the flight model (rounds 6-12)
 
-Test instance 3, `scripts/engine-test/scenarios/67-twins-fly-kite.json` (the same 300-wide arena, cleared to 120
-tiles up) and `69-twins-wide-fly-kite.json` (600 wide). All: Hallowed armour + Angel Wings + Lightning Boots, 500
+Test instance 3, `scripts/engine-test/scenarios/70-twins-fly-kite.json` (the same 300-wide arena, cleared to 120
+tiles up) and `72-twins-wide-fly-kite.json` (600 wide). All: Hallowed armour + Angel Wings + Lightning Boots, 500
 life, Ironskin + Regeneration + Endurance + Archery, 20 Greater Healing Potions, Megashark + Crystal Bullets,
 `heal_below 0.6`, up to 420 s. Each round changed the code, so rounds aren't directly comparable.
 
@@ -208,7 +208,7 @@ wait_for_task {"timeout_s": 300}
 
    A fight takes ~4 minutes: wait again while the task runs; summon right after dusk.
 
-4. Re-test in a dev instance with the real character's gear first (`dev_setup wear`/`items`, scenario 67): the best
+4. Re-test in a dev instance with the real character's gear first (`dev_setup wear`/`items`, scenario 70): the best
    loadout wins ~3 in 4. If it dies, it is at Spazmatism's phase 2: retry the next night.
 
 ## Gaps

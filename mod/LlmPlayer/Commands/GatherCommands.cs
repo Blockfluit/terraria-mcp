@@ -24,8 +24,11 @@ public static class GatherCommands
             // allow_bed: break your own Bed (protected furniture otherwise), e.g. to drop a spawn point that enemies
             // camp (seen: a Goblin Army killed the bot at its jungle bed on every respawn).
             bool allowBed = Params.Bool(p, "allow_bed", false);
-            var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _, allowBed);
-            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true), allowBed: allowBed);
+            // allow_station: break a crafting station outside NPC houses / spawn and take it along (an Underworld
+            // ruin's Hellforge: the Adamantite Forge recipe consumes one).
+            bool allowStation = Params.Bool(p, "allow_station", false);
+            var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _, allowBed, allowStation: allowStation);
+            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true), allowBed: allowBed, allowStation: allowStation);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);

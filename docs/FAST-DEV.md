@@ -148,9 +148,9 @@ client anyway, which is what a test instance with `render off` is.
 - `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
-  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy}` (reset by any `god` value; the counters also
+  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
-  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player). For combat benchmarks.
+  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
 
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
@@ -207,6 +207,9 @@ instances in parallel. A scenario:
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
   counters, the last task's outcome, the bosses left) and switches god mode off. Scenario 08 (Eater of Worlds, 60 s,
   god mode) is one: it passes unless a step errors; read the numbers.
+- `ENGINE_TRACE=<dir>` (env): one JSON file per finished run with every bridge event (reflexes, damage taken, tasks
+  finished, deaths, with wall-clock stamps), the death list and god mode's last hits: for finding out how a benchmark
+  run died.
 - **Benchmark mode** (`"benchmark": {"repeat": N, "step"?: i, "variants": [{"label", "params"?, "setup"?}]}`): one run
   per variant and repeat; a variant's `params` are merged into every `attack` step (or only into `steps[i]` with
   `step`), its `setup` into the setup. Runs don't pass or fail: each prints a `BENCH` line (killed or boss life left,
@@ -219,8 +222,11 @@ instances in parallel. A scenario:
   (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
-  `65-twins-flat-rows.json`, `67-twins-fly-kite.json` (with wings), `69-twins-wide-fly-kite.json` (600 wide)
-  ([bosses/twins.md](bosses/twins.md)), `68-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
+  `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)
+  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `68-destroyer-god-probe-alternatives.json` /
+  `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Hardmode chain (pass/fail):
+  `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
+  Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
@@ -237,7 +243,7 @@ chasms 7 and 10 wide, 126 deep, with ledges; one with Eaters of Souls: the insta
 thought"), `31-chasm-real*` (the corruption_chasm fixture, both ways; its `^` are spikes here) and `32-course-*`
 (explore tunnel / surface and move_to over trees, cacti, bumps, a hill, gaps and a pond). `35-cactus-box-*`: boxed in by
 cacti too tall to jump on an obsidian floor; with a Copper Axe move_to / explore cut the cactus beside them and walk out
-(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-field-ledge-move-to`: on a 2-wide ledge among tall cacti the nearest cut is 3 tiles aside and 3 rows below the feet, out of a Copper Axe's reach (tileBoost -1: 2 rows below the feet); move_to must plan cuts it can make and walk off without stalling (it used to swing at air until the 20 s watchdog). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `42-hellbridge-build-over-lava`: build_platforms Stone Block `clear_above 3` lays 200 tiles out over an Underworld lava sea from an ash shore and tunnels through an ash hill (natural Underworld spawns, auto-defend with the Musket, an Obsidian Skin buff; it can still die to Demon sickles). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
+(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-field-ledge-move-to`: on a 2-wide ledge among tall cacti the nearest cut is 3 tiles aside and 3 rows below the feet, out of a Copper Axe's reach (tileBoost -1: 2 rows below the feet); move_to must plan cuts it can make and walk off without stalling (it used to swing at air until the 20 s watchdog). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `42-hellbridge-build-over-lava`: build_platforms Stone Block `clear_above 3` lays 200 tiles out over an Underworld lava sea from an ash shore and tunnels through an ash hill (natural Underworld spawns, auto-defend with the Musket, an Obsidian Skin buff; it can still die to Demon sickles). `43-wall-of-flesh-weapons` (benchmark: Musket + Meteor Shot, Platinum Bow / Molten Fury + Hellfire Arrows), `46-wall-of-flesh-end-to-end` (benchmark: build 1400 tiles in 7 pieces, summon with the doll, fight), `47`/`48-hellbridge-build-*` (the 200-tile build with Calm / Regeneration / Molten armour), `58-hellstone-hill-walk` (move_to tunnels through an ash hill capped with hellstone instead of walking the cap without fire immunity). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
 with Eaters of Souls; variants god, mortal (Wooden Sword, 100 life) and mortal-bow (Platinum Bow, 140 life); a fatal
 fall shows as a worst hit of hundreds, deaths prevented in god mode).
 `38-drown-*`: no drowning — idle at the bottom of a deep steep-walled pond without flippers, explore down at the
@@ -246,6 +252,10 @@ a water tunnel under a dirt ceiling (the surfacing reflex walks out: builds up o
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.
+`58-jungle-spike-*` (benchmarks): a Spiked Jungle Slime in a dark Underground Jungle tunnel (variants floor 12 tiles
+away, on a ledge above, behind a wall with a 1-tile gap, in a water pool) shooting Jungle Spikes at a player with the
+real loadout (260 life, gold armour, Platinum Bow, auto-defend, quick heal 0.6), idle `wait` 60 s / `explore_caves`
+right 90 s: the instance-0 deaths "impaled by Jungle Spike" (it never saw the slime). Read deaths, damage, kills.
 `5[0-6]-*` (gear plan, [gear-plan.md](gear-plan.md)): Hellstone veins at Underworld depth (`anchor.y` 2290 on the large
 world: mined Hellstone leaves lava there) beside lava, without and with Obsidian Skin (`no_spawns`), bucket Obsidian
 (sky and Underworld), mine_area of an Obsidian crust over a lava pool, Hellforge smelting + Molten Helmet + Obsidian
@@ -277,7 +287,7 @@ They are regression tests: some may fail until the behaviour they describe is fi
 | `dev_timescale {factor}` | test instance | `dev_status.fastDev` |
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
-| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own projectiles (`own`) and the cursor, the player's centre, velocity, life, Horrified / The Tongue |
+| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own projectiles (`own`: type, identity, centre, velocity, timeLeft, minion) and the cursor, the player's centre, velocity, life, Horrified / The Tongue |
 | `dev_controls {segments: [{ticks, left?, right?, jump?, down?, up?, use?}]}` | test instance | starts a task that holds those keys for `ticks` each (max 3600 in all) and records the player's motion every tick; `get_task` → result `{stats: {wingTimeMax, rocketTimeMax, accRunSpeed, ...}, rows: [[t, x, y, vx, vy, wingTime, rocketTime, jump, grounded]]}` (px, px/tick). How the flight model was measured ([flight.md](flight.md)) |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 

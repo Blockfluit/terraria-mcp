@@ -73,6 +73,13 @@ public static class Pathfinder
     /// over tall cacti instead of cutting one (and boxed in by cacti in a desert thicket, explore failed with
     /// "unreachable: searched 6 nodes" before cutting existed).</summary>
     public const float CactusChopCost = 12f;
+    /// <summary>Extra cost of a position whose body touches a hot block (<see cref="TileInfo.Hot"/>: Hellstone or
+    /// Meteorite without fire-block immunity), under the feet or beside the body. Touching one sets the player on fire
+    /// (Burning: ~27 life a second and half speed, while in contact and a moment after; measured in the engine: ~5 life
+    /// per tile walked over a hellstone hump, the same when hopping along it), so a detour of many tiles or a tunnel
+    /// through ash (<see cref="DigPerTile"/> 3 a tile, 9 a column) wins; with no other way the walk still crosses. Seen in the engine (hellbridge build without Obsidian Skin): a
+    /// walk over a hellstone hill burnt the player to death.</summary>
+    public const float HotTouchPenalty = 30f;
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
     /// is preferred).</summary>
     private const float SubmergedPenalty = 4f;
@@ -268,7 +275,7 @@ public static class Pathfinder
         private readonly int[] _flatIndex;   // window-indexed node index + 1
         private readonly int[] _fallMemo;    // window-indexed fall result (see FallScan)
         private readonly int[] _dropMemo;    // window-indexed DropRows + 1 (0 = not computed)
-        private readonly byte[] _edgeMemo;   // window-indexed: bits 0-1 FatalAt, 2-3 FatalDropBeside (0 not computed, 1 no, 2 yes)
+        private readonly byte[] _edgeMemo;   // window-indexed: bits 0-1 FatalAt, 2-3 FatalDropBeside, 4-5 HotTouch (0 not computed, 1 no, 2 yes)
         private readonly Dictionary<long, int> _dict = new(); // states outside the window
         private readonly Dictionary<(int X, int Y, int Sub, int Rise), int> _wetDict = new(); // see Slot
         private readonly PriorityQueue<int, float> _open = new();
@@ -687,6 +694,11 @@ public static class Pathfinder
                     g += FatalLedgeLandingPenalty;
                 if (idx >= 0 && g >= _nodes[idx].G) return;
             }
+            if (HotTouch(x, y))
+            {
+                g += HotTouchPenalty;
+                if (idx >= 0 && g >= _nodes[idx].G) return;
+            }
             if (idx < 0)
             {
                 idx = _count++;
@@ -728,6 +740,23 @@ public static class Pathfinder
                     || (BodyOpen(x + 1, y) && FatalAt(x + 2, y)));
             if (memo >= 0) _edgeMemo[memo] |= (byte)((fatal ? 2 : 1) << 2);
             return fatal;
+        }
+
+        /// <summary>A body at (x, y) touches a hot block (<see cref="TileInfo.Hot"/>): one of the two floor tiles under the
+        /// feet, or a tile right beside the body's three rows (memoised per cell).</summary>
+        private bool HotTouch(int x, int y)
+        {
+            int memo = -1;
+            if (_t.TryIndex(x, y, out int wi))
+            {
+                memo = wi;
+                int m = (_edgeMemo[wi] >> 4) & 3;
+                if (m != 0) return m == 2;
+            }
+            bool hot = _t.Hot(x, y + 1) || _t.Hot(x + 1, y + 1);
+            for (int r = y - 2; r <= y && !hot; r++) hot = _t.Hot(x - 1, r) || _t.Hot(x + 2, r);
+            if (memo >= 0) _edgeMemo[memo] |= (byte)((hot ? 2 : 1) << 4);
+            return hot;
         }
 
         /// <summary>A body at (x, y) would have nothing under it and fall further than is safe (memoised per cell).</summary>
@@ -1157,7 +1186,9 @@ public static class Pathfinder
                     across[a] = k;
                 }
 
-                // Same-level jumps that plain walking also reaches are never better; skip them.
+                // Same-level jumps that plain walking also reaches are never better; skip them. (Also over hot floor:
+                // measured in the engine, hopping along a hellstone hump burnt as much as walking it, ~5 life a tile,
+                // since every landing stands on it and Burning lingers.)
                 int walkReach = 0;
                 while (walkReach < maxGap)
                 {
@@ -1839,11 +1870,21 @@ public static class Pathfinder
         private readonly int _x0, _y0, _w, _h, _pick;
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
+        private readonly bool[] _hot;
         private readonly IReadOnlySet<TilePoint>? _noWork;
         private readonly bool _unknownAsRock;
 
         /// <summary>OR of the flags of every tile classified so far.</summary>
         public int Seen;
+
+        /// <summary>Is the tile hot to touch (<see cref="TileInfo.Hot"/>)? Cached with the classification (window-indexed,
+        /// a separate array: the flag ushort is full).</summary>
+        public bool Hot(int x, int y)
+        {
+            if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Hot;
+            if (_f[i] == 0) F(x, y);
+            return _hot[i];
+        }
 
         public TileCache(ITileGrid g, TilePoint start, TilePoint goal, int pickPower, bool waterWalk = false, bool lavaWalk = false,
             bool chopCactus = false, IReadOnlySet<TilePoint>? noWork = null, bool unknownAsRock = false)
@@ -1864,6 +1905,8 @@ public static class Pathfinder
             _y0 = cy - _h / 2;
             _f = ArrayPool<ushort>.Shared.Rent(Size);
             Array.Clear(_f, 0, Size);
+            _hot = ArrayPool<bool>.Shared.Rent(Size);
+            Array.Clear(_hot, 0, Size);
             _blocks = (_h + 63) / 64;
             _cols = ArrayPool<ColMask>.Shared.Rent(_w * _blocks);
             Array.Clear(_cols, 0, _w * _blocks);
@@ -1878,6 +1921,7 @@ public static class Pathfinder
         public void Dispose()
         {
             ArrayPool<ushort>.Shared.Return(_f);
+            ArrayPool<bool>.Shared.Return(_hot);
             ArrayPool<ColMask>.Shared.Return(_cols);
         }
 
@@ -1955,7 +1999,12 @@ public static class Pathfinder
         {
             if (!TryIndex(x, y, out int i)) return Classify(_g.Get(x, y), x, y);
             ushort b = _f[i];
-            if (b == 0) _f[i] = b = Classify(_g.Get(x, y), x, y);
+            if (b == 0)
+            {
+                var t = _g.Get(x, y);
+                _f[i] = b = Classify(t, x, y);
+                _hot[i] = t.Hot;
+            }
             return b;
         }
 

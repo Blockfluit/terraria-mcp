@@ -1,0 +1,389 @@
+{
+ "name": "The Destroyer, god mode probe (60 s), 3 platform rows: weapons without a Stormbow",
+ "why": "which weapon the character can get before the first mechanical boss (crafted, bought, common drops) hurts the Destroyer most, Titanium armour, kill_minions; 60 game s in god mode, boss life left. Results: docs/bosses/destroyer.md",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -250
+ },
+ "terrain": [
+  {
+   "x1": -30,
+   "y1": -80,
+   "x2": 390,
+   "y2": 12,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 360,
+   "y2": 0,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -8,
+   "x2": 360,
+   "y2": -8,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -16,
+   "x2": 360,
+   "y2": -16,
+   "tile": "Platforms"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 180,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Daedalus Stormbow"
+   },
+   {
+    "name": "Adamantite Repeater"
+   },
+   {
+    "name": "Onyx Blaster"
+   },
+   {
+    "name": "Shotgun"
+   },
+   {
+    "name": "Minishark"
+   },
+   {
+    "name": "Clockwork Assault Rifle"
+   },
+   {
+    "name": "Star Cannon"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 999
+   },
+   {
+    "name": "Exploding Bullet",
+    "count": 999
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Holy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Cursed Arrow",
+    "count": 999
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Cursed Bullet",
+    "count": 999
+   },
+   {
+    "name": "Fallen Star",
+    "count": 250
+   },
+   {
+    "name": "Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 400,
+  "wear": [
+   "Titanium Mask",
+   "Titanium Breastplate",
+   "Titanium Leggings"
+  ],
+  "life": 400,
+  "clear_buffs": true,
+  "time": "20:00",
+  "hardmode": true,
+  "god": true,
+  "boss": "The Destroyer"
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 5
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Daedalus Stormbow",
+    "ammo": "Unholy Arrow",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 358
+    },
+    "kill_minions": true
+   },
+   "run_s": 60,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 2,
+  "variants": [
+   {
+    "label": "stormbow unholy",
+    "params": {
+     "weapon": "Daedalus Stormbow",
+     "ammo": "Unholy Arrow"
+    }
+   },
+   {
+    "label": "adamantite repeater unholy",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow"
+    }
+   },
+   {
+    "label": "adamantite repeater jester",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Jester's Arrow"
+    }
+   },
+   {
+    "label": "adamantite repeater holy",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Holy Arrow"
+    }
+   },
+   {
+    "label": "adamantite repeater cursed",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Cursed Arrow"
+    }
+   },
+   {
+    "label": "onyx blaster crystal",
+    "params": {
+     "weapon": "Onyx Blaster",
+     "ammo": "Crystal Bullet"
+    }
+   },
+   {
+    "label": "onyx blaster musket ball",
+    "params": {
+     "weapon": "Onyx Blaster",
+     "ammo": "Musket Ball"
+    }
+   },
+   {
+    "label": "shotgun crystal",
+    "params": {
+     "weapon": "Shotgun",
+     "ammo": "Crystal Bullet"
+    }
+   },
+   {
+    "label": "minishark crystal",
+    "params": {
+     "weapon": "Minishark",
+     "ammo": "Crystal Bullet"
+    }
+   },
+   {
+    "label": "minishark cursed bullet",
+    "params": {
+     "weapon": "Minishark",
+     "ammo": "Cursed Bullet"
+    }
+   },
+   {
+    "label": "clockwork rifle crystal",
+    "params": {
+     "weapon": "Clockwork Assault Rifle",
+     "ammo": "Crystal Bullet"
+    }
+   },
+   {
+    "label": "star cannon",
+    "params": {
+     "weapon": "Star Cannon",
+     "ammo": "Fallen Star"
+    }
+   },
+   {
+    "label": "adamantite repeater hellfire",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Hellfire Arrow"
+    }
+   },
+   {
+    "label": "onyx blaster exploding",
+    "params": {
+     "weapon": "Onyx Blaster",
+     "ammo": "Exploding Bullet"
+    }
+   },
+   {
+    "label": "clockwork rifle exploding",
+    "params": {
+     "weapon": "Clockwork Assault Rifle",
+     "ammo": "Exploding Bullet"
+    }
+   },
+   {
+    "label": "minishark exploding",
+    "params": {
+     "weapon": "Minishark",
+     "ammo": "Exploding Bullet"
+    }
+   },
+   {
+    "label": "kit: stormbow unholy",
+    "params": {
+     "weapon": "Daedalus Stormbow",
+     "ammo": "Unholy Arrow"
+    },
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Ranger Emblem"
+     ],
+     "buffs": [
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "kit: adamantite repeater unholy",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow"
+    },
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Ranger Emblem"
+     ],
+     "buffs": [
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "kit: adamantite repeater hellfire",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Hellfire Arrow"
+    },
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Ranger Emblem"
+     ],
+     "buffs": [
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "kit: onyx blaster exploding",
+    "params": {
+     "weapon": "Onyx Blaster",
+     "ammo": "Exploding Bullet"
+    },
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Ranger Emblem"
+     ],
+     "buffs": [
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "kit: adamantite repeater unholy, no kill_minions",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow",
+     "kill_minions": false
+    },
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Ranger Emblem"
+     ],
+     "buffs": [
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

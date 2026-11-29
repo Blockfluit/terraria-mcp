@@ -2,7 +2,7 @@
 
 The third mechanical boss in the [hardmode plan](../hardmode-plan.md), after [the Destroyer](destroyer.md) and
 [the Twins](twins.md). Measured in test instance 3 (throwaway world copy, `dev_setup hardmode`, drawing off, max time
-scale) with `scripts/engine-test/scenarios/68-skeletron-prime.json` (the file holds the last round's variants), on the
+scale) with `scripts/engine-test/scenarios/71-skeletron-prime.json` (the file holds the last round's variants), on the
 Twins' arena in the sky: stone floor 320 wide, walls at both ends, platform rows 8 and 16 up, cleared 120 tiles up,
 `arena` 2..298.
 

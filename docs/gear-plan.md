@@ -32,6 +32,25 @@ Demonite + 10 Shadow Scale per piece) is a sidegrade to the current Ancient Shad
 a Work Bench: 40+40, 60+50, 50+45) is ranged-flavoured but weaker than Molten (Molten 25 defense). Meteor armour needs a
 meteorite landing. Molten Pickaxe (20 bars) only matters for Hardmode ores after the Pwnhammer: later.
 
+## Which ranged upgrade beats the Wall of Flesh (engine benchmark)
+
+`scripts/engine-test/scenarios/43-wall-of-flesh-weapons.json`: the scenario-40 fight (stone bridge 1520 long over a lava
+sea, natural spawns, 200 life, 15 defense + Ironskin, heal_below 0.75, kill_minions), 3 runs each. Details in
+[bosses/wall-of-flesh.md](bosses/wall-of-flesh.md#weapons).
+
+| Weapon + ammo | Kills | Kill time s | Bridge used | Damage taken |
+|---|---|---|---|---|
+| Musket + Musket Ball (today's gear) | 3/3 | 161 | ~1200 | 136 |
+| Musket + **Meteor Shot** | 3/3 | 132 | ~990 | 211 |
+| Platinum Bow + **Hellfire Arrows** | 2/3 | 187 | ~1400 (the one death: out of bridge at 1%) | 195 |
+| **Molten Fury + Hellfire Arrows** | **3/3** | **94** | **~680** | **78** |
+| Molten Fury + Jester's Arrows | 1/3 | 89 (the kill) | 670-1400 | 285 |
+| Platinum Bow + Jester's / Wooden (earlier rounds) | 0/15 | - | - | - |
+
+So the bow needs **Hellfire Arrows** (1 Hellstone Bar per 100) to be viable at all, and the **Molten Fury** (15 Hellstone
+Bars) with Hellfire Arrows halves the fight and the bridge (a 1000-tile bridge is plenty). Meteor Shot is a smaller gain
+for the Musket (and needs a meteorite). With the Hellstone trip done, Molten Fury + Hellfire Arrows is the WoF weapon.
+
 ## Why this order
 
 - WoF (Classic): 8000 life, contact 50, eye lasers 22-30, the Hungry 30-60; it speeds up from 8 to 17 mph as it loses

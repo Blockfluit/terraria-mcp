@@ -1,0 +1,227 @@
+{
+ "name": "wall of flesh, weapon upgrades: Musket + Meteor Shot, Platinum Bow / Molten Fury + Hellfire Arrows (stone hellbridge 1520 long)",
+ "why": "Gear-plan question: the bow lost every Wall of Flesh fight (8000 life, ~150 s of bridge). Which ranged upgrade makes a bow viable: Hellfire Arrows (Hellstone + arrows), the Molten Fury (Hellstone bars), and does Meteor Shot help the Musket? Same scene and loadout as scenario 40, kill_minions, heal 0.75.",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -200,
+   "y1": -85,
+   "x2": 1460,
+   "y2": 21,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 36,
+   "x2": 1460,
+   "y2": 45,
+   "tile": "Ash"
+  },
+  {
+   "x1": -200,
+   "y1": 22,
+   "x2": 1460,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": -120,
+   "y1": 0,
+   "x2": 1400,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 500
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 3000
+   },
+   {
+    "name": "Musket Ball",
+    "count": 560
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 22
+   },
+   {
+    "name": "Healing Potion",
+    "count": 4
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 2
+   },
+   {
+    "name": "Archery Potion",
+    "count": 2
+   },
+   {
+    "name": "Wood Helmet"
+   },
+   {
+    "name": "Ancient Shadow Scalemail"
+   },
+   {
+    "name": "Ancient Shadow Greaves"
+   },
+   {
+    "name": "Shackle"
+   },
+   {
+    "name": "Molten Fury"
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 999
+   },
+   {
+    "name": "Meteor Shot",
+    "count": 560
+   }
+  ],
+  "life_max": 200,
+  "life": 200,
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Wood Helmet"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Scalemail"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Greaves"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Shackle"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "boss": "Wall of Flesh"
+   },
+   "wait": false
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": -120,
+     "x2": 1400
+    }
+   },
+   "run_s": 420,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "musket + musket ball (control)",
+    "params": {
+     "heal_below": 0.75,
+     "kill_minions": true,
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    }
+   },
+   {
+    "label": "musket + meteor shot",
+    "params": {
+     "heal_below": 0.75,
+     "kill_minions": true,
+     "weapon": "Musket",
+     "ammo": "Meteor Shot"
+    }
+   },
+   {
+    "label": "platinum bow + hellfire arrows",
+    "params": {
+     "heal_below": 0.75,
+     "kill_minions": true,
+     "weapon": "Platinum Bow",
+     "ammo": "Hellfire Arrow"
+    }
+   },
+   {
+    "label": "molten fury + hellfire arrows",
+    "params": {
+     "heal_below": 0.75,
+     "kill_minions": true,
+     "weapon": "Molten Fury",
+     "ammo": "Hellfire Arrow"
+    }
+   },
+   {
+    "label": "molten fury + jester's arrows",
+    "params": {
+     "heal_below": 0.75,
+     "kill_minions": true,
+     "weapon": "Molten Fury",
+     "ammo": "Jester's Arrow"
+    }
+   }
+  ]
+ }
+}

@@ -1,6 +1,7 @@
 using LlmPlayer.Core.Combat;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
+using LlmPlayer.Core.Observe;
 using LlmPlayer.Observe;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -119,6 +120,30 @@ public static class CombatKit
     /// fatal drop a flyer can reach the player mid-jump over it (<see cref="RimGuard.FlyerAlertTiles"/>).</param>
     public readonly record struct DefendView(NPC? Target, bool Danger, List<NPC> Nearby, float NearestFlyer = float.PositiveInfinity);
 
+    /// <summary>Every visible hostile projectile that does damage, as <see cref="EnemyMotion"/> (tiles), with its fall
+    /// estimated from last tick's vertical speed (<paramref name="seen"/>: the caller's per-projectile memory, sized
+    /// Main.maxProjectiles + 1; stingers drop after a few ticks). Fair: only projectiles on screen and lit.</summary>
+    public static List<EnemyMotion> HostileShots(Player p, (uint Tick, int Type, int Identity, float VY)[] seen, ScreenRect screen)
+    {
+        var shots = new List<EnemyMotion>();
+        foreach (var pr in Main.projectile)
+        {
+            if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
+            var last = seen[pr.whoAmI];
+            float vy = pr.velocity.Y / 16f;
+            float g = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity
+                ? ProjectileThreats.EstimateGravity(vy, last.VY) : 0f;
+            seen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vy);
+            shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
+                pr.velocity.X / 16f, vy, g, MaxFall: 1f, GroundFriction: 0f));
+        }
+        return shots;
+    }
+
+    /// <summary>Hostiles that hurt from afar with projectiles (<see cref="ThreatRules.RangedShooterDefendTiles"/>): the
+    /// Underworld's Demons and Voodoo Demons (sickles through blocks) and Fire Imps (burning spheres).</summary>
+    public static bool IsShooter(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp;
+
     /// <summary>Hostiles this close (tiles) are forecast by auto-defend's evasion.</summary>
     public const float DodgeTiles = 16f;
 
@@ -146,9 +171,10 @@ public static class CombatKit
             // 3 of 5 runs; excluded from targeting, 0 of 3), so it is shot only once it is over solid ground.
             if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
             int sinceContact = TicksSinceContact(n);
-            if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact)) continue;
+            bool shooter = IsShooter(n);
+            if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact, shooter)) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
-            float score = ThreatRules.Priority(d, closing);
+            float score = ThreatRules.Priority(d, closing, shooter);
             if (score >= bestScore) continue;
             if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
             best = n;
@@ -181,9 +207,32 @@ public static class CombatKit
 
     private static readonly (int Type, uint Tick)[] LastContact = new (int, uint)[Main.maxNPCs];
 
+    /// <summary>The game tick an NPC last hurt the local player by touching it. 0 = never.</summary>
+    public static uint LastContactHurtTick { get; private set; }
+
+    /// <summary>Ticks since an NPC last hurt the local player by contact, or int.MaxValue.</summary>
+    public static int TicksSinceContactHurt =>
+        LastContactHurtTick == 0 || LastContactHurtTick > Main.GameUpdateCount ? int.MaxValue : (int)Math.Min(int.MaxValue, Main.GameUpdateCount - LastContactHurtTick);
+
     internal static void RecordContact(NPC npc)
     {
+        LastContactHurtTick = Main.GameUpdateCount;
         if (npc.whoAmI >= 0 && npc.whoAmI < Main.maxNPCs) LastContact[npc.whoAmI] = (npc.type, Main.GameUpdateCount);
+    }
+
+    /// <summary>The last hostile projectile that hurt the local player: the tick (0 = never), its name, the side it came
+    /// from (-1 left, +1 right: against its horizontal velocity at impact; 0 straight down/up) and the tile it hit at.
+    /// Fair: it touched the body.</summary>
+    public static ShotHit LastShotHit { get; private set; } = new(0, "", 0, 0, 0, 0f, 0f);
+
+    /// <param name="VX">The projectile's velocity at impact (px/tick).</param>
+    public readonly record struct ShotHit(uint Tick, string Name, int FromDir, int X, int Y, float VX, float VY);
+
+    internal static void RecordShotHit(Projectile pr)
+    {
+        int from = pr.velocity.X > 0.5f ? -1 : pr.velocity.X < -0.5f ? 1 : 0;
+        LastShotHit = new ShotHit(Main.GameUpdateCount, Lang.GetProjectileName(pr.type).Value, from, (int)(pr.Center.X / 16f),
+            (int)(pr.Center.Y / 16f), pr.velocity.X, pr.velocity.Y);
     }
 
     /// <summary>Ticks since this NPC last hurt the local player by touching it, or int.MaxValue if it never did.</summary>
@@ -377,6 +426,24 @@ public static class CombatKit
                 c = new Vector2(ax, ay);
             }
         }
+        return UseAt(intent, p, w, c, fire, ref lastUse);
+    }
+
+    /// <summary>Aim at a world point (px) with no target there to lead: a shot back into the dark where projectiles
+    /// came from. A falling shot is aimed above the point by its seen drop (<paramref name="ballistics"/>).</summary>
+    public static ControlIntent AimAt(ControlIntent intent, Player p, Weapon w, Vector2 point, bool fire, ref bool lastUse,
+        Ballistics? ballistics = null)
+    {
+        if (w.Style == WeaponStyle.Ranged && ballistics?.LastType is { } st)
+        {
+            float speed = ballistics.Speed(st) > 0f ? ballistics.Speed(st) : w.Stats.ShootSpeed;
+            point.Y = ballistics.RaisedAimY(st, p.Center.X, p.Center.Y, point.X, point.Y, speed);
+        }
+        return UseAt(intent, p, w, point, fire, ref lastUse);
+    }
+
+    private static ControlIntent UseAt(ControlIntent intent, Player p, Weapon w, Vector2 c, bool fire, ref bool lastUse)
+    {
         intent.CursorTile = new TilePoint((int)Math.Floor(c.X / 16f), (int)Math.Floor(c.Y / 16f));
         LastAimPx = c.X;
 
@@ -431,6 +498,11 @@ public sealed class CombatContactTracker : ModPlayer
     public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo)
     {
         if (Player.whoAmI == Main.myPlayer) CombatKit.RecordContact(npc);
+    }
+
+    public override void OnHitByProjectile(Projectile proj, Player.HurtInfo hurtInfo)
+    {
+        if (Player.whoAmI == Main.myPlayer) CombatKit.RecordShotHit(proj);
     }
 
     public override void PostHurt(Player.HurtInfo info)

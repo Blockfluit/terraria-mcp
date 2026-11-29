@@ -19,7 +19,7 @@ public sealed class DevGodPlayer : ModPlayer
     public static bool On { get; private set; }
     private static int _hits, _saves;
     private static long _damageTaken, _bossDamage, _ticks;
-    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset;
+    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt;
     private static readonly Dictionary<string, int> HitsBy = new();
     /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
     private static readonly List<object> _lastHits = new();
@@ -33,6 +33,10 @@ public sealed class DevGodPlayer : ModPlayer
         HitsBy.Clear();
         _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
         _dodgesAtReset = LlmPlayer.Tasks.Reflexes.Dodges;
+        _fireAlertsAt = LlmPlayer.Tasks.Reflexes.FireAlerts;
+        _fireTorchesAt = LlmPlayer.Tasks.Reflexes.FireTorches;
+        _fireRetreatsAt = LlmPlayer.Tasks.Reflexes.FireRetreats;
+        _blindAt = LlmPlayer.Tasks.Reflexes.BlindShots;
         _lastHits.Clear();
     }
 
@@ -48,6 +52,8 @@ public sealed class DevGodPlayer : ModPlayer
         Kills = _kills,
         PotionsUsed = LlmPlayer.Tasks.Reflexes.PotionsUsed - _potionsAtReset,
         DefendDodges = LlmPlayer.Tasks.Reflexes.Dodges - _dodgesAtReset,
+        UnderFire = LlmPlayer.Tasks.Reflexes.FireAlerts == _fireAlertsAt ? null
+            : $"{LlmPlayer.Tasks.Reflexes.FireAlerts - _fireAlertsAt} alerts, {LlmPlayer.Tasks.Reflexes.FireTorches - _fireTorchesAt} torches, {LlmPlayer.Tasks.Reflexes.BlindShots - _blindAt} blind fire, {LlmPlayer.Tasks.Reflexes.FireRetreats - _fireRetreatsAt} retreats",
         HitsBy = HitsBy.Count == 0 ? null : string.Join(", ", HitsBy.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
         LastHits = _lastHits.ToArray(),
     };

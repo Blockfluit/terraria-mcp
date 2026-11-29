@@ -1,0 +1,77 @@
+{
+  "name": "hellstone hill: move_to through a 12-wide ash hill capped with hellstone, without fire immunity",
+  "why": "WoF prep gap: the pathfinder treated Hellstone as plain ground; a walk over a hellstone hill without Obsidian Skin burnt the player to death (Burning: ~27 life/s and half speed while touching it). Hot blocks now cost per touching position, so the walk tunnels through the ash under the cap (copper pickaxe) instead of walking the cap. Before: 57 life lost walking over. Underworld depth, no spawns.",
+  "anchor": {
+    "dx": 0,
+    "above_bottom": 110
+  },
+  "terrain": [
+    {
+      "x1": -30,
+      "y1": -30,
+      "x2": 60,
+      "y2": 6,
+      "clear": true
+    },
+    {
+      "x1": -30,
+      "y1": 1,
+      "x2": 60,
+      "y2": 6,
+      "tile": "Ash"
+    },
+    {
+      "x1": 8,
+      "y1": -4,
+      "x2": 19,
+      "y2": -3,
+      "tile": "Hellstone"
+    },
+    {
+      "x1": 8,
+      "y1": -2,
+      "x2": 19,
+      "y2": 0,
+      "tile": "Ash"
+    }
+  ],
+  "setup": {
+    "no_spawns": true,
+    "clear_hostiles": true,
+    "clear_items": true,
+    "x": 0,
+    "y": 0,
+    "clear_inventory": true,
+    "clear_buffs": true,
+    "life_max": 200,
+    "life": 200,
+    "items": [
+      {
+        "name": "Copper Pickaxe"
+      }
+    ],
+    "god": false
+  },
+  "settle_s": 1,
+  "steps": [
+    {
+      "method": "move_to",
+      "params": {
+        "x": 30,
+        "y": 0
+      },
+      "timeout_s": 40
+    }
+  ],
+  "expect": {
+    "task": "succeeded",
+    "alive": true,
+    "life_min": 190,
+    "near": {
+      "x": 30,
+      "y": 0,
+      "tol": 2
+    }
+  },
+  "report": true
+}

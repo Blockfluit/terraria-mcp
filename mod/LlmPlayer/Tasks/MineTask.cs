@@ -68,13 +68,14 @@ public sealed class MineTask : IGameTask<GameCtx>
     /// <param name="skips">Area mode: tiles skipped by <see cref="Validate"/>; tiles that become protected are added.</param>
     /// <param name="torches">Light the walks between tiles with torches (<see cref="MoveToTask.Torches"/>).</param>
     /// <param name="notVisible">Area mode: tiles <see cref="Validate"/> skipped as not visible (retried later).</param>
-    private readonly bool _allowBed;
+    private readonly bool _allowBed, _allowStation;
 
     public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false,
-        bool allowBed = false, IReadOnlyList<TilePoint>? notVisible = null)
+        bool allowBed = false, IReadOnlyList<TilePoint>? notVisible = null, bool allowStation = false)
     {
         _skips = skips;
         _allowBed = allowBed;
+        _allowStation = allowStation;
         _tiles = tiles.ToList();
         _deferred = notVisible?.ToList() ?? new List<TilePoint>();
         _pending = new HashSet<TilePoint>(tiles);
@@ -107,7 +108,7 @@ public sealed class MineTask : IGameTask<GameCtx>
                 _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
             bool gone = !HasMinableTile(t.X, t.Y)
                         || (_typeAtStart.TryGetValue(t, out var type0) && Main.tile[t.X, t.Y].TileType != type0);
-            if (!gone && Protection.IsProtected(t.X, t.Y) && !(_allowBed && Main.tile[t.X, t.Y].TileType == Terraria.ID.TileID.Beds))
+            if (!gone && Protection.IsProtected(t.X, t.Y) && !Exempt(t.X, t.Y, _allowBed, _allowStation))
             {
                 if (_skips == null) return Finish(ctx, GameTaskStatus.Failed, $"{t} became protected; stopped");
                 _skips.Add(t, "protected");
@@ -208,13 +209,13 @@ public sealed class MineTask : IGameTask<GameCtx>
         var ordered = MiningOrder.Order(visible, new TilePoint(px, py));
         List<TilePoint> ok;
         SkipReport again;
-        try { ok = Validate(p, ordered, area: true, out again, _allowBed); }
+        try { ok = Validate(p, ordered, area: true, out again, _allowBed, allowStation: _allowStation); }
         catch (CommandError) { return 0; } // no pickaxe any more: leave them skipped
         foreach (var t in ordered.Except(ok))
         {
             // The reason it is skipped now ("air" when a walk dug it, "protected", "too hard", ...).
             string reason = "air";
-            try { Validate(p, new[] { t }, area: true, out var one, _allowBed); reason = one.ByReason.Keys.FirstOrDefault() ?? reason; }
+            try { Validate(p, new[] { t }, area: true, out var one, _allowBed, allowStation: _allowStation); reason = one.ByReason.Keys.FirstOrDefault() ?? reason; }
             catch (CommandError) { }
             _skips.Add(t, reason);
         }
@@ -276,6 +277,16 @@ public sealed class MineTask : IGameTask<GameCtx>
         [Terraria.ID.TileID.RainbowMoss] = Terraria.ID.TileID.Stone,
     };
 
+    /// <summary>The LLM's opt-ins (<see cref="MineOptIn"/>): a Bed with allow_bed, a station with allow_station.</summary>
+    private static bool Exempt(int x, int y, bool allowBed, bool allowStation)
+    {
+        if (!allowBed && !allowStation) return false;
+        var tile = Main.tile[x, y];
+        int type = tile.TileType;
+        return MineOptIn.Exempt(type == TileID.Beds, TileClass.IsStation(type), TileClass.IsContainer(type),
+            TileClass.IsDoor(type), Protection.IsProtectedArea(x, y), allowBed, allowStation);
+    }
+
     /// <summary>Is there something a pickaxe can break at (x,y)? (A tile that isn't a tree/axe or hammer-only tile.)</summary>
     public static bool HasMinableTile(int x, int y)
     {
@@ -294,7 +305,7 @@ public sealed class MineTask : IGameTask<GameCtx>
     /// Outside the world and having no pickaxe at all still throw. Returns the tiles to mine, in the given order.
     /// </summary>
     public static List<TilePoint> Validate(Player p, IEnumerable<TilePoint> tiles, bool area, out SkipReport skipped,
-        bool allowBed = false, List<TilePoint>? notVisible = null)
+        bool allowBed = false, List<TilePoint>? notVisible = null, bool allowStation = false)
     {
         skipped = new SkipReport("air");
         var result = new List<TilePoint>();
@@ -318,10 +329,14 @@ public sealed class MineTask : IGameTask<GameCtx>
                 throw new CommandError(ErrorCodes.BadParams, $"nothing to mine at {t} (air)");
             }
             string name = TileClass.Name(tile.TileType);
-            if (Protection.IsProtected(t.X, t.Y) && !(allowBed && tile.TileType == TileID.Beds))
+            if (Protection.IsProtected(t.X, t.Y) && !Exempt(t.X, t.Y, allowBed, allowStation))
             {
                 if (area) { skipped.Add(t, "protected"); continue; }
-                throw new CommandError(ErrorCodes.ProtectedTile, $"{t} ({name}) is protected (furniture, station, door, NPC house or near spawn)");
+                throw new CommandError(ErrorCodes.ProtectedTile, tile.TileType == TileID.DemonAltar
+                    ? $"{t} ({name}) is an altar: smash it with collect x={t.X} y={t.Y} allow_altar=true (Hardmode, Pwnhammer)"
+                    : TileClass.IsStation(tile.TileType) && !Protection.IsProtectedArea(t.X, t.Y)
+                        ? $"{t} ({name}) is a crafting station (protected): pass allow_station=true to break it and take it along"
+                        : $"{t} ({name}) is protected (furniture, station, door, NPC house or near spawn)");
             }
             if (Main.tileAxe[tile.TileType] || Main.tileHammer[tile.TileType])
             {

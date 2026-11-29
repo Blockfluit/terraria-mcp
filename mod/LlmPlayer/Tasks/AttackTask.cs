@@ -389,19 +389,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         others.AddRange(near.OrderBy(t => t.D).Take(MaxOthers).Select(t => t.M));
         int? minionId = _focus.Tick(contenders);
         // Visible hostile projectiles coming at the player (stingers): evasion keeps clear of them too.
-        var shots = new List<EnemyMotion>();
-        foreach (var pr in Main.projectile)
-        {
-            if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
-            // Its fall from last tick's vertical speed (stingers drop after a few ticks); only seen projectiles.
-            var seen = _shotSeen[pr.whoAmI];
-            float vy = pr.velocity.Y / 16f;
-            float g = seen.Tick == Main.GameUpdateCount - 1 && seen.Type == pr.type && seen.Identity == pr.identity
-                ? ProjectileThreats.EstimateGravity(vy, seen.VY) : 0f;
-            _shotSeen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vy);
-            shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
-                pr.velocity.X / 16f, vy, g, MaxFall: 1f, GroundFriction: 0f));
-        }
+        var shots = CombatKit.HostileShots(p, _shotSeen, screen);
         if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f));
 
         bool los = CombatKit.LineOfSight(p, npc);
@@ -628,7 +616,19 @@ public sealed class AttackTask : IGameTask<GameCtx>
         string room = wr.RoomAhead(_arena, pcx) is { } r ? $", {r:0} tiles of bridge left" : "";
         bool end = wr.Cornered(_arena, CombatKit.Motion(npc), pcx);
         return $", wall {gap:0} tiles behind, moving {dir}{room}" + (wr.Running ? ", RUNNING ahead of it" : "")
-               + (eye ? ", shooting an eye" : "") + (end ? ", END OF THE BRIDGE" : "");
+               + (eye ? ", shooting an eye" : "") + (end ? ", END OF THE BRIDGE" : "")
+               + (OnPlatform(p) ? ", ON PLATFORMS (eye lasers from below pass through: a Stone Block bridge is safer, and a platform bridge needs ~200 more tiles)" : "");
+    }
+
+    /// <summary>The player stands on a platform (Wall of Flesh fight: benchmarked, a Wood Platform bridge won 4 of 6
+    /// vs 11 of 12 on Stone Block: more laser hits from below, ~25 s slower kills, ~200 more tiles of bridge used).</summary>
+    private static bool OnPlatform(Player p)
+    {
+        var (x, y) = StateReader.StandingTile(p);
+        if (!WorldGen.InWorld(x + 1, y + 1, 2)) return false;
+        var a = Main.tile[x, y + 1];
+        var b = Main.tile[x + 1, y + 1];
+        return (a.HasTile && TileID.Sets.Platforms[a.TileType]) || (b.HasTile && TileID.Sets.Platforms[b.TileType]);
     }
 
     /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands, Skeletron Prime's four arms:

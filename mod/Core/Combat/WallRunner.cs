@@ -141,10 +141,11 @@ public static class VoodooGuard
     public const int Depth = 80;
 
     /// <summary>Columns either side of the demon's centre that count too: the doll pops out with some sideways speed,
-    /// and arrows already in flight land a moment after the demon moved on. Seen in the engine (scenario
-    /// 63-voodoo-demon-island-defend, an ash island 13 wide in a lava lake): with the centre column alone auto-defend
-    /// summoned the Wall of Flesh in 2 of 3 runs.</summary>
-    public const int Drift = 3;
+    /// and arrows already in flight land a moment after the demon moved on. Seen in the engine: scenario
+    /// 63-voodoo-demon-island-defend (an ash island 13 wide in a lava lake: with the centre column alone auto-defend
+    /// summoned the Wall of Flesh in 2 of 3 runs), and the end-to-end benchmark 46 (a Voodoo Demon shot near the
+    /// hellbridge's start: the wall came out of the lava mid-build). 4 covers both.</summary>
+    public const int Drift = 4;
 
     /// <summary>Is the first non-air tile under (x±<paramref name="drift"/>, y..y+depth) lava (or nothing known at all)
     /// in any of those columns?</summary>
@@ -166,6 +167,6 @@ public static class VoodooGuard
         return true;
     }
 
-    /// <summary>Hold fire at this target? Only a Voodoo Demon over lava while the Guide lives.</summary>
+    /// <summary>Hold fire at this target? Only a Voodoo Demon over (or near) lava while the Guide lives.</summary>
     public static bool HoldFire(bool voodooDemon, bool guideAlive, bool lavaBelow) => voodooDemon && guideAlive && lavaBelow;
 }

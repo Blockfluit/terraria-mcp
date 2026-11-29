@@ -149,7 +149,7 @@ internal sealed class TileWorker
             }
             if (++_swingTicks > SwingTimeoutTicks)
                 return Fail(ctx, $"{_target} didn't break after {SwingTimeoutTicks / 60} s of swinging");
-            if (_swings.Observe(_target, p.itemAnimation, ToolReach.TileDamage(p, _target.X, _target.Y)))
+            if (_swings.Observe(_target, p.itemAnimation, ToolReach.TileDamage(p, _target.X, _target.Y), ToolReach.TileKey(_target.X, _target.Y)))
             {
                 // The game ignores these swings: out of its real reach after all, or the tool can't work this tile.
                 if (++_closer > MaxCloser)

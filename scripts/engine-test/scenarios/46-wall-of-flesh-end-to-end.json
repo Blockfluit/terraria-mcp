@@ -1,0 +1,462 @@
+{
+ "name": "wall of flesh end to end: build a 1400-tile Stone Block hellbridge in 7 pieces from the middle side toward the edge over a lava sea, summon at its end with the Guide Voodoo Doll, fight",
+ "why": "The instance-0 plan in one run (docs/bosses/wall-of-flesh.md): natural Underworld spawns, the real loadout (200 life, 15 defense, Ironskin + Obsidian Skin + Calming drunk before every piece, 22 Lesser + 4 Healing Potions, Musket + 1998 Musket Balls (600 ran out during the build)), build_platforms {item: Stone Block, clear_above: 3} 200 tiles at a time from an ash pillar (the shaft's foot, on the world-middle side) toward the world's edge over a lava sea 22 rows below, auto-defend with the Musket, quick heal 0.75; at the bridge's edge-side end a Guide (spawned) and the doll thrown into the lava beyond the end; attack boss with kill_minions, heal_below 0.75, running back along the bridge. (Building from the edge side first and walking 1400 tiles back died to Bone Serpents on the walk.)",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -260,
+   "y1": -85,
+   "x2": 1460,
+   "y2": 21,
+   "clear": true
+  },
+  {
+   "x1": -260,
+   "y1": 36,
+   "x2": 1460,
+   "y2": 45,
+   "tile": "Ash"
+  },
+  {
+   "x1": -260,
+   "y1": 22,
+   "x2": 1460,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": 1300,
+   "y1": 0,
+   "x2": 1310,
+   "y2": 35,
+   "tile": "Ash"
+  }
+ ],
+ "setup": {
+  "x": 1305,
+  "y": -1,
+  "clear_inventory": true,
+  "life_max": 200,
+  "life": 200,
+  "god": false,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   },
+   {
+    "name": "Stone Block",
+    "count": 600
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 22
+   },
+   {
+    "name": "Healing Potion",
+    "count": 4
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 10
+   },
+   {
+    "name": "Obsidian Skin Potion",
+    "count": 10
+   },
+   {
+    "name": "Guide Voodoo Doll"
+   },
+   {
+    "name": "Wood Helmet"
+   },
+   {
+    "name": "Ancient Shadow Scalemail"
+   },
+   {
+    "name": "Ancient Shadow Greaves"
+   },
+   {
+    "name": "Shackle"
+   },
+   {
+    "name": "Calming Potion",
+    "count": 10
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Wood Helmet"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Scalemail"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Greaves"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Shackle"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "quick_heal_threshold": 0.75
+   },
+   "timeout_s": 2,
+   "wait": false
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 1100,
+    "x2": 1299,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 900,
+    "x2": 1099,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 700,
+    "x2": 899,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 500,
+    "x2": 699,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 300,
+    "x2": 499,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 100,
+    "x2": 299,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": -100,
+    "x2": 99,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -100,
+    "y": -1,
+    "tolerance": 0
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Guide",
+      "x": -90,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "drop_item",
+   "params": {
+    "item": "Guide Voodoo Doll",
+    "direction": "left"
+   },
+   "wait": false
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "strategy": "auto",
+    "kill_minions": true,
+    "heal_below": 0.75,
+    "retreat_below": 0,
+    "arena": {
+     "x1": -100,
+     "x2": 1310
+    }
+   },
+   "run_s": 420,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "report": true,
+ "benchmark": {
+  "repeat": 6,
+  "variants": [
+   {
+    "label": "plan + Calming"
+   }
+  ]
+ }
+}

@@ -1,6 +1,6 @@
 {
   "name": "hellbridge: build_platforms Stone Block clear_above 3, 200 tiles over Underworld lava, tunnelling an ash hill with hellstone",
-  "why": "Wall of Flesh prep: build_platforms lays a 200-tile Stone Block bridge on the row under the feet (y = the shore's surface row), out over a lava sea from an ash shore, through an ash hill with Hellstone on the row (natural Underworld spawns on, auto-defend with the Musket). With an Obsidian Skin buff (without one, two runs out of two ended in the lava: knocked off the bridge's tip by a Lava Slime or Hellbat while building)",
+  "why": "Wall of Flesh prep: build_platforms lays a 200-tile Stone Block bridge on the row under the feet (y = the shore's surface row), out over a lava sea from an ash shore, through an ash hill with Hellstone on top (natural Underworld spawns on, auto-defend with the Musket). The real loadout: 200 life, Wood Helmet + Ancient Shadow Scalemail/Greaves + Shackle (15 defense), Ironskin, 22 Lesser + 4 Healing Potions, quick heal at 0.75. Before the tip margin (BridgeTip) and this loadout: 2 deaths in 6 runs (Demon sickles, Hellbats; one knocked off the tip into the lava).",
   "anchor": {
     "dx": 0,
     "above_bottom": 110
@@ -64,7 +64,7 @@
       },
       {
         "name": "Musket Ball",
-        "count": 300
+        "count": 500
       },
       {
         "name": "Stone Block",
@@ -80,7 +80,27 @@
       },
       {
         "name": "Lesser Healing Potion",
-        "count": 10
+        "count": 22
+      },
+      {
+        "name": "Healing Potion",
+        "count": 4
+      },
+      {
+        "name": "Ironskin Potion",
+        "count": 2
+      },
+      {
+        "name": "Wood Helmet"
+      },
+      {
+        "name": "Ancient Shadow Scalemail"
+      },
+      {
+        "name": "Ancient Shadow Greaves"
+      },
+      {
+        "name": "Shackle"
       }
     ],
     "buffs": [
@@ -94,11 +114,46 @@
   "settle_s": 1,
   "steps": [
     {
+      "method": "equip",
+      "params": {
+        "item": "Wood Helmet"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "equip",
+      "params": {
+        "item": "Ancient Shadow Scalemail"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "equip",
+      "params": {
+        "item": "Ancient Shadow Greaves"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "equip",
+      "params": {
+        "item": "Shackle"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "use_item",
+      "params": {
+        "item": "Ironskin Potion"
+      },
+      "timeout_s": 10
+    },
+    {
       "method": "set_reflexes",
       "params": {
         "auto_defend": true,
         "weapon": "Musket",
-        "quick_heal_threshold": 0.5
+        "quick_heal_threshold": 0.75
       },
       "timeout_s": 2,
       "wait": false
@@ -127,12 +182,13 @@
   "report": true,
   "benchmark": {
     "repeat": 3,
+    "step": 6,
     "variants": [
       {
-        "label": "obsidian skin"
+        "label": "plan: obsidian skin, ironskin, heal 0.75"
       },
       {
-        "label": "no buffs",
+        "label": "plan without obsidian skin",
         "setup": {
           "buffs": []
         }
