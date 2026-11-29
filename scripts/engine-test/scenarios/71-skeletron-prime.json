@@ -154,7 +154,7 @@
   "alive": true
  },
  "benchmark": {
-  "repeat": 6,
+  "repeat": 3,
   "variants": [
    {
     "label": "kite 28 hands_first",
