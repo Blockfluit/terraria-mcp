@@ -1,6 +1,6 @@
 {
  "name": "wall of flesh end to end: build a 1400-tile Stone Block hellbridge in 7 pieces from the middle side toward the edge over a lava sea, summon at its end with the Guide Voodoo Doll, fight",
- "why": "The instance-0 plan in one run (docs/bosses/wall-of-flesh.md): natural Underworld spawns, the real loadout (200 life, 15 defense, Ironskin + Obsidian Skin drunk before every piece, 22 Lesser + 4 Healing Potions, Musket + 1998 Musket Balls (600 ran out during the build)), build_platforms {item: Stone Block, clear_above: 3} 200 tiles at a time from an ash pillar (the shaft's foot, on the world-middle side) toward the world's edge over a lava sea 22 rows below, auto-defend with the Musket, quick heal 0.75; at the bridge's edge-side end a Guide (spawned) and the doll thrown into the lava beyond the end; attack boss with kill_minions, heal_below 0.75, running back along the bridge. (Building from the edge side first and walking 1400 tiles back died to Bone Serpents on the walk.)",
+ "why": "The instance-0 plan in one run (docs/bosses/wall-of-flesh.md): natural Underworld spawns, the real loadout (200 life, 15 defense, Ironskin + Obsidian Skin + Calming drunk before every piece, 22 Lesser + 4 Healing Potions, Musket + 1998 Musket Balls (600 ran out during the build)), build_platforms {item: Stone Block, clear_above: 3} 200 tiles at a time from an ash pillar (the shaft's foot, on the world-middle side) toward the world's edge over a lava sea 22 rows below, auto-defend with the Musket, quick heal 0.75; at the bridge's edge-side end a Guide (spawned) and the doll thrown into the lava beyond the end; attack boss with kill_minions, heal_below 0.75, running back along the bridge. (Building from the edge side first and walking 1400 tiles back died to Bone Serpents on the walk.)",
  "anchor": {
   "dx": 0,
   "above_bottom": 110
@@ -102,6 +102,10 @@
    },
    {
     "name": "Shackle"
+   },
+   {
+    "name": "Calming Potion",
+    "count": 10
    }
   ]
  },
@@ -160,6 +164,13 @@
    "timeout_s": 60
   },
   {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
    "method": "build_platforms",
    "params": {
     "x1": 1100,
@@ -181,6 +192,13 @@
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
    },
    "timeout_s": 60
   },
@@ -210,6 +228,13 @@
    "timeout_s": 60
   },
   {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
    "method": "build_platforms",
    "params": {
     "x1": 700,
@@ -231,6 +256,13 @@
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
    },
    "timeout_s": 60
   },
@@ -260,6 +292,13 @@
    "timeout_s": 60
   },
   {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
    "method": "build_platforms",
    "params": {
     "x1": 300,
@@ -281,6 +320,13 @@
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
    },
    "timeout_s": 60
   },
@@ -310,6 +356,13 @@
    "timeout_s": 60
   },
   {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
+   },
+   "timeout_s": 60
+  },
+  {
    "method": "build_platforms",
    "params": {
     "x1": -100,
@@ -331,6 +384,13 @@
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Calming Potion"
    },
    "timeout_s": 60
   },
@@ -395,7 +455,7 @@
   "repeat": 6,
   "variants": [
    {
-    "label": "plan"
+    "label": "plan + Calming"
    }
   ]
  }
