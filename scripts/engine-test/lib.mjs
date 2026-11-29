@@ -193,7 +193,7 @@ export function validate(sc) {
   else
     sc.steps.forEach((s, i) => {
       if (s.await !== undefined) {
-        if (!["boss_visible", "plan_step", "plan_paused", "task_done"].includes(s.await)) p.push(`steps[${i}].await must be boss_visible, plan_step, plan_paused or task_done`);
+        if (!["boss_visible", "plan_step", "plan_paused", "task_done", "time"].includes(s.await)) p.push(`steps[${i}].await must be boss_visible, plan_step, plan_paused, task_done or time`);
         if (s.await === "plan_step" && !(Number.isInteger(s.step) && s.step >= 1)) p.push(`steps[${i}].step (plan step number) missing`);
       } else if (typeof s.method !== "string") p.push(`steps[${i}].method missing`);
       if (s.run_s !== undefined && !(s.run_s > 0)) p.push(`steps[${i}].run_s must be > 0`);

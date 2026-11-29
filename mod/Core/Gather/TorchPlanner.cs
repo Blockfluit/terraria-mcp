@@ -68,7 +68,10 @@ public static class TorchPlanner
 /// <param name="BlocksUsed">Cheap blocks (dirt, stone…) its walks placed.</param>
 /// <param name="PlatformsLeft">Platforms in the inventory at the end.</param>
 /// <param name="RopesUsed">Rope tiles hung (rope descents into deep caves; null = none).</param>
+/// <param name="DarkTorches">With torches off: torches placed anyway because a tile it had to dig or stand on was too
+/// dark to see (part of TorchesPlaced; null = none).</param>
 public sealed record ExploreResult(int Covered, int Dug, int TorchesPlaced,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StoppedBecause = null,
     int PlatformsUsed = 0, int BlocksUsed = 0, int PlatformsLeft = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RopesUsed = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RopesUsed = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DarkTorches = null);

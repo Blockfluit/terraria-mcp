@@ -12,7 +12,7 @@ Sent in the `initialize` result (`instructions`), verbatim:
 
 ```text
 You control the user's own Terraria character through the LlmPlayer mod.
-- Control: action tools need AI mode. Call request_control to switch it on yourself; the user can also hand control over with the toggle key (default Insert). The user pressing Insert takes control back at once and cancels the current task; after that request_control is refused until the user hands control over again — respect that, stop, and ask them. Dying cancels the current task but you keep control.
+- Control: action tools need AI mode. Call request_control to switch it on yourself; the user can also hand control over with the toggle key (default Insert). The user pressing Insert takes control back at once and cancels the current task; after that request_control is refused until the user hands control over again — respect that, stop, and ask them. Dying cancels the current task (reason player_died) but you keep control; while dead, task-starting tools are refused with player_dead until the respawn. Falling to death past a visible rope (a missed grab, a broken old rope), a reflex steers onto it and grabs it whatever task runs (reflex event rope_catch).
 - Coordinates: absolute tile coordinates, y grows DOWNWARD (smaller y = higher up). The player's position (x,y) is the bottom-left tile of its 2-wide x 3-tall body (feet-left): it occupies x..x+1, y-2..y, standing on tile row y+1.
 - Fair vision: you only see what the player could see. '?' in get_map = unknown/unrevealed tiles; find/get_entities only report visible things (exception: get_state lists every living boss, as the vanilla boss health bar does).
 - Actions start asynchronous tasks and return immediately. Only one task runs at a time; starting a new one cancels the old. Follow an action with wait_for_task (blocks until done) or get_task (poll).
@@ -308,7 +308,7 @@ Travel roughly `distance` tiles in a direction, revealing the map as it goes. Go
 | `direction` | `"left" \| "right" \| "down" \| "up"` | yes |  |  |  |
 | `distance` | `integer` | no | ≥ 1 |  | Tiles to cover, default 50 |
 | `allow_dig` | `boolean` | no |  |  | Dig when there is no visible ground to walk to, default true |
-| `torches` | `boolean` | no |  |  | Place torches from the inventory in the dark, default true |
+| `torches` | `boolean` | no |  |  | Place torches from the inventory in the dark, default true; false only stops the routine lighting: a tile it must dig that is too dark to see still gets a torch when you have one (result.darkTorches) |
 | `surface` | `boolean` | no |  |  | left/right only: follow the visible ground surface up and down hills, never tunnel; default false |
 | `ignore_junk` | `boolean` | no |  |  | Full inventory: leave dug Dirt/Mud/Sand/Silt/Ash/Stone/Cobweb… lying without a note; default false |
 
@@ -324,7 +324,7 @@ Explore caves systematically through their open space, revealing the map, to fin
 | `max_seconds` | `integer` | no | ≥ 5, ≤ 600 |  | Time limit, default 120 |
 | `stop_on` | `"life_crystal" \| "life_fruit" \| "pot" \| "chest" \| "enchanted_sword" \| "altar" \| "orb" \| "ore" \| "fallen_star" \| "larva" \| "plantera_bulb"[]` | no |  |  | Stop when one of these comes into view; default life_crystal, chest, enchanted_sword, life_fruit |
 | `collect_pots` | `boolean` | no |  |  | Break pots seen on the way (within 12 tiles), default false |
-| `torches` | `boolean` | no |  |  | Place torches in the dark, default true |
+| `torches` | `boolean` | no |  |  | Place torches in the dark, default true; false only stops the routine lighting: a tile its tunnels must dig that is too dark to see still gets a torch when you have one |
 | `max_platforms` | `integer` | no | ≥ 0, ≤ 9999 |  | Most platforms this call may place (bridges, climbs, descents; then blocks only), default 30 |
 | `direction` | `"left" \| "right" \| "up" \| "down"` | no |  |  | Steer the exploration toward this side (see Steering); default none |
 | `bias` | `number` | no | ≥ 0, ≤ 1 |  | How strongly direction steers, 0..1, default 0.7; needs direction |
@@ -346,7 +346,7 @@ Build (or extend) a main shaft, the way players build a hellevator: from (x, y) 
 | `to_y` | `integer` | no |  |  | Row to dig down to (default: 20 rows above the Underworld) |
 | `rope` | `boolean` | no |  |  | Line the shaft with rope, default true |
 | `platforms_every` | `integer` | no | ≥ 0, ≤ 200 |  | A platform stop every N rows (10..200), default 0 = none |
-| `torches` | `boolean` | no |  |  | Place torches on the way, default true |
+| `torches` | `boolean` | no |  |  | Place torches on the way, default true; false only stops the routine lighting: when the tiles ahead are too dark to dig it still places a torch (said in the note) |
 | `ignore_junk` | `boolean` | no |  |  | Full inventory: leave the shaft's dug Dirt/Mud/Sand/Silt/Ash/Stone/Cobweb… lying without a note, default true |
 
 ### dig_column

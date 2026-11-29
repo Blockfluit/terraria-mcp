@@ -289,6 +289,7 @@ The message is written for the LLM and usually says what to do next.
 |---|---|---|
 | `bad_params` | mod, server | Missing/invalid parameter, or a request that can't be done as asked (no such target, nothing visible nearby, refused chest such as `locked:` / `rigged` / `in_use:`, `chest_full`, `inventory_full` on a chest transfer, site not clear, ...) |
 | `user_has_control` | mod | An action tool was called while the user drives. Call `request_control`; if refused, stop and ask the user |
+| `player_dead` | mod | A task-starting tool was called while the player is dead. Wait for the respawn (`get_state` life > 0) and decide again from the spawn; a running task already ended with reason `player_died` |
 | `not_in_world` | mod | At the main menu or loading |
 | `not_visible` | mod | The target tile/entity is not visible to the player (fair vision) |
 | `protected_tile` | mod | The target is protected (furniture, chest, door, station, NPC house, spawn area, or a `blast` radius containing such) |

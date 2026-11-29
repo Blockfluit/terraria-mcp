@@ -117,8 +117,11 @@ public class MainShaftTests(ITestOutputHelper output)
     public void Express_StopsAtAGap_OrUnknown()
     {
         var g = Shaft(bottom: 260, height: 270);
-        g.Set(12, 150, TileInfo.Air); // a rope tile missing
+        g.Set(12, 150, TileInfo.Air); // a rope tile missing (an old, broken rope): slid across going down
         var ride = RopeExpress.Pick(g, new TilePoint(10, 5), new TilePoint(12, 400), FallBreak.SafeFallRows(0));
+        Assert.Equal(new TilePoint(12, 260), ride?.Exit);
+        for (int r = 150; r < 150 + RopeRide.MaxGap + 1; r++) g.Set(12, r, TileInfo.Air); // a longer gap ends the ride
+        ride = RopeExpress.Pick(g, new TilePoint(10, 5), new TilePoint(12, 400), FallBreak.SafeFallRows(0));
         Assert.Null(ride); // the rope above the gap has no stand closer than 60 rows... nothing to get off at
         g = Shaft(bottom: 260, height: 270);
         g.Set(13, 200, new TileInfo(TileKind.Unknown));

@@ -179,6 +179,7 @@ async function runScenario(b, sc) {
       // Runner-side wait, no bridge action: e.g. until a summoned boss comes into view (it spawns off screen).
       const seen = async () => { if (step.await !== "boss_visible") return false; const r = await b.call("get_state"); if (r.error?.code === "closed") throw new Error("get_state: connection closed"); return !r.error && (r.result.boss ?? []).some((x) => x.x !== undefined); };
       const how = await waitGame(b, step.timeout_s ?? 30, seen);
+      if (step.await === "time") continue; // just let the game run (a task started with "wait": false goes on)
       if (how !== "done") return { failures: [`step ${i} await ${step.await}: not within ${step.timeout_s ?? 30} game s`] };
       continue;
     }

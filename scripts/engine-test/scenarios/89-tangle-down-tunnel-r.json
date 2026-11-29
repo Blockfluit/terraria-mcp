@@ -1,0 +1,201 @@
+{
+ "name": "tangled shafts: move_to down-tunnel-r (12, 100) from (10, -1): 0 fall damage",
+ "why": "instance 0: move_to near old tangled roped shafts died of a fall at full life (rope ride released / missed grab over a lethal drop); rope columns 2 apart, broken rope, a rope ending far above the floor, platforms across",
+ "anchor": {
+  "dx": 1800,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -26,
+   "y1": -26,
+   "x2": 26,
+   "y2": 214,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -24,
+   "y1": -24,
+   "x2": 24,
+   "y2": 212,
+   "clear": true
+  },
+  {
+   "x1": -24,
+   "y1": 0,
+   "x2": 24,
+   "y2": 212,
+   "tile": "Stone"
+  },
+  {
+   "x1": -24,
+   "y1": -24,
+   "x2": 24,
+   "y2": 212,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 3,
+   "y2": 205,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 0,
+   "y2": 110,
+   "tile": "Rope"
+  },
+  {
+   "x1": 2,
+   "y1": 40,
+   "x2": 2,
+   "y2": 79,
+   "tile": "Rope"
+  },
+  {
+   "x1": 2,
+   "y1": 83,
+   "x2": 2,
+   "y2": 139,
+   "tile": "Rope"
+  },
+  {
+   "x1": 2,
+   "y1": 142,
+   "x2": 2,
+   "y2": 190,
+   "tile": "Rope"
+  },
+  {
+   "x1": 1,
+   "y1": 60,
+   "x2": 1,
+   "y2": 60,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 3,
+   "y1": 60,
+   "x2": 3,
+   "y2": 60,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 3,
+   "y1": 120,
+   "x2": 3,
+   "y2": 120,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 1,
+   "y1": 170,
+   "x2": 1,
+   "y2": 170,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 3,
+   "y1": 170,
+   "x2": 3,
+   "y2": 170,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 4,
+   "y1": 98,
+   "x2": 18,
+   "y2": 100,
+   "clear": true
+  },
+  {
+   "x1": -18,
+   "y1": 148,
+   "x2": -1,
+   "y2": 150,
+   "clear": true
+  },
+  {
+   "x1": -6,
+   "y1": 0,
+   "x2": -5,
+   "y2": 150,
+   "clear": true
+  },
+  {
+   "x1": -5,
+   "y1": -3,
+   "x2": -5,
+   "y2": 60,
+   "tile": "Rope"
+  },
+  {
+   "x1": -4,
+   "y1": 30,
+   "x2": -4,
+   "y2": 30,
+   "tile": "Platforms"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 10,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "wear": [],
+  "hook": "none",
+  "reveal_map": {
+   "x1": -26,
+   "y1": -26,
+   "x2": 26,
+   "y2": 214
+  }
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "print_metrics": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 12,
+    "y": 100,
+    "tolerance": 1
+   },
+   "timeout_s": 300
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 400,
+  "task": "succeeded"
+ }
+}

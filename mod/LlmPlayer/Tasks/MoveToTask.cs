@@ -606,7 +606,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             canSwim: ProfileBuilder.CanSwim(ctx.Player), waterWalk: job.Profile.WaterWalk, lavaWalk: job.Profile.LavaWalk,
             digReach: ToolReach.Of(ctx.Player, HeldItemLease.BestPickaxe(ctx.Player)),
             cutReach: ToolReach.Of(ctx.Player, ChopTreeTask.BestAxe(ctx.Player)),
-            ropeReach: ToolReach.Of(ctx.Player, HeldItemLease.RopeSlot(ctx.Player)));
+            ropeReach: ToolReach.Of(ctx.Player, HeldItemLease.RopeSlot(ctx.Player)))
+        {
+            SafeFall = job.Profile.NoFallDamage ? null : job.Profile.SafeFallTiles,
+        };
         _swings.Reset();
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(ctx.Grid, r.Steps);
@@ -786,7 +789,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_failedMoves.Penalties() is { } failed && failed.ContainsKey((here, r.Exit))) return false; // that ride failed before
         _job?.Cancel();
         _job = null;
-        _express = new RopeRide(r.Col, r.Hang, r.HangFeet, r.Exit);
+        var profile = ProfileBuilder.From(p);
+        _express = new RopeRide(r.Col, r.Hang, r.HangFeet, r.Exit) { SafeFall = profile.NoFallDamage ? null : profile.SafeFallTiles };
         SetRopeWay(null);
         _expressFrom = here;
         RopeRides++;

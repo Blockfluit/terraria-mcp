@@ -201,6 +201,9 @@ public static class PlanRunner
     /// <summary>Send steps until one starts a task, one fails, a guard pauses the plan, or the plan is done.</summary>
     private static void Advance(Player p)
     {
+        // Dead (a plan sent in the moment of a death): no step is sent (task tools refuse with player_dead); the next
+        // tick ends the plan with player_died, like a death while it runs.
+        if (p.dead) return;
         while (_plan is { Running: true, WaitingForTask: false } a)
         {
             if (a.Next(Now, (g, age) => g.Check(GuardViewOf(p, age))) is not { } step) break;
