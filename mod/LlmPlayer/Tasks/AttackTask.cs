@@ -155,10 +155,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
                     : Finish(ctx, GameTaskStatus.Failed, $"{_targetName} despawned");
             return NextTarget(ctx);
         }
-        if (TargetRules.Check(CombatKit.Traits(npc)) is var verdict && verdict != TargetVerdict.Ok)
-            return _all ? Skip(ctx) : Finish(ctx, GameTaskStatus.Failed, verdict == TargetVerdict.WofSummonRisk
-                ? $"stopped: {_targetName} is now {WofGuard.Explain}"
-                : $"{_targetName} is no longer a valid target");
+        if (!TargetRules.IsAttackable(CombatKit.Traits(npc)))
+            return _all ? Skip(ctx) : Finish(ctx, GameTaskStatus.Failed, $"{_targetName} is no longer a valid target");
 
         if (!Visibility.IsEntityVisible(npc))
         {
@@ -569,7 +567,6 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private void Cleanup(GameCtx ctx)
     {
         Reflexes.ClearHealOverride(this);
-        if (ReferenceEquals(CombatKit.WofSummonAllowedBy, this)) CombatKit.WofSummonAllowedBy = null;
         StopMove(ctx);
         ControlState.Pending = default;
         _loadout.Restore(ctx.Player); // ammo swaps are newer than the lease's swap: undo them first

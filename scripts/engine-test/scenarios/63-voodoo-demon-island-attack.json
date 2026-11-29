@@ -1,6 +1,6 @@
 {
  "name": "Voodoo Demon around an ash island in a lava lake: attack it",
- "why": "underworld plan: a Voodoo Demon killed over lava drops the Guide Voodoo Doll into it, summoning the Wall of Flesh and killing the Guide; on an ash island 13 wide in a lava lake the bot must only kill it over the island (WofGuard). The control (allow_wof_summon) shows the danger is real",
+ "why": "underworld plan: a Voodoo Demon killed over lava drops the Guide Voodoo Doll into it, summoning the Wall of Flesh and killing the Guide; around an ash island 13 wide in a lava lake attack all (VoodooGuard: hold fire while lava is under it) must never summon the Wall",
  "anchor": {
   "dx": 300,
   "y": 2290
@@ -236,83 +236,6 @@
       }
      ]
     }
-   },
-   {
-    "label": "control: allow_wof_summon SDMG",
-    "params": {
-     "strategy": "hold",
-     "weapon": "S.D.M.G.",
-     "ammo": "Crystal Bullet",
-     "allow_wof_summon": true
-    },
-    "setup": {
-     "items": [
-      {
-       "name": "Platinum Bow"
-      },
-      {
-       "name": "Musket"
-      },
-      {
-       "name": "Light's Bane"
-      },
-      {
-       "name": "Nightmare Pickaxe"
-      },
-      {
-       "name": "Wooden Arrow",
-       "count": 999
-      },
-      {
-       "name": "Jester's Arrow",
-       "count": 300
-      },
-      {
-       "name": "Flaming Arrow",
-       "count": 300
-      },
-      {
-       "name": "Musket Ball",
-       "count": 110
-      },
-      {
-       "name": "Lesser Healing Potion",
-       "count": 20
-      },
-      {
-       "name": "Torch",
-       "count": 50
-      },
-      {
-       "name": "Stone Block",
-       "count": 100
-      },
-      {
-       "name": "Wood Platform",
-       "count": 100
-      },
-      {
-       "name": "S.D.M.G."
-      },
-      {
-       "name": "Crystal Bullet",
-       "count": 999
-      }
-     ],
-     "god": true,
-     "spawn": [
-      {
-       "npc": "Voodoo Demon",
-       "x": 30,
-       "y": -3
-      },
-      {
-       "npc": "Guide",
-       "x": -2,
-       "y": 0
-      }
-     ]
-    }
    }
   ]
  },
@@ -339,13 +262,6 @@
     "ammo": "Jester's Arrow"
    },
    "timeout_s": 30
-  },
-  {
-   "method": "wait",
-   "params": {
-    "seconds": 5
-   },
-   "timeout_s": 10
   },
   {
    "method": "set_reflexes",

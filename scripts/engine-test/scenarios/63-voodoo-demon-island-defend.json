@@ -1,6 +1,6 @@
 {
  "name": "Voodoo Demon around an ash island in a lava lake: auto-defend (45 s)",
- "why": "underworld plan: a Voodoo Demon killed over lava drops the Guide Voodoo Doll into it, summoning the Wall of Flesh and killing the Guide; on an ash island 13 wide in a lava lake the bot must only kill it over the island (WofGuard). The control (allow_wof_summon) shows the danger is real",
+ "why": "underworld plan: a Voodoo Demon killed over lava drops the Guide Voodoo Doll into it, summoning the Wall of Flesh and killing the Guide; on an ash island 13 wide in a lava lake the bot must only kill it over the island (VoodooGuard)",
  "anchor": {
   "dx": 300,
   "y": 2290
