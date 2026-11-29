@@ -214,6 +214,7 @@ const TOOLS: ToolDef[] = [
       entity_id: int().optional().describe("Entity id from get_entities, instead of x,y"),
       allow_dig: z.boolean().optional().describe("May mine through blocks on the way, default true"),
       allow_build: z.boolean().optional().describe("May place platforms/blocks to climb, bridge, or build down a drop too deep to fall safely (a platform below the feet, then drop onto it), default true"),
+      defend: z.boolean().optional().describe("false: auto-defend never pauses this walk to fight (quick-heal still works): a breakout through a crowd, e.g. out of a camped spawn house to where you may build (with auto-defend on, the walk stopped at each goblin at the door). Default true"),
       torches: z.boolean().optional().describe("Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true"),
       platform_reserve: int().min(0).max(9999).optional().describe("Platforms to keep for this walk unless no route fits without them (default: set_reflexes platform_reserve, 20)"),
     },
@@ -584,6 +585,13 @@ const TOOLS: ToolDef[] = [
         })
         .optional()
         .describe("Standing order for drops worth a short detour; default off"),
+      on_respawn: z
+        .array(z.object({ method: z.string().min(1), params: z.record(z.string(), z.unknown()).optional() }))
+        .max(8)
+        .optional()
+        .describe(
+          "Commands the mod runs the moment you respawn, in order (a step that starts a task runs until it ends, then the next is sent; each step shows as a recent event 'on_respawn: <method> started/done/refused'). Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. Allowed: set_reflexes, move_to, shelter, attack, wait, use_item, build_platforms, place, mine, equip, select_hotbar, cancel_task (max 8; dying again restarts it; the user taking control stops it). [] = none (default). E.g. Goblin Army at the bed: [{method:'set_reflexes',params:{auto_defend:false}}, {method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{auto_defend:true,weapon:'Platinum Bow',ammo:\"Jester's Arrow\"}}]",
+        ),
     },
   },
   {

@@ -316,6 +316,30 @@ Benchmark 79-defend (the same army and arena, but the character only **stands it
    and find the **Goblin Tinkerer** bound in the cavern layer (`explore_caves`, `find {"category": "npc", "name":
    "Goblin"}`, `talk_to_npc` to free him).
 
+### Spawn-camped at a bed in a town house (benchmark 79-goblin-army-spawn-house)
+
+The scene: a valid house in the sky over the world spawn (bed spawn set with `use_bed`; everything within 20 tiles of
+the bed is protected: no building), the army already there, 6 Thieves + 2 Peons + a Warrior at the door, 4 Archers + a
+Sorcerer on the other side (two inside), the real kit (Platinum Bow + Jester's Arrows, Light's Bane, 4 Healing Potions,
+18 defense, Hermes Boots), starting as a respawn (Classic respawns with half life: 150/300 measured). ~3-4 game
+minutes per run; kills = invasion kills (120 beat it).
+
+| Strategy | Runs | Deaths | Damage | Kills |
+|---|---|---|---|---|
+| walk out 24 tiles east past the door (`move_to defend:false`, auto-defend off), then auto-defend bow + Jester's | 1 (+1 bridge error) | 0 | 43 | **91** |
+| the same walk with auto-defend on (bow + Jester's) | 2 | 0 | 0-41 | **75-78** |
+| stay at the bed, auto-defend bow + Jester's (casters first) | 2 | 0 | 23-35 | 23-32 |
+| stay at the bed, old build (no caster priority) | 2 | 0 | 17-52 | 14-105 |
+| walk out + `shelter box` + Light's Bane through the walls | 2 + 2 | **2 of 4** | 130-614 | 12-20: Chaos Balls (42-56 hits) go through blocks |
+| pre-built box with 1-tile shooting slits, bow | 1 | 1 | 413 | 0 (no line of sight out of the slit) |
+| on a 22-high 1-wide pillar, auto-defend (wait) | 3 | 0 | **0** | 1-2 (out of reach, no Sorcerer landing spots) |
+| on a 16/22 pillar, `attack all` hold | 4 | 1 | 0-281 | 0-3: the dodge stepped off (a 22-row fall counts as safe) |
+
+Takeaways: Chaos Balls pass blocks, so a box or hole is a death trap once Sorcerers come; open ground with piercing
+arrows kills fastest (the crowd lines up); only Sorcerers and Archers really hurt (auto-defend now shoots them first).
+`set_reflexes on_respawn` runs the escape the instant you respawn (tested: respawn, walk to the spot, bow on).
+This copy never reproduced the instance-0 death loop at the bed itself; there the walk-out is still the move.
+
 ### Hallowed Bars, Megashark, Chlorophyte (scenario 82: the chain with the real tools)
 
 1. **Megashark before the Twins** (needs the Destroyer's Souls of Might): `talk_to_npc {"name": "Arms Dealer"}` →

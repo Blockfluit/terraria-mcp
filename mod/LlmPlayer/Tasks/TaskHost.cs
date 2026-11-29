@@ -101,7 +101,8 @@ public sealed class TaskHost : ModSystem
     private static void OnTick()
     {
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
-        if (ControlState.Driver != Driver.Ai) return;
+        if (ControlState.Driver != Driver.Ai) { RespawnRunner.Plan.Abort(); return; }
+        RespawnRunner.Tick(p);
         bool reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
         // Auto-pickup detours (set_reflexes auto_pickup) pause the task like auto-defend; any other reflex ends one.
         if (AutoPickup.Tick(p, Runner.CurrentTask, reflexOwnsControls)) reflexOwnsControls = true;

@@ -39,8 +39,14 @@ public static class ThreatRules
     /// <summary>Lower = attack first: the distance the threat will have after <see cref="PriorityLookaheadTicks"/> at
     /// its current closing speed (tiles/tick, positive = approaching; moving away counts as standing still). A fast
     /// flyer diving in from 15 tiles beats a zombie shuffling at 8.</summary>
-    public static float Priority(float distance, float closingTilesPerTick, bool shooter = false) =>
-        distance - MathF.Max(0f, closingTilesPerTick) * PriorityLookaheadTicks - (shooter ? ShooterPriorityTiles : 0f);
+    public static float Priority(float distance, float closingTilesPerTick, bool shooter = false, bool caster = false) =>
+        distance - MathF.Max(0f, closingTilesPerTick) * PriorityLookaheadTicks - (shooter ? ShooterPriorityTiles : 0f)
+        - (caster ? CasterPriorityTiles : 0f);
+
+    /// <summary>A teleporting caster (Goblin Sorcerer) counts this many tiles nearer still, on top of
+    /// <see cref="ShooterPriorityTiles"/>: it lands within ~20 tiles, fires through blocks, and one hit stops its
+    /// volley, so it beats a melee goblin at the wall.</summary>
+    public const float CasterPriorityTiles = 20f;
 
     /// <summary>Closing speed (tiles/tick, positive = approaching) of a threat at offset (dx, dy) from the player
     /// moving with relative velocity (vx, vy) (threat minus player).</summary>
