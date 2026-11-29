@@ -71,7 +71,7 @@ internal sealed class TileWorker
     /// <summary>Falling-block awareness (<see cref="FallingBlocks"/>): prefer a stand out from under the sand/silt/slush
     /// the tile lets fall. On for every tile task; off for a column dig (the body stays in its column).</summary>
     public bool FallGuard { get; init; } = true;
-    private bool _fallNoted;
+    private bool _fallNoted, _fallMove, _fallSkip;
     /// <summary>Times a worker stepped out from under falling blocks before mining, since the game started.</summary>
     public static int SteppedAside { get; private set; }
 
@@ -104,7 +104,7 @@ internal sealed class TileWorker
         _approaches = _swingTicks = _settleWait = _closer = _noWalkWait = 0;
         _swings.Reset();
         _working = false;
-        _fallNoted = false;
+        _fallNoted = _fallSkip = false;
         Reason = null;
         LastLavaRegion = null;
     }
@@ -164,7 +164,7 @@ internal sealed class TileWorker
         // hangs over the body, is mined from a stand out from under it (a death in play: buried by silt, Suffocation).
         // A preference: with no such stand it is mined from where it can be (the dig-out reflex covers that).
         Func<TilePoint, bool>? fallAvoid = null;
-        if (FallGuard && (!inReach || !_working) && (FallingBlocks.StackOn(ctx.Grid, _target) > 0 || FallingBlocks.TouchesFalling(ctx.Grid, _target)))
+        if (FallGuard && !_fallSkip && (!inReach || !_working) && (FallingBlocks.StackOn(ctx.Grid, _target) > 0 || FallingBlocks.TouchesFalling(ctx.Grid, _target)))
         {
             var t0 = _target;
             var grid = ctx.Grid;
@@ -186,9 +186,12 @@ internal sealed class TileWorker
             inReach = false;
 
         // Under what the tile lets fall (checked before the first swing from a stand): step aside if a stand allows.
-        if (inReach && !_working && fallAvoid != null && grounded && fallAvoid(here) && FindStand(avoid) != null)
+        // The walk to that stand is finished, not dropped once moving (the tile is in reach all the way).
+        if (inReach && _fallMove && _move != null) inReach = false;
+        else if (inReach && !_working && fallAvoid != null && grounded && fallAvoid(here) && FindStand(avoid) != null)
         {
             inReach = false;
+            _fallMove = true;
             if (!_fallNoted)
             {
                 _fallNoted = true;
@@ -275,7 +278,14 @@ internal sealed class TileWorker
         string? why = _move.Reason;
         TorchesPlaced += _move.TorchesPlaced;
         _move = null; // it cleaned up after itself
+        bool aside = _fallMove;
+        _fallMove = false;
         ControlState.Pending = default;
+        if (status == GameTaskStatus.Failed && aside)
+        {
+            _fallSkip = true; // no way out from under: mine it from here (the dig-out reflex covers the rest)
+            return GameTaskStatus.Running;
+        }
         if (status == GameTaskStatus.Failed) return Fail(ctx, $"can't reach {_target}: {why}");
         _settleWait = SettleTicks;
         return GameTaskStatus.Running; // arrived: re-check reach once settled
@@ -323,5 +333,6 @@ internal sealed class TileWorker
         TorchesPlaced += _move?.TorchesPlaced ?? 0;
         _move?.OnCancel(ctx);
         _move = null;
+        _fallMove = false;
     }
 }
