@@ -293,7 +293,8 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
     private GameTaskStatus Use(Player p, int slot, TilePoint at, string what, GameCtx ctx)
     {
         if (slot < 0) return Finish(ctx, GameTaskStatus.Failed, $"no {what} in the inventory");
-        if (!_lease.Hold(p, slot))
+        // A pickaxe swing never with the block just placed still in hand (ToolRule).
+        if (!_lease.HoldNow(p, slot) || (what == "pickaxe" && p.HeldItem.pick <= 0))
         {
             ControlState.Pending = new ControlIntent { CursorTile = at };
             return GameTaskStatus.Running;

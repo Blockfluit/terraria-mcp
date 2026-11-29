@@ -1,0 +1,380 @@
+{
+ "name": "benchmark: explore down 40 while ground walkers come at the shaft from off screen (Zombies / Skeletons / Blue Slimes)",
+ "why": "user report: enemies walk into the hole the bot digs and hit it while it digs; metric hits per descent and descent time",
+ "anchor": {
+  "dx": 420
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -164,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -154,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -144,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -134,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -124,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -114,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -104,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -94,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -84,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -64,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -54,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -34,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -24,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": -4,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 6,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 16,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 36,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 46,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 66,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 76,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 96,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 106,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 116,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 126,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 136,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 146,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 156,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Gold Pickaxe"
+   },
+   {
+    "name": "Platinum Broadsword"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Dirt Block",
+    "count": 100
+   }
+  ],
+  "life_max": 200,
+  "life": 200,
+  "clear_buffs": true,
+  "time": "dusk",
+  "god": true,
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": -75,
+    "y": -2
+   },
+   {
+    "npc": "Zombie",
+    "x": 82,
+    "y": -2
+   },
+   {
+    "npc": "Zombie",
+    "x": -105,
+    "y": -2
+   },
+   {
+    "npc": "Zombie",
+    "x": 118,
+    "y": -2
+   },
+   {
+    "npc": "Zombie",
+    "x": -140,
+    "y": -2
+   },
+   {
+    "npc": "Zombie",
+    "x": 150,
+    "y": -2
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 40
+   },
+   "timeout_s": 240
+  }
+ ],
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "zombies"
+   },
+   {
+    "label": "skeletons",
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Skeleton",
+       "x": -75,
+       "y": -2
+      },
+      {
+       "npc": "Skeleton",
+       "x": 82,
+       "y": -2
+      },
+      {
+       "npc": "Skeleton",
+       "x": -105,
+       "y": -2
+      },
+      {
+       "npc": "Skeleton",
+       "x": 118,
+       "y": -2
+      },
+      {
+       "npc": "Skeleton",
+       "x": -140,
+       "y": -2
+      },
+      {
+       "npc": "Skeleton",
+       "x": 150,
+       "y": -2
+      }
+     ]
+    }
+   },
+   {
+    "label": "slimes",
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Blue Slime",
+       "x": -75,
+       "y": -2
+      },
+      {
+       "npc": "Blue Slime",
+       "x": 82,
+       "y": -2
+      },
+      {
+       "npc": "Blue Slime",
+       "x": -105,
+       "y": -2
+      },
+      {
+       "npc": "Blue Slime",
+       "x": 118,
+       "y": -2
+      },
+      {
+       "npc": "Blue Slime",
+       "x": -140,
+       "y": -2
+      },
+      {
+       "npc": "Blue Slime",
+       "x": 150,
+       "y": -2
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "expect": {},
+ "terrain": [
+  {
+   "x1": -172,
+   "y1": -14,
+   "x2": 172,
+   "y2": 54,
+   "clear": true
+  },
+  {
+   "x1": -30,
+   "y1": 0,
+   "x2": 30,
+   "y2": 52,
+   "tile": "Stone"
+  },
+  {
+   "x1": -170,
+   "y1": 0,
+   "x2": 170,
+   "y2": 3,
+   "tile": "Dirt"
+  },
+  {
+   "x1": -172,
+   "y1": -8,
+   "x2": -171,
+   "y2": 3,
+   "tile": "Stone"
+  },
+  {
+   "x1": 171,
+   "y1": -8,
+   "x2": 172,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ]
+}

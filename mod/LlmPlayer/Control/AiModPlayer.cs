@@ -101,6 +101,19 @@ public sealed class AiModPlayer : ModPlayer
     /// While the AI drives, own every control: clear everything the user's triggers wrote this frame, then apply
     /// <see cref="ControlState.Pending"/>. Nothing user-derived leaks through (the user's keys and mouse do nothing while the AI drives).
     /// </summary>
+    /// <summary>"Use" pressed (a new swing) with a placeable item in hand at a tile that already holds a solid block:
+    /// a swing meant to break it made with the wrong item (ToolRule; user report: the bot hit blocks with the block it
+    /// had just placed). Counted for engine tests (dev_status.god.placeableBreakSwings); should stay 0.</summary>
+    public static int PlaceableBreakSwings { get; private set; }
+
+    private static bool PlaceableAtSolid(Player p, TilePoint t)
+    {
+        var held = p.HeldItem;
+        if (held == null || held.IsAir || held.createTile < 0 || !WorldGen.InWorld(t.X, t.Y)) return false;
+        var tile = Main.tile[t.X, t.Y];
+        return tile.HasTile && Main.tileSolid[tile.TileType] && !Main.tileSolidTop[tile.TileType];
+    }
+
     public override void SetControls()
     {
         if (!IsLocal || ControlState.Driver != Driver.Ai) return;
@@ -130,7 +143,11 @@ public sealed class AiModPlayer : ModPlayer
             p.mouseInterface = false;
         }
 
-        if (intent.CursorTile is { } tile) AimAt(tile);
+        if (intent.CursorTile is { } tile)
+        {
+            AimAt(tile);
+            if (intent.UseItem && p.itemAnimation == 0 && PlaceableAtSolid(p, tile)) PlaceableBreakSwings++;
+        }
         // Last: an extra jump just above a floor that would hurt (Cloud in a Bottle …), whatever task or reflex drives.
         Tasks.FallBreakReflex.Apply(p);
     }

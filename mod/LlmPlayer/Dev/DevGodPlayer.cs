@@ -19,7 +19,7 @@ public sealed class DevGodPlayer : ModPlayer
     public static bool On { get; private set; }
     private static int _hits, _saves;
     private static long _damageTaken, _bossDamage, _ticks;
-    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt;
+    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt;
     private static readonly Dictionary<string, int> HitsBy = new();
     /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
     private static readonly List<object> _lastHits = new();
@@ -37,6 +37,7 @@ public sealed class DevGodPlayer : ModPlayer
         _fireTorchesAt = LlmPlayer.Tasks.Reflexes.FireTorches;
         _fireRetreatsAt = LlmPlayer.Tasks.Reflexes.FireRetreats;
         _blindAt = LlmPlayer.Tasks.Reflexes.BlindShots;
+        _placeableAt = LlmPlayer.Control.AiModPlayer.PlaceableBreakSwings;
         _lastHits.Clear();
     }
 
@@ -55,6 +56,8 @@ public sealed class DevGodPlayer : ModPlayer
         UnderFire = LlmPlayer.Tasks.Reflexes.FireAlerts == _fireAlertsAt ? null
             : $"{LlmPlayer.Tasks.Reflexes.FireAlerts - _fireAlertsAt} alerts, {LlmPlayer.Tasks.Reflexes.FireTorches - _fireTorchesAt} torches, {LlmPlayer.Tasks.Reflexes.BlindShots - _blindAt} blind fire, {LlmPlayer.Tasks.Reflexes.FireRetreats - _fireRetreatsAt} retreats",
         HitsBy = HitsBy.Count == 0 ? null : string.Join(", ", HitsBy.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
+        // Swings at a solid block with a placeable in hand (should be 0: ToolRule).
+        PlaceableBreakSwings = LlmPlayer.Control.AiModPlayer.PlaceableBreakSwings - _placeableAt,
         LastHits = _lastHits.ToArray(),
     };
 
