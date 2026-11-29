@@ -143,6 +143,7 @@ public static class CombatKit
         bool danger = false;
         float flyer = float.PositiveInfinity;
         var nearby = new List<NPC>();
+        GameTileGrid? grid = null;
         foreach (var n in Main.npc)
         {
             if (!n.active || !TargetRules.IsAttackable(Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
@@ -154,6 +155,9 @@ public static class CombatKit
             int sinceContact = TicksSinceContact(n);
             bool shooter = IsShooter(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact, shooter)) continue;
+            // A Voodoo Demon near lava while the Guide lives is never shot (VoodooGuard): don't make it the target either,
+            // or the defence aims at it and holds fire while the others hit (it is still dodged: Nearby).
+            if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
             float score = ThreatRules.Priority(d, closing, shooter);
             if (score >= bestScore) continue;

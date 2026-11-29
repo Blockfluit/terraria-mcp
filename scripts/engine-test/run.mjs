@@ -150,7 +150,7 @@ async function runScenario(b, sc) {
         return { failures: [`step ${i} ${step.method}: still running after ${step.timeout_s ?? 120} game s (${report?.progress ?? ""})`], report };
       }
       // A benchmark run whose player died during a step stops there too (the rest would run on the respawned body).
-      if (sc.benchmark && report?.reason === "player_died") break;
+      if (sc.benchmark && r.result?.started && report?.reason === "player_died") break;
     }
   }
   const state = await b.ok("get_state");
