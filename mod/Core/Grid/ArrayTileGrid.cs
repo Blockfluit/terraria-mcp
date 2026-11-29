@@ -68,6 +68,7 @@ public sealed class ArrayTileGrid : ITileGrid
                     '=' => new TileInfo(TileKind.Platform),
                     '.' => TileInfo.Air,
                     '!' => new TileInfo(TileKind.Air, Occupied: true, Rope: true),
+                    '*' => new TileInfo(TileKind.Air, Web: true),
                     '~' => new TileInfo(TileKind.Water),
                     'L' => new TileInfo(TileKind.Lava),
                     'h' => new TileInfo(TileKind.Honey),
@@ -124,6 +125,7 @@ public sealed class ArrayTileGrid : ITileGrid
             TileKind.Lava => 'L',
             TileKind.Hazard => t.Cactus ? 'Y' : '^',
             TileKind.Unknown => '?',
+            _ when t.Web => '*',
             _ => '.',
         };
     }

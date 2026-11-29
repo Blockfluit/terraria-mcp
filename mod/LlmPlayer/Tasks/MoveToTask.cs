@@ -349,7 +349,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         }
 
         var intent = o.Intent;
-        if (!HoldToolFor(p, o.Current)) intent.UseItem = false; // wait for the right item before swinging
+        if (!HoldToolFor(p, o.Current, intent.ClearWeb)) intent.UseItem = false; // wait for the right item before swinging
         if (SwingsDoNothing(p, o.Current, intent))
         {
             // Swinging at a tile that takes no damage (seen in game: a cactus out of the axe's real reach, swung at
@@ -526,7 +526,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return;
         }
         var intent = o.Intent;
-        if (!HoldToolFor(ctx.Player, o.Current)) intent.UseItem = false;
+        if (!HoldToolFor(ctx.Player, o.Current, intent.ClearWeb)) intent.UseItem = false;
         UseDoor(ctx.Player, intent, o.Current);
         ControlState.Pending = intent;
     }
@@ -675,13 +675,16 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         return _swings.Observe(w, p.itemAnimation, ToolReach.TileDamage(p, w.X, w.Y), ToolReach.TileKey(w.X, w.Y));
     }
 
-    private bool HoldToolFor(Player p, PathStep? step)
+    /// <param name="clearWeb">The swing is at a cobweb on the way (<see cref="ControlIntent.ClearWeb"/>): any swung tool
+    /// breaks it (wiki: Cobweb), the pickaxe (else the axe) does; without either the walk wades through.</param>
+    private bool HoldToolFor(Player p, PathStep? step, bool clearWeb = false)
     {
         // ToolRule: a breaking swing holds the tool for the tile (pickaxe; axe for a cactus), never a placeable; the
         // rope climb mining a floor tile takes the pickaxe too (it used to keep the rope in hand).
         var need = step is { } st0
             ? ToolRule.ForStep(st0.Kind, st0.WorkTile is { } w0 && ChopTreeTask.IsCactusTile(w0.X, w0.Y), _follower?.RopeWantsPickaxe == true)
             : ToolNeed.None;
+        if (clearWeb) need = HeldItemLease.BestPickaxe(p) >= 0 ? ToolNeed.Pickaxe : ToolNeed.Axe;
         int slot = need switch
         {
             ToolNeed.Pickaxe => HeldItemLease.BestPickaxe(p),

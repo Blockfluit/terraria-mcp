@@ -91,6 +91,8 @@ public sealed class GameTileGrid : ITileGrid
         // into it (seen in game: a planned platform into a cabin's furniture was never placed; the walk stalled).
         if (t.HasTile && !t.IsActuated && !Main.tileSolid[t.TileType] && !Main.tileCut[t.TileType] && info.Kind is not (TileKind.Solid or TileKind.Platform))
             info = info with { Occupied = true, Rope = Main.tileRope[t.TileType] };
+        // A cobweb slows the body to a crawl until it tears; walks break the ones on their way with a swing.
+        if (t.HasTile && !t.IsActuated && t.TileType == TileID.Cobweb && info.Kind == TileKind.Air) info = info with { Web = true };
         return info;
     }
 
