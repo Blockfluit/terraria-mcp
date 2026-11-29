@@ -340,7 +340,7 @@ public static class Reflexes
         int tx = (int)x, ty = (int)y - 1;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "siege", Hits = hits.Count, Sources = what, X = tx, Y = ty, Paused = task?.Name });
         string hint = p.ZoneUnderworldHeight
-            ? "in the Underworld: at a shaft's end on the cavern roof go down now (explore down hangs a rope through the roof and stops above lava) or shelter {mode: \"box\", window: \"down\"} and shoot through the floor; elsewhere move where auto-defend can see them (docs: underworld-arrival playbook)"
+            ? "in the Underworld: at a shaft's end on the cavern roof go down now (explore down hangs a rope through the roof and stops above lava) (shelter {mode: \"box\"} only to heal up: nothing can be shot from inside the rock); elsewhere move where auto-defend can see them (docs: underworld-arrival playbook)"
             : "light the area, fight from where you can see them, or leave this spot";
         RecentEvents.Add($"attrition: {hits.Count} hits in a few minutes at ({tx},{ty}) with nothing hit back ({what})"
             + (task != null ? $" during {task.Name}" : "") + $"; they come through blocks or from out of sight - {hint}", sticky: true);

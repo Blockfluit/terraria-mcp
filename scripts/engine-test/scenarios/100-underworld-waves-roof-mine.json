@@ -202,9 +202,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 7,
        "y1": 26,
-       "x2": 6,
+       "x2": 11,
        "y2": 30
       },
       "run_s": 60,
@@ -236,9 +236,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 12,
        "y1": 26,
-       "x2": 6,
+       "x2": 16,
        "y2": 30
       },
       "run_s": 60,
@@ -270,9 +270,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 17,
        "y1": 26,
-       "x2": 6,
+       "x2": 21,
        "y2": 30
       },
       "run_s": 60,
@@ -302,15 +302,11 @@
       "wait": false
      },
      {
-      "method": "mine_area",
+      "method": "wait",
       "params": {
-       "x1": 2,
-       "y1": 26,
-       "x2": 6,
-       "y2": 30
+       "seconds": 60
       },
-      "run_s": 60,
-      "may_fail": true
+      "timeout_s": 70
      }
     ]
    },
@@ -381,9 +377,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 7,
        "y1": 26,
-       "x2": 6,
+       "x2": 11,
        "y2": 30
       },
       "run_s": 60,
@@ -415,9 +411,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 12,
        "y1": 26,
-       "x2": 6,
+       "x2": 16,
        "y2": 30
       },
       "run_s": 60,
@@ -449,9 +445,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 17,
        "y1": 26,
-       "x2": 6,
+       "x2": 21,
        "y2": 30
       },
       "run_s": 60,
@@ -481,15 +477,11 @@
       "wait": false
      },
      {
-      "method": "mine_area",
+      "method": "wait",
       "params": {
-       "x1": 2,
-       "y1": 26,
-       "x2": 6,
-       "y2": 30
+       "seconds": 60
       },
-      "run_s": 60,
-      "may_fail": true
+      "timeout_s": 70
      }
     ]
    },
@@ -559,9 +551,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 7,
        "y1": 26,
-       "x2": 6,
+       "x2": 11,
        "y2": 30
       },
       "run_s": 60,
@@ -593,9 +585,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 12,
        "y1": 26,
-       "x2": 6,
+       "x2": 16,
        "y2": 30
       },
       "run_s": 60,
@@ -627,9 +619,9 @@
      {
       "method": "mine_area",
       "params": {
-       "x1": 2,
+       "x1": 17,
        "y1": 26,
-       "x2": 6,
+       "x2": 21,
        "y2": 30
       },
       "run_s": 60,
@@ -659,15 +651,11 @@
       "wait": false
      },
      {
-      "method": "mine_area",
+      "method": "wait",
       "params": {
-       "x1": 2,
-       "y1": 26,
-       "x2": 6,
-       "y2": 30
+       "seconds": 60
       },
-      "run_s": 60,
-      "may_fail": true
+      "timeout_s": 70
      }
     ]
    }
@@ -738,9 +726,9 @@
   {
    "method": "mine_area",
    "params": {
-    "x1": 2,
+    "x1": 7,
     "y1": 26,
-    "x2": 6,
+    "x2": 11,
     "y2": 30
    },
    "run_s": 60,
@@ -772,9 +760,9 @@
   {
    "method": "mine_area",
    "params": {
-    "x1": 2,
+    "x1": 12,
     "y1": 26,
-    "x2": 6,
+    "x2": 16,
     "y2": 30
    },
    "run_s": 60,
@@ -806,9 +794,9 @@
   {
    "method": "mine_area",
    "params": {
-    "x1": 2,
+    "x1": 17,
     "y1": 26,
-    "x2": 6,
+    "x2": 21,
     "y2": 30
    },
    "run_s": 60,
@@ -838,15 +826,11 @@
    "wait": false
   },
   {
-   "method": "mine_area",
+   "method": "wait",
    "params": {
-    "x1": 2,
-    "y1": 26,
-    "x2": 6,
-    "y2": 30
+    "seconds": 60
    },
-   "run_s": 60,
-   "may_fail": true
+   "timeout_s": 70
   }
  ],
  "expect": {

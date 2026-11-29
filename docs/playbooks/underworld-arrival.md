@@ -25,7 +25,7 @@ Sources: terraria.wiki.gg [The Underworld](https://terraria.wiki.gg/wiki/The_Und
 | Step | Tool |
 |---|---|
 | Down through the roof, any depth, on a rope | `explore {direction: "down", distance: N}` (Rope in the inventory, 12+; 1 per row) |
-| A window to shoot through from the shaft's end | `shelter {mode: "box", window: "down"}` |
+| A sealed spot with a window (heal up; side windows in the open) | `shelter {mode: "box", window: "down" \| "left" \| "right"}` |
 | Fighting while you do it | `set_reflexes {auto_defend: true, weapon: "Musket", ammo: "Musket Ball", quick_heal_threshold: 0.5}` |
 | On the lava | the rope stops 3 rows above it; with 2+ platforms it stands on two, then `build_platforms` / `explore left/right` |
 
@@ -51,9 +51,10 @@ Sources: terraria.wiki.gg [The Underworld](https://terraria.wiki.gg/wiki/The_Und
 ### If you must wait at the roof (e.g. low life, no rope)
 
 `shelter {mode: "box", window: "down"}` at the shaft's bottom: blocks above your head and around you, then the floor
-tile under your **left** column is mined out (you stand on the right one). Hellbats and bigger flyers can't come
-through a 1-tile gap; your bullets can go out, so auto-defend shoots whatever crosses the window. Demon Sickles and
-Burning Spheres still pass blocks: heal up, then go down (step 1). Leave: mine a wall/roof block, or explore down
+tile under your **left** column is mined out, up to 3 deep until it opens onto air (you stand on the right one).
+Hellbats and bigger flyers can't come through a 1-tile gap, but the line of sight through it is a thin vertical cone:
+in the engine it shot nothing in 5 minutes, and Demon Sickles and Burning Spheres still pass blocks. Use it to heal
+up, then go down (step 1). A side window (`left` / `right`) in an open cell sees a wider cone (not measured yet). Leave: mine a wall/roof block, or explore down
 (the rope goes down the open column).
 
 ### Signs you are under attrition
@@ -67,9 +68,24 @@ open a window, or leave.
 Scenario `100-underworld-waves-*` (300 life, 18 defense, Lesser Healing Potions, waves of a Hellbat + a Demon every
 60 s, Fire Imps and a Voodoo Demon, 5 game minutes, 3 runs each):
 
-RESULTS_TABLE
+| Where / doing what | Weapon | Deaths | Damage taken / 5 min | Hits | Kills (of ~14) | Potions |
+|---|---|---|---|---|---|---|
+| roof, idle | Musket / bow / Light's Bane | 0 / 0 / 0 | 126 / 113 / 137 | 5.7 / 5.3 / 6 | **0 / 0 / 0** | 0 |
+| roof, place tasks | Musket | 0 | 124 | 5.7 | 0 | 0 |
+| roof, mining beside the shaft | Musket | 0 | 65 | 3 | 1 | 0 |
+| roof, shelter box + window down, idle | Musket | 0 | 134 | 6 | **0** (the cone through a 1-tile hole sees nothing) | 0 |
+| **through the roof on the rope (explore down), then the cavern floor** | Musket | **0** | 392-587 | 12-20 | **14** | 0-1 |
+| open floor, idle | Musket / bow / Light's Bane | 0 / 0 / **3 of 3** | 304 / 540 / 530 | 9 / 18.7 / 16.3 | 14.3 / 14.7 / 6 | 0 / 0.3 / 1.3 |
+| open floor, mining | Musket / bow / Light's Bane | 0 / 0 / **3 of 3** | 332 / 657 / 434 | 10.7 / 23.7 / 14.3 | 14.7 / 14.7 / 6.7 | 0 / 1.3 / 1 |
+| open floor, place tasks | Musket / bow | 0 / 0 | 339 / 612 | 10.7 / 21.7 | 14 / 14.3 | 0.3 / 1 |
+| open floor, 5 enemies a minute (harsh), idle | Musket / bow / Light's Bane | 1 / **3** / **3** of 3 | ~780 | ~28 | 21 / 2 / 7 | 2.7 |
 
 - **Roof** = standing at the bottom of a roped shaft whose floor is the cavern's roof (where the real player died
-  three times during place/mine tasks): nothing can be shot (no line of sight), Burning Spheres come through the roof,
-  0 kills with any weapon. Over 15-30 minutes that is death.
-- **Open** = on the cavern floor: the Musket kills nearly everything; Demon Sickles are most of the damage.
+  three times during place/mine tasks): nothing can be shot (no line of sight from inside the rock), Burning Spheres
+  come through the roof, **0 kills with any weapon**, ~25 damage a minute that never ends (the enemies stay). Over
+  15-30 minutes that is the real deaths. Auto-defend was not blocked by the tasks: it had nothing it could hit.
+- **Down on the rope, then the open floor**: more damage in the 5 minutes, but every enemy dies and it stops; the
+  Musket (one shot kills a Hellbat) is the defence weapon here: the bow with Wooden Arrows takes twice the hits, Light's
+  Bane can't reach Demons and died in every run. Demon Sickles are most of the damage: kill Demons first.
+- A window down at the roof didn't help (0 kills): the line of sight through a 1-tile hole is a thin vertical cone.
+  Use it only to heal up out of the Hellbats' reach.
