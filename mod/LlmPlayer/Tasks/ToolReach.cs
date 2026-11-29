@@ -19,11 +19,11 @@ public static class ToolReach
         Of(p, slot) is { } r && Reach.InRange(p.position.X / 16f, p.position.Y / 16f, p.width / 16f, p.height / 16f,
             new Core.Grid.TilePoint(x, y), r with { RangeX = r.RangeX + extraRange, RangeY = r.RangeY + extraRange });
 
-    /// <summary>Damage the game has recorded on tile (x, y) from the player's pickaxe/axe hits (vanilla
-    /// <c>Player.hitTile</c>, which also drives the crack overlay; it fades after a while without hits). 0 = none.</summary>
     /// <summary>What sits on the tile for <see cref="SwingProgress"/>: its type, or -1 for air (a type change is progress).</summary>
     public static int TileKey(int x, int y) => Terraria.WorldGen.InWorld(x, y) && Terraria.Main.tile[x, y].HasTile ? Terraria.Main.tile[x, y].TileType : -1;
 
+    /// <summary>Damage the game has recorded on tile (x, y) from the player's pickaxe/axe hits (vanilla
+    /// <c>Player.hitTile</c>, which also drives the crack overlay; it fades after a while without hits). 0 = none.</summary>
     public static int TileDamage(Player p, int x, int y)
     {
         var data = p.hitTile?.data;

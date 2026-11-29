@@ -258,7 +258,7 @@ public class ToolReachTests(ITestOutputHelper output)
         var idle = new LlmPlayer.Core.Gather.SwingProgress();
         bool fired = false;
         idle.Observe(t, 0, 0, grass);
-        for (int i = 0; i < 6 && !fired; i++) { fired = idle.Observe(t, 20, 0, grass); idle.Observe(t, 0, 0, grass); }
+        for (int i = 0; i < 20 && !fired; i++) { fired = idle.Observe(t, 20, 0, grass); idle.Observe(t, 0, 0, grass); }
         Assert.True(fired);
     }
 }

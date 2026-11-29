@@ -538,6 +538,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             _swings.Reset();
             return false;
         }
+        // Count only real swings: the tool for this tile in hand and the tile within its reach. Seen in game: walks
+        // failed "swings did nothing" on plain Mud / Jungle Grass while the held item or the stand wasn't right yet.
+        var held = p.HeldItem;
+        if (held == null || (held.pick <= 0 && held.axe <= 0) || !ToolReach.InReach(p, p.selectedItem, w.X, w.Y))
+        {
+            _swings.Reset();
+            return false;
+        }
         return _swings.Observe(w, p.itemAnimation, ToolReach.TileDamage(p, w.X, w.Y), ToolReach.TileKey(w.X, w.Y));
     }
 

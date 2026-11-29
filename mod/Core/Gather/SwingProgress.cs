@@ -13,7 +13,7 @@ namespace LlmPlayer.Core.Gather;
 public sealed class SwingProgress
 {
     /// <summary>Whole swings without damage before the swinging counts as doing nothing.</summary>
-    public const int MaxIdleSwings = 3;
+    public const int MaxIdleSwings = 6;
 
     private TilePoint? _target;
     private int _damage, _idle, _prevAnimation, _tileKey;
