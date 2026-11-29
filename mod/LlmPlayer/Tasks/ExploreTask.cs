@@ -125,6 +125,13 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     /// <summary>explore_caves' platform cap and blocks-first rule, handed to every walk of this task
     /// (<see cref="MoveToTask.Budget"/>, <see cref="MoveToTask.PreferBlocks"/>).</summary>
     public Core.Build.PlatformBudget? Budget { get; init; }
+
+    /// <summary>Called between sub-tasks while standing (dig_shaft's lining); true = it is busy, skip this tick.</summary>
+    public Func<GameCtx, TilePoint, bool>? Between { get; init; }
+    /// <summary>Columns sideways a walking leg may end (down/up: <see cref="LateralReach"/>; dig_shaft: 0, straight).</summary>
+    public int Lateral { get; init; } = LateralReach;
+    /// <summary>A column torches never go into (dig_shaft's rope column: a torch there breaks the rope).</summary>
+    public int? NoTorchColumn { get; init; }
     public bool PreferBlocks { get; init; }
 
     private MoveToTask Walk(TilePoint to, bool allowDig, int tolerance = 1) =>
@@ -190,6 +197,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             _torchCheckIn = TorchCheckTicks;
             if (TryAutoTorch(ctx, here)) return GameTaskStatus.Running;
         }
+        // The caller's work between dig chunks (dig_shaft lines the shaft with rope here): true = busy this tick.
+        if (Between != null && Between(ctx, here)) return GameTaskStatus.Running;
         return Decide(ctx, here);
     }
 
@@ -1036,7 +1045,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
 
     private TorchCell TorchCellAt(TilePoint t)
     {
-        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorchSpots.Contains(t)) return new TorchCell(false, false);
+        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorchSpots.Contains(t) || t.X == NoTorchColumn) return new TorchCell(false, false);
         var tile = Main.tile[t.X, t.Y];
         bool free = (!tile.HasTile || Main.tileCut[tile.TileType]) && tile.LiquidAmount == 0;
         return new TorchCell(free, tile.WallType != WallID.None);
@@ -1181,7 +1190,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         int sign = _dir is ExploreDirection.Left or ExploreDirection.Up ? -1 : 1;
         var t = Surface
             ? ExploreTargets.Surface(ctx.Grid, here, sign, reach, stand, _failedTargets)
-            : ExploreTargets.Ahead(ctx.Grid, here, sign, horizontal, reach, LateralReach, stand, _failedTargets);
+            : ExploreTargets.Ahead(ctx.Grid, here, sign, horizontal, reach, horizontal ? LateralReach : Lateral, stand, _failedTargets);
         best = t ?? default;
         return t != null;
     }

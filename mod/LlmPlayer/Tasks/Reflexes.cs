@@ -853,10 +853,25 @@ public static class Reflexes
     private static bool HasHook(Player p) =>
         p.miscEquips[4] is { IsAir: false } h && h.shoot > 0 && h.shoot < Main.projHook.Length && Main.projHook[h.shoot];
 
+    /// <summary>Up or Down is held with rope at or just under the grab row of the hitbox's centre column: the player is
+    /// about to catch the rope (a walk off an edge onto a rope, RopeDown / Climb), which cancels the fall. Seen in the
+    /// engine with a grappling hook equipped: the rescue hooked back to the ledge on every walk-off ("stuck at
+    /// RopeDown").</summary>
+    private static bool GrabbingRope(Player p)
+    {
+        var c = ControlState.Pending;
+        if (!(c.Down || c.Up)) return false;
+        int col = (int)Math.Floor(p.Center.X / 16f), grab = (int)Math.Floor((p.position.Y - 8f) / 16f);
+        for (int r = grab; r <= grab + 4; r++)
+            if (WorldGen.InWorld(col, r) && Main.tile[col, r] is { HasTile: true } t && Main.tileRope[t.TileType]) return true;
+        return false;
+    }
+
     /// <summary>The fall under way ends fatally or in lava whatever the steering (RimGuard's flight model).</summary>
     private static bool FatalFall(Player p)
     {
         if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
+        if (GrabbingRope(p)) return false;
         var grid = new Observe.GameTileGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var phys = ProfileBuilderPhysics(p);

@@ -86,7 +86,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             int platforms = HeldItemLease.PlatformCount(p), blocks = HeldItemLease.BlockCount(p);
             return new MoveToResult(TorchesPlaced, Math.Max(0, _startPlatforms - platforms), Math.Max(0, _startBlocks - blocks),
                 platforms, _reserveReleased,
-                _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null);
+                _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null,
+                RopeRides > 0 ? RopeRides : null);
         }
     }
 
@@ -236,8 +237,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
         int dist = Chebyshev(here, _goal);
         Progress = $"{dist} tiles remaining" + (_trail?.Active == true ? " (following a known trail)" : "");
-        if ((dist <= _tolerance || InGoalSet(here)) && k.OnGround) return Finish(ctx, GameTaskStatus.Succeeded, null);
+        if ((dist <= _tolerance || InGoalSet(here)) && k.OnGround && _express == null && !RopeRide.Hanging(k, ctx.Grid))
+            return Finish(ctx, GameTaskStatus.Succeeded, null);
 
+        if (_express != null) return TickExpress(ctx, k, here);
         if (_torch != null) return TickTorch(ctx, here);
         if (Torches && _follower != null && TryStartTorch(ctx, k, here)) return GameTaskStatus.Running;
 
@@ -261,7 +264,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
         _ticksSincePlan++;
         // Never while on a rope: a plan from mid-rope sees only the unsafe fall (it would fail and drop the follower).
-        bool onRope = _follower.Remaining.FirstOrDefault().Kind == MoveKind.RopeDown;
+        bool onRope = _follower.Remaining.FirstOrDefault().Kind is MoveKind.RopeDown or MoveKind.Climb;
         if (!onRope && ((_pathCrossesUnknown && _ticksSincePlan >= UnknownReplanTicks)
             || (_entityId != null && _ticksSincePlan >= EntityReplanTicks)))
         {
@@ -316,7 +319,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                     NoteNoWork(far);
                     what = $"{far} out of tool reach";
                 }
-                _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}";
+                _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}" + (_follower.RideFailure is { } ride ? $" ({ride})" : "");
                 var failedMove = FailedMoves.Of(_follower.StepFrom, _follower.Remaining);
                 if (_follower.RopeFailure is { } rf)
                 {
@@ -530,6 +533,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     private void StartPlan(Player p, TilePoint here, bool periodic = false)
     {
+        if (TryExpress(p, here)) return;
         _job?.Cancel();
         _jobPeriodic = periodic;
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
@@ -562,6 +566,59 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
         options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties() };
         _job = new PlanJob(here, target, profile, options, hint);
+    }
+
+    // ---- main-shaft express: a long rope ride in one go (RopeExpress) -------------------------------------------
+
+    private RopeRide? _express;
+    private TilePoint _expressFrom;
+    private readonly HashSet<TilePoint> _expressTried = new();
+
+    /// <summary>Rope rides taken by this walk (the shaft express), for the result.</summary>
+    public int RopeRides { get; private set; }
+
+    /// <summary>Not following anything: the goal is far above / below and a rope here leads much closer to it (a main
+    /// shaft): ride it in one go instead of planning window by window (<see cref="RopeExpress"/>). Once per stand.</summary>
+    private bool TryExpress(Player p, TilePoint here)
+    {
+        if (_follower != null || _express != null || _entityId != null || p.velocity.Y != 0f) return false;
+        if (Math.Abs(_goal.Y - here.Y) < RopeExpress.MinGoalRows || !_expressTried.Add(here)) return false;
+        var grid = new GameTileGrid(p);
+        if (RopeExpress.Pick(grid, here, _goal, ProfileBuilder.From(p).SafeFallTiles) is not { } r) return false;
+        if (_failedMoves.Penalties() is { } failed && failed.ContainsKey((here, r.Exit))) return false; // that ride failed before
+        _job?.Cancel();
+        _job = null;
+        _express = new RopeRide(r.Col, r.Hang, r.HangFeet, r.Exit);
+        _expressFrom = here;
+        RopeRides++;
+        Progress = $"riding the rope in column {r.Col} to {r.Exit} ({r.Rows} rows)";
+        return true;
+    }
+
+    private GameTaskStatus TickExpress(GameCtx ctx, PlayerKinematics k, TilePoint here)
+    {
+        var intent = default(ControlIntent);
+        var st = _express!.Tick(k, ctx.Grid, ref intent);
+        if (st == RideStatus.Running)
+        {
+            Progress = $"{_express.Phase} to {_express.Exit} ({Math.Abs(_express.Exit.Y - here.Y)} rows left)";
+            ControlState.Pending = intent;
+            return GameTaskStatus.Running;
+        }
+        if (st == RideStatus.Failed)
+        {
+            _lastFailure = $"rope ride: {_express.Failure}";
+            // Remembered like a stuck path step: later plans of this walk avoid that ride (RouteKeeper).
+            if (_failedMoves.Record(_expressFrom, new PathStep(_express.Exit, MoveKind.Climb), _lastFailure, Trail.Distance(here, _goal)))
+            {
+                _express = null;
+                return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
+            }
+        }
+        _express = null;
+        ControlState.Pending = default;
+        StartPlan(ctx.Player, here); // plan on from wherever it ended (hanging: the planner can ride on)
+        return GameTaskStatus.Running;
     }
 
     /// <summary>The trail started or ended: the progress measure changed meaning, so start a fresh guard.</summary>

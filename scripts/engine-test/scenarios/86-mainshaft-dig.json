@@ -1,0 +1,94 @@
+{
+ "name": "main shaft: dig_shaft 300 rows down through stone: rope all the way, a platform stop every 50, torches",
+ "why": "user request: build a main shaft once (rope all the way, platforms, torches), report x/top/bottom; move_to the top rides it",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 312,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -12,
+   "y1": -12,
+   "x2": 12,
+   "y2": 310,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 12,
+   "y2": 310,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 400
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dig_shaft",
+   "params": {
+    "to_y": 300,
+    "platforms_every": 50
+   },
+   "timeout_s": 900
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "near": {
+   "x": 0,
+   "y": 300,
+   "tol": 2
+  },
+  "result": {
+   "reached": true,
+   "ropesPlaced": ">=295",
+   "platformsPlaced": ">=5",
+   "segments": 1
+  }
+ },
+ "report": true
+}

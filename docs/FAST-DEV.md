@@ -188,6 +188,9 @@ client anyway, which is what a test instance with `render off` is.
 - `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
   walks, shafts, tunnels) and travel trails — so a scenario about something found on the way (a dark water pocket
   under a shaft) or a discovery benchmark doesn't start with an earlier run's knowledge of the same spot.
+- `reveal_map: {x1, y1, x2, y2}`: reveal that rectangle of the map, as if the player had seen it in an earlier session
+  (the game keeps the map across reloads; the travel trail is memory only). E.g. a main shaft built by the terrain whose
+  rope move_to should ride (scenarios 86-*). Applied after `forget_map`.
 - It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
   position, life}`.
 

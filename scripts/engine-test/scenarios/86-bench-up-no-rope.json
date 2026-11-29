@@ -1,0 +1,97 @@
+{
+ "name": "bench: move_to the top from the bottom of a known 300-row shaft WITHOUT rope (platforms/blocks pillar)",
+ "why": "benchmark baseline for the main shaft: the way back up a shaft dug without rope; measured: fails at once 'unreachable: no progress' (the user's complaint: the way back up a plain shaft); with the rope 86-mainshaft-ride-up takes ~12 s",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 312,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -12,
+   "y1": -12,
+   "x2": 12,
+   "y2": 310,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 12,
+   "y2": 310,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 300,
+   "clear": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": 300,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 400
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "reveal_map": {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 312
+  }
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": -4,
+    "y": -1,
+    "tolerance": 1
+   },
+   "timeout_s": 900
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "alive": true
+ },
+ "report": true
+}

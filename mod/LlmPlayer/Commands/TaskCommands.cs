@@ -60,6 +60,21 @@ public static class TaskCommands
             return new { Started = true, Task = task.Name };
         }, isAction: true);
 
+        CommandRouter.Register("dig_shaft", p =>
+        {
+            int? x = Params.Has(p, "x") ? Params.Int(p, "x") : null;
+            int? y = Params.Has(p, "y") ? Params.Int(p, "y") : null;
+            int? toY = Params.Has(p, "to_y") ? Params.Int(p, "to_y") : null;
+            if (y != null && x == null) throw new CommandError(ErrorCodes.BadParams, "y needs x");
+            if (x is int xx && !WorldGen.InWorld(xx, y ?? 100, 10)) throw new CommandError(ErrorCodes.BadParams, $"x {xx} is outside the world");
+            if (toY is int ty && (ty < 10 || ty >= Main.maxTilesY - 10)) throw new CommandError(ErrorCodes.BadParams, $"to_y {ty} is outside the world");
+            int every = Params.Int(p, "platforms_every", 0);
+            if (every != 0 && (every < 10 || every > 200)) throw new CommandError(ErrorCodes.BadParams, "platforms_every must be 0 (none) or 10..200");
+            var task = new DigShaftTask(x, y, toY, Params.Bool(p, "rope", true), every, Params.Bool(p, "torches", true));
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
         CommandRouter.Register("cancel_task", _ =>
         {
             var name = TaskHost.Cancel("cancelled");
