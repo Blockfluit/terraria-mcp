@@ -125,6 +125,17 @@ Venus Magnum + Chlorophyte Bullets, strategy auto, hands_first and the full kit 
 Boots, 500 life, Ranger Emblem, Cross Necklace, Philosopher's Stone, buffs incl. Lifeforce/Rage, Heart Lantern +
 Campfire) it won 6 of 7 (~110 s), and 2 of 3 end to end with the ladder climb.
 
+## After Golem: the Lunatic Cultist
+
+After Golem (and Skeletron) Lunatic Devotees and Cultist Archers gather around a Mysterious Tablet at the Dungeon
+entrance. Killing the devotees (`attack target "all"`) raises the **Lunatic Cultist**
+([bosses/lunatic-cultist.md](bosses/lunatic-cultist.md)). `attack target "boss"` shoots only the real Cultist (never a
+decoy), out to 50 tiles, breaks its ritual by shooting the real one from the far side of the ring, and flies up to
+look when it teleported out of sight. On an open floor with **Venus Magnum + Crystal Bullets, strategy auto** and the
+full kit (Shroomite armour, wings + Lightning Boots, 500 life, Ranger Emblem, Cross Necklace, Philosopher's Stone,
+Wrath/Lifeforce/Rage, Heart Lantern + Campfire) it won 3 of 3 in ~115 s; the Megashark + Crystal Bullets 6 of 6 in
+~210 s; without the accessories and extra buffs 0 of 5. **Its death starts the Lunar Events at once.**
+
 ## What the mod already covers / gaps
 
 - **Altars** (verified in the engine, scenario `67-hardmode-altar-ore-chain.json`): `collect {x, y, allow_altar: true}`
@@ -162,5 +173,7 @@ Campfire) it won 6 of 7 (~110 s), and 2 of 3 end to end with the ladder climb.
   uses a power cell. attack shoots the head, then the body (fists with hands_first) and dodges the invincible free
   head. Progress says `GOLEM ENRAGED` outside the Underground Jungle. Fight from a platform row ~28 up
   ([bosses/golem.md](bosses/golem.md)).
+- Lunatic Cultist: `attack target "boss"` (real one only, ritual broken from the far side, long range); progress
+  says RITUAL and lists its summons ([bosses/lunatic-cultist.md](bosses/lunatic-cultist.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
   puts armour/accessories straight into the equipment slots.

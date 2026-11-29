@@ -54,6 +54,9 @@ public static class BossCommands
         "skeletron_prime" => NPC.downedMechBoss3,
         "plantera" => NPC.downedPlantBoss,
         "golem" => NPC.downedGolemBoss,
+        "lunatic_cultist" => NPC.downedAncientCultist,
+        "lunar_events" => NPC.downedTowerSolar && NPC.downedTowerVortex && NPC.downedTowerNebula && NPC.downedTowerStardust,
+        "moon_lord" => NPC.downedMoonlord,
         _ => null,
     };
 }

@@ -102,6 +102,17 @@ public static class DevSetupCommands
         // downed_plantera / downed_golem: the world's defeated flags (the Lihzahrd Altar and Door need Plantera dead).
         bool? downedPlant = Params.Has(p, "downed_plantera") ? Params.Bool(p, "downed_plantera", false) : null;
         bool? downedGolem = Params.Has(p, "downed_golem") ? Params.Bool(p, "downed_golem", false) : null;
+        // downed: {"skeletron","plantera","golem","cultist","solar","vortex","nebula","stardust","moonlord": bool}.
+        var downed = DevSetup.ParseDowned(p);
+        // pillar_shields: {"solar": 100, ...}: kills left on each pillar's shield (the event's counters).
+        var shields = DevSetup.ParsePillarShields(p);
+        // lunar_event: true starts the Lunar Events the way the Cultist's death does (four pillars at their world spots);
+        // false ends it (flags off, every pillar and celestial enemy removed).
+        bool? lunarEvent = Params.Has(p, "lunar_event") ? Params.Bool(p, "lunar_event", false) : null;
+        // cultist_ritual: {x, y}: the Cultist ritual (tablet, devotees, the Cultist) at that tile, as at the Dungeon
+        // entrance (vanilla's CultistRitual.TrySpawning: needs Skeletron and Golem down, a floor, no danger nearby).
+        (int X, int Y)? ritual = Params.Has(p, "cultist_ritual")
+            ? (Params.Int(p.GetProperty("cultist_ritual"), "x"), Params.Int(p.GetProperty("cultist_ritual"), "y")) : null;
         var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
         var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
@@ -227,6 +238,10 @@ public static class DevSetupCommands
         if (hardmode is { } hm) Main.hardMode = hm;
         if (downedPlant is { } dp) NPC.downedPlantBoss = dp;
         if (downedGolem is { } dg) NPC.downedGolemBoss = dg;
+        foreach (var (k, v) in downed) SetDowned(k, v);
+        if (lunarEvent == true && !NPC.LunarApocalypseIsUp) WorldGen.TriggerLunarApocalypse();
+        if (lunarEvent == false) EndLunarEvent();
+        foreach (var (k, v) in shields) SetShield(k, v);
 
         var spawned = new List<object>();
         foreach (var (spec, type) in npcTypes)
@@ -251,6 +266,20 @@ public static class DevSetupCommands
 
         var summoned = new List<object>();
         foreach (var (summon, types) in bossTypes) summoned.Add(Summon(pl, summon, types));
+        object? ritualResult = null;
+        if (ritual is { } rt)
+        {
+            if (!WorldGen.InWorld(rt.X, rt.Y, 20)) throw new CommandError(ErrorCodes.BadParams, $"cultist_ritual ({rt.X},{rt.Y}) is outside the world");
+            var before = new HashSet<int>(Enumerable.Range(0, Main.maxNPCs).Where(i => Main.npc[i].active));
+            // Its timers would otherwise hold a fresh ritual back for minutes; no invasion may run (none can during it).
+            Terraria.GameContent.Events.CultistRitual.delay = 0;
+            Terraria.GameContent.Events.CultistRitual.recheck = 0;
+            Main.invasionType = 0;
+            Main.invasionSize = 0;
+            Terraria.GameContent.Events.CultistRitual.TrySpawning(rt.X, rt.Y);
+            ritualResult = Enumerable.Range(0, Main.maxNPCs).Where(i => Main.npc[i].active && !before.Contains(i))
+                .Select(i => (object)new { Id = i, Name = Main.npc[i].GivenOrTypeName, Type = Main.npc[i].type }).ToList();
+        }
 
         var (sx, sy) = LlmPlayer.Observe.StateReader.StandingTile(pl);
         return new
@@ -263,6 +292,12 @@ public static class DevSetupCommands
             Worn = worn,
             Spawned = spawned,
             Bosses = summoned,
+            Ritual = ritualResult is List<object> { Count: 0 } || ritualResult == null && ritual != null
+                ? (object)"nothing spawned: the ritual needs Skeletron and Golem down, no tablet anywhere (despawn the world's own), "
+                  + "a floor under the spot and the player ~100+ tiles away" : ritualResult,
+            Lunar = new { Up = NPC.LunarApocalypseIsUp, Solar = NPC.ShieldStrengthTowerSolar, Vortex = NPC.ShieldStrengthTowerVortex,
+                        Nebula = NPC.ShieldStrengthTowerNebula, Stardust = NPC.ShieldStrengthTowerStardust,
+                        CultistDown = NPC.downedAncientCultist, NPC.MoonLordCountdown },
             FallingStars = stars == 0 ? (int?)null : stars,
             Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
             God = DevGodPlayer.On,
@@ -295,6 +330,15 @@ public static class DevSetupCommands
             case SummonKind.WallOfFlesh:
                 NPC.SpawnWOF(pl.position);
                 break;
+            case SummonKind.MoonLord:
+                // The Celestial Sigil's call: the countdown starts; Moon Lord comes ~12 s later (not in this reply).
+                if (NPC.AnyNPCs(NPCID.MoonLordCore) || NPC.MoonLordCountdown > 0) note = "already alive or counting down";
+                else
+                {
+                    WorldGen.StartImpendingDoom(720);
+                    note = "countdown started (Moon Lord appears in ~12 s)";
+                }
+                break;
         }
         var spawned = Enumerable.Range(0, Main.maxNPCs)
             .Where(i => Main.npc[i].active && !before.Contains(i) && types.Contains(Main.npc[i].type))
@@ -302,6 +346,49 @@ public static class DevSetupCommands
             .ToList();
         if (spawned.Count == 0 && note == null) note = "nothing spawned (the game's own conditions refused it)";
         return new { Boss = summon.Display, Spawned = spawned, Note = note };
+    }
+
+    private static void SetDowned(string key, bool v)
+    {
+        switch (key)
+        {
+            case "skeletron": NPC.downedBoss3 = v; break;
+            case "plantera": NPC.downedPlantBoss = v; break;
+            case "golem": NPC.downedGolemBoss = v; break;
+            case "cultist": NPC.downedAncientCultist = v; break;
+            case "solar": NPC.downedTowerSolar = v; break;
+            case "vortex": NPC.downedTowerVortex = v; break;
+            case "nebula": NPC.downedTowerNebula = v; break;
+            case "stardust": NPC.downedTowerStardust = v; break;
+            case "moonlord": NPC.downedMoonlord = v; break;
+        }
+    }
+
+    /// <summary>A pillar's shield: kills left (the event counts down from <c>NPC.ShieldStrengthTowerMax</c>); the event
+    /// is marked up and that pillar active, so its zone spawns celestial enemies and kills count.</summary>
+    private static void SetShield(string key, int v)
+    {
+        NPC.LunarApocalypseIsUp = true;
+        switch (key)
+        {
+            case "solar": NPC.ShieldStrengthTowerSolar = v; NPC.TowerActiveSolar = true; break;
+            case "vortex": NPC.ShieldStrengthTowerVortex = v; NPC.TowerActiveVortex = true; break;
+            case "nebula": NPC.ShieldStrengthTowerNebula = v; NPC.TowerActiveNebula = true; break;
+            case "stardust": NPC.ShieldStrengthTowerStardust = v; NPC.TowerActiveStardust = true; break;
+        }
+    }
+
+    /// <summary>End the Lunar Events in this throwaway world: flags off, pillars and their enemies gone.</summary>
+    private static void EndLunarEvent()
+    {
+        NPC.LunarApocalypseIsUp = false;
+        NPC.TowerActiveSolar = NPC.TowerActiveVortex = NPC.TowerActiveNebula = NPC.TowerActiveStardust = false;
+        NPC.ShieldStrengthTowerSolar = NPC.ShieldStrengthTowerVortex = NPC.ShieldStrengthTowerNebula = NPC.ShieldStrengthTowerStardust = 0;
+        NPC.MoonLordCountdown = 0;
+        foreach (var n in Main.npc)
+            if (n.active && n.type is NPCID.LunarTowerSolar or NPCID.LunarTowerVortex or NPCID.LunarTowerNebula or NPCID.LunarTowerStardust
+                    or >= NPCID.MoonLordHead and <= NPCID.MoonLordLeechBlob)
+                n.active = false;
     }
 
     /// <summary>Armour into slots 0-2 (by the piece it is), accessories into 3-9 in order; the rest are emptied.</summary>

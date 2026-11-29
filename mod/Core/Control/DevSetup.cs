@@ -37,6 +37,8 @@ public enum SummonKind
     Skeletron,
     /// <summary><c>NPC.SpawnWOF</c>: the Guide Voodoo Doll in lava (needs the underworld).</summary>
     WallOfFlesh,
+    /// <summary>The Celestial Sigil: <c>WorldGen.StartImpendingDoom</c> (the 12 s countdown, then Moon Lord over the player).</summary>
+    MoonLord,
 }
 
 /// <summary>A boss summon: the NPCs (TileID-style internal names, NPCID.Search) the game's summon spawns.</summary>
@@ -179,7 +181,53 @@ public static class DevSetup
         (new[] { "golem" }, new("Golem", SummonKind.OnPlayer, new[] { "Golem" })),
         (new[] { "duke fishron", "dukefishron" }, new("Duke Fishron", SummonKind.OnPlayer, new[] { "DukeFishron" })),
         (new[] { "empress of light", "empress", "hallowboss" }, new("Empress of Light", SummonKind.OnPlayer, new[] { "HallowBoss" })),
+        (new[] { "moon lord", "moonlord", "moonlordcore" }, new("Moon Lord", SummonKind.MoonLord, new[] { "MoonLordCore" })),
     };
+
+    /// <summary>World progress flags dev_setup <c>downed</c> may set (test instances only): key → the vanilla flag.</summary>
+    public static readonly IReadOnlyList<string> DownedKeys = new[]
+    {
+        "skeletron", "plantera", "golem", "cultist", "solar", "vortex", "nebula", "stardust", "moonlord",
+    };
+
+    /// <summary><c>downed: {"golem": true, "cultist": false, ...}</c>: the world's defeated flags (<see cref="DownedKeys"/>).
+    /// Unknown keys or non-booleans are bad_params.</summary>
+    public static Dictionary<string, bool> ParseDowned(JsonElement p)
+    {
+        var d = new Dictionary<string, bool>();
+        if (!Params.Has(p, "downed")) return d;
+        var o = p.GetProperty("downed");
+        if (o.ValueKind != JsonValueKind.Object) throw Bad("downed must be an object like {\"golem\": true}");
+        foreach (var prop in o.EnumerateObject())
+        {
+            string k = prop.Name.Trim().ToLowerInvariant();
+            if (!DownedKeys.Contains(k)) throw Bad($"downed: unknown flag '{prop.Name}' (one of: {string.Join(", ", DownedKeys)})");
+            if (prop.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw Bad($"downed.{prop.Name} must be true or false");
+            d[k] = prop.Value.GetBoolean();
+        }
+        return d;
+    }
+
+    /// <summary>The four Celestial Pillars, as dev_setup <c>pillar_shields</c> keys.</summary>
+    public static readonly IReadOnlyList<string> PillarKeys = new[] { "solar", "vortex", "nebula", "stardust" };
+
+    /// <summary><c>pillar_shields: {"solar": 100, ...}</c>: kills left before each pillar's shield drops (0..100).</summary>
+    public static Dictionary<string, int> ParsePillarShields(JsonElement p)
+    {
+        var d = new Dictionary<string, int>();
+        if (!Params.Has(p, "pillar_shields")) return d;
+        var o = p.GetProperty("pillar_shields");
+        if (o.ValueKind != JsonValueKind.Object) throw Bad("pillar_shields must be an object like {\"solar\": 100}");
+        foreach (var prop in o.EnumerateObject())
+        {
+            string k = prop.Name.Trim().ToLowerInvariant();
+            if (!PillarKeys.Contains(k)) throw Bad($"pillar_shields: unknown pillar '{prop.Name}' (one of: {string.Join(", ", PillarKeys)})");
+            if (prop.Value.ValueKind != JsonValueKind.Number || !prop.Value.TryGetInt32(out int v) || v < 0 || v > 100)
+                throw Bad($"pillar_shields.{prop.Name} must be 0..100");
+            d[k] = v;
+        }
+        return d;
+    }
 
     public static BossSummon? FindBoss(string name)
     {

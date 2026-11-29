@@ -129,6 +129,8 @@ public static class CombatKit
         foreach (var pr in Main.projectile)
         {
             if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
+            // Lasers (Moon Lord's Phantasmal Deathray) hurt along a beam, not at their origin: BeamThreat handles them.
+            if (IsBeam(pr.type)) continue;
             var last = seen[pr.whoAmI];
             float vy = pr.velocity.Y / 16f;
             float g = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity
@@ -139,6 +141,10 @@ public static class CombatKit
         }
         return shots;
     }
+
+    /// <summary>Beams: they hurt along a long line from where they start (the Phantasmal Deathray of Moon Lord and its
+    /// True Eyes), not as a box at their position.</summary>
+    public static bool IsBeam(int type) => type is ProjectileID.PhantasmalDeathray;
 
     /// <summary>Hostiles that hurt from afar with projectiles (<see cref="ThreatRules.RangedShooterDefendTiles"/>): the
     /// Underworld's Demons and Voodoo Demons (sickles through blocks) and Fire Imps (burning spheres).</summary>

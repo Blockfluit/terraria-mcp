@@ -49,7 +49,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     public const float RetreatClearTiles = 15f, NpcGravityPx = 0.3f;
     private const int RangedPathTolerance = 10;
 
-    private readonly bool _all;
+    private bool _all;
     private readonly float _radius, _retreatBelow;
     private readonly float? _healBelow;
     private readonly int _potionsAtStart;
@@ -76,6 +76,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// <see cref="PickGolemPart"/>.</summary>
     private bool _isGolem;
     private bool _golemEnrageNoted;
+    /// <summary>target "pillar": the Celestial Pillar (its shield first: its enemies are killed until it drops).</summary>
+    private readonly (int Id, int Type, uint Since)? _pillar;
+    /// <summary>Moon Lord: the core is the target (its death ends the fight); an open eye is aimed at first
+    /// (<see cref="PickMoonLordPart"/>), and the Phantasmal Deathray is dodged as a sweeping beam (<see cref="BeamThreat"/>).</summary>
+    private bool _isMoonLord;
+    private readonly Dictionary<int, (uint Tick, float Angle, float AngVel)> _beams = new();
+    /// <summary>The Lunatic Cultist: only the real one is shot (<see cref="PickCultistPart"/>), never a decoy.</summary>
+    private bool _isCultist;
     private readonly SegmentTracker _segments = new();
     private readonly ProbeFocus _probes = new();
     private readonly bool _killMinions;
@@ -117,8 +125,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// (<see cref="ProjectileThreats"/>) as well as contact.</param>
     public AttackTask(NPC target, bool all = false, float radius = 25f, float retreatBelow = 0.3f,
         ArenaBounds? arena = null, bool killMinions = false, float? healBelow = null, WeaponLoadout? loadout = null,
-        float? keepDistance = null, TargetPart targetPart = TargetPart.Main, bool dodgeShots = true)
+        float? keepDistance = null, TargetPart targetPart = TargetPart.Main, bool dodgeShots = true, NPC? pillar = null)
     {
+        if (pillar != null) _pillar = (pillar.whoAmI, pillar.type, Main.GameUpdateCount);
         _targetPart = targetPart;
         _dodgeShots = dodgeShots;
         _loadout = loadout ?? new WeaponLoadout(null, null, true, AttackStrategy.Auto);
@@ -141,6 +150,75 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     public GameTaskStatus Tick(GameCtx ctx)
     {
+        var st = TickInner(ctx);
+        if (_pillar is { } pl && st == GameTaskStatus.Running && Main.npc[pl.Id] is { active: true } pn && pn.type == pl.Type
+            && PillarRules.PillarOf(pl.Type) is { } kind)
+            Progress = PillarRules.Status(kind, PillarShield(kind), pn.life, pn.lifeMax) + "; " + Progress;
+        return st;
+    }
+
+    /// <summary>A pillar's shield: kills left (the event's on-screen shield counters).</summary>
+    public static int PillarShield(Pillar p) => p switch
+    {
+        Pillar.Solar => NPC.ShieldStrengthTowerSolar,
+        Pillar.Vortex => NPC.ShieldStrengthTowerVortex,
+        Pillar.Nebula => NPC.ShieldStrengthTowerNebula,
+        _ => NPC.ShieldStrengthTowerStardust,
+    };
+
+    /// <summary>target "pillar" (<see cref="PillarRules.StepFor"/>): while its shield holds, every visible hostile within
+    /// the radius, nearest first (waiting in place while none is in sight: they keep coming); once it is down, the
+    /// pillar itself as a boss. Null: go on with the usual tick.</summary>
+    private GameTaskStatus? TickPillar(GameCtx ctx, (int Id, int Type, uint Since) pl)
+    {
+        var pn = Main.npc[pl.Id];
+        string name = PillarRules.PillarOf(pl.Type) is { } k0 ? PillarRules.Name(k0) : "pillar";
+        if (!pn.active || pn.type != pl.Type || pn.life <= 0)
+        {
+            bool killed = CombatKit.WasKilled(pl.Id, pl.Type, pl.Since);
+            if (killed)
+            {
+                _stats.AddKill(name);
+                _stats.BossKilled = true;
+            }
+            return Finish(ctx, killed ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, killed ? $"destroyed the {name}" : $"the {name} is gone");
+        }
+        var kind = PillarRules.PillarOf(pl.Type)!.Value;
+        if (PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar)
+        {
+            if (_id != pl.Id)
+            {
+                StopMove(ctx);
+                _all = false;
+                SetTarget(pn);
+                RecentEvents.Add($"attack: the {name}'s shield is down: attacking the pillar");
+            }
+            return null;
+        }
+        _all = true;
+        var cur = Main.npc[_id];
+        if (_id != pl.Id && cur.active && cur.type == _type && cur.life > 0) return null; // the usual all-mode tick
+        _skipped.Clear();
+        var c = ctx.Player.Center / 16f;
+        if (TargetRules.PickNearest(CombatKit.VisibleNpcs(ctx.Player).Where(n => n.Id != pl.Id), c.X, c.Y, _radius) is { } next)
+        {
+            SetTarget(Main.npc[next.Id]);
+            return null;
+        }
+        return WaitForPillarEnemies(ctx);
+    }
+
+    private GameTaskStatus WaitForPillarEnemies(GameCtx ctx)
+    {
+        StopMove(ctx);
+        ControlState.Pending = default;
+        Progress = $"waiting for the pillar's enemies (none in sight within {_radius:0} tiles); killed {_stats.Kills.Count}";
+        Result = _stats.Result(Main.GameUpdateCount);
+        return GameTaskStatus.Running;
+    }
+
+    private GameTaskStatus TickInner(GameCtx ctx)
+    {
         var p = ctx.Player;
         CombatKit.ObserveOwnShots(p, Shots);
         if (_healBelow is { } hb) Reflexes.SetHealOverride(this, hb);
@@ -160,6 +238,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             return TickRetreat(ctx);
         }
 
+        if (_pillar is { } pil && TickPillar(ctx, pil) is { } ps) return ps;
         if (_boss) return TickBoss(ctx);
 
         var npc = Main.npc[_id];
@@ -403,8 +482,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
             bool segment = _isWorm && IsSegmentOf(n, _id);
             near.Add((otherBoss ? Math.Min(od, MinionFocus.CloseTiles) : od, segment ? SegMotion(n) : Motion(n)));
             if (IsDasher(n.type)) dashers.Add(Motion(n));
-            // The boss's own segments are aimed at through WormTarget, never picked as minions; nor is another boss.
-            if (!segment && !otherBoss) contenders.Add(new Contender(n.whoAmI, o.X, o.Y, n.velocity.X / 16f, n.velocity.Y / 16f));
+            // The boss's own segments are aimed at through WormTarget, never picked as minions; nor is another boss, nor
+            // a Cultist decoy (a hit on one finishes the ritual: a Phantasm Dragon).
+            if (!segment && !otherBoss && !CultistRules.NeverShoot(n.type)) contenders.Add(new Contender(n.whoAmI, o.X, o.Y, n.velocity.X / 16f, n.velocity.Y / 16f));
         }
         // The nearest ones (a worm's 80 segments would otherwise crowd out what is closest).
         others.AddRange(near.OrderBy(t => t.D).Take(MaxOthers).Select(t => t.M));
@@ -413,6 +493,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var shots = CombatKit.HostileShots(p, _shotSeen, screen);
         if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f));
         others.AddRange(ProjectileThreats.Select(fliers, p.Center.X / 16f, p.Center.Y / 16f));
+        // Sweeping beams (Moon Lord's Phantasmal Deathray): points along the beam moving with its sweep.
+        int beams = BeamPoints(p, others);
 
         bool los = CombatKit.LineOfSight(p, npc);
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).
@@ -422,8 +504,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         float keep = _isWall ? Math.Clamp(_keepGiven ?? WallRunner.DefaultGap, Strategies.MinKeepTiles, WallMaxKeep) : _keep;
         if (k.OnGround) _rocketArmed = false;
         var flight = ProfileBuilder.FlightLeft(p, _rocketArmed);
+        // The Lunatic Cultist: to its ritual (the far side of the real one), or to look for it when it went out of sight.
+        MoveGoal? goal = _isCultist ? CultistGoal(p, npc, visible) : null;
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers));
+            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
 
@@ -469,13 +553,35 @@ public sealed class AttackTask : IGameTask<GameCtx>
             }
             else fire = false;
         }
+        else if (_isMoonLord)
+        {
+            // Moon Lord: an open eye (the head's first), the core once they are down; True Eyes are only dodged.
+            if (PickMoonLordPart(p) is { } mp)
+            {
+                aimAt = mp;
+                fire = LongFire(w, CombatKit.Offset(p, mp).Length(), strategy);
+                if (mp != npc && _minion?.Id != mp.whoAmI) _minion = (mp.whoAmI, mp.type, Main.GameUpdateCount);
+            }
+            else fire = false;
+        }
+        else if (_isCultist)
+        {
+            // The Lunatic Cultist: the real one when it can be shot, never a decoy; kill_minions: its summons otherwise.
+            if (PickCultistPart(p) is { } cp)
+            {
+                aimAt = cp;
+                fire = LongFire(w, CombatKit.Offset(p, cp).Length(), strategy);
+                if (cp != npc && _minion?.Id != cp.whoAmI) _minion = (cp.whoAmI, cp.type, Main.GameUpdateCount);
+            }
+            else fire = false;
+        }
         else if (_targetPart == TargetPart.PartsFirst && PickPart(p, npc) is { } part)
         {
             aimAt = part;
             fire = true;
             if (_minion?.Id != part.whoAmI) _minion = (part.whoAmI, part.type, Main.GameUpdateCount);
         }
-        if (minionId is { } mid && Main.npc[mid] is { active: true } m)
+        if (minionId is { } mid && Main.npc[mid] is { active: true } m && !CultistRules.NeverShoot(m.type))
         {
             var mo = CombatKit.Offset(p, m);
             bool mlos = CombatKit.LineOfSight(p, m);
@@ -545,6 +651,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
             + (_isWall ? WallProgress(p, aimAt != npc && aimAt.type == NPCID.WallofFleshEye) : "")
             + (spinning == true ? $", it SPINS (running from it)" : "")
             + (_isGolem ? GolemProgress(p) : "")
+            + (_isMoonLord ? MoonLordProgress(p) + (beams > 0 ? ", DEATHRAY" : "") : "")
+            + (_isCultist ? CultistProgress(p, visible && (int)npc.ai[0] == CultistRules.RitualAi) : "")
+            + (goal is { } gl ? $", heading to ({gl.X:0},{gl.Y:0})" : "")
             + (_type == NPCID.Plantera && PlanteraRules.Enraged(p.ZoneJungle, StateReader.StandingTile(p).Y, Main.worldSurface, Main.UnderworldLayer)
                 ? PlanteraRules.EnragedNote : "")
             + (strategy == AttackStrategy.FlyKite && flight is { } fl ? (k.OnGround ? ", on the ground (taking off)"
@@ -696,6 +805,132 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return GolemRules.Pick(parts, _targetPart == TargetPart.PartsFirst) is { } id ? Main.npc[id] : null;
     }
 
+    /// <summary>Moon Lord: what to shoot now (<see cref="MoonLordRules.Pick"/>), or null.</summary>
+    private NPC? PickMoonLordPart(Player p)
+    {
+        var screen = Visibility.Screen;
+        var parts = new List<MoonLordRules.Part>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0 || MoonLordRules.PartOf(n.type) is not { } kind || kind == MoonLordPart.Leech) continue;
+            parts.Add(new MoonLordRules.Part(n.whoAmI, kind, TargetRules.IsAttackable(CombatKit.Traits(n)),
+                Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n), n.life, CombatKit.Offset(p, n).Length()));
+        }
+        return MoonLordRules.Pick(parts, _targetPart == TargetPart.PartsFirst) is { } id ? Main.npc[id] : null;
+    }
+
+    /// <summary>Moon Lord progress: the eyes' life, whether the core is open, True Eyes.</summary>
+    private string MoonLordProgress(Player p)
+    {
+        int headLife = 0, headMax = 0, hands = 0, handLife = 0, trueEyes = 0;
+        bool headAlive = false;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0) continue;
+            switch (MoonLordRules.PartOf(n.type))
+            {
+                case MoonLordPart.Head: headAlive = true; headLife = n.life; headMax = n.lifeMax; break;
+                case MoonLordPart.Hand: hands++; handLife += n.life; break;
+                case MoonLordPart.TrueEye: trueEyes++; break;
+            }
+        }
+        var core = Main.npc[_id];
+        return MoonLordRules.Phase(headLife, headMax, headAlive, hands, handLife, TargetRules.IsAttackable(CombatKit.Traits(core)), trueEyes);
+    }
+
+    /// <summary>Beams near the player (<see cref="BeamThreat"/>): each one's sweep from its angle a tick ago. A beam
+    /// crosses the whole screen, so one within its length of the player is seen. Returns how many there are.</summary>
+    private int BeamPoints(Player p, List<EnemyMotion> others)
+    {
+        int count = 0;
+        float pcx = p.Center.X / 16f, pcy = p.Center.Y / 16f;
+        foreach (var pr in Main.projectile)
+        {
+            if (!pr.active || !pr.hostile || !CombatKit.IsBeam(pr.type)) continue;
+            float len = pr.localAI[1] > 16f ? pr.localAI[1] / 16f : BeamDefaultTiles;
+            float ox = pr.Center.X / 16f, oy = pr.Center.Y / 16f;
+            if (MathF.Sqrt((ox - pcx) * (ox - pcx) + (oy - pcy) * (oy - pcy)) > len + 10f) continue;
+            float angle = MathF.Atan2(pr.velocity.Y, pr.velocity.X);
+            float w = 0f;
+            if (_beams.TryGetValue(pr.identity, out var last) && last.Tick == Main.GameUpdateCount - 1)
+            {
+                float da = angle - last.Angle;
+                while (da > MathF.PI) da -= 2f * MathF.PI;
+                while (da < -MathF.PI) da += 2f * MathF.PI;
+                w = da;
+            }
+            else if (_beams.TryGetValue(pr.identity, out var older)) w = older.AngVel;
+            _beams[pr.identity] = (Main.GameUpdateCount, angle, w);
+            others.AddRange(BeamThreat.Virtual(ox, oy, angle, w, len, BeamHalfWidthTiles, pcx, pcy));
+            count++;
+        }
+        return count;
+    }
+
+    public const float BeamDefaultTiles = 150f, BeamHalfWidthTiles = 2f;
+
+    /// <summary>Ranged shots at the Cultist and Moon Lord's pieces go out to this far (the Cultist hovers 20-40 tiles
+    /// above; the 20-tile limit of ordinary fights let a Megashark fire only ~8% of a Cultist fight).</summary>
+    public const float LongFireTiles = 50f;
+
+    private bool LongFire(Weapon w, float dist, AttackStrategy strategy) =>
+        w.Style == WeaponStyle.Melee ? dist <= w.Reach + 1f
+            : dist <= Math.Max(LongFireTiles, BossMovement.BossFireTiles(strategy, _keep));
+
+    /// <summary>The Lunatic Cultist: what to shoot now (<see cref="CultistRules.Pick"/>), or null.</summary>
+    private NPC? PickCultistPart(Player p)
+    {
+        var screen = Visibility.Screen;
+        var parts = new List<CultistRules.Part>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0 || CultistRules.PartOf(n.type) is not { } kind) continue;
+            parts.Add(new CultistRules.Part(n.whoAmI, kind, TargetRules.IsAttackable(CombatKit.Traits(n)),
+                Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n), n.life, CombatKit.Offset(p, n).Length()));
+        }
+        return CultistRules.Pick(parts, _killMinions) is { } id ? Main.npc[id] : null;
+    }
+
+    /// <summary>Cultist goal (<see cref="CultistRules.Goal"/>): its ritual seen (its rune and the decoys circling, which
+    /// <c>ai[0]</c> stands for) or its last sighting; the ring's centre from the decoys in sight.</summary>
+    private MoveGoal? CultistGoal(Player p, NPC boss, bool visible)
+    {
+        var screen = Visibility.Screen;
+        float sx = 0, sy = 0;
+        int n = 0;
+        foreach (var d in Main.npc)
+        {
+            if (!d.active || d.type != NPCID.CultistBossClone || !Visibility.IsEntityVisible(d, screen, p)) continue;
+            sx += d.Center.X / 16f;
+            sy += d.Center.Y / 16f;
+            n++;
+        }
+        (float, float)? ring = n > 0 ? ((sx + boss.Center.X / 16f) / (n + 1), (sy + boss.Center.Y / 16f) / (n + 1)) : null;
+        var seen = _bossSeen ?? CombatKit.Motion(boss);
+        float bx = visible ? boss.Center.X / 16f : seen.CX, by = visible ? boss.Center.Y / 16f : seen.CY;
+        return CultistRules.Goal(visible, visible && (int)boss.ai[0] == CultistRules.RitualAi, bx, by, ring, Main.GameUpdateCount - _lastSeen);
+    }
+
+    /// <summary>Cultist progress: its ritual, decoys in sight and its summons.</summary>
+    private static string CultistProgress(Player p, bool ritual)
+    {
+        var screen = Visibility.Screen;
+        int decoys = 0, visions = 0, lights = 0;
+        bool dragon = false;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0 || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            switch (CultistRules.PartOf(n.type))
+            {
+                case CultistPart.Decoy: decoys++; break;
+                case CultistPart.Dragon: dragon = true; break;
+                case CultistPart.Vision: visions++; break;
+                case CultistPart.Light: lights++; break;
+            }
+        }
+        return CultistRules.Phase(ritual, decoys, dragon, visions, lights);
+    }
+
     /// <summary>Golem progress: the head's life (the body can't be hurt until it is down) and the enrage warning.</summary>
     private string GolemProgress(Player p)
     {
@@ -810,6 +1045,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (GolemRules.IsPiece(npc.type))
             foreach (var g in Main.npc)
                 if (g.active && g.type == NPCID.Golem && g.life > 0) { npc = g; break; }
+        // A Moon Lord piece (head, hand, True Eye): the core is the boss (its death ends the fight).
+        if (MoonLordRules.IsPiece(npc.type))
+            foreach (var c in Main.npc)
+                if (c.active && c.type == NPCID.MoonLordCore && c.life > 0) { npc = c; break; }
+        // A Cultist decoy (never shot): the real Cultist is the target.
+        if (CultistRules.NeverShoot(npc.type))
+            foreach (var c in Main.npc)
+                if (c.active && c.type == NPCID.CultistBoss && c.life > 0) { npc = c; break; }
         // A Destroyer body/tail segment shares the head's life: the head is the target (segments are aimed at by WormTarget).
         if (npc.type is NPCID.TheDestroyerBody or NPCID.TheDestroyerTail && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } wormHead) npc = wormHead;
         // target_part spazmatism_first: Retinazer chosen while Spazmatism lives and is in sight: Spazmatism first.
@@ -821,6 +1064,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _isWall = npc.type == NPCID.WallofFlesh;
         _isWorm = npc.type == NPCID.TheDestroyer;
         _isGolem = npc.type == NPCID.Golem;
+        _isCultist = npc.type == NPCID.CultistBoss;
+        _isMoonLord = npc.type == NPCID.MoonLordCore;
         _segments.Reset();
         _id = npc.whoAmI;
         _type = npc.type;
@@ -859,6 +1104,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var candidates = CombatKit.VisibleNpcs(p).Where(n => !_skipped.Contains(n.Id));
         if (TargetRules.PickNearest(candidates, c.X, c.Y, _radius) is not { } next)
         {
+            if (_pillar != null) return WaitForPillarEnemies(ctx); // its enemies keep coming until the shield drops
             int n = _stats.Kills.Count;
             string skipped = _skipped.Count > 0 ? $", skipped {_skipped.Count} out of reach/sight" : "";
             return Finish(ctx, GameTaskStatus.Succeeded, $"no hostiles left within {_radius:0} tiles: killed {n}{skipped}");
