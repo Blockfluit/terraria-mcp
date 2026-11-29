@@ -213,6 +213,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _goal = goal;
         _goalSet = goalSet is { Count: > 0 } ? goalSet : null;
         _retarget = true;
+        _ropeScanned = false;
+        _ropeScan = null;
+        SetRopeWay(null);
     }
 
     /// <summary><see cref="PathOptions.EndSubmergedOk"/>: a goal-set stand may be under water (item pickup).</summary>
@@ -236,7 +239,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_entityId is { } id && !UpdateEntityGoal(id, here, out var why)) return Finish(ctx, GameTaskStatus.Failed, why);
 
         int dist = Chebyshev(here, _goal);
-        Progress = $"{dist} tiles remaining" + (_trail?.Active == true ? " (following a known trail)" : "");
+        Progress = $"{dist} tiles remaining" + (_trail?.Active == true ? " (following a known trail)" : "")
+            + (_ropeWay is { } rw ? $" (heading for the rope shaft at {rw})" : "");
         if ((dist <= _tolerance || InGoalSet(here)) && k.OnGround && _express == null && !RopeRide.Hanging(k, ctx.Grid))
             return Finish(ctx, GameTaskStatus.Succeeded, null);
 
@@ -249,6 +253,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             _retarget = false;
             if (_follower != null || _job != null) StartPlan(p, here); // (re)plan to the new goal; keep following meanwhile
         }
+        if (_ropeScan != null) return TickRopeScan(ctx, here);
         if (_job != null) return PollPlan(ctx, k, here);
         if (_follower == null)
         {
@@ -271,6 +276,23 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             StartPlan(p, here, periodic: _entityId == null); // keep following the old path until the new one is ready
         }
 
+        // Breath: the path ahead re-counted on the live tiles with the breath left now (BreathWatch). Water that
+        // flowed in since the plan (a lake floor mined open) or a dive that runs slow: replan before it drowns.
+        if (!onRope && ++_breathTicks >= BreathWatch.IntervalTicks)
+        {
+            _breathTicks = 0;
+            if (BreathShort(p, ctx.Grid, here, _follower.Remaining) is { } bs)
+            {
+                _lastFailure = bs.Describe();
+                BreathReplans++;
+                DropFollower();
+                ControlState.Pending = default;
+                if (++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
+                StartPlan(p, here);
+                return GameTaskStatus.Running;
+            }
+        }
+
         FollowerOutput o;
         using (Observe.Perf.Measure("move.follower")) o = _follower.Tick(k, ctx.Grid);
         switch (o.Status)
@@ -279,7 +301,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 _failures = 0;
                 DropFollower();
                 _route.OnArrived();
-                _failedMoves.Progress(Trail.Distance(here, _goal));
+                _failedMoves.Progress(Trail.Distance(here, ProgressGoal));
                 Trail.OnArrived(here);
                 // A complete plan whose goal was snapped (the requested tile wasn't standable) ends within tolerance
                 // of the snapped goal, maybe 2-4 tiles from _goal: that's as close as the body can get, so done.
@@ -288,7 +310,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                     return Finish(ctx, GameTaskStatus.Succeeded, null);
                 // Any plan (partial or not) that keeps ending no closer to the goal: give up instead of looping.
                 SyncProgress();
-                if (_progress.RecordArrival(Trail.Distance(here, _goal)))
+                if (_progress.RecordArrival(Trail.Distance(here, ProgressGoal)))
                 {
                     // A trail the player walked before may lead on from here.
                     if (Trail.TryRescue(here, _goal))
@@ -338,7 +360,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 bool learned = o.Status == FollowerStatus.NeedsReplan && _pathCrossesUnknown && ++_learnedReplans <= MaxLearnedReplans;
                 // Remember the move that failed (the next plans avoid it); failing again and again without getting closer:
                 // stop with what failed instead of alternating between routes until the stall watchdog.
-                if (o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, _lastFailure, Trail.Distance(here, _goal)))
+                if (o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, _lastFailure, Trail.Distance(here, ProgressGoal)))
                     return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
                 if (!progressed && !learned && ++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
                 // The same failure from the same spot over and over (each plan in between walking a step or two, so the
@@ -480,6 +502,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 _retryIn = 0;
                 return GameTaskStatus.Running;
             }
+            // A plan to a rope shaft's stand failed: plan to the goal itself at once (not counted).
+            if (_ropeWay != null && job.RequestedGoal == _ropeWay.Value)
+            {
+                SetRopeWay(null);
+                _retryIn = 0;
+                return GameTaskStatus.Running;
+            }
             // A plan to a trail waypoint failed: plan normally at once (not counted).
             if (Trail.OnPlanFailed())
             {
@@ -497,6 +526,24 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 }
                 return Finish(ctx, GameTaskStatus.Failed, r.FailureReason);
             }
+            _retryIn = RetryDelayTicks;
+            return GameTaskStatus.Running;
+        }
+        if (BreathShort(ctx.Player, ctx.Grid, Pathfinder.NormalizeStart(ctx.Grid, job.Start), r.Steps) is { } wet)
+        {
+            // Planned on tiles copied a few ticks ago: on the live ones it already stays under too long (water still
+            // flowing in). Not taken; a periodic replan keeps the current path, any other counts as a failed plan.
+            _lastFailure = wet.Describe();
+            BreathReplans++;
+            if (periodic)
+            {
+                _ticksSincePlan = 0;
+                FollowWhilePlanning(ctx, k);
+                return GameTaskStatus.Running;
+            }
+            DropFollower();
+            ControlState.Pending = default;
+            if (++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
             _retryIn = RetryDelayTicks;
             return GameTaskStatus.Running;
         }
@@ -538,6 +585,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private void StartPlan(Player p, TilePoint here, bool periodic = false)
     {
         if (TryExpress(p, here)) return;
+        // At (or next to) the rope shaft's stand and the ride didn't start from here: plan to the goal itself.
+        if (_ropeWay is { } way && Chebyshev(here, way) <= 2) SetRopeWay(null);
+        if (!periodic && _follower == null && TryStartRopeScan(p, here)) return;
         _job?.Cancel();
         _jobPeriodic = periodic;
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
@@ -550,13 +600,16 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             int capped = BlocksFirst ? 0 : Budget?.Cap(plat) ?? plat;
             profile = profile with { BuildItemCount = profile.BuildItemCount - (plat - capped), BuildPlatformCount = capped };
         }
-        // Far goals hop along the travel memory's trail while there is one (Core TrailLeg decides).
-        var target = Trail.PlanGoal(here, _goal);
+        // Far goals hop along the travel memory's trail while there is one (Core TrailLeg decides); a known rope shaft
+        // worth riding (RopeShaftScan) is walked to first.
+        var target = Trail.PlanGoal(here, _ropeWay ?? _goal);
         bool onTrail = Trail.Target != null;
         // Replans stick to the current partial target unless a clearly better one appears (no ping-pong between two).
         var hint = _route.BeforePlan(here, target);
         var options = onTrail
             ? new PathOptions(_allowDig, _allowBuild, GoalTolerance: TrailTravel.ReachedRadius)
+            : _ropeWay is { } stand && target == stand
+            ? new PathOptions(_allowDig, _allowBuild, GoalTolerance: 0) // the express starts from that exact stand
             : new PathOptions(_allowDig, _allowBuild, GoalTolerance: _tolerance, DigToGoal: DigToGoal && _allowDig, GoalSet: _goalSet,
                 EndSubmergedOk: EndSubmergedOk && _goalSet != null,
                 // The walk out of water: unseen tiles are rock to dig (likely: a pit's walls), never open water or air to
@@ -570,6 +623,76 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
         options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties() };
         _job = new PlanJob(here, target, profile, options, hint);
+    }
+
+    // ---- long trips: walk to a known rope shaft and ride it (RopeShaftScan) ------------------------------------------
+
+    private RopeShaftScan? _ropeScan;
+    private bool _ropeScanned;
+    private TilePoint? _ropeWay;
+
+    /// <summary>The rope shaft stand this walk heads for first (null: none).</summary>
+    public TilePoint? RopeWaypoint => _ropeWay;
+
+    /// <summary>What progress is measured against: the rope shaft's stand while heading there (the walk along the
+    /// surface to it gets no closer to a goal far below), else the goal.</summary>
+    private TilePoint ProgressGoal => _ropeWay ?? _goal;
+
+    private void SetRopeWay(TilePoint? way)
+    {
+        if (_ropeWay == way) return;
+        _ropeWay = way;
+        // The progress measure changes meaning (ProgressGoal): fresh guards, as for a new goal.
+        _progress = new ProgressGuard(maxStalls: 3);
+        _failedMoves.NewGoal();
+    }
+
+    /// <summary>Once per walk (and after each express ride), for a far tile goal: scan the known map for a rope shaft
+    /// to ride (<see cref="RopeShaftScan"/>; holds still meanwhile, a few ticks).</summary>
+    private bool TryStartRopeScan(Player p, TilePoint here)
+    {
+        if (_ropeScanned || _entityId != null || EscapeBreath || _goalSet != null || _ropeWay != null) return false;
+        _ropeScanned = true;
+        if (!RopeShaftScan.Wanted(here, _goal)) return false;
+        _job?.Cancel();
+        _job = null;
+        _ropeScan = new RopeShaftScan(here, _goal, ProfileBuilder.From(p).SafeFallTiles);
+        Progress = "looking for a known rope shaft toward the goal";
+        return true;
+    }
+
+    private GameTaskStatus TickRopeScan(GameCtx ctx, TilePoint here)
+    {
+        ControlState.Pending = default;
+        bool done;
+        using (Observe.Perf.Measure("move.rope_scan")) done = _ropeScan!.Step(ctx.Grid);
+        if (!done) return GameTaskStatus.Running;
+        var best = _ropeScan.Best;
+        _ropeScan = null;
+        if (best != null)
+        {
+            SetRopeWay(best.Stand);
+            LlmPlayerMod.Log($"[move] rope shaft: walking to {best.Stand} to ride column {best.Ride.Col} to {best.Ride.Exit} ({best.Ride.Rows} rows) toward {_goal}");
+        }
+        StartPlan(ctx.Player, here);
+        return GameTaskStatus.Running;
+    }
+
+    // ---- breath --------------------------------------------------------------------------------------------------
+
+    private int _breathTicks;
+
+    /// <summary>Paths dropped or refused because they would keep the head under too long on the live tiles.</summary>
+    public int BreathReplans { get; private set; }
+
+    /// <summary>Where <paramref name="steps"/> from <paramref name="here"/> would outlast the breath (<see cref="BreathWatch"/>),
+    /// or null. Never for the surfacing reflex's walk out (<see cref="EscapeBreath"/>: any way out beats none).</summary>
+    private BreathShortfall? BreathShort(Player p, ITileGrid grid, TilePoint here, IEnumerable<PathStep> steps)
+    {
+        if (EscapeBreath) return null;
+        using var _ = Observe.Perf.Measure("move.breath_watch");
+        return BreathWatch.Check(grid, here, steps, BreathMath.MaxSubmergedSteps(p.breathMax, p.breathCDMax),
+            BreathMath.UsedSteps(p.breath, p.breathMax, p.breathCDMax), Reflexes.CanBreatheInLiquid(p));
     }
 
     // ---- main-shaft express: a long rope ride in one go (RopeExpress) -------------------------------------------
@@ -593,6 +716,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _job?.Cancel();
         _job = null;
         _express = new RopeRide(r.Col, r.Hang, r.HangFeet, r.Exit);
+        SetRopeWay(null);
         _expressFrom = here;
         RopeRides++;
         Progress = $"riding the rope in column {r.Col} to {r.Exit} ({r.Rows} rows)";
@@ -613,13 +737,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         {
             _lastFailure = $"rope ride: {_express.Failure}";
             // Remembered like a stuck path step: later plans of this walk avoid that ride (RouteKeeper).
-            if (_failedMoves.Record(_expressFrom, new PathStep(_express.Exit, MoveKind.Climb), _lastFailure, Trail.Distance(here, _goal)))
+            if (_failedMoves.Record(_expressFrom, new PathStep(_express.Exit, MoveKind.Climb), _lastFailure, Trail.Distance(here, ProgressGoal)))
             {
                 _express = null;
                 return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
             }
         }
         _express = null;
+        _ropeScanned = false; // another shaft may lead on from here
         ControlState.Pending = default;
         StartPlan(ctx.Player, here); // plan on from wherever it ended (hanging: the planner can ride on)
         return GameTaskStatus.Running;

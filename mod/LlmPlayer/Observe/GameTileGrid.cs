@@ -188,6 +188,10 @@ public sealed class GameTileGrid : ITileGrid
         // lava and burns whoever stands on it (engine scenario 66: a bridge laid into the just-mined crust row of a pool,
         // 72 damage). Nothing is built there; walking past is unaffected.
         if (!_lavaImmune && (LavaAt(x - 1, y) || LavaAt(x + 1, y))) return new TileInfo(TileKind.Air, Protected: prot, Occupied: true);
+        // Water/honey under half full: air for moving, but a head in it can't breathe (TileInfo.ThinLiquid): a pool's
+        // top cell, water streaming down a hole just mined into a lake's floor.
+        if (tile.LiquidAmount > 0 && tile.LiquidType is LiquidID.Water or LiquidID.Honey)
+            return new TileInfo(TileKind.Air, Protected: prot, ThinLiquid: true);
         return prot ? new TileInfo(TileKind.Air, Protected: true) : TileInfo.Air;
     }
 
