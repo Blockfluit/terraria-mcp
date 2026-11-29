@@ -271,7 +271,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             StartPlan(p, here, periodic: _entityId == null); // keep following the old path until the new one is ready
         }
 
-        var o = _follower.Tick(k, ctx.Grid);
+        FollowerOutput o;
+        using (Observe.Perf.Measure("move.follower")) o = _follower.Tick(k, ctx.Grid);
         switch (o.Status)
         {
             case FollowerStatus.Arrived:
@@ -441,7 +442,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     {
         if (_follower == null) ControlState.Pending = default; // hold still while planning
         var job = _job!;
-        if (!job.Step(ctx.Grid))
+        bool planned;
+        using (Observe.Perf.Measure("move.plan_step")) planned = job.Step(ctx.Grid);
+        if (!planned)
         {
             if (_follower != null) FollowWhilePlanning(ctx, k);
             return GameTaskStatus.Running;
@@ -519,7 +522,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// <summary>A periodic replan is in flight: keep following the current path in the meantime.</summary>
     private void FollowWhilePlanning(GameCtx ctx, PlayerKinematics k)
     {
-        var o = _follower!.Tick(k, ctx.Grid);
+        FollowerOutput o;
+        using (Observe.Perf.Measure("move.follower")) o = _follower!.Tick(k, ctx.Grid);
         if (o.Status != FollowerStatus.Running)
         {
             ControlState.Pending = default;

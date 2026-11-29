@@ -111,7 +111,23 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         else foreach (int b in blocked) madeRoom |= InventorySpace.Notice(p, b);
         Progress = $"picked up {_pickedUp}, {candidates.Count} left in range" + (blocked.Count > 0 ? $", {blocked.Count} don't fit (inventory full)" : "");
         if (madeRoom) return GameTaskStatus.Running; // a junk stack was trashed: the item fits now
-        if (Targeted && MaxDetourSeconds is { } maxS) candidates = candidates.Where(i => RouteOk(p, i, maxS)).ToList();
+        bool checking = false;
+        if (Targeted && MaxDetourSeconds is { } maxS)
+        {
+            var ok = new List<int>();
+            foreach (int i in candidates)
+            {
+                var verdict = RouteOk(p, i, maxS);
+                if (verdict == true) ok.Add(i);
+                else if (verdict == null) checking = true; // being checked off the game thread: decide in a tick or two
+            }
+            candidates = ok;
+        }
+        if (candidates.Count == 0 && checking)
+        {
+            if (_target < 0) ControlState.Pending = default;
+            return GameTaskStatus.Running;
+        }
         if (candidates.Count == 0) return ReturnThenFinish(ctx, null);
         if (++_elapsed > _timeoutTicks)
             return ReturnThenFinish(ctx, $"time limit ({_timeoutTicks / 60} s) reached with {candidates.Count} items left");
@@ -303,11 +319,11 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     }
 
     /// <summary>Targeted mode: a safe route there and back within <paramref name="maxS"/> (checked once per item);
-    /// items without one are skipped with the reason.</summary>
-    private bool RouteOk(Player p, int i, double maxS)
+    /// items without one are skipped with the reason. Null while the check is still running (<see cref="Drops.TryRoute"/>).</summary>
+    private bool? RouteOk(Player p, int i, double maxS)
     {
         if (_routeChecked.TryGetValue(i, out int type) && type == Main.item[i].type) return true;
-        var r = Drops.Route(p, i);
+        if (Drops.TryRoute(p, i) is not { } r) return null;
         string? why = !r.Safe ? r.Why ?? "no safe route" : r.Seconds > maxS ? $"detour ~{r.Seconds:0.#} s > max_detour_s {maxS:0.#}" : null;
         if (why == null)
         {

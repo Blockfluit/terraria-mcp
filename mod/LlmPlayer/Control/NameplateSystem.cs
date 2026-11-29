@@ -79,6 +79,7 @@ public sealed class NameplateSystem : ModSystem
     public override void PostDrawInterface(SpriteBatch spriteBatch)
     {
         if (ControlState.Driver != Driver.Ai || Main.gameMenu || !LlmConfig.Current.ShowNameplate) return;
+        using var perf = Observe.Perf.Measure("draw.nameplate");
         var p = Main.LocalPlayer;
         if (p is not { active: true } || p.dead) return;
 

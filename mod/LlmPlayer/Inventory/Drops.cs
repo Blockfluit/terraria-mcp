@@ -12,16 +12,13 @@ namespace LlmPlayer.Inventory;
 
 /// <summary>
 /// Visible dropped items as the LLM sees them (rules in Core's <see cref="DropRules"/>): get_state's <c>nearbyDrops</c>,
-/// the "left behind: …" note tasks end with, and the there-and-back route check (<see cref="Route"/>) pick_up_items'
+/// the "left behind: …" note tasks end with, and the there-and-back route check (<see cref="TryRoute"/>) pick_up_items'
 /// max_detour_s and the auto-pickup reflex use. Fair vision only (<see cref="Visibility.IsEntityVisible(Entity)"/>, the
 /// tile grid the LLM sees). Main thread only.
 /// </summary>
 public static class Drops
 {
     public const int StateRadius = 20, StateMax = 8, StateRouteChecks = 6, NoteRadius = 12;
-    /// <summary>Node budget of one leg of a route check: a short detour is all it looks for.</summary>
-    public const int RouteNodes = 4000;
-    private const int RouteCacheTicks = 60;
 
     /// <summary>One visible dropped item reserved for this player (vanilla lets nobody else take it).</summary>
     public static DropFacts Facts(Player p, int i, int px, int py)
@@ -82,8 +79,8 @@ public static class Drops
             if (InGrabRange(p, Main.item[i]) || Main.item[i].beingGrabbed) route = "in reach";
             else if (checks++ < StateRouteChecks)
             {
-                var r = Route(p, i);
-                route = r.Safe ? $"safe ~{r.Seconds:0.#} s there and back" : $"none: {r.Why}";
+                route = TryRoute(p, i) is not { } r ? "checking"
+                    : r.Safe ? $"safe ~{r.Seconds:0.#} s there and back" : $"none: {r.Why}";
             }
             else route = "unchecked";
             // Dictionary (keys camelCased by the wire options) so "thrown" is left out unless true.
@@ -119,36 +116,37 @@ public static class Drops
     public static HashSet<TilePoint> GrabStands(Player p, Item it) =>
         GrabMath.Stands((int)it.position.X, (int)it.position.Y, it.width, it.height, p.GetItemGrabRange(it));
 
-    private static readonly Dictionary<int, (int Type, TilePoint From, TilePoint At, uint Tick, DropRoute Route)> Cache = new();
+    private static readonly DropRouteChecker Checker = new();
 
     /// <summary>
     /// A walk there and back (to a stand within grab range, then to the start), planned on the fair-vision grid with
     /// the Pathfinder's safety rules (no lava, no drowning, no fatal or damaging falls), without digging or building, at
-    /// most <see cref="RouteNodes"/> nodes a leg. An item down a drop the body can't climb back out of has no way back.
-    /// Cached for a second per item and standing tile.
+    /// most <see cref="DropRouteChecker.NodesPerLeg"/> nodes a leg. An item down a drop the body can't climb back out of
+    /// has no way back. Null while the check is still running: it never blocks the game (Core's
+    /// <see cref="DropRouteChecker"/>: a snapshot copied over a tick or two, searched off the game thread; the result is
+    /// cached for 3 s and reused from within 3 tiles). Ask again a tick later.
     /// </summary>
-    public static DropRoute Route(Player p, int i)
+    public static DropRoute? TryRoute(Player p, int i)
     {
         var it = Main.item[i];
         if (InGrabRange(p, it)) return DropRoute.InReach;
-        var here = Here(p, out var grid);
+        var here = Here(p, out _);
         var (ix, iy) = EntityReader.TileOf(it);
-        var at = new TilePoint(ix, iy);
-        if (Cache.TryGetValue(i, out var c) && c.Type == it.type && c.From == here && c.At == at
-            && Main.GameUpdateCount - c.Tick < RouteCacheTicks)
-            return c.Route;
-        var r = Plan(p, grid, here, it);
-        Cache[i] = (it.type, here, at, Main.GameUpdateCount, r);
-        return r;
+        var key = new DropRouteChecker.Key(i, it.type, new TilePoint(ix, iy));
+        if (Checker.TryGet(key, here, Main.GameUpdateCount, out var done)) return done;
+        Checker.Request(key, here, GrabStands(p, it), ProfileBuilder.From(p, allowDig: false, allowBuild: false));
+        return null;
     }
 
-    /// <summary>Plan both legs of <see cref="Route"/> (Core's <see cref="DropRoutes.Check"/>).</summary>
-    private static DropRoute Plan(Player p, GameTileGrid grid, TilePoint here, Item it)
+    /// <summary>Advance the route checks (BridgeSystem.Tick, in a world, whoever drives).</summary>
+    internal static void Tick()
     {
-        var (ix, iy) = EntityReader.TileOf(it);
-        return DropRoutes.Check(grid, here, new TilePoint(ix, iy), GrabStands(p, it),
-            ProfileBuilder.From(p, allowDig: false, allowBuild: false), RouteNodes);
+        if (Main.gameMenu || Main.LocalPlayer is not { active: true } p || Checker.Pending == 0) return;
+        using var _ = Perf.Measure("drops.route_tick");
+        Checker.Tick(new GameTileGrid(p), Main.GameUpdateCount);
     }
+
+    internal static void Reset() => Checker.Clear();
 
     private static TilePoint Here(Player p, out GameTileGrid grid)
     {
@@ -159,4 +157,12 @@ public static class Drops
 
     /// <summary>The standing tile the planner uses (feet-left), on the fair-vision grid.</summary>
     public static TilePoint Here(Player p) => Here(p, out _);
+}
+
+/// <summary>Ticks the drop route checks and forgets them with the world.</summary>
+public sealed class DropsSystem : Terraria.ModLoader.ModSystem
+{
+    public override void OnModLoad() => LlmPlayer.Bridge.BridgeSystem.Tick += Drops.Tick;
+
+    public override void OnWorldUnload() => Drops.Reset();
 }

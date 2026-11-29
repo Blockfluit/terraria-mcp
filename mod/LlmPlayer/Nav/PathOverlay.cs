@@ -23,6 +23,7 @@ public sealed class PathOverlay : ModSystem
     {
         var follower = PathOverlayState.Follower;
         if (follower == null || ControlState.Driver != Driver.Ai || Main.gameMenu || !LlmConfig.Current.ShowPathOverlay) return;
+        using var perf = Observe.Perf.Measure("draw.path_overlay");
 
         var pixel = TextureAssets.MagicPixel.Value;
         var sb = Main.spriteBatch;

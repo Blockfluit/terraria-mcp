@@ -28,6 +28,7 @@ public sealed class ControlIndicator : ModSystem
     public override void PostDrawInterface(SpriteBatch spriteBatch)
     {
         if (ControlState.Driver != Driver.Ai || Main.gameMenu) return;
+        using var perf = Observe.Perf.Measure("draw.indicator");
 
         string label;
         try

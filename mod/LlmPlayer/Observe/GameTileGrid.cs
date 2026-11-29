@@ -79,8 +79,12 @@ public sealed class GameTileGrid : ITileGrid
     }
 
     /// <summary>The tile with its background-wall flag (only for tiles the player can see: Unknown stays bare).</summary>
+    /// <summary>Get calls on every live grid since the game started (get_perf divides work by it).</summary>
+    public static long Reads;
+
     public TileInfo Get(int x, int y)
     {
+        Reads++;
         var info = GetCore(x, y);
         if (info.Kind == TileKind.Unknown && _fillLiquid && UnseenLiquid.Between((cx, cy) => GetCore(cx, cy).Kind, x, y) is { } lq)
             return new TileInfo(lq, Protected: info.Protected);
