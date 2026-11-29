@@ -18,7 +18,12 @@ namespace LlmPlayer.Tasks;
 /// item's <c>tileBoost</c>). Out of reach → move to within 3 tiles of the target.</item>
 /// <item>A solid block whose tile overlaps the player's body can't be placed: step aside first
 /// (<see cref="ReachMath.StepAsideGoal"/>).</item>
-/// <item>Succeeds as soon as the target holds the item's tile (or wall). Each attempt holds "use" for
+/// <item>Succeeds once the target holds the item's tile (or wall) for <see cref="ConfirmTicks"/> ticks in a row and the
+/// inventory count of the item changed (one was used; seen in game: place reported "succeeded" for a Work Bench that
+/// still sat in the inventory, with no bench in the world). Placed and gone again within those ticks (it broke at
+/// once) fails with the reason; a target that already held the tile at the start succeeds at once ("already there").
+/// Furniture the game refuses fails with <see cref="FurniturePlace.Refusal"/>'s reason (which tile is in the way,
+/// which floor is missing, the y to use, spots where it fits). Each attempt holds "use" for
 /// <see cref="AttemptTicks"/> then releases for a tick; fails after <see cref="MaxAttempts"/> attempts, or after
 /// <see cref="MaxMoves"/> moves that still leave the target out of reach.</item>
 /// <item>Grass seeds (<see cref="Core.Observe.GrassSeeds.SoilFor"/>: Jungle Grass Seeds on Mud, Grass Seeds on Dirt, …) are
@@ -27,11 +32,13 @@ namespace LlmPlayer.Tasks;
 /// </summary>
 public sealed class PlaceTask : IGameTask<GameCtx>
 {
-    public const int MaxAttempts = 3, AttemptTicks = 30, MaxMoves = 3, HoldTimeoutTicks = 300;
+    public const int MaxAttempts = 3, AttemptTicks = 30, MaxMoves = 3, HoldTimeoutTicks = 300, ConfirmTicks = 3;
 
     private readonly TilePoint _target;
     private int _slot;
     private readonly Item _item;
+    /// <summary>A copy of the item as it was (the slot's Item turns to air when the last one is placed).</summary>
+    private readonly Item _proto;
     private readonly int _itemType;
     private readonly string _itemName;
     private readonly int _createTile, _createWall;
@@ -40,6 +47,11 @@ public sealed class PlaceTask : IGameTask<GameCtx>
     private readonly HeldItemLease _lease = new();
     private MoveToTask? _move;
     private int _moves, _attempts, _attemptTick, _holdTicks;
+    /// <summary>The target held the tile before this task did anything; inventory count of the item at the start;
+    /// ticks the target has held the placed tile in a row.</summary>
+    private readonly bool _heldAtStart;
+    private readonly int _countAtStart;
+    private int _confirmed;
 
     public string Name => "place";
     public string? Reason { get; private set; }
@@ -53,12 +65,30 @@ public sealed class PlaceTask : IGameTask<GameCtx>
         _stand = stand;
         _slot = slot;
         _item = p.inventory[slot];
+        _proto = _item.Clone();
         _itemName = _item.Name;
         _itemType = _item.type;
         _createTile = _item.createTile;
         _createWall = _item.createWall;
         _soil = Core.Observe.GrassSeeds.SoilFor(_createTile);
         _target = target;
+        _heldAtStart = Placed();
+        _countAtStart = CountOf(p, _itemType);
+    }
+
+    /// <summary>How many of <paramref name="type"/> the inventory holds (main, coins, ammo, the cursor slot).</summary>
+    private static int CountOf(Player p, int type)
+    {
+        int n = 0;
+        for (int i = 0; i <= 58 && i < p.inventory.Length; i++)
+            if (p.inventory[i] is { IsAir: false } it && it.type == type) n += it.stack;
+        return n;
+    }
+
+    private string Footprint()
+    {
+        if (!PlacesTile || FurniturePlace.Of(_proto) is not { } f) return "";
+        return $" (covers {Core.Build.FurnitureFit.Covers(f, _target.X, _target.Y)})";
     }
 
     private bool PlacesTile => _createTile >= 0;
@@ -66,7 +96,20 @@ public sealed class PlaceTask : IGameTask<GameCtx>
     public GameTaskStatus Tick(GameCtx ctx)
     {
         var p = ctx.Player;
-        if (Placed()) return Finish(ctx, GameTaskStatus.Succeeded, $"placed {_itemName} at {_target}");
+        if (_heldAtStart && Placed()) return Finish(ctx, GameTaskStatus.Succeeded, $"{_target} already holds {_itemName}");
+        if (Placed())
+        {
+            if (++_confirmed < ConfirmTicks) return Hold(aimOnly: true);
+            // Unchanged count = nothing was used (more than at the start: a pickup on the way, not counted against it).
+            int now = CountOf(p, _itemType);
+            if (now == _countAtStart)
+                return Finish(ctx, GameTaskStatus.Failed, $"{_target} holds {_itemName} now, but none was used from the inventory " +
+                    $"(still {now}): it isn't this placement (check with inspect)");
+            return Finish(ctx, GameTaskStatus.Succeeded, $"placed {_itemName} at {_target}{Footprint()}");
+        }
+        if (_confirmed > 0)
+            return Finish(ctx, GameTaskStatus.Failed, $"{_itemName} appeared at {_target} but broke right away" +
+                (FurniturePlace.Refusal(p, _proto, _target) is { } why ? $": {why}" : " (nothing holds it: it needs a solid floor or an adjacent block)"));
         if (BlockedBy() is { } what) return Finish(ctx, GameTaskStatus.Failed, $"{_target} is now occupied by {what}");
         // The item may have moved since the command picked its slot (a cancelled task's lease swapping back, the
         // auto-defend reflex): follow it (SlotTracking).
@@ -129,7 +172,9 @@ public sealed class PlaceTask : IGameTask<GameCtx>
         if (_attemptTick >= AttemptTicks)
         {
             _attemptTick = 0;
-            if (++_attempts >= MaxAttempts)
+            if (++_attempts >= MaxAttempts && PlacesTile && _soil < 0 && FurniturePlace.Refusal(p, _proto, _target) is { } furnitureNo)
+                return Finish(ctx, GameTaskStatus.Failed, $"{_itemName} wasn't placed at {_target}: {furnitureNo}");
+            if (_attempts >= MaxAttempts)
                 return Finish(ctx, GameTaskStatus.Failed,
                     $"{_itemName} wasn't placed at {_target} after {MaxAttempts} attempts (the game refused: blocks need an " +
                     "adjacent block or wall, furniture needs solid floor and room, nothing may stand in the way, no lava)"
