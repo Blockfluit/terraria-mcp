@@ -192,7 +192,7 @@ public sealed class BlastTask : IGameTask<GameCtx>, IUninterruptibleTask
             return Enter(Phase.Fuse, ctx);
         }
         Progress = $"throwing a {_s.Spec.Name} at {_s.Target}";
-        if (!_lease.Hold(p, slot))
+        if (!_lease.HoldNow(p, slot))
         {
             ControlState.Pending = default(ControlIntent) with { CursorTile = _plan.Cursor };
             if (_ticks > HoldTimeout) return Finish(ctx, GameTaskStatus.Failed, "couldn't switch to the explosive (busy using another item)");

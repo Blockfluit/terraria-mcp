@@ -142,7 +142,9 @@ internal sealed class TileWorker
         {
             StopMove(ctx);
             _working = true;
-            if (!_lease.Hold(p, slot))
+            // Never break a tile with anything but the tool itself (a placed block or torch still in hand: ToolRule).
+            if (!_lease.HoldNow(p, slot) || !ReferenceEquals(p.HeldItem, p.inventory[slot])
+                || p.HeldItem.createTile >= 0 || p.HeldItem.createWall >= 0)
             {
                 ControlState.Pending = default; // waiting for the current swing to end before switching items
                 return GameTaskStatus.Running;

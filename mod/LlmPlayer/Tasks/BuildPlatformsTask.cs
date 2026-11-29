@@ -241,7 +241,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 return GameTaskStatus.Running;
             }
 
-            if (!_lease.Hold(p, slot))
+            if (!_lease.HoldNow(p, slot))
             {
                 if (++_holdTicks > HoldTimeoutTicks) return Finish(ctx, GameTaskStatus.Failed, "couldn't switch to the building item (busy using another item)");
                 Progress = "waiting to switch items";
