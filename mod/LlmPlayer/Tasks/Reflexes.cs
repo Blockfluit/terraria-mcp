@@ -82,6 +82,7 @@ public static class Reflexes
     private static int _targetId = -1;
     private static bool _lastUse, _lastJump;
     private static readonly Evasion _evasion = new();
+    private static readonly (uint Tick, int Type, int Identity, float VY)[] _shotSeen = new (uint, int, int, float)[Main.maxProjectiles + 1];
     private const int MaxDodgeOthers = 12;
 
     /// <summary>Dodges auto-defend started since the game started.</summary>
@@ -138,13 +139,22 @@ public static class Reflexes
             }
         }
 
+        // Hostile projectiles about to pass through the player (a Demon's sickles, a Fire Imp's burning spheres, fired
+        // from beyond the weapon's reach and through blocks): the defence takes over to dodge them too.
+        List<EnemyMotion>? incoming = null;
+        if (cfg.AutoDefend && phase != TaskPhase.Busy && _weapon != null)
+        {
+            incoming = ProjectileThreats.Select(CombatKit.HostileShots(p, _shotSeen, Observe.Visibility.Screen), p.Center.X / 16f, p.Center.Y / 16f);
+            if (incoming.Count == 0) incoming = null;
+        }
+
         // Rim safety (RimGuard): near a fatal drop with a hostile about, back off from the edge before fighting.
-        var rim = RimScan(p, view.Nearby, view.NearestFlyer);
+        var rim = RimScan(p, view.Nearby, view.NearestFlyer, incoming != null);
         bool rimAlert = rim.Alert && cfg.AutoDefend && phase != TaskPhase.Busy;
 
         // A defence that can't do anything (no line of sight, out of reach, nothing closing in: Eaters of Souls over a
         // shelter roof) releases the paused task after a few seconds (DefendStall) and re-engages once one closes in.
-        bool engaged = threat != null || view.Danger || rimAlert;
+        bool engaged = threat != null || view.Danger || rimAlert || incoming != null;
         var (nearest, nearestName) = NearestHostile(p, view);
         var stall = Stall.Tick(new StallInputs(engaged && cfg.AutoDefend, phase == TaskPhase.Defendable, nearest,
             HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceContactHurt <= 1));
@@ -193,7 +203,7 @@ public static class Reflexes
 
         // Hold the ground unless a contact is coming (Evasion against every hostile nearby: step / jump out of the
         // way, never into an unsafe column, never dropping through the floor); aim and use the weapon at the target.
-        ControlIntent intent = Dodge(p, threat, view.Nearby, rim);
+        ControlIntent intent = Dodge(p, threat, view.Nearby, rim, incoming);
         // Off the rim first: walking away from the edge beats any dodge there (a dodge hop on the rim is what the next
         // hit's knockback throws over it).
         if (rim.BackOff != 0 && recover == null)
@@ -546,7 +556,9 @@ public static class Reflexes
     private static (int Left, int Right, int X, uint Tick) _groundEdges;
     private const int AirEdgesTicks = 90;
 
-    private static RimView RimScan(Player p, List<NPC>? nearby, float nearestFlyer)
+    /// <param name="shotIncoming">A hostile projectile is about to pass through the player (a sickle from a Demon out of
+    /// reach): its knockback throws over a rim as well as a contact's.</param>
+    private static RimView RimScan(Player p, List<NPC>? nearby, float nearestFlyer, bool shotIncoming = false)
     {
         if (nearby == null || NoFallDamage(p) || p.mount.Active) return RimView.None;
         var (sx, sy) = StateReader.StandingTile(p);
@@ -563,8 +575,8 @@ public static class Reflexes
             r = Shift(_groundEdges.Right, -dx);
         }
         else return RimView.None;
-        if (nearby.Count == 0 && nearestFlyer > RimGuard.FlyerAlertTiles) return new RimView(l, r, false, 0);
-        bool alert = nearestFlyer <= RimGuard.FlyerAlertTiles;
+        if (nearby.Count == 0 && nearestFlyer > RimGuard.FlyerAlertTiles && !shotIncoming) return new RimView(l, r, false, 0);
+        bool alert = nearestFlyer <= RimGuard.FlyerAlertTiles || shotIncoming;
         foreach (var n in nearby)
             if (!alert && CombatKit.Offset(p, n).Length() <= RimGuard.AlertTiles) { alert = true; break; }
         bool near = RimGuard.NearRim(l, r);
@@ -618,11 +630,11 @@ public static class Reflexes
     /// <summary>Movement while defending: none, unless the contact forecast (<see cref="Evasion"/>, plan = stand still)
     /// says a hostile will touch the player soon; then the best dodge maneuver (never toward a fatal drop closer than
     /// <see cref="RimGuard.SafeTiles"/>).</summary>
-    private static ControlIntent Dodge(Player p, NPC? target, List<NPC>? nearby, RimView rim)
+    private static ControlIntent Dodge(Player p, NPC? target, List<NPC>? nearby, RimView rim, List<EnemyMotion>? incoming = null)
     {
         ControlIntent intent = default;
         var main = target ?? Nearest(p, nearby);
-        if (main == null || p.mount.Active || p.grappling[0] >= 0)
+        if ((main == null && incoming == null) || p.mount.Active || p.grappling[0] >= 0)
         {
             _evasion.Reset();
             _lastJump = false;
@@ -633,9 +645,13 @@ public static class Reflexes
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
         var others = new List<EnemyMotion>();
-        foreach (var n in nearby!)
-            if (n.whoAmI != main.whoAmI && others.Count < MaxDodgeOthers) others.Add(CombatKit.Motion(n));
-        var dodge = _evasion.Tick(new EvasionInputs(k, CombatKit.Motion(main), _weapon?.Style ?? WeaponStyle.Ranged, 0, false,
+        if (nearby != null)
+            foreach (var n in nearby)
+                if (n.whoAmI != main?.whoAmI && others.Count < MaxDodgeOthers) others.Add(CombatKit.Motion(n));
+        // The soonest incoming shot stands in for the main threat when no hostile is near (a sickle from afar).
+        var mainMotion = main != null ? CombatKit.Motion(main) : incoming![0];
+        if (incoming != null) others.AddRange(main != null ? incoming : incoming.Skip(1));
+        var dodge = _evasion.Tick(new EvasionInputs(k, mainMotion, _weapon?.Style ?? WeaponStyle.Ranged, 0, false,
             ContactPredictor.FloorBelow(grid, k),
             StepSafety.IsSafe(grid, stand, -1) && RimGuard.DodgeAllowed(-1, rim.Left, rim.Right),
             StepSafety.IsSafe(grid, stand, 1) && RimGuard.DodgeAllowed(1, rim.Left, rim.Right),

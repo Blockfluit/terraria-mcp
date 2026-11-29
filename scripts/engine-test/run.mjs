@@ -43,6 +43,7 @@ class Bridge {
           if (!line.trim()) continue;
           const m = JSON.parse(line);
           if (m.id !== undefined) { this.pending.get(m.id)?.(m); this.pending.delete(m.id); }
+          else if (m.event && this.trace) this.trace.push({ wall: Date.now(), ...m });
         }
       });
     });
@@ -90,6 +91,7 @@ async function runScenario(b, sc) {
   if (!status.world) throw new Error(`port ${b.port}: not in a world`);
   const a = anchorFor(status.world, sc.anchor);
   const T = (v) => translate(v, a.x, a.y);
+  if (process.env.ENGINE_TRACE) b.trace = [];
   const ctl = await b.ok("request_control");
   if (ctl.driver !== "ai") throw new Error(`request_control refused: ${JSON.stringify(ctl)}`);
   await b.call("cancel_task");
@@ -121,6 +123,7 @@ async function runScenario(b, sc) {
       continue;
     }
     const r = await b.call(step.method, step.params ?? {});
+    if (b.trace) b.trace.push({ wall: Date.now(), event: "step", i, method: step.method, reply: r.error ?? r.result });
     // A benchmark run that ended in a death stops here (the remaining steps can't run while dead); it is counted.
     if (r.error && sc.benchmark && ((await b.call("get_state")).result?.life ?? 1) <= 0) break;
     if (r.error) {
@@ -149,6 +152,8 @@ async function runScenario(b, sc) {
         await b.call("cancel_task");
         return { failures: [`step ${i} ${step.method}: still running after ${step.timeout_s ?? 120} game s (${report?.progress ?? ""})`], report };
       }
+      // A benchmark run whose player died during a step stops there too (the rest would run on the respawned body).
+      if (sc.benchmark && r.result?.started && report?.reason === "player_died") break;
     }
   }
   const state = await b.ok("get_state");
@@ -161,6 +166,15 @@ async function runScenario(b, sc) {
   // Benchmarks ("report": true): what god mode counted and the bosses' life left (docs/FAST-DEV.md).
   const metrics = sc.report ? { ...metricsOf(endStatus.god, state.boss), task: report ? `${report.name} ${report.status}${report.reason ? `: ${report.reason}` : ""}` : undefined,
     used: itemsBefore ? ((after) => ({ platforms: itemsBefore.platforms - after.platforms, blocks: itemsBefore.blocks - after.blocks }))(buildItemsOf(inventory)) : undefined } : undefined;
+  // ENGINE_TRACE=<dir>: every bridge event of the run plus the death and the last hits, one JSON file per run (debugging).
+  if (b.trace) {
+    const dir = process.env.ENGINE_TRACE;
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `${(sc.label ?? sc.name).replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}-${Date.now()}.json`;
+    fs.writeFileSync(path.join(dir, name), JSON.stringify({ name: sc.name, label: sc.label, deathsAfter, at: { x: state.x - a.x, y: state.y - a.y },
+      lastDeaths: state.lastDeaths, god: endStatus.god, report, anchor: a, events: b.trace }, null, 1));
+    b.trace = [];
+  }
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
   // no_spawns and hardmode are per-scenario settings: never let them leak into the next scenario.
@@ -193,6 +207,14 @@ await Promise.all(ports.map(async (port) => {
       const sc = queue.shift();
       let r;
       try { r = await runScenario(b, sc); } catch (e) { r = { failures: [String(e.message ?? e)] }; }
+      if (b.trace?.length) {
+        // A run that failed before its end (the trace is written there): dump what it saw.
+        const st = (await b.call("get_state")).result;
+        fs.mkdirSync(process.env.ENGINE_TRACE, { recursive: true });
+        fs.writeFileSync(path.join(process.env.ENGINE_TRACE, `FAILED-${(sc.label ?? sc.name).replace(/[^a-z0-9]+/gi, "-").slice(0, 50)}-${Date.now()}.json`),
+          JSON.stringify({ name: sc.name, label: sc.label, failures: r.failures, state: st, events: b.trace }, null, 1));
+        b.trace = [];
+      }
       if (sc.benchmark && r.bench) r.failures = []; // benchmarks measure; they don't pass or fail
       if (b.sock.destroyed) {
         // The bridge serves one client: another connection (call.mjs, instance.sh status) drops ours. That scenario

@@ -20,6 +20,15 @@ public static class ThreatRules
     /// <summary>How far auto-defend shoots with a ranged weapon (line of sight needed).</summary>
     public const float RangedDefendTiles = 25f;
 
+    /// <summary>How far auto-defend shoots a shooter (a hostile that fires projectiles from afar: Demon, Voodoo Demon,
+    /// Fire Imp) with a ranged weapon. Seen in engine scenario 42 (hellbridge build): Demon sickles, fired from beyond
+    /// 25 tiles and through blocks, were about half of all damage taken while the Musket waited for them to come
+    /// closer.</summary>
+    public const float RangedShooterDefendTiles = 40f;
+
+    /// <summary>A shooter counts as this many tiles nearer for <see cref="Priority"/>: it hurts from where it is.</summary>
+    public const float ShooterPriorityTiles = 12f;
+
     /// <summary>Any visible hostile this close keeps auto-defend active even when it can't be hit (a worm in the
     /// ground, a flyer behind a block): the defender then only dodges.</summary>
     public const float DangerTiles = 6f;
@@ -30,8 +39,8 @@ public static class ThreatRules
     /// <summary>Lower = attack first: the distance the threat will have after <see cref="PriorityLookaheadTicks"/> at
     /// its current closing speed (tiles/tick, positive = approaching; moving away counts as standing still). A fast
     /// flyer diving in from 15 tiles beats a zombie shuffling at 8.</summary>
-    public static float Priority(float distance, float closingTilesPerTick) =>
-        distance - MathF.Max(0f, closingTilesPerTick) * PriorityLookaheadTicks;
+    public static float Priority(float distance, float closingTilesPerTick, bool shooter = false) =>
+        distance - MathF.Max(0f, closingTilesPerTick) * PriorityLookaheadTicks - (shooter ? ShooterPriorityTiles : 0f);
 
     /// <summary>Closing speed (tiles/tick, positive = approaching) of a threat at offset (dx, dy) from the player
     /// moving with relative velocity (vx, vy) (threat minus player).</summary>
@@ -46,9 +55,9 @@ public static class ThreatRules
     public static bool RecentContact(int ticksSinceContact) => ticksSinceContact is >= 0 and <= ContactMemoryTicks;
 
     /// <summary>How far away (tiles) the NPC may be and still count as a threat.</summary>
-    public static float Range(WeaponStyle style, float weaponReach, int ticksSinceContact)
+    public static float Range(WeaponStyle style, float weaponReach, int ticksSinceContact, bool shooter = false)
     {
-        if (style == WeaponStyle.Ranged) return RangedDefendTiles;
+        if (style == WeaponStyle.Ranged) return shooter ? RangedShooterDefendTiles : RangedDefendTiles;
         return RecentContact(ticksSinceContact) ? weaponReach + ContactExtraTiles : weaponReach;
     }
 

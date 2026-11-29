@@ -17,10 +17,19 @@ Underworld was looked at.
   **`heal_below 0.75`**, `retreat_below 0`, `keep_distance 44` (the default now), `arena` = the bridge's ends.
   ~155 s per kill, ~250 Musket Balls.
 - With the current gear (200 life, 15 defense + Ironskin) that won **11 of 12** engine fights taking ~150 damage;
-  the same without `kill_minions` 6 of 9, the bow never (0 of 15 over all rounds), a Wood Platform
-  bridge 0 of 3.
-- **The build is the riskier part**: 2 deaths in 6 runs of 200 tiles over lava (Demon sickles, Bone Serpents, knocked
-  off the tip into lava). Build in short pieces, clear the enemies between pieces, Obsidian Skin on.
+  the same without `kill_minions` 6 of 9; a Wood Platform bridge 4 of 6 (more lasers from below, slower, ~200 more
+  tiles used: build it of Stone Block).
+- **Weapons**: the bow needs Hellfire Arrows (Platinum Bow + Hellfire 2/3, Jester's/Wooden 0/15); **Molten Fury +
+  Hellfire Arrows** won 3/3 in **94 s using ~680 tiles** of bridge; Musket + Meteor Shot 3/3 in 132 s. With the
+  Hellstone trip done, take the Molten Fury + Hellfire Arrows and build ~1000 tiles.
+- **End to end** (engine: build 1400 tiles in 7 pieces from the middle side toward the edge over a lava sea, summon at
+  the end, fight): **with a Calming Potion each piece 6 of 6 won, 0 deaths** (build ~770-840 s, 360-810 damage, 1-8
+  potions; fight ~154 s, ~117 damage, ~1150 tiles); without Calm 3 of 6 (all 3 deaths during the build; every finished
+  bridge was a kill). ~600 Musket Balls for build + fight (auto-defend shoots a lot: carry 1000+).
+- **Building**: build from the shaft (middle side) toward the edge so you end at the summon spot (walking 1400 tiles
+  back died to Bone Serpents). Over lava the build never stands on the newest tile; auto-defend shoots Demons first and
+  dodges sickles. **Obsidian Skin + Ironskin + a Calming Potion** for every piece, quick heal 0.75: with Obsidian Skin
+  0 deaths in 12 single-piece runs; Calm cut a piece's damage from ~250 to ~66 and its time by a third.
 
 ## The boss (Classic, 1.4.4)
 
@@ -74,9 +83,19 @@ Wiki ([Wall of Flesh](https://terraria.wiki.gg/wiki/Wall_of_Flesh), [The Hungry]
   `END OF THE BRIDGE`; result `travelledTiles`.
 - **Summon**: `drop_item` takes `direction` (left/right): turns and throws like the throw key (4 px/tick ahead,
   2 up), so the doll lands a few tiles ahead, in the lava past the bridge's end.
-- **Voodoo Demon guard**: attack and auto-defend hold fire at a Voodoo Demon while the first thing under it is lava (or
-  unknown) and the Guide lives (`VoodooGuard`): its doll would summon the wall with no bridge. Progress says
-  `HOLDING FIRE`; kill it once it is over solid ground, then `pick_up_items`.
+- **Voodoo Demon guard**: attack and auto-defend hold fire at a Voodoo Demon while lava (or unknown) is the first
+  thing under it or under any column within 4 tiles of it (the doll drops with some sideways speed; an end-to-end test
+  shot one near the bridge's start and the wall came out of the lava mid-build) and the Guide lives (`VoodooGuard`).
+  Progress says `HOLDING FIRE`; kill it once it is over wide solid ground, then `pick_up_items`.
+- **Building over lava** (build_platforms, `BridgeTip`): over lava or a deadly drop the stand always keeps one finished
+  tile between the body and the tile being placed: the player never stands on the bridge's newest tile (a knockback
+  there went straight into the lava). Auto-defend pauses the build to shoot what comes in reach, **shoots shooters
+  (Demons, Voodoo Demons, Fire Imps) first and from 40 tiles** (25 for the rest), **dodges incoming projectiles**
+  (sickles, burning spheres: they now engage the defence too) and, near the tip, a coming shot backs the player off the
+  edge like a nearby hostile does (`RimGuard`).
+- **Hot blocks in walks** (Pathfinder): without fire immunity (`fireWalk`: Obsidian Skull, Obsidian Skin) every
+  position touching Hellstone or Meteorite costs extra (`HotTouchPenalty`), so walks tunnel through ash or detour
+  instead of walking a hellstone hill (engine scenario 58: 57 life burnt walking over before, 0 now).
 - **build_platforms `clear_above N`** (`BridgeCorridor`, single row): before building each column it mines the known
   blocks in the N rows above the row (an ash hill becomes a tunnel instead of a climb) and replaces hot row tiles
   (hellstone, burns without fire immunity) with the item. Result `tunnelMined`, `protectedAbove`.
@@ -128,10 +147,74 @@ Other measurements:
 
 - One-off probes (fight.mjs): bridge at the mouth's height, musket k44: died at 7% (15 Hungry hits: they reach much
   farther there). Roof 6 above the bridge: 0 damage either way.
-- `42-hellbridge-build-over-lava`: build_platforms Stone Block `clear_above 3`, 200 tiles from an ash shore out over
-  lava, tunnelling a 9-wide ash hill (27 tiles mined), auto-defend with the Musket, 6 runs: 4 built all 191 tiles in 80-130
-  game s, 2 died (one with Obsidian Skin to Demon sickles and Hellbats at 90 s, one without to the lava after a hit
-  at the bridge's tip); damage taken 24-299 per run, mostly Bone Serpents, Hellbats and Demon sickles.
+- `42-hellbridge-build-over-lava` (before this round): build_platforms Stone Block `clear_above 3`, 200 tiles from an
+  ash shore out over lava, tunnelling a 9-wide ash hill, auto-defend with the Musket, no armor/Ironskin in the scene,
+  6 runs: 4 built it in 80-130 game s, 2 died (Demon sickles and Hellbats; one knocked off the bridge's tip into the
+  lava).
+
+<a id="weapons"></a>Weapons (`43-wall-of-flesh-weapons`, same scene as 40, kill_minions, heal 0.75, 3 runs each):
+
+| Weapon + ammo | Kills | Deaths | Kill time s | Damage | Hits | Potions | Bridge used |
+|---|---|---|---|---|---|---|---|
+| Musket + Musket Ball (control) | 3 | 0 | 161 | 136 | 10 | 1.0 | 1187-1223 |
+| Musket + Meteor Shot | 3 | 0 | 132 | 211 | 13 | 1.7 | 908-1057 |
+| Platinum Bow + Hellfire Arrows | 2 | 1 | 187 | 195 | 13 | 1.0 | 1399-1446 (the death: off the end at 1%) |
+| **Molten Fury + Hellfire Arrows** | **3** | 0 | **94** | **78** | 7 | 0.7 | **666-686** |
+| Molten Fury + Jester's Arrows | 1 | 2 | 89 | 285 | 17 | 1.7 | 671-1401 |
+
+Wood Platform bridge (`41`, this round, 3 runs each): musket heal 0.75: 2 kills, 1 death (151 s, 298 damage);
++ kill_minions: 2 kills, 1 death (175 s, 231 damage; 1329-1449 tiles used, the death ran off the 1400-tile end at 3%).
+Eye lasers are the main source (10-16 hits vs 5-9 on stone): they come up through the platforms.
+
+Building the bridge (`42-hellbridge-build-over-lava`, `47-hellbridge-build-buffs`, `48-hellbridge-build-molten`):
+build_platforms Stone Block `clear_above 3`, 200 tiles from an ash shore out over a lava sea 21 rows below, through a
+9-wide ash hill capped with Hellstone, natural spawns, the real loadout (200 life, 15 defense, Ironskin, 22 Lesser + 4
+Healing, quick heal 0.75, auto-defend Musket). Current code (tip margin, shooters first from 40 tiles, shot dodging,
+Voodoo Demons near lava never targeted), 3 runs a row unless noted:
+
+| Variant | Runs | Deaths | Build time s | Damage | Hits | Potions |
+|---|---|---|---|---|---|---|
+| **plan: Obsidian Skin** (4 rows pooled) | 12 | **0** | 129-197 | 247 (67-389) | 12 | 2.0 |
+| plan without Obsidian Skin (3 rows pooled) | 9 | 2 | 118-189 | 231 | 9 | 1.4 |
+| **plan + Calm** (Calming Potion) | 3 | 0 | **98-118** | **66** | 2.3 | 1.0 |
+| plan + Regeneration | 3 | 0 | 118-170 | 220 | 8.3 | 1.3 |
+| plan in Molten armour | 3 | 0 | 104-160 | 174 | 10.3 | 1.7 |
+
+Tried on the way: no margin (stand on the newest tile; before this round): 2 deaths in 6; a 2-tile margin: 2 in 6 and 50%
+slower; holding back 10 tiles from the tip while anything was about: 5 of 5 died (2.5 times slower, the damage keeps
+coming); before Voodoo Demons near lava were dropped as targets, the defence aimed at held-fire demons: 3 deaths in 6.
+Calm cut the damage to a third and the build time by a third: the strongest single addition.
+
+End to end (`46-wall-of-flesh-end-to-end`, 6 runs): an ash pillar on the middle side, 7 × build_platforms 200 Stone
+Block toward the edge over a lava sea 22 rows below (Ironskin + Obsidian Skin drunk before each piece, auto-defend
+Musket, quick heal 0.75), then the Guide (spawned) and the doll thrown off the bridge's end, attack boss Musket
+kill_minions heal 0.75:
+
+| Run | Build | Build damage | Heals | Fight |
+|---|---|---|---|---|
+| 1 | died in piece 3 (392 s) | 662 | 5 | - |
+| 2 | died in piece 3 (355 s) | 604 | 6 | - |
+| 3 | 7/7 (1066 s) | 1062 | 10 | **killed** in 149 s, 1136 tiles, 116 damage |
+| 4 | 7/7 (1110 s) | 1275 | 11 | **killed** in 149 s, 1119 tiles, 72 damage |
+| 5 | 7/7 (1069 s) | 955 | 10 | **killed** in 141 s, 1040 tiles, 76 damage |
+| 6 | died after piece 1 (121 s, drinking between pieces) | 257 | 1 | - |
+
+Then the same with a **Calming Potion** drunk before every piece (`plan + Calming`, 6 runs): **6 kills, 0 deaths**.
+
+| Run | Build damage | Heals | Fight |
+|---|---|---|---|
+| 1 | 660 | 7 | killed, 147 s, 1084 tiles, 123 damage |
+| 2 | 571 | 6 | killed, 157 s, 1171 tiles, 132 damage |
+| 3 | 358 | 1 | killed, 158 s, 1183 tiles, 149 damage |
+| 4 | 808 | 7 | killed, 146 s, 1103 tiles, 106 damage |
+| 5 | 483 | 4 | killed, 161 s, 1209 tiles, 111 damage |
+| 6 | 755 | 8 | killed, 155 s, 1173 tiles, 79 damage |
+
+Whole runs (build + summon + fight) took 916-995 game s; 570-680 Musket Balls used in all.
+
+Earlier tries of the same: building from the edge side and walking the 1400 tiles back died to Bone Serpents on the
+walk; 600 Musket Balls ran out before the fight (the build used ~650); a Voodoo Demon shot near the bridge's start
+summoned the wall mid-build (now held: `VoodooGuard` spread).
 
 Reading it:
 
@@ -146,7 +229,9 @@ Reading it:
   ~300 healing barely covers 150 s. More defense helps every hit (Molten armor would add ~10 over the current set).
 - Keeping 44 tiles beat 28 and 36 (fewer Hungry hits); kite (never standing) didn't help. Identical settings varied a
   lot between rounds (0/3 then 3/3): read rows of 3 as rough.
-- A Wood Platform bridge lost every fight: lasers from below pass through it (a stone bridge blocks them).
+- A Wood Platform bridge is worse, not hopeless: 4 of 6 this round (0 of 3 before): eye lasers from below pass through
+  it (a stone bridge blocks them), kills are ~25 s slower and use ~200 more tiles. attack's progress now says
+  `ON PLATFORMS`. Build of Stone Block.
 - The bridge used was 1090-1190 tiles per kill, plus ~70 from the summon spot to where the fight settles: **build
   1400** for slack (a slower kill uses more).
 
@@ -155,39 +240,44 @@ Reading it:
 Fair play throughout: the real character finds, digs and builds everything itself; nothing here says where anything
 is in the real Underworld.
 
-1. **Gear and potions** (before going down): the Musket with **500+ Musket Balls** (one fight used ~250-280; buy more
-   from the Arms Dealer), **20+ Lesser + every Healing Potion**, **Ironskin**, and if possible **Regeneration**,
-   **Obsidian Skin** (Fireblossom + Waterleaf + Obsidian + Bottled Water: lava immunity, no hellstone burns: without
-   it two of two build tests ended in the lava after a knockback at the bridge's tip) and **Swiftness**. Better armor
-   first if the Molten armor plan is done (hellstone is in the Underworld anyway). ~1500 Stone Block (1400 bridge +
-   spare); a stack of torches is optional (the Underworld is lit by its lava).
+1. **Gear and potions** (before going down): best is the **Molten Fury + Hellfire Arrows** (Hellstone trip, gear
+   plan: 94 s kills, ~680 tiles of bridge); else the Musket with **1000+ Musket Balls** (1500 without Calm: the build's auto-defend used
+   ~650, the fight ~250; buy from the Arms Dealer; Meteor Shot is faster if there is a meteorite). **20+ Lesser + every
+   Healing Potion**, **Ironskin**, **Obsidian Skin** and a **Calming Potion** (fewer spawns: a third of the build's
+   damage; check its recipe with `list_recipes`) for every 200-tile piece (7 of each for 1400 tiles: ~110-150 s a
+   piece), **Regeneration** if possible, **Molten armour** first if the Hellstone is there (fewer hits per piece).
+   ~1500 Stone Block (1400 bridge + spare); torches are optional (the Underworld is lit by its lava).
 2. **The Guide must be alive**: `check_housing` lists him as a resident. Don't summon at night if he is dead (he only
    respawns by day).
 3. **Get down**: a hellevator near spawn (`explore {direction: "down"}` repeatedly, or mine a shaft), to the
    Underworld (`get_state.layer` = underworld, below y ≈ 2200 in this 2400-tall world). Note the world is 8400 wide;
    its middle is x = 4200.
 4. **Which way**: the wall comes from the side nearer the world's edge and moves toward the middle. Summon at the
-   end of the bridge nearer the edge; the bridge runs from there **toward the middle**. With the shaft near spawn
-   (x ≈ 4196, just left of the middle), the simple choice is: summon end at the shaft's x minus ~100 (safely left of the
-   middle), bridge running **right** to ~x + 1300. Any start works as long as the doll's x is on the same side of 4200
-   as the summon end and the bridge has 1400 tiles toward the middle (it may cross the middle).
+   end of the bridge nearer the edge; the bridge runs from there **toward the middle**. **Build it from the middle side
+   toward the edge** (from the foot of the shaft), so the last piece ends at the summon spot: in the engine, building
+   the other way and walking the 1400 tiles back died to Bone Serpents on the walk. With the shaft near spawn (x ≈
+   4196, just left of the middle): start at the shaft's x + ~1300 or at the shaft itself and build **left**, ending
+   ~100+ tiles left of the middle. The doll's x must be on the edge side of 4200, and the bridge must have 1400 tiles
+   (1000 with the Molten Fury) toward the middle.
 5. **Find the row**: low in the open Underworld air, a few tiles above the highest lava there (lava sea surface),
    where `get_map` shows open space. Lower is better: the mouth stays near the middle of the open space and the Hungry
    reach less far the farther the bridge is below it. Kill Voodoo Demons over ground when one comes (attack holds fire
    over lava); `pick_up_items` the Guide Voodoo Doll. Keep it in a normal slot (not favorited, `drop_item` refuses).
-6. **Build** in pieces (200 tiles at most per call; 100 is safer over lava), standing on the last piece, y = the row
-   under your feet. First `set_reflexes {auto_defend: true, weapon: "Musket", quick_heal_threshold: 0.5}`:
+6. **Build** in pieces of 200, standing on the last piece, y = the row under your feet. First
+   `set_reflexes {auto_defend: true, weapon: "Musket", quick_heal_threshold: 0.75}`, and before every piece drink
+   Ironskin, Obsidian Skin and Calming (`use_item`):
 
 ```json
-build_platforms {"x1": X, "x2": X+199, "y": ROW, "item": "Stone Block", "clear_above": 3}
+build_platforms {"x1": X-199, "x2": X, "y": ROW, "item": "Stone Block", "clear_above": 3}
 ```
 
-   then `wait_for_task {timeout_s: 300}`, check `get_state` (life, buffs) and the result (`skipped`: occupied tiles are
-   terrain on the row, fine if flat; `protectedAbove`: something protected in the way). Between pieces, `attack
-   {target: "all"}` the Demons and Fire Imps around, heal up, re-drink Obsidian Skin. Seven pieces for 1400. If a lava
-   pocket is opened while tunnelling, stop, let it settle, and build over it.
-7. **Fight**: go to the edge-side end. Drink Ironskin (and Regeneration, Swiftness). Stand on the last stone, facing the
-   lava beyond the end, then:
+   then `wait_for_task {timeout_s: 300}`, check `get_state` (life, buffs, potions left) and the result (`skipped`:
+   occupied tiles are terrain on the row, fine if flat; `protectedAbove`: something protected in the way). Over lava it
+   keeps one finished tile between you and the tile it places and auto-defend shoots Demons first: let it work. If life
+   is low and potion sickness is on, wait it out on the bridge (`wait`) before the next piece rather than starting it.
+   Seven pieces for 1400. If a lava pocket is opened while tunnelling, stop, let it settle, and build over it.
+7. **Fight**: you are at the edge-side end. Drink Ironskin (and Regeneration, Swiftness). `move_to` the last stone
+   (tolerance 0), facing the lava beyond the end, then:
 
 ```json
 drop_item {"item": "Guide Voodoo Doll", "direction": "left"}
@@ -211,7 +301,13 @@ wait_for_task {"timeout_s": 300}
 
 - The real Underworld's shape (ash ceiling and floor heights, lava lakes, ruined houses, hellstone) is unknown here:
   where the mouth will sit relative to the bridge, and so how far the Hungry reach, can only be seen in the real fight.
-- Hellstone is not a walk hazard for the pathfinder (only `clear_above` replaces it in the bridge row): walking over
-  a hellstone hill without Obsidian Skin burnt the player to death in a build test.
-- The bridge tip over lava is the most dangerous place while building (knockback into the lava).
+  Over ash ground instead of a lava sea a knockback off the bridge isn't fatal: real terrain is likely kinder than the
+  test's 1500-tile lava sea.
+- **The build is the risk** without Calm: ~1 death in 8 per 200-tile piece over a lava sea (damage, not lava: the
+  tip margin ended the knock-offs seen before); 3 of 6 end-to-end runs died building. With Calm 0 of 6 (42 pieces).
+  Only Calm was benchmarked end to end; Molten armour / Regeneration only per piece.
+- Waiting for the coast to clear before building (holding back 10 tiles from the tip while anything was about) was
+  tried and dropped: the build took 2.5 times as long and every run died (the damage rate doesn't stop while waiting).
+- Walking over Hellstone without fire immunity now costs the pathfinder (it tunnels or detours); with no other way it
+  still crosses (~5 life a tile). Hopping along it burns as much as walking.
 - Hearts from killed Hungry aren't collected (they drop near the wall).
