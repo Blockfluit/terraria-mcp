@@ -221,8 +221,9 @@ export function formatPlay(play) {
   const parts = [];
   for (const [k, v] of Object.entries(play.kinds ?? {})) {
     const bits = [`${v.seconds ?? 0}s`];
-    for (const [f, label] of [["slowPct", "slow%"], ["stops", "stops"], ["webTicks", "web"], ["replans", "replans"], ["routeSwitches", "switches"],
-      ["walkPerRoute", "walk/route"], ["uptimePct", "uptime%"], ["dodgeNoAttackPct", "dodgeNoAtk%"], ["dodges", "dodges"], ["hits", "hits"],
+    for (const [f, label] of [["slowPct", "slow%"], ["stops", "stops"], ["stopsPerMin", "stops/min"], ["webTicks", "web"], ["replans", "replans"], ["routeSwitches", "switches"],
+      ["oscillations", "osc"],
+      ["walkPerRoute", "walk/route"], ["uptimePct", "uptime%"], ["dodgeNoAttackPct", "dodgeNoAtk%"], ["dodges", "dodges"], ["hits", "hits"], ["shaftHits", "shaftHits"],
       ["deadSwings", "deadSwings"], ["stillPct", "still%"]])
       if (v[f] !== undefined && v[f] !== 0) bits.push(`${label} ${v[f]}`);
     parts.push(`${k} ${bits.join(" ")}`);

@@ -39,9 +39,9 @@ public static class PlayMetricsHost
 
     /// <summary>A movement task adopted a new path; <paramref name="replaced"/> = the follower it replaced while still
     /// being followed (null when the old one had been dropped).</summary>
-    public static void NotePlan(PathFollower follower, PathFollower? replaced)
+    public static void NotePlan(PathFollower follower, PathFollower? replaced, bool newWalk = false)
     {
-        try { M.NotePlan(follower.Remaining.Select(s => s.Pos), replaced?.Remaining.Select(s => s.Pos)); }
+        try { M.NotePlan(follower.Remaining.Select(s => s.Pos), replaced?.Remaining.Select(s => s.Pos), newWalk); }
         catch (Exception e) { LlmPlayerMod.Log($"metrics: {e.Message}"); }
     }
 
@@ -55,7 +55,21 @@ public static class PlayMetricsHost
     {
         var r = info.DamageSource;
         var src = r.SourceProjectileType > 0 ? HitSource.Projectile : r.SourceNPCIndex >= 0 ? HitSource.Contact : HitSource.Other;
-        M.NoteHit(info.Damage, src, InShaft(p), Main.GameUpdateCount);
+        var (x, y) = StateReader.StandingTile(p);
+        M.NoteHit(info.Damage, src, ShaftShape.HitInShaft(Solid, x, y, FromAbove(p, r)), Main.GameUpdateCount);
+    }
+
+    /// <summary>The hitter was above the head: an NPC whose centre is above the body's top, or a shot coming down from
+    /// above it (<see cref="ShaftShape"/>: enemies dropping into a shaft, not walking in on the same level).</summary>
+    private static bool FromAbove(Player p, Terraria.DataStructures.PlayerDeathReason r)
+    {
+        if (r.SourceProjectileType > 0)
+        {
+            int i = r.SourceProjectileLocalIndex;
+            return i >= 0 && i < Main.maxProjectiles && Main.projectile[i] is { active: true } pr
+                   && pr.Center.Y < p.position.Y && pr.velocity.Y > 0f;
+        }
+        return r.SourceNPCIndex >= 0 && r.SourceNPCIndex < Main.maxNPCs && Main.npc[r.SourceNPCIndex].Center.Y < p.position.Y;
     }
 
     public static void NoteFinished(TaskReport r) =>
@@ -113,6 +127,7 @@ public static class PlayMetricsHost
         {
             Kind = kind,
             RunId = task != null ? _runId : 0,
+            RunKind = task?.Name,
             X = p.position.X / 16f,
             Y = p.position.Y / 16f,
             TileX = tx,
@@ -194,22 +209,6 @@ public static class PlayMetricsHost
                 if (WorldGen.InWorld(c, r) && Main.tile[c, r] is { HasTile: true } t && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType])
                     return true;
         return false;
-    }
-
-    /// <summary>Walls on both sides of the body (a shaft, or a 3-wide tunnel down): at least 2 of the 3 body rows
-    /// solid within 1 tile left and right.</summary>
-    private static bool InShaft(Player p)
-    {
-        var (x, y) = StateReader.StandingTile(p);
-        return Side(x - 1, x - 2, y) && Side(x + 2, x + 3, y);
-
-        static bool Side(int a, int b, int y)
-        {
-            int n = 0;
-            for (int r = y - 2; r <= y; r++)
-                if (Solid(a, r) || Solid(b, r)) n++;
-            return n >= 2;
-        }
     }
 
     private static bool Solid(int x, int y) =>

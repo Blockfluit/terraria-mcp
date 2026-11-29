@@ -101,6 +101,54 @@ public static class ReplanPolicy
         if (newTarget != currentTarget) return false;   // not like with like: the committed target stays
         return ShouldSwitch(RouteCost.Of(g, here, remaining), RouteCost.Of(g, here, candidate));
     }
+
+    /// <summary>Gain an entity walk's replan (the goal moved) must bring to switch to another way (tiles of walking).</summary>
+    public const float MovedGoalMinGain = 6f;
+
+    /// <summary>Steps at the head of two routes compared to tell "the same way, adjusted" from "another way".</summary>
+    public const int HeadSteps = 8;
+
+    /// <summary>
+    /// Adopt the replan of a walk after a moving goal (attack's chase, a drop to pick up)? It used to be taken every
+    /// time (once a second), so a target dancing between two sides of a house flipped the route each time (attack: "3
+    /// route oscillations A→B→A, 14 switches in 66 replans"). Now:
+    /// <list type="bullet">
+    /// <item>a new route that starts the way the current one goes (most of its first <see cref="HeadSteps"/> on the current
+    /// one's head) is taken: the same way, extended to where the goal is now;</item>
+    /// <item>another way only when it is clearly cheaper than finishing the current path and then walking from its end to
+    /// the goal (<see cref="MovedGoalMinGain"/>, <see cref="MinGainRatio"/>): the goal ran off to the other side.</item>
+    /// </list>
+    /// </summary>
+    public static bool AdoptMovedGoal(ITileGrid g, TilePoint here, IReadOnlyList<PathStep> remaining, IReadOnlyList<PathStep> candidate,
+        TilePoint goal)
+    {
+        if (remaining.Count == 0) return true;
+        if (SameWay(remaining, candidate)) return true;
+        var end = remaining[^1].Pos;
+        float stay = RouteCost.Of(g, here, remaining) + Math.Max(Math.Abs(goal.X - end.X), Math.Abs(goal.Y - end.Y));
+        float take = RouteCost.Of(g, here, candidate);
+        return take <= stay * (1f - MinGainRatio) && stay - take >= MovedGoalMinGain;
+    }
+
+    /// <summary>Most of the candidate's first steps lie on (or right beside) the current route's first steps (as many as
+    /// the shorter of the two has, up to <see cref="HeadSteps"/>).</summary>
+    public static bool SameWay(IReadOnlyList<PathStep> current, IReadOnlyList<PathStep> candidate)
+    {
+        int n = Math.Min(HeadSteps, Math.Min(candidate.Count, current.Count));
+        if (n == 0) return false;
+        int m = Math.Min(current.Count, HeadSteps + 4);
+        int on = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var c = candidate[i].Pos;
+            for (int j = 0; j < m; j++)
+            {
+                var r = current[j].Pos;
+                if (Math.Abs(r.X - c.X) <= 1 && Math.Abs(r.Y - c.Y) <= 1) { on++; break; }
+            }
+        }
+        return on * 2 > n;
+    }
 }
 
 /// <summary>

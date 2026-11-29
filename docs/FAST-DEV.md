@@ -410,6 +410,19 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
   ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
 
+- `98-goblin-town-fight-move` (benchmark): a sky town (two wooden houses with doors 3 tiles apart, a low wall) and 12
+  goblins; Musket with auto-defend. Variants: move_to `defend:false` across the town, move_to with auto-defend pausing,
+  attack all kite then pick_up_items, and attack all kite over 3 waves then pick_up_items (3 runs each). Before
+  (feat/v1 38a7477) → after the fight-move fixes: move_to defend:false uptime 0-5% → 80-91% (0 → 9-12 kills, damage
+  taken 87-178 → 69-212); attack waves 47-65 replans → 2-4, 3-8 route switches → 0-2, 0-3 oscillations → 0, hits
+  4-10 → 2-3. `98-goblin-town-passing-fire` and `98-goblin-town-kite-waves` are the pass/fail checks (uptime > 50%;
+  ≤ 1 oscillation, ≤ 12 replans).
+- Run kind: a run's walk, route and replans belong to the task (`MetricSample.RunKind`) even when auto-defend owns its
+  first tick (that is how "auto-defend: walked 7.2x the first planned route" came about in instance 0); a walk to a new
+  goal (the next drop, attack's next walk) adds its first plan to the route instead of counting as a replan; "hits in a
+  shaft" needs a passage open above with walls above the head and a hitter above the body (`ShaftShape`), so goblins
+  walking in between two houses' doors no longer count.
+
 Use it as a regression check for "obvious" inefficiencies: when a fix lands, add `expect.metrics`/`no_flags` to its
 scenario so a later change that brings the slowdown back fails. Measured on instance 3 (feat/v1 + metrics): ledge run
 (86) plain slowPct 0, 1 stop, walk/route 1.15-1.2; cobweb corridor with a pickaxe 5 web ticks, without a tool 1025 (flagged);

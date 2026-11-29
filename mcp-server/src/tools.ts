@@ -229,6 +229,7 @@ const TOOLS: ToolDef[] = [
       allow_dig: z.boolean().optional().describe("May mine through blocks on the way, default true"),
       allow_build: z.boolean().optional().describe("May place platforms/blocks to climb, bridge, or build down a drop too deep to fall safely (a platform below the feet, then drop onto it), default true"),
       defend: z.boolean().optional().describe("false: auto-defend never pauses this walk to fight (quick-heal still works): a breakout through a crowd, e.g. out of a camped spawn house to where you may build (with auto-defend on, the walk stopped at each goblin at the door). Default true"),
+      passing_fire: z.boolean().optional().describe("With auto-defend on, shoot (or swing) at a hostile auto-defend would fight while walking, without stopping the walk: also with defend false (a breakout still fires on the way). false: the walk never uses a weapon. Default true"),
       torches: z.boolean().optional().describe("Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true"),
       platform_reserve: int().min(0).max(9999).optional().describe("Platforms to keep for this walk unless no route fits without them (default: set_reflexes platform_reserve, 20)"),
     },
