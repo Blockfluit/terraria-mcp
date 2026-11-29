@@ -63,6 +63,12 @@ public static class DevSetupCommands
                 {
                     pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.damage,
                 }).ToList(),
+                // The player's own projectiles (where a Daedalus Stormbow volley starts, how arrows fly).
+                Own = Main.projectile.Where(pr => pr.active && pr.friendly && pr.owner == pl.whoAmI).Select(pr => new
+                {
+                    pr.type, pr.identity, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.timeLeft,
+                }).ToList(),
+                Cursor = new { X = (Main.mouseX + Main.screenPosition.X) / 16f, Y = (Main.mouseY + Main.screenPosition.Y) / 16f },
             };
         }, isAction: false);
     }
@@ -80,6 +86,8 @@ public static class DevSetupCommands
         var bosses = DevSetup.ParseBosses(p);
         bool? god = Params.Has(p, "god") ? Params.Bool(p, "god", false) : null;
         bool? noSpawns = Params.Has(p, "no_spawns") ? Params.Bool(p, "no_spawns", false) : null;
+        // hardmode: Main.hardMode in this throwaway world (hardmode spawns and boss behaviour; no V-stripe conversion).
+        bool? hardmode = Params.Has(p, "hardmode") ? Params.Bool(p, "hardmode", false) : null;
         var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
         var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
@@ -91,6 +99,14 @@ public static class DevSetupCommands
             day = d;
         }
         var itemTypes = items.Select(i => (Spec: i, Type: ItemType(i.Name))).ToList();
+        // wear: armour pieces and accessories put straight into the equipment slots (the old ones are removed).
+        var wearTypes = new List<int>();
+        if (Params.Has(p, "wear"))
+        {
+            var arr = p.GetProperty("wear");
+            if (arr.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, "wear must be an array of item names");
+            foreach (var e in arr.EnumerateArray()) wearTypes.Add(ItemType(e.GetString() ?? ""));
+        }
         var npcTypes = spawns.Select(s => (Spec: s, Type: NpcType(s.Npc))).ToList();
         var tileTypes = tiles.Select(t => t.Kind == TileOpKind.Tile ? TileType(t.Name!) : t.Kind == TileOpKind.Wall ? WallType(t.Name!) : -1).ToList();
         bool teleport = Params.Has(p, "x") || Params.Has(p, "y");
@@ -152,6 +168,7 @@ public static class DevSetupCommands
             for (int i = 0; i < 58; i++)
                 pl.inventory[i].TurnToAir();
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
+        var worn = wearTypes.Count > 0 || Params.Has(p, "wear") ? Wear(pl, wearTypes) : null;
 
         // life_max: the character's base max life (Life Crystals/Fruit), e.g. the real character's 200.
         if (Params.Has(p, "life_max"))
@@ -178,6 +195,7 @@ public static class DevSetupCommands
         foreach (var (spec, type) in buffTypes) pl.AddBuff(type, spec.Seconds * 60);
         if (god is { } gd) DevGodPlayer.Set(gd);
         if (noSpawns is { } ns) DevSpawnControl.NoSpawns = ns;
+        if (hardmode is { } hm) Main.hardMode = hm;
 
         var spawned = new List<object>();
         foreach (var (spec, type) in npcTypes)
@@ -197,10 +215,12 @@ public static class DevSetupCommands
             TilesFailed = failed.Count == 0 ? null : failed.Take(10).ToList(),
             HostilesCleared = cleared,
             Items = given,
+            Worn = worn,
             Spawned = spawned,
             Bosses = summoned,
             Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
             God = DevGodPlayer.On,
+            Main.hardMode,
             Position = new { X = sx, Y = sy },
             Life = pl.statLife,
         };
@@ -236,6 +256,23 @@ public static class DevSetupCommands
             .ToList();
         if (spawned.Count == 0 && note == null) note = "nothing spawned (the game's own conditions refused it)";
         return new { Boss = summon.Display, Spawned = spawned, Note = note };
+    }
+
+    /// <summary>Armour into slots 0-2 (by the piece it is), accessories into 3-9 in order; the rest are emptied.</summary>
+    private static object Wear(Player pl, List<int> types)
+    {
+        for (int i = 0; i < 10; i++) pl.armor[i].TurnToAir();
+        int acc = 3;
+        var names = new List<string>();
+        foreach (int t in types)
+        {
+            var it = new Item(t);
+            int slot = it.headSlot >= 0 ? 0 : it.bodySlot >= 0 ? 1 : it.legSlot >= 0 ? 2 : it.accessory ? acc++ : -1;
+            if (slot < 0 || slot > 9) throw new CommandError(ErrorCodes.BadParams, $"wear: {it.Name} is not armour or an accessory (or too many accessories)");
+            pl.armor[slot] = it;
+            names.Add(it.Name);
+        }
+        return names;
     }
 
     private static int BuffType(string name)

@@ -29,14 +29,28 @@ public static class CombatKit
     public static void ObserveOwnShots(Player p, Ballistics b)
     {
         var seen = new HashSet<int>();
+        bool stormbow = p.HeldItem.type == ItemID.DaedalusStormbow;
         foreach (var pr in Main.projectile)
         {
             if (!pr.active || pr.owner != p.whoAmI || !pr.friendly || pr.minion || pr.sentry) continue;
             seen.Add(pr.identity);
+            // A new arrow while the Daedalus Stormbow is held: where its volley starts (high above the player).
+            if (stormbow && !SkySeen.Contains(pr.identity) && pr.arrow) Sky.Observe(pr.Center.X, pr.Center.Y, p.Center.Y, LastAimPx);
             b.Observe(pr.identity, pr.type, pr.velocity.X, pr.velocity.Y);
         }
         b.Prune(seen);
+        SkySeen.Clear();
+        SkySeen.UnionWith(seen);
     }
+
+    /// <summary>Where the Daedalus Stormbow's volleys start (learnt from its arrows; <see cref="SkyVolley"/>).</summary>
+    public static readonly SkyVolley Sky = new();
+    private static readonly HashSet<int> SkySeen = new();
+    /// <summary>The world x (px) last aimed at.</summary>
+    private static float LastAimPx;
+
+    /// <summary>Does this weapon's shot come down from the sky above the cursor (Daedalus Stormbow)?</summary>
+    public static bool FromSky(Item it) => it.type == ItemID.DaedalusStormbow;
 
     public static bool VoodooHold(Player p, NPC n, ITileGrid grid)
     {
@@ -333,6 +347,9 @@ public static class CombatKit
     /// with the mouth but reports none); <paramref name="maxLeadTicks"/> caps the lead.</param>
     /// <param name="ballistics">What the player's own shots were seen to do (<see cref="Ballistics"/>): their real speed
     /// for the lead, and for a falling shot (wooden arrows) the aim is raised by its drop over the flight.</param>
+    /// <summary>Lead cap for a sky volley (its flight is 40-60 ticks).</summary>
+    public const float SkyLeadTicks = 90f;
+
     public static ControlIntent Aim(ControlIntent intent, Player p, Weapon w, NPC target, bool fire, ref bool lastUse,
         Vector2? velocity = null, float maxLeadTicks = AimLead.MaxLeadTicks, Ballistics? ballistics = null)
     {
@@ -342,11 +359,21 @@ public static class CombatKit
             var v = velocity ?? target.velocity;
             int? shot = ballistics?.LastType;
             float speed = shot is { } st && ballistics!.Speed(st) > 0f ? ballistics.Speed(st) : w.Stats.ShootSpeed;
-            var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, speed, maxLeadTicks);
-            if (shot is { } s2) ay = ballistics!.RaisedAimY(s2, p.Center.X, p.Center.Y, ax, ay, speed);
-            c = new Vector2(ax, ay);
+            if (FromSky(w.Item))
+            {
+                // The volley comes down from far above: lead over that flight (gravity only speeds it up on the way down).
+                var (sx, sy) = Sky.AimPoint(p.Center.Y, c.X, c.Y, v.X, v.Y, speed, SkyLeadTicks);
+                c = new Vector2(sx, sy);
+            }
+            else
+            {
+                var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, speed, maxLeadTicks);
+                if (shot is { } s2) ay = ballistics!.RaisedAimY(s2, p.Center.X, p.Center.Y, ax, ay, speed);
+                c = new Vector2(ax, ay);
+            }
         }
         intent.CursorTile = new TilePoint((int)Math.Floor(c.X / 16f), (int)Math.Floor(c.Y / 16f));
+        LastAimPx = c.X;
 
         bool use = fire;
         if (use && !w.Stats.AutoReuse && !w.Stats.Channel && p.itemAnimation == 0 && lastUse) use = false; // release

@@ -239,7 +239,8 @@ public static class CombatCommands
         {
             if (!n.active || n.life <= 0 || !EntityReader.IsBoss(n) || !TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
             // fair vision: only a boss the player can see (the Wall of Flesh: its screen-tall flesh on screen)
-            if (!Visibility.IsEntityVisible(n) && !(n.type == NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(n, Visibility.Screen))) continue;
+            if (!Visibility.IsEntityVisible(n) && !(n.type == NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(n, Visibility.Screen))
+                && !(n.type == NPCID.TheDestroyer && AnySegmentVisible(n))) continue;
             float d = Vector2.Distance(n.Center, player.Center) + (n.boss ? 0f : 100000f);
             if (d < bestD)
             {
@@ -248,6 +249,16 @@ public static class CombatCommands
             }
         }
         return best;
+    }
+
+    /// <summary>The Destroyer counts as seen while any of its segments is on screen (its head may be off screen).</summary>
+    private static bool AnySegmentVisible(NPC head)
+    {
+        var screen = Visibility.Screen;
+        foreach (var n in Main.npc)
+            if (n.active && n.realLife == head.whoAmI && n.type is NPCID.TheDestroyerBody or NPCID.TheDestroyerTail
+                && Visibility.IsEntityVisible(n, screen, Main.LocalPlayer)) return true;
+        return false;
     }
 
     private static bool IsAll(JsonElement p) =>

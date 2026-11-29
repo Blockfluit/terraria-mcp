@@ -1,0 +1,100 @@
+# Early Hardmode plan: from the Wall of Flesh to the mechanical bosses
+
+What the real playthrough (instance 0) does right after the Wall of Flesh ([bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)).
+Facts from terraria.wiki.gg (Classic, desktop 1.4.4); every recipe below was read from the game itself
+(`list_recipes {name, craftable_only: false}` in test instance 2). Boss fights are measured in the engine
+([bosses/destroyer.md](bosses/destroyer.md)). Nothing here says where anything is in the real world: every location is
+found with fair vision in instance 0.
+
+Character going in (see [gear-plan.md](gear-plan.md)): ranged (Musket, Platinum Bow, Unholy/Jester's/Wooden arrows),
+200-400 life, Molten armour if the Hellstone plan is done, Nightmare Pickaxe (65) or Molten Pickaxe, a Corruption world.
+
+## TL;DR, in order
+
+| # | What | Why / how |
+|---|---|---|
+| 1 | Loot the Wall: **Pwnhammer**, an emblem, its weapon | the Pwnhammer breaks altars; a **Ranger Emblem** is +15% ranged; **Clockwork Assault Rifle** (3-round bursts, uses bullets) is the WoF drop worth using |
+| 2 | **Molten Pickaxe** (20 Hellstone Bars, Anvil) if not done | Cobalt/Palladium need pick power 100: the Nightmare Pickaxe (65) can't mine them |
+| 3 | **Smash 3 altars** (Pwnhammer), one at a time, kill the **Wraiths** each spawns | each altar adds one tier of ore to the world (round 1 Cobalt/Palladium, 2 Mythril/Orichalcum, 3 Adamantite/Titanium); later rounds repeat with less ore |
+| 4 | **Cobalt or Palladium** ore → bars (3 ore, Furnace) → **pickaxe/drill** + **Repeater** (Cobalt 10 bars / Palladium 12, Anvil) | the tier-1 pick mines Mythril/Orichalcum; the repeater is a big step over the Platinum Bow |
+| 5 | **Mythril or Orichalcum** → bars (4 ore, Furnace) → **Mythril Anvil** (10 Mythril Bars) / **Orichalcum Anvil** (12) | every hardmode recipe below needs it ("Mythril Anvil" in the game's recipe = either) |
+| 6 | **Adamantite or Titanium**: needs the tier-2 pick; **Adamantite/Titanium Forge** = Hellforge + 30 ore (Mythril Anvil); bars 4 ore | the best pre-mech armour: Titanium ranged set 49 defense, Adamantite 36 (engine) |
+| 7 | **Armour**: ranged helmet (Mask/Hat) + breastplate + leggings of the best tier | Cobalt 23, Mythril 27, Palladium 32, Adamantite 36, Titanium 49 defense (engine, set bonus included) |
+| 8 | **Souls of Night** (and Light) from underground Corruption (Hallow) enemies, hardmode | the summons; Soul of Night also Demon Wings |
+| 9 | **Daedalus Stormbow** (Hallowed Mimic, 1 in 5) if one shows up; otherwise the best Repeater | the Destroyer weapon (benchmarks: ~10x the damage of a repeater or musket there) |
+| 10 | **Wings** (Soul of Flight from Wyverns in the sky; Angel/Demon Wings = 10 Feather + 20 Soul of Flight + 15 Soul of Light/Night, Mythril Anvil) | mobility: every Destroyer guide flies above it; without wings this character can only run |
+| 11 | **Greater Healing Potions** (3 Bottled Water + 3 Pixie Dust + 1 Crystal Shard → 3, at a Bottle; Hallow) | 150 instead of 100 per potion, the same one-a-minute sickness |
+| 12 | **The Destroyer** (Mechanical Worm), then **the Twins** (Mechanical Eye), then **Skeletron Prime** (Mechanical Skull) | below |
+
+## What changes after the Wall of Flesh
+
+- **Hardmode starts**: the game generates two diagonal stripes (Hallow and Corruption, a V from the surface to the
+  Underworld). Corruption and Hallow spread faster from now on (slower again after Plantera). Pre-Hardmode materials stay
+  useful: Rotten Chunks (Mechanical Worm), Lenses (Mechanical Eye), Bones (Mechanical Skull).
+- **Altars**: only the Pwnhammer (hammer power 80) breaks Demon/Crimson Altars. Each smashed altar adds ore veins of
+  one tier and spawns 1-2 **Wraiths** (any time of day); don't smash the next one while Wraiths are around. Desktop
+  1.4.4 no longer converts a stone block to Corruption/Hallow when an altar breaks. Smashing an altar also makes the
+  mechanical bosses possible as natural night events (~10% a night until each was killed once).
+- **Ores** (pick power): Cobalt/Palladium 100 (Molten Pickaxe), Mythril/Orichalcum 110 (Cobalt/Palladium pick),
+  Adamantite/Titanium 150 (Mythril/Orichalcum pick). Hallowed Bars only drop from the mechanical bosses.
+- **Enemies**: much more life, defense and damage everywhere except the Underworld and the Dungeon (until a mechanical
+  boss / Plantera). New: Wraiths, Possessed Armor, Werewolves (night), Pixies/Unicorns/Gastropods (Hallow surface),
+  Clingers/Cursed Hammers/World Feeders (Corruption), Wyverns/Harpies (sky), Mimics (and biome Mimics) in caves.
+  Auto-defend still decides by sight and distance; expect longer fights and more potions while mining.
+- **NPCs**: the Wizard (found bound in caverns), the Steampunker after the first mechanical boss, the Pirate later.
+- **Life Fruit** (+5 max life, in the Underground Jungle) only after the first mechanical boss: 400 is the cap until then.
+
+## Gear route for this ranged character
+
+1. **Weapons** (each step roughly doubles the damage on a boss):
+   - WoF drop: **Clockwork Assault Rifle** (bullets, bursts) if it dropped; the Musket's Musket Balls work in it.
+   - **Cobalt/Palladium Repeater** (10/12 bars, Anvil) → **Mythril/Orichalcum Repeater** (10/12, Mythril Anvil) →
+     **Adamantite/Titanium Repeater** (12/13, Mythril Anvil). Repeaters fire arrows: Unholy (pierce, Worm Tooth),
+     Jester's (pierce, Fallen Star), Cursed (150 + 1 Cursed Flame, Mythril Anvil), Ichor (Crimson only), Holy (200 +
+     3 Pixie Dust + 1 Unicorn Horn, Mythril Anvil).
+   - **Daedalus Stormbow**: arrows rain from the sky above the cursor (2-4 per shot for one arrow). Only from Hallowed
+     Mimics: a 1/5 drop. The engine benchmark ([bosses/destroyer.md](bosses/destroyer.md)) says it is THE Destroyer
+     weapon (it hits many segments at once); a repeater or the Musket barely dented it.
+   - **Megashark** = Minishark + Illegal Gun Parts + 5 Shark Fin + 20 Soul of Might (Mythril Anvil): needs the
+     Destroyer's souls; the best gun until Plantera. Minishark and Illegal Gun Parts from the Arms Dealer.
+   - Later: Hallowed Repeater (12 Hallowed Bars).
+2. **Armour**: the ranged headpiece of the best tier (Cobalt Mask 10 bars, Palladium Mask 12, Mythril Hat 10,
+   Orichalcum Mask 12, Adamantite Mask 12, Titanium Mask 13; breastplate/leggings e.g. Cobalt 20/15, Palladium 24/18,
+   Titanium 26/20). Engine defense with the set bonus: Cobalt 23, Mythril 27, Palladium 32, Adamantite 36,
+   **Titanium 49** (vs ~25 for Molten). Frost Breastplate (20 Titanium/Adamantite Bars + Frost Core) is a ranged option later.
+3. **Accessories**: Ranger Emblem (WoF), Magic Quiver (Skeleton Archers, arrows +10%), Cross Necklace and Philosopher's
+   Stone (Mimics), Hermes/Lightning Boots, wings as soon as Soul of Flight is farmed.
+4. **Potions**: Greater Healing (above), Ironskin, Regeneration, Endurance (Armored Cavefish + Blinkroot), Archery (Lens
+   + Daybloom), Swiftness, Lifeforce (Prismite fish). All at a Bottle/Alchemy Table, all `craft` + `use_item`.
+
+## Mechanical bosses
+
+All three are night bosses: summon after dusk (7:30 PM), they leave at dawn (4:30 AM) or when every player dies.
+Summons are crafted at a **Mythril/Orichalcum Anvil** (game recipes):
+
+| Boss | Summon | Recipe | Classic life | Drops |
+|---|---|---|---|---|
+| **The Destroyer** | Mechanical Worm | 6 Rotten Chunk (or 6 Vertebra) + 5 Iron/Lead Bar + 6 Soul of Night | 80000 over 82 segments | 25-40 Soul of Might, 15-30 Hallowed Bar, 5-15 Greater Healing |
+| **The Twins** | Mechanical Eye | 3 Lens + 5 Iron/Lead Bar + 6 Soul of Light | Retinazer 20000 + Spazmatism 23000 | 25-40 Soul of Sight, 15-30 Hallowed Bar |
+| **Skeletron Prime** | Mechanical Skull | 30 Bone + 5 Iron/Lead Bar + 3 Soul of Light + 3 Soul of Night | 28000 + 4 arms | 25-40 Soul of Fright, 15-30 Hallowed Bar |
+
+**Order: the Destroyer first.** It is the usual first mechanical boss for ranged players: one big slow-to-turn target
+that piercing arrows and the Stormbow shred, and its Souls of Might make the Megashark. Then the Twins (two fast eyes,
+two phases: needs mobility), then Skeletron Prime (a spinning head plus four arms; dangerous at close range). The
+Hallowed Bars from the first kill give Hallowed armour/Repeater, which makes the next two easier.
+
+Readiness check before a mechanical boss (from the benchmarks): see the TL;DR of
+[bosses/destroyer.md](bosses/destroyer.md). In short: 400 life, Titanium or Adamantite armour, a piercing/sky weapon
+(Daedalus Stormbow + Unholy Arrows), Greater Healing Potions, Ironskin + Regeneration + Endurance + Archery.
+
+## What the mod already covers / gaps
+
+- Altars: `mine`/`collect` refuse protected tiles; a Demon Altar is a crafting station. Breaking one with the Pwnhammer
+  needs a hammer action on a 3x2 altar: not verified yet (test in a dev instance before instance 0).
+- Ores, smelting, anvils, crafting, equip: existing tools (`mine_vein`, `craft`, `place`, `equip`). Hardmode ore glyphs
+  in `get_map`/`find {category: "ore"}`: not verified.
+- Wraiths, Possessed Armor and other hardmode enemies: auto-defend and `attack` as for any enemy.
+- Mechanical bosses: `attack target "boss"` knows the Destroyer (segment targeting, Probes, sky aim for the Stormbow,
+  [bosses/destroyer.md](bosses/destroyer.md)); the Twins and Skeletron Prime fall back to the generic boss kiting.
+- Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
+  puts armour/accessories straight into the equipment slots.

@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee and the Wall of Flesh. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh and the Destroyer. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -137,7 +137,30 @@ public static class BossFacts
             "Drops (Classic): Pwnhammer, one emblem (Warrior/Ranger/Sorcerer/Summoner), one of Breaker Blade / Clockwork Assault Rifle / Laser Rifle / Firecracker, 5-15 Healing Potions; starts Hardmode.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh };
+    public static readonly BossFact Destroyer = new(
+        Key: "the_destroyer",
+        Name: "The Destroyer",
+        Summon: "Mechanical Worm (consumed on use)",
+        Recipe: "6 Rotten Chunk (or 6 Vertebra) + 5 Iron/Lead Bar + 6 Soul of Night at a Mythril or Orichalcum Anvil "
+            + "(Souls of Night drop from enemies in the underground Corruption/Crimson in Hardmode)",
+        SummonWhen: "night only (7:30 PM - 4:30 AM), any biome, Hardmode",
+        NaturalSpawn: "Hardmode, after an altar was smashed: a small chance each night until defeated (\"You feel "
+            + "vibrations from deep below...\")",
+        Leaves: "at dawn (4:30 AM) or when every player is dead; it burrows away",
+        Stats: "80000 life shared by 82 segments (~240 tiles long): head defense 0, body 30, tail 35; contact 70 / 55 / "
+            + "40. Flies through blocks, very fast (20-35 tiles/s, measured), circles and rams. Body segments fire Death "
+            + "Lasers (44) at you while they have a clear line to you; a hit body segment may release a Probe (1 in 25, "
+            + "once per segment): Probes hover around you at range and fire Pink Lasers. Immune to debuffs.",
+        Tips: new[]
+        {
+            "Weapon: the Daedalus Stormbow (Hallowed Mimic drop) with Unholy or Jester's Arrows (they pierce): its arrows rain from the sky onto the segments; engine benchmarks: ~10x the damage of a repeater or the Musket. attack aims at the segment worth most per shot (defense, distance, neighbours) and leads it.",
+            "attack target \"boss\" (the head; it counts as seen while any segment is on screen), weapon Daedalus Stormbow, ammo Unholy Arrow, kill_minions true (Probes first), heal_below 0.6, retreat_below 0, arena = a long sky platform arena (3 rows, 8 apart, 300+ wide).",
+            "Defense matters most: the lasers are most of the damage. Titanium or Adamantite armour, Ironskin, Endurance, Regeneration; Greater Healing Potions. See docs/bosses/destroyer.md for the measured odds.",
+            "Build the arena well below the sky layer (harpies and wyverns) and away from town; summon right after dusk.",
+            "Drops: 25-40 Soul of Might (Megashark), 15-30 Hallowed Bar, 5-15 Greater Healing Potion.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer };
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -148,6 +171,7 @@ public static class BossFacts
         if (q is "skeletronhead" or "oldman" or "dungeon") return Skeletron;
         if (q is "qb" or "bee" or "queen") return QueenBee;
         if (q is "wof" or "wall" or "wallofflesh" or "flesh" or "guidevoodoodoll") return WallOfFlesh;
+        if (q is "destroyer" or "mechanicalworm" or "mechworm") return Destroyer;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;
