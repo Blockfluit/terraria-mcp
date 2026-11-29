@@ -284,7 +284,7 @@ describe("registerTools", () => {
     const client = await setup(conn);
     expect((await call(client, "attack", { target: "boss", strategy: "charge" })).isError).toBe(true);
     expect((await call(client, "attack", { target: "boss", strategy: "kite", keep_distance: 2 })).isError).toBe(true);
-    expect((await call(client, "attack", { target: "boss", keep_distance: 31 })).isError).toBe(true);
+    expect((await call(client, "attack", { target: "boss", keep_distance: 61 })).isError).toBe(true);
     expect((await call(client, "attack", { target: "boss", weapon: 58 })).isError).toBe(true);
     expect((await call(client, "attack", { target: "boss", weapon: 1.5 })).isError).toBe(true);
     expect((await call(client, "attack", { target: "boss", weapon: "" })).isError).toBe(true);

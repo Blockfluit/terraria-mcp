@@ -17,7 +17,7 @@ namespace LlmPlayer.Core.Combat;
 public sealed class WallRunner
 {
     /// <summary>Default gap (tiles) from the wall's front edge to the player's centre: beyond the attached Hungry's reach (~24 tiles in the engine) with room for its lasers' warning; the wall stays on screen (beyond ~60 tiles it doesn't).</summary>
-    public const float DefaultGap = 36f;
+    public const float DefaultGap = 44f;
 
     /// <summary>Hysteresis: once running, run until the gap is this much wider than <see cref="Gap"/>.</summary>
     public const float Band = 8f;

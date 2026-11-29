@@ -154,6 +154,8 @@ client anyway, which is what a test instance with `render off` is.
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
+- `life_max: 200`: the character's base max life (sets the consumed Life Crystals/Fruit, 100..500), e.g. the real
+  character's, before `life`.
 - `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
   walks, shafts, tunnels) and travel trails — so a scenario about something found on the way (a dark water pocket
   under a shaft) or a discovery benchmark doesn't start with an earlier run's knowledge of the same spot.
@@ -187,6 +189,10 @@ instances in parallel. A scenario:
   seconds (polled through `dev_status.fastDev.gameUpdateCount`), so a scenario means the same at any time scale.
 - Deaths are detected through `get_state.lastDeaths` (by text, place and time, not `secondsAgo`). Exit code 0 = all
   passed.
+- `anchor.above_bottom: N` puts the anchor N tiles above the world's bottom row (the Underworld: the Wall of Flesh
+  only spawns there; scenarios 40-42 use 110).
+- `"terrain": [place_tiles entries]` (any size): built before `setup`, cut into dev_setup batches of at most 40 000
+  tiles (`terrainBatches`), for scenes too big for one call (a 1500-wide Underworld bridge over a lava sea).
 - `anchor.below_surface: N` puts the anchor N tiles below the surface layer instead (underground biomes; e.g. the
   Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
@@ -201,7 +207,8 @@ instances in parallel. A scenario:
   (kills, deaths, mean kill time, damage, hits, potions, enemies killed, boss life left). Without an `attack` step
   (e.g. an idle `wait`) damage, hits, potions, kills and dodges come from `dev_status.god`. A benchmark run whose player
   died stops its remaining steps. `--filter` also matches a variant label. A run
-  that ended in a death waits for the respawn before the next scene. Boss benchmarks: `1[0-7]-queen-bee-*.json`
+  that ended in a death waits for the respawn before the next scene. Boss benchmarks: `40-wall-of-flesh-stone-bridge.json`, `41-wall-of-flesh-platform-bridge.json` (results in
+  [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)), `1[0-7]-queen-bee-*.json`
   (results in [bosses/queen-bee.md](bosses/queen-bee.md)), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
@@ -220,7 +227,7 @@ chasms 7 and 10 wide, 126 deep, with ledges; one with Eaters of Souls: the insta
 thought"), `31-chasm-real*` (the corruption_chasm fixture, both ways; its `^` are spikes here) and `32-course-*`
 (explore tunnel / surface and move_to over trees, cacti, bumps, a hill, gaps and a pond). `35-cactus-box-*`: boxed in by
 cacti too tall to jump on an obsidian floor; with a Copper Axe move_to / explore cut the cactus beside them and walk out
-(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-field-ledge-move-to`: on a 2-wide ledge among tall cacti the nearest cut is 3 tiles aside and 3 rows below the feet, out of a Copper Axe's reach (tileBoost -1: 2 rows below the feet); move_to must plan cuts it can make and walk off without stalling (it used to swing at air until the 20 s watchdog). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
+(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-field-ledge-move-to`: on a 2-wide ledge among tall cacti the nearest cut is 3 tiles aside and 3 rows below the feet, out of a Copper Axe's reach (tileBoost -1: 2 rows below the feet); move_to must plan cuts it can make and walk off without stalling (it used to swing at air until the 20 s watchdog). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `42-hellbridge-build-over-lava`: build_platforms Stone Block `clear_above 3` lays 200 tiles out over an Underworld lava sea from an ash shore and tunnels through an ash hill (natural Underworld spawns, auto-defend with the Musket, an Obsidian Skin buff; it can still die to Demon sickles). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
 with Eaters of Souls; variants god, mortal (Wooden Sword, 100 life) and mortal-bow (Platinum Bow, 140 life); a fatal
 fall shows as a worst hit of hundreds, deaths prevented in god mode).
 `38-drown-*`: no drowning — idle at the bottom of a deep steep-walled pond without flippers, explore down at the
@@ -250,6 +257,7 @@ They are regression tests: some may fail until the behaviour they describe is fi
 | `dev_timescale {factor}` | test instance | `dev_status.fastDev` |
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
+| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's centre, velocity, life, Horrified / The Tongue |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 
 Launch options (test instances; ignored with a log line elsewhere): `-llmrender off|minimal|full`,

@@ -139,7 +139,7 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
         Assert.Equal(0, o.WallHits);
         Assert.False(o.Cornered);
         Assert.True(o.MinGap > 0f, $"min gap {o.MinGap}");
-        // 36 tiles (+ a second of its travel) keeps the Hungry out of reach until the last 10%, when the wall is
+        // 44 tiles (+ a second of its travel) keeps the Hungry out of reach until the last 10%, when the wall is
         // faster than the player and closes in whatever it does.
         Assert.InRange(o.HungryHits, 0, 10);
         Assert.InRange(o.Travelled, 800f, 1400f);

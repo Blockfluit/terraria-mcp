@@ -123,7 +123,7 @@ public static class BossFacts
         Tips: new[]
         {
             "Hellbridge: one straight row of blocks (Stone Block) over the Underworld, at least ~1300 tiles long from the summon spot toward the world's middle (engine fights used 1100-1200 tiles), 3+ free rows above it, no lava on it. Build it with build_platforms item \"Stone Block\" in 200-tile pieces.",
-            "attack target \"boss\", weapon Musket + Musket Ball (or Platinum Bow + Jester's Arrow), strategy auto, heal_below 0.5, retreat_below 0, arena {x1, x2} = the bridge's ends: it keeps keep_distance (default 36) tiles ahead of the wall's front edge, running when the gap shrinks and standing to shoot the eyes (defense 0) when it is wide again.",
+            "attack target \"boss\", weapon Musket + Musket Ball (or Platinum Bow + Jester's Arrow), strategy auto, heal_below 0.5, retreat_below 0, arena {x1, x2} = the bridge's ends: it keeps keep_distance (default 44) tiles ahead of the wall's front edge, running when the gap shrinks and standing to shoot the eyes (defense 0) when it is wide again.",
             "Stand at the bridge's end nearer the world's edge to summon; the wall comes from that side and pushes you along the bridge toward the middle.",
             "Drink Ironskin (and Regeneration/Archery/Swiftness if you have them); Obsidian Skin makes a fall into lava survivable. Carry 20+ healing potions (potion sickness: one per minute).",
             "Never fight it without a bridge: ash hills and lava lakes stop you, the wall doesn't stop.",

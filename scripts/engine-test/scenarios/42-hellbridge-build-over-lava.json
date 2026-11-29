@@ -122,5 +122,20 @@
       "tunnelMined": ">=20"
     }
   },
-  "print_result": true
+  "print_result": true,
+  "report": true,
+  "benchmark": {
+    "repeat": 3,
+    "variants": [
+      {
+        "label": "obsidian skin"
+      },
+      {
+        "label": "no buffs",
+        "setup": {
+          "buffs": []
+        }
+      }
+    ]
+  }
 }

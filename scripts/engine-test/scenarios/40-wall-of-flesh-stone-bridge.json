@@ -167,52 +167,65 @@
     "repeat": 3,
     "variants": [
       {
-        "label": "musket auto k36",
-        "params": {
-          "weapon": "Musket",
-          "ammo": "Musket Ball"
-        }
-      },
-      {
-        "label": "musket kite k36",
+        "label": "musket k44 heal 0.75 kill_minions (a)",
         "params": {
           "weapon": "Musket",
           "ammo": "Musket Ball",
-          "strategy": "kite"
+          "heal_below": 0.75,
+          "kill_minions": true
         }
       },
       {
-        "label": "musket kite k44",
+        "label": "musket k44 heal 0.75 kill_minions (b)",
         "params": {
           "weapon": "Musket",
           "ammo": "Musket Ball",
-          "strategy": "kite",
-          "keep_distance": 44
+          "heal_below": 0.75,
+          "kill_minions": true
         }
       },
       {
-        "label": "musket auto k44 heal 0.75",
+        "label": "musket k44 heal 0.75 kill_minions (c)",
         "params": {
           "weapon": "Musket",
           "ammo": "Musket Ball",
-          "keep_distance": 44,
+          "heal_below": 0.75,
+          "kill_minions": true
+        }
+      },
+      {
+        "label": "musket k36 heal 0.75 kill_minions",
+        "params": {
+          "weapon": "Musket",
+          "ammo": "Musket Ball",
+          "heal_below": 0.75,
+          "kill_minions": true,
+          "keep_distance": 36
+        }
+      },
+      {
+        "label": "musket k44 heal 0.75",
+        "params": {
+          "weapon": "Musket",
+          "ammo": "Musket Ball",
           "heal_below": 0.75
         }
       },
       {
-        "label": "bow wooden auto k36",
-        "params": {
-          "weapon": "Platinum Bow",
-          "ammo": "Wooden Arrow"
-        }
-      },
-      {
-        "label": "bow jester kite k40",
+        "label": "bow jester k44 heal 0.75 kill_minions + Archery",
         "params": {
           "weapon": "Platinum Bow",
           "ammo": "Jester's Arrow",
-          "strategy": "kite",
-          "keep_distance": 40
+          "heal_below": 0.75,
+          "kill_minions": true
+        },
+        "setup": {
+          "buffs": [
+            {
+              "name": "Archery",
+              "seconds": 480
+            }
+          ]
         }
       }
     ]

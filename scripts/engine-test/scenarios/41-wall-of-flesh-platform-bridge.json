@@ -1,6 +1,6 @@
 {
   "name": "wall of flesh, wood platform hellbridge 1520 long",
-  "why": "Wall of Flesh benchmark: the same bridge of Wood Platforms (lasers from the lower eye pass through, the player could drop through)",
+  "why": "Wall of Flesh benchmark: the same bridge of Wood Platforms (lasers from below pass through, the player could drop through)",
   "anchor": {
     "dx": 0,
     "above_bottom": 110
@@ -167,17 +167,20 @@
     "repeat": 3,
     "variants": [
       {
-        "label": "musket k36",
+        "label": "musket k44 heal 0.75",
         "params": {
           "weapon": "Musket",
-          "ammo": "Musket Ball"
+          "ammo": "Musket Ball",
+          "heal_below": 0.75
         }
       },
       {
-        "label": "bow jester k36",
+        "label": "musket k44 heal 0.75 kill_minions",
         "params": {
-          "weapon": "Platinum Bow",
-          "ammo": "Jester's Arrow"
+          "weapon": "Musket",
+          "ammo": "Musket Ball",
+          "heal_below": 0.75,
+          "kill_minions": true
         }
       }
     ]
