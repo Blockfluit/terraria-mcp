@@ -166,9 +166,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _ => NPC.ShieldStrengthTowerStardust,
     };
 
-    /// <summary>target "pillar" (<see cref="PillarRules.StepFor"/>): while its shield holds, every visible hostile within
-    /// the radius, nearest first (waiting in place while none is in sight: they keep coming); once it is down, the
-    /// pillar itself as a boss. Null: go on with the usual tick.</summary>
+    /// <summary>target "pillar" (<see cref="PillarRules.StepFor"/>): the pillar is the boss of the fight (kiting around
+    /// it inside the arena, evasion against everything near), and while its shield holds the shots go at its enemies
+    /// (<see cref="PickPillarEnemy"/>); once it is down, at the pillar. Ends when the pillar dies. Null: go on.</summary>
     private GameTaskStatus? TickPillar(GameCtx ctx, (int Id, int Type, uint Since) pl)
     {
         var pn = Main.npc[pl.Id];
@@ -183,38 +183,42 @@ public sealed class AttackTask : IGameTask<GameCtx>
             }
             return Finish(ctx, killed ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, killed ? $"destroyed the {name}" : $"the {name} is gone");
         }
+        if (_id != pl.Id)
+        {
+            StopMove(ctx);
+            _all = false;
+            SetTarget(pn);
+        }
         var kind = PillarRules.PillarOf(pl.Type)!.Value;
-        if (PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar)
+        bool down = PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar;
+        if (down && !_pillarDownNoted)
         {
-            if (_id != pl.Id)
-            {
-                StopMove(ctx);
-                _all = false;
-                SetTarget(pn);
-                RecentEvents.Add($"attack: the {name}'s shield is down: attacking the pillar");
-            }
-            return null;
+            _pillarDownNoted = true;
+            RecentEvents.Add($"attack: the {name}'s shield is down: attacking the pillar");
         }
-        _all = true;
-        var cur = Main.npc[_id];
-        if (_id != pl.Id && cur.active && cur.type == _type && cur.life > 0) return null; // the usual all-mode tick
-        _skipped.Clear();
-        var c = ctx.Player.Center / 16f;
-        if (TargetRules.PickNearest(CombatKit.VisibleNpcs(ctx.Player).Where(n => n.Id != pl.Id), c.X, c.Y, _radius) is { } next)
-        {
-            SetTarget(Main.npc[next.Id]);
-            return null;
-        }
-        return WaitForPillarEnemies(ctx);
+        return null;
     }
 
-    private GameTaskStatus WaitForPillarEnemies(GameCtx ctx)
+    private bool _pillarDownNoted;
+
+    /// <summary>Celestial enemies that hurt from afar (shot first while a pillar's shield holds).</summary>
+    private static bool IsCelestialShooter(int type) => type is NPCID.VortexRifleman or NPCID.VortexSoldier or NPCID.NebulaBrain
+        or NPCID.NebulaSoldier or NPCID.NebulaBeast or NPCID.StardustSoldier or NPCID.SolarDrakomire or NPCID.SolarDrakomireRider;
+
+    /// <summary>While a pillar's shield holds: the enemy to shoot (<see cref="PillarRules.PickEnemy"/>), or null.</summary>
+    private NPC? PickPillarEnemy(Player p, float range)
     {
-        StopMove(ctx);
-        ControlState.Pending = default;
-        Progress = $"waiting for the pillar's enemies (none in sight within {_radius:0} tiles); killed {_stats.Kills.Count}";
-        Result = _stats.Result(Main.GameUpdateCount);
-        return GameTaskStatus.Running;
+        var screen = Visibility.Screen;
+        var list = new List<PillarRules.Enemy>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.life <= 0 || n.whoAmI == _id || !TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
+            if (!Visibility.IsEntityVisible(n, screen, p)) continue;
+            var o = CombatKit.Offset(p, n);
+            list.Add(new PillarRules.Enemy(n.whoAmI, o.Length(), CombatKit.LineOfSight(p, n), n.life, IsCelestialShooter(n.type),
+                n.type == NPCID.SolarSolenian && n.velocity.Length() / 16f > PillarRules.SelenianRollSpeed));
+        }
+        return PillarRules.PickEnemy(list, range) is { } id ? Main.npc[id] : null;
     }
 
     private GameTaskStatus TickInner(GameCtx ctx)
@@ -550,6 +554,18 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 aimAt = gp;
                 fire = CombatStance.ShouldFire(w.Style, CombatKit.Offset(p, gp).Length(), w.Reach, true);
                 if (gp != npc && _minion?.Id != gp.whoAmI) _minion = (gp.whoAmI, gp.type, Main.GameUpdateCount);
+            }
+            else fire = false;
+        }
+        else if (_pillar != null && _boss && PillarRules.PillarOf(npc.type) is { } pk
+                 && PillarRules.StepFor(PillarShield(pk)) == PillarRules.Step.ClearShield)
+        {
+            // A pillar's shield: its enemies, nearest first (the pillar can't be hurt yet).
+            if (PickPillarEnemy(p, Math.Max(LongFireTiles, BossMovement.BossFireTiles(strategy, _keep))) is { } pe)
+            {
+                aimAt = pe;
+                fire = true;
+                if (_minion?.Id != pe.whoAmI) _minion = (pe.whoAmI, pe.type, Main.GameUpdateCount);
             }
             else fire = false;
         }
@@ -1104,7 +1120,6 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var candidates = CombatKit.VisibleNpcs(p).Where(n => !_skipped.Contains(n.Id));
         if (TargetRules.PickNearest(candidates, c.X, c.Y, _radius) is not { } next)
         {
-            if (_pillar != null) return WaitForPillarEnemies(ctx); // its enemies keep coming until the shield drops
             int n = _stats.Kills.Count;
             string skipped = _skipped.Count > 0 ? $", skipped {_skipped.Count} out of reach/sight" : "";
             return Finish(ctx, GameTaskStatus.Succeeded, $"no hostiles left within {_radius:0} tiles: killed {n}{skipped}");

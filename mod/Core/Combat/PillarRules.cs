@@ -42,6 +42,23 @@ public static class PillarRules
         return best;
     }
 
+    /// <param name="Shooter">It hurts from afar (Storm Diver, Vortexian, Nebula Floater, Predictor, Evolution Beast,
+    /// Stargazer, Drakomire and its rider: most of the damage at the pillars): shot first.</param>
+    /// <param name="Reflecting">A Selenian rolling (it reflects most projectiles back): never shot.</param>
+    public readonly record struct Enemy(int Id, float Dist, bool LineOfSight, int Life, bool Shooter = false, bool Reflecting = false);
+
+    /// <summary>A Selenian moving faster than this (tiles/tick) is rolling with its blades out (it reflects shots then).</summary>
+    public const float SelenianRollSpeed = 0.25f;
+
+    /// <summary>While the shield holds: the nearest shooter in line of sight within <paramref name="range"/> tiles, else
+    /// the nearest enemy (the near ones are the ones about to hit); never a reflecting Selenian. Null: none.</summary>
+    public static int? PickEnemy(IEnumerable<Enemy> enemies, float range)
+    {
+        var ok = enemies.Where(e => e.LineOfSight && e.Life > 0 && e.Dist <= range && !e.Reflecting).ToList();
+        var shooter = ok.Where(e => e.Shooter).OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
+        return shooter ?? ok.OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
+    }
+
     /// <summary>"Solar Pillar shield: 37 kills left" / "Solar Pillar shield down: 12000/20000 life", for progress.</summary>
     public static string Status(Pillar p, int shieldLeft, int life, int lifeMax) =>
         shieldLeft > 0 ? $"{Name(p)} shield: {shieldLeft} kills left (kill its enemies near it)"

@@ -136,6 +136,15 @@ full kit (Shroomite armour, wings + Lightning Boots, 500 life, Ranger Emblem, Cr
 Wrath/Lifeforce/Rage, Heart Lantern + Campfire) it won 3 of 3 in ~115 s; the Megashark + Crystal Bullets 6 of 6 in
 ~210 s; without the accessories and extra buffs 0 of 5. **Its death starts the Lunar Events at once.**
 
+## The Lunar Events: four Celestial Pillars
+
+The Cultist's death raises four pillars ([bosses/lunar-pillars.md](bosses/lunar-pillars.md)); `get_state.lunar` lists
+them (map icons) with each shield's kills left. `attack target "pillar"` takes the nearest: it kites around it, shoots
+its enemies (shooters first) until 100 have died in its zone, then the pillar. In god mode it destroys each pillar in
+8-10 min. **Mortal, with the Cultist kit, every run died first (0 of 56)**: a life is worth ~5-35 shield kills (the
+Vortex Pillar's Storm Divers end a life in ~30 s). The shield count survives deaths, so a pillar can be cleared over
+several lives; better armour and more potions are the way to fewer. Order: Stardust, Nebula, Solar, Vortex.
+
 ## What the mod already covers / gaps
 
 - **Altars** (verified in the engine, scenario `67-hardmode-altar-ore-chain.json`): `collect {x, y, allow_altar: true}`
@@ -175,5 +184,6 @@ Wrath/Lifeforce/Rage, Heart Lantern + Campfire) it won 3 of 3 in ~115 s; the Meg
   ([bosses/golem.md](bosses/golem.md)).
 - Lunatic Cultist: `attack target "boss"` (real one only, ritual broken from the far side, long range); progress
   says RITUAL and lists its summons ([bosses/lunatic-cultist.md](bosses/lunatic-cultist.md)).
+- Celestial Pillars: `attack target "pillar"`; `get_state.lunar` ([bosses/lunar-pillars.md](bosses/lunar-pillars.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
   puts armour/accessories straight into the equipment slots.

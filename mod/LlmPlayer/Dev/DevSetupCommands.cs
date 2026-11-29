@@ -71,6 +71,7 @@ public static class DevSetupCommands
                 Shots = Main.projectile.Where(pr => pr.active && pr.hostile).Select(pr => new
                 {
                     pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.damage,
+                    pr.identity, pr.rotation, pr.width, pr.height, Ai = pr.ai, LocalAi = pr.localAI,
                 }).ToList(),
                 // The player's own projectiles (where a Daedalus Stormbow volley starts, how arrows fly and whether they
                 // reach the target: aim debugging); minions and sentries are flagged.

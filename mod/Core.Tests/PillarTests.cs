@@ -33,6 +33,21 @@ public class PillarTests
     }
 
     [Fact]
+    public void PickEnemy_NearestInSightAndRange()
+    {
+        var e = new[] { new PillarRules.Enemy(1, 5f, false, 100), new PillarRules.Enemy(2, 12f, true, 100),
+            new PillarRules.Enemy(3, 8f, true, 100), new PillarRules.Enemy(4, 60f, true, 100) };
+        Assert.Equal(3, PillarRules.PickEnemy(e, 50f));
+        Assert.Null(PillarRules.PickEnemy(new[] { new PillarRules.Enemy(4, 60f, true, 100) }, 50f));
+        // A shooter in range first; a rolling Selenian never.
+        var f = new[] { new PillarRules.Enemy(1, 5f, true, 100), new PillarRules.Enemy(2, 30f, true, 100, Shooter: true),
+            new PillarRules.Enemy(3, 2f, true, 100, Reflecting: true) };
+        Assert.Equal(2, PillarRules.PickEnemy(f, 50f));
+        Assert.Equal(1, PillarRules.PickEnemy(f.Where(x => !x.Shooter), 50f));
+
+    }
+
+    [Fact]
     public void Status_Text()
     {
         Assert.Contains("37 kills left", PillarRules.Status(Pillar.Solar, 37, 20000, 20000));
