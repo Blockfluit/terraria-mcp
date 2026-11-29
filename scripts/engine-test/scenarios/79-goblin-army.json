@@ -1,0 +1,484 @@
+{
+ "name": "Goblin Army on open ground (arena over the world spawn, the army already arrived)",
+ "why": "benchmark: can the character beat a Goblin Army (the Goblin Tinkerer: Rocket Boots, Tinkerer's Workshop, reforging)? In instance 0 an army camped the spawn bed and killed the bot on every respawn. dev_setup invasion starts one that has already reached the world spawn; the arena is a 600-wide stone floor in the sky above it (invasion goblins spawn on the ground 60-85 tiles from the player, near the army's x and above the surface layer's bottom). 6 rounds of attack all (60 s) with 8 s waits (auto-defend), ~6.5 min. Variants: the real pre-hardmode kit (Platinum Bow / Musket, 300 life) and the post-WoF kit (Adamantite, Repeater, 400 life, hardmode: Goblin Summoners); on the floor or on a 31-wide platform perch 10 tiles up (goblins walk and jump ~5 tiles). Results: docs/hardmode-plan.md (Goblin Army)",
+ "anchor": {
+  "dx": 0
+ },
+ "terrain": [
+  {
+   "x1": -160,
+   "y1": -60,
+   "x2": 460,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -150,
+   "y1": 1,
+   "x2": 450,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "bench_items": [
+  "Tattered Cloth"
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 150,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 300
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 500
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 14
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 2
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "wear": [
+   "Wood Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 480
+   }
+  ],
+  "time": "8:00",
+  "hardmode": false,
+  "god": false,
+  "invasion": "goblin army"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "pre-HM bow Unholy, floor, auto",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Unholy Arrow"
+    }
+   },
+   {
+    "label": "pre-HM bow Unholy, floor, kite 15",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Unholy Arrow",
+     "strategy": "kite",
+     "keep_distance": 15
+    }
+   },
+   {
+    "label": "pre-HM Musket, floor, auto",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    }
+   },
+   {
+    "label": "pre-HM bow Unholy, perch, hold",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Unholy Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 135,
+       "y1": -10,
+       "x2": 165,
+       "y2": -10,
+       "tile": "Platforms"
+      }
+     ],
+     "y": -11
+    }
+   },
+   {
+    "label": "post-WoF Repeater Unholy, floor, auto",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Adamantite Repeater"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Adamantite Mask",
+      "Adamantite Breastplate",
+      "Adamantite Leggings",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "hardmode": true
+    }
+   },
+   {
+    "label": "post-WoF Repeater Unholy, perch, hold",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Adamantite Repeater"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Adamantite Mask",
+      "Adamantite Breastplate",
+      "Adamantite Leggings",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "hardmode": true,
+     "place_tiles": [
+      {
+       "x1": 135,
+       "y1": -10,
+       "x2": 165,
+       "y2": -10,
+       "tile": "Platforms"
+      }
+     ],
+     "y": -11
+    }
+   },
+   {
+    "label": "pre-HM bow Unholy, floor, auto, 5 town NPCs",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Unholy Arrow"
+    },
+    "setup": {
+     "despawn": [
+      "Arms Dealer",
+      "Demolitionist",
+      "Nurse",
+      "Guide",
+      "Merchant"
+     ],
+     "spawn": [
+      {
+       "npc": "Arms Dealer",
+       "x": 140,
+       "y": 0
+      },
+      {
+       "npc": "Demolitionist",
+       "x": 145,
+       "y": 0
+      },
+      {
+       "npc": "Nurse",
+       "x": 150,
+       "y": 0
+      },
+      {
+       "npc": "Guide",
+       "x": 155,
+       "y": 0
+      },
+      {
+       "npc": "Merchant",
+       "x": 160,
+       "y": 0
+      }
+     ]
+    }
+   },
+   {
+    "label": "pre-HM Molten armour + Molten Fury Hellfire, 400 life, buffs, floor, auto",
+    "params": {
+     "weapon": "Molten Fury",
+     "ammo": "Hellfire Arrow"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Molten Fury"
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 300
+      },
+      {
+       "name": "Healing Potion",
+       "count": 20
+      },
+      {
+       "name": "Ironskin Potion",
+       "count": 2
+      }
+     ],
+     "wear": [
+      "Molten Helmet",
+      "Molten Breastplate",
+      "Molten Greaves",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "post-WoF Titanium + buffs, GHP, floor, auto",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow",
+     "heal_below": 0.6
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Adamantite Repeater"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "hardmode": true,
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 480
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

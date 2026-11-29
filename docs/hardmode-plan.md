@@ -22,7 +22,7 @@ Character going in (see [gear-plan.md](gear-plan.md)): ranged (Musket, Platinum 
 | 7 | **Armour**: ranged helmet (Mask/Hat) + breastplate + leggings of the best tier | Cobalt 23, Mythril 27, Palladium 32, Adamantite 36, Titanium 49 defense (engine, set bonus included) |
 | 8 | **Souls of Night** (and Light) from underground Corruption (Hallow) enemies, hardmode | the summons; Soul of Night also Demon Wings |
 | 9 | **Daedalus Stormbow** (Hallowed Mimic, 1 in 5) if one shows up | the Destroyer weapon: in the engine nothing else the character can get before a mechanical boss came close ([bosses/destroyer.md](bosses/destroyer.md), "Without a Stormbow"); without one, do the Twins first |
-| 10 | **Wings** (Soul of Flight from Wyverns in the sky; Angel/Demon Wings = 10 Feather + 20 Soul of Flight + 15 Soul of Light/Night, Mythril Anvil) | mobility: every Destroyer guide flies above it; without wings this character can only run |
+| 10 | **Wings**: **Fairy Wings** (20 Soul of Flight + 99 Pixie Dust; Angel/Demon = 10 Feather + 20 Soul of Flight + 15 Soul of Light/Night), Mythril Anvil; Souls of Flight from Wyverns on a sky floor at night | mobility: the Twins lost every fight on foot; [the route below](#wings-boots-hallowed-and-chlorophyte-gear-the-route) (sky staircase, Wyvern farm, Goblin Army for Rocket Boots) |
 | 11 | **Greater Healing Potions** (3 Bottled Water + 3 Pixie Dust + 1 Crystal Shard → 3, at a Bottle; Hallow) | 150 instead of 100 per potion, the same one-a-minute sickness |
 | 12 | **The Destroyer** (Mechanical Worm), then **the Twins** (Mechanical Eye), then **Skeletron Prime** (Mechanical Skull) | below |
 | 13 | **Plantera** (break a Plantera's Bulb in the Underground Jungle, after all three) | dig a 160x22+ room beside the bulb, no platform rows, kite 28: [bosses/plantera.md](bosses/plantera.md) |
@@ -110,6 +110,258 @@ with no platform rows**, `strategy "kite", keep_distance 28` won 9 of 9 (2.5-3.5
 of 21. Ranger Emblem + Cross Necklace + Philosopher's Stone and a Heart Lantern + Campfire halve the damage taken.
 Her drops open the Jungle Temple (Temple Key → Golem) and Chlorophyte gear.
 
+## Wings, boots, Hallowed and Chlorophyte gear: the route
+
+What the Twins, Skeletron Prime and Plantera benchmarks assumed (wings + Lightning Boots, Hallowed armour, Megashark +
+Crystal Bullets, 500 life) and how the character gets it fairly. Recipes read from the game (`list_recipes {name,
+craftable_only: false}`, test instance 1); drop facts from terraria.wiki.gg (Classic, 1.4.4); fights and farms measured
+in test instance 1 with scenarios 77-82 (terrain built from scratch in the sky or in a cleared box; nothing of the copy's
+terrain was used). Every number below is engine-measured unless marked "wiki".
+
+### Recipes (read from the game)
+
+| Item | Recipe | Station |
+|---|---|---|
+| **Angel Wings** / **Demon Wings** | 10 Feather + 20 Soul of Flight + 15 Soul of Light / Night | Mythril Anvil |
+| **Fairy Wings** | 20 Soul of Flight + 99 Pixie Dust | Mythril Anvil |
+| Harpy Wings | 20 Soul of Flight + 1 Giant Harpy Feather (Harpies in hardmode, 0.67%, wiki) | Mythril Anvil |
+| Spectre Boots | Hermes Boots (or Flurry / Sailfish / Dunerider Boots) + Rocket Boots | Tinkerer's Workshop |
+| Lightning Boots | Spectre Boots + Anklet of the Wind + Aglet | Tinkerer's Workshop |
+| Frostspark Boots | Lightning Boots + Ice Skates | Tinkerer's Workshop |
+| Goblin Battle Standard | 10 Tattered Cloth + 5 wood (starts a Goblin Army) | Loom |
+| Hallowed Repeater | 12 Hallowed Bar | Mythril Anvil |
+| Hallowed Mask / Helmet, Plate Mail, Greaves | 12, 24, 18 Hallowed Bar (54 for the set) | Mythril Anvil |
+| **Pickaxe Axe** / **Drax** | 18 Hallowed Bar + 1 Soul of Fright + 1 Soul of Might + 1 Soul of Sight | Mythril Anvil |
+| Chlorophyte Bar | 5 Chlorophyte Ore | Adamantite Forge |
+| Chlorophyte Bullet | 60 Musket Ball + 1 Chlorophyte Bar → 60 | Mythril Anvil |
+| Chlorophyte Arrow | 1 Chlorophyte Bar → 150 | Mythril Anvil |
+| Chlorophyte Shotbow / Pickaxe / Helmet | 12 / 18 / 12 Chlorophyte Bar | Mythril Anvil |
+| **Megashark** | Minishark + Illegal Gun Parts + 5 Shark Fin + 20 Soul of Might | Mythril Anvil |
+| Crystal Bullet | 100 Musket Ball + 1 Crystal Shard → 100 | Mythril Anvil |
+| Greater Healing Potion | 3 Bottled Water + 3 Pixie Dust + 1 Crystal Shard → 3 | Bottle |
+| Avenger Emblem | Ranger (any) Emblem + 5 Soul of Might + 5 Sight + 5 Fright | Tinkerer's Workshop |
+
+No recipe (found or bought): Hermes Boots (Gold Chests underground/cavern ~13-17%, wiki), Aglet (surface chests 9%),
+Anklet of the Wind (Ivy Chests in the Underground Jungle 22%), **Rocket Boots** (Goblin Tinkerer, 5 gold),
+Tinkerer's Workshop (Goblin Tinkerer), Minishark (Arms Dealer 35 gold), Illegal Gun Parts (Arms Dealer, night,
+20 gold), Shark Fin (Sharks in the Ocean, 95%), Hallowed Bar (only the mechanical bosses, 15-30 each).
+
+Wing stats (wiki; the mod reads the real values from the game, [flight.md](flight.md)): Angel/Demon 1.67 s of flight,
+32 mph; **Fairy and Harpy 2.17 s, 35 mph** (better than Angel/Demon); Fledgling 0.42 s (Skyware chests, pre-hardmode).
+
+**Which wings first: Fairy Wings.** They need no Feathers and no Souls of Light/Night, only 99 Pixie Dust (Pixies on
+the surface Hallow by day, wiki: common) plus the 20 Souls of Flight every wing needs, and they fly longer than Angel
+Wings. Pixie Dust is needed anyway for Greater Healing Potions. Angel/Demon Wings are the fallback when the Hallow is
+hard to reach (Feathers came at ~5-8 per 5 minutes in the sky farm, Souls of Light/Night from the cavern farm below).
+
+### Souls of Flight: Wyverns in the sky
+
+Wyverns spawn only in hardmode at sky height (above 0.35 x worldSurface; ~227 on the large world) and away from town
+NPCs; 4000 life over 15 segments (head contact 80, body 40), they fly through blocks at ~2x the Hermes Boots' speed and
+always drop 5-10 Souls of Flight **at the head** (wiki).
+
+What the mod does (new in this round):
+
+- `attack` (any non-boss target) now dodges every other visible hostile within 16 tiles and the hostile shots coming in,
+  not only its target (before, a Wyvern's other 14 segments, a Harpy flock or a Goblin crowd were invisible to the
+  plain attack's evasion; auto-defend already saw them).
+- **Worm enemies** (segments sharing the head's life: Wyverns, Bone Serpents, Diggers ...): picking any segment targets
+  the head; each shot goes at the segment worth most (defense, distance, neighbours for piercing arrows) and is led by
+  the segment's motion seen from its positions (body segments report no velocity; also used by auto-defend's forecast).
+- `attack`'s result has `dropsAt: [{name, x, y}]`: where kills were seen dying. A Wyvern's souls fell 30-50 tiles from
+  the segment shot and ~20 tiles up; `pick_up_items` from the player's spot (radius ≤ 40) missed them until the
+  player walked under the spot.
+
+Benchmark 77 (one spawned Wyvern on a 320-wide stone floor at y 215, natural Harpy spawns, 400 life, Hermes Boots,
+Adamantite Repeater, `attack {target: "all", radius: 40, heal_below: 0.5, retreat_below: 0}`, 3 runs each; every
+surviving run killed the Wyvern):
+
+| Variant | Deaths | Fight s | Damage | Hits | Potions |
+|---|---|---|---|---|---|
+| Adamantite, auto, Unholy Arrows, Healing Potions | 0 | 14-21 | 378 | 9 | 0.3 |
+| Adamantite, kite 15, Unholy | 0 | 21-24 | 319 | 8 | 0.7 |
+| Adamantite, auto, Jester's Arrows | **2** | 16-23 | 389 | 10 | 0.3 |
+| Adamantite, auto, Wooden Arrows | **3** | (died) | 531 | 14 | 1.0 |
+| Titanium, auto, Unholy | 0 | | 321 | 8 | 0.3 |
+| Adamantite + Ironskin/Regeneration/Endurance, Greater Healing, heal 0.6, auto, Unholy | 0 | 13-17 | 262 | 8 | 0.3 |
+| Titanium + the same buffs, auto, Unholy | 0 | 18-33 | 296 | 12 | 0.7 |
+| Adamantite + buffs, **hold**, Unholy | 0 | 13-178 | 302 | 31 | 0.3 (one run stood 3 min in a Harpy flock: 55 Harpy hits) |
+
+- **Kill it fast, don't try to outrun it**: it is twice as fast as the player; dodges started 1-2 times a fight and the
+  hits (60-75 from the head) come anyway. Unholy Arrows (piercing: one arrow hits several segments) killed it in ~12 s
+  (~30 arrows); Wooden Arrows lost every fight, Jester's 2 of 3.
+- With the buffs and Greater Healing Potions a Wyvern costs ~250 life: fine at 400 life with heal_below 0.6.
+- `kite` and `hold` are not better than auto (hold stands still in Harpy flocks).
+
+Benchmark 78 (the farm: idle 5 game minutes on that floor, natural spawns, auto-defend with the Adamantite Repeater and
+Unholy Arrows only, Ironskin + Regeneration + Endurance, Greater Healing at 0.6, then `pick_up_items {radius: 40}`):
+
+| Time | Deaths | Damage | Hits | Potions | Kills | Feathers | Souls of Flight |
+|---|---|---|---|---|---|---|---|
+| noon | 0 | 483 | 20 | 1.3 | 15 | 5.0 | 3.0 |
+| night (22:00) | 0 | 706 | 29 | 2.0 | 22 | 8.3 | 13.3 |
+
+- **Farm at night**: more Harpies (the cap is 10 at night vs 7 by day, wiki) and Wyverns: ~13 Souls of Flight and ~8
+  Feathers per 5 minutes. 20 souls ≈ 8-10 minutes of night; 10 Feathers ≈ 6 minutes. Some souls were left 40+ tiles
+  away (`pick_up_items` radius) in a few runs: walk under each `dropsAt` spot.
+- Harpy feathers (projectiles) were most hits by number, Wyverns most damage.
+
+### Getting up there without wings (benchmark 81)
+
+The floor must be at sky height (y below 0.35 x worldSurface; with y ≥ ~210 on the large world gravity is still normal:
+the low-gravity band starts higher). From a surface-height floor `build_platforms` with `rows` and `spacing 45` gives
+each upper row a support column from the row below (max 50), so two calls climb ~360 tiles (~400 Wood Platforms):
+a staircase of short rows works where one tall column doesn't (a support column is only built as high as the player
+can reach from the row below: a single 45-tall column stalled after 7 tiles). Engine (scenario 81, pass, ~210 game s,
+~850 Wood Platforms): from the floor at y F (surface), X = a clear column:
+
+```json
+build_platforms {"x1": X, "x2": X+5, "y": F, "rows": 20, "spacing": 5}
+build_platforms {"x1": X, "x2": X+5, "y": F-95, "rows": 20, "spacing": 5}
+build_platforms {"x1": X, "x2": X+5, "y": F-190, "rows": 20, "spacing": 5}
+build_platforms {"x1": X, "x2": X+5, "y": F-285, "rows": 16, "spacing": 5}
+build_platforms {"x1": X+6, "x2": X+105, "y": F-360}
+```
+
+(each call starts on the previous call's top row; the last is the 100-wide arena floor; repeat it for a wider one.)
+`get_state` biome reads `space` once the player is at sky height. Fair: the player builds it with real placement and
+sees what it builds. Do it far from town (town NPCs within ~240x150 tiles block Wyvern spawns, wiki).
+
+### Souls of Light / Night (only for Angel/Demon Wings and the mechanical summons)
+
+1 in 5 from most enemies killed in the cavern layer (or the Underworld) while the player is in the Hallow (Light) or
+Corruption (Night), hardmode (wiki; not from statue spawns, bosses' minions or the small slimes). Benchmark 80: idle
+5 game minutes with auto-defend in a lit 140x14 tunnel inside a 260x120 box of Ebonstone / Pearlstone 400 tiles below
+the surface layer (cavern layer), Adamantite kit, 400 life, Ironskin/Regeneration/Endurance, Greater Healing at 0.6:
+
+| Biome | Runs | Deaths | Damage | Hits | Kills | Souls | Other drops |
+|---|---|---|---|---|---|---|---|
+| Corruption | 3 | **2** | 977 | 27 | 79 | Soul of Night 3.0 (0, 3, 6) | Cursed Flame 3 |
+| Hallow | 2 (1 setup timeout) | **2** | 453 | 10 | 31 | 0 | (the biome probably didn't register: no Hallow enemy in the hit list; Skeleton Archers' Flaming Arrows killed the player) |
+
+- Slow and deadly with the early-hardmode kit: World Feeders' Vile Spit (spit counts as a kill but drops nothing),
+  Cursed Flames, Corrupt Mimics; ~1 soul a minute at best. Another reason for **Fairy Wings** (no Souls of
+  Light/Night). The Mechanical Worm needs 6 Souls of Night, the Eye 6 Light, the Skull 3 + 3: farm those in short
+  trips with the Titanium kit, picking up after every fight (`pick_up_items`; one run left 48 items in reach of a 20 s
+  pick-up).
+- A first version (220 below the surface layer: not yet the cavern layer) got 97 kills and no soul; one with Pearlstone
+  Brick background walls got no spawns at all (player-placed walls stop natural spawns).
+
+### Lightning Boots and the Goblin Army
+
+Lightning Boots = Spectre Boots (Hermes Boots + **Rocket Boots**) + Anklet of the Wind + Aglet at a **Tinkerer's
+Workshop**. Rocket Boots and the Workshop are sold only by the **Goblin Tinkerer**, who appears bound in the cavern
+layer once a Goblin Army has been beaten (`find {category: "npc", name: "Goblin"}` while exploring caves, then
+`talk_to_npc` frees him; he moves into a free house: `check_housing` / `build_house`). He also reforges and sells the
+Toolbelt; his Workshop combines most accessories. Hermes Boots: Gold Chests (underground/cavern), Aglet: surface chests,
+Anklet of the Wind: Ivy Chests in the Underground Jungle (`loot_chest`); Spectre Boots alone already give the sprint +
+rocket flight, Lightning Boots add speed. Until then: Hermes Boots (the benchmarks above used them).
+
+The Goblin Army (wiki for the rules; the pages of the Goblin Army and the Tinkerer couldn't be fetched this round, so
+these are the commonly known Classic facts): it comes by day after a Shadow Orb / Crimson Heart was broken (or from a
+Goblin Battle Standard), marches to the world spawn and spawns its goblins on the surface around players near it until
+its points are killed (120 points on this world: get_state's worldEvents shows `goblin army (N% left)`, the progress
+bar). It doesn't time out. Classic pre-hardmode: Peons, Thieves, Warriors (melee), Archers (arrows), Sorcerers (teleport
+next to the player, Chaos Balls); in hardmode also Goblin Summoners / Warlocks (Shadowflame Apparitions that fly
+through blocks). Drops: Tattered Cloth, Spiky Balls, Harpoon (rare).
+
+Benchmark 79 (`attack` rounds; `dev_setup invasion: "goblin army"`: an army that has already reached the world spawn; a 600-wide stone
+floor in the sky above it; 6 rounds of `attack {target: "all", radius: 40, heal_below: 0.5, retreat_below: 0}` (60 s)
+with 8 s waits in between (auto-defend on), ~6.5 game minutes; 3 runs each; "left %" = the army's points left at the
+end, 0 = beaten; perch = a 31-wide platform row 10 tiles above the floor):
+
+| Variant | Deaths | Beaten | Left % | Hits | Main hitters |
+|---|---|---|---|---|---|
+| real pre-HM kit (Wood Helmet, Ancient Shadow, 300 life, Lesser Healing, Ironskin): Platinum Bow + Unholy, floor, auto | 1 | 0 | 47 | 38 | Archer arrows, Thieves, Chaos Balls |
+| the same, kite 15 | **3** | 0 | 53 | 59 | |
+| the same, Musket, auto | 1 | 0 | 51 | 85 | melee goblins (the Musket kills too slowly) |
+| the same, bow on the perch, hold | 2 | 0 | 56 | 57 | arrows and Chaos Balls (they reach the perch) |
+| the same, bow, floor, auto, **5 town NPCs** next to the player | **0** | 1 | 16 | 32 | arrows only |
+| Molten armour + Molten Fury + Hellfire Arrows, 400 life, Healing Potions, Ironskin/Regeneration/Endurance, auto | **0** | **2** | 16 | 52 | |
+| post-WoF: Adamantite + Repeater + Unholy, 400 life, Greater Healing, hardmode (Summoners), floor, auto | 1 | 0 | 35 | 77 | Thieves, Shadowflame Apparitions |
+| post-WoF, perch, hold | **3** | 0 | 68 | 65 | |
+| post-WoF Titanium + buffs, Greater Healing, heal 0.6, floor, auto | **0** | **2** | 11 | 67 | |
+
+Benchmark 79-defend (the same army and arena, but the character only **stands its ground with auto-defend**: `wait
+{"seconds": 60}` x 6, auto-defend on with the chosen weapon, quick heal 0.5; 3 runs each):
+
+| Variant | Deaths | Beaten | Left % | Hits | Kills |
+|---|---|---|---|---|---|
+| real pre-HM kit, Platinum Bow + Unholy | **3** | 0 | 51 | 48 | 66 |
+| real pre-HM kit, Musket | **3** | 0 | 75 | 36 | 32 |
+| real pre-HM kit, bow + Unholy, **5 town NPCs** beside it | **0** | **3** | 0 | 24 | 62 |
+| Molten armour + Molten Fury + Hellfire, 400 life, Ironskin/Regeneration/Endurance | **0** | **3** | 0 | 22 | 87 |
+| post-WoF Adamantite + Repeater + Unholy, 400 life (hardmode: Summoners) | **0** | **3** | 0 | 31 | 97 |
+
+**The strategy** (what won):
+
+1. **Stand your ground and let auto-defend fight** (`set_reflexes {"auto_defend": true, "weapon": ..., "ammo":
+   "Unholy Arrow", "quick_heal_threshold": 0.5}`, then `wait {"seconds": 60}` again and again while `get_state`'s
+   worldEvents lists `goblin army (N% left)`): auto-defend shoots the threat that will be nearest soonest and only
+   steps out of predicted contact; `attack {target: "all"}` walks toward each next goblin, into the crowd (with the
+   same kits: 3 of 18 such runs beat the army, 11 died; standing: 9 of 9 with the gear below). An army took ~6 game
+   minutes.
+2. **Gear for it**: Molten armour + Molten Fury (Hellfire Arrows) at 400 life with Ironskin, Regeneration and
+   Endurance (pre-hardmode), or the Adamantite/Titanium kit in hardmode: no deaths, ~100 damage taken.
+3. **With the real pre-hardmode kit** (300 life, ~15 defense): only **in town** (5 town NPCs fighting beside the
+   player: 3 of 3 beaten, no deaths; alone: 0 of 3, every run died, mostly to Goblin Archers' arrows). Stand on flat
+   ground among the houses, not in one (NPC houses are protected).
+4. **Not**: kite (runs into the next group: 3 of 3 deaths), a platform perch (Archers' arrows and Chaos Balls reach it
+   and Sorcerers teleport onto it: 5 of 6 deaths), the Musket (too slow for a crowd).
+5. Seen in the copy: the army spawned around the player wherever it stood on the surface (also at a bed ~1000 tiles
+   from the world spawn) and killed it again on every respawn there (the instance-0 death loop). Before a fight, put
+   the coins in a chest or Piggy Bank (a death drops half of them); if the bed is outside town, sleep in a bed in town
+   first (`use_bed`) so a respawn lands among the NPCs.
+6. Afterwards `pick_up_items` (Tattered Cloth: 10 + 5 wood at a Loom make a Goblin Battle Standard for another army),
+   and find the **Goblin Tinkerer** bound in the cavern layer (`explore_caves`, `find {"category": "npc", "name":
+   "Goblin"}`, `talk_to_npc` to free him).
+
+### Hallowed Bars, Megashark, Chlorophyte (scenario 82: the chain with the real tools)
+
+1. **Megashark before the Twins** (needs the Destroyer's Souls of Might): `talk_to_npc {"name": "Arms Dealer"}` →
+   `buy {"item": "Minishark"}` (35 gold, any time) and, **at night**, `buy {"item": "Illegal Gun Parts"}` (20 gold).
+   5 Shark Fins: Sharks in Ocean water (95% a fin each, wiki): stand on a platform row over the ocean
+   (`build_platforms`), `attack {"target": <shark id from get_entities>}` with the Repeater, `pick_up_items`. Then at a
+   Mythril Anvil: `craft {"item": "Megashark"}`. Crystal Bullets: `craft {"item": "Crystal Bullet", "count": N}`
+   (100 Musket Balls + 1 Crystal Shard each; Crystal Shards grow in the Hallow: `find {category: "valuable"}` /
+   `collect`).
+2. **Hallowed Bars**: 15-30 from each mechanical boss (`pick_up_items` after the kill; the attack result's `dropsAt`
+   says where it died). The Destroyer's ~20 bars + the Twins' make the set (12 + 24 + 18 = 54) and the Hallowed
+   Repeater (12): `craft {"item": "Hallowed Mask"}` / `"Hallowed Plate Mail"` / `"Hallowed Greaves"`, `equip`.
+3. **Pickaxe Axe** (or Drax) after all three mechanical bosses: 18 Hallowed Bars + 1 Soul of Fright + 1 Might + 1
+   Sight (`craft {"item": "Pickaxe Axe"}`): pick power 200, the only way to mine **Chlorophyte** (`mine_vein` with a
+   weaker pick is refused: "needs pick power 200").
+4. **Chlorophyte Ore** grows in the Underground Jungle's mud (the lower half of the underground layer and below, next
+   to jungle grass, wiki): `explore_caves` there, `find {"category": "ore", "name": "Chlorophyte"}`, `mine_vein {x, y}`.
+   5 ore → 1 bar at the Adamantite/Titanium Forge (`craft {"item": "Chlorophyte Bar", "count": N}`); at the Mythril
+   Anvil 1 bar → 60 **Chlorophyte Bullets** (+60 Musket Balls; homing) or 150 Chlorophyte Arrows; 12 bars Chlorophyte
+   Shotbow; 18 Chlorophyte Pickaxe; 12 the Chlorophyte Helmet (the ranged headpiece). Chlorophyte spreads by itself
+   (wiki): a vein mined out slowly comes back.
+5. Plantera ([bosses/plantera.md](bosses/plantera.md)) was benchmarked with the Megashark + Crystal Bullets or the
+   Hallowed Repeater + Chlorophyte Arrows (the same); Chlorophyte Bullets measured no better than Crystal Bullets in the
+   14-tall tunnel (round 1 there).
+
+Scenario 82 (pass/fail): with a Molten Pickaxe `mine_vein` on Chlorophyte is refused; `craft` Pickaxe Axe; `mine_vein`
+the 15-ore vein; `craft` 3 Chlorophyte Bars at the Adamantite Forge, 180 Chlorophyte Bullets and the Megashark at the
+Mythril Anvil.
+
+### The whole route, in order
+
+| # | Step | Tool calls (fair: everything found with fair vision) |
+|---|---|---|
+| 1 | Goblin Army (whenever it comes; it blocks the Tinkerer): stand in town (or with Molten/hardmode gear anywhere flat) and let auto-defend fight | `set_reflexes {"auto_defend": true, "weapon": "Platinum Bow", "ammo": "Unholy Arrow", "quick_heal_threshold": 0.5}`, `wait {"seconds": 60}` until worldEvents no longer lists the army; then find the bound **Goblin Tinkerer** in the caverns: `talk_to_npc {"name": "Goblin Tinkerer"}`, give him a house |
+| 2 | Rocket Boots + Tinkerer's Workshop | `talk_to_npc {"name": "Goblin Tinkerer"}`, `buy {"item": "Rocket Boots"}`, `buy {"item": "Tinkerer's Workshop"}`, `place` it; `craft {"item": "Spectre Boots"}` (with Hermes Boots), later Lightning Boots (+ Anklet of the Wind + Aglet) |
+| 3 | Hardmode: altars, Cobalt → Mythril → Adamantite/Titanium kit (above) | as in the TL;DR |
+| 4 | 99 Pixie Dust (surface Hallow, day; also for Greater Healing) | `attack {"target": "all"}` on Pixies, `pick_up_items {"name": "Pixie Dust"}` |
+| 5 | Sky floor at the bottom of the space layer, far from town | the `build_platforms` staircase above (~850 platforms) |
+| 6 | 20 Souls of Flight at **night** on the sky floor (~8-10 min), Feathers too | `set_reflexes {"auto_defend": true, "weapon": "Adamantite Repeater", "ammo": "Unholy Arrow", "quick_heal_threshold": 0.6}`, buffs (Ironskin, Regeneration, Endurance), `wait {"seconds": 60}` × N, or `attack {"target": "all", "radius": 40, "weapon": "Adamantite Repeater", "ammo": "Unholy Arrow", "heal_below": 0.6, "retreat_below": 0}` on a Wyvern; then walk under each `dropsAt` and `pick_up_items {"radius": 30, "name": "Soul"}` |
+| 7 | **Fairy Wings** (20 Soul of Flight + 99 Pixie Dust, Mythril Anvil) | `craft {"item": "Fairy Wings"}`, `equip`; or Angel/Demon (+10 Feather + 15 Soul of Light/Night) |
+| 8 | Destroyer → Soul of Might → Megashark (+ Minishark, Illegal Gun Parts, Shark Fins) | [bosses/destroyer.md](bosses/destroyer.md); step 1 above |
+| 9 | Hallowed armour (54 bars over the Destroyer and the Twins), Life Fruit to 500 | |
+| 10 | Twins, Skeletron Prime with wings + boots | [bosses/twins.md](bosses/twins.md), [bosses/skeletron-prime.md](bosses/skeletron-prime.md) |
+| 11 | Pickaxe Axe → Chlorophyte → Chlorophyte Bullets/Arrows | above |
+| 12 | Plantera | [bosses/plantera.md](bosses/plantera.md) |
+
 ## After Plantera: Golem
 
 The Temple Key opens the Jungle Temple's Lihzahrd Door (`door {x, y, action: "open"}` unlocks it and uses the key).
@@ -163,4 +415,12 @@ Campfire) it won 6 of 7 (~110 s), and 2 of 3 end to end with the ladder climb.
   head. Progress says `GOLEM ENRAGED` outside the Underground Jungle. Fight from a platform row ~28 up
   ([bosses/golem.md](bosses/golem.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
-  puts armour/accessories straight into the equipment slots.
+  puts armour/accessories straight into the equipment slots; `invasion: "goblin army"` starts an army at the world
+  spawn.
+- Worm enemies outside boss fights (Wyverns): `attack` targets the head, aims at the best segment, dodges every
+  segment; `dropsAt` in the result says where the loot fell. Every plain attack now dodges the other hostiles nearby
+  and incoming shots too.
+- Gaps: the Pixie Dust farm (surface Hallow by day) and Shark Fins (sharks in ocean water) are not benchmarked; the
+  Hallow soul farm didn't register the biome in the test box; whether the Goblin Army's progress survives a death was
+  not measured (only kills lower it in vanilla); flight is not used by move_to (the sky
+  staircase is built without wings).
