@@ -977,6 +977,9 @@ public static class Reflexes
             return false;
         }
         bool inLava = p.lavaWet;
+        // A hook already on its way (a walk's hook move, thrown from a hang: the body falls until it latches): a rescue
+        // throw would call it back.
+        if (Rescue.State == GrappleRescue.Phase.Idle && !inLava && LlmPlayer.Nav.HookGear.Flying(p)) return false;
         bool need = Rescue.State != GrappleRescue.Phase.Idle || inLava || FatalFall(p);
         if (!need) return false;
         var (fx, fy) = StateReader.StandingTile(p);

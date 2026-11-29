@@ -208,6 +208,7 @@ public sealed class MoveToSim
             if (_follower == null) return null;
         }
 
+        _follower.Hook = _sim.HookState;
         var o = _follower.Tick(k, _view);
         Remember($"{_sim} | {o.Status} {o.Current?.Kind}{o.Current?.Pos}");
         switch (o.Status)
@@ -293,8 +294,11 @@ public sealed class MoveToSim
         bool onTrail = Leg.Target != null;
         var hint = _route.BeforePlan(here, target);
         if (!Commit) hint = null;
+        // Like MoveToTask: hanging on the hook, the plan starts from the hang.
+        var opts = _sim.HookState.Tile is { } latched
+            ? _options with { StartHook = latched, StartLeftPx = _sim.X, StartTopPx = _sim.Y } : _options;
         var job = new PlanJob(here, target, profile,
-            _options with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet,
+            opts with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet,
                 AvoidMoves = Keep ? _failedMoves.Penalties() : null, AvoidStands = Keep ? _failedMoves.StandPenalties() : null }, hint);
         Plans++;
         while (!job.Step(_view)) Thread.Yield();
@@ -361,7 +365,7 @@ public sealed class MoveToSim
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         PlanLog.Add((job.Start, job.PlannedGoal, _partial));
         _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(_view, job.Start),
-            waterWalk: profile.WaterWalk, lavaWalk: profile.LavaWalk);
+            waterWalk: profile.WaterWalk, lavaWalk: profile.LavaWalk, hook: profile.Hook);
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(_view, r.Steps);
         _ticksSincePlan = 0;

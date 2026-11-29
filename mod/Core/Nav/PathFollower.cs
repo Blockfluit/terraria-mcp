@@ -120,6 +120,20 @@ public sealed class PathFollower
     private RopeClimb? _rope;
     private bool _ropeWorking;
 
+    private readonly HookStats? _hookStats;
+    /// <summary>The running Hook / HookHang step's controller (null otherwise) and whether it ended where planned.</summary>
+    private HookRide? _hookRide;
+    private bool _hookDone;
+
+    /// <summary>The player's grappling hook as the game reports it; set before every <see cref="Tick"/> (default: none).</summary>
+    public HookState Hook { get; set; }
+
+    /// <summary>Set with Stuck when a Hook / HookHang step gave up (the hook didn't latch …).</summary>
+    public string? HookFailure { get; private set; }
+    /// <summary>The running hook step's phase ("pulled by the hook" …), for progress; hooks thrown so far.</summary>
+    public string? HookPhase => _hookRide?.PhaseName;
+    public int HookThrows { get; private set; }
+
     /// <summary>Set when a RopeDown step gave up (lava / water below, rope gone, too dark …), with Stuck.</summary>
     public string? RopeFailure { get; private set; }
 
@@ -141,12 +155,15 @@ public sealed class PathFollower
     /// <param name="lavaWalk">The lava surface holds the player (<see cref="MovementProfile.LavaWalk"/>).</param>
     /// <param name="digReach">The pickaxe's reach (null: not checked, every Dig step swings).</param>
     /// <param name="cutReach">The axe's reach, for Dig steps at a cactus (null: not checked).</param>
+    /// <param name="hook">The equipped grappling hook (Hook / HookHang steps; the caller reports its state every tick
+    /// in <see cref="Hook"/>).</param>
     /// <param name="clearWebs">Swing at cobwebs on the way (<see cref="WebAhead"/>; the caller holds a tool for
     /// <see cref="ControlIntent.ClearWeb"/>).</param>
     public PathFollower(IReadOnlyList<PathStep> steps, int stuckTicks = 90, TilePoint? start = null, PlayerPhysics? physics = null,
         bool canSwim = false, bool waterWalk = false, bool lavaWalk = false, ReachSpec? digReach = null, ReachSpec? cutReach = null,
-        ReachSpec? ropeReach = null, bool clearWebs = true)
+        ReachSpec? ropeReach = null, bool clearWebs = true, HookStats? hook = null)
     {
+        _hookStats = hook;
         _clearWebs = clearWebs;
         _ropeReach = ropeReach ?? ReachSpec.Vanilla(0);
         _digReach = digReach;
@@ -262,6 +279,8 @@ public sealed class PathFollower
         _ride = null;
         _rideDone = false;
         _winStep = -1;
+        _hookRide = null;
+        _hookDone = false;
     }
 
     private static float Tx(TilePoint p) => p.X + PlayerPhysics.CenterOffset;
@@ -294,6 +313,7 @@ public sealed class PathFollower
         MoveKind.Swim => SwimReached(s.Pos, k),
         // Hanging still on the rope reads as "on the ground" (velocity 0): only the ride itself says it got off.
         MoveKind.Climb => _rideDone || (_ride == null && StandingAt(s.Pos, k) && RopeRide.Floored(k, grid)),
+        MoveKind.Hook or MoveKind.HookHang => _hookDone,
         // Falling/jumping into water: the player sinks (no swimming without Flippers), so anywhere at or below
         // the planned entry point counts; the Swim steps that follow lift it back up.
         _ when BodyInLiquid(grid, s.Pos) => Math.Abs(k.X - Tx(s.Pos)) <= ArriveTolerance && k.Y >= s.Pos.Y - ArriveTolerance,
@@ -369,6 +389,7 @@ public sealed class PathFollower
     private void Resync(PlayerKinematics k, ITileGrid grid)
     {
         if (_ride != null && !_rideDone) return; // on the rope: "standing" by the velocity only
+        if (Hook.Latched || Hook.Flying || (_hookRide != null && !_hookDone)) return; // on the hook: the same
         if (!RopeRide.Floored(k, grid) && k.OnGround && _index < _steps.Count && _steps[_index].Kind == MoveKind.Climb) return;
         int end = Math.Min(_steps.Count, _index + ResyncWindow);
         for (int j = end - 1; j > _index; j--)
@@ -392,8 +413,18 @@ public sealed class PathFollower
     private FollowerStatus? Control(PathStep step, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
     {
         var prev = _prev!.Value;
+        if (Hook.Latched && step.Kind is not (MoveKind.Hook or MoveKind.HookHang))
+        {
+            // Hanging on the hook and the path goes on without it (a drop the planner found safe): jump lets go.
+            intent.Jump = !_jumpHeld;
+            return null;
+        }
         switch (step.Kind)
         {
+            case MoveKind.Hook:
+            case MoveKind.HookHang:
+                return HookStep(step, prev, k, ref intent);
+
             case MoveKind.Walk:
                 Flow(k, ref intent);
                 intent.Interact = UpcomingDoor(grid);
@@ -722,6 +753,27 @@ public sealed class PathFollower
                 RideFailure = _ride.Failure;
                 return FollowerStatus.Stuck;
             case RideStatus.LandedElsewhere:
+                return FollowerStatus.NeedsReplan;
+        }
+        return null;
+    }
+
+    /// <summary>A Hook / HookHang step (<see cref="HookRide"/>).</summary>
+    private FollowerStatus? HookStep(PathStep step, TilePoint from, PlayerKinematics k, ref ControlIntent intent)
+    {
+        if (step.WorkTile is not { } latch || _hookStats == null) return FollowerStatus.NeedsReplan;
+        _hookRide ??= new HookRide(from, latch, step.Pos, step.Kind == MoveKind.Hook, _phys, step.Aim);
+        var st = _hookRide.Tick(k, Hook, ref intent);
+        HookThrows = Math.Max(HookThrows, _hookRide.Throws);
+        switch (st)
+        {
+            case HookRideStatus.Done:
+                _hookDone = true;
+                return null;
+            case HookRideStatus.Failed:
+                HookFailure = _hookRide.Failure;
+                return FollowerStatus.Stuck;
+            case HookRideStatus.Elsewhere:
                 return FollowerStatus.NeedsReplan;
         }
         return null;
@@ -1537,6 +1589,11 @@ public sealed class PathFollower
             _noProgress = 0; // RopeRide has its own stall limits
             return false;
         }
+        if (s.Kind is MoveKind.Hook or MoveKind.HookHang && _hookRide != null)
+        {
+            _noProgress = 0; // HookRide has its own limits
+            return false;
+        }
         if (_ropeWorking && s.Kind == MoveKind.RopeDown)
         {
             // Hanging rope tiles (no motion meanwhile): RopeClimb has its own stall limit.
@@ -1582,6 +1639,7 @@ public sealed class PathFollower
                         return true;
                 }
 
+            if (s.Kind == MoveKind.HookHang) continue; // hangs on its hook: nothing under it by design
             bool inLiquid = false, supported = false;
             for (int bx = p.X; bx <= p.X + 1; bx++)
             {

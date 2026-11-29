@@ -2,15 +2,19 @@ using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Nav;
 
-public enum MoveKind { Walk, StepUp, Jump, Fall, DropThrough, Swim, Dig, BuildPlatform, OpenDoor, CloseDoor, BuildDown, RopeDown, Climb }
+public enum MoveKind { Walk, StepUp, Jump, Fall, DropThrough, Swim, Dig, BuildPlatform, OpenDoor, CloseDoor, BuildDown, RopeDown, Climb, Hook, HookHang }
 
 /// <summary>One step of a path. Pos is the standing position (feet-left tile) after the step.
 /// WorkTile is the tile to dig (Dig), place a platform on (BuildPlatform, BuildDown) or the door tile to open/close
 /// (OpenDoor/CloseDoor: Pos = the previous position, the player stands still and interacts).
 /// RopeDown: WorkTile = (rope column, landing feet row): hang a rope there and climb down it to Pos.
 /// Climb: WorkTile = (hanging body column, hang feet row): grab the rope hanging there (<see cref="RopeRide.RopeColumn"/>),
-/// ride it up or down to the hang row and get off onto Pos (<see cref="RopeRide"/>).</summary>
-public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? WorkTile = null);
+/// ride it up or down to the hang row and get off onto Pos (<see cref="RopeRide"/>).
+/// Hook / HookHang (<see cref="HookRide"/>): WorkTile = the tile the grappling hook latches, Aim = the tile it is
+/// thrown at (the hook catches the first tile its flight touches: along a wall's face that is a row or two short of
+/// the aim, <see cref="HookSim.Shoot"/>); the pull brings the body beside the latched tile. Hook: jump off the hook onto the stand Pos. HookHang: stay hanging; Pos is the hanging
+/// body's tile (<see cref="HookSim.HangTile"/>, nothing under it), the next step hooks on or lets go (a Fall).</summary>
+public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? WorkTile = null, TilePoint? Aim = null);
 
 /// <param name="OpenDoors">Walk through closed doors, opening them on the way (an OpenDoor step before the Walk).</param>
 /// <param name="CloseDoorsBehind">Close each door the path opened once the body is past it (best effort: a
@@ -33,6 +37,10 @@ public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? 
 /// extra cost each, never planned when infinite.</param>
 /// <param name="AvoidStands">Stands that failed moves kept ending at (<see cref="FailedMoves"/>): extra cost of any move
 /// into them, never when infinite.</param>
+/// <param name="AllowHook">Plan grappling-hook moves when the profile has a hook (<see cref="MovementProfile.Hook"/>).</param>
+/// <param name="StartHook">The start hangs on a hook latched to this tile (a replan in mid-climb), with its hitbox's
+/// top-left at (<paramref name="StartLeftPx"/>, <paramref name="StartTopPx"/>) px: the plan may hook on from there, or
+/// let go where the fall is safe.</param>
 /// <param name="DigUnknown">Unknown tiles count as rock the pickaxe can dig (and stand on): the worst case for cost, and
 /// the one every unseen tile can be handled as (a dug tile that turns out open is skipped by the follower, and plans
 /// crossing Unknown are redone as tiles come into view). Only the fallback when the known tiles hold no route
@@ -52,7 +60,11 @@ public sealed record PathOptions(
     IReadOnlySet<TilePoint>? NoWork = null,
     bool DigUnknown = false,
     IReadOnlyDictionary<(TilePoint From, TilePoint To), float>? AvoidMoves = null,
-    IReadOnlyDictionary<TilePoint, float>? AvoidStands = null);
+    IReadOnlyDictionary<TilePoint, float>? AvoidStands = null,
+    bool AllowHook = true,
+    TilePoint? StartHook = null,
+    float StartLeftPx = 0f,
+    float StartTopPx = 0f);
 
 /// <param name="ResolvedGoal">Where the search actually aimed: the requested goal, or the nearest standable cell
 /// when the requested one wasn't (snapped up to <see cref="Pathfinder.GoalSearchRadius"/> tiles). A successful
