@@ -639,7 +639,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// <summary>The shaft fall under way (any walk): the grapple rescue leaves such a fall alone while the body is above
     /// the rope that will catch it (it hooked the shaft walls on the way down and the rope was missed).</summary>
     public static ShaftFallPlan? ActiveShaftFall { get; private set; }
-    private int _shaftFallTicks;
+    private int _shaftFallTicks, _caughtTicks;
     private bool _shaftFallen;
     private readonly HashSet<TilePoint> _shaftFallTried = new();
 
@@ -664,6 +664,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _shaftFall = f;
         _shaftFallTicks = 0;
         _shaftFallen = false;
+        _caughtTicks = 0;
         ShaftFalls++;
         Progress = $"falling down the shaft in column {f.Col} ({f.Rows} rows) to catch the rope at {f.RopeCol},{f.RopeTop}..{f.RopeBottom}";
         return true;
@@ -676,9 +677,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         bool falling = p.velocity.Y != 0f;
         if (falling) _shaftFallen = true;
         int grabRow = RopeClimb.GrabRow(k);
-        bool caught = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol) && grabRow >= f.RopeTop - 1 && grabRow <= f.RopeBottom;
-        if (_shaftFallen && !caught && p.velocity.Y == 0f && RopeRide.Hanging(k, ctx.Grid) && ++_shaftFallTicks < 60 * 60) { ControlState.Pending = new ControlIntent { Down = true }; return GameTaskStatus.Running; } // a higher rope: slide on
-        bool landed = _shaftFallen && !falling;
+        // Caught = hanging still on the catching rope for a few ticks (Up held until then): ending on the first tick the
+        // centre crossed a rope cell let the body fall on before vanilla had caught it (fallStart not reset: died).
+        bool onCatch = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol) && grabRow >= f.RopeTop - 1 && grabRow <= f.RopeBottom;
+        _caughtTicks = onCatch && p.velocity.Y == 0f ? _caughtTicks + 1 : 0;
+        bool caught = _caughtTicks >= 5;
+        if (_shaftFallen && !onCatch && p.velocity.Y == 0f && RopeRide.Hanging(k, ctx.Grid) && ++_shaftFallTicks < 60 * 60) { ControlState.Pending = new ControlIntent { Down = true }; return GameTaskStatus.Running; } // a higher rope: slide on
+        bool landed = _shaftFallen && !falling && !onCatch;
         if (caught || landed || ++_shaftFallTicks > 60 * 60)
         {
             _shaftFall = null;
@@ -694,7 +699,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         var (left, right) = ShaftFall.Steer(k, target);
         intent.Left = left;
         intent.Right = right;
-        intent.Up = _shaftFallen && ShaftFall.WantsUp(f, k);
+        intent.Up = _shaftFallen && (ShaftFall.WantsUp(f, k) || onCatch);
         intent.Down = !intent.Up && ShaftFall.WantsDown(f, k, ctx.Grid);
         Progress = $"falling down the shaft (row {here.Y}, rope at {f.RopeTop}..{f.RopeBottom})";
         ControlState.Pending = intent;

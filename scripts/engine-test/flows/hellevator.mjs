@@ -70,6 +70,8 @@ async function act(method, params, maxGameS = 900, track = true) {
 }
 
 async function setupScene() {
+  // A run that ended in a death: wait for the respawn (real time, bounded).
+  for (let i = 0; i < 120 && (await ok("get_state")).life <= 0; i++) await sleep(500);
   await ok("request_control");
   await call("cancel_task");
   await call("dev_setup", { clear_items: true, clear_hostiles: true });
