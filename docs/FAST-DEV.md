@@ -422,6 +422,34 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
   ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
 
+- `98-goblin-town-fight-move` (benchmark): a sky town (two wooden houses with doors 3 tiles apart, a low wall) and 12
+  goblins; Musket with auto-defend. Variants: move_to `defend:false` across the town, move_to with auto-defend pausing,
+  attack all kite then pick_up_items, and attack all kite over 3 waves then pick_up_items (3 runs each). Before
+  (feat/v1 38a7477) → after the fight-move fixes: move_to defend:false uptime 0-5% → 80-91% (0 → 9-12 kills, damage
+  taken 87-178 → 69-212); attack waves 47-65 replans → 2-4, 3-8 route switches → 0-2, 0-3 oscillations → 0, hits
+  4-10 → 2-3. `98-goblin-town-passing-fire` and `98-goblin-town-kite-waves` are the pass/fail checks (uptime > 50%;
+  ≤ 1 oscillation, ≤ 12 replans).
+- Run kind: a run's walk, route and replans belong to the task (`MetricSample.RunKind`) even when auto-defend owns its
+  first tick (that is how "auto-defend: walked 7.2x the first planned route" came about in instance 0); a walk to a new
+  goal (the next drop, attack's next walk) adds its first plan to the route instead of counting as a replan; "hits in a
+  shaft" needs a passage open above with walls above the head and a hitter above the body (`ShaftShape`), so goblins
+  walking in between two houses' doors no longer count.
+- Tool swings (`toolSwings` / `deadSwings`): vanilla hits every `useTime` ticks at the cursor of that update, not once
+  per animation at the tile aimed at when it began (Nightmare Pickaxe: a hit every 15 ticks, an animation every 19), so
+  a swing counts as effective when any update during its animation changed the tile under the cursor it used (the tile
+  is read before the update at the end of TaskHost's tick, `PlayMetricsHost.AfterControls`, and after it in the next
+  sample). A swing is counted for the kind that started it; one a reflex takes over before it hit anything (auto-defend
+  releases "use", so vanilla's remaining hits never come) is cut, not counted. The client log gets a `[metrics] dead
+  tool swing (kind): item at (x,y) tile T, from (px,py), in reach R, protected P` line at most every 10 s.
+  Instance 0 flagged "move_to: 11 of 35 tool swings did no damage" and "auto-defend: 6 of 10" in a surface town: both
+  were the old judge (it watched the tile under the cursor when the animation began, and counted a task's swing judged
+  after auto-defend took over for auto-defend). `98-metrics-*` (pass/fail, at most 1 dead swing): `tunnel-hill` (move_to
+  through a grassy dirt hill, zombies about; the old judge counted 11 of 39, 3 of 23, 1 of 57 on three runs, now 0),
+  `mine-zombies-defend` (mine_area a stone block while zombies arrive: the old judge 1-2 dead for auto-defend and 6-7
+  for mine_area per run, now 0-1 of ~130), `dig-town-night` / `dig-town-goblins` (dig down beside a spawn-bed house, sunflowers
+  and plants, at night / with goblins; old 3-6 dead per run, now 0), and the control `dead-swing-control` (a Copper
+  Pickaxe at Lihzahrd Brick: every swing dead).
+
 Use it as a regression check for "obvious" inefficiencies: when a fix lands, add `expect.metrics`/`no_flags` to its
 scenario so a later change that brings the slowdown back fails. Measured on instance 3 (feat/v1 + metrics): ledge run
 (86) plain slowPct 0, 1 stop, walk/route 1.15-1.2; cobweb corridor with a pickaxe 5 web ticks, without a tool 1025 (flagged);

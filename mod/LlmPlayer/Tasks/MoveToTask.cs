@@ -61,6 +61,24 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     public bool Defend { get; init; } = true;
     public bool Uninterruptible => !Defend;
 
+    /// <summary>move_to passing_fire (default on): with auto-defend on, a hostile auto-defend would shoot at
+    /// (<see cref="Reflexes.PassingTarget"/>) is shot at while walking, on plain walking steps only, without slowing the walk
+    /// (the use/aim keys are separate from the run keys). Off: the walk never uses a weapon.</summary>
+    public bool PassingFire { get; init; }
+    private readonly Ballistics _passShots = new();
+    private bool _passLastUse;
+    private string? _passNote;
+    private bool _suspended;
+
+    /// <summary>The parent doesn't tick this walk for a moment (attack dodging, or kiting between legs of its walk): the
+    /// path overlay and the play metrics see no path until the next <see cref="Tick"/>, which resumes the same path.</summary>
+    public void Suspend()
+    {
+        if (_suspended) return;
+        _suspended = true;
+        if (_follower != null) PathOverlayState.Suspend(_follower);
+    }
+
     public const int MaxConsecutiveFailures = 5, MaxLearnedReplans = 15;
     private int _learnedReplans;
     private const int UnknownReplanTicks = 120, EntityReplanTicks = 60, RetryDelayTicks = 20, DoorRetryTicks = 10;
@@ -167,9 +185,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private FailedMoves _failedMoves => Failures;
     /// <summary>Where the followed plan heads (goal or partial target), and whether the job in flight is a periodic
     /// replan (unseen tiles on the path): its path is only taken when clearly better (<see cref="ReplanPolicy"/>).</summary>
-    private TilePoint _planTarget;
+    private TilePoint _planTarget, _goalAtPlan;
     private bool _jobPeriodic;
-    private int _ticksSincePlan, _retryIn, _failures, _stepsAtPlan;
+    private int _ticksSincePlan, _retryIn, _failures, _stepsAtPlan, _adopted;
     private string? _lastFailure;
 
     public string Name { get; }
@@ -226,6 +244,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     public GameTaskStatus Tick(GameCtx ctx)
     {
         var p = ctx.Player;
+        if (_suspended)
+        {
+            _suspended = false;
+            if (_follower != null) PathOverlayState.Resume(_follower);
+            // Resumed after a dodge or a hold: the water and the breath may have changed meanwhile; re-check at once.
+            _breathTicks = BreathWatch.IntervalTicks;
+        }
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var here = NavMath.StandingTile(k, ctx.Grid);
         if (_startPlatforms < 0)
@@ -240,7 +265,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
         int dist = Chebyshev(here, _goal);
         Progress = $"{dist} tiles remaining" + (_trail?.Active == true ? " (following a known trail)" : "")
-            + (_ropeWay is { } rw ? $" (heading for the rope shaft at {rw})" : "");
+            + (_ropeWay is { } rw ? $" (heading for the rope shaft at {rw})" : "")
+            + (_passNote != null ? $", {_passNote}" : "");
+        _passNote = null;
         if ((dist <= _tolerance || InGoalSet(here)) && k.OnGround && _express == null && !RopeRide.Hanging(k, ctx.Grid))
             return Finish(ctx, GameTaskStatus.Succeeded, null);
 
@@ -271,9 +298,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // Never while on a rope: a plan from mid-rope sees only the unsafe fall (it would fail and drop the follower).
         bool onRope = _follower.Remaining.FirstOrDefault().Kind is MoveKind.RopeDown or MoveKind.Climb;
         if (!onRope && ((_pathCrossesUnknown && _ticksSincePlan >= UnknownReplanTicks)
-            || (_entityId != null && _ticksSincePlan >= EntityReplanTicks)))
+            || (_entityId != null && _ticksSincePlan >= EntityReplanTicks && _goal != _goalAtPlan)))
         {
-            StartPlan(p, here, periodic: _entityId == null); // keep following the old path until the new one is ready
+            StartPlan(p, here, periodic: true); // keep following the old path until the new one is ready
         }
 
         // Breath: the path ahead re-counted on the live tiles with the breath left now (BreathWatch). Water that
@@ -387,8 +414,26 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return GameTaskStatus.Running;
         }
         UseDoor(p, intent, o.Current);
-        ControlState.Pending = intent;
+        ControlState.Pending = PassFire(p, intent, o.Current);
         return GameTaskStatus.Running;
+    }
+
+    /// <summary>Passing fire (<see cref="PassingFire"/>): aim and shoot at auto-defend's target on a plain walking step.</summary>
+    private ControlIntent PassFire(Player p, ControlIntent intent, PathStep? step)
+    {
+        if (!PassingFire) return intent;
+        if (intent.UseItem || intent.CursorTile != null || intent.Interact != null || intent.Hook) return intent;
+        if (step is { } st && st.Kind is not (MoveKind.Walk or MoveKind.Jump or MoveKind.StepUp or MoveKind.Fall
+                or MoveKind.DropThrough or MoveKind.Swim)) return intent;
+        if (Reflexes.PassingTarget(p) is not { } t)
+        {
+            _passLastUse = false;
+            return intent;
+        }
+        CombatKit.ObserveOwnShots(p, _passShots);
+        bool held = _lease.HoldNow(p, t.W.Slot);
+        _passNote = $"firing at {t.Npc.GivenOrTypeName} on the way" + (held ? "" : " (switching weapon)");
+        return CombatKit.Aim(intent, p, t.W, t.Npc, fire: held, ref _passLastUse, ballistics: _passShots);
     }
 
     /// <summary>Open (or, on a CloseDoor step, close) the door the follower asks for.</summary>
@@ -481,8 +526,11 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             FollowWhilePlanning(ctx, k);
             return GameTaskStatus.Running;
         }
-        if (periodic && !ReplanPolicy.Adopt(ctx.Grid, here, _follower!.Remaining, _planTarget, _partial, r.Steps, job.PlannedGoal,
-                job.IsPartial || job.RequestedGoal != _goal))
+        // An entity walk's replan (the goal moved): the same way extended, or clearly better (ReplanPolicy.AdoptMovedGoal).
+        if (periodic && (_entityId != null
+                ? !ReplanPolicy.AdoptMovedGoal(ctx.Grid, here, _follower!.Remaining.ToList(), r.Steps, _goal)
+                : !ReplanPolicy.Adopt(ctx.Grid, here, _follower!.Remaining, _planTarget, _partial, r.Steps, job.PlannedGoal,
+                    job.IsPartial || job.RequestedGoal != _goal)))
         {
             _ticksSincePlan = 0;
             FollowWhilePlanning(ctx, k);
@@ -562,13 +610,33 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(ctx.Grid, r.Steps);
         _ticksSincePlan = 0;
-        PathOverlayState.Set(_follower);
+        PathOverlayState.Set(_follower, newWalk: _adopted++ == 0);
         return GameTaskStatus.Running;
     }
 
     /// <summary>A periodic replan is in flight: keep following the current path in the meantime.</summary>
     private void FollowWhilePlanning(GameCtx ctx, PlayerKinematics k)
     {
+        // The breath re-check runs here too (a periodic replan can take a few ticks): water ahead drops the old path
+        // and the plan in flight; the next tick plans afresh from here.
+        if (++_breathTicks >= BreathWatch.IntervalTicks)
+        {
+            _breathTicks = 0;
+            var here = NavMath.StandingTile(k, ctx.Grid);
+            if (_follower!.Remaining.FirstOrDefault().Kind is not (MoveKind.RopeDown or MoveKind.Climb)
+                && BreathShort(ctx.Player, ctx.Grid, here, _follower.Remaining) is { } bs)
+            {
+                _lastFailure = bs.Describe();
+                BreathReplans++;
+                _failures++;
+                _job?.Cancel();
+                _job = null;
+                DropFollower();
+                ControlState.Pending = default;
+                _retryIn = 0;
+                return;
+            }
+        }
         FollowerOutput o;
         using (Observe.Perf.Measure("move.follower")) o = _follower!.Tick(k, ctx.Grid);
         if (o.Status != FollowerStatus.Running)
@@ -579,7 +647,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         var intent = o.Intent;
         if (!HoldToolFor(ctx.Player, o.Current, intent.ClearWeb)) intent.UseItem = false;
         UseDoor(ctx.Player, intent, o.Current);
-        ControlState.Pending = intent;
+        ControlState.Pending = PassFire(ctx.Player, intent, o.Current);
     }
 
     private void StartPlan(Player p, TilePoint here, bool periodic = false)
@@ -589,6 +657,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_ropeWay is { } way && Chebyshev(here, way) <= 2) SetRopeWay(null);
         if (!periodic && _follower == null && TryStartRopeScan(p, here)) return;
         _job?.Cancel();
+        _goalAtPlan = _goal;
         _jobPeriodic = periodic;
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
             BuildOnly != null ? (OnlyCount(p), BuildOnlyPlatforms) : null);
@@ -920,6 +989,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         DropFollower();
         ControlState.Pending = default;
         _lease.Restore(ctx.Player);
+        if (PassingFire) Reflexes.EndPassingFire(ctx.Player);
     }
 
     private static int Chebyshev(TilePoint a, TilePoint b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));

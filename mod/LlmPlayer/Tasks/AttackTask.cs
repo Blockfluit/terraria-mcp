@@ -24,7 +24,10 @@ namespace LlmPlayer.Tasks;
 /// straight at a close level target and otherwise pathfinds (<see cref="MoveToTask"/> following the entity, no
 /// dig/build), ranged/magic keeps 8–15 tiles; kite keeps keep_distance and keeps running (<see cref="Kiter"/>);
 /// hit_and_run backs off after each swing (<see cref="HitAndRunRhythm"/>); hold never moves except to dodge;
-/// flee_and_shoot runs away while shooting.</item>
+/// flee_and_shoot runs away while shooting. Ranged stances have hysteresis (<see cref="StanceHysteresis"/>: a flicker of
+/// the line of sight or a tile past the band's edge doesn't send it walking), kite runs inside the band
+/// (<see cref="KiteBand"/>), and a walk set aside for a dodge or a moment of holding resumes as it was within
+/// <see cref="MoveGraceTicks"/> (each used to restart from a standstill: 30 full stops per minute in a goblin town).</item>
 /// <item>No trading hits (<see cref="Evasion"/>): when the planned movement would touch the target within a fraction
 /// of a second (its hitbox and velocity, plus gravity), it backs off or jumps instead, never into an unsafe column,
 /// and keeps swinging/shooting meanwhile. Melee therefore closes in, swings and backs off as the enemy steps in.</item>
@@ -93,6 +96,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private readonly ProbeFocus _probes = new();
     private readonly bool _killMinions;
     private readonly Kiter _kiter = new();
+    private readonly StanceHysteresis _stanceHold = new();
     /// <summary>target all: when to leave a far / unhittable target for a near one (<see cref="TargetSwitch"/>).</summary>
     private readonly TargetSwitch _switch = new();
     private bool _retargeting;
@@ -349,6 +353,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         bool los = CombatKit.LineOfSight(p, aimAt);
         bool backOff = SwingRhythm(p, strategy, dist, w.Reach);
         var stance = Strategies.Decide(strategy, w.Style, off.X, off.Y, w.Reach, los, _keep, backOff);
+        // No flipping between walking toward and holding / kiting at each flicker of the line of sight or tile across the
+        // band's edge (StanceHysteresis): each flip used to drop the walk and plan a new one.
+        stance = _stanceHold.Tick(stance, w.Style == WeaponStyle.Ranged && strategy != AttackStrategy.FleeAndShoot, dist, los,
+            Strategies.Band(strategy, _keep).Max);
         bool fire = Strategies.ShouldFire(strategy, w.Style, dist, w.Reach, los, _keep);
         bool voodoo = CombatKit.VoodooHold(p, npc, ctx.Grid);
         if (voodoo) fire = false;
@@ -383,7 +391,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
         int planDir = Evasion.PlanDir(stance, off.X, p.direction);
         // Kite: inside the band keep running along the ground (turning at walls, drops and the arena's ends).
         bool kiting = stance == StanceMove.Hold && Strategies.KeepsMoving(strategy);
-        if (kiting) planDir = _kiter.Plan(sx, _arena, off.X, safeL && (_arena?.Allows(sx, -1) ?? true), safeR && (_arena?.Allows(sx, 1) ?? true));
+        if (kiting)
+        {
+            // Inside the band: away while nearer than keep_distance, back toward it near the far edge (KiteBand), so the
+            // run never leaves the band to path back in.
+            var band = Strategies.Band(strategy, _keep);
+            _kiter.Steer(KiteBand.Dir(_kiter.Dir, dist, off.X, _keep, band.Max));
+            planDir = _kiter.Plan(sx, _arena, off.X, safeL && (_arena?.Allows(sx, -1) ?? true), safeR && (_arena?.Allows(sx, 1) ?? true));
+        }
         // Everything else nearby too (other segments, a flock, a crowd) and the shots coming in: NearbyThreats.
         var dodge = _evasion.Tick(new EvasionInputs(k, wormSegs != null && aimAt != npc ? SegMotion(aimAt) : Motion(npc), w.Style, planDir, false,
             ContactPredictor.FloorBelow(ctx.Grid, k), safeL, safeR, Others: OthersNear(p, aimAt.whoAmI),
@@ -400,14 +415,20 @@ public sealed class AttackTask : IGameTask<GameCtx>
         ControlIntent intent = default;
         if (dodge.Evading)
         {
-            StopMove(ctx);
+            SuspendMove(ctx); // the walk goes on after the dodge (a fresh plan each dodge stopped the run)
             if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, ctx.Grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump);
             else intent.Jump = JumpPulse.Next(dodge.Jump, k.OnGround, p.velocity.Y, ref _lastJump);
         }
         else if (stance == StanceMove.PathToward)
         {
             int tolerance = w.Style == WeaponStyle.Melee || !los ? 1 : RangedPathTolerance;
-            _move ??= new MoveToTask(_id, allowDig: false, allowBuild: false, tolerance: tolerance, name: "attack");
+            if (_move != null && _moveFor != _id) StopMove(ctx); // a walk after the previous target
+            if (_move == null)
+            {
+                _move = new MoveToTask(_id, allowDig: false, allowBuild: false, tolerance: tolerance, name: "attack");
+                _moveFor = _id;
+            }
+            _moveIdle = 0;
             var st = _move.Tick(ctx);
             if (st == GameTaskStatus.Running) intent = ControlState.Pending;
             else
@@ -430,7 +451,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         else
         {
-            StopMove(ctx);
+            SuspendMove(ctx);
             int toward = Math.Sign(off.X);
             if (stance == StanceMove.StepToward)
                 intent = CombatKit.Step(intent, p, ctx.Grid, toward, wantUp: off.Y < -1.5f, ref _lastJump);
@@ -1314,6 +1335,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _switch.Reset();
         _sideTargets.Remove(npc.whoAmI);
         _kiter.Reset();
+        _stanceHold.Reset();
         _rhythm.Reset();
         _lastBossDist = float.MaxValue;
         _boss = EntityReader.IsBoss(npc);
@@ -1355,9 +1377,23 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private void StopMove(GameCtx ctx)
     {
+        _moveIdle = 0;
         if (_move == null) return;
         _move.OnCancel(ctx);
         _move = null;
+    }
+
+    /// <summary>Ticks a walk toward the target may sit unticked (a dodge, a moment of holding / kiting) and still be
+    /// resumed as it was: its path, its plan in flight, no new start from a standstill.</summary>
+    public const int MoveGraceTicks = 60;
+    private int _moveIdle, _moveFor = -1;
+
+    /// <summary>Not walking this tick: keep the walk for <see cref="MoveGraceTicks"/>, then drop it.</summary>
+    private void SuspendMove(GameCtx ctx)
+    {
+        if (_move == null) return;
+        if (++_moveIdle > MoveGraceTicks) StopMove(ctx);
+        else _move.Suspend();
     }
 
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string reason)

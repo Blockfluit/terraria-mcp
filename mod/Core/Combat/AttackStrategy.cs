@@ -160,3 +160,64 @@ public sealed class HitAndRunRhythm
         return _left > 0;
     }
 }
+
+/// <summary>
+/// Ranged stance hysteresis for normal (non-boss) fights. The band rule (<see cref="Strategies.Decide"/>) flipped
+/// between "path toward" and "hold / kite" whenever the line of sight flickered (a goblin passing a house wall, a door,
+/// a jump) or the distance crossed the band's edge by a tile, and each flip dropped the walk and planned a new one from
+/// a near standstill. Seen in game (Musket, attack all kite in a town): 13 full stops mid-path (30 per minute of
+/// walking), 2-3 route oscillations A→B→A. Now a hold / step-away stance stays until the target is
+/// <see cref="ExitSlackTiles"/> beyond the band or out of sight for <see cref="LosGraceTicks"/>; the shot waits for the
+/// line of sight meanwhile (<see cref="Strategies.ShouldFire"/> still needs it).
+/// </summary>
+public sealed class StanceHysteresis
+{
+    public const float ExitSlackTiles = 3f;
+    public const int LosGraceTicks = 40;
+
+    private StanceMove _last = StanceMove.PathToward;
+    private int _noLos;
+
+    public void Reset()
+    {
+        _last = StanceMove.PathToward;
+        _noLos = 0;
+    }
+
+    /// <param name="raw">This tick's stance from the band rule.</param>
+    /// <param name="ranged">Ranged weapon (melee stances pass through).</param>
+    /// <param name="bandMax">The band's far edge (tiles).</param>
+    public StanceMove Tick(StanceMove raw, bool ranged, float dist, bool los, float bandMax)
+    {
+        _noLos = los ? 0 : _noLos + 1;
+        if (ranged && raw == StanceMove.PathToward && _last is StanceMove.Hold or StanceMove.StepAway
+            && dist <= bandMax + ExitSlackTiles && _noLos <= LosGraceTicks)
+            return _last;
+        _last = raw;
+        return raw;
+    }
+}
+
+/// <summary>
+/// Kiting a normal fight inside the band (<see cref="Strategies.Band"/>): run away while nearer than keep_distance, back
+/// toward the target once near the band's far edge, so the run stays inside the band instead of running out of it and
+/// pathing back in (each round a reversal, a fresh walk and a route switch: "attack: walked 8.7x the first planned
+/// route"). Boss fights keep <see cref="Kiter"/>'s arena run.
+/// </summary>
+public static class KiteBand
+{
+    /// <summary>Turn back toward the target this far inside the band's far edge (tiles).</summary>
+    public const float TurnInsideTiles = 1f;
+
+    /// <param name="dir">The current run direction (-1, 0, +1).</param>
+    /// <param name="dx">Target minus player, tiles (its side).</param>
+    /// <returns>The direction to run now.</returns>
+    public static int Dir(int dir, float dist, float dx, float keep, float bandMax)
+    {
+        int away = dx > 0 ? -1 : 1;
+        if (dir == 0) return dist < keep ? away : -away;
+        if (dir == away && dist >= bandMax - TurnInsideTiles) return -away;
+        if (dir == -away && dist <= keep) return away;
+        return dir;
+    }
+}

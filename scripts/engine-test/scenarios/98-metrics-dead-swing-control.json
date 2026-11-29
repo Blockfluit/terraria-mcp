@@ -1,0 +1,147 @@
+{
+ "name": "play metrics control: a Copper Pickaxe swung at Lihzahrd Brick (takes no damage) counts every swing dead",
+ "why": "control for the dead-swing judge: swings at a tile that takes no damage must still be counted dead (and flagged). 8 uses: the last swing may still be open when the scenario reads the metrics",
+ "anchor": {
+  "dx": 2550
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -10,
+    "x2": 20,
+    "y2": 6,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 1,
+    "x2": 18,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 3,
+    "y1": -2,
+    "x2": 3,
+    "y2": 0,
+    "tile": "LihzahrdBrick"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   }
+  ],
+  "life": 100,
+  "clear_buffs": true,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Copper Pickaxe",
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "metrics": {
+   "use_item.deadSwings": ">=7",
+   "use_item.toolSwings": "<=8"
+  }
+ }
+}

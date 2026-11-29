@@ -129,6 +129,7 @@ public sealed class TaskHost : ModSystem
             ControlState.Pending = default;
             PathOverlayState.Clear();
         }
+        using (Perf.Measure("host.play_metrics_after")) PlayMetricsHost.AfterControls(p); // the cursor tile before the update (get_metrics)
     }
 
     private static readonly StallWatchdog Watchdog = new();
@@ -189,11 +190,22 @@ public static class PathOverlayState
 {
     public static Core.Nav.PathFollower? Follower { get; private set; }
 
-    public static void Set(Core.Nav.PathFollower? follower)
+    /// <param name="newWalk">The first plan of a walk (a new goal): adds to the run's route instead of counting as a
+    /// replan (play metrics).</param>
+    public static void Set(Core.Nav.PathFollower? follower, bool newWalk = false)
     {
-        if (follower != null && !ReferenceEquals(follower, Follower)) PlayMetricsHost.NotePlan(follower, Follower); // route switches
+        if (follower != null && !ReferenceEquals(follower, Follower)) PlayMetricsHost.NotePlan(follower, Follower, newWalk); // route switches
         Follower = follower;
     }
+
+    /// <summary>A walk set aside for a moment (attack dodging or kiting between legs of its walk): the overlay and the
+    /// play metrics see no path meanwhile; <see cref="Resume"/> puts the same follower back without counting a plan.</summary>
+    public static void Suspend(Core.Nav.PathFollower follower)
+    {
+        if (ReferenceEquals(Follower, follower)) Follower = null;
+    }
+
+    public static void Resume(Core.Nav.PathFollower follower) => Follower = follower;
 
     public static void Clear()
     {
