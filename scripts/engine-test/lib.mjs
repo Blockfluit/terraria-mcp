@@ -261,8 +261,12 @@ export function benchRow(label, seen) {
     potions: r.potionsUsed ?? g.potionsUsed ?? 0,
     hits: g.hits ?? null,
     // An invasion run spans many attack/wait steps: the whole run's kills (god's counter), not the last attack's.
-    kills: seen.invasion ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
+    // bench_all_kills: every kill the player made (god's counter), not only the attack's own targets.
+    kills: seen.invasion || seen.allKills ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
     hitsBy: g.hitsBy ?? null,
+    // dev_status.god: damage dealt to every NPC, and the weapon uptime (share of hittable ticks with the weapon in use).
+    damageDealt: g.damageDealt ?? null,
+    uptime: g.uptime ?? null,
     dodges: r.dodges ?? g.defendDodges ?? 0,
     underFire: g.underFire ?? null,
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
@@ -318,6 +322,8 @@ export function summarize(rows) {
     ...(rs.some((r) => r.invasionLeftPct != null) ? { invasionLeftPct: mean(rs.filter((r) => r.invasionLeftPct != null).map((r) => r.invasionLeftPct)),
       invasionsBeaten: rs.filter((r) => r.invasionLeftPct === 0).length } : {}),
     enragedRuns: rs.filter((r) => r.enragedS > 0).length,
+    ...(rs.some((r) => r.uptime != null) ? { damageDealt: mean(rs.filter((r) => r.damageDealt != null).map((r) => r.damageDealt)),
+      uptime: mean(rs.filter((r) => r.uptime != null).map((r) => r.uptime)) } : {}),
     ...(rs.some((r) => r.shieldLeft != null) ? { shieldLeft: mean(rs.filter((r) => r.shieldLeft != null).map((r) => r.shieldLeft)),
       shieldsBroken: rs.filter((r) => r.shieldLeft === 0).length } : {}),
     ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
@@ -332,11 +338,13 @@ export function summaryTable(sum) {
   const items = sum.some((s) => s.items);
   const inv = sum.some((s) => s.invasionLeftPct != null);
   const sh = sum.some((s) => s.shieldLeft != null);
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : "") + (sh ? " shields broken | shield kills left |" : ""),
-    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "") + (sh ? "---|---|" : "")];
+  const up = sum.some((s) => s.uptime != null);
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % | enraged runs |" + (items ? " items gained / run |" : "") + (inv ? " invasions beaten | invasion left % |" : "") + (sh ? " shields broken | shield kills left |" : "") + (up ? " damage dealt | uptime % |" : ""),
+    "|---|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "") + (inv ? "---|---|" : "") + (sh ? "---|---|" : "") + (up ? "---|---|" : "")];
   for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} | ${s.enragedRuns ?? 0} |`
     + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : "")
     + (inv ? ` ${s.invasionsBeaten ?? "-"} | ${f(s.invasionLeftPct)} |` : "")
-    + (sh ? ` ${s.shieldsBroken ?? "-"} | ${f(s.shieldLeft)} |` : ""));
+    + (sh ? ` ${s.shieldsBroken ?? "-"} | ${f(s.shieldLeft)} |` : "")
+    + (up ? ` ${f(s.damageDealt)} | ${s.uptime == null ? "-" : (s.uptime * 100).toFixed(0)} |` : ""));
   return lines.join("\n");
 }
