@@ -205,4 +205,48 @@ public class TaskRunnerTests
             new TaskReport("a", GameTaskStatus.Succeeded, null, null, new { Name = "Guide" }), opts);
         Assert.Contains("\"result\":{\"name\":\"Guide\"}", with);
     }
+
+    [Fact]
+    public void Death_EndsTheRunningTask_WithPlayerDied()
+    {
+        var r = new TaskRunner<int>();
+        var reports = new List<TaskReport>();
+        r.Finished += reports.Add;
+        var t = new FakeTask("place");
+        r.Start(t, 0);
+        r.NoteDeath(0);
+        Assert.True(r.IsIdle);
+        Assert.Equal(1, t.Cancels);
+        Assert.Equal(GameTaskStatus.Cancelled, reports[0].Status);
+        Assert.Equal("player_died", reports[0].Reason);
+        r.NoteDeath(0); // idle: nothing more to report
+        Assert.Single(reports);
+    }
+
+    [Fact]
+    public void EndIfDead_CancelsATaskThatRunsWhileDead_OrOutlivesItsLife()
+    {
+        var r = new TaskRunner<int>();
+        var reports = new List<TaskReport>();
+        r.Finished += reports.Add;
+        // Started while dead (seen in game: a place sent while dead walked the respawned bot back 1300 tiles).
+        var t = new FakeTask("place");
+        r.Start(t, 0);
+        Assert.True(r.EndIfDead(dead: true, 0));
+        Assert.Equal(0, t.Ticks);
+        Assert.Equal("player_died", reports[^1].Reason);
+        // Alive, same life: keeps running.
+        r.Start(new FakeTask("mine"), 0);
+        Assert.False(r.EndIfDead(dead: false, 0));
+        Assert.False(r.IsIdle);
+        // A death counted while another task ran: a task started after it belongs to the new life.
+        r.NoteDeath(0);
+        r.Start(new FakeTask("move_to"), 0);
+        Assert.False(r.EndIfDead(dead: false, 0));
+        Assert.Equal("move_to", r.Current!.Name);
+        Assert.False(r.EndIfDead(dead: false, 0));
+        Assert.True(r.EndIfDead(dead: true, 0));
+        Assert.True(r.IsIdle);
+        Assert.False(r.EndIfDead(dead: true, 0)); // idle
+    }
 }

@@ -108,7 +108,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     private static void Precheck(Player p, string? itemName)
     {
-        if (p.dead) throw new CommandError(ErrorCodes.BadParams, "the player is dead");
+        if (p.dead) throw new CommandError(ErrorCodes.PlayerDead, "the player is dead: wait for the respawn");
         if (p.noBuilding) throw new CommandError(ErrorCodes.ProtectedTile, "building isn't possible here (noBuilding)");
         if (p.mount.Active) throw new CommandError(ErrorCodes.BadParams, "dismount first");
         if (p.lavaWet) throw new CommandError(ErrorCodes.BadParams, "the player is in lava");

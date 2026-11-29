@@ -1,0 +1,130 @@
+{
+ "name": "death ends the running task: a place task whose player falls to death is cancelled with player_died; while dead every task-starting tool is refused (player_dead), so nothing walks the respawned body back",
+ "why": "instance 0: a place task kept walking after respawn ('1398 tiles remaining'): every task must end on death",
+ "anchor": {
+  "dx": 700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -110,
+    "x2": 40,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 40,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 30,
+    "y1": -100,
+    "x2": 31,
+    "y2": -100,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "x": 0,
+  "y": -100,
+  "clear_inventory": true,
+  "items": [{"name": "Copper Pickaxe"},
+   {
+    "name": "Wood Platform",
+    "count": 20
+   }
+  ],
+  "life_max": 100,
+  "life": 1,
+  "clear_buffs": true,
+  "god": false,
+  "wear": []
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "place",
+   "params": {
+    "x": 29,
+    "y": -100,
+    "item": "Wood Platform"
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "place",
+   "params": {
+    "x": 29,
+    "y": -100,
+    "item": "Wood Platform"
+   },
+   "expect_error": "player_dead",
+   "print_reply": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 29,
+    "y": -101
+   },
+   "expect_error": "player_dead"
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 5
+   },
+   "expect_error": "player_dead"
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right"
+   },
+   "expect_error": "player_dead"
+  },
+  {
+   "method": "dig_shaft",
+   "params": {},
+   "expect_error": "player_dead"
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 30,
+    "y": -100
+   },
+   "expect_error": "player_dead"
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 1,
+    "y": -90,
+    "x2": 5
+   },
+   "expect_error": "player_dead"
+  },
+  {
+   "method": "pick_up_items",
+   "params": {},
+   "expect_error": "player_dead"
+  },
+  {
+   "method": "shelter",
+   "params": {},
+   "expect_error": "player_dead"
+  }
+ ],
+ "expect": {
+  "task": "cancelled",
+  "reason_contains": "player_died"
+ }
+}

@@ -184,7 +184,7 @@ public sealed class AiModPlayer : ModPlayer
     public override void Kill(double damage, int hitDirection, bool pvp, PlayerDeathReason damageSource)
     {
         // The AI keeps control (only the hotkey takes it back); the current task can't continue though.
-        if (IsLocal && ControlState.Driver == Driver.Ai) LlmPlayer.Tasks.TaskHost.Cancel("player_died");
+        if (IsLocal) LlmPlayer.Tasks.TaskHost.NoteDeath();
     }
 
 }
