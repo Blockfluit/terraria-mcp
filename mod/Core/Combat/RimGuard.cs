@@ -65,6 +65,10 @@ public static class RimGuard
             y -= rise;
             if (BodyBlocked(g, x, y)) return int.MaxValue;
             bool fatal = !FloorWithin(g, x, y, safeFall, out int drop);
+            // Lava right at the floor's level (in the floor row or one below) is an edge even one column wide: the
+            // hitbox dips into it from a slope's low side or a stumble (seen in play, fixture lava_walk: a walk past a
+            // 1-wide lava gap beside a slope touched the lava), and the reflexes must never walk toward it.
+            if (fatal && drop <= 1 && g.Get(x, y + 1 + drop).Kind == TileKind.Lava) return k;
             if (fatal && prevFatal) return Math.Max(0, k - 1);
             prevFatal = fatal;
             // Follow the floor down a step or two (a slope), not into a pit.

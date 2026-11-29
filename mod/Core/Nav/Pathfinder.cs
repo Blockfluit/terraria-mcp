@@ -97,6 +97,9 @@ public static class Pathfinder
     /// stays possible. Seen in the engine: with Eaters of Souls around, a 5-tile jump off a bridge over a chasm was knocked
     /// short and fell 25 rows (a hit in mid-air over the void is fatal; on a bridge it only pushes along it).</summary>
     private const float FatalJumpPenalty = 20f;
+    /// <summary>Extra cost of a stand with lava under one foot (the other floor tile holds the body): a slip, a stop a
+    /// little off or a knockback there is a lava touch, so a bridge or a detour of a few tiles wins.</summary>
+    public const float LavaUnderfootPenalty = 12f;
     /// <summary>A fall/drop/jump of more than <see cref="LedgeDropRows"/> rows that lands beside a fatal drop costs this
     /// much more (see Add).</summary>
     private const float FatalLedgeLandingPenalty = 100f;
@@ -300,14 +303,14 @@ public static class Pathfinder
         private readonly bool _trackBreath, _swim;
         private readonly int _waterRise, _honeyRise;
         private readonly float _surfaceTicks, _ticksPerTile;
-        private int _surfaceCut, _breathCut;
+        private int _surfaceCut, _breathCut, _lavaCut;
 
         private Node[] _nodes = new Node[1024];
         private int _count;
         private readonly int[] _flatIndex;   // window-indexed node index + 1
         private readonly int[] _fallMemo;    // window-indexed fall result (see FallScan)
         private readonly int[] _dropMemo;    // window-indexed DropRows + 1 (0 = not computed)
-        private readonly byte[] _edgeMemo;   // window-indexed: bits 0-1 FatalAt, 2-3 FatalDropBeside, 4-5 HotTouch (0 not computed, 1 no, 2 yes)
+        private readonly ushort[] _edgeMemo; // window-indexed: bits 0-1 FatalAt, 2-3 FatalDropBeside, 4-5 HotTouch, 6-7 SinksIntoLava, 8-9 OverLava (0 not computed, 1 no, 2 yes)
         private readonly Dictionary<long, int> _dict = new(); // states outside the window
         private readonly Dictionary<(int X, int Y, int Sub, int Rise), int> _wetDict = new(); // see Slot
         private readonly PriorityQueue<int, float> _open = new();
@@ -335,7 +338,7 @@ public static class Pathfinder
             Array.Clear(_fallMemo, 0, _t.Size);
             _dropMemo = ArrayPool<int>.Shared.Rent(_t.Size);
             Array.Clear(_dropMemo, 0, _t.Size);
-            _edgeMemo = ArrayPool<byte>.Shared.Rent(_t.Size);
+            _edgeMemo = ArrayPool<ushort>.Shared.Rent(_t.Size);
             Array.Clear(_edgeMemo, 0, _t.Size);
             _start = start;
             _requestedGoal = goal;
@@ -358,7 +361,7 @@ public static class Pathfinder
             ArrayPool<int>.Shared.Return(_flatIndex);
             ArrayPool<int>.Shared.Return(_fallMemo);
             ArrayPool<int>.Shared.Return(_dropMemo);
-            ArrayPool<byte>.Shared.Return(_edgeMemo);
+            ArrayPool<ushort>.Shared.Return(_edgeMemo);
             if (_dugStamp != null) ArrayPool<int>.Shared.Return(_dugStamp);
             if (_coarse != null) ArrayPool<int>.Shared.Return(_coarse);
             _t.Dispose();
@@ -441,6 +444,8 @@ public static class Pathfinder
             string why = _surfaceCut > 0
                 ? $"; water walking would run out on the way ({_surfaceTicks / 60f + LiquidWalk.MarginTicks / 60f:F0} s left, routes over liquid longer than that were dropped)"
                 : "";
+            if (_lavaCut > 0)
+                why += "; moves into, over or beside lava were dropped (no lava immunity): bring platforms or blocks to bridge it, or Obsidian Skin";
             return new PathResult(false, Array.Empty<PathStep>(), $"unreachable: searched {expanded} nodes{why}", expanded)
             {
                 SawUnknown = (_t.Seen & TileCache.Unknown) != 0,
@@ -484,6 +489,7 @@ public static class Pathfinder
         private bool GoalOk(int x, int y)
         {
             if (!(BodyClear(x, y) || (_o.DigToGoal && _canDig && BodyDiggable(x, y)))) return false;
+            if (SinksIntoLava(x, y)) return false;
             bool wet = BodyHas(x, y, TileCache.Liquid);
             if (!_swim && wet && _trackBreath && HeadWet(x, y)) return false;
             return (HasSupport(x, y) && !EndsOnLiquid(x, y)) || (wet && _swim)
@@ -687,6 +693,13 @@ public static class Pathfinder
             bool withDigs = false, int wx = 0, int wy = 0, bool hasWork = false, bool door = false, int rise = Sinking)
         {
             if (built || !Afloat(x, y)) rise = 0;
+            // A stand whose feet sink into a lava row (a half block / slope's low side beside lava) is never planned: the
+            // hitbox touches the lava there (a platform placed under the feet holds it at the row's top instead).
+            if (!built && SinksIntoLava(x, y))
+            {
+                _lavaCut++;
+                return;
+            }
             float t = 0f;
             if (!float.IsPositiveInfinity(_surfaceTicks))
             {
@@ -742,6 +755,11 @@ public static class Pathfinder
                 g += HotTouchPenalty;
                 if (idx >= 0 && g >= _nodes[idx].G) return;
             }
+            if (!built && LavaUnderfoot(x, y))
+            {
+                g += LavaUnderfootPenalty;
+                if (idx >= 0 && g >= _nodes[idx].G) return;
+            }
             if (idx < 0)
             {
                 idx = _count++;
@@ -781,7 +799,7 @@ public static class Pathfinder
             bool fatal = ((_t.F(x, y + 1) | _t.F(x + 1, y + 1)) & TileCache.Stand) != 0
                 && (FatalAt(x - 1, y) || FatalAt(x + 1, y) || (BodyOpen(x - 1, y) && FatalAt(x - 2, y))
                     || (BodyOpen(x + 1, y) && FatalAt(x + 2, y)));
-            if (memo >= 0) _edgeMemo[memo] |= (byte)((fatal ? 2 : 1) << 2);
+            if (memo >= 0) _edgeMemo[memo] |= (ushort)((fatal ? 2 : 1) << 2);
             return fatal;
         }
 
@@ -798,9 +816,95 @@ public static class Pathfinder
             }
             bool hot = _t.Hot(x, y + 1) || _t.Hot(x + 1, y + 1);
             for (int r = y - 2; r <= y && !hot; r++) hot = _t.Hot(x - 1, r) || _t.Hot(x + 2, r);
-            if (memo >= 0) _edgeMemo[memo] |= (byte)((hot ? 2 : 1) << 4);
+            if (memo >= 0) _edgeMemo[memo] |= (ushort)((hot ? 2 : 1) << 4);
             return hot;
         }
+
+        /// <summary>Lava in a cell (or an unseen cell taken for lava: Deadly and Unknown). Not a liquid surface the
+        /// profile walks on (LavaWalk: the mod sets it only with lava immunity).</summary>
+        private bool LavaCell(int x, int y)
+        {
+            ushort f = _t.F(x, y);
+            if ((f & TileCache.Deadly) == 0 || (f & (TileCache.Block | TileCache.Stand)) != 0) return false;
+            var k = _t.Kind(x, y);
+            return k == TileKind.Lava || k == TileKind.Unknown;
+        }
+
+        /// <summary>
+        /// A body standing at (x, y) sinks into a floor row that holds lava: one of the two floor tiles is a half block or
+        /// a floor slope whose low side faces a lava cell in the same row (under the body or right beside it). The hitbox
+        /// rests on the highest surface point under it, so where it overlaps both the lava column and the low side of
+        /// the shaped block its feet go below the lava's top. Seen in play (Underworld, fixture lava_walk): move_to walked
+        /// off a block row onto the low left side of a '/' slope with lava in the column beside it; the hitbox sank 6 px
+        /// into the lava row (one lava touch, 270 → 229 life). A slope rising toward the lava ('\' with lava on its left)
+        /// holds the hitbox at the row's top there: safe. Memoised per cell.
+        /// </summary>
+        private bool SinksIntoLava(int x, int y)
+        {
+            if (_p.LavaWalk) return false;
+            int memo = -1;
+            if (_t.TryIndex(x, y, out int wi))
+            {
+                memo = wi;
+                int m = (_edgeMemo[wi] >> 6) & 3;
+                if (m != 0) return m == 2;
+            }
+            bool sinks = false;
+            for (int c = x; c <= x + 1 && !sinks; c++)
+            {
+                ushort f = _t.F(c, y + 1);
+                if ((f & TileCache.LowTop) == 0 || RecentlyDug(c, y + 1)) continue;
+                bool lowLeft = (f & TileCache.RisesLeft) == 0, lowRight = (f & TileCache.RisesRight) == 0;
+                sinks = (lowLeft && LavaCell(c - 1, y + 1)) || (lowRight && LavaCell(c + 1, y + 1));
+            }
+            if (memo >= 0) _edgeMemo[memo] |= (ushort)((sinks ? 2 : 1) << 6);
+            return sinks;
+        }
+
+        /// <summary>One of the two floor tiles under a body at (x, y) is lava (the other holds it).</summary>
+        private bool LavaUnderfoot(int x, int y) => !_p.LavaWalk && (LavaCell(x, y + 1) || LavaCell(x + 1, y + 1));
+
+        /// <summary>
+        /// Without lava walking: a body at (x, y) with nothing under it would come down into lava, i.e. the first row under
+        /// it that holds anything has lava under one column and no full-height floor (a block, not a half block or slope,
+        /// or a platform) under the other. A 1-wide lava gap between full blocks doesn't count: the 1.25-tile hitbox can't
+        /// go in and rests at the floor's top. The scan stops at unseen cells (not lava as far as anyone knows). Memoised per cell.
+        /// </summary>
+        private bool OverLava(int x, int y)
+        {
+            if (_p.LavaWalk) return false;
+            int memo = -1;
+            if (_t.TryIndex(x, y, out int wi))
+            {
+                memo = wi;
+                int m = (_edgeMemo[wi] >> 8) & 3;
+                if (m != 0) return m == 2;
+            }
+            bool lava = false;
+            // Only as deep as FatalAt's drop scan looks (deeper is a fatal fall anyway), and no further than known
+            // tiles: classifying unseen cells far below would mark the search as having seen unknown tiles
+            // (SawUnknown, the DigUnknown fallback) for nothing.
+            int scan = Math.Min(OverLavaScan, _p.SafeFallTiles + 2);
+            for (int r = y + 1; r <= y + scan; r++)
+            {
+                if (_t.Kind(x, r) == TileKind.Unknown || _t.Kind(x + 1, r) == TileKind.Unknown) break;
+                bool l0 = LavaCell(x, r), l1 = LavaCell(x + 1, r);
+                ushort f0 = _t.F(x, r), f1 = _t.F(x + 1, r);
+                if (l0 || l1)
+                {
+                    lava = !(l0 ? FullTop(f1) : FullTop(f0)) || (l0 && l1);
+                    break;
+                }
+                if (((f0 | f1) & (TileCache.Stand | TileCache.Liquid)) != 0) break;
+            }
+            if (memo >= 0) _edgeMemo[memo] |= (ushort)((lava ? 2 : 1) << 8);
+            return lava;
+        }
+
+        private static bool FullTop(ushort f) => (f & TileCache.Stand) != 0 && (f & (TileCache.LowTop | TileCache.Surface)) == 0;
+
+        /// <summary>Rows <see cref="OverLava"/> looks down.</summary>
+        private const int OverLavaScan = 200;
 
         /// <summary>A body at (x, y) would have nothing under it and fall further than is safe (memoised per cell).</summary>
         private bool FatalAt(int x, int y)
@@ -814,7 +918,7 @@ public static class Pathfinder
             }
             bool fatal = ((_t.F(x, y + 1) | _t.F(x + 1, y + 1)) & TileCache.Stand) == 0 && BodyOpen(x, y)
                          && (!SafeLanding(x, y) || DeepLiquidLanding(x, y));
-            if (memo >= 0) _edgeMemo[memo] |= fatal ? (byte)2 : (byte)1;
+            if (memo >= 0) _edgeMemo[memo] |= fatal ? (ushort)2 : (ushort)1;
             return fatal;
         }
 
@@ -1324,6 +1428,13 @@ public static class Pathfinder
                     if (k >= 2 && k <= maxAcross && !overFatal && !_p.NoFallDamage)
                     {
                         if (FatalAt(x + dir * (k - 1), y)) overFatal = true;
+                    }
+                    // Never over lava without lava walking (whatever the fall damage): a jump short or a hit in mid-air
+                    // ends in it. Platforms or blocks bridge it instead; farther targets cross it too.
+                    if (k >= 2 && k <= maxAcross && OverLava(x + dir * (k - 1), y))
+                    {
+                        _lavaCut++;
+                        break;
                     }
                     float extra = 0f;
                     int lowCross = k >= 2 ? LowCrossing(across, Math.Min(rise, maxUp), k, x, y, dir) : int.MaxValue;
@@ -1996,6 +2107,9 @@ public static class Pathfinder
         /// a separate array: the flag ushort is full).</summary>
         /// <summary>A rope tile (<see cref="TileInfo.Rope"/>), read through (only rope moves ask).</summary>
         public bool Rope(int x, int y) => _g.Get(x, y).Rope;
+
+        /// <summary>The tile's kind, read through (only the lava rules ask, for cells already known to be Deadly).</summary>
+        public TileKind Kind(int x, int y) => _g.Get(x, y).Kind;
 
         public bool Hot(int x, int y)
         {
