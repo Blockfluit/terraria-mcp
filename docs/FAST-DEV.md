@@ -219,7 +219,10 @@ instances in parallel. A scenario:
   (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
-  `65-twins-flat-rows.json` ([bosses/twins.md](bosses/twins.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
+  `65-twins-flat-rows.json` ([bosses/twins.md](bosses/twins.md)), `68-destroyer-god-probe-alternatives.json` /
+  `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Hardmode chain (pass/fail):
+  `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
+  Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).

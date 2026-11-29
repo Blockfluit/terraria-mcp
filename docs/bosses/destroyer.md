@@ -3,14 +3,17 @@
 Prepared in test instance 2 (a throwaway copy of the real world, drawing off, max time scale, `dev_setup hardmode`)
 so the real playthrough (instance 0) can take it as the first mechanical boss. Everything below was measured against
 the real engine with early-hardmode ranged loadouts; the scenario files are
-`scripts/engine-test/scenarios/6[0-4]-destroyer-*.json`. The arenas are built from scratch in the sky; nothing of the
+`scripts/engine-test/scenarios/6[0-4]-destroyer-*.json`, `68-destroyer-god-probe-alternatives.json` and
+`69-destroyer-no-stormbow.json`. The arenas are built from scratch in the sky; nothing of the
 copy's terrain was looked at.
 
 ## TL;DR
 
-- **Weapon: the Daedalus Stormbow + Unholy Arrows.** It did ~10x the damage of a Cobalt Repeater or the Musket
-  (60 s with god mode: the boss lost ~40% vs ~6% / ~2%). Without a Stormbow the Destroyer is not a fight for this
-  character yet (see the plan below for what to do instead).
+- **Weapon: the Daedalus Stormbow + Unholy Arrows** if one dropped: ~3 min kills, and it works from the stone box.
+- **No Stormbow (the likely case): Adamantite Repeater + Unholy or Hellfire Arrows, all four potion buffs, open
+  platform arena: 3 of 3 kills** in the engine (Titanium or Adamantite armour, Regeneration + Endurance + Archery +
+  Ironskin, Greater Healing Potions; 4.5-7 min, ~1100-1500 damage taken, 1-3 potions). The buffs are not optional:
+  the same fight with Ironskin only lost 3 of 3. See [Without a Stormbow](#without-a-stormbow).
 - **`kill_minions: true`** (Probes first). Probes did half the damage; shooting them first turned 0 of 3 into 2 of 3
   (open arena, Titanium), and 82% → 33% boss life left (box, Cobalt).
 - **Fight from a sky box**: stand on a short stone row in the sky, `shelter {mode: "box", item: "Stone Block"}`, and
@@ -23,6 +26,8 @@ copy's terrain was looked at.
   buffs + Greater Healing; Molten (pre-hardmode) 1 of 3 so. Get the Adamantite/Titanium tier (ranged mask) first.
 - attack: `target "boss", weapon "Daedalus Stormbow", ammo "Unholy Arrow", kill_minions true, heal_below 0.6,
   retreat_below 0, strategy "hold"` (in the box), `arena` = the stone row. ~3 min per kill, ~1000-1500 arrows.
+- Without a Stormbow: `target "boss", weapon "Adamantite Repeater", ammo "Unholy Arrow", kill_minions true,
+  heal_below 0.6, retreat_below 0` (strategy auto) on 3 platform rows 360 wide, 8 apart. ~120 arrows a minute.
 
 ## The boss (Classic, 1.4.4)
 
@@ -122,15 +127,75 @@ Reading it:
 - **Defense**: lasers and Probes hit 30-50 before defense; Cobalt's 23 (+8) lets ~30 through per hit, Titanium's
   49 (+8) ~15. That halves everything.
 
+## Without a Stormbow
+
+The Stormbow is a 1-in-5 drop of a rare Hallowed Mimic, so the main plan must work without one. Candidates the
+character can get before any mechanical boss (recipes from the game, [hardmode-plan.md](../hardmode-plan.md)):
+Adamantite/Titanium Repeater (crafted) with Unholy (Worm Tooth), Jester's (Fallen Star), Holy (Pixie Dust + Unicorn
+Horn), Cursed (Cursed Flame) or Hellfire (Hellstone Bar) Arrows; Onyx Blaster (Shotgun from the Arms Dealer + 2 Dark
+Shard + 10 Soul of Night); Shotgun; Minishark (Arms Dealer); Clockwork Assault Rifle (WoF drop); Star Cannon
+(Minishark + 20 Meteorite Bar + 5 Fallen Star); bullets: Musket Ball, Crystal (Crystal Shard), Cursed (Cursed Flame),
+Exploding (Explosive Powder). Not tried: summon staves (one minion slot: a single Spider does almost nothing against
+defense 30, and attack doesn't use staves), magic tomes (Cursed Flames, Crystal Storm: 20 max mana), Dart Rifle
+(Corrupt Mimic: as rare as the Stormbow).
+
+**60 s god-mode probes** (`68-destroyer-god-probe-alternatives.json`: 3 platform rows, Titanium, kill_minions, 2 runs
+each; "kit" = + Ranger Emblem and Archery). Boss life left after 60 s (lower = better):
+
+| Weapon + ammo | Left % | | Weapon + ammo | Left % |
+|---|---|---|---|---|
+| Daedalus Stormbow + Unholy (reference) | 70 | | kit: Daedalus Stormbow + Unholy | 54 |
+| **Star Cannon + Fallen Star** | **68** | | **kit: Adamantite Repeater + Unholy** | **84** |
+| Adamantite Repeater + Unholy | 88 | | kit: Adamantite Repeater + Hellfire | 84-86 |
+| Adamantite Repeater + Jester's | 90 | | kit: Adamantite Repeater + Unholy, no kill_minions | 80 |
+| Adamantite Repeater + Holy / Cursed | 94 / 94 | | kit: Onyx Blaster + Exploding | 90-91 |
+| Adamantite Repeater + Hellfire | 93 | | Onyx Blaster + Crystal / Musket Ball / Exploding | 91 / 94 / 93 |
+| Shotgun + Crystal | 97 | | Clockwork Assault Rifle + Crystal / Exploding | 98 / 95 |
+| Minishark + Crystal / Cursed / Exploding | 100 / 100 / 98 | | | |
+
+**Whole fights** (`69-destroyer-no-stormbow.json`: mortal, 400 life, 3 platform rows 360 wide, strategy auto, up to
+500 game s = most of a night, Greater Healing Potions; "kit" = Ranger Emblem; "buffs" = Regeneration, Endurance,
+Archery (+ Ironskin drunk in the run)):
+
+| Variant | Runs | Kills | Deaths | Kill time s | Damage | Hits | Potions | Boss life left % |
+|---|---|---|---|---|---|---|---|---|
+| **Titanium + kit + buffs, Adamantite Repeater + Unholy, kill_minions** | 3 | **3** | 0 | 343 | 1128 | 83 | 0.7 | 0 |
+| Titanium + kit + buffs, Adamantite Repeater + Unholy, no kill_minions | 3 | **3** | 0 | 286 | 1435 | 98 | 2.7 | 0 |
+| **Titanium + kit + buffs, Adamantite Repeater + Hellfire, kill_minions** | 3 | **3** | 0 | 391 | 1343 | 99 | 2.0 | 0 |
+| **Adamantite + kit + buffs, Adamantite Repeater + Unholy, kill_minions** | 3 | **3** | 0 | 272 | 1324 | 69 | 3.3 | 0 |
+| Titanium + buffs (no emblem), Adamantite Repeater + Unholy, kill_minions | 3 | **3** | 0 | 420 | 1537 | 112 | 2.3 | 0 |
+| Titanium + kit, Ironskin only, Adamantite Repeater + Unholy, kill_minions | 3 | 0 | 3 | - | 942 | 64 | 2.7 | 48 |
+| Titanium + kit + buffs, Adamantite Repeater + Wooden Arrow | 3 | 0 | 0 | - | 1720 | 127 | 2.3 | 48 (timed out) |
+| Titanium + kit + buffs, Onyx Blaster + Exploding Bullet | 3 | 0 | 0 | - | 2079 | 152 | 4.7 | 14 (timed out) |
+| Titanium + kit + buffs, Star Cannon + Fallen Star | 3 | 3 | 0 | 151 | 612 | 41 | 0.7 | 0 |
+
+Reading it:
+
+- **The Adamantite Repeater with piercing or exploding arrows is enough**, given time: a kill takes 4.5-7 minutes,
+  so summon right at dusk (the night has ~9). Every kill came with 0-4 potions: Regeneration + Titanium's/Adamantite's
+  defense outheal most of the laser damage. Without the potion buffs the same setup died 3 of 3 (life regeneration
+  and Endurance are the difference over 5+ minutes).
+- **Ammo**: ~120 arrows a game minute (measured: 122 in 60 s) → 600-900 per kill. Unholy needs a Worm Tooth per 5
+  (≈150 teeth); **Hellfire Arrows** (100 per Hellstone Bar + 100 Wooden Arrows, Anvil) are the cheap bulk ammo and
+  won 3 of 3 too, ~50 s slower. Plain Wooden Arrows (no pierce) only got it to half.
+- The **Star Cannon** kills in 2.5 min (as good as the Stormbow), but it fires a Fallen Star per shot: ~230 stars a
+  minute, ~600 per kill: not realistic to farm. Onyx Blaster, Shotgun, Minishark, Clockwork Assault Rifle: too weak.
+- Ranger Emblem: ~20% faster kills, not required. kill_minions: fewer hits and potions, ~60 s slower.
+- Not measured: Titanium/Mythril/Cobalt Repeaters (Titanium ≈ Adamantite; Mythril/Cobalt are 20-35% weaker: expect
+  fights that don't finish before dawn), Magic Quiver (+10% arrow damage, Skeleton Archers).
+
 ## The plan for instance 0
 
 Fair play throughout: the real character finds, mines and crafts everything itself; nothing here says where anything
 is in the real world.
 
 1. **Gear first** ([hardmode-plan.md](../hardmode-plan.md)): **Adamantite or Titanium ranged armour** (Mask +
-   Breastplate + Leggings), 400 life, **a Daedalus Stormbow** (Hallowed Mimic; if none has dropped, see 9),
-   **1000+ Unholy Arrows** (5 Wooden Arrows + 1 Worm Tooth, Anvil) plus Jester's as spare, **Greater Healing
-   Potions** (or 20+ Healing Potions), Ironskin, Regeneration, Endurance, Archery. ~40 Stone Blocks.
+   Breastplate + Leggings), 400 life, **an Adamantite or Titanium Repeater** (or a Daedalus Stormbow if a Hallowed
+   Mimic dropped one), **1000+ piercing arrows**: Unholy (5 Wooden Arrows + 1 Worm Tooth, Anvil) and/or Hellfire
+   (100 Wooden Arrows + 1 Hellstone Bar, Anvil), **Greater Healing Potions** (or 20+ Healing Potions), and
+   **Ironskin, Regeneration, Endurance, Archery** (required without a Stormbow), Ranger Emblem if it dropped.
+   ~40 Stone Blocks for the Stormbow box; for the repeater ~1100 Wood Platforms (or fewer, shorter rows) for the
+   open arena.
 2. **Mechanical Worm**: 6 Rotten Chunk + 5 Iron Bar + 6 Soul of Night at the Mythril/Orichalcum Anvil
    (`craft {item: "Mechanical Worm"}`).
 3. **Arena**: a short row of Stone Block in the open sky, far from town (Probes and lasers), well below the sky
@@ -162,9 +227,17 @@ wait_for_task {"timeout_s": 300}
    or Greater Healing Potions.
 8. Open arena alternative (no stone, or the box fails): 3 platform rows 300+ wide, 8 apart, `strategy "auto"` (no
    `hold`); it won 6 of 6 with Adamantite/Titanium only with all four buffs and Greater Healing Potions.
-9. **No Stormbow**: don't summon. Farm the Underground Hallow for a Hallowed Mimic (or a Key of Light from Hallow
-   enemies), or do the Twins first with a repeater ([twins.md](twins.md)) and come back with the Megashark route
-   closed until then (it needs Souls of Might).
+9. **No Stormbow (the default)**: the open arena of 8, at dusk, with the Adamantite/Titanium Repeater and all four
+   buffs drunk right before the summon (Regeneration lasts 8 min, Archery/Endurance 4: drink them again with
+   `use_item` between waits when `get_state` no longer lists them):
+
+```json
+attack {"target": "boss", "weapon": "Adamantite Repeater", "ammo": "Unholy Arrow", "kill_minions": true,
+        "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X-180, "x2": X+180}}
+wait_for_task {"timeout_s": 300}
+```
+
+   Expect 5-7 minutes. If the boss is still above ~50% at 2 AM, it won't die before dawn: survive until it leaves.
 
 ## Not verified / gaps
 
