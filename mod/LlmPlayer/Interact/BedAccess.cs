@@ -34,14 +34,19 @@ public static class BedAccess
     }
 
     /// <summary>A foot-half tile of the bed within interaction range of the player, or null.</summary>
-    public static (int X, int Y)? ClickTile(Player p, BedRef b)
+    public static (int X, int Y)? ClickTile(Player p, BedRef b) => HalfTile(p, b, foot: true);
+
+    /// <summary>A head-half tile of the bed within interaction range (right-clicking it lies down to sleep), or null.</summary>
+    public static (int X, int Y)? HeadTile(Player p, BedRef b) => HalfTile(p, b, foot: false);
+
+    private static (int X, int Y)? HalfTile(Player p, BedRef b, bool foot)
     {
         for (int y = b.Y; y < b.Y + 2; y++)
             for (int x = b.X; x < b.X + 4; x++)
             {
                 if (!WorldGen.InWorld(x, y)) continue;
                 var t = Main.tile[x, y];
-                if (!t.HasTile || t.TileType != b.Type || !InteractMath.IsBedFootSide(t.TileFrameX)) continue;
+                if (!t.HasTile || t.TileType != b.Type || InteractMath.IsBedFootSide(t.TileFrameX) != foot) continue;
                 if (p.IsInTileInteractionRange(x, y, TileReachCheckSettings.Simple)) return (x, y);
             }
         return null;

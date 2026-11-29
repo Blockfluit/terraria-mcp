@@ -1,0 +1,69 @@
+{
+ "name": "sleep: use_bed sleep for 10 s at noon",
+ "why": "sleep for a number of game seconds: world time passes ~5x as long (50 in-game minutes) (the first ~2 s, falling asleep, run at 1x: vanilla speeds time once FullyFallenAsleep)",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "tile": "Beds"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   }
+  ],
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 12,
+    "y": -1,
+    "sleep": true,
+    "seconds": 10
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "result": {
+   "worldMinutes": ">=38",
+   "sleptSeconds": "<=11"
+  }
+ },
+ "print_result": true
+}

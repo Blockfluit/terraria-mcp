@@ -1,0 +1,82 @@
+{
+ "name": "use_item: Magic Mirror refused while Queen Bee lives, force uses it",
+ "why": "wiki-audit item 8: Queen Bee follows a teleport; use_item refuses mirrors/Recall unless force: true",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "god": true,
+  "boss": "Queen Bee",
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Magic Mirror"
+   },
+   {
+    "name": "Recall Potion",
+    "count": 2
+   }
+  ],
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Magic Mirror"
+   },
+   "expect_error": "bad_params"
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Recall Potion"
+   },
+   "expect_error": "bad_params"
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Recall Potion",
+    "force": true
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Recall Potion": "==1"
+  }
+ }
+}

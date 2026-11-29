@@ -317,6 +317,13 @@ weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip
 move_to across a lava pool (65); bucket Obsidian twice on a flush pool (66). dev_setup extras they use: `life_max`,
 `style` on a tile entry (herbs: `{"tile": "BloomingHerbs", "style": 5}` = a blooming Fireblossom; furniture styles),
 `despawn: ["Guide"]` (remove every NPC of those names, town NPCs too).
+`83-town-*` (pass/fail, town services, a Nurse / Merchant spawned on a sky floor): `nurse-heal` (122 life + Poisoned
+healed, Potion Sickness kept; result shows tier, happiness and the price), `nurse-no-money`, `nurse-max-cost`,
+`sell-count` (3 of 5 Rubies), `sell-all` (every Iron Bar; selling coins refused), `sleep-until-dawn` (3:00 AM → dawn in
+~19 s: the first ~2 s falling asleep run at 1x, then 5x), `sleep-seconds`, `sleep-wake-on-hostile` (a Zombie walking up
+ends the sleep 25 tiles away), `sleep-refused-boss`, `teleport-guard-queen-bee` (Magic Mirror / Recall refused, `force`
+uses it), `teleport-guard-horrified` (a Wall of Flesh in an Underworld box: vanilla drops the Horrified buff at once
+without a Wall, so dev_setup buffs can't fake it).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

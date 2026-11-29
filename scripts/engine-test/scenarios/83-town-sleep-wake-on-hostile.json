@@ -1,0 +1,74 @@
+{
+ "name": "sleep: a zombie walking up wakes the player",
+ "why": "waking on danger: sleeping until dawn from 22:00 at night, a Zombie spawned 45 tiles away walks over; the task must end early (failed) naming it, before it bites",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "tile": "Beds"
+   }
+  ],
+  "time": "22:00",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   }
+  ],
+  "god": true,
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 57,
+    "y": -1
+   }
+  ],
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 12,
+    "y": -1,
+    "sleep": true,
+    "until": "dawn"
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "reason_contains": "enemy is near",
+  "alive": true
+ },
+ "print_result": true
+}

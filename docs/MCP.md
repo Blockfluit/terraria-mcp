@@ -65,7 +65,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-50 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+52 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -155,6 +155,8 @@ The index below is generated; do not edit between the markers.
 |---|---|---|
 | [`talk_to_npc`](MCP-tools.md#talk_to_npc) | async task | Walk into talk range of a town NPC, open its chat and read its shop. |
 | [`buy`](MCP-tools.md#buy) | async task | Buy items from a town NPC's shop with your own coins. |
+| [`sell`](MCP-tools.md#sell) | async task | Sell inventory items to a town NPC's shop (1/5 of value, happiness applies). |
+| [`nurse_heal`](MCP-tools.md#nurse_heal) | async task | Pay the Nurse to restore all life and remove debuffs. |
 
 **Chests and beds**
 
@@ -165,7 +167,7 @@ The index below is generated; do not edit between the markers.
 | [`chest_withdraw`](MCP-tools.md#chest_withdraw) | instant action | Take items out of the open chest (item or Loot All). |
 | [`close_chest`](MCP-tools.md#close_chest) | instant action | Close the open chest. |
 | [`loot_chest`](MCP-tools.md#loot_chest) | async task | open_chest + Loot All + close_chest in one task. |
-| [`use_bed`](MCP-tools.md#use_bed) | async task | Set the spawn point at a bed. |
+| [`use_bed`](MCP-tools.md#use_bed) | async task | Set the spawn point at a bed, or sleep in it to fast-forward time (5x) until a clock time. |
 
 <!-- END GENERATED TOOL INDEX -->
 

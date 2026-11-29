@@ -9,7 +9,7 @@ using Terraria.ModLoader;
 
 namespace LlmPlayer.Commands;
 
-/// <summary>talk_to_npc and buy (actions, tasks). The chat text and shop come back in the task report's <c>result</c>
+/// <summary>talk_to_npc, buy, sell and nurse_heal (actions, tasks). The chat text and shop come back in the task report's <c>result</c>
 /// (<see cref="TalkResult"/>): wait_for_task / get_task, or the <c>task_finished</c> event.</summary>
 [CommandGroup]
 public static class NpcCommands
@@ -51,6 +51,47 @@ public static class NpcCommands
             var task = new BuyTask(npc, item, count);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name, Npc = npc.GivenOrTypeName, Item = item.Trim(), Count = count };
+        }, isAction: true);
+
+        CommandRouter.Register("sell", p =>
+        {
+            string item = Params.String(p, "item");
+            if (string.IsNullOrWhiteSpace(item)) throw new CommandError(ErrorCodes.BadParams, "item is empty");
+            int count = Params.Has(p, "count") ? Params.Int(p, "count") : int.MaxValue;
+            if (count < 1 || (count != int.MaxValue && count > SellTask.MaxCount)) throw new CommandError(ErrorCodes.BadParams, $"count must be 1..{SellTask.MaxCount}");
+            var pl = Main.LocalPlayer;
+            int slot = ItemLookup.FindSlot(pl, item);
+            var it = pl.inventory[slot];
+            bool coin = it.IsACoin;
+            bool anyFree = SellTask.SellableSlots(pl, it.type).Any();
+            if (SellRules.Refusal(it.Name, favorited: !coin && !anyFree, coin, it.value) is { } no)
+                throw new CommandError(ErrorCodes.BadParams, no);
+            if (slot >= 50 && !anyFree) throw new CommandError(ErrorCodes.BadParams, $"{it.Name} is in an ammo slot: vanilla sells only from the hotbar and main inventory (move it first)");
+            var npc = ResolveNpc(p);
+            if (!NPCShopDatabase.AllShops.Any(s => s.NpcType == npc.type))
+                throw new CommandError(ErrorCodes.BadParams, $"{npc.GivenOrTypeName} has no shop (only NPCs with a shop buy items)");
+            var task = new SellTask(npc, it.type, it.Name, count);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Npc = npc.GivenOrTypeName, Item = it.Name, Count = count == int.MaxValue ? (int?)null : count };
+        }, isAction: true);
+
+        CommandRouter.Register("nurse_heal", p =>
+        {
+            long? maxCost = Params.Has(p, "max_cost") ? Params.Int(p, "max_cost") : null;
+            if (maxCost is < 0) throw new CommandError(ErrorCodes.BadParams, "max_cost must be >= 0 (copper)");
+            NPC npc;
+            if (Params.Has(p, "entity_id") || Params.Has(p, "name")) npc = ResolveNpc(p);
+            else
+            {
+                var pl = Main.LocalPlayer;
+                npc = Main.npc.Where(n => n.active && n.type == NPCID.Nurse && Visibility.IsEntityVisible(n))
+                          .OrderBy(n => (n.Center - pl.Center).LengthSquared()).FirstOrDefault()
+                      ?? throw new CommandError(ErrorCodes.NotVisible, "no visible Nurse (she moves in once you have 200 max life and a free house; walk into sight of her)");
+            }
+            if (npc.type != NPCID.Nurse) throw new CommandError(ErrorCodes.BadParams, $"{npc.GivenOrTypeName} is not the Nurse");
+            var task = new NurseHealTask(npc, maxCost);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Npc = npc.GivenOrTypeName };
         }, isAction: true);
     }
 
