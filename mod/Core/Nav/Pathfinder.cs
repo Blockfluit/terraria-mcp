@@ -806,9 +806,35 @@ public static class Pathfinder
                 int m = _edgeMemo[wi] & 3;
                 if (m != 0) return m == 2;
             }
-            bool fatal = ((_t.F(x, y + 1) | _t.F(x + 1, y + 1)) & TileCache.Stand) == 0 && BodyOpen(x, y) && !SafeLanding(x, y);
+            bool fatal = ((_t.F(x, y + 1) | _t.F(x + 1, y + 1)) & TileCache.Stand) == 0 && BodyOpen(x, y)
+                         && (!SafeLanding(x, y) || DeepLiquidLanding(x, y));
             if (memo >= 0) _edgeMemo[memo] |= fatal ? (byte)2 : (byte)1;
             return fatal;
+        }
+
+        /// <summary>Liquid rows under a landing that make it a trap for a non-swimmer who can drown: more than a water jump
+        /// off the bottom gets the head back out of (<see cref="MovementProfile.MaxWaterJumpUp"/> + the body's height).</summary>
+        private int DeepLiquidRows => _waterRise + 3;
+
+        /// <summary>
+        /// A non-swimmer who can drown falling from (x, y) lands in liquid deeper than <see cref="DeepLiquidRows"/>: it
+        /// sinks to the bottom with no way up but building or digging (counted like a fatal drop: a route right beside
+        /// such water, or a long drop onto its rim, costs extra, so a slip or an overshoot doesn't end in it). Seen in play
+        /// (fixture drown_jungle_shaft): a cave floor beside a lake whose middle was a pit flooded 23 rows deep; the
+        /// player ended at the pit's bottom and drowned.
+        /// </summary>
+        private bool DeepLiquidLanding(int x, int y)
+        {
+            if (_swim || !_trackBreath) return false;
+            int ly = y + DropRows(x, y);
+            int rows = 0;
+            for (int r = ly + 1; rows <= DeepLiquidRows; r++, rows++)
+            {
+                int f0 = _t.F(x, r), f1 = _t.F(x + 1, r);
+                if (((f0 | f1) & TileCache.Stand) != 0) return false; // the bottom (either column holds the body)
+                if (((f0 & f1) & TileCache.Liquid) == 0) return false;
+            }
+            return true;
         }
 
         /// <summary>The body cells at (x, y) hold no block or deadly tile (by the tiles alone).</summary>

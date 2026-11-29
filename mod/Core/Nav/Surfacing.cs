@@ -12,6 +12,15 @@ public sealed record SurfaceChoice(TilePoint? Air, IReadOnlyList<TilePoint> Path
     /// the air is only reached at the top of a water jump (or swum to, with nothing to stand on): the player sinks
     /// back, so the reflex walks out instead (<see cref="AirEscape.Wanted"/>: build a platform, pillar up).</summary>
     public bool Standing { get; init; } = true;
+
+    /// <summary>The way to <see cref="Air"/> crosses unseen cells (likely rock): not a way to count on. Seen in a
+    /// test (fixture drown_jungle_shaft): at the bottom of a pit flooded 23 rows deep the search "found" air through
+    /// the unseen rock beside the pit, so the reflex kept jumping toward it instead of building out, until the breath
+    /// was too low to climb 23 rows.</summary>
+    public bool ThroughUnknown { get; init; }
+
+    /// <summary>A known way: found, and not through unseen cells.</summary>
+    public bool Known => Found && !ThroughUnknown;
 }
 
 /// <summary>
@@ -135,7 +144,8 @@ public static class SurfaceDirection
         var look = path[Math.Min(Lookahead, path.Count) - 1];
         bool up = false;
         for (int i = 0; i < Math.Min(Lookahead, path.Count); i++) up |= path[i].Y < body.Y;
-        return new SurfaceChoice(air, path, Math.Sign(look.X - body.X), up) { Standing = Supported(g, air) };
+        return new SurfaceChoice(air, path, Math.Sign(look.X - body.X), up)
+            { Standing = Supported(g, air), ThroughUnknown = path.Any(q => Body(g, q) > 0) };
     }
 
     /// <summary>Non-swimmer search over (position, water-jump state): 0 = on ground, 1..waterJumpUp = tiles risen
@@ -174,6 +184,10 @@ public static class SurfaceDirection
                     if (dy < 0)
                     {
                         if (r < 0 || r >= (InHoney(g, p) ? honeyJumpUp : waterJumpUp)) continue;
+                        // A water jump drifts sideways at half speed at most: one column per two rows risen (measured
+                        // on a test instance: ~5 columns over the 8 rows). One per row "found" air 20 rows up a pit's
+                        // sloped wall (fixture drown_jungle_shaft) that no jump reaches, so the reflex kept jumping.
+                        if (dx != 0 && r % 2 == 0 && r > 0) continue;
                         nr = r + 1;
                     }
                     var t = new TilePoint(p.X + dx, p.Y + dy);
@@ -182,6 +196,9 @@ public static class SurfaceDirection
                     if (b < 0) continue;
                     if (dx != 0 && dy != 0 && Body(g, new TilePoint(t.X, p.Y)) < 0 && Body(g, new TilePoint(p.X, t.Y)) < 0)
                         continue; // no corner cutting
+                    // Rising diagonally the body rises faster than it drifts: the column straight above must be open too
+                    // (as the pathfinder's Wade).
+                    if (dx != 0 && dy < 0 && Body(g, new TilePoint(p.X, t.Y)) < 0) continue;
                     bool supported = Supported(g, t);
                     if (dy == 0 && r < 0 && !supported) continue; // no drifting sideways while sinking
                     if (supported) nr = 0;
@@ -201,7 +218,8 @@ public static class SurfaceDirection
         for (var q = air; q != startKey; q = parent[q]) path.Add(q.P);
         path.Reverse();
         var look = path[Math.Min(Lookahead, path.Count) - 1];
-        return new SurfaceChoice(air.P, path, Math.Sign(look.X - body.X), path[0].Y < body.Y) { Standing = air.R == 0 };
+        return new SurfaceChoice(air.P, path, Math.Sign(look.X - body.X), path[0].Y < body.Y)
+            { Standing = air.R == 0, ThroughUnknown = path.Any(q => Body(g, q) > 0) };
     }
 }
 

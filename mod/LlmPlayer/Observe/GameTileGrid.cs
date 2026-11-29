@@ -34,7 +34,7 @@ public sealed class GameTileGrid : ITileGrid
     private readonly Player _player;
     private readonly ScreenRect _screen;
     private readonly PickContext _pick;
-    private readonly bool _lavaImmune, _fireWalk, _lavaAsAir, _breathView;
+    private readonly bool _lavaImmune, _fireWalk, _lavaAsAir, _breathView, _fillLiquid;
 
     /// <param name="player">Whose eyes (buffs) to use; defaults to the local player.</param>
     /// <param name="fairVision">False only for safety checks that must see the real world (never for the LLM's view).</param>
@@ -46,8 +46,13 @@ public sealed class GameTileGrid : ITileGrid
     /// top cell under half full looked like air to the reflex while the player drowned in it (engine scenario
     /// 38-drown-thin-water-head; seen in play: "Bot is sleeping with the fish." on a pool's ledge, fixture
     /// drown_shaft_flood).</param>
-    public GameTileGrid(Player? player = null, bool fairVision = true, bool lavaAsAir = false, bool breathView = false)
+    /// <param name="fillLiquid">An unseen cell with known water/honey above and below it in its column (only unseen
+    /// cells between, <see cref="UnseenLiquid"/>) reads as that liquid. For the surfacing reflex: the dark middle of a
+    /// deep flooded pit was unknown, so its walk out found no way up.</param>
+    public GameTileGrid(Player? player = null, bool fairVision = true, bool lavaAsAir = false, bool breathView = false,
+        bool fillLiquid = false)
     {
+        _fillLiquid = fillLiquid && fairVision;
         _lavaAsAir = lavaAsAir;
         _breathView = breathView;
         _player = player ?? Main.LocalPlayer;
@@ -76,6 +81,8 @@ public sealed class GameTileGrid : ITileGrid
     public TileInfo Get(int x, int y)
     {
         var info = GetCore(x, y);
+        if (info.Kind == TileKind.Unknown && _fillLiquid && UnseenLiquid.Between((cx, cy) => GetCore(cx, cy).Kind, x, y) is { } lq)
+            return new TileInfo(lq, Protected: info.Protected);
         if (info.Kind == TileKind.Unknown || !WorldGen.InWorld(x, y)) return info;
         var t = Main.tile[x, y];
         if (t.WallType != 0) info = info with { Wall = true };
