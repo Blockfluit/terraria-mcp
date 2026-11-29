@@ -88,6 +88,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private readonly MinionFocus _focus;
     private (int Id, int Type, uint Since)? _minion;
     private int _dropTicks;
+    private bool _rocketArmed;
     private readonly TargetPart _targetPart;
     private readonly SpinDetector _spin = new();
     private readonly bool _dodgeShots;
@@ -363,6 +364,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
         // Nearby hostiles other than the boss: evasion keeps clear of them; one about to arrive may be shot first.
         var others = new List<EnemyMotion>();
+        // The Twins dash at the player from any side: fly_kite anticipates the dashes of the visible ones.
+        var dashers = new List<EnemyMotion>();
+        if (IsDasher(_type) && visible) dashers.Add(bossMotion);
         var contenders = new List<Contender>();
         var screen = Visibility.Screen;
         var near = new List<(float D, EnemyMotion M)>();
@@ -377,6 +381,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if (od > MinionFocus.KeepRange && !otherBoss) continue;
             bool segment = _isWorm && IsSegmentOf(n, _id);
             near.Add((otherBoss ? Math.Min(od, MinionFocus.CloseTiles) : od, segment ? SegMotion(n) : Motion(n)));
+            if (IsDasher(n.type)) dashers.Add(Motion(n));
             // The boss's own segments are aimed at through WormTarget, never picked as minions; nor is another boss.
             if (!segment && !otherBoss) contenders.Add(new Contender(n.whoAmI, o.X, o.Y, n.velocity.X / 16f, n.velocity.Y / 16f));
         }
@@ -391,10 +396,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).
         bool backOff = SwingRhythm(p, strategy, _lastBossDist, w.Reach);
         // Skeletron: whether the head spins, from its sprite's rotation (what the player sees) while it is visible.
-        bool? spinning = _type == NPCID.SkeletronHead ? _spin.Tick(visible ? npc.rotation : null) : null;
+        bool? spinning = _type is NPCID.SkeletronHead or NPCID.SkeletronPrime ? _spin.Tick(visible ? npc.rotation : null) : null;
         float keep = _isWall ? Math.Clamp(_keepGiven ?? WallRunner.DefaultGap, Strategies.MinKeepTiles, WallMaxKeep) : _keep;
+        if (k.OnGround) _rocketArmed = false;
+        var flight = ProfileBuilder.FlightLeft(p, _rocketArmed);
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            strategy, keep, backOff, spinning, _keep, Wall: _isWall));
+            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
 
@@ -404,8 +411,15 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Jump over a wall we are stuck at; not merely because the speed passes zero while turning around.
         var (bsx, bsy) = StateReader.StandingTile(p);
         bool blocked = k.OnGround && Math.Abs(p.velocity.X) < 0.1f && StepSafety.WallAhead(ctx.Grid, new TilePoint(bsx, bsy), d.Dir);
-        intent.Jump = JumpPulse.Next(d.Jump || blocked, k.OnGround, p.velocity.Y, ref _lastJump);
+        if (d.Flying)
+        {
+            // Flight: the key is held exactly as planned (hover: only while falling); a jump still needs a released tick.
+            bool want = d.Jump || (d.Hover && p.velocity.Y > 0f);
+            intent.Jump = k.OnGround ? JumpPulse.Next(want || blocked, true, p.velocity.Y, ref _lastJump) : (_lastJump = want);
+        }
+        else intent.Jump = JumpPulse.Next(d.Jump || blocked, k.OnGround, p.velocity.Y, ref _lastJump);
         if (d.CutJump && !k.OnGround) intent.Jump = _lastJump = false;
+        if (!k.OnGround && !intent.Jump) _rocketArmed = true; // rocket boots light only after a release in the air
         if (d.Drop) _dropTicks = DropHoldTicks;
         if (_dropTicks > 0)
         {
@@ -487,6 +501,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
                : aimAt != npc && !_isWall ? $", shooting {aimAt.GivenOrTypeName} first" : "")
             + (_isWall ? WallProgress(p, aimAt != npc && aimAt.type == NPCID.WallofFleshEye) : "")
             + (spinning == true ? $", it SPINS (running from it)" : "")
+            + (strategy == AttackStrategy.FlyKite && flight is { } fl ? (k.OnGround ? ", on the ground (taking off)"
+                : $", flying ({fl.WingLeft + (fl.RocketArmed ? fl.RocketLeft : 0):0} ticks of flight left{(_bossMove.Fly.Dropping ? ", dropping to refill" : "")})")
+               : strategy == AttackStrategy.FlyKite ? ", NO WINGS: fly_kite runs as kite" : "")
             + (d.Evading ? ", dodging" : "") + (d.Crossing ? ", running under it" : "")
             + (d.Cornered ? ", CORNERED (little arena left behind you)" : "")
             + $"; life {p.statLife}/{p.statLifeMax2}" + (sick ? " (potion sickness)" : "")
@@ -495,6 +512,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+
+    /// <summary>Separately damageable parts: Skeletron's hands, Skeletron Prime's Cannon, Saw, Vice and Laser.</summary>
+    private static bool IsPartOf(int part, int boss) => boss == NPCID.SkeletronHead
+        ? part == NPCID.SkeletronHand
+        : part is NPCID.PrimeCannon or NPCID.PrimeSaw or NPCID.PrimeVice or NPCID.PrimeLaser;
+
+    /// <summary>Bosses whose dashes fly_kite anticipates (<see cref="DashThreat"/>): Retinazer and Spazmatism.</summary>
+    private static bool IsDasher(int type) => type is NPCID.Retinazer or NPCID.Spazmatism;
 
     /// <summary>After Retinazer or Spazmatism dies: the other one if it is alive (its health bar shows it), else null.</summary>
     private static NPC? OtherTwin(int deadType)
@@ -606,16 +631,16 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return (a.HasTile && TileID.Sets.Platforms[a.TileType]) || (b.HasTile && TileID.Sets.Platforms[b.TileType]);
     }
 
-    /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands: visible, in line of sight,
-    /// least life first; <see cref="PartFocus"/>), or null.</summary>
+    /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands, Skeletron Prime's four arms:
+    /// visible, in line of sight, least life first; <see cref="PartFocus"/>), or null.</summary>
     private NPC? PickPart(Player p, NPC boss)
     {
-        if (boss.type != NPCID.SkeletronHead) return null;
+        if (boss.type is not (NPCID.SkeletronHead or NPCID.SkeletronPrime)) return null;
         var screen = Visibility.Screen;
         var parts = new List<PartFocus.Part>();
         foreach (var n in Main.npc)
         {
-            if (!n.active || n.type != NPCID.SkeletronHand || (int)n.ai[1] != boss.whoAmI) continue;
+            if (!n.active || !IsPartOf(n.type, boss.type) || (int)n.ai[1] != boss.whoAmI) continue;
             if (!TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
             parts.Add(new PartFocus.Part(n.whoAmI, n.life, CombatKit.Offset(p, n).Length(),
                 Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n)));
@@ -699,9 +724,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // A Destroyer body/tail segment shares the head's life: the head is the target (segments are aimed at by WormTarget).
         if (npc.type is NPCID.TheDestroyerBody or NPCID.TheDestroyerTail && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } wormHead) npc = wormHead;
         // target_part spazmatism_first: Retinazer chosen while Spazmatism lives and is in sight: Spazmatism first.
-        if (_targetPart == TargetPart.SpazmatismFirst && npc.type == NPCID.Retinazer)
+        // retinazer_first: the other way round (Spazmatism stays in its milder first phase until it is alone).
+        int first = _targetPart switch { TargetPart.SpazmatismFirst => NPCID.Spazmatism, TargetPart.RetinazerFirst => NPCID.Retinazer, _ => -1 };
+        if (first >= 0 && npc.type is NPCID.Retinazer or NPCID.Spazmatism && npc.type != first)
             foreach (var n in Main.npc)
-                if (n.active && n.type == NPCID.Spazmatism && n.life > 0 && Visibility.IsEntityVisible(n)) { npc = n; break; }
+                if (n.active && n.type == first && n.life > 0 && Visibility.IsEntityVisible(n)) { npc = n; break; }
         _isWall = npc.type == NPCID.WallofFlesh;
         _isWorm = npc.type == NPCID.TheDestroyer;
         _segments.Reset();

@@ -1,0 +1,69 @@
+# Flight: wings, rocket boots, run boots
+
+What the mod knows about flying and how it uses it. Every number was measured in a test instance (tModLoader
+1.4.4, Classic) with `dev_controls`, a test-only bridge command that holds scripted keys for N ticks and records
+the player's position and velocity every tick (`mod/LlmPlayer/Dev/ControlScriptTask.cs`). The traces are replayed
+in `mod/Core.Tests/Sim/FlightTests.cs`, through the planners' model (`FlightMath`) and through the sim
+(`MiniPhysics`, written separately): both match the engine to 0.02 px/tick every tick until landing.
+
+## The model (px/tick, y down, 60 ticks/s)
+
+| | Measured |
+|---|---|
+| Ground jump (held) | velocity.Y −5.01 + gravity = −4.61 for 15 ticks (vanilla, unchanged) |
+| Flying tick (key held, jump over, flight time left) | −0.1, then −0.5 more while still falling or −0.1 more while rising slower than jumpSpeed/2 (2.5); no gravity; climb capped at 1.5 × jumpSpeed = **7.52** |
+| The tick a held jump ends | already flies: −5.01 → −5.11, so holding jump from the ground climbs straight on |
+| Key let go | gravity 0.4 up to 10.01 (a fall); Down does not stop flight while jump is held |
+| Glide (wings, key held, no flight time, falling) | a third of gravity, fall speed clamped at once to 3.34 (also from a fast fall) |
+| Hover (hold only while falling) | the height stays within ~1 tile, every other tick flies: twice the time in the air |
+| Flight time | refills on any floor (platforms too) the tick the player stands |
+| Rocket boots without wings | 7 units × 10 ticks = 70 ticks; they light **only after the key was released in the air** (holding it from the ground jump never does); then the same climb as wings |
+| Wings + Rocket/Spectre/Lightning Boots | the boots add 6 ticks per unit to the wings: Angel 100 + 42 = 142 |
+| Horizontal | run speed 3 (Lightning Boots 3.24), then 0.4 × runAcceleration a tick (0.032-0.035) toward the sprint speed on the ground with run boots, or toward the wings' speed in the air (gliding and falling too); in the air without wings no sprint |
+| Firing a Megashark | doesn't slow the sprint or the flight |
+
+Per wing (all climb the same way):
+
+| Wings | Flight ticks | Air speed px/tick | Climb from a standing jump, key held |
+|---|---|---|---|
+| none (plain jump) | 0 | 3 | 5.8 tiles |
+| Fledgling Wings | 25 | 3 (none) | 18 tiles |
+| Angel / Demon Wings | 100 | 6.25 | 53 tiles |
+| Frozen Wings | 130 | 6.75 | 67 tiles |
+| Leaf Wings | 160 | 7.5 | 82 tiles |
+| Angel Wings + Lightning Boots | 142 | 6.75 | 73 tiles |
+| Rocket / Lightning / Spectre Boots only | 70 (after a release) | 3 (Lightning/Spectre sprint 6.75/6 on the ground only) | 30 tiles (jump 10 ticks, release 10, hold) |
+
+The mod reads the gear in `ProfileBuilder.Flight`: `wingTimeMax` (read between updates it lacks the boots' bonus,
+so the wing's base `FlyTime` + 6 × `rocketTimeMax` is taken when larger), the wings' `AccRunSpeedOverride`
+(`ArmorIDs.Wing.Sets.Stats`), `accRunSpeed`, `runAcceleration`. Hover wings, mounts and modded wings with their own
+movement are not modelled (they are treated like standard wings).
+
+## Where it is used
+
+- **Evasion** (`Evasion`, `ContactPredictor`): with flight, every maneuver holds the jump key for its whole
+  horizon (jump and fly on / fly / hover / let go), and in the air all three vertical choices are tried in each
+  direction. Used in boss fights for every strategy (the plan itself keeps the old jump behaviour; only the dodges
+  fly).
+- **fly_kite** (`attack strategy: "fly_kite"`, `FlyKite`): kite across the arena in the air at the wings' speed,
+  hovering 7-13 tiles above the ground (platform rows don't count), dropping to the nearest floor to refill when 30
+  ticks are left; turns before an arena end (braking distance + 12 tiles) so it never stops in a corner. Without wings
+  it runs as kite. **Measured worse than kite for the Twins (0 wins in 14 runs vs 7 in 9)**: hovering at a steady
+  height is easier to hit than sprinting on the floor and flying only to dodge. Kept as an option for other flyers.
+- **Dash anticipation** (`DashThreat`): against the Twins every visible eye within 20 tiles is also treated as if it
+  dashed at the player right now (13 px/tick, 12 ticks, then slowing), so the dodges keep the player on paths such a
+  dash would miss (a dash can't be dodged once it has started: it covers 10 tiles in 12 ticks).
+- **Plain jumps stay jumps**: with wings the key is let go when the wings would take over (holding on climbed 50-70
+  tiles, out of the arena); in the air only the arena's ends bound the plan (nothing underfoot is a step to fall from).
+- **Breakout** (`Breakout`): pinned near an arena end (< 20 tiles behind, the boss within 25 on the open side), fly past
+  the boss, over it (under it when it is well above), until it is behind.
+- Not yet: `move_to` / the pathfinder still plan jumps only (flight would cross gaps and climb shafts); the profile's
+  `NoFallDamage` already counts wings.
+
+## Benchmarks
+
+- [bosses/twins.md](bosses/twins.md) rounds 6-13: kite + flight dodges, keep_distance 28, spazmatism_first: 7 wins in 9
+  (on foot: 0 in 15; old wing behaviour: 3 in 6).
+- [bosses/skeletron-prime.md](bosses/skeletron-prime.md): kite 28 + hands_first: 8 wins, 1 timeout, 0 deaths in 9.
+- `Core.Tests/Sim/TwinsSimTests.cs`: two 13 px/tick dashers in the sim (harsher than the engine): fly_kite / kite with
+  wings take ~25% fewer contact hits than kite on foot.

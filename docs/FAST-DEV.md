@@ -224,7 +224,8 @@ instances in parallel. A scenario:
   (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
-  `65-twins-flat-rows.json` ([bosses/twins.md](bosses/twins.md)), `68-destroyer-god-probe-alternatives.json` /
+  `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)
+  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `68-destroyer-god-probe-alternatives.json` /
   `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Hardmode chain (pass/fail):
   `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
   Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
@@ -289,6 +290,7 @@ They are regression tests: some may fail until the behaviour they describe is fi
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
 | `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own projectiles (`own`: type, identity, centre, velocity, timeLeft, minion) and the cursor, the player's centre, velocity, life, Horrified / The Tongue |
+| `dev_controls {segments: [{ticks, left?, right?, jump?, down?, up?, use?}]}` | test instance | starts a task that holds those keys for `ticks` each (max 3600 in all) and records the player's motion every tick; `get_task` → result `{stats: {wingTimeMax, rocketTimeMax, accRunSpeed, ...}, rows: [[t, x, y, vx, vy, wingTime, rocketTime, jump, grounded]]}` (px, px/tick). How the flight model was measured ([flight.md](flight.md)) |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 
 Launch options (test instances; ignored with a log line elsewhere): `-llmrender off|minimal|full`,

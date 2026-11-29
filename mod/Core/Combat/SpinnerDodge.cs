@@ -206,11 +206,11 @@ public static class PartFocus
 
 /// <summary>attack's target_part: what to shoot in a boss fight with parts (Skeletron's hands), or which of the
 /// Twins first (Spazmatism: its cursed flames are the more dangerous attack).</summary>
-public enum TargetPart { Main, PartsFirst, SpazmatismFirst }
+public enum TargetPart { Main, PartsFirst, SpazmatismFirst, RetinazerFirst }
 
 public static class TargetParts
 {
-    public static readonly string[] Names = { "head", "hands_first", "spazmatism_first" };
+    public static readonly string[] Names = { "head", "hands_first", "spazmatism_first", "retinazer_first" };
 
     public static bool TryParse(string? s, out TargetPart part)
     {
@@ -220,6 +220,7 @@ public static class TargetParts
             case "head" or "main" or "boss": part = TargetPart.Main; return true;
             case "hands_first" or "parts_first" or "hands": part = TargetPart.PartsFirst; return true;
             case "spazmatism_first" or "spazmatism" or "spaz_first": part = TargetPart.SpazmatismFirst; return true;
+            case "retinazer_first" or "retinazer" or "reti_first": part = TargetPart.RetinazerFirst; return true;
             default: return false;
         }
     }

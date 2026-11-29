@@ -51,6 +51,7 @@ public static class BossCommands
         "wall_of_flesh" => Main.hardMode,
         "the_destroyer" => NPC.downedMechBoss1,
         "the_twins" => NPC.downedMechBoss2,
+        "skeletron_prime" => NPC.downedMechBoss3,
         _ => null,
     };
 }

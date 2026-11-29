@@ -1,127 +1,126 @@
 {
-  "name": "Skeletron on a flat 100-wide arena",
-  "why": "benchmark for the real Skeletron fight: real loadout (160 life, 9 defense + Ironskin), Platinum Bow / Musket",
-  "anchor": {
-    "dx": -700
-  },
-  "setup": {
-    "place_tiles": [
-      {
-        "x1": -25,
-        "y1": -70,
-        "x2": 125,
-        "y2": 8,
-        "clear": true
-      },
-      {
-        "x1": -15,
-        "y1": 0,
-        "x2": 115,
-        "y2": 4,
-        "tile": "Stone"
-      }
-    ],
-    "x": 50,
-    "y": -1,
-    "clear_inventory": true,
-    "items": [
-      {
-        "name": "Platinum Bow"
-      },
-      {
-        "name": "Musket"
-      },
-      {
-        "name": "Jester's Arrow",
-        "count": 200
-      },
-      {
-        "name": "Unholy Arrow",
-        "count": 100
-      },
-      {
-        "name": "Flaming Arrow",
-        "count": 300
-      },
-      {
-        "name": "Musket Ball",
-        "count": 1099
-      },
-      {
-        "name": "Lesser Healing Potion",
-        "count": 27
-      },
-      {
-        "name": "Ironskin Potion",
-        "count": 2
-      }
-    ],
-    "time": "20:00",
-    "spawn": [
-      {
-        "npc": "Skeletron Head",
-        "x": 50,
-        "y": -30
-      }
-    ]
-  },
-  "settle_s": 0.5,
-  "steps": [
-    {
-      "method": "use_item",
-      "params": {
-        "item": "Ironskin Potion"
-      },
-      "timeout_s": 5
-    },
-    {
-      "method": "attack",
-      "params": {
-        "target": "boss",
-        "weapon": "Platinum Bow",
-        "ammo": "Jester's Arrow",
-        "heal_below": 0.5,
-        "retreat_below": 0,
-        "arena": {
-          "x1": 1,
-          "x2": 99
-        }
-      },
-      "run_s": 300,
-      "stop_when_done": true
-    }
+ "name": "Skeletron on a flat 100-wide arena",
+ "why": "benchmark for the real Skeletron fight: real loadout (160 life, 9 defense + Ironskin), Platinum Bow / Musket",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -70,
+    "x2": 125,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": -15,
+    "y1": 0,
+    "x2": 115,
+    "y2": 4,
+    "tile": "Stone"
+   }
   ],
-  "expect": {
-    "alive": true
-  },
-  "benchmark": {
-    "repeat": 3,
-    "variants": [
-      {
-        "label": "musket auto hands_first",
-        "params": {
-          "weapon": "Musket",
-          "ammo": "Musket Ball",
-          "target_part": "hands_first"
-        }
-      },
-      {
-        "label": "musket auto head",
-        "params": {
-          "weapon": "Musket",
-          "ammo": "Musket Ball"
-        }
-      },
-      {
-        "label": "bow jester auto hands_first",
-        "params": {
-          "target_part": "hands_first"
-        }
-      },
-      {
-        "label": "bow jester auto head",
-        "params": {}
-      }
-    ]
+  "x": 50,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 200
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 100
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 300
+   },
+   {
+    "name": "Musket Ball",
+    "count": 1099
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 27
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 2
+   }
+  ],
+  "time": "20:00",
+  "spawn": [
+   {
+    "npc": "Skeletron Head",
+    "x": 50,
+    "y": -30
+   }
+  ],
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 480
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Platinum Bow",
+    "ammo": "Jester's Arrow",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 99
+    }
+   },
+   "run_s": 300,
+   "stop_when_done": true
   }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "musket auto hands_first",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "target_part": "hands_first"
+    }
+   },
+   {
+    "label": "musket auto head",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    }
+   },
+   {
+    "label": "bow jester auto hands_first",
+    "params": {
+     "target_part": "hands_first"
+    }
+   },
+   {
+    "label": "bow jester auto head",
+    "params": {}
+   }
+  ]
+ }
 }

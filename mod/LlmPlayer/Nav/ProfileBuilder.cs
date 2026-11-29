@@ -49,7 +49,50 @@ public static class ProfileBuilder
             MaxFallSpeed: special ? Math.Max(p.maxFallSpeed, vanilla.MaxFallSpeed) : Math.Max(p.maxFallSpeed, 1f),
             MaxRunSpeed: Math.Max(p.maxRunSpeed, 0.5f),
             RunAcceleration: Math.Max(p.runAcceleration, 0.01f),
-            RunSlowdown: Math.Max(p.runSlowdown, 0.01f));
+            RunSlowdown: Math.Max(p.runSlowdown, 0.01f),
+            Flight: special ? null : Flight(p));
+    }
+
+    /// <summary>
+    /// Wings, rocket boots and run boots (<see cref="FlightStats"/>, measured in the engine): wingTimeMax already holds
+    /// the boots' bonus with wings; rocket boots alone fly rocketTimeMax × 10 ticks. The wings' air speed is their
+    /// <c>ArmorIDs.Wing.Sets.Stats</c> override (Angel/Demon 6.25, Frozen 6.75, Leaf 7.5; none for Fledgling), or the
+    /// boots' sprint speed if higher. Null with nothing of that (plain jumping and running).
+    /// </summary>
+    public static FlightStats? Flight(Player p)
+    {
+        bool wings = p.wingTimeMax > 0 && p.wingsLogic > 0;
+        int rocket = !wings && p.rocketBoots > 0 ? p.rocketTimeMax * FlightStats.RocketTicksPerUnit : 0;
+        float sprint = Math.Max(p.accRunSpeed, p.maxRunSpeed);
+        if (!wings && rocket == 0 && sprint <= p.maxRunSpeed) return null;
+        float air = p.maxRunSpeed, accelMult = 1f;
+        int wingTicks = wings ? p.wingTimeMax : 0;
+        if (wings)
+        {
+            air = sprint;
+            var stats = ArmorIDs.Wing.Sets.Stats;
+            if (p.wingsLogic < stats.Length)
+            {
+                var ws = stats[p.wingsLogic];
+                // Seen in the engine: wingTimeMax read between updates lacks the boots' bonus that wingTime gets.
+                if (p.rocketBoots > 0 && ws.FlyTime > 0)
+                    wingTicks = Math.Max(wingTicks, ws.FlyTime + p.rocketTimeMax * FlightStats.RocketWingBonusPerUnit);
+                if (ws.AccRunSpeedOverride > 0f) air = Math.Max(air, ws.AccRunSpeedOverride);
+                if (ws.AccRunAccelerationMult > 0f) accelMult = ws.AccRunAccelerationMult;
+            }
+        }
+        return new FlightStats(wingTicks, rocket, air, sprint,
+            FlightStats.SprintAccelFactor * p.runAcceleration * accelMult, Glide: wings);
+    }
+
+    /// <summary>The flight left now (<see cref="FlightNow"/>): wing time, rocket time (boots without wings, 10 ticks a
+    /// unit) and whether the rockets are armed (<paramref name="rocketArmed"/>: the caller tracks a released jump key in
+    /// the air). Null when the player can't fly.</summary>
+    public static FlightNow? FlightLeft(Player p, bool rocketArmed)
+    {
+        bool wings = p.wingTimeMax > 0 && p.wingsLogic > 0;
+        if (!wings && p.rocketBoots <= 0) return null;
+        return new FlightNow(wings ? p.wingTime : 0f, wings ? 0 : p.rocketTime * FlightStats.RocketTicksPerUnit, rocketArmed);
     }
 
     /// <param name="platformReserve">Platforms the plan may not use (<see cref="Core.Build.BuildReserve.Budget"/>);

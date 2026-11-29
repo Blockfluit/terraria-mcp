@@ -43,6 +43,15 @@ public static class DevSetupCommands
 
         CommandRouter.Register("dev_setup", Setup, isAction: false);
 
+        // Movement measurement: hold scripted keys for N ticks each and record the player's motion per tick.
+        CommandRouter.Register("dev_controls", p =>
+        {
+            FastDevSystem.Require();
+            var task = new ControlScriptTask(ControlScriptTask.Parse(p));
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
         // Truth probe for measuring boss mechanics (test instances only, never fair): every active NPC and hostile
         // projectile with centre (tiles), size, velocity (tiles/tick), life and ai slots.
         CommandRouter.Register("dev_npcs", p =>
@@ -56,7 +65,7 @@ public static class DevSetupCommands
                 Npcs = Main.npc.Where(n => n.active).Select(n => new
                 {
                     Id = n.whoAmI, n.type, Name = n.TypeName, X = n.Center.X / 16f, Y = n.Center.Y / 16f, W = n.width / 16f, H = n.height / 16f,
-                    VX = n.velocity.X / 16f, VY = n.velocity.Y / 16f, n.life, n.lifeMax, n.defense, n.damage, n.boss, n.realLife,
+                    VX = n.velocity.X / 16f, VY = n.velocity.Y / 16f, n.life, n.lifeMax, n.defense, n.damage, n.boss, n.realLife, n.rotation,
                     Ai = n.ai,
                 }).ToList(),
                 Shots = Main.projectile.Where(pr => pr.active && pr.hostile).Select(pr => new

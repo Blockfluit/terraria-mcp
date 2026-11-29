@@ -94,9 +94,10 @@ Readiness from the engine benchmarks:
   Wooden Arrows, Onyx Blaster, Shotgun, Minishark, Clockwork Assault Rifle too weak; Star Cannon strong but ~600
   Fallen Stars a kill). With a Daedalus Stormbow: the stone sky box (`shelter {mode: "box"}`), Titanium 3 of 3.
 - **The Twins** ([bosses/twins.md](bosses/twins.md)): on foot they lost every fight (their dashes are 4x the run
-  speed); with **wings** + Lightning Boots, Hallowed armour, 500 life and `kite keep_distance 20,
-  target_part spazmatism_first` they won 2 of 3. So: wings before the Twins.
-- **Skeletron Prime**: not measured yet; it comes last.
+  speed); with **wings** + Lightning Boots, Hallowed armour, 500 life and `kite keep_distance 28,
+  target_part spazmatism_first` they won 7 of 9 (the dodges fly, [flight.md](flight.md)). So: wings before the Twins.
+- **Skeletron Prime** ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)): with the Twins' kit and
+  `kite keep_distance 28, target_part hands_first` no deaths in the benchmarks (~7 min a fight: summon at dusk).
 
 ## What the mod already covers / gaps
 
@@ -126,6 +127,7 @@ Readiness from the engine benchmarks:
   Shotgun + 2 Dark Shard + 10 Soul of Night (Mythril Anvil; Dark Shard: desert Mummies in Hardmode).
 - Wraiths, Possessed Armor and other hardmode enemies: auto-defend and `attack` as for any enemy.
 - Mechanical bosses: `attack target "boss"` knows the Destroyer (segment targeting, Probes, sky aim for the Stormbow,
-  [bosses/destroyer.md](bosses/destroyer.md)); the Twins and Skeletron Prime fall back to the generic boss kiting.
+  [bosses/destroyer.md](bosses/destroyer.md)), the Twins (both eyes, anticipated dashes) and Skeletron Prime (spin,
+  arms first); with wings every boss fight's dodges fly ([flight.md](flight.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
   puts armour/accessories straight into the equipment slots.

@@ -8,13 +8,21 @@ namespace LlmPlayer.Core.Combat;
 /// An enemy's hitbox and motion, in tiles and tiles/tick (y down). <see cref="Gravity"/> is its fall acceleration in
 /// tiles/tick² (0 for flyers); <see cref="MaxFall"/> caps its fall speed. <see cref="GroundFriction"/>: the factor its
 /// horizontal speed is multiplied by each tick it rests on the floor (1 = keeps sliding; slimes and King Slime 0.8).
+/// <see cref="MoveTicks"/>: it keeps its velocity this many ticks, then slows by <see cref="DashSlow"/> a tick (a dash
+/// that ends; default: forever).
 /// </summary>
 public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float HalfH, float VX, float VY,
-    float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f);
+    float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue)
+{
+    public const float DashSlow = 0.9f;
+}
 
 /// <summary>One way to move for the next fraction of a second: run left/right/stand, with or without a jump, or
-/// dropping through the platform underfoot (<see cref="Drop"/>: hold Down, fall to the next floor below).</summary>
-public readonly record struct Maneuver(int Dir, bool Jump, bool Drop = false);
+/// dropping through the platform underfoot (<see cref="Drop"/>: hold Down, fall to the next floor below).
+/// With flight (<see cref="PlayerPhysics.Flight"/> and a <see cref="FlightNow"/> given to the predictor) the jump key
+/// is held for the whole maneuver: <see cref="Jump"/> on the ground jumps and flies on, in the air it flies (or glides);
+/// <see cref="Hover"/> holds it only while falling (keeps the height); neither in the air = let go and fall.</summary>
+public readonly record struct Maneuver(int Dir, bool Jump, bool Drop = false, bool Hover = false);
 
 /// <summary>How a maneuver turns out against an enemy: the first tick its hitbox touches ours (null = never within the
 /// horizon) and the smallest gap between the two boxes (tiles, negative = overlap).</summary>
@@ -45,15 +53,17 @@ public static class ContactPredictor
     /// <param name="jumpLeft">Ticks of a jump already under way that the held jump key still sustains (vanilla
     /// keeps velocity.Y at -jumpSpeed for up to jumpHeight ticks while the key is held).</param>
     public static ContactForecast Forecast(in PlayerKinematics me, in EnemyMotion e, Maneuver m, float floorBottom,
-        PlayerPhysics phys, int horizonTicks, int jumpLeft = 0) =>
-        Trace(me, e, m, floorBottom, phys, horizonTicks, jumpLeft).Forecast;
+        PlayerPhysics phys, int horizonTicks, int jumpLeft = 0, FlightNow? flight = null) =>
+        Trace(me, e, m, floorBottom, phys, horizonTicks, jumpLeft, flight: flight).Forecast;
 
     /// <summary><see cref="Forecast"/> that also reports the end positions. <paramref name="minLeft"/>/<paramref name="maxRight"/>
     /// (tiles): the player's hitbox stops at these edges (an arena's ends); the enemy is unbounded.</summary>
     public static ContactTrace Trace(in PlayerKinematics me, in EnemyMotion e, Maneuver m, float floorBottom,
         PlayerPhysics phys, int horizonTicks, int jumpLeft = 0,
-        float minLeft = float.NegativeInfinity, float maxRight = float.PositiveInfinity)
+        float minLeft = float.NegativeInfinity, float maxRight = float.PositiveInfinity, FlightNow? flight = null)
     {
+        if (phys.Flight != null && flight is { } fl)
+            return TraceFlight(me, e, m, floorBottom, phys, horizonTicks, jumpLeft, minLeft, maxRight, fl);
         float px = me.X + HalfW, bottom = me.Y + 1f, vx = me.VelX, vy = me.VelY;
         float accel = phys.RunAcceleration / 16f, max = phys.MaxRunSpeed / 16f, slow = phys.RunSlowdown / 16f;
         float g = phys.Gravity / 16f, maxFall = phys.MaxFallSpeed / 16f, js = phys.JumpSpeed / 16f;
@@ -92,6 +102,7 @@ public static class ContactPredictor
                 onGround = true;
             }
 
+            if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
             if (enemyGrounded) evx *= e.GroundFriction;
             else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
             ex += evx;
@@ -108,6 +119,58 @@ public static class ContactPredictor
             if (gap < ContactMargin) return new ContactTrace(new ContactForecast(t, minGap), px, ex, ey, vx);
         }
         return new ContactTrace(new ContactForecast(null, minGap), px, ex, ey, vx);
+    }
+
+    /// <summary><see cref="Trace"/> with wings / rocket boots / run boots (<see cref="FlightMath"/>): the jump key is
+    /// held per <see cref="Maneuver"/> (a jump's sustain ends when it is let go), flight time runs down while flying
+    /// and refills on landing, horizontal speed goes up to the sprint / air speed.</summary>
+    private static ContactTrace TraceFlight(in PlayerKinematics me, in EnemyMotion e, Maneuver m, float floorBottom,
+        PlayerPhysics phys, int horizonTicks, int jumpLeft, float minLeft, float maxRight, FlightNow fl)
+    {
+        var f = phys.Flight!;
+        float px = me.X + HalfW, bottom = me.Y + 1f, vx = me.VelX * 16f;
+        var body = new FlightBody(me.VelY * 16f, me.OnGround, fl, jumpLeft);
+
+        float ex = e.CX, ey = e.CY, evx = e.VX, evy = e.VY;
+        bool clampEnemy = e.Gravity > 0f && e.CY + e.HalfH <= floorBottom + 0.01f;
+
+        float minGap = Gap(px, bottom - HalfH, ex, ey, e);
+        if (minGap < ContactMargin) return new ContactTrace(new ContactForecast(0, minGap), px, ex, ey, vx / 16f);
+        bool enemyGrounded = clampEnemy && MathF.Abs(evy) < 0.001f && ey + e.HalfH >= floorBottom - 0.01f;
+        for (int t = 1; t <= horizonTicks; t++)
+        {
+            bool hold = m.Hover ? !body.OnGround && FlightMath.HoverHold(body.Vy) : m.Jump;
+            vx = FlightMath.StepVx(vx, m.Dir, body.OnGround, phys);
+            FlightMath.StepVertical(ref body, hold, f, phys);
+            px += vx / 16f;
+            if (px - HalfW < minLeft) { px = minLeft + HalfW; vx = 0f; }
+            else if (px + HalfW > maxRight) { px = maxRight - HalfW; vx = 0f; }
+            bottom += body.Vy / 16f;
+            body.OnGround = false;
+            if (body.Vy > 0f && bottom >= floorBottom && me.Y + 1f <= floorBottom + 0.01f)
+            {
+                bottom = floorBottom;
+                body.Land(f);
+            }
+            else if (body.Vy == 0f && bottom >= floorBottom - 0.001f) body.OnGround = true;
+
+            if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
+            if (enemyGrounded) evx *= e.GroundFriction;
+            else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
+            ex += evx;
+            ey += evy;
+            if (clampEnemy && ey + e.HalfH > floorBottom)
+            {
+                ey = floorBottom - e.HalfH;
+                evy = 0f;
+                enemyGrounded = true;
+            }
+
+            float gap = Gap(px, bottom - HalfH, ex, ey, e);
+            minGap = Math.Min(minGap, gap);
+            if (gap < ContactMargin) return new ContactTrace(new ContactForecast(t, minGap), px, ex, ey, vx / 16f);
+        }
+        return new ContactTrace(new ContactForecast(null, minGap), px, ex, ey, vx / 16f);
     }
 
     /// <summary>Vanilla HorizontalMovement in tiles/tick: dir +1/-1 runs, 0 slows down (half as fast in the air).</summary>
@@ -153,16 +216,21 @@ public static class ContactPredictor
 /// attack would do this tick without evasion (-1/0/+1). SafeLeft/SafeRight gate steps on the ground
 /// (<see cref="StepSafety"/>); <see cref="LeftOk"/>/<see cref="RightOk"/> gate moves even in the air (arena edges).
 /// <see cref="DropFloorBottom"/>: the floor (top edge, tiles) the player would land on after dropping through the
-/// platform it stands on, +∞ when it can't drop. <see cref="Others"/>: other hostiles to keep clear of (minions).</summary>
+/// platform it stands on, +∞ when it can't drop. <see cref="Others"/>: other hostiles to keep clear of (minions).
+/// <see cref="Flight"/>: flight left now (with <see cref="PlayerPhysics.Flight"/>): the maneuvers then hold the jump key
+/// throughout (<see cref="Maneuver"/>), and in the air flying up, hovering and letting go are all tried;
+/// <see cref="PlanHover"/> is the plan's hover (with <see cref="PlanJump"/> = hold).</summary>
 public readonly record struct EvasionInputs(
     PlayerKinematics Me, EnemyMotion Enemy, WeaponStyle Style, int PlanDir, bool PlanJump, float FloorBottom,
     bool SafeLeft, bool SafeRight, float DropFloorBottom = float.PositiveInfinity,
-    IReadOnlyList<EnemyMotion>? Others = null, bool LeftOk = true, bool RightOk = true);
+    IReadOnlyList<EnemyMotion>? Others = null, bool LeftOk = true, bool RightOk = true,
+    FlightNow? Flight = null, bool PlanHover = false);
 
 /// <param name="Evading">True: move with <see cref="Dir"/>/<see cref="Jump"/>/<see cref="Drop"/> instead of the
 /// attack's plan.</param>
 /// <param name="Started">A new dodge began this tick (for counting).</param>
-public readonly record struct EvasionDecision(bool Evading, int Dir, bool Jump, bool Started, bool Drop = false);
+/// <param name="Hover">With flight: hold jump only while falling (see <see cref="Maneuver.Hover"/>).</param>
+public readonly record struct EvasionDecision(bool Evading, int Dir, bool Jump, bool Started, bool Drop = false, bool Hover = false);
 
 /// <summary>
 /// "Don't trade hits": each tick, forecast the attack's planned movement against the target
@@ -210,16 +278,19 @@ public sealed class Evasion
     private EvasionDecision Decide(in EvasionInputs i)
     {
         int horizon = i.Style == WeaponStyle.Melee ? MeleeHorizon : _rangedHorizon;
-        var plan = new Maneuver(Allowed(i, i.PlanDir) ? i.PlanDir : 0, i.PlanJump && i.Me.OnGround);
+        bool flies = Flies(i);
+        var plan = flies
+            ? new Maneuver(Allowed(i, i.PlanDir) ? i.PlanDir : 0, i.PlanJump && !i.PlanHover, Hover: i.PlanHover && !i.Me.OnGround)
+            : new Maneuver(Allowed(i, i.PlanDir) ? i.PlanDir : 0, i.PlanJump && i.Me.OnGround);
         var planF = Forecast(i, plan, horizon);
 
         if (!planF.Contact)
         {
-            if (!_evading) return new EvasionDecision(false, plan.Dir, plan.Jump, false);
+            if (!_evading) return new EvasionDecision(false, plan.Dir, plan.Jump, false, Hover: plan.Hover);
             if (++_clearTicks >= ReleaseTicks)
             {
                 _evading = false;
-                return new EvasionDecision(false, plan.Dir, plan.Jump, false);
+                return new EvasionDecision(false, plan.Dir, plan.Jump, false, Hover: plan.Hover);
             }
         }
         else _clearTicks = 0;
@@ -227,7 +298,7 @@ public sealed class Evasion
         bool started = !_evading;
         _evading = true;
         var best = Best(i, horizon);
-        return new EvasionDecision(true, best.Dir, best.Jump, started, best.Drop);
+        return new EvasionDecision(true, best.Dir, best.Jump, started, best.Drop, best.Hover);
     }
 
     /// <summary>The attack's own movement for a stance, as a direction: toward the target for StepToward/PathToward,
@@ -249,6 +320,7 @@ public sealed class Evasion
     private Maneuver Best(in EvasionInputs i, int horizon)
     {
         int away = AwayDir(i);
+        bool flies = Flies(i);
         bool canDrop = i.Me.OnGround && float.IsFinite(i.DropFloorBottom);
         // Up/down is perpendicular to a mostly-horizontal dash: no penalty for it then.
         double verticalCost = DashDetector.IsDash(i.Me, i.Enemy) && MathF.Abs(i.Enemy.VX) >= MathF.Abs(i.Enemy.VY) ? 0.0 : 0.5;
@@ -257,15 +329,19 @@ public sealed class Evasion
         foreach (int dir in new[] { away, 0, -away })
         {
             if (!Allowed(i, dir)) continue;
-            for (int v = 0; v < 3; v++) // 0 = stay on this floor, 1 = jump, 2 = drop through
+            for (int v = 0; v < 4; v++) // 0 = stay on this floor (flying: let go), 1 = jump (flying: hold), 2 = drop through, 3 = hover
             {
-                if (v == 1 && !i.Me.OnGround) continue;
+                if (v == 1 && !i.Me.OnGround && !flies) continue;
                 if (v == 2 && !canDrop) continue;
-                var m = new Maneuver(dir, v == 1, v == 2);
+                if (v == 3 && (!flies || i.Me.OnGround)) continue;
+                var m = new Maneuver(dir, v == 1, v == 2, v == 3);
                 var f = Forecast(i, m, horizon);
+                // In the air with flight every vertical choice is free; the plan's is preferred.
+                bool planV = flies && !i.Me.OnGround && (v == 3 ? i.PlanHover : v == 1 ? i.PlanJump && !i.PlanHover : !i.PlanJump && !i.PlanHover);
+                double vCost = flies && !i.Me.OnGround ? (planV ? -0.3 : 0) : v != 0 ? verticalCost : 0;
                 double score = f.Contact
                     ? -1000 + f.FirstContactTick!.Value + Math.Clamp(f.MinGap, -5f, 0f)
-                    : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - (v != 0 ? verticalCost : 0);
+                    : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - vCost;
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -280,18 +356,22 @@ public sealed class Evasion
     private ContactForecast Forecast(in EvasionInputs i, Maneuver m, int horizon)
     {
         float floor = m.Drop ? i.DropFloorBottom : i.FloorBottom;
-        var f = ContactPredictor.Forecast(i.Me, i.Enemy, m, floor, _phys, horizon, _jumpLeft);
+        var fl = Flies(i) ? i.Flight : null;
+        var f = ContactPredictor.Forecast(i.Me, i.Enemy, m, floor, _phys, horizon, _jumpLeft, fl);
         if (i.Others is not { Count: > 0 } others) return f;
         int? first = f.FirstContactTick;
         float gap = f.MinGap;
         foreach (var o in others)
         {
-            var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon, _jumpLeft);
+            var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon, _jumpLeft, fl);
             gap = Math.Min(gap, g.MinGap);
             if (g.FirstContactTick is { } t && (first == null || t < first)) first = t;
         }
         return new ContactForecast(first, gap);
     }
+
+    /// <summary>The flight-aware maneuvers apply: the physics know flight and the caller gave the flight left.</summary>
+    private bool Flies(in EvasionInputs i) => _phys.Flight is { CanFly: true } && i.Flight != null;
 
     private static int AwayDir(in EvasionInputs i)
     {
