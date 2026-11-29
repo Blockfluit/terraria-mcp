@@ -259,7 +259,10 @@ const TOOLS: ToolDef[] = [
     description:
       "Mine every tile in the rectangle (x1,y1)-(x2,y2), inclusive, at most 200 tiles, top row first. Tiles that can't or " +
       "mustn't be mined are skipped, not fatal: air, trees, hammer-only, protected, locked (holding up an object), not " +
-      "visible, too hard for your pickaxe. The reply (and the finished task's report.result) has skipped, " +
+      "visible, too hard for your pickaxe. Tiles not visible at the start (rock behind the first lit layer) are checked " +
+      "again as the digging reveals them and mined once in view, so one call cuts a whole 8x24 slice of a room out of " +
+      "solid rock beside a lit cave (skipped then counts only what stayed out of view); a first hit on grass or moss only " +
+      "turns it into soil, which is mined too. The reply (and the finished task's report.result) has skipped, " +
       "skippedReasons {reason: count}, skippedTiles [{x,y,reason}] (first 10, air omitted) and torchesPlaced (walks are lit like move_to's)." +
       COORDS +
       STARTS_TASK,

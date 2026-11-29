@@ -72,3 +72,22 @@ public class TileDegradeTests
         Assert.False(Gather.TileDegrade.IsDegraded(59, 59, Soil));
     }
 }
+
+public class SkipReportRemoveTests
+{
+    [Fact]
+    public void ATileThatCameIntoView_IsNoLongerCountedAsSkipped()
+    {
+        var r = new Gather.SkipReport("air");
+        var a = new Grid.TilePoint(1, 2);
+        r.Add(a, "not visible");
+        r.Add(new Grid.TilePoint(3, 4), "not visible");
+        Assert.True(r.Remove(a, "not visible"));
+        Assert.Equal(1, r.Count);
+        Assert.Equal(1, r.ByReason["not visible"]);
+        Assert.DoesNotContain(r.Examples, e => e.X == 1 && e.Y == 2);
+        Assert.True(r.Remove(new Grid.TilePoint(3, 4), "not visible"));
+        Assert.False(r.ByReason.ContainsKey("not visible"));
+        Assert.False(r.Remove(a, "not visible"));
+    }
+}

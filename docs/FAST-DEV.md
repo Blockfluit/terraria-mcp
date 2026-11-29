@@ -202,7 +202,7 @@ instances in parallel. A scenario:
   (e.g. an idle `wait`) damage, hits, potions, kills and dodges come from `dev_status.god`. A benchmark run whose player
   died stops its remaining steps. `--filter` also matches a variant label. A run
   that ended in a death waits for the respawn before the next scene. Boss benchmarks: `1[0-7]-queen-bee-*.json`
-  (results in [bosses/queen-bee.md](bosses/queen-bee.md)), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
+  (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks

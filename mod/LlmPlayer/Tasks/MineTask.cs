@@ -19,7 +19,11 @@ namespace LlmPlayer.Tasks;
 /// </summary>
 public sealed class MineTask : IGameTask<GameCtx>
 {
-    private readonly IReadOnlyList<TilePoint> _tiles;
+    private readonly List<TilePoint> _tiles;
+    /// <summary>Area mines: tiles skipped as "not visible" at the start. Digging lights and reveals the rock behind
+    /// (seen in the engine: an 8x24 block of mud beside a lit cave had 40 of 192 tiles visible), so they are checked
+    /// again when the list runs out and mined if they came into view (fair vision: only what the player now sees).</summary>
+    private readonly List<TilePoint> _deferred;
     private readonly HashSet<TilePoint> _pending;
     private readonly HeldItemLease _lease = new();
     private readonly TileWorker _worker;
@@ -53,10 +57,13 @@ public sealed class MineTask : IGameTask<GameCtx>
 
     /// <param name="skips">Area mode: tiles skipped by <see cref="Validate"/>; tiles that become protected are added.</param>
     /// <param name="torches">Light the walks between tiles with torches (<see cref="MoveToTask.Torches"/>).</param>
-    public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false)
+    /// <param name="notVisible">Area mode: tiles <see cref="Validate"/> skipped as not visible (retried later).</param>
+    public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false,
+        IReadOnlyList<TilePoint>? notVisible = null)
     {
         _skips = skips;
-        _tiles = tiles;
+        _tiles = tiles.ToList();
+        _deferred = notVisible?.ToList() ?? new List<TilePoint>();
         _pending = new HashSet<TilePoint>(tiles);
         foreach (var t in tiles)
             if (WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
@@ -110,6 +117,12 @@ public sealed class MineTask : IGameTask<GameCtx>
             _failsInARow = 0;
             Next(ctx); // succeeded: tile gone; move on in the same tick
         }
+        if (TakeNowVisible(ctx.Player) > 0)
+        {
+            _worker.Begin(ctx, _tiles[_index], _pending);
+            Progress = $"mined {_index}/{_tiles.Count}";
+            return GameTaskStatus.Running;
+        }
         Progress = $"mined {_mined}/{_tiles.Count}";
         if (_skips != null && _mined == 0 && _lastFailure != null)
             return Finish(ctx, GameTaskStatus.Failed, $"nothing could be mined; last: {_lastFailure}");
@@ -117,6 +130,41 @@ public sealed class MineTask : IGameTask<GameCtx>
     }
 
     public void OnCancel(GameCtx ctx) => Cleanup(ctx);
+
+    /// <summary>Move deferred tiles that are visible now into the list (validated like the rest, nearest-top first);
+    /// ones now skipped for another reason change their skip reason. Returns how many were appended.</summary>
+    private int TakeNowVisible(Player p)
+    {
+        if (_skips == null || _deferred.Count == 0) return 0;
+        var visible = _deferred.Where(t => Visibility.IsTileVisible(t.X, t.Y)).ToList();
+        if (visible.Count == 0) return 0;
+        foreach (var t in visible)
+        {
+            _deferred.Remove(t);
+            _skips.Remove(t, "not visible");
+        }
+        var (px, py) = StateReader.StandingTile(p);
+        var ordered = MiningOrder.Order(visible, new TilePoint(px, py));
+        List<TilePoint> ok;
+        SkipReport again;
+        try { ok = Validate(p, ordered, area: true, out again); }
+        catch (CommandError) { return 0; } // no pickaxe any more: leave them skipped
+        foreach (var t in ordered.Except(ok))
+        {
+            // The reason it is skipped now ("air" when a walk dug it, "protected", "too hard", ...).
+            string reason = "air";
+            try { Validate(p, new[] { t }, area: true, out var one); reason = one.ByReason.Keys.FirstOrDefault() ?? reason; }
+            catch (CommandError) { }
+            _skips.Add(t, reason);
+        }
+        foreach (var t in ok)
+        {
+            _tiles.Add(t);
+            _pending.Add(t);
+            if (Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
+        }
+        return ok.Count;
+    }
 
     private void Next(GameCtx ctx)
     {
@@ -184,7 +232,8 @@ public sealed class MineTask : IGameTask<GameCtx>
     /// "not visible", "protected", "locked" (holds up an object), "tree" / "hammer-only", "too hard (needs pick power N)").
     /// Outside the world and having no pickaxe at all still throw. Returns the tiles to mine, in the given order.
     /// </summary>
-    public static List<TilePoint> Validate(Player p, IEnumerable<TilePoint> tiles, bool area, out SkipReport skipped)
+    public static List<TilePoint> Validate(Player p, IEnumerable<TilePoint> tiles, bool area, out SkipReport skipped,
+        List<TilePoint>? notVisible = null)
     {
         skipped = new SkipReport("air");
         var result = new List<TilePoint>();
@@ -197,7 +246,7 @@ public sealed class MineTask : IGameTask<GameCtx>
                 throw new CommandError(ErrorCodes.BadParams, $"{t} is outside the world");
             if (!Visibility.IsTileVisible(t.X, t.Y))
             {
-                if (area) { skipped.Add(t, "not visible"); continue; }
+                if (area) { skipped.Add(t, "not visible"); notVisible?.Add(t); continue; }
                 throw new CommandError(ErrorCodes.NotVisible, $"{t} is not visible (unexplored or dark)");
             }
 
