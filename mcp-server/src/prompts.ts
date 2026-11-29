@@ -128,7 +128,7 @@ export function registerPrompts(server: McpServer): void {
   }
   // Playbooks (docs/playbooks/*.md) as prompts playbook-<name>: the file's text, read when the prompt is fetched.
   for (const pb of listPlaybooks()) {
-    server.registerPrompt(`playbook-${pb.name}`, { title: `Playbook: ${pb.title}`, description: `How to ${pb.title.toLowerCase()} with the tools (docs/playbooks/${pb.name}.md; also get_playbook).` },
+    server.registerPrompt(`playbook-${pb.name}`, { title: `Playbook: ${pb.title}`, description: `Playbook "${pb.title}": how players do it and the decision procedure with the tools (docs/playbooks/${pb.name}.md; also the get_playbook tool).` },
       () => text((getPlaybook(pb.name) ?? pb).text));
   }
 }

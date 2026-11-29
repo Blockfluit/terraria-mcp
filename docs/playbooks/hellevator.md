@@ -33,7 +33,7 @@ Sources: terraria.wiki.gg [Guide:Practical tips](https://terraria.wiki.gg/wiki/G
 | `drain {x, y, method?: auto\|channel\|bucket, column_x?, column_width?, max_tiles?, dump_x?, dump_y?}` | Removes the liquid body holding (x,y): **channel** (gravity: a 1-wide channel from the body's low end into a seen open space below that holds it, away from the column) or **bucket** (Empty Buckets scoop it through rock; filled buckets stack and are carried or poured at dump). auto: lava → bucket, under 10 tiles → bucket, else channel. |
 | `place` | Blocks to wall off a side, a rope, a torch by hand. |
 | `use_item {item: "Recall Potion"}` / Magic Mirror | Back home from the bottom. |
-| `move_to` | From the column's top down to its bottom: falls the shaft and grabs the bottom rope (no fall damage). |
+| `move_to` | From beside the column's mouth (up to 3 columns aside, or on its edge) to its bottom: steps in, falls the whole column and grabs the bottom rope (no fall damage; ropes higher up, e.g. a cave crossing, are fallen past). Needs the column known (you dug it: it is on your map) and a rope of 3+ rows whose bottom is within a safe fall of the floor (or water at the bottom). |
 
 ## Procedure
 
@@ -62,9 +62,9 @@ Sources: terraria.wiki.gg [Guide:Practical tips](https://terraria.wiki.gg/wiki/G
    - **inventory_full**: trash/deposit stone, then resume.
    Then call `dig_column` again with the same arguments.
 4. At `to_y`: the last `rope_bottom` rows hold a rope (in column x). Write down x, top and bottom.
-5. **Return**: `use_item {item: "Recall Potion"}` (or Magic Mirror). **Next trips**: `move_to` the column's bottom from
-   its top: the planner falls the shaft and grabs the rope (no fall damage); or fall in yourself and hold Up over the
-   rope.
+5. **Return**: `use_item {item: "Recall Potion"}` (or Magic Mirror). **Next trips**: stand beside the mouth and
+   `move_to {x, y: bottom}`: it falls the column and grabs the rope (300 rows in ~10 s, no fall damage). Don't place
+   platforms or blocks in the column afterwards: they stop the fall.
 
 ## Checks while digging
 

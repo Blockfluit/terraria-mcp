@@ -675,7 +675,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         var p = ctx.Player;
         bool falling = p.velocity.Y != 0f;
         if (falling) _shaftFallen = true;
-        bool caught = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol);
+        int grabRow = RopeClimb.GrabRow(k);
+        bool caught = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol) && grabRow >= f.RopeTop - 1 && grabRow <= f.RopeBottom;
+        if (_shaftFallen && !caught && p.velocity.Y == 0f && RopeRide.Hanging(k, ctx.Grid) && ++_shaftFallTicks < 60 * 60) { ControlState.Pending = new ControlIntent { Down = true }; return GameTaskStatus.Running; } // a higher rope: slide on
         bool landed = _shaftFallen && !falling;
         if (caught || landed || ++_shaftFallTicks > 60 * 60)
         {
@@ -693,6 +695,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         intent.Left = left;
         intent.Right = right;
         intent.Up = _shaftFallen && ShaftFall.WantsUp(f, k);
+        intent.Down = !intent.Up && ShaftFall.WantsDown(f, k, ctx.Grid);
         Progress = $"falling down the shaft (row {here.Y}, rope at {f.RopeTop}..{f.RopeBottom})";
         ControlState.Pending = intent;
         return GameTaskStatus.Running;

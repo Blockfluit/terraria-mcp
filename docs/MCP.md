@@ -9,7 +9,7 @@ schemas, annotations) and the full prompt texts are generated from the code into
 |---|---|
 | Tools | Yes ([index below](#tools), [full reference](MCP-tools.md)) |
 | Server instructions | Yes (`initialize` → `instructions`, text in [MCP-tools.md](MCP-tools.md#server-instructions)) |
-| Prompts | Yes: `play`, `prepare_boss`, `after_death` ([below](#prompts), [full text](MCP-tools.md#prompts)) |
+| Prompts | Yes: `play`, `prepare_boss`, `after_death`, one `playbook-<name>` per playbook ([below](#prompts), [full text](MCP-tools.md#prompts)) |
 | Resources | **No**, deliberately ([why](#why-no-resources)); `resources/list` answers "Method not found" |
 | Sampling, elicitation, logging, completions | No |
 | Notifications to the client | None; game events ride along in tool results (see [Events](#events)) |
@@ -182,6 +182,12 @@ Prompts are templates the **user** invokes (in Claude Code as slash commands, e.
 `prompts/get` returns one user message that packages how to use the tools for a recurring situation; a prompt calls
 nothing and holds no game data. They live in `src/prompts.ts`.
 
+**Playbooks** ([docs/playbooks/](playbooks/), the single source): how-tos for multi-step jobs the LLM composes from the
+general tools, e.g. [hellevator.md](playbooks/hellevator.md) (dig_column → on each stop drain / wall_liquid /
+drops:"rope" / lava_margin → bottom rope → Recall; later trips: move_to falls the column and grabs the rope). Each file is
+served as the prompt `playbook-<name>` and by the read-only tool `get_playbook {name?}` (lists them without a name), so a
+playing LLM can read one itself; dig_column and drain point to it. Files are read on every call (no rebuild needed).
+
 <!-- BEGIN GENERATED PROMPT INDEX (npm run docs) -->
 
 Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged":true}}`.
@@ -193,7 +199,7 @@ Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged"
 | [`play`](MCP-tools.md#prompt-play) | `goal`, `time_budget` (optional) | Play the character toward a goal with the standard loop, fair-play rules and control etiquette. |
 | [`prepare_boss`](MCP-tools.md#prompt-prepare_boss) | `boss` | Checklist to get ready for a boss (gear, potions, arena, summon) and then fight it with attack. |
 | [`after_death`](MCP-tools.md#prompt-after_death) | none | Read what killed the player, recover dropped coins/items fairly and adjust the plan before retrying. |
-| [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | How to hellevator (a straight shaft to the underworld) with the tools (docs/playbooks/hellevator.md; also get_playbook). |
+| [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool). |
 
 <!-- END GENERATED PROMPT INDEX -->
 

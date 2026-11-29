@@ -6,7 +6,8 @@ namespace LlmPlayer.Core.Nav;
 /// the body drops in columns <see cref="Col"/>/Col+1 from the stand row and holds Up while its grab row passes rope rows
 /// <see cref="RopeTop"/>..<see cref="RopeBottom"/> in <see cref="RopeCol"/> (grabbing a rope ends the fall: no fall
 /// damage). <see cref="LandFeet"/>: the feet row of the floor (or liquid) under it.</summary>
-public sealed record ShaftFallPlan(int Col, int RopeCol, int RopeTop, int RopeBottom, int LandFeet, bool WaterLanding, int Rows);
+public sealed record ShaftFallPlan(int Col, int RopeCol, int RopeTop, int RopeBottom, int LandFeet, bool WaterLanding, int Rows,
+    IReadOnlyList<int>? PlatformRows = null);
 
 /// <summary>
 /// move_to's hellevator fall: a goal far below, straight down an open column the player knows (seen or on the map,
@@ -15,7 +16,7 @@ public sealed record ShaftFallPlan(int Col, int RopeCol, int RopeTop, int RopeBo
 /// (<see cref="PlanJob.MaxHeight"/> rows) can't judge a 500-row fall, so without this it built platforms down the shaft.
 /// <list type="bullet">
 /// <item>The column: the body's own columns or up to <see cref="MaxAside"/> columns aside (walked into at the stand's row), every cell open
-/// air (no platform: it would stop the fall), nothing unseen, down to the landing.</item>
+/// air or platforms (dropped through holding Down, <see cref="WantsDown"/>), nothing unseen, down to the landing.</item>
 /// <item>The rope: the lowest segment (at least <see cref="MinRopeRows"/> rows) in either body column whose bottom is
 /// within a safe fall of the landing; ropes higher up (a cave crossing) are fallen past without Up.</item>
 /// <item>The goal must lie at or below the rope's top and within a few columns of the column.</item>
@@ -26,6 +27,8 @@ public static class ShaftFall
     public const int MinGoalRows = 60, MinRopeRows = 3, MaxRows = 3000, MaxAside = 3;
 
     private static bool Open(TileInfo t) => t.Kind == TileKind.Air; // rope and plants are Air too
+    /// <summary>Open, or a platform the falling body passes holding Down.</summary>
+    private static bool Passable(TileInfo t) => t.Kind is TileKind.Air or TileKind.Platform;
 
     private static bool BodyOpen(ITileGrid g, int x, int y)
     {
@@ -66,6 +69,7 @@ public static class ShaftFall
         if (!BodyOpen(g, cx, y0 + 1)) return null;
         var segs = new List<(int Col, int Top, int Bottom)>();
         var open = new int[2];
+        List<int>? platforms = null;
         int y = y0;
         bool water = false;
         for (int n = 0; n < MaxRows; n++)
@@ -75,8 +79,22 @@ public static class ShaftFall
             var b = g.Get(cx + 1, next);
             if (a.Kind == TileKind.Unknown || b.Kind == TileKind.Unknown) { why = $"unseen cell at row {next}"; return null; }
             if (a.Kind == TileKind.Lava || b.Kind == TileKind.Lava) { why = $"lava at row {next}"; return null; }
-            if (IsLiquid(a.Kind) || IsLiquid(b.Kind)) { water = true; break; }
-            if (!Open(a) || !Open(b)) break; // the floor (or a platform) under the feet at y
+            if (IsLiquid(a.Kind) || IsLiquid(b.Kind))
+            {
+                // A pool (2+ rows of liquid on a floor) catches the fall; a film or water falling down the column
+                // (drained from a pocket above) doesn't: scan on through it.
+                int d = 0;
+                while (d < 8 && (IsLiquid(g.Get(cx, next + d).Kind) || IsLiquid(g.Get(cx + 1, next + d).Kind))) d++;
+                var below = g.Get(cx, next + d);
+                var below2 = g.Get(cx + 1, next + d);
+                if (d >= 2 && (below.IsStandable || below2.IsStandable)) { water = true; break; }
+                if (below.Kind == TileKind.Unknown || below2.Kind == TileKind.Unknown) { why = $"unseen cell under the water at row {next + d}"; return null; }
+                if (below.IsStandable || below2.IsStandable) { y = next + d - 1; break; } // a shallow puddle on the floor: a floor landing
+                y = next + d - 1;
+                continue;
+            }
+            if (!Passable(a) || !Passable(b) || (a.Kind == TileKind.Platform && b.Kind == TileKind.Platform && next > goal.Y)) break; // the floor
+            if (a.Kind == TileKind.Platform || b.Kind == TileKind.Platform) (platforms ??= new()).Add(next);
             y = next;
             for (int i = 0; i < 2; i++)
             {
@@ -94,7 +112,7 @@ public static class ShaftFall
         if (rope == default && !water) { why += $" with no rope ({MinRopeRows}+ rows) ending within {safeFall} rows above it and no water"; return null; }
         int ropeTop = rope == default ? land : rope.Top;
         if (goal.Y < ropeTop - 3) { why += ": the goal is above the rope"; return null; } // the planner's business
-        return new ShaftFallPlan(cx, rope == default ? cx : rope.Col, ropeTop, rope == default ? land : rope.Bottom, land, water, rows);
+        return new ShaftFallPlan(cx, rope == default ? cx : rope.Col, ropeTop, rope == default ? land : rope.Bottom, land, water, rows, platforms);
     }
 
     /// <summary>Left/right to bring the hitbox's left edge to <paramref name="targetX"/> (tiles) and stop there: a wanted
@@ -105,6 +123,19 @@ public static class ShaftFall
         if (k.VelX < want - 0.015f) return (false, true);
         if (k.VelX > want + 0.015f) return (true, false);
         return (false, false);
+    }
+
+    /// <summary>A platform left in the column (a stop someone placed) is within 3 rows under the feet: hold Down to drop
+    /// through it, except over the catching rope.</summary>
+    public static bool WantsDown(ShaftFallPlan plan, PlayerKinematics k, ITileGrid g)
+    {
+        if (plan.PlatformRows is not { Count: > 0 } rows) return false;
+        int feet = (int)MathF.Floor(k.Y);
+        if (!rows.Any(r => r > feet && r <= feet + 3)) return false;
+        // Not over the catching rope (Up is wanted there). A rope higher up caught by Down only slides the body down it
+        // (vanilla), off its end and on through the platform.
+        int grab = RopeClimb.GrabRow(k);
+        return !(grab >= plan.RopeTop - 1 && grab <= plan.RopeBottom);
     }
 
     /// <summary>The grab row (hitbox top - 8 px) passes the rope: hold Up.</summary>

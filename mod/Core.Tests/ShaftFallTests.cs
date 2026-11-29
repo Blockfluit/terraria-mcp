@@ -59,11 +59,24 @@ public class ShaftFallTests
     }
 
     [Fact]
+    public void WaterFallingDownTheColumn_IsNoLanding_TheRopeStillCatches()
+    {
+        // One row of water mid-column (drained from a pocket above, on its way down).
+        var plan = ShaftFall.Pick(Shaft(edit: (x, y) => (x is 8 or 9) && y == 120 ? '~' : null), new TilePoint(8, 4), new TilePoint(8, 199), 20);
+        Assert.False(plan!.WaterLanding);
+        Assert.Equal(186, plan.RopeTop);
+    }
+
+    [Fact]
     public void UnseenCellsOrAPlatformOnTheWay_NoFall()
     {
         Assert.Null(ShaftFall.Pick(Shaft(edit: (x, y) => x == 9 && y == 50 ? '?' : null), new TilePoint(8, 4), new TilePoint(8, 199), 20));
-        // A platform stops the fall at row 49: the landing is there, a 45-row fall without a rope.
-        Assert.Null(ShaftFall.Pick(Shaft(edit: (x, y) => x == 9 && y == 50 ? '=' : null), new TilePoint(8, 4), new TilePoint(8, 199), 20));
+        // A platform on the way is dropped through (Down held a few rows above it).
+        var plan = ShaftFall.Pick(Shaft(edit: (x, y) => x == 9 && y == 50 ? '=' : null), new TilePoint(8, 4), new TilePoint(8, 199), 20);
+        Assert.Equal(new[] { 50 }, plan!.PlatformRows);
+        var g = Shaft(edit: (x, y) => x == 9 && y == 50 ? '=' : null);
+        Assert.True(ShaftFall.WantsDown(plan, new PlayerKinematics(8.1f, 48f, 0, 0.6f, false), g));
+        Assert.False(ShaftFall.WantsDown(plan, new PlayerKinematics(8.1f, 40f, 0, 0.6f, false), g));
     }
 
     [Fact]

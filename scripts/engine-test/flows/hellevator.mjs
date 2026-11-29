@@ -39,7 +39,7 @@ const call = (method, params = {}, ms = 20000) => new Promise((resolve) => {
   const i = ++id; const t = setTimeout(() => { pending.delete(i); resolve({ error: { code: "timeout" } }); }, ms);
   pending.set(i, (m) => { clearTimeout(t); resolve(m); }); sock.write(JSON.stringify({ id: i, method, params }) + "\n");
 });
-const ok = async (m, p) => { const r = await call(m, p); if (r.error) throw new Error(`${m}: ${r.error.code}: ${r.error.message}`); return r.result; };
+const ok = async (m, p) => { const r = await call(m, p, m === "dev_setup" ? 90000 : 20000); if (r.error) throw new Error(`${m}: ${r.error.code}: ${r.error.message}`); return r.result; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const gameTick = async () => (await ok("dev_status")).fastDev.gameUpdateCount;
 
