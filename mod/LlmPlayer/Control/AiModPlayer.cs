@@ -131,6 +131,8 @@ public sealed class AiModPlayer : ModPlayer
         }
 
         if (intent.CursorTile is { } tile) AimAt(tile);
+        // Last: an extra jump just above a floor that would hurt (Cloud in a Bottle …), whatever task or reflex drives.
+        Tasks.FallBreakReflex.Apply(p);
     }
 
     /// <summary>

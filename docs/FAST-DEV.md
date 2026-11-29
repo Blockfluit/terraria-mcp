@@ -311,6 +311,11 @@ right 90 s: the instance-0 deaths "impaled by Jungle Spike" (it never saw the sl
 world: mined Hellstone leaves lava there) beside lava, without and with Obsidian Skin (`no_spawns`), bucket Obsidian
 (sky and Underworld), mine_area of an Obsidian crust over a lava pool, Hellforge smelting + Molten Helmet + Obsidian
 Skull crafted and equipped.
+`83-rope-*` (ropes and falls, pass/fail, 0 fall damage expected): explore down from a shaft's 1-tile floor into a
+60-deep, 100-wide cave on a rope, lit and dark (stone walls behind: by touch); move_to off a ledge into a 34-row drop
+(RopeDown step); the same drop with a Cloud in a Bottle and no rope (the fall-break jump), and a control with nothing
+(refused). `84-hellevator-rope`: scenario 60 with 300 Rope and only 20 platforms (rope through the roof, platforms
+from the rope over the lava basin).
 `60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
 into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
 weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);

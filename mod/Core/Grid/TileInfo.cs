@@ -26,6 +26,8 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// its upgrades, the Obsidian Skin buff). Standing on one or brushing against it sets the player on fire (Burning:
 /// rapid life loss and half speed); seen in the engine: a walk over a hellstone hill without Obsidian Skin burnt the
 /// player to death. The pathfinder charges every position touching one (<see cref="Nav.Pathfinder.HotTouchPenalty"/>).
+/// Rope: a climbable rope tile (vanilla <c>Main.tileRope</c>: Rope, Vine/Silk/Web Rope, Chain); Kind stays Air (the body
+/// passes through it). The player holding Up/Down grabs it and climbs (<see cref="Nav.RopeClimb"/>).
 /// </summary>
 public readonly record struct TileInfo(
     TileKind Kind,
@@ -40,7 +42,8 @@ public readonly record struct TileInfo(
     bool HalfBlock = false,
     bool Cactus = false,
     bool LavaSource = false,
-    bool Hot = false)
+    bool Hot = false,
+    bool Rope = false)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);

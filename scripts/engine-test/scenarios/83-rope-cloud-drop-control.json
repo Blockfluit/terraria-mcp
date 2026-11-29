@@ -1,0 +1,90 @@
+{
+ "name": "control: the same 34-row drop with nothing: move_to refuses the fall (no rope, no platforms)",
+ "why": "without rope, platforms or an extra jump the drop beyond a safe fall stays unreachable (no fall damage taken) (no pickaxe either: it would dig a staircase down the cave's side wall)",
+ "anchor": {
+  "dx": 900
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -58,
+    "y1": -20,
+    "x2": 58,
+    "y2": 42,
+    "clear": true
+   },
+   {
+    "x1": -52,
+    "y1": 0,
+    "x2": 52,
+    "y2": 9,
+    "tile": "Stone"
+   },
+   {
+    "x1": -52,
+    "y1": 10,
+    "x2": -49,
+    "y2": 39,
+    "tile": "Stone"
+   },
+   {
+    "x1": 49,
+    "y1": 10,
+    "x2": 52,
+    "y2": 39,
+    "tile": "Stone"
+   },
+   {
+    "x1": -52,
+    "y1": 34,
+    "x2": 52,
+    "y2": 39,
+    "tile": "Stone"
+   },
+   {
+    "x1": 3,
+    "y1": 0,
+    "x2": 48,
+    "y2": 9,
+    "clear": true
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Torch",
+    "count": 60
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "god": false,
+  "wear": []
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 8,
+    "y": 33,
+    "tolerance": 1
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "alive": true,
+  "life_min": 260
+ }
+}

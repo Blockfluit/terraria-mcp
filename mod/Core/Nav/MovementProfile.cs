@@ -41,6 +41,12 @@ namespace LlmPlayer.Core.Nav;
 /// from beside it as a last resort (<see cref="Grid.TileInfo.Cactus"/>; costly, so walking or jumping past wins).</param>
 /// <param name="CutReach">The axe's reach (tileRange + its tileBoost, <see cref="Reach.CanHit"/>): how far from a
 /// stand the planner may cut a cactus. Null = the weakest tools' (<see cref="ReachSpec.WeakTool"/>, tileBoost -1).</param>
+/// <param name="RopeCount">Rope items (Rope, Vine/Silk/Web Rope: one tile each) the plan may hang: RopeDown steps down
+/// drops longer than a safe fall (<see cref="RopeClimb"/>). 0 = none.</param>
+/// <param name="ExtraJump">An extra jump is ready (Cloud / Blizzard / Sandstorm in a Bottle, Fart in a Jar …): pressed just
+/// before landing it resets the fall (measured: a 41-row fall took 158 damage, the same fall with a Cloud jump ~6 rows
+/// above the floor none). The profile then already carries a long <see cref="SafeFallTiles"/>; the fall-break reflex
+/// presses the jump.</param>
 public sealed record MovementProfile(
     int MaxJumpUp = 5,
     int MaxJumpGap = 6,
@@ -62,7 +68,9 @@ public sealed record MovementProfile(
     IReadOnlyList<float>? ArcRise = null,
     bool CanChopCactus = false,
     ReachSpec? CutReach = null,
-    int MaxHoneyJumpUp = JumpModel.VanillaHoneyJumpUp)
+    int MaxHoneyJumpUp = JumpModel.VanillaHoneyJumpUp,
+    int RopeCount = 0,
+    bool ExtraJump = false)
 {
     /// <summary><see cref="CutReach"/>, or the weakest tools' reach.</summary>
     public ReachSpec CutReachOrWeakest => CutReach ?? ReachSpec.WeakTool;

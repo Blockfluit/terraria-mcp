@@ -236,8 +236,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         }
 
         _ticksSincePlan++;
-        if ((_pathCrossesUnknown && _ticksSincePlan >= UnknownReplanTicks)
-            || (_entityId != null && _ticksSincePlan >= EntityReplanTicks))
+        // Never while on a rope: a plan from mid-rope sees only the unsafe fall (it would fail and drop the follower).
+        bool onRope = _follower.Remaining.FirstOrDefault().Kind == MoveKind.RopeDown;
+        if (!onRope && ((_pathCrossesUnknown && _ticksSincePlan >= UnknownReplanTicks)
+            || (_entityId != null && _ticksSincePlan >= EntityReplanTicks)))
         {
             StartPlan(p, here); // keep following the old path until the new one is ready
         }
@@ -290,6 +292,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>
                     what = $"{far} out of tool reach";
                 }
                 _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}";
+                if (_follower.RopeFailure is { } rf)
+                {
+                    // Hanging on the rope above lava / water / the dark: stay there, the caller decides (a replan from
+                    // mid-rope only finds the unsafe fall).
+                    _lastFailure = $"rope descent stopped: {rf}";
+                    DropFollower();
+                    return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
+                }
                 DropFollower();
                 ControlState.Pending = default;
                 // A path through unknown tiles that changes because those tiles came into view isn't a failure: the
@@ -447,7 +457,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(ctx.Grid, job.Start), physics: ProfileBuilder.Physics(ctx.Player),
             canSwim: ProfileBuilder.CanSwim(ctx.Player), waterWalk: job.Profile.WaterWalk, lavaWalk: job.Profile.LavaWalk,
             digReach: ToolReach.Of(ctx.Player, HeldItemLease.BestPickaxe(ctx.Player)),
-            cutReach: ToolReach.Of(ctx.Player, ChopTreeTask.BestAxe(ctx.Player)));
+            cutReach: ToolReach.Of(ctx.Player, ChopTreeTask.BestAxe(ctx.Player)),
+            ropeReach: ToolReach.Of(ctx.Player, HeldItemLease.RopeSlot(ctx.Player)));
         _swings.Reset();
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(ctx.Grid, r.Steps);
@@ -565,6 +576,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             // A cactus is cut with an axe (vanilla Main.tileAxe), everything else mined with the pickaxe.
             MoveKind.Dig => step.Value.WorkTile is { } w && ChopTreeTask.IsCactusTile(w.X, w.Y) ? ChopTreeTask.BestAxe(p) : HeldItemLease.BestPickaxe(p),
             MoveKind.BuildPlatform or MoveKind.BuildDown => BuildOnly != null ? OnlySlot(p) : BuildSlot(p, step.Value.Kind == MoveKind.BuildDown),
+            MoveKind.RopeDown => HeldItemLease.RopeSlot(p),
             _ => -2,
         };
         if (step != _tallyStep)

@@ -90,7 +90,7 @@ public sealed class GameTileGrid : ITileGrid
         // A non-solid tile that isn't cuttable grass (furniture, torches, vines…) is passable but nothing can be placed
         // into it (seen in game: a planned platform into a cabin's furniture was never placed; the walk stalled).
         if (t.HasTile && !t.IsActuated && !Main.tileSolid[t.TileType] && !Main.tileCut[t.TileType] && info.Kind is not (TileKind.Solid or TileKind.Platform))
-            info = info with { Occupied = true };
+            info = info with { Occupied = true, Rope = Main.tileRope[t.TileType] };
         return info;
     }
 

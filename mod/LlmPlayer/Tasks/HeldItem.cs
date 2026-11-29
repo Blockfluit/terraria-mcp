@@ -130,6 +130,27 @@ public sealed class HeldItemLease
         return -1;
     }
 
+    /// <summary>A rope item placed tile by tile (Rope, Vine / Silk / Web Rope; vanilla <c>Main.tileRope</c>; not the
+    /// thrown Rope Coils, which are projectiles, and not chains: those are climbable but sold as decoration).</summary>
+    public static bool IsRope(Item it) => !it.IsAir && it.createTile >= 0 && Main.tileRope[it.createTile] && it.createTile != TileID.Chain;
+
+    /// <summary>Slot of a rope item (the biggest stack), or -1.</summary>
+    public static int RopeSlot(Player p)
+    {
+        int best = -1;
+        for (int i = 0; i < 58; i++)
+            if (IsRope(p.inventory[i]) && (best < 0 || p.inventory[i].stack > p.inventory[best].stack)) best = i;
+        return best;
+    }
+
+    public static int RopeCount(Player p)
+    {
+        int n = 0;
+        for (int i = 0; i < 58; i++)
+            if (IsRope(p.inventory[i])) n += p.inventory[i].stack;
+        return n;
+    }
+
     public static int PlatformCount(Player p)
     {
         int n = 0;
