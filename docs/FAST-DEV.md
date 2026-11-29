@@ -384,6 +384,11 @@ cause was DefendStall: a defence whose hits didn't land for 4 s released its tas
 as useful, so archers kept it released; now a target in reach or a contact hit within 2 s
 (`ThreatRules.ReachContactTicks`) never stalls. Bench (3 runs, god counters reset): damage sword 6 → 10, bow 24 → 23
 (this layout fights on both builds); `89-goblin-*` auto-defend variants unchanged within noise (uptime 89-93 %).
+`99-rim-edge-attackers-bench` (instance 0: a Nymph and a Giant Shelly at a lake edge, "rim_back_off edgeLeft 3" over
+and over alternating with the defence, 28 engagements, death): a cliff with 3 tiles of floor to a fatal drop, Giant
+Shelly + Nymph + 2 zombies, wait 30 s with Light's Bane. `RimBackOffGate`: one back-off per episode, stopped by a hit,
+the attacker close on that side, safe floor or 90 ticks; none restarts for 240 ticks. Before (3d49279) → after, 3 runs:
+damage 156 → 35, hits 7.7 → 1.3, auto_defend engagements 18-30 → 3-4.
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.

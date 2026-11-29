@@ -13,8 +13,9 @@ public class RimBackOffGateTests
         var d = g.Tick(want);
         Assert.True(d.Started);
         Assert.Equal(1, d.Dir);
-        // A hit's knockback: the back-off stops, the fight owns the movement.
-        d = g.Tick(want with { Hurt = true });
+        // A hit alone doesn't end it; the attacker right on that side does: the fight owns the movement.
+        Assert.Equal(1, g.Tick(want with { Hurt = true }).Dir);
+        d = g.Tick(want with { ThreatSide = 1, ThreatClose = true });
         Assert.Equal(0, d.Dir);
         Assert.True(d.Aborted);
         // Still near the rim afterwards: no new back-off during the cooldown.
@@ -57,5 +58,7 @@ public class RimBackOffGateTests
         Assert.Equal(0, d.Dir);
         Assert.False(d.Aborted);
         Assert.False(g.Active);
+        // Knocked back to the rim later: it may back off again at once.
+        Assert.True(g.Tick(new RimGateInputs(1, 0, false, false)).Started);
     }
 }
