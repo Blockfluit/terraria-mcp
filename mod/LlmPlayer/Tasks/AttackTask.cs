@@ -29,6 +29,11 @@ namespace LlmPlayer.Tasks;
 /// of a second (its hitbox and velocity, plus gravity), it backs off or jumps instead, never into an unsafe column,
 /// and keeps swinging/shooting meanwhile. Melee therefore closes in, swings and backs off as the enemy steps in.</item>
 /// <item>Aim: the target's centre, led by its velocity for projectiles.</item>
+/// <item>Weapon layer (<see cref="OpportunisticFire"/>): the movement above only owns the run/jump/down keys; every tick
+/// the weapon goes at the target when it can be hit, else at the best other visible hostile that can be hit right now
+/// (in reach / line of sight and range), during approach, kiting, dodges, path walks and the retreat alike. Target
+/// all switches targets to a near hittable / much nearer hostile (<see cref="TargetSwitch"/>). Boss fights: only while
+/// the boss is out of sight or well out of range (<see cref="BossSideGapTiles"/>).</item>
 /// <item>Retreat: below <c>retreatBelow</c> × max life with no healing available (no potion or Potion Sickness; the
 /// quick-heal reflex handles the rest), it stops attacking and runs away from the visible hostiles for up to 3 s
 /// (or until none is within 15 tiles), then fails with "low life".</item>
@@ -88,6 +93,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private readonly ProbeFocus _probes = new();
     private readonly bool _killMinions;
     private readonly Kiter _kiter = new();
+    /// <summary>target all: when to leave a far / unhittable target for a near one (<see cref="TargetSwitch"/>).</summary>
+    private readonly TargetSwitch _switch = new();
+    private bool _retargeting;
+    /// <summary>Hostiles the weapon was used on besides the target (<see cref="OpportunisticFire"/>), to count their kills.</summary>
+    private readonly Dictionary<int, (int Type, uint Since, string Name)> _sideTargets = new();
     private readonly HitAndRunRhythm _rhythm = new();
     private int _lastAnim;
     private float _lastBossDist = float.MaxValue;
@@ -266,6 +276,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             return TickRetreat(ctx);
         }
 
+        TrackSideKills();
         if (_pillar is { } pil && TickPillar(ctx, pil) is { } ps) return ps;
         if (_boss) return TickBoss(ctx);
 
@@ -293,6 +304,22 @@ public sealed class AttackTask : IGameTask<GameCtx>
             StopMove(ctx);
             ControlState.Pending = default;
             uint lost = Main.GameUpdateCount - _lastSeen;
+            // Out of sight: whatever else can be hit now is (target all: it becomes the target at once).
+            if (_weapon is { } lw && CombatKit.StillUsable(p, lw)
+                && CombatKit.PickFire(CombatKit.FireTargets(p, lw, 40f, n => n.whoAmI == _id), lw,
+                    FireRangeOf(lw, Strategies.Effective(_loadout.Strategy, lw.Style))) is { } seen)
+            {
+                if (_all && !_retargeting)
+                {
+                    SetTarget(seen, retarget: true);
+                    _retargeting = true;
+                    try { return TickInner(ctx); }
+                    finally { _retargeting = false; }
+                }
+                NoteSideTarget(seen);
+                bool lh = _lease.Hold(p, lw.Slot);
+                ControlState.Pending = CombatKit.Aim(default, p, lw, seen, lh, ref _lastUse, ballistics: Shots);
+            }
             if (_all && lost > AllLostSightTicks) return Skip(ctx);
             if (lost > LostSightTicks) return Finish(ctx, GameTaskStatus.Failed, $"{_targetName} not visible for 5 s");
             Progress = $"{_targetName} out of sight";
@@ -323,6 +350,30 @@ public sealed class AttackTask : IGameTask<GameCtx>
         bool backOff = SwingRhythm(p, strategy, dist, w.Reach);
         var stance = Strategies.Decide(strategy, w.Style, off.X, off.Y, w.Reach, los, _keep, backOff);
         bool fire = Strategies.ShouldFire(strategy, w.Style, dist, w.Reach, los, _keep);
+        bool voodoo = CombatKit.VoodooHold(p, npc, ctx.Grid);
+        if (voodoo) fire = false;
+
+        // The weapon layer (OpportunisticFire): every other visible hostile the weapon could hit right now, whatever the
+        // movement below does (approach, kite, dodge, path): the target when it can be hit, else the best of those.
+        float fireRange = FireRangeOf(w, strategy);
+        var fireTargets = CombatKit.FireTargets(p, w, Math.Max(fireRange, _radius) + 2f, n => n.whoAmI == _id || (_isWorm && IsSegmentOf(n, _id)));
+        NPC? other = fire ? null : CombatKit.PickFire(fireTargets, w, fireRange);
+        // target all: don't stay locked on a far / unhittable one while near ones can be fought (TargetSwitch).
+        if (_all && _pillar == null && !_retargeting)
+        {
+            (int, float)? nearest = null;
+            foreach (var t in fireTargets)
+                if (t.C.Dist <= _radius && !_skipped.Contains(t.Npc.whoAmI) && (nearest is not { } nb || t.C.Dist < nb.Item2))
+                    nearest = (t.Npc.whoAmI, t.C.Dist);
+            if (_switch.Tick(fire, dist, other?.whoAmI, nearest) is { } sw && Main.npc[sw] is { active: true } swNpc)
+            {
+                StopMove(ctx);
+                SetTarget(swNpc, retarget: true);
+                _retargeting = true;
+                try { return TickInner(ctx); }
+                finally { _retargeting = false; }
+            }
+        }
 
         // Evasion: would the planned movement touch the target soon? Then back off / jump instead.
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
@@ -342,6 +393,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         Progress = $"{_targetName} {npc.life}/{npc.lifeMax} life, {dist:0} tiles, {_loadout.Label(p)}, {Strategies.Name(strategy)}"
             + (wormSegs != null ? $", shooting a {SegmentName(aimAt)} ({wormSegs.Count} segments in sight)" : "")
             + (dodge.Evading ? ", dodging" : "")
+            + (other != null ? $", hitting {other.GivenOrTypeName} on the way" : "")
             + (_all ? $"; killed {_stats.Kills.Count}" : "") + $", dodges {_stats.Dodges}";
 
         ControlIntent intent = default;
@@ -389,12 +441,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
 
         bool held = _lease.Hold(p, w.Slot);
-        if (CombatKit.VoodooHold(p, npc, ctx.Grid))
-        {
-            fire = false;
+        if (voodoo)
             Progress += "; HOLDING FIRE: a Voodoo Demon over lava drops its Guide Voodoo Doll into it (that summons the Wall of Flesh) - wait until it is over solid ground";
+        if (other != null)
+        {
+            NoteSideTarget(other);
+            intent = CombatKit.Aim(intent, p, w, other, held, ref _lastUse, ballistics: Shots);
         }
-        if (wormSegs != null && aimAt != npc)
+        else if (wormSegs != null && aimAt != npc)
         {
             // A body segment reports no velocity: lead it with the motion seen from its positions.
             var (svx, svy) = _segments.Velocity(aimAt.whoAmI);
@@ -727,6 +781,24 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 else fire = false;
             }
         }
+        // Nothing of the boss to hit right now (out of sight or range): the weapon goes at whatever else can be hit
+        // (OpportunisticFire: its minions in reach), not idle. Not where a fight picks its pieces itself.
+        NPC? side = null;
+        // A swing / shot at a Servant keeps the weapon busy for its whole use: only while the boss is out of sight or well
+        // out of reach, so the weapon is free when it comes back (Eye of Cthulhu engine benchmark: side shots whenever the
+        // Eye was just out of range left it ~5% more life after 90 s).
+        bool sideOk = !visible || d.DistTiles > (w.Style == WeaponStyle.Melee ? w.Reach : BossMovement.BossFireTiles(strategy, _keep)) + BossSideGapTiles;
+        if (!fire && sideOk && !_isWall && !_isGolem && !_isMoonLord && !_isCultist && _pillar == null && !_isWorm)
+        {
+            float fr = w.Style == WeaponStyle.Melee ? w.Reach : BossMovement.BossFireTiles(strategy, _keep);
+            side = CombatKit.PickFire(CombatKit.FireTargets(p, w, fr + 2f, n => n.whoAmI == _id || n.boss), w, fr);
+            if (side != null)
+            {
+                aimAt = side;
+                fire = true;
+                NoteSideTarget(side);
+            }
+        }
         bool held = _lease.Hold(p, w.Slot);
         if (_isWorm && aimAt.realLife == npc.whoAmI && segs != null)
         {
@@ -777,6 +849,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+    /// <summary>Boss fights: side targets only while the boss is out of sight or this much beyond reach / range (tiles).</summary>
+    public const float BossSideGapTiles = 8f;
     /// <summary>A non-boss NPC this fast (tiles/tick) is watched like a projectile from any distance (<see cref="FastMover"/>).</summary>
     public const float FastMoverTilesPerTick = 0.75f;
 
@@ -1120,6 +1194,37 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _minion = null;
     }
 
+    /// <summary>How far the weapon is used on a hostile other than the target: melee its reach, ranged the strategy's
+    /// firing range (<see cref="Strategies.FireRange"/>).</summary>
+    private float FireRangeOf(Weapon w, AttackStrategy strategy) =>
+        w.Style == WeaponStyle.Melee ? w.Reach : Strategies.FireRange(strategy, _keep);
+
+    /// <summary>The weapon is used on <paramref name="n"/> (not the target): count it if it dies.</summary>
+    private void NoteSideTarget(NPC n)
+    {
+        if (n.whoAmI == _id) return;
+        if (_sideTargets.TryGetValue(n.whoAmI, out var t) && t.Type == n.type) return;
+        _sideTargets[n.whoAmI] = (n.type, Main.GameUpdateCount, n.GivenOrTypeName);
+    }
+
+    /// <summary>Count the side targets that died since the weapon was used on them; forget the ones gone otherwise.</summary>
+    private void TrackSideKills()
+    {
+        if (_sideTargets.Count == 0) return;
+        List<int>? gone = null;
+        foreach (var (id, t) in _sideTargets)
+        {
+            var n = Main.npc[id];
+            if (_minion?.Id == id) { (gone ??= new()).Add(id); continue; } // TrackMinionKill counts it
+            if (n.active && n.type == t.Type && n.life > 0) continue;
+            if (!CombatKit.WasKilled(id, t.Type, t.Since)) { }
+            else if (n.type == t.Type) _stats.AddKill(t.Name, EntityReader.TileOf(n).X, EntityReader.TileOf(n).Y);
+            else _stats.AddKill(t.Name);
+            (gone ??= new()).Add(id);
+        }
+        if (gone != null) foreach (int id in gone) _sideTargets.Remove(id);
+    }
+
     public void OnCancel(GameCtx ctx) => Cleanup(ctx);
 
     private static EnemyMotion Motion(NPC n) => CombatKit.Motion(n);
@@ -1152,11 +1257,21 @@ public sealed class AttackTask : IGameTask<GameCtx>
         int dir = Retreat.Direction(dxs, safeL, safeR);
         ControlIntent intent = default;
         intent = CombatKit.Step(intent, p, ctx.Grid, dir, wantUp: false, ref _lastJump);
+        // Running away doesn't stop the weapon: whatever can be hit on the way is (OpportunisticFire).
+        if (_weapon is { } w && CombatKit.StillUsable(p, w)
+            && CombatKit.PickFire(CombatKit.FireTargets(p, w, 30f), w, FireRangeOf(w, Strategies.Effective(_loadout.Strategy, w.Style))) is { } opp)
+        {
+            NoteSideTarget(opp);
+            intent = CombatKit.Aim(intent, p, w, opp, _lease.Hold(p, w.Slot), ref _lastUse, ballistics: Shots);
+            Progress += $", hitting {opp.GivenOrTypeName} on the way";
+        }
         ControlState.Pending = intent;
         return GameTaskStatus.Running;
     }
 
-    private void SetTarget(NPC npc)
+    /// <param name="retarget">target all switching to a nearer hostile mid-fight (<see cref="TargetSwitch"/>): a dodge
+    /// under way goes on.</param>
+    private void SetTarget(NPC npc, bool retarget = false)
     {
         // A segment that shares another NPC's life (realLife: a Wall of Flesh eye -> the mouth, a Destroyer or Wyvern body
         // or tail segment -> the head): that NPC is the target (eyes are aimed at by PickWallPart, segments by WormTarget).
@@ -1193,7 +1308,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _targetSince = _lastSeen = Main.GameUpdateCount;
         _headSeen = null;
         _moveFailures = 0;
-        _evasion.Reset();
+        if (!retarget) _evasion.Reset();
+        _switch.Reset();
+        _sideTargets.Remove(npc.whoAmI);
         _kiter.Reset();
         _rhythm.Reset();
         _lastBossDist = float.MaxValue;

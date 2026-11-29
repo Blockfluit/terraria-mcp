@@ -150,7 +150,7 @@ client anyway, which is what a test instance with `render off` is.
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
   bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire, placeableBreakSwings}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
-  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
+  `damageDealt` (every hit on a non-town NPC), `hittableTicks` / `useTicks` / `uptime` (ticks with a visible attackable hostile hittable by the held weapon right now — melee: within reach, swing not blocked; ranged: line of sight within 20 tiles — and the share of them with the weapon in use; ~0.93 is the ceiling, the gaps between uses; test instances only); BENCH lines show `dealt` and `uptime`, tables a damage dealt / uptime % column, and `"bench_all_kills": true` counts every kill (god's counter) instead of the attack's own targets; `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
 
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
@@ -355,6 +355,15 @@ player below). `87-held-tool-pillar-then-dig` (pass/fail, user report "the bot t
 instead of a pickaxe"): move_to up a 2-wide Lihzahrd Brick shaft capped by Dirt with only Dirt Blocks, kept in the main inventory:
 pillar up, then dig the plug; `dev_status.god.placeableBreakSwings` (new swings with a placeable item in hand at a solid block) must
 stay 0.
+`89-goblin-crowd-uptime` / `89-goblin-dodge-uptime` (benchmarks, user report "attacking the goblins is really
+inefficient... fixed on getting somewhere even though it could hit a goblin... when it's dodging it stops with
+everything else"): 12 goblins (peons, thieves, warriors, archers, two sorcerers) / 4 archers + 2 sorcerers + a peon
+spawned on a 200-wide sky floor with a Goblin Army running (it adds its own), 300 life, 18 defense, Light's Bane /
+Platinum Bow, attack all 90 s vs auto-defend; read kills, dealt, uptime, damage, deaths. Before the weapon layer
+(`OpportunisticFire`: the weapon goes at whatever can be hit now, whatever the movement does) attack all with Light's
+Bane had 16-25 % uptime and died 2 of 3 times in the dodge case; after, 93-94 % and no deaths (bow 39 → 93 % in the
+crowd). `89-boss-eye-king-slime-weapon-layer` (benchmark): Eye of Cthulhu at night / King Slime by day on a lit floor,
+90 s, bow and sword: the regression check for boss fights.
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.
