@@ -1,0 +1,270 @@
+{
+ "name": "mine_vein of Honey Blocks under a water pool, hive and bees beside a deep honey pool: never drowns",
+ "why": "seen in play (instance 0, Underground Jungle): mine_vein on Honey Blocks under a water pool beside a hive, bees around; the walk drowned ('Bot tried to drink a lake.') at the bottom of a honey pool whose visible top rows hid its depth (fixture jungle_honey_drown): the planner took the unseen cells under the honey for a floor (DigUnknown) or air, and honey for water (an 8-tile jump out where honey allows 3). It must reach the vein or refuse safely, never drown",
+ "anchor": {
+  "dx": 300,
+  "below_surface": 60
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -46,
+   "x2": 106,
+   "y2": 38,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": -44,
+   "x2": 104,
+   "y2": 36,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -11,
+   "y1": -41,
+   "x2": 101,
+   "y2": 33,
+   "tile": "Mud"
+  },
+  {
+   "x1": -11,
+   "y1": -41,
+   "x2": 101,
+   "y2": 33,
+   "wall": "MudUnsafe"
+  },
+  {
+   "x1": -6,
+   "y1": -30,
+   "x2": 96,
+   "y2": -3,
+   "clear": true
+  },
+  {
+   "x1": -6,
+   "y1": -30,
+   "x2": 96,
+   "y2": -3,
+   "wall": "MudUnsafe"
+  },
+  {
+   "x1": -6,
+   "y1": -2,
+   "x2": 96,
+   "y2": -2,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 18,
+   "y1": -2,
+   "x2": 20,
+   "y2": -2,
+   "clear": true
+  },
+  {
+   "x1": 4,
+   "y1": -1,
+   "x2": 26,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": 4,
+   "y1": 0,
+   "x2": 26,
+   "y2": 6,
+   "liquid": "water"
+  },
+  {
+   "x1": 8,
+   "y1": 7,
+   "x2": 20,
+   "y2": 7,
+   "tile": "HoneyBlock"
+  },
+  {
+   "x1": 10,
+   "y1": 9,
+   "x2": 18,
+   "y2": 14,
+   "clear": true
+  },
+  {
+   "x1": 10,
+   "y1": 9,
+   "x2": 18,
+   "y2": 14,
+   "liquid": "water"
+  },
+  {
+   "x1": 40,
+   "y1": -2,
+   "x2": 64,
+   "y2": 26,
+   "clear": true
+  },
+  {
+   "x1": 40,
+   "y1": -2,
+   "x2": 64,
+   "y2": 26,
+   "wall": "MudUnsafe"
+  },
+  {
+   "x1": 44,
+   "y1": 2,
+   "x2": 56,
+   "y2": 2,
+   "tile": "Mud"
+  },
+  {
+   "x1": 40,
+   "y1": 15,
+   "x2": 64,
+   "y2": 26,
+   "liquid": "honey"
+  },
+  {
+   "x1": 66,
+   "y1": -1,
+   "x2": 82,
+   "y2": 14,
+   "tile": "Hive"
+  },
+  {
+   "x1": 66,
+   "y1": -1,
+   "x2": 82,
+   "y2": 14,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 12,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 24,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 36,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 52,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 70,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 84,
+   "y1": -3,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "x": 0,
+  "y": -3,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Mud Block",
+    "count": 50
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 300
+   },
+   {
+    "name": "Healing Potion",
+    "count": 3
+   }
+  ],
+  "wear": [
+   "Gold Helmet",
+   "Gold Chainmail",
+   "Gold Greaves"
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true,
+  "spawn": [
+   {
+    "npc": "Bee",
+    "x": 30,
+    "y": -8
+   },
+   {
+    "npc": "Bee",
+    "x": 40,
+    "y": -8
+   },
+   {
+    "npc": "Bee",
+    "x": 50,
+    "y": -8
+   },
+   {
+    "npc": "Bee",
+    "x": 60,
+    "y": -8
+   },
+   {
+    "npc": "Bee",
+    "x": 70,
+    "y": -8
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 14,
+    "y": 7,
+    "max": 10
+   },
+   "timeout_s": 90,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ },
+ "print_result": true
+}
