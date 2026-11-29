@@ -1,4 +1,4 @@
-# Early Hardmode plan: from the Wall of Flesh to the mechanical bosses
+# Early Hardmode plan: from the Wall of Flesh to the mechanical bosses and Plantera
 
 What the real playthrough (instance 0) does right after the Wall of Flesh ([bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)).
 Facts from terraria.wiki.gg (Classic, desktop 1.4.4); every recipe below was read from the game itself
@@ -25,6 +25,7 @@ Character going in (see [gear-plan.md](gear-plan.md)): ranged (Musket, Platinum 
 | 10 | **Wings** (Soul of Flight from Wyverns in the sky; Angel/Demon Wings = 10 Feather + 20 Soul of Flight + 15 Soul of Light/Night, Mythril Anvil) | mobility: every Destroyer guide flies above it; without wings this character can only run |
 | 11 | **Greater Healing Potions** (3 Bottled Water + 3 Pixie Dust + 1 Crystal Shard → 3, at a Bottle; Hallow) | 150 instead of 100 per potion, the same one-a-minute sickness |
 | 12 | **The Destroyer** (Mechanical Worm), then **the Twins** (Mechanical Eye), then **Skeletron Prime** (Mechanical Skull) | below |
+| 13 | **Plantera** (break a Plantera's Bulb in the Underground Jungle, after all three) | dig a 160x22+ room beside the bulb, no platform rows, kite 28: [bosses/plantera.md](bosses/plantera.md) |
 
 ## What changes after the Wall of Flesh
 
@@ -99,6 +100,16 @@ Readiness from the engine benchmarks:
 - **Skeletron Prime** ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)): with the Twins' kit and
   `kite keep_distance 28, target_part hands_first` no deaths in the benchmarks (~7 min a fight: summon at dusk).
 
+## After the mechanical bosses: Plantera
+
+Once all three are dead, Plantera's Bulbs grow on Jungle Grass in the Underground Jungle (one about every half day).
+Breaking one (`collect {x, y, allow_boss_summon: true}`) summons Plantera; she enrages outside the Underground Jungle.
+**Plantera** ([bosses/plantera.md](bosses/plantera.md)): with the Twins' kit (Hallowed armour, wings + Lightning
+Boots, 500 life, Megashark + Crystal Bullets, Greater Healing Potions, buffs) in a room dug **160 wide and 22-30 tall
+with no platform rows**, `strategy "kite", keep_distance 28` won 9 of 9 (2.5-3.5 min); the usual 14-tall tunnel lost 20
+of 21. Ranger Emblem + Cross Necklace + Philosopher's Stone and a Heart Lantern + Campfire halve the damage taken.
+Her drops open the Jungle Temple (Temple Key → Golem) and Chlorophyte gear.
+
 ## What the mod already covers / gaps
 
 - **Altars** (verified in the engine, scenario `67-hardmode-altar-ore-chain.json`): `collect {x, y, allow_altar: true}`
@@ -129,5 +140,8 @@ Readiness from the engine benchmarks:
 - Mechanical bosses: `attack target "boss"` knows the Destroyer (segment targeting, Probes, sky aim for the Stormbow,
   [bosses/destroyer.md](bosses/destroyer.md)), the Twins (both eyes, anticipated dashes) and Skeletron Prime (spin,
   arms first); with wings every boss fight's dodges fly ([flight.md](flight.md)).
+- Plantera: `find`/`explore_caves` report a visible Plantera's Bulb (`plantera_bulb`), protected unless `collect
+  allow_boss_summon`; attack dodges her invincible hooks, treats tentacles and spores as minions, and says
+  `PLANTERA ENRAGED` outside the Underground Jungle ([bosses/plantera.md](bosses/plantera.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
   puts armour/accessories straight into the equipment slots.

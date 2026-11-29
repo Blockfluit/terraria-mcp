@@ -94,7 +94,8 @@ public static class TileClass
     /// own graves: seen in game, one blocked a blast at a Shadow Orb and couldn't be mined); shadow orbs, altars, chests,
     /// doors and stations are.</summary>
     public static bool IsProtectedType(int type) =>
-        !IsTree(type) && !Valuables.IsLootType(type) && type != TileID.Tombstones
+        Valuables.IsBossSummonType(type)
+        || !IsTree(type) && !Valuables.IsLootType(type) && type != TileID.Tombstones
         && (IsContainer(type) || IsStation(type) || IsDoor(type) || IsMultiTileObject(type));
 
     /// <summary><see cref="IsProtectedType"/> with the frame: also lets the sword in stone of an Enchanted Sword

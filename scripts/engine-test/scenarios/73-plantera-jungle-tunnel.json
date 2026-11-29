@@ -1,0 +1,1554 @@
+{
+ "name": "Plantera in a 160-wide Underground Jungle room (mud box, jungle grass, 14 tall + one platform row; variants dig it 22 or 30 tall)",
+ "why": "benchmark: Plantera (Classic, hardmode, summoned as a bulb does: SpawnOnPlayer) against the post-mech loadout (Hallowed armour, Angel Wings + Lightning Boots, 500 life, Megashark + Crystal Bullets, Greater Healing Potions, Ironskin/Regeneration/Endurance/Archery), natural jungle spawns on. The variants' setup place_tiles raise the ceiling (and drop the platform row). The file holds the last round's variants; results: docs/bosses/plantera.md",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 200
+ },
+ "terrain": [
+  {
+   "x1": -80,
+   "y1": -70,
+   "x2": 240,
+   "y2": 40,
+   "tile": "Mud"
+  },
+  {
+   "x1": -80,
+   "y1": -70,
+   "x2": 240,
+   "y2": 40,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -14,
+   "x2": 160,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -14,
+   "x2": 160,
+   "y2": -1,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 160,
+   "y2": 0,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 0,
+   "y1": -15,
+   "x2": 160,
+   "y2": -15,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 0,
+   "y1": -7,
+   "x2": 160,
+   "y2": -7,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 2,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 10,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 14,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 18,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 22,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 26,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 30,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 34,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 38,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 42,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 46,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 50,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 54,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 58,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 62,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 66,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 70,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 74,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 78,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 82,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 86,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 90,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 94,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 98,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 102,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 106,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 110,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 114,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 118,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 122,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 126,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 130,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 134,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 138,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 142,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 146,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 150,
+   "y1": -14,
+   "tile": "Torches"
+  },
+  {
+   "x1": 154,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 158,
+   "y1": -14,
+   "tile": "Torches"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 80,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Holy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Arrow",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 500,
+  "wear": [
+   "Hallowed Helmet",
+   "Hallowed Plate Mail",
+   "Hallowed Greaves",
+   "Lightning Boots",
+   "Angel Wings"
+  ],
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "god": false,
+  "boss": "Plantera",
+  "buffs": [
+   {
+    "name": "Regeneration",
+    "seconds": 480
+   },
+   {
+    "name": "Endurance",
+    "seconds": 240
+   },
+   {
+    "name": "Archery",
+    "seconds": 240
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 5
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Megashark",
+    "ammo": "Crystal Bullet",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 158
+    },
+    "strategy": "kite",
+    "keep_distance": 28
+   },
+   "run_s": 400,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "160x14 kite 28 (hooks dodged)"
+   },
+   {
+    "label": "160x22 no platforms kite 28",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "wall": "JungleUnsafe"
+      },
+      {
+       "x1": 0,
+       "y1": -23,
+       "x2": 160,
+       "y2": -23,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 4,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 4,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -15,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "tall 160x30 no platforms kite 28",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": -30,
+       "x2": 160,
+       "y2": -15,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -30,
+       "x2": 160,
+       "y2": -15,
+       "wall": "JungleUnsafe"
+      },
+      {
+       "x1": 0,
+       "y1": -31,
+       "x2": 160,
+       "y2": -31,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 4,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 4,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -30,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -15,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "160x22 no platforms kit + arena buffs kite 28",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "wall": "JungleUnsafe"
+      },
+      {
+       "x1": 0,
+       "y1": -23,
+       "x2": 160,
+       "y2": -23,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 4,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 4,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -15,
+       "tile": "Torches"
+      }
+     ],
+     "wear": [
+      "Hallowed Helmet",
+      "Hallowed Plate Mail",
+      "Hallowed Greaves",
+      "Lightning Boots",
+      "Angel Wings",
+      "Ranger Emblem",
+      "Cross Necklace",
+      "Philosopher's Stone"
+     ],
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 240
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 600
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 600
+      },
+      {
+       "name": "Wrath",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "160x22 no platforms Hallowed Repeater + Chlorophyte Arrow kite 28",
+    "params": {
+     "strategy": "kite",
+     "keep_distance": 28,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Chlorophyte Arrow"
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "wall": "JungleUnsafe"
+      },
+      {
+       "x1": 0,
+       "y1": -23,
+       "x2": 160,
+       "y2": -23,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 4,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 4,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -15,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "160x22 no platforms kite 28, 400 life",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -22,
+       "x2": 160,
+       "y2": -15,
+       "wall": "JungleUnsafe"
+      },
+      {
+       "x1": 0,
+       "y1": -23,
+       "x2": 160,
+       "y2": -23,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 4,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 4,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 140,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 148,
+       "y1": -15,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -22,
+       "tile": "Torches"
+      },
+      {
+       "x1": 156,
+       "y1": -15,
+       "tile": "Torches"
+      }
+     ],
+     "life_max": 400,
+     "life": 400
+    }
+   }
+  ]
+ }
+}

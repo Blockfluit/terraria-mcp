@@ -65,7 +65,7 @@ public static class DevSetupCommands
                 Npcs = Main.npc.Where(n => n.active).Select(n => new
                 {
                     Id = n.whoAmI, n.type, Name = n.TypeName, X = n.Center.X / 16f, Y = n.Center.Y / 16f, W = n.width / 16f, H = n.height / 16f,
-                    VX = n.velocity.X / 16f, VY = n.velocity.Y / 16f, n.life, n.lifeMax, n.defense, n.damage, n.boss, n.realLife, n.rotation,
+                    VX = n.velocity.X / 16f, VY = n.velocity.Y / 16f, n.life, n.lifeMax, n.defense, n.damage, n.boss, n.realLife, n.rotation, n.dontTakeDamage,
                     Ai = n.ai,
                 }).ToList(),
                 Shots = Main.projectile.Where(pr => pr.active && pr.hostile).Select(pr => new
