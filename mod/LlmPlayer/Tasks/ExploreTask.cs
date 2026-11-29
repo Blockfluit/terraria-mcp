@@ -561,7 +561,9 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         var st = _mine!.Tick(ctx);
         if (st == GameTaskStatus.Running)
         {
-            if (_dir == ExploreDirection.Down) KeepCentred(ctx.Player, here);
+            // Not while digging a sidestep tunnel: its far columns are dug walking in (the mine's own walks), and
+            // centring held the player over its old column ("stuck at Walk", engine 38-drown-shaft-flood-explore-cave).
+            if (_dir == ExploreDirection.Down && _sidestepTo == null) KeepCentred(ctx.Player, here);
             return GameTaskStatus.Running;
         }
         string? why = _mine.Reason;

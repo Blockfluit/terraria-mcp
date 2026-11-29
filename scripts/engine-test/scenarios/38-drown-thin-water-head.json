@@ -1,0 +1,25 @@
+{
+ "name": "idle at the bottom of a basin whose top water row is under half full: never drowns",
+ "why": "seen in play (fixture drown_shaft_flood): the player drowned at (6008,1199) on a pool's ledge with the head row shown dry; fair vision calls a cell water only from half full, vanilla drowns with any water in the head row, so the surfacing reflex saw air at the head and did nothing. A 10-wide basin holds 2.3 rows of water: the head row has ~30 % water",
+ "anchor": {"dx": -1250},
+ "setup": {
+  "place_tiles": [
+   {"x1": -20, "y1": -25, "x2": 30, "y2": 12, "clear": true},
+   {"x1": -6, "y1": 1, "x2": 16, "y2": 6, "tile": "Stone"},
+   {"x1": -6, "y1": -8, "x2": -1, "y2": 0, "tile": "Stone"},
+   {"x1": 10, "y1": -8, "x2": 16, "y2": 0, "tile": "Stone"},
+   {"x1": 0, "y1": -1, "x2": 9, "y2": 0, "liquid": "water"},
+   {"x1": 0, "y1": -2, "x2": 2, "y2": -2, "liquid": "water"}
+  ],
+  "clear_hostiles": true, "clear_items": true, "no_spawns": true, "time": "noon", "forget_map": true,
+  "x": 4, "y": 0,
+  "clear_inventory": true,
+  "items": [{"name": "Copper Pickaxe"}, {"name": "Wood Platform", "count": 50}, {"name": "Dirt Block", "count": 50}],
+  "life_max": 300, "life": 300, "clear_buffs": true, "god": false
+ },
+ "settle_s": 3,
+ "steps": [
+  {"method": "wait", "params": {"seconds": 50}, "timeout_s": 60}
+ ],
+ "expect": {"alive": true, "breath_full": true}
+}

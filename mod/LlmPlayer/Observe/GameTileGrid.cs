@@ -34,16 +34,22 @@ public sealed class GameTileGrid : ITileGrid
     private readonly Player _player;
     private readonly ScreenRect _screen;
     private readonly PickContext _pick;
-    private readonly bool _lavaImmune, _fireWalk, _lavaAsAir;
+    private readonly bool _lavaImmune, _fireWalk, _lavaAsAir, _breathView;
 
     /// <param name="player">Whose eyes (buffs) to use; defaults to the local player.</param>
     /// <param name="fairVision">False only for safety checks that must see the real world (never for the LLM's view).</param>
     /// <param name="lavaAsAir">Lava reads as air (the lava-escape walk of a lava-immune player only: the planner then
     /// walks the bottom and jumps out; read as water it planned blocks at the top of water jumps, and vanilla never
     /// places a block into lava anyway).</param>
-    public GameTileGrid(Player? player = null, bool fairVision = true, bool lavaAsAir = false)
+    /// <param name="breathView">Water/honey at ANY amount reads as liquid (default: from half full). For the surfacing
+    /// reflex: vanilla's drown check (<c>Collision.DrownCollision</c>) counts any liquid in the head's row, so a pool's
+    /// top cell under half full looked like air to the reflex while the player drowned in it (engine scenario
+    /// 38-drown-thin-water-head; seen in play: "Bot is sleeping with the fish." on a pool's ledge, fixture
+    /// drown_shaft_flood).</param>
+    public GameTileGrid(Player? player = null, bool fairVision = true, bool lavaAsAir = false, bool breathView = false)
     {
         _lavaAsAir = lavaAsAir;
+        _breathView = breathView;
         _player = player ?? Main.LocalPlayer;
         // (Touching reads _player's live position; one grid is used within one frame.)
         _fairVision = fairVision;
@@ -146,7 +152,8 @@ public sealed class GameTileGrid : ITileGrid
         // player on fire when the feet touch it, so any lava counts. Other liquids from half full (swimming, drowning).
         // A lava-immune player (Obsidian Skin) wades through such a film (engine scenario 54: released lava covered the
         // whole corridor floor and left the immune miner nowhere to walk); deep lava stays deadly for everybody.
-        if (tile.LiquidAmount >= 128 || (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava && !_lavaImmune))
+        if (tile.LiquidAmount >= 128 || (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava && !_lavaImmune)
+            || (_breathView && tile.LiquidAmount > 0 && tile.LiquidType is LiquidID.Water or LiquidID.Honey))
         {
             return tile.LiquidType switch
             {

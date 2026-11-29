@@ -167,11 +167,16 @@ public static class Reflexes
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
         bool headWet = HeadInLiquid(p);
         bool trapped = headWet && Trapped(p);
+        // A task that starts (or no task) with the head under: get to air first (StartWet).
+        bool newTask = task != null && !ReferenceEquals(task, _lastTask);
+        _lastTask = task;
+        bool startWet = headWet && (newTask || task == null);
         var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, engaged, p.statLife, p.statLifeMax2,
             healAt, p.HasBuff(BuffID.PotionSickness) || p.potionDelay > 0,
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p),
-            Trapped: trapped, Escaping: _escape != null || _escapeDig != null));
+            Trapped: trapped, Escaping: _escape != null || _escapeDig != null, StartWet: startWet,
+            Standing: p.velocity.Y == 0f));
 
         if (d.QuickHeal) QuickHeal(p);
         if (d.DefendEnded) EndDefense(p);
@@ -697,6 +702,12 @@ public static class Reflexes
     /// <summary>Vanilla's drown check: the head is in water/honey (the player's own body; fair).</summary>
     public static bool HeadInLiquid(Player p) => Collision.DrownCollision(p.position, p.width, p.height, p.gravDir);
 
+    private static IGameTask<GameCtx>? _lastTask;
+
+    /// <summary>The grid the surfacing reflex plans on: fair vision, with water/honey at any amount as liquid (vanilla
+    /// drowns with any liquid in the head's row; the default grid shows a cell under half full as air).</summary>
+    private static Observe.GameTileGrid BreathGrid(Player p) => new(p, breathView: true);
+
     /// <summary>Gills (potion, Neptune's Shell / merfolk form) stop vanilla's breath loss.</summary>
     public static bool CanBreatheInLiquid(Player p) => p.gills || p.merman;
 
@@ -715,9 +726,10 @@ public static class Reflexes
         }
         if (--_trappedCheckIn > 0) return _trapped;
         _trappedCheckIn = TrappedCheckTicks;
-        var grid = new Observe.GameTileGrid(p);
+        var grid = BreathGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
-        return _trapped = !SurfaceDirection.Choose(grid, NavMath.StandingTile(k, grid), canSwim: Nav.ProfileBuilder.CanSwim(p)).Found;
+        return _trapped = !SurfaceDirection.Choose(grid, NavMath.StandingTile(k, grid), canSwim: Nav.ProfileBuilder.CanSwim(p),
+            startIsAir: false).Found;
     }
 
     // The walk out (AirEscape): a move_to to the nearest air stand, building and digging, while swimming can't do it.
@@ -733,7 +745,7 @@ public static class Reflexes
     /// (or it isn't working: <see cref="AirEscape.Wanted"/>), walk out instead: build up / dig up to the nearest air.</summary>
     private static bool Surface(Player p, IGameTask<GameCtx>? task, bool started)
     {
-        var grid = new Observe.GameTileGrid(p);
+        var grid = BreathGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         bool canSwim = Nav.ProfileBuilder.CanSwim(p);
         if (started || Surfacer.CanSwim != canSwim)
@@ -741,7 +753,7 @@ public static class Reflexes
             Surfacer = new Surfacer(canSwim);
             ControlState.Pending = default;
         }
-        var intent = Surfacer.Tick(grid, k);
+        var intent = Surfacer.Tick(grid, k, headWet: HeadInLiquid(p));
         if (_escapeRetry > 0) _escapeRetry--;
         if (_escapeDig != null)
         {
@@ -753,7 +765,8 @@ public static class Reflexes
             _escapeDig = null;
             _escapeRetry = ds == GameTaskStatus.Succeeded ? 0 : AirEscape.RetryTicks;
         }
-        if (_escape == null && _escapeRetry <= 0 && AirEscape.Wanted(Surfacer.Choice?.Found == true, p.breath, p.breathMax))
+        if (_escape == null && _escapeRetry <= 0 && AirEscape.Wanted(Surfacer.Choice?.Found == true, p.breath, p.breathMax,
+                Surfacer.Choice?.Standing ?? true))
             StartEscape(p, grid, NavMath.StandingTile(k, grid), task);
         if (_escape != null)
         {
@@ -767,7 +780,9 @@ public static class Reflexes
             }
             bool ok = st == GameTaskStatus.Succeeded;
             if (ok) EscapesSucceeded++;
-            else _escapeRetry = AirEscape.RetryTicks;
+            // A walk that "arrived" with the head still under (the grid and the game disagree about it) or failed: swim
+            // for a moment before planning another, never a new walk every tick.
+            if (!ok || HeadInLiquid(p)) _escapeRetry = AirEscape.RetryTicks;
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_escape_end", Ok = ok, Reason = _escape.Reason, Breath = p.breath, BreathMax = p.breathMax });
             string? why = _escape.Reason;
             _escape = null;
@@ -893,6 +908,7 @@ public static class Reflexes
     public static void Reset(Player? p)
     {
         Arbiter.Reset();
+        _lastTask = null;
         CancelEscape();
         if (_lavaEscape != null && Main.LocalPlayer is { active: true }) _lavaEscape.OnCancel(GameCtx.ForLocalPlayer());
         _lavaEscape = null;

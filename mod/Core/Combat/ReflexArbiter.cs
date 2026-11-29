@@ -20,11 +20,15 @@ public enum TaskPhase { Idle, Defendable, Busy }
 /// <param name="Escaping">Surfacing is walking out of the water (building/digging, <see cref="Nav.AirEscape"/>): it
 /// doesn't end at <see cref="ReflexArbiter.SurfaceResumeAt"/> while that walk runs (a breath taken half-way up a
 /// pillar would hand back and sink the player again).</param>
+/// <param name="StartWet">A task just started (or none runs) while the head is in liquid: surface first, whatever
+/// the breath (seen in play: move_to started at a flooded pool's edge and the player drowned on the way).</param>
+/// <param name="Standing">The player stands on something (not jumping, falling or sinking). Surfacing only hands back
+/// standing with the head out: at the top of a water jump the player sinks straight back in.</param>
 public readonly record struct ReflexInputs(
     TaskPhase Task, bool AutoDefend, bool ThreatInReach, int Life, int LifeMax, float HealThreshold, bool PotionSick,
     bool HasHealingPotion, bool UsingItem = false,
     bool HeadInLiquid = false, int Breath = 0, int BreathMax = 0, bool WaterBreathing = false, bool Trapped = false,
-    bool Escaping = false);
+    bool Escaping = false, bool StartWet = false, bool Standing = true);
 
 /// <param name="QuickHeal">Call Player.QuickHeal this tick (uses no controls).</param>
 /// <param name="Defend">Auto-defend owns the controls this tick: the task is not ticked (paused, not cancelled).</param>
@@ -43,9 +47,11 @@ public readonly record struct ReflexDecision(bool QuickHeal, bool Defend, bool D
 /// <list type="number">
 /// <item>Surfacing first, over everything (also attack and other Busy tasks): the head is in liquid, the player can't
 /// breathe there and breath is below <see cref="SurfaceBelow"/> of the maximum (<see cref="TrappedSurfaceBelow"/> when
-/// no swim/wade way to air is known: the way out is built or dug). It keeps the controls until breath is
-/// back to <see cref="SurfaceResumeAt"/> (it refills only with the head out, 3 per tick) or water breathing
-/// starts, then hands back and the paused task resumes. A running defence ends when surfacing starts.</item>
+/// no swim/wade way to air is known: the way out is built or dug), or at once when a task starts (or the player is
+/// idle) with the head in liquid (<see cref="ReflexInputs.StartWet"/>). It keeps the controls until breath is
+/// back to <see cref="SurfaceResumeAt"/> (it refills only with the head out, 3 per tick) with the player standing and
+/// the head out (or for <see cref="MaxHoldTicks"/> after the breath came back, whatever the stand), or water
+/// breathing starts, then hands back and the paused task resumes. A running defence ends when surfacing starts.</item>
 /// <item>Quick-heal, at any time (also during Busy tasks, defending and surfacing): below
 /// <c>HealThreshold × LifeMax</c>, no Potion Sickness and a healing potion in the inventory. It is a direct game call
 /// (the quick-heal hotkey's action), not a control, so it conflicts with nothing. Retried at most every
@@ -72,6 +78,11 @@ public sealed class ReflexArbiter
     public const float TrappedSurfaceBelow = 0.8f;
     /// <summary>Hand back once breath is at least this fraction of breathMax.</summary>
     public const float SurfaceResumeAt = 0.9f;
+    /// <summary>With the breath back, hand back after this long even without a dry stand (nowhere to stand found: the
+    /// task gets the controls again rather than the reflex holding them for ever; it fires again when needed).</summary>
+    public const int MaxHoldTicks = 600;
+
+    private int _breathBackTicks;
 
     private int _noThreatTicks;
     private int _releaseWait;
@@ -92,14 +103,21 @@ public sealed class ReflexArbiter
 
         bool surfaceStarted = false, surfaceEnded = false;
         bool canDrown = i.BreathMax > 0 && !i.WaterBreathing;
-        if (!Surfacing && canDrown && i.HeadInLiquid && i.Breath < (i.Trapped ? TrappedSurfaceBelow : SurfaceBelow) * i.BreathMax)
+        if (!Surfacing && canDrown && i.HeadInLiquid
+            && (i.StartWet || i.Breath < (i.Trapped ? TrappedSurfaceBelow : SurfaceBelow) * i.BreathMax))
         {
             Surfacing = surfaceStarted = true;
+            _breathBackTicks = 0;
         }
-        else if (Surfacing && (!canDrown || (i.Breath >= SurfaceResumeAt * i.BreathMax && !i.Escaping)))
+        else if (Surfacing)
         {
-            Surfacing = false;
-            surfaceEnded = true;
+            bool breathBack = i.Breath >= SurfaceResumeAt * i.BreathMax && !i.Escaping;
+            _breathBackTicks = breathBack ? _breathBackTicks + 1 : 0;
+            if (!canDrown || (breathBack && ((!i.HeadInLiquid && i.Standing) || _breathBackTicks > MaxHoldTicks)))
+            {
+                Surfacing = false;
+                surfaceEnded = true;
+            }
         }
 
         bool started = false, ended = false;
@@ -138,6 +156,7 @@ public sealed class ReflexArbiter
     {
         StopDefending();
         Surfacing = false;
+        _breathBackTicks = 0;
         _healCooldown = 0;
     }
 

@@ -122,7 +122,8 @@ public class AirEscapeTests(ITestOutputHelper output)
         Assert.True(d.Surface);
         Assert.True(d.SurfaceStarted);
         Assert.True(a.Tick(under with { Trapped = true, Breath = 181, Escaping = true }).Surface); // still walking out
-        Assert.False(a.Tick(under with { Trapped = true, Breath = 181 }).Surface); // back to 90 %
+        Assert.True(a.Tick(under with { Trapped = true, Breath = 181 }).Surface); // 90 % but the head still under
+        Assert.False(a.Tick(under with { HeadInLiquid = false, Breath = 181 }).Surface); // out, standing, 90 %
     }
 
     [Fact]
