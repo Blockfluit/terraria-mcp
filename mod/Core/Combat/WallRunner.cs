@@ -140,8 +140,22 @@ public static class VoodooGuard
 {
     public const int Depth = 80;
 
-    /// <summary>Is the first non-air tile under (x, y..y+depth) lava (or nothing known at all)?</summary>
-    public static bool LavaBelow(ITileGrid g, int x, int y, int depth = Depth)
+    /// <summary>Columns either side of the demon's centre that count too: the doll pops out with some sideways speed,
+    /// and arrows already in flight land a moment after the demon moved on. Seen in the engine (scenario
+    /// 63-voodoo-demon-island-defend, an ash island 13 wide in a lava lake): with the centre column alone auto-defend
+    /// summoned the Wall of Flesh in 2 of 3 runs.</summary>
+    public const int Drift = 3;
+
+    /// <summary>Is the first non-air tile under (x±<paramref name="drift"/>, y..y+depth) lava (or nothing known at all)
+    /// in any of those columns?</summary>
+    public static bool LavaBelow(ITileGrid g, int x, int y, int depth = Depth, int drift = Drift)
+    {
+        for (int c = x - drift; c <= x + drift; c++)
+            if (ColumnLava(g, c, y, depth)) return true;
+        return false;
+    }
+
+    private static bool ColumnLava(ITileGrid g, int x, int y, int depth)
     {
         for (int yy = y; yy <= y + depth; yy++)
         {

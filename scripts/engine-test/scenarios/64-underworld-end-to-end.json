@@ -509,7 +509,7 @@
    "method": "place",
    "params": {
     "item": "Wood Platform",
-    "x": 11,
+    "x": 12,
     "y": 0
    },
    "timeout_s": 20
@@ -518,7 +518,7 @@
    "method": "place",
    "params": {
     "item": "Bottle",
-    "x": 11,
+    "x": 12,
     "y": -1
    },
    "timeout_s": 20
