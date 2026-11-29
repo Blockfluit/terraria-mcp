@@ -1,0 +1,238 @@
+{
+ "name": "queen bee, Abeemination in a 90x12 underground jungle room",
+ "why": "Half the digging: is a 12-tall room as safe as 24 for the docs params? Abeemination summon",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 80
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -40,
+    "x2": 105,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 0,
+    "y1": -12,
+    "x2": 90,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 0,
+    "y1": -13,
+    "x2": 90,
+    "y2": -13,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 2,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 38,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 50,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 62,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 68,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "x": 45,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 300
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 200
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 27
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   },
+   {
+    "name": "Archery Potion",
+    "count": 3
+   },
+   {
+    "name": "Regeneration Potion",
+    "count": 3
+   },
+   {
+    "name": "Abeemination"
+   }
+  ],
+  "life": 160,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Archery Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Regeneration Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Abeemination"
+   },
+   "timeout_s": 10
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "run_s": 240,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "hold bow jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "hold"
+    }
+   },
+   {
+    "label": "kite bow jester k12",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "kite",
+     "keep_distance": 12
+    }
+   }
+  ]
+ }
+}

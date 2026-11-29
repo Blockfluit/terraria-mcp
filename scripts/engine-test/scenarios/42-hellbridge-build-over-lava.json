@@ -1,0 +1,142 @@
+{
+  "name": "hellbridge: build_platforms Stone Block clear_above 3, 200 tiles over Underworld lava, tunnelling an ash hill with hellstone",
+  "why": "Wall of Flesh prep: build_platforms lays a 200-tile Stone Block bridge on the row under the feet (y = the shore's surface row), out over a lava sea from an ash shore, through an ash hill with Hellstone on the row (natural Underworld spawns on, auto-defend with the Musket). With an Obsidian Skin buff (without one, two runs out of two ended in the lava: knocked off the bridge's tip by a Lava Slime or Hellbat while building)",
+  "anchor": {
+    "dx": 0,
+    "above_bottom": 110
+  },
+  "terrain": [
+    {
+      "x1": -60,
+      "y1": -40,
+      "x2": 280,
+      "y2": 21,
+      "clear": true
+    },
+    {
+      "x1": -60,
+      "y1": 36,
+      "x2": 280,
+      "y2": 45,
+      "tile": "Ash"
+    },
+    {
+      "x1": -60,
+      "y1": 22,
+      "x2": 280,
+      "y2": 35,
+      "liquid": "lava"
+    },
+    {
+      "x1": -60,
+      "y1": 1,
+      "x2": 0,
+      "y2": 35,
+      "tile": "Ash"
+    },
+    {
+      "x1": 120,
+      "y1": -5,
+      "x2": 128,
+      "y2": 35,
+      "tile": "Ash"
+    },
+    {
+      "x1": 123,
+      "y1": -8,
+      "x2": 125,
+      "y2": -6,
+      "tile": "Hellstone"
+    }
+  ],
+  "setup": {
+    "x": -10,
+    "y": 0,
+    "clear_inventory": true,
+    "life_max": 200,
+    "life": 200,
+    "items": [
+      {
+        "name": "Nightmare Pickaxe"
+      },
+      {
+        "name": "Musket"
+      },
+      {
+        "name": "Musket Ball",
+        "count": 300
+      },
+      {
+        "name": "Stone Block",
+        "count": 999
+      },
+      {
+        "name": "Wood",
+        "count": 300
+      },
+      {
+        "name": "Torch",
+        "count": 99
+      },
+      {
+        "name": "Lesser Healing Potion",
+        "count": 10
+      }
+    ],
+    "buffs": [
+      {
+        "name": "Obsidian Skin",
+        "seconds": 480
+      }
+    ],
+    "god": false
+  },
+  "settle_s": 1,
+  "steps": [
+    {
+      "method": "set_reflexes",
+      "params": {
+        "auto_defend": true,
+        "weapon": "Musket",
+        "quick_heal_threshold": 0.5
+      },
+      "timeout_s": 2,
+      "wait": false
+    },
+    {
+      "method": "build_platforms",
+      "params": {
+        "x1": 1,
+        "x2": 200,
+        "y": 1,
+        "item": "Stone Block",
+        "clear_above": 3
+      },
+      "timeout_s": 400
+    }
+  ],
+  "expect": {
+    "alive": true,
+    "task": "succeeded",
+    "result": {
+      "placed": ">=180",
+      "tunnelMined": ">=20"
+    }
+  },
+  "print_result": true,
+  "report": true,
+  "benchmark": {
+    "repeat": 3,
+    "variants": [
+      {
+        "label": "obsidian skin"
+      },
+      {
+        "label": "no buffs",
+        "setup": {
+          "buffs": []
+        }
+      }
+    ]
+  }
+}

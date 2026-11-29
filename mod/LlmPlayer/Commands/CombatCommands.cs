@@ -215,7 +215,7 @@ public static class CombatCommands
     }
 
     /// <summary>Optional <c>arena: {x1, x2}</c> (tile columns, any order, at least <see cref="ArenaBounds.MinWidth"/>
-    /// wide, at most 400).</summary>
+    /// wide, at most 3000: a Wall of Flesh bridge is 1000+).</summary>
     private static ArenaBounds? ParseArena(JsonElement p)
     {
         if (!Params.Has(p, "arena")) return null;
@@ -223,8 +223,8 @@ public static class CombatCommands
         if (a.ValueKind != JsonValueKind.Object) throw new CommandError(ErrorCodes.BadParams, "arena must be {x1, x2}");
         int x1 = Params.Int(a, "x1"), x2 = Params.Int(a, "x2");
         var b = ArenaBounds.Of(x1, x2);
-        if (b.Width < ArenaBounds.MinWidth || b.Width > 400)
-            throw new CommandError(ErrorCodes.BadParams, $"arena must be {ArenaBounds.MinWidth}..400 tiles wide");
+        if (b.Width < ArenaBounds.MinWidth || b.Width > 3000)
+            throw new CommandError(ErrorCodes.BadParams, $"arena must be {ArenaBounds.MinWidth}..3000 tiles wide");
         if (b.X1 < 0 || b.X2 >= Main.maxTilesX) throw new CommandError(ErrorCodes.BadParams, "arena is outside the world");
         return b;
     }
@@ -238,7 +238,8 @@ public static class CombatCommands
         foreach (var n in Main.npc)
         {
             if (!n.active || n.life <= 0 || !EntityReader.IsBoss(n) || !TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
-            if (!Visibility.IsEntityVisible(n)) continue; // fair vision: only a boss the player can see
+            // fair vision: only a boss the player can see (the Wall of Flesh: its screen-tall flesh on screen)
+            if (!Visibility.IsEntityVisible(n) && !(n.type == NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(n, Visibility.Screen))) continue;
             float d = Vector2.Distance(n.Center, player.Center) + (n.boss ? 0f : 100000f);
             if (d < bestD)
             {

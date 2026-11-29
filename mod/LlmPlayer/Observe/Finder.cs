@@ -9,10 +9,12 @@ namespace LlmPlayer.Observe;
 /// find: nearest visible ore / tree / chest / station / bed / npc / item / block / valuable (<see cref="ValuableScan"/>), at most 10.
 /// Ores: one result per vein (same name within 3 tiles collapses). Trees: the bottom of the trunk (or a root beside it).
 /// Chests, stations and beds: the object's top-left tile. NPCs and items: their standing tile.
+/// Liquids ("water", "honey", "lava", "shimmer"): one result per visible pool ("Honey (52 tiles)"), at its tile
+/// nearest the player: where to fill a bucket, or to stand for "Near honey/water" recipes (Bottled Honey).
 /// </summary>
 public static class Finder
 {
-    public static readonly string[] Categories = { "ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant" };
+    public static readonly string[] Categories = { "ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant", "liquid" };
     public const int DefaultRadius = 60;
     public const int MaxRadius = 100;
     private const int OreClusterRadius = 3;
@@ -45,6 +47,9 @@ public static class Finder
                 .Select(h => new FindCandidate(h.Name, h.X, h.Y));
             return FindSelector.Select(hits, px, py, FindSelector.MaxResults, 0, name);
         }
+
+        if (cat == "liquid")
+            return FindSelector.Select(ScanLiquids(p, px, py, radius), px, py, FindSelector.MaxResults, 0, name);
 
         var cands = ScanTiles(p, cat, px, py, radius);
         int cluster = cat switch { "ore" or "block" => OreClusterRadius, "tree" => TreeClusterRadius, _ => 0 };
@@ -96,6 +101,48 @@ public static class Finder
                 "block" => BlockCandidate(type, rx, ry),
                 _ => new FindCandidate(TileClass.Name(type), rx, ry, TileClass.InternalName(type)),
             });
+        }
+        return list;
+    }
+
+    /// <summary>One candidate per visible pool: its tiles (at least a quarter tile of liquid, not inside a solid block)
+    /// grouped 4-connected by liquid type, reported at the pool's tile nearest the player, named "Honey (52 tiles)".</summary>
+    private static List<FindCandidate> ScanLiquids(Player p, int px, int py, int radius)
+    {
+        var screen = Visibility.Screen;
+        var cells = new Dictionary<(int, int), int>();
+        long r2 = (long)radius * radius;
+        for (int y = py - radius; y <= py + radius; y++)
+        for (int x = px - radius; x <= px + radius; x++)
+        {
+            long dx = x - px, dy = y - py;
+            if (dx * dx + dy * dy > r2 || !WorldGen.InWorld(x, y)) continue;
+            var tile = Main.tile[x, y];
+            if (tile.LiquidAmount < 64 || (tile.HasTile && Main.tileSolid[tile.TileType] && !Main.tileSolidTop[tile.TileType])) continue;
+            if (!Visibility.IsTileVisible(x, y, screen, p)) continue;
+            cells[(x, y)] = tile.LiquidType;
+        }
+        var list = new List<FindCandidate>();
+        var done = new HashSet<(int, int)>();
+        var queue = new Queue<(int, int)>();
+        foreach (var (start, type) in cells)
+        {
+            if (!done.Add(start)) continue;
+            queue.Enqueue(start);
+            int count = 0;
+            (int X, int Y) best = start;
+            long bestD = long.MaxValue;
+            while (queue.Count > 0)
+            {
+                var c = queue.Dequeue();
+                count++;
+                long d = (long)(c.Item1 - px) * (c.Item1 - px) + (long)(c.Item2 - py) * (c.Item2 - py);
+                if (d < bestD) { bestD = d; best = c; }
+                foreach (var n in new[] { (c.Item1 + 1, c.Item2), (c.Item1 - 1, c.Item2), (c.Item1, c.Item2 + 1), (c.Item1, c.Item2 - 1) })
+                    if (cells.TryGetValue(n, out int t2) && t2 == type && done.Add(n)) queue.Enqueue(n);
+            }
+            string name = LlmPlayer.Tasks.Buckets.LiquidName(type);
+            list.Add(new FindCandidate($"{char.ToUpperInvariant(name[0])}{name[1..]} ({count} tiles)", best.X, best.Y));
         }
         return list;
     }

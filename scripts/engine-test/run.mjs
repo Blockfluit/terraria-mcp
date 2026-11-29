@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -95,6 +95,11 @@ async function runScenario(b, sc) {
   await b.call("cancel_task");
   // A benchmark run may have ended in a death: wait (game time) for the respawn before building the next scene.
   for (let i = 0; i < 60 && (await b.ok("get_state")).life <= 0; i++) await waitGame(b, 1);
+  // Big terrain first (any size; cut into dev_setup-sized batches), then the scene itself.
+  for (const batch of terrainBatches(T(sc.terrain ?? []))) {
+    const r = await b.ok("dev_setup", { place_tiles: batch });
+    if (r.tilesFailed?.length) throw new Error(`terrain: dev_setup could not place: ${r.tilesFailed.join("; ")}`);
+  }
   const setup = await b.ok("dev_setup", T({ time: "noon", clear_hostiles: true, clear_items: true, clear_buffs: true, ...sc.setup }));
   if (setup.tilesFailed?.length) throw new Error(`dev_setup could not place: ${setup.tilesFailed.join("; ")}`);
   // secondsAgo changes between reads: a death is identified by what, where and when.
@@ -196,7 +201,7 @@ await Promise.all(ports.map(async (port) => {
         try { await b.connect(); } catch (e) { console.log(`port ${port}: reconnect failed: ${e.message ?? e}`); results.push({ name: sc.name, port, ...r }); return; }
       }
       results.push({ name: sc.name, port, ...r });
-      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
+      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
       else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}${sc.print_result && r.report?.result ? "\n  result: " + JSON.stringify(r.report.result) : ""}`);
     }
   } finally { b.close(); }

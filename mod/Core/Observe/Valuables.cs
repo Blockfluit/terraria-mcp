@@ -1,7 +1,7 @@
 namespace LlmPlayer.Core.Observe;
 
 /// <summary>Things worth finding in caves (find category "valuable", explore_caves stop_on).</summary>
-public enum ValuableKind { LifeCrystal, LifeFruit, Pot, Chest, EnchantedSword, Altar, Orb, Ore, FallenStar }
+public enum ValuableKind { LifeCrystal, LifeFruit, Pot, Chest, EnchantedSword, Altar, Orb, Ore, FallenStar, Larva }
 
 /// <summary>
 /// Pure rules about natural loot tiles (vanilla 1.4.4 tile ids and frames, 18 px per sub-tile):
@@ -10,7 +10,8 @@ public enum ValuableKind { LifeCrystal, LifeFruit, Pot, Chest, EnchantedSword, A
 /// Protection doesn't protect them by type (they stay protected inside NPC houses and near spawn): pots, life
 /// crystals, life fruit and the sword in stone of an Enchanted Sword shrine.</item>
 /// <item>Never loot: Shadow Orbs / Crimson Hearts (breaking one has world effects: meteorite, goblin army, and the
-/// third summons the Eater of Worlds / Brain of Cthulhu) and Demon / Crimson Altars (need a hammer and Hardmode;
+/// third summons the Eater of Worlds / Brain of Cthulhu), the Bee Larva (summons Queen Bee; collect breaks it only with
+/// allow_boss_summon) and Demon / Crimson Altars (need a hammer and Hardmode;
 /// they're a crafting station for boss summons). Chests, doors and stations stay protected too.</item>
 /// </list>
 /// </summary>
@@ -18,6 +19,8 @@ public static class Valuables
 {
     // Vanilla TileID values.
     public const int Heart = 12, DemonAltar = 26, Pots = 28, ShadowOrbs = 31, LargePiles2 = 187, LifeFruit = 236;
+    /// <summary>Bee Larva (3x3, in Bee Hives): breaking it summons Queen Bee at once.</summary>
+    public const int Larva = 231;
     public const int Stalactite = 165, SmallPiles = 185, LargePiles = 186, DyePlants = 227;
 
     /// <summary>
@@ -73,6 +76,7 @@ public static class Valuables
             LifeFruit => ValuableKind.LifeFruit,
             Pots => ValuableKind.Pot,
             ShadowOrbs => ValuableKind.Orb,
+            Larva => ValuableKind.Larva,
             DemonAltar => ValuableKind.Altar,
             LargePiles2 when IsSwordInStone(type, frameX) => ValuableKind.EnchantedSword,
             _ => null,
@@ -91,6 +95,7 @@ public static class Valuables
             ? "Enchanted Sword (in stone)"
             : "Sword in Stone (maybe a decoy)",
         ValuableKind.FallenStar => "Fallen Star",
+        ValuableKind.Larva => "Larva (breaking it summons Queen Bee)",
         ValuableKind.Chest => "Chest",
         ValuableKind.Ore => "Ore",
         _ => kind.ToString(),
@@ -105,6 +110,7 @@ public static class Valuables
         (ValuableKind.LifeCrystal, "life_crystal"), (ValuableKind.LifeFruit, "life_fruit"), (ValuableKind.Pot, "pot"),
         (ValuableKind.Chest, "chest"), (ValuableKind.EnchantedSword, "enchanted_sword"), (ValuableKind.Altar, "altar"),
         (ValuableKind.Orb, "orb"), (ValuableKind.Ore, "ore"), (ValuableKind.FallenStar, "fallen_star"),
+        (ValuableKind.Larva, "larva"),
     };
 
     /// <summary>All wire keys ("life_crystal", "pot", …), in enum order.</summary>

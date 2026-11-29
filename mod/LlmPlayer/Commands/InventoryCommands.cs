@@ -19,9 +19,8 @@ namespace LlmPlayer.Commands;
 public static class InventoryCommands
 {
     /// <summary>Empty / filled buckets (vanilla bucket items, incl. the bottomless ones and the sponges that soak liquid).</summary>
-    private static bool IsBucket(int type) => type is ItemID.EmptyBucket or ItemID.WaterBucket or ItemID.LavaBucket or ItemID.HoneyBucket
-        or ItemID.BottomlessBucket or ItemID.BottomlessLavaBucket or ItemID.BottomlessHoneyBucket or ItemID.BottomlessShimmerBucket
-        or ItemID.SuperAbsorbantSponge or ItemID.LavaAbsorbantSponge or ItemID.HoneyAbsorbantSponge or ItemID.UltraAbsorbantSponge;
+    /// <summary>A liquid item (buckets, sponges): one list, <see cref="LlmPlayer.Tasks.Buckets.Kind"/>.</summary>
+    private static bool IsBucket(int type) => LlmPlayer.Tasks.Buckets.Kind(type) != LlmPlayer.Core.Inventory.BucketKind.None;
 
     public static void Register()
     {
@@ -83,18 +82,28 @@ public static class InventoryCommands
                 if (it.stack <= 0) it.TurnToAir();
                 return new { Trashed = name, Count = count, Slot = slot };
             }
+            // direction: turn that way first (the player faces where it throws), e.g. toward lava to summon the Wall of
+            // Flesh with a Guide Voodoo Doll from the edge of a bridge. Like vanilla's throw: 4 px/tick forward plus the
+            // player's own motion, 2 px/tick up, so it lands a few tiles ahead.
+            if (Params.Has(p, "direction"))
+            {
+                string d = Params.String(p, "direction").Trim().ToLowerInvariant();
+                if (d is not ("left" or "right")) throw new CommandError(ErrorCodes.BadParams, "direction must be left or right");
+                pl.ChangeDir(d == "left" ? -1 : 1);
+            }
             var dropped = it.Clone();
             dropped.stack = count;
             int idx = Item.NewItem(pl.GetSource_DropAsItem(), pl.getRect(), dropped);
             if (idx >= 0 && idx < Main.maxItems)
             {
                 Main.item[idx].noGrabDelay = 100; // like a thrown item: not picked straight back up
-                Main.item[idx].velocity.X = pl.direction * 3f;
+                Main.item[idx].velocity.X = pl.direction * 4f + pl.velocity.X;
+                Main.item[idx].velocity.Y = -2f;
                 LlmPlayer.Tasks.PickUpTask.Ignore(idx); // pick_up_items leaves things the AI threw away
             }
             it.stack -= count;
             if (it.stack <= 0) it.TurnToAir();
-            return new { Dropped = name, Count = count, Slot = slot };
+            return new { Dropped = name, Count = count, Slot = slot, Direction = pl.direction > 0 ? "right" : "left" };
         }, isAction: true);
 
         CommandRouter.Register("unequip", p =>

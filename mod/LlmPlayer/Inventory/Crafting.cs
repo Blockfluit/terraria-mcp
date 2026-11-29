@@ -258,7 +258,16 @@ public static class Crafting
                 var near = Observe.Finder.Find(p, "station", name, 60);
                 if (near.Count > 0) parts.Add($"{near[0].Name} at ({near[0].X},{near[0].Y}) {near[0].Distance:0} tiles away");
             }
-            catch (CommandError) { /* conditions like "Near Water" aren't stations */ }
+            catch (CommandError)
+            {
+                // Conditions like "Near honey" aren't stations: point at the nearest visible pool of that liquid.
+                string? liquid = new[] { "honey", "water", "lava", "shimmer" }.FirstOrDefault(l => name.Contains(l, StringComparison.OrdinalIgnoreCase));
+                if (liquid == null) continue;
+                var pool = Observe.Finder.Find(p, "liquid", liquid, 60);
+                parts.Add(pool.Count > 0
+                    ? $"{liquid} at ({pool[0].X},{pool[0].Y}) {pool[0].Distance:0} tiles away (stand within 4 tiles beside / 3 above or below it)"
+                    : $"no {liquid} visible (find category=liquid name={liquid})");
+            }
         }
         return parts.Count > 0 ? "; nearest: " + string.Join(", ", parts) + " (move_to next to it)" : "; none visible nearby (craft and place one)";
     }

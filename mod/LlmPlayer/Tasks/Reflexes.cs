@@ -199,7 +199,9 @@ public static class Reflexes
         {
             _loadout.ApplyAmmo(p);
             bool held = _lease.Hold(p, w.Slot);
-            intent = CombatKit.Aim(intent, p, w, threat, fire: held, ref _lastUse);
+            // A Voodoo Demon over lava keeps its doll out of the lava (it would summon the Wall of Flesh): aim, don't fire.
+            bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
+            intent = CombatKit.Aim(intent, p, w, threat, fire: held && !voodoo, ref _lastUse);
         }
         ControlState.Pending = intent;
         return true;

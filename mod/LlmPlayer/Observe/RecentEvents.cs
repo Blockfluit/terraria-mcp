@@ -22,6 +22,9 @@ public static class RecentEvents
 public sealed class RecentEventsPlayer : ModPlayer
 {
     private static int _worldId = int.MinValue;
+    /// <summary>The last hits (for the death record): "23 from X (40/260) at 3:12 PM".</summary>
+    private static readonly Queue<string> Hits = new();
+    private const int HitsKept = 10;
 
     /// <summary>Clear only when a different world is entered: OnEnterWorld also runs on respawn, and wiping the log
     /// then hid what killed the player (seen in game).</summary>
@@ -43,7 +46,9 @@ public sealed class RecentEventsPlayer : ModPlayer
         string killer = DescribeSource(damageSource);
         if (string.IsNullOrWhiteSpace(text)) text = $"{Player.name} died ({killer})";
         var (x, y) = StateReader.StandingTile(Player); // feet-left tile, like get_state's x,y
-        RecentEvents.Deaths.Add(new DeathRecord(text, killer, x, y, GameClock.Format(Main.dayTime, Main.time), Main.GameUpdateCount));
+        RecentEvents.Deaths.Add(new DeathRecord(text, killer, x, y, GameClock.Format(Main.dayTime, Main.time), Main.GameUpdateCount,
+            Hits.ToList()));
+        Hits.Clear();
         RecentEvents.Log.Add($"died: {text} at ({x},{y})", sticky: true);
         BridgeSystem.Emit("player_died", new { Text = text, Killer = killer, X = x, Y = y });
     }
@@ -56,6 +61,9 @@ public sealed class RecentEventsPlayer : ModPlayer
         if (Player.whoAmI != Main.myPlayer) return;
         string source = DescribeSource(info.DamageSource);
         RecentEvents.Add($"took {info.Damage} damage from {source} ({Player.statLife}/{Player.statLifeMax2} life)");
+        var (hx, hy) = StateReader.StandingTile(Player);
+        Hits.Enqueue($"{info.Damage} from {source} ({Player.statLife}/{Player.statLifeMax2}) at ({hx},{hy}) {GameClock.Format(Main.dayTime, Main.time)}");
+        while (Hits.Count > HitsKept) Hits.Dequeue();
         BridgeSystem.Emit(EventNames.TookDamage,
             new { Amount = info.Damage, Source = source, Life = Player.statLife, LifeMax = Player.statLifeMax2 });
     }

@@ -6,6 +6,10 @@ real character's loadout; the scenario files are `scripts/engine-test/scenarios/
 
 ## TL;DR
 
+- **Summon chain verified** (engine): Honey Blocks only from honey meeting water (1-2 per bucket; pour honey then water into
+  a 2x3 pit in dry floor), Hive from mining Hive blocks (~2 in 3 drop, they release honey), Bottled Honey crafted near
+  honey, Abeemination by hand, used in the jungle. Exact tool calls: [The plan for instance 0](#the-plan-for-instance-0).
+
 - **Fight in the Underground Jungle.** On the surface (sky or surface jungle) she is enraged and the 160-life
   character died in 17 of 18 runs, within 23-50 s (the 18th ran out of time with her at ~50%). Underground, it won every fight with a wide enough room.
 - **Room at least ~90 tiles wide**, 24+ tall, lit by torches every ~6 tiles, flat floor without holes. Width is what
@@ -104,24 +108,70 @@ Reading it:
   20 of 48 stingers in a minute (830 damage); the boss movement takes 0-1 charges and, with stinger dodging, no
   stingers (without it: 5).
 
+## The summon, verified in the engine
+
+Checked in test instance 2 on sky- and underground-built test terrain (Hive blocks, honey and water pools, a Larva,
+all placed by `dev_setup`), with the mod's real tools. Scenario files: `41-queen-bee-craft-abeemination.json`
+(the whole recipe chain from one standing spot, PASS 3/3 at the end), `42`-`45` (the fights, below).
+
+| Step | Verified in the engine |
+|---|---|
+| Recipes (`list_recipes craftable_only false`) | Abeemination = 5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand. Bottled Honey = 1 Bottle, "Near honey". Bottle (x2) = 1 Glass at a Furnace. Honey Block = 2 Honey Platform (the only recipe: no Honey Dispenser recipe, nothing from liquids). Empty Bucket = 2 Iron/Lead Bars at an Anvil. |
+| Hive | Any pickaxe (pick power 0) mines Hive blocks; about 2 in 3 dropped a Hive (5 mined → 3, 9 → 6, 120 → 84 picked up), and **mining Hive releases honey** (a stone box of 50 Hive blocks left a 20-tile honey pool). Mine Hive last when you want dry ground. |
+| Honey Block | Forms where honey meets water (a solid "HoneyBlock" tile, pick power 0). 1-3 per bucket of liquid, never more in any layout tried (thin honey on a floor + water: 2; water onto a honey pool: 2-3; honey onto a water pool: 1). Blocks that form on a honey pool's surface drop into the honey when mined and sink where `pick_up_items` can't reach them (half were lost). **What works:** dig a 2-wide, 3-deep pit in dry floor, pour a Honey Bucket into it, then a Water Bucket on top: 1-2 blocks at the pit bottom, mine them, the drops land dry. 5 rounds gave >= 5 every time. |
+| Buckets | `use_item "Empty Bucket" x y` aimed at honey or water within reach fills it (Honey / Water Bucket), also through a hive wall (vanilla doesn't check line of sight); `use_item "Honey Bucket" x y` aimed at an empty tile pours it. A tile holding another liquid (or a full one of the same) refuses the pour. Fixed in the mod: use_item let go of "use" before the bucket acted. |
+| Bottled Honey | `craft "Bottled Honey"` works standing within ~4 tiles beside / 3 above or below honey (also through a wall); farther away it fails with `missing_station` and now names the nearest visible honey pool. |
+| Abeemination | `use_item "Abeemination"` works only with `get_state.biome` = jungle (enough jungle grass / hive around you); in the sky it did nothing (use_item now says why). It summons her off screen, she arrives within seconds. |
+| Larva | 3x3, placeable in tests only on a floor. Protected like furniture (mine_area / explore never break it). `collect x y allow_boss_summon true` walks there and breaks it with the pickaxe (one hit): Queen Bee spawns at once, also outside the jungle. `find category valuable` lists it as "Larva (breaking it summons Queen Bee)"; `explore_caves stop_on ["larva"]` stops when one comes into view. |
+| Digging the room | `mine_area` of an 8x24 slice of solid mud beside a lit cave: before the fix only 40 of 192 tiles were visible and mined; now the hidden ones are mined as the digging reveals them (186/192 in ~40 game s, 6 were already dug by its walks). Jungle Grass took two hits (first → Mud); mine_area used to count it done after the first. |
+
 ## The plan for instance 0
 
-Preparation (fair play: the real character crafts, digs and builds everything itself):
+Fair play throughout: only what the player sees, real tools, no dev commands. Replace every x/y with real
+coordinates from `get_map` / `find`.
 
-1. Crafting: Abeemination = 5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand. Hive blocks and honey
-   come from a Bee Hive in the Underground Jungle (mine the Hive walls; honey + water makes Honey Blocks; a Bottle
-   filled at honey is Bottled Honey); Stingers drop from Hornets. Alternative: break a Larva inside a hive (then the
-   fight starts in the hive: cramped, honey slows you; only if the hive interior is ~90 wide, which it rarely is).
-2. Potions: Ironskin, Regeneration and Archery (craftable now); 10+ Lesser Healing Potions (27 carried).
-3. Torches: ~20 (one every 6 tiles along the floor, more on the rows).
-4. Arena in the Underground Jungle (below the surface layer, `get_state.layer` underground/cavern and
-   `biome` jungle): a natural cave or a dug room **>= 90 wide and >= 24 tall** (mine_area), flat floor (fill holes),
-   no lava/water inside. Optional and helpful: 2 platform rows 5 and 10 tiles above the floor across the whole width
-   (build_platforms rows 2 spacing 5). Torches every ~6 tiles. Stand near the middle.
-5. Check `get_state`: biome jungle, layer underground (not surface). Drink the three buff potions, then use the
-   Abeemination there (use_item; it only works in the jungle).
+### 1. Ingredients (before or at the hive)
 
-The attack (replace x1/x2 with the room's inner columns, 1 tile inside each wall):
+- **Stinger**: kill Hornets in the Underground Jungle (`attack`), `pick_up_items`.
+- **2 Empty Buckets**: `craft "Empty Bucket" count 2` at an Anvil (4 Iron or Lead Bars).
+- **Bottle**: `craft "Bottle"` at a Furnace (1 Glass; Glass = Sand at a Furnace, `with_intermediates true`).
+- Platinum Bow + Jester's Arrows (plus Unholy/Flaming as backup), 10+ Lesser Healing Potions, Ironskin, Regeneration,
+  Archery, ~30 torches, a pickaxe.
+
+### 2. At the hive (found at X,Y)
+
+1. `find category liquid name honey` → the honey pool nearest you ("Honey (52 tiles)" at hx,hy);
+   `find category liquid name water` → a water pool (wx,wy). `find category block name "Honey Block"`: natural Honey
+   Blocks near hives can be mined directly (`mine_vein`), which saves the bucket rounds.
+2. Pick a stand on dry floor where you reach honey (and ideally water) within ~4 tiles. Dig the pit next to you:
+   `mine_area x1=px+2 y1=py+1 x2=px+3 y2=py+3` (2 wide, 3 deep, in the floor right beside your body, px..px+1, not under it).
+3. Round, repeat until 5 Honey Blocks (each round 1-2):
+   `use_item "Empty Bucket" x=hx y=hy` (honey) → `use_item "Empty Bucket" x=wx y=wy` (water; walk there first if it
+   is out of reach: the reply says `out_of_reach`) → back at the pit: `use_item "Honey Bucket"` at the pit's top
+   tile → `wait 1` → `use_item "Water Bucket"` at the same tile → `wait 1` → `mine_area` the pit → `pick_up_items
+   radius 6`. Check `get_inventory`.
+4. Hive: `mine_vein x y max 9` on Hive blocks (or `mine_area`), `pick_up_items`: ~2 in 3 drop, so mine 8-9 for 5.
+   Do it last and away from your pit: it releases honey.
+5. Standing within ~4 tiles of honey: `craft "Bottled Honey"`, then `craft "Abeemination"`.
+
+Dangers seen: Bees and Hornets keep spawning around Hive blocks (keep auto-defend on with the bow: unarmed, their
+knockback pushed the player out of reach); walks across the hive go through its honey (slow, breath); honey from mined
+Hive fills holes.
+
+### 3. The room
+
+Dig it next to the hive, underground (`get_state.layer` underground/caverns, `biome` jungle): **90 wide, 24 tall**,
+flat floor. From the side of a lit opening: `mine_area` slices 8 wide x 24 tall (192 tiles, one call each, ~11
+calls; each slice must touch the dug or lit part so its first tiles are visible), torches every ~6 tiles on the floor
+(`place "Torch" x y`), fill holes in the floor (`place` a block). A 12-tall room lost every fight in the engine: dig
+the full 24.
+
+### 4. The fight
+
+1. Stand in the middle of the room. `get_state`: biome jungle, layer not surface.
+2. `use_item "Ironskin Potion"`, `use_item "Regeneration Potion"`, `use_item "Archery Potion"` (queued), then
+   `use_item "Abeemination"`.
+3. The attack (x1/x2 = the room's inner columns, 1 tile inside each wall):
 
 ```json
 attack {"target": "boss", "weapon": "Platinum Bow", "ammo": "Jester's Arrow", "strategy": "hold",
@@ -132,3 +182,29 @@ Then `wait_for_task` with a long timeout (fights took 2-2.5 game minutes) and ch
 When the chosen arrows run out, the next arrows in the ammo slots fire automatically (fallback on): carry Unholy
 and Flaming arrows as the backup. If the room ends up narrower than ~90 tiles, prefer `strategy "kite",
 keep_distance 12` there, and expect potions to be needed.
+
+**Larva route** (no crafting): only if the Larva sits at the edge of (or inside) your dug 90x24 room. Drink the
+potions, `collect x y allow_boss_summon true` on the Larva, then at once `move_to` the room's middle and attack as
+above. Breaking it and fighting from the room's end wall was worse (below).
+
+### Fight benchmarks of the summon routes
+
+Same loadout and potions as above, 3 runs each, room in the Underground Jungle, summoned for real (Abeemination
+used with use_item, or the Larva broken with collect), not spawned by dev_setup:
+
+| Scenario | Variant | Kills | Deaths | Time to kill (s) | Damage | Potions |
+|---|---|---|---|---|---|---|
+| 42: Abeemination, room 90 x 24, from the middle | **hold bow Jester** | 3/3 | 0 | 142 | 232 | 0 |
+| 42: Abeemination, room 90 x 24 | kite bow Jester k12 | 3/3 | 0 | 179 | 157 | 0 |
+| 43: Abeemination, room 90 x 12 | hold bow Jester | 0/3 (timeout 240 s) | 1 | - | 550 | 1.7 |
+| 43: Abeemination, room 90 x 12 | kite bow Jester k12 | 0/3 (timeout 240 s) | 0 | - | 489 | 1.7 |
+| 44: Larva at the room's end, fight from there | hold bow Jester | 2/3 | 1 | 166 | 321 | 1 |
+| 44: Larva at the room's end, fight from there | kite bow Jester k12 | 3/3 | 0 | 210 | 337 | 0.3 |
+| 45: Larva at the room's end, then `move_to` the middle | **hold bow Jester** | 3/3 | 0 | 135 | 239 | 0.3 |
+| 45: Larva at the room's end, then `move_to` the middle | kite bow Jester k12 | 3/3 | 0 | 180 | 265 | 0 |
+
+Reading it: the real Abeemination summon in a 90x24 room matches the dev-spawn benchmarks above (hold: 3/3, ~2.4
+min). Height matters as much as width: at 12 tall she was never killed within 4 minutes and took 2-3x the damage
+(stingers from just above, no room to dodge vertically). The Larva route is as good as the Abeemination once the
+player walks back to the middle before attacking; fighting from the end wall cost a death in 3 hold runs. Damage
+here is a little higher than in the dev-spawn rows because natural jungle spawns (Giant Worms, slimes, Hornets) join in.

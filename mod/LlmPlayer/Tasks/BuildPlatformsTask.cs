@@ -14,7 +14,9 @@ namespace LlmPlayer.Tasks;
 
 /// <summary>What build_platforms reports in the task's <c>result</c>.</summary>
 public sealed record BuildResult(string Item, int Placed, int Remaining, int Skipped, Dictionary<string, int> SkippedReasons,
-    List<SkippedTile> SkippedTiles, int SupportPlaced = 0);
+    List<SkippedTile> SkippedTiles, int SupportPlaced = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? TunnelMined = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ProtectedAbove = null);
 
 /// <summary>
 /// build_platforms: place one or more horizontal rows of platforms (or blocks) — bridges, floors, stairs-free
@@ -70,17 +72,29 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private readonly Queue<TilePoint> _support = new();
     private bool _targetIsSupport;
     private int _supportPlaced, _supportTriedRow = -1;
+    /// <summary>clear_above (<see cref="BridgeCorridor"/>): rows above the bridge row to tunnel through, the mining walk
+    /// under way, the last column cleared, and how many tiles were mined.</summary>
+    private readonly int _clearAbove;
+    private MineTask? _clear;
+    private int? _lastClearedX;
+    private int _cleared;
+    private readonly HashSet<TilePoint> _protectedAbove = new();
 
     public string Name => "build_platforms";
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
 
     public object? Result => new BuildResult(_itemName, _placed, Math.Max(0, _total - _placed - _skips.Count), _skips.Count,
-        _skips.ByReason, _skips.Examples, _supportPlaced);
+        _skips.ByReason, _skips.Examples, _supportPlaced, _clearAbove > 0 ? _cleared : null,
+        _protectedAbove.Count > 0 ? _protectedAbove.Count : null);
 
     /// <param name="anyPlatform">Use any platform item (the first found) rather than only <paramref name="itemType"/>.</param>
-    public BuildPlatformsTask(int itemType, bool anyPlatform, string itemName, int x1, int x2, int y, int rows, int spacing)
+    /// <param name="clearAbove">Tunnel through: mine the known terrain in this many rows above the (single) row before
+    /// building each column, and replace hot row tiles (hellstone) (<see cref="BridgeCorridor"/>); 0 = off.</param>
+    public BuildPlatformsTask(int itemType, bool anyPlatform, string itemName, int x1, int x2, int y, int rows, int spacing,
+        int clearAbove = 0)
     {
+        _clearAbove = rows == 1 ? Math.Clamp(clearAbove, 0, BridgeCorridor.MaxRows) : 0;
         _itemType = itemType;
         _anyPlatform = anyPlatform;
         _itemName = itemName;
@@ -109,6 +123,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
             if (_target == null && !PickTarget(p))
                 return Finish(ctx, GameTaskStatus.Succeeded, Summary("done"));
             var t = _target!.Value;
+
+            if (_clearAbove > 0 && !_targetIsSupport && ClearCorridor(ctx, p, t) is { } clearing) return clearing;
 
             var tile = Main.tile[t.X, t.Y];
             if (tile.HasTile && !Main.tileCut[tile.TileType])
@@ -192,6 +208,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
 
     public void OnCancel(GameCtx ctx)
     {
+        _clear?.OnCancel(ctx);
+        _clear = null;
         _move?.OnCancel(ctx);
         _move = null;
         ControlState.Pending = default;
@@ -199,6 +217,46 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     }
 
     // ---- planning glue -----------------------------------------------------------------------------------------
+
+    /// <summary>clear_above: before building at <paramref name="t"/>, mine what stands in the corridor of every column
+    /// from the last one cleared up to <paramref name="t"/> (fair vision: known tiles only). Running while a mining walk
+    /// is under way; null when the way is clear.</summary>
+    private GameTaskStatus? ClearCorridor(GameCtx ctx, Player p, TilePoint t)
+    {
+        if (_clear != null)
+        {
+            var st = _clear.Tick(ctx);
+            Progress = $"placed {_placed}/{_total}, tunnelling ({_clear.Progress})";
+            if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
+            _clear = null;
+            ControlState.Pending = default;
+            return null;
+        }
+        if (_lastClearedX == t.X) return null;
+        var (px, _) = StateReader.StandingTile(p);
+        var mine = new List<TilePoint>();
+        foreach (int x in BridgeCorridor.ColumnsUpTo(_lastClearedX, Math.Clamp(px, _x1, _x2), t.X))
+        {
+            var c = BridgeCorridor.Column(ctx.Grid, x, t.Y, _clearAbove, (cx, cy) => IsHot(p, cx, cy));
+            mine.AddRange(c.Mine);
+            foreach (var pt in c.Protected) _protectedAbove.Add(pt);
+        }
+        _lastClearedX = t.X;
+        if (mine.Count == 0) return null;
+        _cleared += mine.Count;
+        _move?.OnCancel(ctx);
+        _move = null;
+        _clear = new MineTask(mine, Name);
+        Progress = $"placed {_placed}/{_total}, tunnelling {mine.Count} tiles";
+        return GameTaskStatus.Running;
+    }
+
+    /// <summary>Hot to stand on without fire immunity (hellstone, meteorite): replaced by the bridge item.</summary>
+    private static bool IsHot(Player p, int x, int y)
+    {
+        var tile = Main.tile[x, y];
+        return tile.HasTile && TileID.Sets.TouchDamageHot[tile.TileType] && !p.fireWalk;
+    }
 
     /// <summary>Choose the next tile (rows bottom-first, sweep order, anchored first); false when all rows are done.</summary>
     private bool PickTarget(Player p)
@@ -211,7 +269,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 _remaining = new List<TilePoint>();
                 foreach (var t in PlatformPlan.SweepRow(_x1, _x2, _rowYs[_rowIdx], px))
                 {
-                    if (SkipReason(t.X, t.Y) is not { } why) _remaining.Add(t);
+                    if (SkipReason(t.X, t.Y) is not { } why || (_clearAbove > 0 && IsHot(p, t.X, t.Y))) _remaining.Add(t);
                     else if (Main.tile[t.X, t.Y].HasTile && PlacedByUs(t, Main.tile[t.X, t.Y].TileType)) _placed++;
                     else _skips.Add(t, why);
                 }

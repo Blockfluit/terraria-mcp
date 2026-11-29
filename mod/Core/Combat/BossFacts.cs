@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron and Queen Bee. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee and the Wall of Flesh. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -81,8 +81,14 @@ public static class BossFacts
         Key: "queen_bee",
         Name: "Queen Bee",
         Summon: "Abeemination (consumed on use), or break a Bee Larva inside a Bee Hive in the Underground Jungle",
-        Recipe: "5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand (no station). Honey Block: honey meeting "
-            + "water; Hive: mined in Bee Hives; Stinger: Hornets; Bottled Honey: a Bottle filled at honey",
+        Recipe: "5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand (no station). Hive: mine Hive blocks "
+            + "(any pickaxe; about 2 in 3 drop a Hive, and mining them releases honey). Honey Block: no recipe from "
+            + "liquids; it forms where honey meets water, 1-2 per bucket: dig a 2-wide, 3-deep pit in dry floor, pour a "
+            + "Honey Bucket into it, then a Water Bucket on top, mine the blocks at the pit bottom (drops land dry; blocks "
+            + "made on a honey pool's surface drop into the honey and sink out of reach), repeat. Empty Bucket: 2 Iron/Lead "
+            + "Bars at an Anvil; use_item it aimed at honey or water (within reach) to fill it, then aimed at an empty tile "
+            + "to pour. Natural Honey Blocks near hives: find block 'Honey Block'. Bottled Honey: craft with a Bottle "
+            + "while within ~4 tiles of honey (Bottle: Glass at a Furnace). Stinger: Hornets (Underground Jungle)",
         SummonWhen: "any time, but only while in the Jungle (surface or underground)",
         NaturalSpawn: "never on her own; only the Larva or the Abeemination",
         Leaves: "never despawns because you are far away (she follows you, even across the map); only if every player dies",
@@ -96,12 +102,42 @@ public static class BossFacts
             "Fight in the UNDERGROUND Jungle (below the surface layer, jungle blocks around you). In engine tests the same 160-life character died every time within ~25-50 s on the surface (sky or surface jungle: enraged) and won every time underground.",
             "Arena: a room at least ~90 tiles WIDE (60-wide rooms: 18 deaths in 24 fights; 90-wide: no deaths in ~50), 24+ tall, lit by torches every ~6 tiles (fair vision sees nothing in the dark), a flat floor without holes; 2 extra platform rows 5 apart cut the damage taken a bit more.",
             "attack: target \"boss\", weapon Platinum Bow (or any bow), ammo Jester's Arrow (Unholy is as good), strategy hold, heal_below 0.5, retreat_below 0, arena = the room's columns; killed her in ~2-2.5 min taking ~90-155 damage. kite keep_distance 12 is as safe, a bit slower. Leave kill_minions off (it only slowed the kill) and dodge_projectiles on (off: ~2x the damage).",
+            "Summon flow (engine-tested): explore_caves stop_on [\"larva\"] / find valuable 'Larva' and find liquid 'Honey' at the hive; craft the Abeemination (Recipe), then dig the room beside the hive with mine_area slices of 8x24 (one call each; tiles behind the lit face are mined as they come into view), place torches every ~6 tiles, use_item Abeemination standing in the room. Or, if a Larva touches the dug room, drink the potions, break it with collect allow_boss_summon, then move_to the room's middle before attack (fighting from the end wall cost a death). A 12-tall room lost every fight (no kills in 6, 1 death): dig the full 24.",
             "Drink Ironskin, Regeneration and Archery potions right before summoning; bring 10+ Lesser Healing Potions (tests rarely needed one underground).",
             "Her charges run level with you, far faster than you run: the dodge is vertical (a jump or a drop through a platform), which attack does itself; keep headroom above you.",
             "Drops one of Bee Gun / Bee Keeper / The Bee's Knees, Bee Wax, Bottled Honey, Beenades, often the Hive Wand or Bee armor.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee };
+    public static readonly BossFact WallOfFlesh = new(
+        Key: "wall_of_flesh",
+        Name: "Wall of Flesh",
+        Summon: "throw a Guide Voodoo Doll into lava in the Underworld while the Guide is alive (drop_item item \"Guide "
+            + "Voodoo Doll\" direction toward the lava, from the end of the bridge); the Guide dies and the wall spawns",
+        Recipe: "none: the Guide Voodoo Doll drops (100%) from Voodoo Demons in the Underworld. Kill one over solid "
+            + "ground: if it dies over lava the doll falls in and summons the wall at once",
+        SummonWhen: "any time, Underworld only, Guide alive (he can't respawn at night or during an event), one at a time",
+        NaturalSpawn: "never",
+        Leaves: "never; if it reaches the world's edge it despawns and kills every Horrified player. Leaving the "
+            + "Underworld or falling 2.5+ tiles behind it means The Tongue: pulled into its mouth (no escape)",
+        Stats: "8000 life shared by the mouth (defense 12) and two eyes (defense 0, 17.5 tiles above and below the mouth). "
+            + "A screen-tall wall that spawns 70+ tiles from you on the side nearer the world's edge (the doll's x vs the "
+            + "world's middle) and sweeps toward the middle at 1.5 px/tick (5.6 tiles/s), faster below 75/50/25/10% life "
+            + "(up to ~3.3 px/tick, faster than you run); touching it: 50 (38 through 23 defense) and knocked ahead. Its "
+            + "mouth stays in the middle of the open space between the Underworld's ceiling and floor. The Hungry (240 life, "
+            + "contact 30/45/60 as the wall loses life) are tethered to it and reach ~24 tiles ahead of its front edge; hurt "
+            + "ones detach (Hungry II, 80 life) and fly at you. Eye lasers 22-30 (more and faster at low life), Leeches "
+            + "(worms) from the mouth.",
+        Tips: new[]
+        {
+            "Hellbridge: one straight row of blocks (Stone Block) over the Underworld, at least ~1300 tiles long from the summon spot toward the world's middle (engine fights used 1100-1200 tiles), 3+ free rows above it, no lava on it. Build it with build_platforms item \"Stone Block\" in 200-tile pieces.",
+            "attack target \"boss\", weapon Musket + Musket Ball, strategy auto, kill_minions true, heal_below 0.75, retreat_below 0, arena {x1, x2} = the bridge's ends: it keeps keep_distance (default 44) tiles ahead of the wall's front edge, running when the gap shrinks and standing to shoot the eyes (defense 0) when it is wide again, and shoots Hungry/Leeches/imps about to reach you first. Engine (200 life, 15 defense + Ironskin): 11 kills in 12 fights, ~155 s, ~150 damage taken; without kill_minions 6 of 9 won; every bow fight died (too little damage at 40-60 tiles); a platform bridge 0 of 3.",
+            "Stand at the bridge's end nearer the world's edge to summon; the wall comes from that side and pushes you along the bridge toward the middle.",
+            "Drink Ironskin (and Regeneration/Swiftness if you have them); Obsidian Skin makes a fall into lava survivable (building the bridge: knockback off its tip into the lava killed the player in tests). Carry 20+ healing potions (potion sickness: one per minute) and 500+ Musket Balls (~250 per fight).",
+            "Never fight it without a bridge: ash hills and lava lakes stop you, the wall doesn't stop.",
+            "Drops (Classic): Pwnhammer, one emblem (Warrior/Ranger/Sorcerer/Summoner), one of Breaker Blade / Clockwork Assault Rifle / Laser Rifle / Firecracker, 5-15 Healing Potions; starts Hardmode.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh };
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -111,10 +147,23 @@ public static class BossFacts
         if (q is "ks" or "slime") return KingSlime;
         if (q is "skeletronhead" or "oldman" or "dungeon") return Skeletron;
         if (q is "qb" or "bee" or "queen") return QueenBee;
+        if (q is "wof" or "wall" or "wallofflesh" or "flesh" or "guidevoodoodoll") return WallOfFlesh;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;
     }
+
+    /// <summary>Why a boss summon item may refuse to work (vanilla's CanUseItem conditions), for use_item's failure
+    /// reason; null for other items. Seen in the engine: the Abeemination used in the sky just "didn't use".</summary>
+    public static string? SummonConditionHint(string itemName) => Norm(itemName) switch
+    {
+        "suspiciouslookingeye" => "the Suspicious Looking Eye works only at night, with no Eye of Cthulhu alive",
+        "abeemination" => "the Abeemination works only in the Jungle (get_state biome must say jungle: enough jungle grass / mud around you), with no Queen Bee alive",
+        "wormfood" => "Worm Food works only in the Corruption, with no Eater of Worlds alive",
+        "bloodyspine" => "the Bloody Spine works only in the Crimson, with no Brain of Cthulhu alive",
+        "slimecrown" => "the Slime Crown fails while King Slime is alive",
+        _ => null,
+    };
 
     private static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 }

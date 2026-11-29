@@ -28,4 +28,12 @@ public class LastSeenTests
         Assert.Equal(0f, m.VX);
         Assert.Equal(0f, m.VY);
     }
+
+    [Fact]
+    public void A_wall_that_never_stops_is_carried_on_for_as_long_as_asked()
+    {
+        var m = LastSeen.Extrapolate(Seen, 600, int.MaxValue);
+        Assert.Equal(400f, m.CX, 3);
+        Assert.Equal(0.5f, m.VX);
+    }
 }

@@ -352,7 +352,8 @@ public sealed record AttackResult(int Killed, string[] Kills, int DamageTaken, f
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Weapon = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ammo = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Strategy = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Switches = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Switches = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TravelledTiles = null);
 
 /// <summary>Running totals for one attack task: life lost (decreases only; healing doesn't offset it), kills, dodges,
 /// potions, and the boss's last seen life.</summary>
@@ -398,13 +399,23 @@ public sealed class AttackStats
     public void AddKill(string name) => _kills.Add(name);
     public void AddDodge() => Dodges++;
 
+    /// <summary>Wall of Flesh: how far (tiles) the player got from where the fight started (the bridge it used).</summary>
+    public int? TravelledTiles { get; private set; }
+    private int? _startX;
+
+    public void ObserveTravel(int standX)
+    {
+        _startX ??= standX;
+        TravelledTiles = Math.Max(TravelledTiles ?? 0, Math.Abs(standX - _startX.Value));
+    }
+
     /// <summary>Boss life left in percent (rounded up, so a sliver of life never reads 0), null if no boss.</summary>
     public int? BossLifeLeftPct => Boss == null ? null : (int)Math.Ceiling(100.0 * _bossLife / _bossLifeMax);
 
     public AttackResult Result(uint nowTick) =>
         new(_kills.Count, _kills.ToArray(), DamageTaken, MathF.Round((nowTick - _startTick) / 60f, 1), Dodges, Retreated,
             PotionsUsed, Boss, Boss == null ? null : BossKilled, Boss == null || BossKilled ? null : BossLifeLeftPct, AmmoLeft,
-            Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null);
+            Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null, TravelledTiles);
 }
 
 /// <summary>
@@ -416,10 +427,12 @@ public static class LastSeen
 {
     public const int MaxCarryTicks = 60;
 
-    public static EnemyMotion Extrapolate(EnemyMotion seen, uint ticksSince)
+    /// <param name="maxCarryTicks">How long the last motion is carried on (default <see cref="MaxCarryTicks"/>); the Wall
+    /// of Flesh never stops or turns, so its sighting is carried on for as long as it is out of sight.</param>
+    public static EnemyMotion Extrapolate(EnemyMotion seen, uint ticksSince, int maxCarryTicks = MaxCarryTicks)
     {
-        int t = (int)Math.Min(ticksSince, MaxCarryTicks);
+        int t = (int)Math.Min(ticksSince, (uint)maxCarryTicks);
         var moved = seen with { CX = seen.CX + seen.VX * t, CY = seen.CY + seen.VY * t };
-        return ticksSince >= MaxCarryTicks ? moved with { VX = 0f, VY = 0f } : moved;
+        return ticksSince >= (uint)maxCarryTicks ? moved with { VX = 0f, VY = 0f } : moved;
     }
 }

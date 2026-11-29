@@ -1,0 +1,581 @@
+{
+ "name": "queen bee prep: Abeemination from a mini hive (Hive blocks, honey + water poured into a pit, bottled honey)",
+ "why": "Verifies the fair recipe chain with real tools from one spot: Empty Buckets scoop water and honey (vanilla reach, through the hive wall), pour the honey into a 2x3 pit dug in the floor and the water on top: 1-2 Honey Blocks form at the pit bottom per round (5 rounds), where the drops land dry (blocks made on a honey pool's surface drop into the honey and sink out of reach); then mine Hive blocks (last: they release honey, which would fill the pit), craft Bottled Honey standing near the honey, craft the Abeemination by hand. Auto-defend shoots the Bees and Hornets that keep spawning near Hive blocks (unarmed, their knockback pushed the player out of reach); god mode.",
+ "anchor": {
+  "dx": -700,
+  "below_surface": 80
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 60,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 60,
+    "y2": -27,
+    "tile": "Mud"
+   },
+   {
+    "x1": 23,
+    "y1": -1,
+    "x2": 36,
+    "y2": -1,
+    "tile": "Hive"
+   },
+   {
+    "x1": 23,
+    "y1": -7,
+    "x2": 23,
+    "y2": -2,
+    "tile": "Hive"
+   },
+   {
+    "x1": 21,
+    "y1": -6,
+    "x2": 22,
+    "y2": -3,
+    "tile": "Hive"
+   },
+   {
+    "x1": 35,
+    "y1": -7,
+    "x2": 36,
+    "y2": -2,
+    "tile": "Hive"
+   },
+   {
+    "x1": 24,
+    "y1": -3,
+    "x2": 34,
+    "y2": -2,
+    "liquid": "honey"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 17,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 17,
+    "y2": 3,
+    "liquid": "water"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 17,
+    "y2": 0,
+    "tile": "Platforms"
+   },
+   {
+    "x1": 21,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 10,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 19,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 40,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "x": 19,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Pickaxe"
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 2
+   },
+   {
+    "name": "Bottle"
+   },
+   {
+    "name": "Stinger"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 500
+   }
+  ],
+  "life": 160,
+  "time": "noon",
+  "god": true,
+  "clear_hostiles": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Platinum Bow",
+    "ammo": "Jester's Arrow"
+   }
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 17,
+    "y": 1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 24,
+    "y": -2
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Honey Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 21,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 6
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 17,
+    "y": 1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 24,
+    "y": -2
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Honey Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 21,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 6
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 17,
+    "y": 1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 24,
+    "y": -2
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Honey Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 21,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 6
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 17,
+    "y": 1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 24,
+    "y": -2
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Honey Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 21,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 6
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 17,
+    "y": 1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Empty Bucket",
+    "x": 24,
+    "y": -2
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Honey Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 21,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 6
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 21,
+    "y1": -6,
+    "x2": 23,
+    "y2": -3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 6
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Bottled Honey"
+   }
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Abeemination"
+   }
+  }
+ ],
+ "expect": {
+  "inventory": {
+   "Abeemination": ">=1"
+  },
+  "alive": true
+ },
+ "print_result": true
+}

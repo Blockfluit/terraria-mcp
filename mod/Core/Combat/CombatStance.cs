@@ -46,12 +46,14 @@ public static class AimLead
     public const float MaxLeadTicks = 30f;
 
     /// <summary>All values in pixels and pixels/tick. Returns the point to aim at.</summary>
+    /// <param name="maxLeadTicks">Cap on the lead (default <see cref="MaxLeadTicks"/>); a target moving steadily (the
+    /// Wall of Flesh) can be led over the whole flight.</param>
     public static (float X, float Y) AimPoint(float shooterX, float shooterY, float targetX, float targetY,
-        float targetVelX, float targetVelY, float projectileSpeed)
+        float targetVelX, float targetVelY, float projectileSpeed, float maxLeadTicks = MaxLeadTicks)
     {
         if (projectileSpeed <= 0f) return (targetX, targetY);
         float dx = targetX - shooterX, dy = targetY - shooterY;
-        float t = MathF.Min(MathF.Sqrt(dx * dx + dy * dy) / projectileSpeed, MaxLeadTicks);
+        float t = MathF.Min(MathF.Sqrt(dx * dx + dy * dy) / projectileSpeed, maxLeadTicks);
         return (targetX + targetVelX * t, targetY + targetVelY * t);
     }
 }

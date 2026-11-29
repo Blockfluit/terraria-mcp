@@ -73,10 +73,12 @@ public static class GatherCommands
             var player = Main.LocalPlayer;
             var (px, py) = StateReader.StandingTile(player);
             var ordered = MiningOrder.Order(MiningOrder.Rect(x1, y1, x2, y2), new TilePoint(px, py));
-            var tiles = MineTask.Validate(player, ordered, area: true, out var skipped);
+            var notVisible = new List<TilePoint>();
+            var tiles = MineTask.Validate(player, ordered, area: true, out var skipped, notVisible: notVisible);
             if (tiles.Count == 0)
                 throw new CommandError(ErrorCodes.BadParams, $"nothing a pickaxe can mine in that area (skipped: {skipped.Summary()})");
-            var task = new MineTask(tiles, "mine_area", skipped, Params.Bool(p, "torches", true));
+            // Tiles not visible yet are retried as the digging reveals them (MineTask).
+            var task = new MineTask(tiles, "mine_area", skipped, Params.Bool(p, "torches", true), notVisible: notVisible);
             TaskHost.Start(task);
             return new
             {
