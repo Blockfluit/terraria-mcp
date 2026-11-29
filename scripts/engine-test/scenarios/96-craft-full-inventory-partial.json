@@ -1,0 +1,289 @@
+{
+ "name": "craft count 3 of an unstackable item with one free slot: crafts 1, stops with the reason, drops nothing",
+ "why": "a craft must never drop its result: it stops as soon as the next result doesn't fit and says how many were made",
+ "anchor": {
+  "dx": 1760
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -30,
+    "x2": 40,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -18,
+    "y1": 0,
+    "x2": 38,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 4,
+    "y1": -1,
+    "tile": "WorkBenches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood",
+    "count": 60
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Wooden Sword",
+    "count": 3
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "crafted": 1,
+    "requested": 3,
+    "droppedAtFeet": 0
+   }
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 10
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "inventory": {
+   "Wooden Sword": 1,
+   "Wood": 53
+  }
+ }
+}

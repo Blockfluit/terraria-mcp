@@ -1,0 +1,175 @@
+{
+ "name": "place a Work Bench on open grass 10 tiles from the spawn bed and inside the house: allowed; mining grass there is refused naming the bed spawn rule",
+ "why": "instance 0: placing a crafting station on open grass ~25 tiles east of the spawn bed was refused as 'holds a protected object' / 'protected'; the spawn-area and NPC-house rules exist to stop breaking things there, not placing (vanilla allows it)",
+ "anchor": {
+  "dx": 2250
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -30,
+    "x2": 40,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -18,
+    "y1": 1,
+    "x2": 38,
+    "y2": 6,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -18,
+    "y1": 1,
+    "x2": 38,
+    "y2": 1,
+    "tile": "Grass"
+   },
+   {
+    "x1": -8,
+    "y1": -6,
+    "x2": -8,
+    "y2": 0,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 7,
+    "y1": -6,
+    "x2": 7,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -8,
+    "y1": -6,
+    "x2": 7,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -8,
+    "y1": 1,
+    "x2": 7,
+    "y2": 1,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -7,
+    "y1": -5,
+    "x2": 6,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 7,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": -5,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": -2,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": -6,
+    "y1": -4,
+    "tile": "Torches"
+   },
+   {
+    "x1": 2,
+    "y1": 0,
+    "tile": "Beds"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Work Bench",
+    "count": 2
+   },
+   {
+    "name": "Iron Pickaxe"
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 3,
+    "y": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 16,
+    "y": 1
+   },
+   "wait": false,
+   "expect_error": "protected_tile",
+   "print_reply": true,
+   "expect_error_contains": [
+    "(Grass) is within 20 tiles of your bed spawn point"
+   ]
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 14,
+    "y": 0
+   },
+   "timeout_s": 40,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": -1,
+    "y": 0
+   },
+   "timeout_s": 40,
+   "stop_unless_succeeded": true
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "inventory": {
+   "Work Bench": 0
+  },
+  "reason_contains": "placed Work Bench at"
+ }
+}

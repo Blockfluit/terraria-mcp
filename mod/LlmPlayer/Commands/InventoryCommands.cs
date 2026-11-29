@@ -128,8 +128,10 @@ public static class InventoryCommands
                 // needs the target itself not to be a protected object — placing into empty space is harmless.
                 bool breaks = item.pick > 0 || item.axe > 0 || item.hammer > 0;
                 bool places = item.createTile >= 0 || item.createWall > 0;
-                if ((breaks && Protection.IsProtected(t.X, t.Y)) || (places && IsProtectedObject(t.X, t.Y)))
-                    throw new CommandError(ErrorCodes.ProtectedTile, $"{t} is protected (house, spawn area, furniture or station)");
+                if (breaks && Protection.IsProtected(t.X, t.Y))
+                    throw new CommandError(ErrorCodes.ProtectedTile, $"{t} {Protection.Explain(t.X, t.Y) ?? "is protected"}: {item.Name} would break it");
+                if (places && IsProtectedObject(t.X, t.Y))
+                    throw new CommandError(ErrorCodes.ProtectedTile, $"{t} {Protection.Explain(t.X, t.Y) ?? "holds a protected object"}: pick an empty tile");
                 // Vanilla ignores a tool swung at a tile beyond its reach (IsTargetTileInItemRange; blockRange counted to be
                 // lenient): say so instead of animating a swing that does nothing. Seen in game: six "used Copper Axe" at
                 // a cactus 3 rows below the feet, none of which hit.
@@ -193,10 +195,23 @@ public static class InventoryCommands
             var t = Target(p);
             if (!Visibility.IsTileVisible(t.X, t.Y))
                 throw new CommandError(ErrorCodes.NotVisible, $"{t} is not visible");
+            // Only what stands ON the target matters: placing into empty space near town (spawn area, NPC houses)
+            // breaks nothing, as in vanilla. Natural decoration (piles, rocks) isn't protected: it is "not empty" below.
             if (IsProtectedObject(t.X, t.Y))
-                throw new CommandError(ErrorCodes.ProtectedTile, $"{t} holds a protected object (furniture, door, chest or station)");
+            {
+                var held = Main.tile[t.X, t.Y];
+                var (ox, oy) = LlmPlayer.Observe.TileClass.ObjectOrigin(t.X, t.Y, held);
+                var spots = LlmPlayer.Tasks.FurniturePlace.Of(item) != null ? LlmPlayer.Tasks.FurniturePlace.Spots(pl, item, t, 3) : new List<TilePoint>();
+                throw new CommandError(ErrorCodes.ProtectedTile,
+                    $"{t} is part of the {LlmPlayer.Observe.TileClass.Name(held.TileType)} at ({ox},{oy}) ({Protection.Kind(held.TileType)}, protected: " +
+                    "place never replaces it) — pick an empty tile" + (spots.Count > 0 ? $"; a {item.Name} fits at {string.Join(", ", spots)}" : ""));
+            }
             var tile = Main.tile[t.X, t.Y];
             int soil = LlmPlayer.Core.Observe.GrassSeeds.SoilFor(item.createTile);
+            // Furniture (Work Bench, table, bed, ...): vanilla's own placement check, explained (which tile is in the
+            // way, which floor is missing, the y to use) with the nearest spots where it fits.
+            if (soil < 0 && LlmPlayer.Tasks.FurniturePlace.Refusal(pl, item, t) is { } furnitureNo)
+                throw new CommandError(ErrorCodes.BadParams, furnitureNo);
             if (soil >= 0)
             {
                 // Grass seeds go ON the soil block (Jungle Grass Seeds on Mud): it turns into grass.
@@ -207,7 +222,7 @@ public static class InventoryCommands
             else if (item.createTile >= 0)
             {
                 if (tile.HasTile && !Main.tileCut[tile.TileType])
-                    throw new CommandError(ErrorCodes.BadParams, $"{t} is not empty (mine it first or pick another tile)");
+                    throw new CommandError(ErrorCodes.BadParams, $"{t} is not empty: it holds {LlmPlayer.Observe.TileClass.Name(tile.TileType)} (mine it first or pick another tile)");
             }
             else if (tile.WallType != WallID.None)
             {
@@ -457,7 +472,9 @@ public static class InventoryCommands
     }
 
     /// <summary>Protected because of what is on the tile (not where it is).</summary>
+    /// <summary>The tile itself is a protected object (furniture, station, door, chest; frame-aware: natural piles and
+    /// the sword in stone aren't). Location rules (spawn area, NPC houses) don't apply to placing.</summary>
     private static bool IsProtectedObject(int x, int y) =>
         !WorldGen.InWorld(x, y)
-        || (Main.tile[x, y].HasTile && LlmPlayer.Observe.TileClass.IsProtectedType(Main.tile[x, y].TileType));
+        || (Main.tile[x, y].HasTile && LlmPlayer.Observe.TileClass.IsProtectedTile(Main.tile[x, y]));
 }

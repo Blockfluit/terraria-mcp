@@ -229,6 +229,9 @@ instances in parallel. A scenario:
   Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
 - A step with `"may_fail": true` doesn't fail the scenario when the bridge refuses it (the error is noted and the
   next step runs): for steps whose refusal is a normal outcome of the scene (a pour that made no Obsidian to mine).
+- A step with `"expect_error": "bad_params"` must be refused with that code (the scenario fails if it succeeds);
+  `"expect_error_contains": ["inventory_full: no room", "cheapest stacks"]` also checks the message (a string or a list;
+  coordinates in messages are absolute, so match the words). `"print_reply": true` prints the refusal.
 - A step with `"expect_reply": {"here.zoneJungle": false, "here.jungleTiles": "<140", "arena.allEnough": true}` checks
   the bridge reply itself (dotted paths; booleans/strings equal, numbers by comparison), for read-only commands such as
   `check_biome` between actions; it fails the scenario (a benchmark only notes it on the BENCH line).
@@ -362,6 +365,14 @@ Measured (5 runs each): platforms 8.8 hits, 1 death, ~81 s (the breakthrough's ~
 open cavern is the exposure); rope 4.0 hits, 0 deaths, ~45 s. Tried and dropped (no gain within the noise): holding
 at the shaft's mouth until the flyers are cleared (7.6 hits, 1 death, and the 20 s stall watchdog cancelled 4 of 5
 runs), swinging the sword at Demons inside the rock (9.4 hits, 0 deaths, ~90 s).
+`96-craft-full-inventory*` / `97-place-*` (pass/fail, instance 0 during a Goblin Army: craft with 0 free slots put 99
+Torches and a Work Bench on the ground while reporting them produced; place Work Bench on the grass floor row and on
+sunflowers was refused as "holds a protected object"): craft with all 50 slots full is refused before anything is used
+(naming the cheapest stacks that aren't its own ingredients), crafts 33 Torches once a slot is trashed, and refuses the
+Work Bench again; with one free slot, 3 Wooden Swords make 1 and stop with the reason. place Work Bench: refused at the
+grass row itself / one row too high (the y to use, spots where it fits), on and beside a Sunflower (which object, which
+rule); placed over grass plants, on a platform and beside a chair (find sees all three); and near a spawn bed: placing
+outside and inside the house succeeds while mining the grass there names the bed-spawn rule.
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

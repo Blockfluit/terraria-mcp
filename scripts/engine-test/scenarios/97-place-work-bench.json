@@ -1,0 +1,204 @@
+{
+ "name": "place Work Bench: on grass with plants, on a platform, beside a chair; refused (with the y to use / spots) at the floor row, in the air and on a sunflower",
+ "why": "instance 0: place Work Bench reported succeeded with the bench still in the inventory and none in the world; places at the grass floor row and on sunflowers were refused as 'holds a protected object (furniture, door, chest or station)'. Success must mean the tile holds the bench and one was used; refusals must say which tile, which rule and the y to use",
+ "anchor": {
+  "dx": 2100
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -30,
+    "x2": 40,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -18,
+    "y1": 0,
+    "x2": 38,
+    "y2": 8,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -18,
+    "y1": 0,
+    "x2": 38,
+    "y2": 0,
+    "tile": "Grass"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Plants"
+   },
+   {
+    "x1": 9,
+    "y1": -1,
+    "tile": "Plants2"
+   },
+   {
+    "x1": 16,
+    "y1": -1,
+    "tile": "Sunflower"
+   },
+   {
+    "x1": 20,
+    "y1": -3,
+    "x2": 24,
+    "y2": -3,
+    "tile": "Platforms"
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "tile": "Chairs"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Work Bench",
+    "count": 3
+   },
+   {
+    "name": "Iron Pickaxe"
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 8,
+    "y": 0
+   },
+   "wait": false,
+   "expect_error": "bad_params",
+   "print_reply": true,
+   "expect_error_contains": [
+    "is Grass (solid), not open space",
+    "x,y is its left tile",
+    "so use y = ",
+    "it fits at ("
+   ]
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 8,
+    "y": -2
+   },
+   "wait": false,
+   "expect_error": "bad_params",
+   "expect_error_contains": [
+    "no floor under (",
+    "is air",
+    "so use y = "
+   ]
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 16,
+    "y": -1
+   },
+   "wait": false,
+   "expect_error": "protected_tile",
+   "print_reply": true,
+   "expect_error_contains": [
+    "is part of the Sunflower at (",
+    "protected: place never replaces it",
+    "fits at ("
+   ]
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 15,
+    "y": -1
+   },
+   "wait": false,
+   "expect_error": "bad_params",
+   "expect_error_contains": [
+    "holds a Sunflower",
+    "every tile of it must be empty"
+   ]
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 8,
+    "y": -1
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 21,
+    "y": -4
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Work Bench",
+    "x": 10,
+    "y": -1
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "find",
+   "params": {
+    "category": "station",
+    "name": "Work Bench"
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "results.length": 3
+   }
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "inventory": {
+   "Work Bench": 0
+  },
+  "reason_contains": "placed Work Bench at"
+ }
+}
