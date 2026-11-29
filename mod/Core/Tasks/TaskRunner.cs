@@ -2,7 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace LlmPlayer.Core.Tasks;
 
-public enum GameTaskStatus { Running, Succeeded, Failed, Cancelled }
+/// <summary>Paused: only a run_plan paused by pause_on or a step guard (resume_plan continues it); no task pauses.</summary>
+public enum GameTaskStatus { Running, Succeeded, Failed, Cancelled, Paused }
 
 /// <param name="Result">Optional structured outcome of the task (e.g. talk_to_npc's chat and shop), serialized as
 /// <c>result</c> only when set. Reaches the LLM via get_task / wait_for_task and the <c>task_finished</c> event.</param>

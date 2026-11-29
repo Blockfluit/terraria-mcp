@@ -78,14 +78,20 @@ public static class TaskCommands
 
         CommandRouter.Register("cancel_task", _ =>
         {
+            // From a client, cancel_task ends a running plan with its step's task (a plan's own cancel_task step doesn't).
+            if (PlanRunner.Running && !PlanRunner.Dispatching)
+            {
+                PlanRunner.Stop("cancelled");
+                return new { Cancelled = true, Task = Core.Control.CommandPlan.DefaultName };
+            }
             var name = TaskHost.Cancel("cancelled");
             return new { Cancelled = name != null, Task = name };
         }, isAction: true);
 
         CommandRouter.Register("get_task", _ => new
         {
-            Current = TaskHost.Runner.Current,
-            LastFinished = TaskHost.Runner.LastFinished,
+            Current = TaskHost.CurrentReport,
+            LastFinished = TaskHost.LastFinished,
         }, isAction: false);
     }
 }

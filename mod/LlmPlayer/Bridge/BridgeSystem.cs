@@ -63,7 +63,8 @@ public sealed class BridgeSystem : ModSystem
         RunTicks();
     }
 
-    /// <summary>Send an unsolicited event: {"event":evt, ...payload's fields (camelCase)}. Dropped if no client.</summary>
+    /// <summary>Send an unsolicited event: {"event":evt, ...payload's fields (camelCase)} to the controlling client.
+    /// Dropped if there is none (read-only clients get no events).</summary>
     public static void Emit(string evt, object? payload = null) => _server?.SendLine(WireProtocol.Event(evt, payload));
 
     internal static void OnConfigChanged(LlmConfig config)
@@ -164,10 +165,22 @@ public sealed class BridgeSystem : ModSystem
         if (server == null) return;
         for (var i = 0; i < MaxRequestsPerFrame && server.Inbound.TryDequeue(out var req); i++)
         {
+            if (req.Client.Closed) continue; // a replaced/dropped client's leftovers: nobody to answer
+            // One controller, any number of readers (ClientPolicy): a read-only client's action is refused, another
+            // client's action makes it the controller (the old one is closed, as when the only client reconnects).
+            switch (ClientPolicy.Decide(req.Client.IsController, req.Client.Role, req.Method))
+            {
+                case ClientVerdict.Refuse:
+                    req.Client.Send(WireProtocol.Error(req.Id, ClientPolicy.RefusedCode, ClientPolicy.RefusalMessage(req.Method)));
+                    continue;
+                case ClientVerdict.Promote:
+                    server.Promote(req.Client);
+                    break;
+            }
             var mark = Observe.Perf.Open();
             var line = CommandRouter.Handle(req.Id, req.Method, req.Params);
             Observe.Perf.Close(mark, Observe.Perf.Name("cmd:", req.Method), () => $"params {Raw(req.Params)}, reply {line.Length} chars");
-            server.SendLine(line);
+            req.Client.Send(line);
         }
     }
 
