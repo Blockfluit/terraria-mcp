@@ -15,13 +15,13 @@ Character going in (see [gear-plan.md](gear-plan.md)): ranged (Musket, Platinum 
 |---|---|---|
 | 1 | Loot the Wall: **Pwnhammer**, an emblem, its weapon | the Pwnhammer breaks altars; a **Ranger Emblem** is +15% ranged; **Clockwork Assault Rifle** (3-round bursts, uses bullets) is the WoF drop worth using |
 | 2 | **Molten Pickaxe** (20 Hellstone Bars, Anvil) if not done | Cobalt/Palladium need pick power 100: the Nightmare Pickaxe (65) can't mine them |
-| 3 | **Smash 3 altars** (Pwnhammer), one at a time, kill the **Wraiths** each spawns | each altar adds one tier of ore to the world (round 1 Cobalt/Palladium, 2 Mythril/Orichalcum, 3 Adamantite/Titanium); later rounds repeat with less ore |
+| 3 | **Smash 3 altars**: `find {category: "valuable", name: "altar"}`, then `collect {x, y, allow_altar: true}` (Pwnhammer), one at a time, kill the **Wraiths** each may spawn | each altar adds one tier of ore to the world (round 1 Cobalt/Palladium, 2 Mythril/Orichalcum, 3 Adamantite/Titanium); later rounds repeat with less ore; report.reason names the ore |
 | 4 | **Cobalt or Palladium** ore → bars (3 ore, Furnace) → **pickaxe/drill** + **Repeater** (Cobalt 10 bars / Palladium 12, Anvil) | the tier-1 pick mines Mythril/Orichalcum; the repeater is a big step over the Platinum Bow |
 | 5 | **Mythril or Orichalcum** → bars (4 ore, Furnace) → **Mythril Anvil** (10 Mythril Bars) / **Orichalcum Anvil** (12) | every hardmode recipe below needs it ("Mythril Anvil" in the game's recipe = either) |
-| 6 | **Adamantite or Titanium**: needs the tier-2 pick; **Adamantite/Titanium Forge** = Hellforge + 30 ore (Mythril Anvil); bars 4 ore | the best pre-mech armour: Titanium ranged set 49 defense, Adamantite 36 (engine) |
+| 6 | **Adamantite or Titanium**: needs the tier-2 pick (Mythril Pickaxe 150 / Orichalcum); **Adamantite/Titanium Forge** = **a Hellforge item** + 30 ore (Mythril Anvil); bars 4 ore | the best pre-mech armour: Titanium ranged set 49 defense, Adamantite 36 (engine). The Hellforge comes from an Underworld ruin: `mine {x, y, allow_station: true}` then `pick_up_items` (pick power 65 down there) |
 | 7 | **Armour**: ranged helmet (Mask/Hat) + breastplate + leggings of the best tier | Cobalt 23, Mythril 27, Palladium 32, Adamantite 36, Titanium 49 defense (engine, set bonus included) |
 | 8 | **Souls of Night** (and Light) from underground Corruption (Hallow) enemies, hardmode | the summons; Soul of Night also Demon Wings |
-| 9 | **Daedalus Stormbow** (Hallowed Mimic, 1 in 5) if one shows up; otherwise the best Repeater | the Destroyer weapon (benchmarks: ~10x the damage of a repeater or musket there) |
+| 9 | **Daedalus Stormbow** (Hallowed Mimic, 1 in 5) if one shows up | the Destroyer weapon: in the engine nothing else the character can get before a mechanical boss came close ([bosses/destroyer.md](bosses/destroyer.md), "Without a Stormbow"); without one, do the Twins first |
 | 10 | **Wings** (Soul of Flight from Wyverns in the sky; Angel/Demon Wings = 10 Feather + 20 Soul of Flight + 15 Soul of Light/Night, Mythril Anvil) | mobility: every Destroyer guide flies above it; without wings this character can only run |
 | 11 | **Greater Healing Potions** (3 Bottled Water + 3 Pixie Dust + 1 Crystal Shard → 3, at a Bottle; Hallow) | 150 instead of 100 per potion, the same one-a-minute sickness |
 | 12 | **The Destroyer** (Mechanical Worm), then **the Twins** (Mechanical Eye), then **Skeletron Prime** (Mechanical Skull) | below |
@@ -53,8 +53,11 @@ Character going in (see [gear-plan.md](gear-plan.md)): ranged (Musket, Platinum 
      Jester's (pierce, Fallen Star), Cursed (150 + 1 Cursed Flame, Mythril Anvil), Ichor (Crimson only), Holy (200 +
      3 Pixie Dust + 1 Unicorn Horn, Mythril Anvil).
    - **Daedalus Stormbow**: arrows rain from the sky above the cursor (2-4 per shot for one arrow). Only from Hallowed
-     Mimics: a 1/5 drop. The engine benchmark ([bosses/destroyer.md](bosses/destroyer.md)) says it is THE Destroyer
-     weapon (it hits many segments at once); a repeater or the Musket barely dented it.
+     Mimics: a 1/5 drop. The fastest Destroyer weapon (~3 min kills, works from a stone box), but not needed: the
+     **Adamantite/Titanium Repeater** with piercing (Unholy) or exploding (Hellfire) arrows and all potion buffs
+     won 3 of 3 in the open ([bosses/destroyer.md](bosses/destroyer.md)). Wooden Arrows don't pierce: half the boss.
+   - **Hellfire Arrows** (100 Wooden Arrows + 1 Hellstone Bar, Anvil): the cheap bulk ammo for it (a kill takes
+     600-900 arrows; Unholy costs a Worm Tooth per 5).
    - **Megashark** = Minishark + Illegal Gun Parts + 5 Shark Fin + 20 Soul of Might (Mythril Anvil): needs the
      Destroyer's souls; the best gun until Plantera. Minishark and Illegal Gun Parts from the Arms Dealer.
    - Later: Hallowed Repeater (12 Hallowed Bars).
@@ -79,15 +82,17 @@ Summons are crafted at a **Mythril/Orichalcum Anvil** (game recipes):
 | **Skeletron Prime** | Mechanical Skull | 30 Bone + 5 Iron/Lead Bar + 3 Soul of Light + 3 Soul of Night | 28000 + 4 arms | 25-40 Soul of Fright, 15-30 Hallowed Bar |
 
 **Order: the Destroyer first.** It is the usual first mechanical boss for ranged players: one big slow-to-turn target
-that piercing arrows and the Stormbow shred, and its Souls of Might make the Megashark. Then the Twins (two fast eyes,
+that piercing arrows shred (no wings needed: the Twins lost every fight on foot), and its Souls of Might make the Megashark. Then the Twins (two fast eyes,
 two phases: needs mobility), then Skeletron Prime (a spinning head plus four arms; dangerous at close range). The
 Hallowed Bars from the first kill give Hallowed armour/Repeater, which makes the next two easier.
 
 Readiness from the engine benchmarks:
 
-- **The Destroyer** ([bosses/destroyer.md](bosses/destroyer.md)): Daedalus Stormbow + Unholy Arrows, `kill_minions`,
-  fought from a stone sky box (`shelter {mode: "box"}`): Titanium armour 3 of 3, Adamantite 2 of 3, Cobalt only with
-  all buffs + Greater Healing Potions (2 of 3). Without a Stormbow (repeater, Musket) it is not winnable yet.
+- **The Destroyer** ([bosses/destroyer.md](bosses/destroyer.md)): **without a Stormbow** an **Adamantite Repeater**
+  with Unholy or Hellfire Arrows in the open 3-row platform arena won 3 of 3 with Titanium or Adamantite armour,
+  Regeneration + Endurance + Archery + Ironskin and Greater Healing Potions (4.5-7 min; with Ironskin only 0 of 3;
+  Wooden Arrows, Onyx Blaster, Shotgun, Minishark, Clockwork Assault Rifle too weak; Star Cannon strong but ~600
+  Fallen Stars a kill). With a Daedalus Stormbow: the stone sky box (`shelter {mode: "box"}`), Titanium 3 of 3.
 - **The Twins** ([bosses/twins.md](bosses/twins.md)): on foot they lost every fight (their dashes are 4x the run
   speed); with **wings** + Lightning Boots, Hallowed armour, 500 life and `kite keep_distance 20,
   target_part spazmatism_first` they won 2 of 3. So: wings before the Twins.
@@ -95,10 +100,30 @@ Readiness from the engine benchmarks:
 
 ## What the mod already covers / gaps
 
-- Altars: `mine`/`collect` refuse protected tiles; a Demon Altar is a crafting station. Breaking one with the Pwnhammer
-  needs a hammer action on a 3x2 altar: not verified yet (test in a dev instance before instance 0).
-- Ores, smelting, anvils, crafting, equip: existing tools (`mine_vein`, `craft`, `place`, `equip`). Hardmode ore glyphs
-  in `get_map`/`find {category: "ore"}`: not verified.
+- **Altars** (verified in the engine, scenario `67-hardmode-altar-ore-chain.json`): `collect {x, y, allow_altar: true}`
+  walks within reach and smashes the altar with the best hammer (the Pwnhammer: 1-2 s of swings). It is refused before
+  Hardmode and with a hammer below power 80 (vanilla: such a hit does nothing and hurts the player), and without
+  `allow_altar` (`mine` on an altar says to use collect). report.reason: "smashed the Demon Altar: the world has been
+  blessed with Cobalt (pick power 100); Wraiths may spawn ..."; report.result `{blessing, altarsSmashed}`. In 3 engine
+  smashes no Wraith appeared within the 6 s collect window; they can come later: keep auto-defend on and look with
+  `get_entities` before the next altar.
+- **Hellforge for the Adamantite Forge**: the recipe consumes a Hellforge item, and stations are protected.
+  `mine {x, y, allow_station: true}` breaks one station outside NPC houses and the spawn area (never chests or doors);
+  then `pick_up_items`. The Hellforge at the Underworld ruin where Hellstone was smelted is the obvious one (smelt
+  everything first: it is gone afterwards).
+- **The chain with the real tools** (scenario 67, passes, ~200 game s): `find {category: "ore"}` lists the new ores
+  ("Cobalt", "Mythril", "Adamantite"); `mine_vein` refuses a tier the pick can't mine ("too hard (needs pick power
+  110)"); Molten Pickaxe (100) → Cobalt; 15 Cobalt Bars (3 ore each, Furnace) → Cobalt Pickaxe (110) → Mythril;
+  25 Mythril Bars (4 ore, Furnace) → Mythril Anvil (10, at an Iron Anvil) + Mythril Pickaxe (15, Mythril Anvil, 150)
+  → Adamantite; Adamantite Forge (30 ore + Hellforge, Mythril Anvil), `place`d; Adamantite Bars (4 ore at the forge)
+  → Adamantite Mask (12) → `equip`. Ore needed for that minimum: 45 Cobalt, 100 Mythril, 78 Adamantite; the whole
+  Titanium/Adamantite ranged set is 54 bars = 216 ore more.
+- Recipes read from the game: Cobalt/Palladium Bar 3 ore, Mythril/Orichalcum 4, Adamantite/Titanium 4 (Adamantite
+  Forge); Cobalt Pickaxe/Drill 15 bars, Mythril Pickaxe 15; Mythril Anvil 10 Mythril Bars at an Anvil; Adamantite
+  Mask 12, Breastplate 24, Leggings 18; Holy Arrow = 200 Wooden Arrow + 3 Pixie Dust + 1 Unicorn Horn (not Fallen
+  Stars); Cursed Arrow 150 + 1 Cursed Flame; Crystal Bullet 100 Musket Ball + 1 Crystal Shard, Cursed Bullet 150 + 1
+  Cursed Flame (all Mythril Anvil); Star Cannon = Minishark + 20 Meteorite Bar + 5 Fallen Star (Anvil); Onyx Blaster =
+  Shotgun + 2 Dark Shard + 10 Soul of Night (Mythril Anvil; Dark Shard: desert Mummies in Hardmode).
 - Wraiths, Possessed Armor and other hardmode enemies: auto-defend and `attack` as for any enemy.
 - Mechanical bosses: `attack target "boss"` knows the Destroyer (segment targeting, Probes, sky aim for the Stormbow,
   [bosses/destroyer.md](bosses/destroyer.md)); the Twins and Skeletron Prime fall back to the generic boss kiting.

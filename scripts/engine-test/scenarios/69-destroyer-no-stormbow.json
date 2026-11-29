@@ -1,0 +1,225 @@
+{
+ "name": "The Destroyer without a Stormbow: open platform rows, full ranged kit, whole fight",
+ "why": "benchmark: can the character beat the Destroyer with weapons it can make or buy before the first mechanical boss (Adamantite Repeater, Onyx Blaster, Star Cannon), in Titanium + Ranger Emblem with Ironskin/Regeneration/Endurance/Archery and Greater Healing Potions, over a whole night (500 game s). Mortal, 400 life. Results: docs/bosses/destroyer.md",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -250
+ },
+ "terrain": [
+  {
+   "x1": -30,
+   "y1": -80,
+   "x2": 390,
+   "y2": 12,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 360,
+   "y2": 0,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -8,
+   "x2": 360,
+   "y2": -8,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -16,
+   "x2": 360,
+   "y2": -16,
+   "tile": "Platforms"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 180,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Adamantite Repeater"
+   },
+   {
+    "name": "Onyx Blaster"
+   },
+   {
+    "name": "Star Cannon"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 2997
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 2997
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Exploding Bullet",
+    "count": 999
+   },
+   {
+    "name": "Fallen Star",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 30
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 400,
+  "wear": [
+   "Titanium Mask",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Ranger Emblem"
+  ],
+  "life": 400,
+  "clear_buffs": true,
+  "time": "19:45",
+  "hardmode": true,
+  "god": false,
+  "boss": "The Destroyer",
+  "buffs": [
+   {
+    "name": "Regeneration",
+    "seconds": 600
+   },
+   {
+    "name": "Endurance",
+    "seconds": 600
+   },
+   {
+    "name": "Archery",
+    "seconds": 600
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 5
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Adamantite Repeater",
+    "ammo": "Unholy Arrow",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 358
+    },
+    "kill_minions": true
+   },
+   "run_s": 500,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "titanium kit adamantite repeater unholy kill_minions",
+    "params": {}
+   },
+   {
+    "label": "titanium kit adamantite repeater unholy",
+    "params": {
+     "kill_minions": false
+    }
+   },
+   {
+    "label": "titanium kit onyx exploding kill_minions",
+    "params": {
+     "weapon": "Onyx Blaster",
+     "ammo": "Exploding Bullet"
+    }
+   },
+   {
+    "label": "titanium kit star cannon kill_minions",
+    "params": {
+     "weapon": "Star Cannon",
+     "ammo": "Fallen Star"
+    }
+   },
+   {
+    "label": "titanium kit adamantite repeater hellfire kill_minions",
+    "params": {
+     "ammo": "Hellfire Arrow"
+    }
+   },
+   {
+    "label": "titanium kit adamantite repeater wooden kill_minions",
+    "params": {
+     "ammo": "Wooden Arrow"
+    }
+   },
+   {
+    "label": "adamantite kit adamantite repeater unholy kill_minions",
+    "params": {},
+    "setup": {
+     "wear": [
+      "Adamantite Mask",
+      "Adamantite Breastplate",
+      "Adamantite Leggings",
+      "Ranger Emblem"
+     ]
+    }
+   },
+   {
+    "label": "titanium no emblem, buffs, adamantite repeater unholy kill_minions",
+    "params": {},
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings"
+     ]
+    }
+   },
+   {
+    "label": "titanium kit without potion buffs (Ironskin only), adamantite repeater unholy kill_minions",
+    "params": {},
+    "setup": {
+     "buffs": []
+    }
+   }
+  ]
+ }
+}
