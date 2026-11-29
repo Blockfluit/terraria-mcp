@@ -57,7 +57,8 @@
     "name": "Dirt Block",
     "count": 50
    }
-  ]
+  ],
+  "forget_map": true
  },
  "settle_s": 1,
  "steps": [

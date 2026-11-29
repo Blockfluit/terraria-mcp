@@ -27,18 +27,22 @@ public static class AirEscape
 
     /// <summary>Walk out (build/dig) instead of steering the swim?</summary>
     /// <param name="wayFound">The swim/wade search found known air (<see cref="SurfaceChoice.Found"/>).</param>
-    public static bool Wanted(bool wayFound, int breath, int breathMax) =>
-        breathMax > 0 && (!wayFound || breath < EscapeBelow * breathMax);
+    /// <param name="standing">That air can be stood in (<see cref="SurfaceChoice.Standing"/>); air only at the top of a
+    /// water jump means sinking back every time: walk out (a platform at the surface) instead.</param>
+    public static bool Wanted(bool wayFound, int breath, int breathMax, bool standing = true) =>
+        breathMax > 0 && (!wayFound || !standing || breath < EscapeBelow * breathMax);
 
     /// <summary>Body positions (feet-left, 2x3) within <paramref name="radius"/> where the player could breathe: every
     /// body cell known and free of solid tiles, lava and hazards, the head row free of water/honey. The walk's planner
-    /// decides which of them it can stand at (on ground, or on a platform/block it places).</summary>
+    /// decides which of them it can stand at (on ground, or on a platform/block it places). Never the body's own
+    /// position: the reflex runs because the game says the head is under there (a walk "to" it succeeded at once,
+    /// every tick, while the player drowned: seen in play when the grid showed a thin top water cell as dry).</summary>
     public static HashSet<TilePoint> Stands(ITileGrid g, TilePoint body, int radius = Radius)
     {
         var set = new HashSet<TilePoint>();
         for (int y = body.Y - radius; y <= body.Y + radius; y++)
             for (int x = body.X - radius; x <= body.X + radius; x++)
-                if (Breathable(g, new TilePoint(x, y))) set.Add(new TilePoint(x, y));
+                if ((x != body.X || y != body.Y) && Breathable(g, new TilePoint(x, y))) set.Add(new TilePoint(x, y));
         return set;
     }
 

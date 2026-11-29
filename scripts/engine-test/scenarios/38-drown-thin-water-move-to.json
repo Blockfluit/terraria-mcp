@@ -1,0 +1,109 @@
+{
+ "name": "move_to along the bottom of a 56-wide basin whose top water row is under half full: never drowns",
+ "why": "the planner reads the basin's thin top water row as air (head dry: no breath limit on the route) while vanilla drowns in it. The player starts in the water: surfacing first (StartWet: a platform at the surface), then the wade to the far rim, with the surfacing reflex over move_to's route whenever the breath runs low",
+ "anchor": {
+  "dx": -1250
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -25,
+    "x2": 90,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -6,
+    "y1": 1,
+    "x2": 72,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": -6,
+    "y1": -8,
+    "x2": -1,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 56,
+    "y1": -8,
+    "x2": 72,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 0,
+    "y1": -1,
+    "x2": 55,
+    "y2": 0,
+    "liquid": "water"
+   },
+   {
+    "x1": 0,
+    "y1": -2,
+    "x2": 16,
+    "y2": -2,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "forget_map": true,
+  "x": 2,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Dirt Block",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 3,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 60,
+    "y": -9
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 25
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true,
+  "near": {
+   "x": 60,
+   "y": -9,
+   "tol": 2
+  }
+ }
+}
