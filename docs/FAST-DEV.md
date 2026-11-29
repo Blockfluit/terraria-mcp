@@ -238,8 +238,10 @@ instances in parallel. A scenario:
   `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Wings and boots route ([hardmode-plan.md](hardmode-plan.md),
   "Wings, boots, Hallowed and Chlorophyte gear"): `77-wyvern-sky-fight.json` (a spawned Wyvern on a sky floor at y 215:
   armour, buffs, arrows, strategies), `78-sky-farm-idle.json` (5 min idle there with natural Harpy/Wyvern spawns, noon vs
-  night: Feathers and Souls of Flight per run), `79-goblin-army.json` (a Goblin Army on a 600-wide floor over the world
-  spawn: pre-hardmode and post-WoF kits, floor vs platform perch), `80-soul-farm-cavern.json` (5 min idle in a lit
+  night: Feathers and Souls of Flight per run), `79-goblin-army.json` / `79-goblin-army-defend.json` (a Goblin Army on a
+  600-wide floor over the world spawn: attack rounds vs standing with auto-defend; pre-hardmode, town-NPC, Molten and
+  post-WoF kits, floor vs platform perch), `81-sky-tower-build.json` (pass/fail: a build_platforms staircase 360 tiles
+  up to sky height), `82-chlorophyte-megashark-chain.json` (pass/fail: Pickaxe Axe, Chlorophyte, bullets, Megashark), `80-soul-farm-cavern.json` (5 min idle in a lit
   cavern-layer Pearlstone / Ebonstone tunnel: Souls of Light / Night). Hardmode chain (pass/fail):
   `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
   Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a

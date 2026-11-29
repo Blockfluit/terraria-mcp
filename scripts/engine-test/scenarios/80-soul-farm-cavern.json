@@ -1,9 +1,9 @@
 {
  "name": "Soul farm: idle in a lit cavern-layer tunnel of Pearlstone (Hallow) / Ebonstone (Corruption), natural hardmode spawns",
- "why": "benchmark: Souls of Light (Hallow) and Night (Corruption) drop 1 in 5 from most enemies killed in the cavern layer while the player is in that biome (hardmode). How fast do they come to a character that waits in a 140x14 lit tunnel with auto-defend (Adamantite kit, Unholy Arrows), 5 game minutes, then pick_up_items? Built 220 tiles under the surface layer (cavern layer on the large world) inside a box of the biome's stone, so the biome counts (get_state biome). Results: docs/hardmode-plan.md (Wings)",
+ "why": "benchmark: Souls of Light (Hallow) and Night (Corruption) drop 1 in 5 from most enemies killed in the cavern layer while the player is in that biome (hardmode). How fast do they come to a character that waits in a 140x14 lit tunnel with auto-defend (Adamantite kit, Unholy Arrows), 5 game minutes, then pick_up_items? Built 400 tiles under the surface layer (220 was still above the cavern layer: 97 kills, no soul) (cavern layer on the large world) inside a box of the biome's stone, so the biome counts (get_state biome). Results: docs/hardmode-plan.md (Wings) No background walls: player-placed walls stop natural spawns (the first Pearlstone Brick wall version had no spawn at all). The box of the biome's stone is 260x120 (a whole screen and more) so nothing of the surroundings decides the biome; check get_state biome.",
  "anchor": {
   "dx": -1500,
-  "below_surface": 220
+  "below_surface": 400
  },
  "report": true,
  "bench_items": [
@@ -16,10 +16,10 @@
  "setup": {
   "place_tiles": [
    {
-    "x1": -20,
-    "y1": -40,
-    "x2": 160,
-    "y2": 20,
+    "x1": -60,
+    "y1": -75,
+    "x2": 200,
+    "y2": 45,
     "tile": "Pearlstone"
    },
    {
@@ -28,13 +28,6 @@
     "x2": 140,
     "y2": -1,
     "clear": true
-   },
-   {
-    "x1": 0,
-    "y1": -14,
-    "x2": 140,
-    "y2": -1,
-    "wall": "PearlstoneBrick"
    },
    {
     "x1": 4,
@@ -243,10 +236,10 @@
     "setup": {
      "place_tiles": [
       {
-       "x1": -20,
-       "y1": -40,
-       "x2": 160,
-       "y2": 20,
+       "x1": -60,
+       "y1": -75,
+       "x2": 200,
+       "y2": 45,
        "tile": "Ebonstone"
       },
       {
@@ -255,13 +248,6 @@
        "x2": 140,
        "y2": -1,
        "clear": true
-      },
-      {
-       "x1": 0,
-       "y1": -14,
-       "x2": 140,
-       "y2": -1,
-       "wall": "EbonstoneUnsafe"
       },
       {
        "x1": 4,

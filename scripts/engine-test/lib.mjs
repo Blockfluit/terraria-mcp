@@ -238,7 +238,8 @@ export function benchRow(label, seen) {
     damage: r.damageTaken ?? g.damageTaken ?? null,
     potions: r.potionsUsed ?? g.potionsUsed ?? 0,
     hits: g.hits ?? null,
-    kills: r.killed ?? g.kills ?? null,
+    // An invasion run spans many attack/wait steps: the whole run's kills (god's counter), not the last attack's.
+    kills: seen.invasion ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
     hitsBy: g.hitsBy ?? null,
     dodges: r.dodges ?? g.defendDodges ?? 0,
     underFire: g.underFire ?? null,

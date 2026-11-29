@@ -337,6 +337,147 @@
      ],
      "y": -11
     }
+   },
+   {
+    "label": "pre-HM bow Unholy, floor, auto, 5 town NPCs",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Unholy Arrow"
+    },
+    "setup": {
+     "despawn": [
+      "Arms Dealer",
+      "Demolitionist",
+      "Nurse",
+      "Guide",
+      "Merchant"
+     ],
+     "spawn": [
+      {
+       "npc": "Arms Dealer",
+       "x": 140,
+       "y": 0
+      },
+      {
+       "npc": "Demolitionist",
+       "x": 145,
+       "y": 0
+      },
+      {
+       "npc": "Nurse",
+       "x": 150,
+       "y": 0
+      },
+      {
+       "npc": "Guide",
+       "x": 155,
+       "y": 0
+      },
+      {
+       "npc": "Merchant",
+       "x": 160,
+       "y": 0
+      }
+     ]
+    }
+   },
+   {
+    "label": "pre-HM Molten armour + Molten Fury Hellfire, 400 life, buffs, floor, auto",
+    "params": {
+     "weapon": "Molten Fury",
+     "ammo": "Hellfire Arrow"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Molten Fury"
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 300
+      },
+      {
+       "name": "Healing Potion",
+       "count": 20
+      },
+      {
+       "name": "Ironskin Potion",
+       "count": 2
+      }
+     ],
+     "wear": [
+      "Molten Helmet",
+      "Molten Breastplate",
+      "Molten Greaves",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "post-WoF Titanium + buffs, GHP, floor, auto",
+    "params": {
+     "weapon": "Adamantite Repeater",
+     "ammo": "Unholy Arrow",
+     "heal_below": 0.6
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Adamantite Repeater"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Hermes Boots"
+     ],
+     "life_max": 400,
+     "life": 400,
+     "hardmode": true,
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 480
+      }
+     ]
+    }
    }
   ]
  }
