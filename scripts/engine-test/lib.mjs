@@ -103,7 +103,9 @@ export function check(expect = {}, seen) {
   for (const [key, spec] of Object.entries(expect.result ?? {})) {
     // result: {field: comparison} on the last task's report.result, e.g. {"placed": ">=58", "platformsUsed": "<=3"}.
     const v = report?.result?.[key];
-    if (typeof v !== "number" || !compare(spec, v)) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
+    // A boolean spec must be equal (e.g. dig_shaft's "reached": true); anything else is a numeric comparison.
+    const ok = typeof spec === "boolean" ? v === spec : typeof v === "number" && compare(spec, v);
+    if (!ok) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
   }
   if (expect.reason_contains !== undefined && !(report?.reason ?? "").includes(expect.reason_contains))
     f.push(`reason '${report?.reason ?? ""}' does not contain '${expect.reason_contains}'`);

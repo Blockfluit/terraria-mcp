@@ -141,6 +141,7 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
         _finishing = true;
         if (Line(ctx, here)) return GameTaskStatus.Running;
         _reached = here.Y >= _targetY - 1;
+        StopPlacing(ctx.Player);
         if (_reached || _stopped == null)
         {
             Reason = null;
@@ -181,34 +182,79 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
     {
         if (_work != null) return TickWork(ctx, here) == null;
         var p = ctx.Player;
-        if (_lining == null || p.velocity.Y != 0f || p.velocity.X != 0f && Math.Abs(p.velocity.X) > 0.5f) return false;
-        if (_liningFailures >= MaxLiningFailures) return false;
+        if (_lining == null || p.velocity.Y != 0f || Math.Abs(p.velocity.X) > 0.5f || _liningFailures >= MaxLiningFailures)
+        {
+            StopPlacing(p);
+            return false;
+        }
         int ropeSlot = HeldItemLease.RopeSlot(p), platSlot = PlatformSlot(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        if (_placeAt is { } at)
+        {
+            // Placing directly (the item's own use time, ~6 ropes a second; a PlaceTask per tile took ~0.6 s each).
+            var t = ctx.Grid.Get(at);
+            bool done = _job.Kind == LiningKind.Rope ? t.Rope : t.Kind == TileKind.Platform;
+            if (done)
+            {
+                if (_job.Kind == LiningKind.Rope) _ropesPlaced++;
+                else _platformsPlaced++;
+                _placeAt = null;
+                // Let go for a tick: a fresh press for the next one (whether or not the item auto-reuses).
+                ControlState.Pending = default;
+                return true;
+            }
+            else if (++_placeTicks > PlaceTicks)
+            {
+                _lining.Refused(at);
+                _liningFailures++;
+                _placeAt = null;
+            }
+            else return Press(p, _job.Kind == LiningKind.Rope ? ropeSlot : platSlot, at);
+        }
         var ropeReach = ToolReach.Of(p, ropeSlot);
         var platReach = ToolReach.Of(p, platSlot);
         var pick = HeldItemLease.BestPickaxe(p);
         var job = _lining.Next(ctx.Grid, here,
             t => ropeReach is { } r && Reach.FromKinematics(k, t, r),
             t => platReach is { } r && Reach.FromKinematics(k, t, r));
-        if (job is not { } j) return false;
-        _job = j;
-        switch (j.Kind)
+        if (job is not { } j || (j.Kind == LiningKind.Rope && ropeSlot < 0) || (j.Kind == LiningKind.Platform && platSlot < 0)
+            || (j.Kind == LiningKind.Clear && pick < 0))
         {
-            case LiningKind.Rope when ropeSlot >= 0:
-                _work = new PlaceTask(p, ropeSlot, j.At);
-                break;
-            case LiningKind.Platform when platSlot >= 0:
-                _work = new PlaceTask(p, platSlot, j.At);
-                break;
-            case LiningKind.Clear when pick >= 0:
-                _work = new MineTask(new List<TilePoint> { j.At }, name: "dig_shaft");
-                break;
-            default:
-                return false;
+            StopPlacing(p);
+            return false;
         }
+        _job = j;
         Progress = $"lining the shaft: {(j.Kind == LiningKind.Clear ? "clearing" : "placing a " + j.Kind.ToString().ToLowerInvariant() + " at")} {j.At}";
-        return TickWork(ctx, here) == null;
+        if (j.Kind == LiningKind.Clear)
+        {
+            StopPlacing(p);
+            _work = new MineTask(new List<TilePoint> { j.At }, name: "dig_shaft");
+            return TickWork(ctx, here) == null;
+        }
+        _placeAt = j.At;
+        _placeTicks = 0;
+        return Press(p, j.Kind == LiningKind.Rope ? ropeSlot : platSlot, j.At);
+    }
+
+    public const int PlaceTicks = 90;
+    private TilePoint? _placeAt;
+    private int _placeTicks;
+    private readonly HeldItemLease _lease = new();
+
+    /// <summary>Hold the item and use it at the cell, standing still.</summary>
+    private bool Press(Player p, int slot, TilePoint at)
+    {
+        var intent = default(ControlIntent);
+        intent.CursorTile = at;
+        intent.UseItem = _lease.Hold(p, slot);
+        ControlState.Pending = intent;
+        return true;
+    }
+
+    private void StopPlacing(Player p)
+    {
+        _placeAt = null;
+        if (_lease.Active) _lease.Restore(p);
     }
 
     /// <summary>Tick the lining sub-task; null while it runs.</summary>
@@ -243,6 +289,7 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
 
     public void OnCancel(GameCtx ctx)
     {
+        StopPlacing(ctx.Player);
         _walk?.OnCancel(ctx);
         _explore?.OnCancel(ctx);
         _work?.OnCancel(ctx);
@@ -251,6 +298,7 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
 
     private GameTaskStatus Fail(string why)
     {
+        StopPlacing(Main.LocalPlayer);
         Reason = why;
         ControlState.Pending = default;
         return GameTaskStatus.Failed;
