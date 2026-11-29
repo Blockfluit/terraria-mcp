@@ -1226,7 +1226,9 @@ public static class Pathfinder
             return true;
         }
 
-        private bool RopeCell(int x, int y) => (_t.F(x, y) & TileCache.Occupied) != 0 && _t.Rope(x, y);
+        /// <summary>Read through, never classified: probing for rope around every stand must not add to the cells the
+        /// search "saw" (TileCache.Seen decides SawUnknown and with it the DigUnknown retry).</summary>
+        private bool RopeCell(int x, int y) => _t.Rope(x, y);
 
         /// <summary>
         /// Ride a rope that already hangs here (a main shaft's, an earlier descent's): grab it from this stand (walking
