@@ -1,0 +1,156 @@
+{
+ "name": "set_reflexes on_respawn is a run_plan started by the respawn; a death ends the running plan",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -40,
+    "y1": -90,
+    "x2": 90,
+    "y2": -31,
+    "clear": true
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true,
+  "god": false
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "on_respawn": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "select_hotbar",
+      "params": {
+       "slot": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "place_tiles": [
+     {
+      "x1": 18,
+      "y1": -14,
+      "x2": 32,
+      "y2": 0,
+      "tile": "Stone"
+     },
+     {
+      "x1": 20,
+      "y1": -14,
+      "x2": 30,
+      "y2": -1,
+      "clear": true
+     },
+     {
+      "x1": 20,
+      "y1": -10,
+      "x2": 30,
+      "y2": -1,
+      "liquid": "lava"
+     }
+    ],
+    "x": 24,
+    "y": -1,
+    "clear_inventory": true,
+    "life": 60
+   },
+   "wait": false
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 40
+      }
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "get_task",
+   "think_s": 40,
+   "expect_reply": {
+    "lastFinished.name": "run_plan",
+    "lastFinished.status": "succeeded",
+    "lastFinished.result.name": "on_respawn",
+    "lastFinished.result.done": "==2"
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "on_respawn": []
+   }
+  }
+ ],
+ "expect": {
+  "recent_contains": [
+   "on_respawn succeeded",
+   "run_plan cancelled: player_died"
+  ]
+ }
+}

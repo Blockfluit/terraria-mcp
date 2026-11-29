@@ -11,8 +11,12 @@ namespace LlmPlayer.Tasks;
 /// alternative (<see cref="WeaponFallback"/>, defense-aware, preferring the strategy's style), and switches back once
 /// it is usable again. With fallback off it stops instead (<see cref="StopReason"/>). Without a chosen weapon it picks
 /// the best one (re-chosen every second, the old auto behaviour). A chosen ammo is put first in vanilla's ammo order
-/// (<see cref="AmmoOrder"/>) by swapping stacks; <see cref="Restore"/> swaps them back. Every switch is reported
-/// (<see cref="Switches"/>, a <c>weapon_switch</c> event and a recent event). Main thread only.
+/// (<see cref="AmmoOrder"/>) by swapping stacks; <see cref="Restore"/> swaps them back. A chosen ammo is the only ammo
+/// of its class fired: when it runs out attack stops (<see cref="AmmoWatch.AttackOutReason"/>) and auto-defend fights
+/// with its fallback weapon (<see cref="WeaponFallback.PickDefend"/>: set_reflexes fallback_weapon, else the best
+/// melee weapon) until it is restocked, warning early below <see cref="AmmoWatch.DefaultLowBelow"/>
+/// (<see cref="Watch"/>). Every switch is reported (<see cref="Switches"/>, a <c>weapon_switch</c> event and a recent
+/// event). Main thread only.
 /// </summary>
 public sealed class WeaponLoadout
 {
@@ -26,11 +30,13 @@ public sealed class WeaponLoadout
     private readonly bool _defend;
     private readonly SwapJournal<Item> _ammoSwaps = new();
     private readonly List<string> _switches = new();
+    private readonly Item? _fallbackWeapon;
+    private readonly HashSet<int> _strictSpare = new();
+    private AmmoSlot[]? _slots;
 
     private Weapon? _current;
     private int _age;
     private WeaponIssue _fallbackIssue; // None = not in fallback
-    private bool _ammoOut;
 
     public bool Fallback { get; }
     public AttackStrategy Strategy { get; }
@@ -41,14 +47,30 @@ public sealed class WeaponLoadout
     public IReadOnlyList<string> Switches => _switches;
     public bool Auto => _chosen == null;
 
+    /// <summary>A chosen ammo: only it is fired (never another stack of its class).</summary>
+    private bool Strict => _ammoType != 0;
+
+    /// <summary>Auto-defend with a chosen ammo: how much of it is left (low / out), updated every <see cref="Tick"/>.</summary>
+    public AmmoWatch? Watch { get; }
+
+    /// <summary>The weapon picked last.</summary>
+    public Weapon? Current => _current;
+
+    public string? AmmoName => _ammoName;
+
     /// <param name="weapon">The chosen weapon (an inventory item), or null = pick the best (auto).</param>
     /// <param name="ammo">The chosen ammo stack (its item type is what counts), or null = vanilla's order.</param>
     /// <param name="who">"attack" or "auto-defend", for the messages.</param>
     /// <param name="defend">Auto-defend's ammo rule: never fire <see cref="AmmoReserve"/> ammo, fire the cheapest stack
     /// when no ammo is chosen (a weapon with only reserved ammo left is out of ammo). Attack without a chosen ammo only
     /// puts unreserved ammo first when there is some.</param>
-    public WeaponLoadout(Item? weapon, Item? ammo, bool fallback, AttackStrategy strategy, string who = "attack", bool defend = false)
+    /// <param name="fallbackWeapon">Auto-defend: what to fight with when its weapon is unusable (set_reflexes
+    /// fallback_weapon), else the best melee weapon.</param>
+    public WeaponLoadout(Item? weapon, Item? ammo, bool fallback, AttackStrategy strategy, string who = "attack", bool defend = false,
+        Item? fallbackWeapon = null)
     {
+        _fallbackWeapon = fallbackWeapon;
+        if (defend && ammo != null) Watch = new AmmoWatch();
         _defend = defend;
         _chosen = weapon;
         _chosenName = weapon?.Name;
@@ -66,7 +88,10 @@ public sealed class WeaponLoadout
     public Weapon? Tick(Player p, int targetDefense, bool applyAmmo = true)
     {
         StopReason = null;
+        Refresh(p);
+        var ev = Watch?.Update(AmmoOrder.Count(_slots!, _ammoType)) ?? AmmoWatchEvent.None;
         var w = _chosen == null ? TickAuto(p, targetDefense) : TickChosen(p, targetDefense);
+        if (ev != AmmoWatchEvent.None) Announce(ev, w);
         if (w != null && applyAmmo && !ApplyAmmo(p)) return null;
         // Ammo order changes the shot's damage/speed (aim lead): refresh the stats.
         if (w != null) _current = w = CombatKit.Candidate(p, w.Slot, Spare) is { } c ? w with { Stats = c } : w;
@@ -90,17 +115,58 @@ public sealed class WeaponLoadout
     /// <summary>Put moved ammo stacks back where they were (only if both are still where we left them).</summary>
     public void Restore(Player p) => _ammoSwaps.Restore(p.inventory);
 
-    /// <summary>Ammo the usability checks must not count (auto-defend only).</summary>
-    private IReadOnlyCollection<int>? Spare => _defend ? AmmoReserve.Types : null;
+    /// <summary>Ammo the usability checks must not count (auto-defend only): the reserved ammo, and with a chosen ammo
+    /// every other item of its class.</summary>
+    private IReadOnlyCollection<int>? Spare => !_defend ? null : Strict ? _strictSpare : AmmoReserve.Types;
+
+    private void Refresh(Player p)
+    {
+        _slots = CombatKit.AmmoSlots(p);
+        if (_defend && Strict) AmmoOrder.StrictSpare(_slots, _ammoClass, _ammoType, AmmoReserve.Types, _strictSpare);
+    }
+
+    /// <summary>Auto-defend's chosen ammo got low / ran out / came back: a recent event (and a reflex or weapon_switch
+    /// event), once per change.</summary>
+    private void Announce(AmmoWatchEvent ev, Weapon? w)
+    {
+        var watch = Watch!;
+        string? using_ = w?.Item.Name;
+        switch (ev)
+        {
+            case AmmoWatchEvent.Low:
+                string low = AmmoWatch.LowMessage(_ammoName!, watch.Left, watch.LowBelow, _who);
+                RecentEvents.Add(low, sticky: true);
+                BridgeSystem.Emit(EventNames.Reflex, new { Kind = "ammo_low", Ammo = _ammoName, Left = watch.Left, Below = watch.LowBelow, Message = low });
+                break;
+            case AmmoWatchEvent.Out:
+                Switch(AmmoWatch.OutMessage(_ammoName!, using_, _who), _ammoName!, using_ ?? "nothing", sticky: true);
+                break;
+            case AmmoWatchEvent.Back:
+                Switch(AmmoWatch.BackMessage(_ammoName!, watch.Left, using_, _who), using_ ?? "nothing", _ammoName!);
+                break;
+        }
+    }
+
+    private int FallbackSlot(Player p) => _fallbackWeapon is { IsAir: false } f ? CombatKit.Locate(p, f) : -1;
+
+    /// <summary>Auto-defend's chosen ammo is gone: the switch is announced by <see cref="Announce"/>.</summary>
+    private bool AmmoOutAnnounced => Watch is { Out: true };
 
     private Weapon? TickAuto(Player p, int defense)
     {
         bool unusable = _current != null && !CombatKit.StillUsable(p, _current, Spare);
         if (_current != null && !unusable && --_age > 0) return Relocate(p, _current);
         var old = _current;
-        _current = CombatKit.BestWeapon(p, defense, Strategies.RequiredStyle(Strategy), _ammoClass, spare: Spare);
+        if (AmmoOutAnnounced)
+        {
+            // The chosen ammo ran out: never another ammo of its class; the fallback weapon (or the best melee one).
+            var pick = WeaponFallback.PickDefend(CombatKit.Candidates(p, null, Spare), FallbackSlot(p), defense);
+            _current = pick is { } c ? new Weapon(c.Slot, p.inventory[c.Slot], c) : null;
+        }
+        else _current = CombatKit.BestWeapon(p, defense, Strategies.RequiredStyle(Strategy), _ammoClass, spare: Spare);
         _age = RecheckTicks;
-        if (unusable && old != null && _current != null && !ReferenceEquals(old.Item, _current.Item))
+        // (an item used up or trashed turns to air in place: no name left to report)
+        if (unusable && !AmmoOutAnnounced && old != null && !old.Item.IsAir && _current != null && !ReferenceEquals(old.Item, _current.Item))
             Switch(WeaponFallback.SwitchMessage(old.Item.Name, Issue(p, old.Item), _current.Item.Name, _who), old.Item.Name, _current.Item.Name);
         return _current;
     }
@@ -118,8 +184,9 @@ public sealed class WeaponLoadout
             if (back)
             {
                 string from = _current?.Item.Name ?? "nothing";
+                bool ammoBack = _defend && Strict && _fallbackIssue == WeaponIssue.NoAmmo; // Announce says it
                 _fallbackIssue = WeaponIssue.None;
-                Switch(WeaponFallback.BackMessage(_chosenName!, _who), from, _chosenName!);
+                if (!ammoBack) Switch(WeaponFallback.BackMessage(_chosenName!, _who), from, _chosenName!);
             }
             else
             {
@@ -136,6 +203,7 @@ public sealed class WeaponLoadout
 
     private Weapon? PickFallback(Player p, int defense, WeaponIssue issue, int chosenSlot)
     {
+        if (_defend && Fallback) return PickDefendFallback(p, defense, issue, chosenSlot);
         var d = WeaponFallback.Decide(_chosenName!, chosenSlot, issue, Fallback,
             CombatKit.Candidates(p, chosenSlot >= 0 ? p.inventory[chosenSlot] : null, Spare), defense, Strategies.RequiredStyle(Strategy));
         _age = RecheckTicks;
@@ -153,6 +221,29 @@ public sealed class WeaponLoadout
         return _current = next;
     }
 
+    /// <summary>Auto-defend: fallback_weapon, else the best melee weapon, else the best other one.</summary>
+    private Weapon? PickDefendFallback(Player p, int defense, WeaponIssue issue, int chosenSlot)
+    {
+        _age = RecheckTicks;
+        var cands = CombatKit.Candidates(p, chosenSlot >= 0 ? p.inventory[chosenSlot] : null, Spare);
+        if (WeaponFallback.PickDefend(cands, FallbackSlot(p), defense) is not { } c)
+        {
+            StopReason = $"{_chosenName} unusable ({WeaponFallback.Describe(issue)}), and no other usable weapon";
+            _fallbackIssue = issue;
+            _current = null;
+            return null;
+        }
+        var next = new Weapon(c.Slot, p.inventory[c.Slot], c);
+        bool first = _fallbackIssue == WeaponIssue.None;
+        bool changed = first || _current == null || !ReferenceEquals(_current.Item, next.Item);
+        _fallbackIssue = issue;
+        // The chosen ammo running out is announced once by Announce ("… ran out, using …").
+        bool announced = first && issue == WeaponIssue.NoAmmo && AmmoOutAnnounced;
+        if (changed && !announced)
+            Switch(WeaponFallback.SwitchMessage(_chosenName!, issue, next.Item.Name, _who), _current?.Item.Name ?? _chosenName!, next.Item.Name);
+        return _current = next;
+    }
+
     /// <summary>Make the chosen ammo the stack the current weapon fires next (no-op without a chosen ammo, or when the
     /// weapon uses another ammo class). False = stop (it ran out and fallback is off).</summary>
     public bool ApplyAmmo(Player p)
@@ -164,28 +255,18 @@ public sealed class WeaponLoadout
         switch (plan.Kind)
         {
             case AmmoPlanKind.Swap:
-                _ammoOut = false;
                 if (plan.A == p.selectedItem || plan.B == p.selectedItem) return true; // never move the held item
                 _ammoSwaps.Swap(p.inventory, plan.A, plan.B);
                 return true;
             case AmmoPlanKind.Ready:
-                _ammoOut = false;
                 return true;
             default: // Missing (WrongAmmo can't happen: the command checked the class)
-                if (!Fallback)
-                {
-                    StopReason = $"{_ammoName} ran out, fallback is off";
-                    return false;
-                }
-                if (!_ammoOut)
-                {
-                    _ammoOut = true;
-                    int alt = _defend ? AmmoOrder.PickSparing(slots, _ammoClass, AmmoReserve.Types, cheapest: true)
-                        : AmmoOrder.Alternative(slots, _ammoClass, _ammoType);
-                    if (alt >= 0)
-                        Switch(WeaponFallback.AmmoSwitchMessage(_ammoName!, p.inventory[alt].Name, _who), _ammoName!, p.inventory[alt].Name);
-                }
-                return _defend ? ApplySparing(p, w) : true;
+                // The LLM named this ammo: never fire another of its class instead (seen in game: Wooden Arrows ran
+                // out and auto-defend went on with Flaming Arrows, 197 -> 40 in one trip). attack stops; auto-defend
+                // never gets here with a weapon of this class (other ammo of it is spared, so it's out of ammo and the
+                // fallback weapon fights).
+                StopReason = _defend ? $"{_ammoName} ran out" : AmmoWatch.AttackOutReason(_ammoName!, CombatKit.AmmoClassName(_ammoClass));
+                return false;
         }
     }
 
@@ -215,10 +296,10 @@ public sealed class WeaponLoadout
             it.mana > 0, it.mana <= 0 || p.CheckMana(it, -1, false, true), c is { Usable: true });
     }
 
-    private void Switch(string message, string from, string to)
+    private void Switch(string message, string from, string to, bool sticky = false)
     {
         _switches.Add(message);
-        RecentEvents.Add(message);
+        RecentEvents.Add(message, sticky);
         BridgeSystem.Emit(EventNames.WeaponSwitch, new { By = _who, From = from, To = to, Message = message });
     }
 }

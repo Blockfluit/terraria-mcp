@@ -1,0 +1,97 @@
+{
+ "name": "attack with named Wooden Arrows: they run out mid-fight -> the task stops, the Flaming Arrows stay",
+ "why": "LLM decides strategy: a named ammo is never silently replaced by other ammo of its class",
+ "anchor": {
+  "dx": 640
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -20,
+    "x2": 40,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": -40,
+    "y1": 0,
+    "x2": 40,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wooden Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 3
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 100
+   }
+  ],
+  "time": "noon",
+  "no_spawns": true,
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Zombie",
+      "x": -12,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "nearest",
+    "weapon": "Wooden Bow",
+    "ammo": "Wooden Arrow"
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "clear_hostiles": true
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "reason_contains": "Wooden Arrow ran out (ammo was named",
+  "inventory": {
+   "Flaming Arrow": ">=100"
+  }
+ }
+}

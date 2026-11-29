@@ -1,0 +1,127 @@
+{
+ "name": "control for run_plan: the same six steps as separate calls with 3 game s of thinking before each next call",
+ "why": "the time run_plan saves: compare this scenario's game seconds with 100-plan-six-steps",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 30,
+    "y": -1
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 33,
+    "y": -1
+   },
+   "timeout_s": 60,
+   "think_s": 3
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Torch",
+    "count": 1
+   },
+   "timeout_s": 60,
+   "think_s": 3
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Stone Block",
+    "x": 27,
+    "y": -1
+   },
+   "timeout_s": 60,
+   "think_s": 3
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 60,
+   "think_s": 3
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 2
+   },
+   "timeout_s": 60,
+   "think_s": 3
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 3,
+   "y": -1,
+   "tol": 1
+  },
+  "alive": true,
+  "inventory": {
+   "Torch": ">=3",
+   "Dirt Block": ">=1",
+   "Stone Block": "<=9"
+  }
+ }
+}

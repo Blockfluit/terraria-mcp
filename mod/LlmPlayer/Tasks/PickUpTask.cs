@@ -104,6 +104,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             DropTarget(ctx);
         }
 
+        TrackIncoming(p);
         var candidates = Candidates(p, out var blocked);
         _blockedNow = blocked;
         bool madeRoom = false;
@@ -132,10 +133,19 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         if (++_elapsed > _timeoutTicks)
             return ReturnThenFinish(ctx, $"time limit ({_timeoutTicks / 60} s) reached with {candidates.Count} items left");
 
-        if (_target < 0 || !candidates.Contains(_target))
+        // Drops already flying in (vanilla's grab) come by themselves: walk on to the next one instead of standing to wait.
+        var open = candidates.Where(i => !_incoming.ContainsKey(i)).ToList();
+        if (open.Count == 0)
+        {
+            StopMove(ctx);
+            _target = -1;
+            ControlState.Pending = default;
+            return GameTaskStatus.Running;
+        }
+        if (_target < 0 || !open.Contains(_target))
         {
             DropTarget(ctx);
-            _target = candidates.MinBy(i => Dist2(p, Main.item[i]));
+            _target = open.MinBy(i => SweepCost(p, Main.item[i]));
             _targetType = Main.item[_target].type;
             _targetName = Main.item[_target].Name;
             _targetStack = Main.item[_target].stack;
@@ -143,6 +153,14 @@ public sealed class PickUpTask : IGameTask<GameCtx>
 
         var item = Main.item[_target];
         _targetWasClose = item.beingGrabbed || InGrabRange(p, item);
+        if (item.beingGrabbed && open.Count > 1)
+        {
+            // Flying in already: it follows the player; on to the next drop without stopping.
+            _incoming[_target] = (_targetType, _targetName, _targetStack, 0);
+            _target = -1;
+            _targetWasClose = false;
+            return GameTaskStatus.Running; // the walk is dropped when the next target is picked (next tick)
+        }
         if (_targetWasClose)
         {
             // Vanilla pulls it in; stand still and wait.
@@ -290,6 +308,44 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             (int)it.position.X, (int)it.position.Y, it.width, it.height);
 
     private static float Dist2(Player p, Item it) => (it.Center - p.Center).LengthSquared();
+
+    /// <summary>Drops behind the run count this many tiles farther: a sweep picks up what lies ahead first instead of
+    /// zigzagging to whatever is a tile nearer behind (each turn a full stop: "pick_up_items: 9 full stops mid-path, 40
+    /// per minute of walking").</summary>
+    public const float BehindPenaltyTiles = 6f;
+
+    private static float SweepCost(Player p, Item it)
+    {
+        float d = (it.Center - p.Center).Length() / 16f;
+        float vx = p.velocity.X;
+        if (MathF.Abs(vx) >= 1f && MathF.Sign(it.Center.X - p.Center.X) == -MathF.Sign(vx)) d += BehindPenaltyTiles;
+        return d;
+    }
+
+    /// <summary>Drops seen flying in (vanilla grab) while the walk went on: item slot → (type, name, stack, ticks).</summary>
+    private readonly Dictionary<int, (int Type, string Name, int Stack, int Ticks)> _incoming = new();
+
+    /// <summary>A drop that was flying in and is gone was picked up; one that stopped coming (out of grab range again for
+    /// <see cref="GrabWaitTicks"/>) is a candidate again.</summary>
+    private void TrackIncoming(Player p)
+    {
+        if (_incoming.Count == 0) return;
+        foreach (var (i, e) in _incoming.ToList())
+        {
+            var it = Main.item[i];
+            if (!(it.active && it.type == e.Type))
+            {
+                _incoming.Remove(i);
+                _pickedUp++;
+                _picked.Add(e.Stack > 1 ? $"{e.Name} x{e.Stack}" : e.Name);
+                continue;
+            }
+            bool coming = it.beingGrabbed || InGrabRange(p, it);
+            int ticks = coming ? 0 : e.Ticks + 1;
+            if (ticks > GrabWaitTicks) _incoming.Remove(i);
+            else _incoming[i] = e with { Ticks = ticks };
+        }
+    }
 
     private static TilePoint Here(Player p)
     {

@@ -19,6 +19,9 @@ namespace LlmPlayer.Inventory;
 /// <item><see cref="FinishNote"/> (TaskRunner, when a task ends): the noticed items still lying there and still not
 /// fitting, as "inventory full: … not picked up — drop/trash something (e.g. …)". pick_up_items also notices the
 /// items in its whole radius.</item>
+/// <item>Digging tasks (<see cref="IFullInventoryPolicy"/>: dig_shaft, explore): with <c>ignore_junk</c> the common
+/// dug blocks (<see cref="DigJunk"/>) that don't fit are left lying without a note; dig_shaft / explore down pause
+/// (<see cref="PauseReason"/>) when a valuable drop still doesn't fit after the trash list had its go.</item>
 /// </list>
 /// </summary>
 public static class InventorySpace
@@ -29,7 +32,17 @@ public static class InventorySpace
     public static List<string> TrashWhenFull { get; set; } = new();
 
     private static readonly Dictionary<int, int> Noticed = new(); // item index -> type
+    private static readonly Dictionary<int, int> Ignored = new(); // item index -> type (ignore_junk)
     private static int _ticks, _trashes;
+
+    /// <summary>Set when the running digging task should stop because a valuable drop doesn't fit (null otherwise);
+    /// cleared when a task starts.</summary>
+    public static string? PauseReason { get; private set; }
+
+    private static IFullInventoryPolicy? Policy => LlmPlayer.Tasks.TaskHost.Runner.CurrentTask as IFullInventoryPolicy;
+
+    /// <summary>Drops that didn't fit this session (each inventory_full event): run_plan's stop_on "inventory_full".</summary>
+    public static int FullDrops { get; private set; }
 
     /// <summary>Empty main inventory slots (0-49).</summary>
     public static int FreeSlots(Player p)
@@ -44,6 +57,8 @@ public static class InventorySpace
     public static void BeginTask()
     {
         Noticed.Clear();
+        Ignored.Clear();
+        PauseReason = null;
         _trashes = 0;
         _ticks = 0;
     }
@@ -87,13 +102,31 @@ public static class InventorySpace
     public static bool Notice(Player p, int i)
     {
         var it = Main.item[i];
+        var pol = Policy;
+        var action = pol != null ? DigJunk.Decide(Traits(it), pol.IgnoreJunk, pol.PauseWhenFull) : FullDropAction.Note;
+        if (action == FullDropAction.Ignore)
+        {
+            Ignored[i] = it.type; // the shaft's own junk: left lying, no event, no note (ignore_junk)
+            return false;
+        }
         bool trashed = TryMakeRoom(p, it);
         if (trashed) return true;
         if (Noticed.TryGetValue(i, out int type) && type == it.type) return false;
+        if (action == FullDropAction.Pause && PauseReason == null)
+        {
+            var (px0, py0) = EntityReader.TileOf(it);
+            PauseReason = DigJunk.PauseReason(new LeftItem(it.Name, it.stack, px0, py0), FullInventory.Cheapest(Slots(p)), pol!.TaskName);
+            FullDrops++;
+            BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = px0, Y = py0, FreeSlots = FreeSlots(p), Paused = pol.TaskName });
+            RecentEvents.Add($"inventory full: {it.Name}{(it.stack > 1 ? $" x{it.stack}" : "")} at ({px0},{py0}) doesn't fit: {pol.TaskName} paused so it isn't lost");
+            PlayMetricsHost.M.NoteDroppedFull();
+            return false; // not in Noticed: the task's reason names it already
+        }
         Noticed[i] = it.type;
         PlayMetricsHost.M.NoteDroppedFull();
         var (x, y) = EntityReader.TileOf(it);
         string? hint = Suggest(p);
+        FullDrops++;
         BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = x, Y = y, FreeSlots = FreeSlots(p), Suggestion = hint });
         RecentEvents.Add($"inventory full: {it.Name}{(it.stack > 1 ? $" x{it.stack}" : "")} not picked up at ({x},{y})");
         return false;
@@ -153,6 +186,14 @@ public static class InventorySpace
                 left.Add(new LeftItem(it.Name, it.stack, x, y));
             }
         string? note = left.Count > 0 && p != null ? FullInventory.Note(left, Suggest(p)) : null;
+        var junk = new Dictionary<string, int>();
+        foreach (var (i, type) in Ignored)
+        {
+            var it = Main.item[i];
+            if (!it.active || it.type != type) continue;
+            junk[it.Name] = junk.GetValueOrDefault(it.Name) + it.stack;
+        }
+        if (DigJunk.IgnoredNote(junk) is { } jn) note = note == null ? jn : note + "; " + jn;
         BeginTask();
         return note;
     }
@@ -179,4 +220,17 @@ public static class InventorySpace
         }
         return list;
     }
+}
+
+/// <summary>A task's full-inventory rules (dig_shaft, explore): read by <see cref="InventorySpace"/> while it runs.</summary>
+public interface IFullInventoryPolicy
+{
+    /// <summary>Leave the common dug blocks (<see cref="DigJunk"/>) lying when they don't fit, without a note.</summary>
+    bool IgnoreJunk { get; }
+
+    /// <summary>Stop (the task reads <see cref="InventorySpace.PauseReason"/>) when a valuable drop doesn't fit.</summary>
+    bool PauseWhenFull { get; }
+
+    /// <summary>The tool to call again to go on ("dig_shaft", "explore down").</summary>
+    string TaskName { get; }
 }

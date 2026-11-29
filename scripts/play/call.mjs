@@ -1,4 +1,4 @@
-// Usage: node call.mjs [--port N] <method> '<json params>' [wait_s]  — calls the mod directly; with wait_s polls get_task
+// Usage: node call.mjs [--port N] [--read] <method> '<json params>' [wait_s]  — calls the mod directly; with wait_s polls get_task
 // until done. Port: --port, else TERRARIA_PORT, else 7878 (test instance N: 7878+N, see scripts/instance.sh port N).
 // Host: TERRARIA_HOST, else the WSL default gateway.
 import net from "node:net";
@@ -9,7 +9,15 @@ const argv = process.argv.slice(2);
 let port = Number(process.env.TERRARIA_PORT) || 7878;
 const pi = argv.indexOf("--port");
 if (pi >= 0) { port = Number(argv[pi + 1]); argv.splice(pi, 2); if (!(port > 0 && port < 65536)) { console.log("ERROR --port needs a number"); process.exit(2); } }
+// Read-only calls (get_*, find, inspect, list_recipes, check_*, ...) say hello {role: "read"} first: the bridge then
+// answers them next to the controlling client (the MCP server, an engine test) instead of replacing it, and refuses
+// any action from this connection. --read forces that; actions (and wait_s polling) connect as a normal client,
+// which takes over the bridge on its first action as before.
+const fi = argv.indexOf("--read"); const forceRead = fi >= 0; if (forceRead) argv.splice(fi, 1);
 const [method, params = "{}", waitS] = argv;
+const READ = new Set(["ping", "get_control", "get_state", "get_map", "get_entities", "find", "inspect", "get_inventory", "get_task",
+  "get_metrics", "get_perf", "list_recipes", "get_boss_info", "get_plan", "dev_status", "dev_dump"]);
+const readOnly = forceRead || ((READ.has(method) || method?.startsWith("check_")) && !(method === "get_metrics" && /"reset"\s*:\s*true/.test(params)));
 // Hard deadline: never hang (a call waiting on a dead/frozen game kept scripts stuck). wait_s + 60 s, or 90 s.
 const deadline = (Number(waitS) || 30) * 1000 + 60000;
 setTimeout(() => { console.log("ERROR timeout: no answer within " + Math.round(deadline / 1000) + " s (game frozen or busy?)"); process.exit(3); }, deadline).unref();
@@ -18,9 +26,10 @@ const s = net.createConnection({ host, port });
 let buf = "", id = 0; const pending = new Map(); const events = [];
 s.setEncoding("utf8");
 s.on("close", () => { if (pending.size) { console.log("ERROR connection closed by the game"); process.exit(2); } });
-s.on("data", d => { buf += d; let nl; while ((nl = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, nl); buf = buf.slice(nl + 1); if (!line.trim()) continue; const m = JSON.parse(line); if (m.event) events.push(m); else pending.get(m.id)?.(m); } });
+s.on("data", d => { buf += d; let nl; while ((nl = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, nl); buf = buf.slice(nl + 1); if (!line.trim()) continue; const m = JSON.parse(line); if (m.event) events.push(m); else { const r = pending.get(m.id); pending.delete(m.id); r?.(m); } } });
 const call = (meth, p) => new Promise(r => { const i = ++id; pending.set(i, r); s.write(JSON.stringify({ id: i, method: meth, params: p }) + "\n"); });
 await new Promise((r) => { const t = setTimeout(() => { console.log("ERROR not connected (game not running?)"); process.exit(2); }, 4000); s.on("connect", () => { clearTimeout(t); r(); }); s.on("error", () => { console.log("ERROR connection refused (game not running?)"); process.exit(2); }); });
+if (readOnly) { const h = await call("hello", { role: "read" }); if (h.error) console.log("NOTE hello refused (old mod?):", JSON.stringify(h.error)); }
 const res = await call(method, JSON.parse(params));
 console.log("RESULT", JSON.stringify(res.error ?? res.result));
 if (waitS && !res.error) {

@@ -1,0 +1,379 @@
+{
+ "name": "goblin town: attack all kite through 3 waves keeps its walks (metrics)",
+ "why": "pass/fail on scenario 98's town: attack all kite (Musket) with 3 goblin waves between the houses, then pick_up_items. Before (stance flips, a fresh walk per flip / dodge, every entity replan adopted): 47-65 replans in the attack runs (counted under auto-defend and attack), 3-8 route switches, 0-3 oscillations A->B->A; after: 2-4 replans, 0-2 switches, no oscillation.",
+ "anchor": {
+  "dx": -1400
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -50,
+   "x2": 250,
+   "y2": 8,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 1,
+   "x2": 240,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 100,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 500
+   },
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "wear": [
+   "Platinum Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "place_tiles": [
+   {
+    "x1": 80,
+    "y1": -6,
+    "x2": 80,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 94,
+    "y1": -6,
+    "x2": 94,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 80,
+    "y1": -6,
+    "x2": 94,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 81,
+    "y1": -5,
+    "x2": 93,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 80,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 94,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 98,
+    "y1": -6,
+    "x2": 98,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 112,
+    "y1": -6,
+    "x2": 112,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 98,
+    "y1": -6,
+    "x2": 112,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 99,
+    "y1": -5,
+    "x2": 111,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 98,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 112,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 140,
+    "y1": -2,
+    "x2": 141,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Goblin Peon",
+    "x": 70,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 88,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 96,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Warrior",
+    "x": 104,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 120,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": 128,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 136,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Warrior",
+    "x": 150,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 160,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": 172,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 184,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 196,
+    "y": -1
+   }
+  ],
+  "invasion": "goblin army"
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Goblin Peon",
+      "x": 60,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 66,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Warrior",
+      "x": 72,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 130,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Peon",
+      "x": 138,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 146,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Warrior",
+      "x": 90,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 104,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Goblin Peon",
+      "x": 62,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 70,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Warrior",
+      "x": 84,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 118,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Peon",
+      "x": 126,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 134,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Warrior",
+      "x": 150,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 160,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 40
+   },
+   "timeout_s": 60,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "metrics": {
+   "attack.oscillations": "<=1",
+   "attack.replans": "<=12",
+   "auto-defend.replans": "<=2"
+  },
+  "no_flags": [
+   "route oscillation"
+  ]
+ }
+}

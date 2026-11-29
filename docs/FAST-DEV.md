@@ -210,6 +210,9 @@ instances in parallel. A scenario:
 
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
   `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
+  `expect.min_breath_pct: ">=40"`: the lowest breath the runner saw while the steps ran (it polls get_state on every
+  wait poll, about every 2 game s at max speed; with `ENGINE_TRACE` the trace file also gets `minBreathPct` and a `path`
+  of anchor-relative positions with breath %).
   `"print_result": true` prints the last task's `report.result` JSON after the scenario line. A `"report": true` scenario's metrics also show `used N platforms, M blocks` (inventory before the
   steps minus after: any "… Platform", and the cheap blocks walks build with).
 
@@ -276,8 +279,16 @@ instances in parallel. A scenario:
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
-- The bridge serves ONE client: any other connection to the same port (call.mjs, `instance.sh status`) drops the
-  runner's; the runner then fails that scenario and reconnects for the next. Don't poke an instance mid-run. Polls
+- The bridge has ONE controlling client ([MCP.md, Bridge clients](MCP.md#bridge-clients)): a read-only call (call.mjs
+  `get_*`, `find`, `check_*`, or `--read`, which say `hello {role: "read"}`) runs next to the runner without disturbing
+  it, but any connection that sends an action (call.mjs actions, `instance.sh status --probe`) takes over and drops the
+  runner's; the runner then fails that scenario and reconnects for the next. Don't act on an instance mid-run.
+- Plans (scenarios `100`-`108`): a step `"think_s": 3` waits that many game seconds before its call (an LLM thinking;
+  `100-plan-six-steps-separate-think3` vs `100-plan-six-steps` measures what `run_plan` saves); runner-side waits
+  `{"await": "plan_step", "step": 2}` (until that plan step runs), `{"await": "plan_paused"}` and `{"await": "task_done"}`
+  (the report is then the plan's); `expect.plan_steps: ["done:move_to", "skipped:mine", ...]` checks each step's
+  status:method; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
+  during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
@@ -393,6 +404,15 @@ Work Bench again; with one free slot, 3 Wooden Swords make 1 and stop with the r
 grass row itself / one row too high (the y to use, spots where it fits), on and beside a Sunflower (which object, which
 rule); placed over grass plants, on a platform and beside a chair (find sees all three); and near a spawn bed: placing
 outside and inside the house succeeds while mining the grass there names the bed-spawn rule.
+`39-navwater-lake-tunnel-*` (instance 0: mine_area of a tunnel under a lake, then move_to drowned going through the
+lake): a 61-wide lake 12 / 20 / 30 rows deep over a dry tunnel, mine_area opens the 3-row plug between them, then
+move_to the surface beyond the lake (stairs at the tunnel's far end; `-nostairs` without them) or the tunnel's far end:
+alive, breath never below 40 % (`min_breath_pct`). Before the fix the 30-deep one pillared up through the lake on
+platforms (3 rows a step, planned as 10 submerged steps) and fell to 25 % breath; after it the walk stays out of the
+water (min ≥ 97 %). `86-navwater-two-shafts-rope*` (instance 0: a trip from town to the bottom of a known roped shaft
+went down a messy older shaft, ~10 min, "stuck at Fall", platforms used up): two known shafts (map revealed, no
+trail), the goal at the roped one's bottom 300 tiles away on the surface: move_to must ride the rope (`ropeRides ≥ 1`);
+before: down the other shaft (35 s, falls and a platform), after: walk to the rope's top and ride (33.5 s).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## Play metrics (get_metrics) in engine scenarios
@@ -420,6 +440,34 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   walk/route < 1.3, no movement flag. Checked against the walk from before the edgejump fix (feat/v1 with 1101b9a
   reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
   ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
+
+- `98-goblin-town-fight-move` (benchmark): a sky town (two wooden houses with doors 3 tiles apart, a low wall) and 12
+  goblins; Musket with auto-defend. Variants: move_to `defend:false` across the town, move_to with auto-defend pausing,
+  attack all kite then pick_up_items, and attack all kite over 3 waves then pick_up_items (3 runs each). Before
+  (feat/v1 38a7477) → after the fight-move fixes: move_to defend:false uptime 0-5% → 80-91% (0 → 9-12 kills, damage
+  taken 87-178 → 69-212); attack waves 47-65 replans → 2-4, 3-8 route switches → 0-2, 0-3 oscillations → 0, hits
+  4-10 → 2-3. `98-goblin-town-passing-fire` and `98-goblin-town-kite-waves` are the pass/fail checks (uptime > 50%;
+  ≤ 1 oscillation, ≤ 12 replans).
+- Run kind: a run's walk, route and replans belong to the task (`MetricSample.RunKind`) even when auto-defend owns its
+  first tick (that is how "auto-defend: walked 7.2x the first planned route" came about in instance 0); a walk to a new
+  goal (the next drop, attack's next walk) adds its first plan to the route instead of counting as a replan; "hits in a
+  shaft" needs a passage open above with walls above the head and a hitter above the body (`ShaftShape`), so goblins
+  walking in between two houses' doors no longer count.
+- Tool swings (`toolSwings` / `deadSwings`): vanilla hits every `useTime` ticks at the cursor of that update, not once
+  per animation at the tile aimed at when it began (Nightmare Pickaxe: a hit every 15 ticks, an animation every 19), so
+  a swing counts as effective when any update during its animation changed the tile under the cursor it used (the tile
+  is read before the update at the end of TaskHost's tick, `PlayMetricsHost.AfterControls`, and after it in the next
+  sample). A swing is counted for the kind that started it; one a reflex takes over before it hit anything (auto-defend
+  releases "use", so vanilla's remaining hits never come) is cut, not counted. The client log gets a `[metrics] dead
+  tool swing (kind): item at (x,y) tile T, from (px,py), in reach R, protected P` line at most every 10 s.
+  Instance 0 flagged "move_to: 11 of 35 tool swings did no damage" and "auto-defend: 6 of 10" in a surface town: both
+  were the old judge (it watched the tile under the cursor when the animation began, and counted a task's swing judged
+  after auto-defend took over for auto-defend). `98-metrics-*` (pass/fail, at most 1 dead swing): `tunnel-hill` (move_to
+  through a grassy dirt hill, zombies about; the old judge counted 11 of 39, 3 of 23, 1 of 57 on three runs, now 0),
+  `mine-zombies-defend` (mine_area a stone block while zombies arrive: the old judge 1-2 dead for auto-defend and 6-7
+  for mine_area per run, now 0-1 of ~130), `dig-town-night` / `dig-town-goblins` (dig down beside a spawn-bed house, sunflowers
+  and plants, at night / with goblins; old 3-6 dead per run, now 0), and the control `dead-swing-control` (a Copper
+  Pickaxe at Lihzahrd Brick: every swing dead).
 
 Use it as a regression check for "obvious" inefficiencies: when a fix lands, add `expect.metrics`/`no_flags` to its
 scenario so a later change that brings the slowdown back fails. Measured on instance 3 (feat/v1 + metrics): ledge run

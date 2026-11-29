@@ -394,9 +394,13 @@ public static class Pathfinder
                 BuildCoarse();
             BodyHas(_start.X, _start.Y, 0xFF); // classify the start body (seeds TileCache.Seen)
             _count = 1;
-            // Already under water: the start counts as the first submerged step (never rejected: the path should
-            // still lead out; the surfacing reflex covers the breath).
-            int startSub = _trackBreath && HeadWet(_start.X, _start.Y) ? 1 : 0;
+            // Already under water: the start counts as the first submerged step, or as many as the breath has used up
+            // (MovementProfile.BreathUsedSteps: a replan mid-dive must not get a fresh breath's worth), but always leaves
+            // a couple of steps (never rejected outright: the path should still lead out; the surfacing reflex covers
+            // the breath).
+            int startSub = _trackBreath && HeadWet(_start.X, _start.Y)
+                ? BreathMath.StartRun(_p.BreathUsedSteps, _maxSub)
+                : 0;
             // A non-swimmer starting in liquid with nothing underfoot is assumed to be sinking (conservative).
             int startRise = Afloat(_start.X, _start.Y) ? Sinking : 0;
             _nodes[0] = new Node { X = _start.X, Y = _start.Y, Parent = -1, Sub = startSub, Rise = startRise };
@@ -455,6 +459,22 @@ public static class Pathfinder
                 SawUnknown = (_t.Seen & TileCache.Unknown) != 0,
                 BreathCuts = _breathCut,
             };
+        }
+
+        /// <summary>Submerged steps a step into (x, y) with the head under costs against the breath. Breath runs out per
+        /// tick, not per step: a move that covers several tiles while already under (a 3-row platform climb, a jump, a
+        /// fall through water) counts every tile, work done under water (a platform placed, tiles dug) counts extra, and
+        /// honey twice. Seen in the engine: a walk climbed 30 rows of lake on platforms, 3 rows a step, planned as 10
+        /// submerged steps, and came out with a quarter of its breath (scenario 39-navwater-lake-tunnel-flood-30-surface).
+        /// Entering the water from a dry head counts one tile (the fall or jump in was in air).</summary>
+        private int SubmergedCost(int parent, int x, int y, MoveKind kind, bool withDigs)
+        {
+            ref var pp = ref _nodes[parent];
+            int tiles = pp.Sub > 0 ? Math.Max(1, Math.Max(Math.Abs(x - pp.X), Math.Abs(y - pp.Y))) : 1;
+            int work = kind is MoveKind.BuildPlatform or MoveKind.BuildDown ? BreathMath.BuildUnderwaterSteps : 0;
+            if (withDigs) work += _digs.Count;
+            int per = _t.Honey(x, y - 2) || _t.Honey(x + 1, y - 2) ? 2 : 1;
+            return per * tiles + work;
         }
 
         /// <summary>A path may end here: a non-swimmer can't stay in liquid with nothing underfoot (it sinks) and,
@@ -735,7 +755,7 @@ public static class Pathfinder
             {
                 // Honey: half water's speed (a quarter of the velocity moves the body), so a step there takes as long as
                 // two in water and counts twice against the breath.
-                sub = _nodes[parent].Sub + (_t.Honey(x, y - 2) || _t.Honey(x + 1, y - 2) ? 2 : 1);
+                sub = _nodes[parent].Sub + SubmergedCost(parent, x, y, kind, withDigs);
                 if (sub > _maxSub)
                 {
                     _breathCut++;
@@ -1059,8 +1079,10 @@ public static class Pathfinder
             return false;
         }
 
-        /// <summary>The head (top body row, either column) is in water/honey: the player can't breathe.</summary>
-        private bool HeadWet(int x, int y) => ((_t.F(x, y - 2) | _t.F(x + 1, y - 2)) & TileCache.Liquid) != 0;
+        /// <summary>The head (top body row, either column) is in water/honey: the player can't breathe.
+        /// Water under half full in the head row counts (<see cref="TileInfo.ThinLiquid"/>: vanilla drowns in it).</summary>
+        private bool HeadWet(int x, int y) =>
+            ((_t.F(x, y - 2) | _t.F(x + 1, y - 2)) & TileCache.Liquid) != 0 || _t.Thin(x, y - 2) || _t.Thin(x + 1, y - 2);
 
         /// <summary>Ground under the body at (x, y). The cells of the body being expanded are clear (it stands there; this
         /// path may have dug them out), so they hold nothing.</summary>
@@ -2233,7 +2255,7 @@ public static class Pathfinder
         private readonly int _x0, _y0, _w, _h, _pick;
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
-        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb.</summary>
+        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid.</summary>
         private readonly byte[] _extra;
         /// <summary>A cobweb was classified (<see cref="Web"/> can only be true then).</summary>
         public bool AnyWeb { get; private set; }
@@ -2257,6 +2279,15 @@ public static class Pathfinder
             if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Web;
             if (_f[i] == 0) F(x, y);
             return (_extra[i] & 2) != 0;
+        }
+
+        /// <summary>Water/honey under half full (<see cref="TileInfo.ThinLiquid"/>): air for the body, wet for a head.
+        /// Cached like <see cref="Hot"/>.</summary>
+        public bool Thin(int x, int y)
+        {
+            if (!TryIndex(x, y, out int i)) return _g.Get(x, y).ThinLiquid;
+            if (_f[i] == 0) F(x, y);
+            return (_extra[i] & 4) != 0;
         }
 
         public bool Hot(int x, int y)
@@ -2383,7 +2414,7 @@ public static class Pathfinder
             {
                 var t = _g.Get(x, y);
                 _f[i] = b = Classify(t, x, y);
-                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0));
+                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0));
                 if (t.Web) AnyWeb = true;
             }
             return b;

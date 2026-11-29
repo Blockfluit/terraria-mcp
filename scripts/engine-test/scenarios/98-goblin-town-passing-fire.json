@@ -1,0 +1,237 @@
+{
+ "name": "goblin town: move_to defend:false fires in passing (metrics)",
+ "why": "pass/fail on scenario 98's town: move_to with defend false through 12 goblins, auto-defend on with the Musket. Passing fire must shoot on the way (before: attack uptime 0% in 3 of 3 runs, 695-1675 hittable ticks, 0-1 kills; after: uptime 80-91%, 9-12 kills).",
+ "anchor": {
+  "dx": -1400
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -50,
+   "x2": 250,
+   "y2": 8,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 1,
+   "x2": 240,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 20,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 500
+   },
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "wear": [
+   "Platinum Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "place_tiles": [
+   {
+    "x1": 80,
+    "y1": -6,
+    "x2": 80,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 94,
+    "y1": -6,
+    "x2": 94,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 80,
+    "y1": -6,
+    "x2": 94,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 81,
+    "y1": -5,
+    "x2": 93,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 80,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 94,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 98,
+    "y1": -6,
+    "x2": 98,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 112,
+    "y1": -6,
+    "x2": 112,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 98,
+    "y1": -6,
+    "x2": 112,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 99,
+    "y1": -5,
+    "x2": 111,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 98,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 112,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 140,
+    "y1": -2,
+    "x2": 141,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Goblin Peon",
+    "x": 70,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 88,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 96,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Warrior",
+    "x": 104,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 120,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": 128,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 136,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Warrior",
+    "x": 150,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 160,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Archer",
+    "x": 172,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Thief",
+    "x": 184,
+    "y": -1
+   },
+   {
+    "npc": "Goblin Peon",
+    "x": 196,
+    "y": -1
+   }
+  ],
+  "invasion": "goblin army"
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 200,
+    "y": 0,
+    "defend": false
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "metrics": {
+   "move_to.uptimePct": ">50"
+  },
+  "no_flags": [
+   "attack uptime"
+  ]
+ }
+}

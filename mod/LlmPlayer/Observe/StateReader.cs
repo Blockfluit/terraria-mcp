@@ -63,8 +63,10 @@ public static class StateReader
         if (events.Count > 0) state["WorldEvents"] = events;
         using (Perf.Measure("state.housing"))
             if (LlmPlayer.Interact.Housing.StateSummary() is { } housing) state["Housing"] = housing;
+        // Auto-defend's chosen ammo running low / out (it never fires other ammo by itself).
+        if (LlmPlayer.Tasks.Reflexes.StatusView() is { } defend) state["AutoDefend"] = defend;
         state["Driver"] = LlmPlayer.Control.ControlState.Driver.WireName();
-        using (Perf.Measure("state.task")) state["Task"] = LlmPlayer.Tasks.TaskHost.Runner.Current;
+        using (Perf.Measure("state.task")) state["Task"] = LlmPlayer.Tasks.TaskHost.CurrentReport;
         state["RecentEvents"] = RecentEvents.Log.Drain();
         var deaths = RecentEvents.DeathsView();
         if (deaths.Count > 0) state["LastDeaths"] = deaths;
@@ -113,7 +115,7 @@ public static class StateReader
     }
 
     /// <summary>Ongoing world events the player would notice (sky colour, event messages, progress bars).</summary>
-    private static List<string> WorldEvents()
+    internal static List<string> WorldEvents()
     {
         var list = new List<string>();
         if (Main.bloodMoon) list.Add("blood moon");

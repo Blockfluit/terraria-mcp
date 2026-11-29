@@ -227,13 +227,12 @@ public class PlayMetricsTests
         var judge = new SwingJudge();
         var m = new PlayMetrics();
         var t = new TilePoint(5, 5);
-        int damage = 0;
         for (int i = 0; i < 400; i++)
         {
             int anim = 20 - i % 20; // a swing every 20 ticks
-            // The first 4 swings work (damage goes up), then the tile takes none (out of real reach).
-            if (i % 20 == 5 && i < 80) damage += 20;
-            if (judge.Observe(anim, tool: true, t, damage, key: 1, hasTile: true) is { } ok) m.NoteToolSwing(ok);
+            // The first 4 swings work (a hit lands mid-swing), then the tile takes none (out of real reach).
+            bool landed = i % 20 == 5 && i < 80;
+            if (judge.Observe(anim, tool: true, t, landed, "mine") is { } ok) m.NoteToolSwing(ok, judge.JudgedOwner);
             m.Sample(new MetricSample { Kind = "mine", RunId = 3, WallMs = 16 }, _tick++);
         }
         Assert.Equal(19, m.Get("mine", Metric.ToolSwings)); // the 20th is still open
@@ -245,16 +244,63 @@ public class PlayMetricsTests
     }
 
     [Fact]
-    public void SwingJudgeCountsABrokenOrChangedTileAsEffective()
+    public void SwingJudgeCreditsTheHitAtTheCursorOfTheUpdateNotTheTileTheAnimationStartedOn()
+    {
+        // Engine trace (Nightmare Pickaxe: a hit every 15 ticks, an animation every 19, digging down): the animation
+        // restarted on the update whose hit broke the tile above; the cursor then moved to the tile below, where the
+        // next hit landed 15 ticks later. The old judge watched the broken tile and counted that swing dead.
+        var j = new SwingJudge();
+        var above = new TilePoint(1, 1);
+        var below = new TilePoint(1, 2);
+        Assert.Null(j.Observe(19, true, above, landed: true, "move_to")); // a fresh swing: its first hit on its first update
+        for (int a = 18; a >= 1; a--) Assert.Null(j.Observe(a, true, above, landed: false, "move_to"));
+        Assert.True(j.Observe(19, true, above, landed: true, "move_to")); // restarts as the hit breaks the tile: the old swing's
+        Assert.Null(j.Observe(18, true, null, landed: false, "move_to")); // the walk advances a step (no cursor for a tick)
+        bool? v = null;
+        for (int a = 17; a >= 1; a--) v ??= j.Observe(a, true, below, landed: a == 4, "move_to"); // hits the tile below
+        Assert.Null(v);
+        Assert.True(j.Observe(19, true, below, landed: false, "move_to"));
+        Assert.Equal("move_to", j.JudgedOwner);
+    }
+
+    [Fact]
+    public void SwingJudgeCutsASwingTakenOverBeforeItHitAndCountsItForWhoStartedIt()
+    {
+        var j = new SwingJudge();
+        var t = new TilePoint(3, 3);
+        Assert.Null(j.Observe(19, true, t, landed: true, "move_to"));
+        Assert.Null(j.Observe(1, true, t, landed: false, "move_to"));
+        Assert.True(j.Observe(19, true, t, landed: false, "move_to")); // first swing hit; the second opens
+        Assert.Null(j.Observe(18, true, t, landed: false, "auto-defend", reflex: true)); // taken over before its hit: cut
+        Assert.False(j.Open);
+        for (int a = 17; a >= 0; a--) Assert.Null(j.Observe(a, true, t, false, "auto-defend")); // no new start while "use" is released
+        // A swing that already hit when the driver changed keeps its verdict, counted for the kind that started it.
+        Assert.Null(j.Observe(19, true, t, landed: true, "move_to"));
+        Assert.Null(j.Observe(18, true, t, landed: false, "auto-defend", reflex: true));
+        bool? v = null;
+        for (int i = 0; i <= SwingJudge.JudgeTicks && v == null; i++) v = j.Observe(17, true, t, false, "auto-defend", reflex: true);
+        Assert.True(v);
+        Assert.Equal("move_to", j.JudgedOwner);
+        // A task that ends after a swing that hit nothing (no reflex involved): still judged, dead, for that task.
+        var k = new SwingJudge();
+        Assert.Null(k.Observe(19, true, t, landed: false, "use_item"));
+        v = null;
+        for (int i = 0; i <= SwingJudge.JudgeTicks + 1 && v == null; i++) v = k.Observe(Math.Max(0, 18 - i), false, null, false, "idle");
+        Assert.False(v);
+        Assert.Equal("use_item", k.JudgedOwner);
+    }
+
+    [Fact]
+    public void SwingJudgeCountsASwingAtATileThatNeverChangesAsDead()
     {
         var j = new SwingJudge();
         var t = new TilePoint(1, 1);
-        Assert.Null(j.Observe(10, true, t, 0, 7, true)); // starts
-        Assert.Null(j.Observe(5, true, t, 0, 7, true));
-        Assert.True(j.Observe(10, true, t, 0, 9, true)); // grass → mud: changed
-        Assert.Null(j.Observe(5, true, t, 0, 9, true));
-        Assert.True(j.Observe(10, true, t, 0, 9, false)); // broken
-        Assert.Null(j.Observe(10, false, null, 0, 0, false)); // no tool: no new swing
+        Assert.Null(j.Observe(10, true, t, false, "move_to")); // starts
+        Assert.Null(j.Observe(5, true, t, false, "move_to"));
+        Assert.False(j.Observe(10, true, t, false, "move_to")); // nothing changed: dead
+        Assert.Null(j.Observe(5, true, t, true, "move_to")); // grass -> mud, or broken: landed
+        Assert.True(j.Observe(10, true, t, false, "move_to"));
+        Assert.Null(new SwingJudge().Observe(10, false, null, false, "idle")); // no tool: no swing
     }
 
     [Fact]
