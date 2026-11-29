@@ -228,6 +228,20 @@ public static class DevSetupCommands
             spawned.Add(new { Npc = Lang.GetNPCNameValue(type), Id = id < Main.maxNPCs ? id : -1 });
         }
 
+        // falling_stars: [{x, y, vx?}]: a falling star (the projectile vanilla's star fall spawns) at tile (x,y), falling
+        // at 12 px/tick (vx px/tick sideways, default 0); it lands and becomes a Fallen Star item (star-night tests).
+        int stars = 0;
+        if (Params.Has(p, "falling_stars") && p.GetProperty("falling_stars").ValueKind == JsonValueKind.Array)
+            foreach (var e in p.GetProperty("falling_stars").EnumerateArray())
+            {
+                int sx0 = e.GetProperty("x").GetInt32(), sy0 = e.GetProperty("y").GetInt32();
+                float vx = e.TryGetProperty("vx", out var v) ? v.GetSingle() : 0f;
+                if (!WorldGen.InWorld(sx0, sy0, 10)) throw new CommandError(ErrorCodes.BadParams, $"falling_stars ({sx0},{sy0}) is outside the world");
+                Projectile.NewProjectile(new Terraria.DataStructures.EntitySource_Misc("LlmPlayer dev_setup"), sx0 * 16 + 8, sy0 * 16 + 8,
+                    vx, 12f, ProjectileID.FallingStar, 1000, 10f, Main.myPlayer);
+                stars++;
+            }
+
         var summoned = new List<object>();
         foreach (var (summon, types) in bossTypes) summoned.Add(Summon(pl, summon, types));
 
@@ -242,6 +256,7 @@ public static class DevSetupCommands
             Worn = worn,
             Spawned = spawned,
             Bosses = summoned,
+            FallingStars = stars == 0 ? (int?)null : stars,
             Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
             God = DevGodPlayer.On,
             Main.hardMode,

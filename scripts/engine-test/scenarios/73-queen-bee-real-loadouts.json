@@ -1,0 +1,1078 @@
+{
+ "name": "queen bee, real character loadouts, 90x24 jungle room",
+ "why": "Instance-0 loss with Platinum Bow + Wooden Arrows (300 life, ~15 def, Ironskin only): which loadout the real character can make wins; Abeemination summon, natural spawns",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 80
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -40,
+    "x2": 105,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 0,
+    "y1": -24,
+    "x2": 90,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": -25,
+    "x2": 90,
+    "y2": -25,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 2,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 38,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 50,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 62,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 68,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "x": 45,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 14
+   },
+   {
+    "name": "Abeemination"
+   }
+  ],
+  "wear": [
+   "Wood Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots"
+  ],
+  "life_max": 300,
+  "life": 300,
+  "time": "noon",
+  "god": false,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 480
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Abeemination"
+   },
+   "timeout_s": 10
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "run_s": 300,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "hold bow wooden I",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Wooden Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "kite12 bow wooden I",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Wooden Arrow",
+     "strategy": "kite",
+     "keep_distance": 12
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow wooden IRA",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Wooden Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow flaming I",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Flaming Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Flaming Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow flaming IRA",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Flaming Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Flaming Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "kite12 bow flaming I",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Flaming Arrow",
+     "strategy": "kite",
+     "keep_distance": 12
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Flaming Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow unholy I",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Unholy Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow jester I",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "kite12 bow jester I",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "kite",
+     "keep_distance": 12
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow jester IRA",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold musket I",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "kite12 musket I",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "kite",
+     "keep_distance": 12
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "auto lights bane I",
+    "params": {
+     "weapon": "Light's Bane",
+     "strategy": "auto"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow wooden I, water room",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Wooden Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ],
+     "place_tiles": [
+      {
+       "x1": -15,
+       "y1": -40,
+       "x2": 105,
+       "y2": 8,
+       "tile": "Mud"
+      },
+      {
+       "x1": 0,
+       "y1": -24,
+       "x2": 90,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -25,
+       "x2": 90,
+       "y2": -25,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 2,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": 3,
+       "x2": 90,
+       "y2": 3,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 90,
+       "y2": 2,
+       "liquid": "water"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 0,
+       "tile": "Platforms"
+      },
+      {
+       "x1": 2,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 56,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 62,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -1,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "hold bow wooden I, lit high",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Wooden Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ],
+     "place_tiles": [
+      {
+       "x1": -15,
+       "y1": -40,
+       "x2": 105,
+       "y2": 8,
+       "tile": "Mud"
+      },
+      {
+       "x1": 0,
+       "y1": -24,
+       "x2": 90,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -25,
+       "x2": 90,
+       "y2": -25,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 0,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": -24,
+       "x2": 90,
+       "y2": -1,
+       "wall": "MudUnsafe"
+      },
+      {
+       "x1": 2,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 56,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 62,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 2,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 56,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 62,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -12,
+       "tile": "Torches"
+      },
+      {
+       "x1": 2,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 56,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 62,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -20,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -20,
+       "tile": "Torches"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

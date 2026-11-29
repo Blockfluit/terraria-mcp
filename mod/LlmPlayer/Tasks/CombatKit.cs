@@ -253,9 +253,12 @@ public static class CombatKit
     /// <param name="prefer">Prefer this style (a strategy's need) when any such weapon is usable.</param>
     /// <param name="useAmmo">Prefer weapons firing this ammo class (an ammo the LLM chose), when any is usable.</param>
     /// <param name="exclude">Never pick this item (the chosen weapon that just became unusable).</param>
-    public static Weapon? BestWeapon(Player p, int targetDefense = 0, WeaponStyle? prefer = null, int useAmmo = 0, Item? exclude = null)
+    /// <param name="spare">Auto-defend: ammo item types it must not fire (<see cref="AmmoReserve"/>); a weapon with
+    /// nothing else left counts as unusable, and its damage is that of the ammo auto-defend would fire.</param>
+    public static Weapon? BestWeapon(Player p, int targetDefense = 0, WeaponStyle? prefer = null, int useAmmo = 0, Item? exclude = null,
+        IReadOnlyCollection<int>? spare = null)
     {
-        var candidates = Candidates(p, exclude);
+        var candidates = Candidates(p, exclude, spare);
         WeaponCandidate? best = null;
         if (useAmmo > 0)
             best = WeaponFallback.Pick(candidates.Where(c => p.inventory[c.Slot].useAmmo == useAmmo), targetDefense, prefer);
@@ -264,12 +267,12 @@ public static class CombatKit
     }
 
     /// <summary>Every weapon candidate in slots 0-57 (none while the player can't use items).</summary>
-    public static List<WeaponCandidate> Candidates(Player p, Item? exclude = null)
+    public static List<WeaponCandidate> Candidates(Player p, Item? exclude = null, IReadOnlyCollection<int>? spare = null)
     {
         var list = new List<WeaponCandidate>();
         if (p.noItems || p.cursed) return list;
         for (int i = 0; i < 58; i++)
-            if (!ReferenceEquals(p.inventory[i], exclude) && Candidate(p, i) is { } c) list.Add(c);
+            if (!ReferenceEquals(p.inventory[i], exclude) && Candidate(p, i, spare) is { } c) list.Add(c);
         return list;
     }
 
@@ -291,7 +294,7 @@ public static class CombatKit
         for (int i = 0; i < a.Length; i++)
         {
             var it = p.inventory[i];
-            a[i] = it.IsAir ? default : new AmmoSlot(it.ammo, it.type, it.stack);
+            a[i] = it.IsAir ? default : new AmmoSlot(it.ammo, it.type, it.stack, it.consumable ? it.value : 0);
         }
         return a;
     }
@@ -330,19 +333,26 @@ public static class CombatKit
     }
 
     /// <summary>Is the chosen weapon still in the inventory (wherever a held-item swap put it) and usable (ammo / mana)?</summary>
-    public static bool StillUsable(Player p, Weapon w) =>
-        Locate(p, w.Item) is var s and >= 0 && ReferenceEquals(p.inventory[s], w.Item) && Candidate(p, s) is { Usable: true };
+    public static bool StillUsable(Player p, Weapon w, IReadOnlyCollection<int>? spare = null) =>
+        Locate(p, w.Item) is var s and >= 0 && ReferenceEquals(p.inventory[s], w.Item) && Candidate(p, s, spare) is { Usable: true };
+
+    /// <summary>The ammo auto-defend fires from <paramref name="weapon"/>: the cheapest stack not in
+    /// <paramref name="spare"/> (<see cref="AmmoOrder.PickSparing"/>), or null (only spared ammo left).</summary>
+    public static Item? SparingAmmo(Player p, Item weapon, IReadOnlyCollection<int> spare) =>
+        AmmoOrder.PickSparing(AmmoSlots(p), weapon.useAmmo, spare, cheapest: true) is var i and >= 0 ? p.inventory[i] : null;
 
     /// <summary>Score inputs for inventory slot <paramref name="slot"/>, or null if the item isn't a weapon we use.</summary>
-    public static WeaponCandidate? Candidate(Player p, int slot)
+    /// <param name="spare">See <see cref="BestWeapon"/> (auto-defend's ammo rule); null = vanilla's ammo choice.</param>
+    public static WeaponCandidate? Candidate(Player p, int slot, IReadOnlyCollection<int>? spare = null)
     {
         var it = p.inventory[slot];
         if (!IsWeapon(it)) return null;
 
-        Item? ammo = it.useAmmo > 0 ? p.ChooseAmmo(it) : null;
+        Item? ammo = it.useAmmo <= 0 ? null : spare != null ? SparingAmmo(p, it, spare) ?? p.ChooseAmmo(it) : p.ChooseAmmo(it);
         if (ammo != null && IsExplosive(ammo.shoot)) return null;
 
-        bool usable = (it.useAmmo <= 0 || p.HasAmmo(it)) && (it.mana <= 0 || p.CheckMana(it, -1, false, true));
+        bool hasAmmo = it.useAmmo <= 0 || (spare != null ? SparingAmmo(p, it, spare) != null : p.HasAmmo(it));
+        bool usable = hasAmmo && (it.mana <= 0 || p.CheckMana(it, -1, false, true));
         int damage = p.GetWeaponDamage(it) + (ammo?.damage ?? 0);
         bool melee = it.CountsAsClass(DamageClass.Melee) || IsWhip(it);
         float reach = melee ? MeleeReach(it) : CombatStance.RangedMaxTiles;

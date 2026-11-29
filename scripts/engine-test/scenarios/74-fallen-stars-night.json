@@ -1,0 +1,24 @@
+{
+ "name": "fallen stars: falling stars land on a sky floor at night, pick_up_items name Fallen Star collects them",
+ "why": "Jester's Arrows need Fallen Stars: the star-night routine (scripts/play/stars.mjs) is find item 'Fallen Star' + pick_up_items name 'Fallen Star'; stars spawned as vanilla's falling-star projectile, so they fall visibly and become items on landing",
+ "anchor": {"dx": 400},
+ "setup": {
+  "place_tiles": [
+   {"x1": -45, "y1": -40, "x2": 45, "y2": 2, "clear": true},
+   {"x1": -45, "y1": 0, "x2": 45, "y2": 0, "tile": "Stone"},
+   {"x1": 0, "y1": -1, "x2": 1, "y2": -1, "clear": true},
+   {"x1": -5, "y1": -1, "tile": "Torches"}
+  ],
+  "x": 0, "y": -1,
+  "clear_inventory": true,
+  "items": [{"name": "Platinum Bow"}, {"name": "Wooden Arrow", "count": 100}, {"name": "Copper Pickaxe"}],
+  "time": "midnight",
+  "no_spawns": true,
+  "falling_stars": [{"x": -30, "y": -30}, {"x": -12, "y": -28, "vx": 1}, {"x": 14, "y": -32}, {"x": 33, "y": -26, "vx": -1}]
+ },
+ "settle_s": 4,
+ "steps": [
+  {"method": "pick_up_items", "params": {"radius": 40, "name": "Fallen Star"}, "timeout_s": 60}
+ ],
+ "expect": {"task": "succeeded", "alive": true, "inventory": {"Fallen Star": ">=4"}}
+}

@@ -41,6 +41,19 @@ public static class ItemLookup
         return found;
     }
 
+    /// <summary>The item type with this display name (case-insensitive) or internal name ("JestersArrow"); 0 if none.
+    /// For items that needn't be in the inventory (set_reflexes reserve_ammo).</summary>
+    public static int TypeByName(string name)
+    {
+        var q = name.Trim();
+        for (int i = 1; i < ItemLoader.ItemCount; i++)
+            if (string.Equals(Lang.GetItemNameValue(i), q, StringComparison.OrdinalIgnoreCase)) return i;
+        if (ItemID.Search.TryGetId(q.Replace(" ", ""), out int id)) return id;
+        for (int i = ItemID.Count; i < ItemLoader.ItemCount; i++)
+            if (string.Equals(ItemLoader.GetItem(i)?.Name, q, StringComparison.OrdinalIgnoreCase)) return i;
+        return 0;
+    }
+
     /// <summary>"LesserHealingPotion" for vanilla, the ModItem's Name for modded.</summary>
     public static string InternalName(int type) =>
         ItemLoader.GetItem(type)?.Name ?? (ItemID.Search.TryGetName(type, out var n) ? n : type.ToString());

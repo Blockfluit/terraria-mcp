@@ -78,7 +78,7 @@ public static class Reflexes
     }
 
     private static WeaponLoadout NewLoadout(Item? weapon, Item? ammo) =>
-        new(weapon, ammo, fallback: true, AttackStrategy.Hold, who: "auto-defend");
+        new(weapon, ammo, fallback: true, AttackStrategy.Hold, who: "auto-defend", defend: true);
     private static int _targetId = -1;
     private static bool _lastUse, _lastJump;
     private static readonly Evasion _evasion = new();
