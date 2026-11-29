@@ -511,4 +511,20 @@ public class ShelterPlanTests
         Assert.Contains("no pickaxe", ShelterPlan.WindowRefusal(g, new TilePoint(3, 0), 0));
         Assert.Null(ShelterPlan.WindowRefusal(g, new TilePoint(3, 0), 65));
     }
+
+    [Fact]
+    public void WindowCells_GoThroughAThickFloor_UpToThreeDeep()
+    {
+        var (g, s) = Scene(
+            "##..##",
+            "##..##",
+            "##S.##",
+            "######",
+            "######",
+            "......");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Equal(new[] { new TilePoint(2, 3), new TilePoint(2, 4) },
+            ShelterPlan.WindowCells(g, l.Cavity, s, ShelterWindow.Down, 65));
+        Assert.Empty(ShelterPlan.WindowCells(g, l.Cavity, s, ShelterWindow.None, 65));
+    }
 }

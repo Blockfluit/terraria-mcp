@@ -263,6 +263,29 @@ public static class ShelterPlan
         };
     }
 
+    /// <summary>Most cells a window is dug through: a roof 2-3 blocks thick still gets a hole to shoot through.</summary>
+    public const int WindowDepth = 3;
+
+    /// <summary>The cells to mine for <paramref name="window"/>: <see cref="WindowCell"/> and, while the next cell
+    /// outward (down / up / sideways) is solid and mineable too, up to <see cref="WindowDepth"/> in all, so the hole
+    /// opens onto air (a 1-tile hole in a 2-thick floor shows nothing). Empty for none.</summary>
+    public static List<TilePoint> WindowCells(ITileGrid g, IReadOnlyList<TilePoint> cavity, TilePoint stand, ShelterWindow window,
+        int pickPower, Func<TilePoint, bool>? isProtected = null)
+    {
+        var list = new List<TilePoint>();
+        if (WindowCell(cavity, stand, window) is not { } c) return list;
+        var (dx, dy) = window switch { ShelterWindow.Down => (0, 1), ShelterWindow.Up => (0, -1), ShelterWindow.Left => (-1, 0), _ => (1, 0) };
+        list.Add(c);
+        for (int i = 1; i < WindowDepth; i++)
+        {
+            var n = new TilePoint(c.X + dx * i, c.Y + dy * i);
+            var t = g.Get(n);
+            if (!t.IsSolid || WindowRefusal(g, n, pickPower, isProtected) != null) break;
+            list.Add(n);
+        }
+        return list;
+    }
+
     /// <summary>Why <paramref name="cell"/> can't be the window (null = fine): it must be known, not lava/liquid next to
     /// the body, and mineable with <paramref name="pickPower"/> when it is solid.</summary>
     public static string? WindowRefusal(ITileGrid g, TilePoint cell, int pickPower, Func<TilePoint, bool>? isProtected = null)

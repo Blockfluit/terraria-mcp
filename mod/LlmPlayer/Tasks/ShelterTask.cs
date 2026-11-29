@@ -39,12 +39,13 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     /// <summary>What <see cref="Plan"/> decided.</summary>
     private sealed record Planned(ShelterMode Mode, int BlockType, string BlockName, List<TilePoint> Dig, int Have,
-        ShelterLayout Layout, string? Fallback, TilePoint? Window);
+        ShelterLayout Layout, string? Fallback, TilePoint? Window, List<TilePoint> WindowCells);
 
     private readonly ShelterMode _requested;
     private readonly string? _itemName;
     private readonly ShelterWindow _window;
     private TilePoint? _windowCell;
+    private List<TilePoint> _windowCells = new();
     private bool _windowStarted;
     private int _windowTicks;
     private ShelterMode _mode;
@@ -92,6 +93,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         _open = pl.Layout.Open;
         if (pl.Mode == ShelterMode.Pillbox) _pillbox = pl.Layout.ToPlace.ToList();
         _windowCell = pl.Window;
+        _windowCells = pl.WindowCells;
         Progress = pl.Mode == ShelterMode.Hole ? "digging" : "building";
     }
 
@@ -159,8 +161,10 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (cell is { } wc && ShelterPlan.WindowRefusal(grid, wc, HeldItemLease.PickPower(p), t => Protection.IsProtected(t.X, t.Y)) is { } bad)
             throw new CommandError(ErrorCodes.BadParams, "can't open a window here: " + bad + " (try another window side)");
         var block = p.inventory[slot];
+        var cells = ShelterPlan.WindowCells(grid, choice.Layout!.Cavity, stand, window, HeldItemLease.PickPower(p),
+            t => Protection.IsProtected(t.X, t.Y));
         return new Planned(choice.Mode, block.type, block.Name, choice.Dig.ToList(), CountOf(p, block.type), choice.Layout!,
-            choice.Fallback, cell);
+            choice.Fallback, cell, cells);
     }
 
     private static int MaxPlainBlocks(Player p)
@@ -262,12 +266,13 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_windowCell is { } win && (todo.Count == 0 || _windowStarted))
         {
             _windowStarted = true;
-            var wt = Main.tile[win.X, win.Y];
-            if (wt.HasTile && (Main.tileSolid[wt.TileType] || TileID.Sets.Platforms[wt.TileType]) && !Main.tileCut[wt.TileType])
+            foreach (var wc in _windowCells.Count > 0 ? _windowCells : new List<TilePoint> { win })
             {
-                if (++_windowTicks > DigTimeoutTicks) return Finish(ctx, GameTaskStatus.Failed, $"the window at {win} didn't break after {DigTimeoutTicks / 60} s");
-                Progress = $"opening the window at {win}";
-                return Use(p, HeldItemLease.BestPickaxe(p), win, "pickaxe", ctx);
+                var wt = Main.tile[wc.X, wc.Y];
+                if (!wt.HasTile || (!Main.tileSolid[wt.TileType] && !TileID.Sets.Platforms[wt.TileType]) || Main.tileCut[wt.TileType]) continue;
+                if (++_windowTicks > DigTimeoutTicks) return Finish(ctx, GameTaskStatus.Failed, $"the window at {wc} didn't break after {DigTimeoutTicks / 60} s");
+                Progress = $"opening the window at {wc}";
+                return Use(p, HeldItemLease.BestPickaxe(p), wc, "pickaxe", ctx);
             }
             return Finish(ctx, GameTaskStatus.Succeeded, Summary(p));
         }
@@ -367,17 +372,19 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
                 ? $"mine the roof at ({cav.Min(c => c.X)},{y1}) and ({cav.Min(c => c.X) + 1},{y1}) and jump out, or just move_to (it digs)"
                 : $"mine a wall block, e.g. ({exit.X},{exit.Y}) and ({exit.X},{exit.Y - 1}), or just move_to (it digs through)",
             Open = _open.Count > 0 ? _open.Select(c => new { c.X, c.Y }).ToArray() : null,
-            Window = _windowCell is { } w ? new { w.X, w.Y, Side = _window.ToString().ToLowerInvariant() } : null,
+            Window = _windowCell is { } w ? new { w.X, w.Y, Side = _window.ToString().ToLowerInvariant(), Depth = Math.Max(1, _windowCells.Count) } : null,
             Fallback,
             Note = (_windowCell != null
-                       ? "window open: keep a ranged weapon as auto-defend's (set_reflexes) to shoot through it; Hellbats and bigger flyers can't get in; Demon Sickles and Burning Spheres still pass blocks; "
+                       ? "window open: Hellbats and bigger flyers can't get in; Demon Sickles and Burning Spheres still pass blocks; "
                        : "")
                    + (_open.Count > 0
                        ? $"pillbox: {_open.Count} cell(s) stay open (listed in open: protected, nothing to attach to or too few blocks), so enemies can still get in there; "
                        : "safe from walkers and flyers; ")
-                   + "diggers (Devourers, worms) and some projectiles still pass blocks, and "
-                   + "arrows/bullets can't leave the shelter: a sword as auto-defend weapon (set_reflexes) hits through "
-                   + "blocks. wait until morning (dawn 4:30 AM), then leave.",
+                   + "diggers (Devourers, worms) and some projectiles still pass blocks"
+                   + (_windowCell != null
+                       ? "; bullets/arrows leave only through the window, in a narrow cone (engine: a down window at the Underworld roof shot nothing in 5 min): heal, then go on"
+                       : ", and arrows/bullets can't leave the shelter: a sword as auto-defend weapon (set_reflexes) hits through "
+                         + "blocks. wait until morning (dawn 4:30 AM), then leave."),
         };
         return $"{Lower(_mode)} shelter done (blocks {x1}..{x2}, rows {y1}..{y2}"
                + (_open.Count > 0 ? $", {_open.Count} open" : "") + ")" + (Fallback != null ? $" [auto fallback: {Fallback}]" : "");
