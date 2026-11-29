@@ -207,6 +207,8 @@ instances in parallel. A scenario:
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
   counters, the last task's outcome, the bosses left) and switches god mode off. Scenario 08 (Eater of Worlds, 60 s,
   god mode) is one: it passes unless a step errors; read the numbers.
+- A step with `"stop_unless_succeeded": true` ends the run when its task doesn't succeed (benchmarks: noted on the
+  BENCH line), e.g. a bridge piece or the walk to the summon spot before the doll is thrown.
 - `ENGINE_TRACE=<dir>` (env): one JSON file per finished run with every bridge event (reflexes, damage taken, tasks
   finished, deaths, with wall-clock stamps), the death list and god mode's last hits: for finding out how a benchmark
   run died.

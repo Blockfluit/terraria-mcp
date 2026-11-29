@@ -130,8 +130,10 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 if (_cutOff > 0)
                 {
                     var (fx, fy) = StateReader.StandingTile(p);
-                    return Finish(ctx, GameTaskStatus.Failed,
-                        $"the row is cut off: {_cutOff} tiles left with nothing to attach to (you are at ({fx},{fy}); knocked off the bridge?): " + Summary("stopped"));
+                    return Finish(ctx, GameTaskStatus.Failed, (_placed > 0
+                        ? $"the row is cut off: {_cutOff} tiles left with nothing to attach to"
+                        : $"nothing to attach to: none of the row's {_cutOff} open tiles touches a block, platform or wall")
+                        + $" (you are at ({fx},{fy}); knocked off the bridge?): " + Summary("stopped"));
                 }
                 return Finish(ctx, GameTaskStatus.Succeeded, Summary("done"));
             }
@@ -329,7 +331,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 // A single row that already has tiles of ours but whose rest can't attach: the row is cut off (a tile out
                 // of reach left a gap, e.g. the player was knocked off the bridge). Seen in the engine (46): three later
                 // pieces "succeeded" with 0 placed while the player sat in the lava below.
-                if (_rowYs.Count == 1 && (_placed > 0 || _skips.ByReason.ContainsKey("out of reach"))) _cutOff = _remaining.Count;
+                // A single row with nothing to attach to from its first tile fails too: never "succeeded, 0 placed".
+                if (_rowYs.Count == 1) _cutOff = _remaining.Count;
                 foreach (var t in _remaining) _skips.Add(t, "nothing to attach to");
                 _remaining.Clear();
                 continue;

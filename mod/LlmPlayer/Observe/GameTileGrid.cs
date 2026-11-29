@@ -34,12 +34,15 @@ public sealed class GameTileGrid : ITileGrid
     private readonly Player _player;
     private readonly ScreenRect _screen;
     private readonly PickContext _pick;
-    private readonly bool _lavaImmune, _fireWalk;
+    private readonly bool _lavaImmune, _fireWalk, _lavaAsWater;
 
     /// <param name="player">Whose eyes (buffs) to use; defaults to the local player.</param>
     /// <param name="fairVision">False only for safety checks that must see the real world (never for the LLM's view).</param>
-    public GameTileGrid(Player? player = null, bool fairVision = true)
+    /// <param name="lavaAsWater">Lava reads as water (the lava-escape walk of a lava-immune player only: the planner
+    /// then wades/pillars through it like a pool).</param>
+    public GameTileGrid(Player? player = null, bool fairVision = true, bool lavaAsWater = false)
     {
+        _lavaAsWater = lavaAsWater;
         _player = player ?? Main.LocalPlayer;
         // (Touching reads _player's live position; one grid is used within one frame.)
         _fairVision = fairVision;
@@ -146,7 +149,7 @@ public sealed class GameTileGrid : ITileGrid
         {
             return tile.LiquidType switch
             {
-                LiquidID.Lava => new TileInfo(TileKind.Lava, Protected: prot),
+                LiquidID.Lava => new TileInfo(_lavaAsWater ? TileKind.Water : TileKind.Lava, Protected: prot),
                 LiquidID.Honey => new TileInfo(TileKind.Honey, Protected: prot),
                 LiquidID.Shimmer => new TileInfo(TileKind.Hazard, Protected: prot, Name: "shimmer"),
                 _ => new TileInfo(TileKind.Water, Protected: prot),

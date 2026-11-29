@@ -23,9 +23,12 @@ Underworld was looked at.
   Hellfire Arrows** won 3/3 in **94 s using ~680 tiles** of bridge; Musket + Meteor Shot 3/3 in 132 s. With the
   Hellstone trip done, take the Molten Fury + Hellfire Arrows and build ~1000 tiles.
 - **End to end** (engine: build 1400 tiles in 7 pieces from the middle side toward the edge over a lava sea, summon at
-  the end, fight): **with a Calming Potion each piece 6 of 6 won, 0 deaths** (build ~770-840 s, 360-810 damage, 1-8
-  potions; fight ~154 s, ~117 damage, ~1150 tiles); without Calm 3 of 6 (all 3 deaths during the build; every finished
-  bridge was a kill). ~600 Musket Balls for build + fight (auto-defend shoots a lot: carry 1000+).
+  the end, fight): **with a Calming Potion each piece 11 of 14 won** (6 of 6 before the feat/v1 merge, 5 of 8 after;
+  build ~770-840 s, 360-810 damage, 1-8 potions; fight ~154 s, ~117 damage, ~1150 tiles). The 3 losses: **knocked
+  off the bridge's tip into the lava** by Demon sickles hitting several times in a row (Obsidian Skin kept the player
+  alive, but it stayed at the bottom of the lava sea; the rest of the bridge then had nothing to attach to and the doll
+  was thrown from the lava, no wall came). Without Calm 3 of 6 (all 3 deaths during the build; every finished bridge
+  was a kill). ~600 Musket Balls for build + fight (auto-defend shoots a lot: carry 1000+).
 - **Building**: build from the shaft (middle side) toward the edge so you end at the summon spot (walking 1400 tiles
   back died to Bone Serpents). Over lava the build never stands on the newest tile; auto-defend shoots Demons first and
   dodges sickles. **Obsidian Skin + Ironskin + a Calming Potion** for every piece, quick heal 0.75: with Obsidian Skin
@@ -199,7 +202,9 @@ kill_minions heal 0.75:
 | 5 | 7/7 (1069 s) | 955 | 10 | **killed** in 141 s, 1040 tiles, 76 damage |
 | 6 | died after piece 1 (121 s, drinking between pieces) | 257 | 1 | - |
 
-Then the same with a **Calming Potion** drunk before every piece (`plan + Calming`, 6 runs): **6 kills, 0 deaths**.
+Then the same with a **Calming Potion** drunk before every piece (`plan + Calming`, 6 runs before the feat/v1 merge):
+**6 kills, 0 deaths**. After the merge (same scenario, 8 runs): **5 kills**; the other 3 were knocked off the tip into
+the lava mid-build (alive with Obsidian Skin, stuck at the sea's bottom), so 11 of 14 overall.
 
 | Run | Build damage | Heals | Fight |
 |---|---|---|---|
