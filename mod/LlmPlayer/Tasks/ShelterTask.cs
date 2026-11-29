@@ -39,10 +39,14 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     /// <summary>What <see cref="Plan"/> decided.</summary>
     private sealed record Planned(ShelterMode Mode, int BlockType, string BlockName, List<TilePoint> Dig, int Have,
-        ShelterLayout Layout, string? Fallback);
+        ShelterLayout Layout, string? Fallback, TilePoint? Window);
 
     private readonly ShelterMode _requested;
     private readonly string? _itemName;
+    private readonly ShelterWindow _window;
+    private TilePoint? _windowCell;
+    private bool _windowStarted;
+    private int _windowTicks;
     private ShelterMode _mode;
     private int _blockType;
     private string _blockName = "blocks";
@@ -68,8 +72,9 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
     public string ModeName => _landing != null ? ShelterPlan.Name(_requested) : ShelterPlan.Name(_mode);
     public string? Fallback { get; private set; }
 
-    private ShelterTask(ShelterMode requested, string? itemName)
+    private ShelterTask(ShelterMode requested, string? itemName, ShelterWindow window)
     {
+        _window = window;
         _requested = requested;
         _itemName = itemName;
         _mode = requested;
@@ -86,21 +91,30 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         Fallback = pl.Fallback;
         _open = pl.Layout.Open;
         if (pl.Mode == ShelterMode.Pillbox) _pillbox = pl.Layout.ToPlace.ToList();
+        _windowCell = pl.Window;
         Progress = pl.Mode == ShelterMode.Hole ? "digging" : "building";
     }
 
     /// <summary>Check everything and plan; throws a <see cref="CommandError"/> with the reason when it can't be done.
     /// In the air the plan waits for the landing (the task fails with the reason then).</summary>
-    public static ShelterTask Create(Player p, GameTileGrid grid, ShelterMode mode, string? itemName)
+    public static ShelterTask Create(Player p, GameTileGrid grid, ShelterMode mode, string? itemName,
+        ShelterWindow window = ShelterWindow.None)
     {
         Precheck(p, itemName);
-        var task = new ShelterTask(mode, itemName);
+        // A window is a gap in a box's shell: auto means box then.
+        if (window != ShelterWindow.None)
+        {
+            if (mode is ShelterMode.Hole or ShelterMode.Pillbox)
+                throw new CommandError(ErrorCodes.BadParams, "window works with mode box (or auto, which then builds a box)");
+            mode = ShelterMode.Box;
+        }
+        var task = new ShelterTask(mode, itemName, window);
         if (Airborne(p))
         {
             task._landing = new LandingWait();
             task.Progress = "waiting to land";
         }
-        else task.Apply(Plan(p, grid, mode, itemName));
+        else task.Apply(Plan(p, grid, mode, itemName, window));
         return task;
     }
 
@@ -115,7 +129,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (BlockSlot(p, itemName, out string? why) < 0) throw new CommandError(ErrorCodes.MissingItem, why!);
     }
 
-    private static Planned Plan(Player p, GameTileGrid grid, ShelterMode mode, string? itemName)
+    private static Planned Plan(Player p, GameTileGrid grid, ShelterMode mode, string? itemName, ShelterWindow window)
     {
         int slot = BlockSlot(p, itemName, out string? why);
         if (slot < 0) throw new CommandError(ErrorCodes.MissingItem, why!);
@@ -141,9 +155,12 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             int better = BlockSlot(p, null, out _, need);
             if (better >= 0) slot = better;
         }
+        TilePoint? cell = ShelterPlan.WindowCell(choice.Layout!.Cavity, stand, window);
+        if (cell is { } wc && ShelterPlan.WindowRefusal(grid, wc, HeldItemLease.PickPower(p), t => Protection.IsProtected(t.X, t.Y)) is { } bad)
+            throw new CommandError(ErrorCodes.BadParams, "can't open a window here: " + bad + " (try another window side)");
         var block = p.inventory[slot];
         return new Planned(choice.Mode, block.type, block.Name, choice.Dig.ToList(), CountOf(p, block.type), choice.Layout!,
-            choice.Fallback);
+            choice.Fallback, cell);
     }
 
     private static int MaxPlainBlocks(Player p)
@@ -178,7 +195,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             try
             {
                 Precheck(p, _itemName);
-                Apply(Plan(p, ctx.Grid, _requested, _itemName));
+                Apply(Plan(p, ctx.Grid, _requested, _itemName, _window));
             }
             catch (CommandError e)
             {
@@ -239,6 +256,20 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             _layout = ShelterPlan.Enclose(learnt, stand, t => Protection.IsProtectedArea(t.X, t.Y));
             if (_layout.Refusal != null) return Finish(ctx, GameTaskStatus.Failed, _layout.Refusal);
             todo = _layout.ToPlace.Concat(_layout.Unanchored).ToList();
+        }
+        // The window last: the shell is closed, then one shell cell is mined out (the blocks around it stay, vanilla
+        // blocks don't need their anchor any more). Once it is open the shell isn't re-planned (it would close it).
+        if (_windowCell is { } win && (todo.Count == 0 || _windowStarted))
+        {
+            _windowStarted = true;
+            var wt = Main.tile[win.X, win.Y];
+            if (wt.HasTile && (Main.tileSolid[wt.TileType] || TileID.Sets.Platforms[wt.TileType]) && !Main.tileCut[wt.TileType])
+            {
+                if (++_windowTicks > DigTimeoutTicks) return Finish(ctx, GameTaskStatus.Failed, $"the window at {win} didn't break after {DigTimeoutTicks / 60} s");
+                Progress = $"opening the window at {win}";
+                return Use(p, HeldItemLease.BestPickaxe(p), win, "pickaxe", ctx);
+            }
+            return Finish(ctx, GameTaskStatus.Succeeded, Summary(p));
         }
         if (todo.Count == 0) return Finish(ctx, GameTaskStatus.Succeeded, Summary(p));
         if (_target is not { } target || !todo.Contains(target))
@@ -336,8 +367,12 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
                 ? $"mine the roof at ({cav.Min(c => c.X)},{y1}) and ({cav.Min(c => c.X) + 1},{y1}) and jump out, or just move_to (it digs)"
                 : $"mine a wall block, e.g. ({exit.X},{exit.Y}) and ({exit.X},{exit.Y - 1}), or just move_to (it digs through)",
             Open = _open.Count > 0 ? _open.Select(c => new { c.X, c.Y }).ToArray() : null,
+            Window = _windowCell is { } w ? new { w.X, w.Y, Side = _window.ToString().ToLowerInvariant() } : null,
             Fallback,
-            Note = (_open.Count > 0
+            Note = (_windowCell != null
+                       ? "window open: keep a ranged weapon as auto-defend's (set_reflexes) to shoot through it; Hellbats and bigger flyers can't get in; Demon Sickles and Burning Spheres still pass blocks; "
+                       : "")
+                   + (_open.Count > 0
                        ? $"pillbox: {_open.Count} cell(s) stay open (listed in open: protected, nothing to attach to or too few blocks), so enemies can still get in there; "
                        : "safe from walkers and flyers; ")
                    + "diggers (Devourers, worms) and some projectiles still pass blocks, and "

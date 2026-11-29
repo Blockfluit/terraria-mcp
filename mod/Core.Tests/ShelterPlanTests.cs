@@ -464,4 +464,51 @@ public class ShelterPlanTests
         Assert.Contains("in the air", LandingWait.GaveUpReason(false));
         Assert.Contains("grappling hook", LandingWait.GaveUpReason(true));
     }
+
+    [Fact]
+    public void Window_Down_IsTheFloorUnderTheLeftColumn_AtAShaftBottomOnARoof()
+    {
+        // A 2-wide shaft whose floor (row 4) is a cave's roof: the window is (3,4), the body stays on (4,4).
+        var (g, s) = Scene(
+            "##..##",
+            "##..##",
+            "##..##",
+            "##S.##",
+            "######",
+            "......",
+            "......");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Null(l.Refusal);
+        Assert.Equal(new TilePoint(2, 4), ShelterPlan.WindowCell(l.Cavity, s, ShelterWindow.Down));
+        Assert.Null(ShelterPlan.WindowRefusal(g, new TilePoint(2, 4), 65));
+        Assert.Equal(new TilePoint(2, 0), ShelterPlan.WindowCell(l.Cavity, s, ShelterWindow.Up));
+        Assert.Equal(new TilePoint(1, 2), ShelterPlan.WindowCell(l.Cavity, s, ShelterWindow.Left));
+        Assert.Equal(new TilePoint(4, 2), ShelterPlan.WindowCell(l.Cavity, s, ShelterWindow.Right));
+        Assert.Null(ShelterPlan.WindowCell(l.Cavity, s, ShelterWindow.None));
+    }
+
+    [Fact]
+    public void Window_OnAPlatformFloor_IsUnderThePlatformRow()
+    {
+        var (g, s) = Scene(
+            "......",
+            "......",
+            "......",
+            "..S...",
+            "======",
+            "......");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Equal(new TilePoint(2, 5), ShelterPlan.WindowCell(l.Cavity, s, ShelterWindow.Down));
+    }
+
+    [Fact]
+    public void Window_Refused_ForLavaUnseenOrTooHard()
+    {
+        var (g, _) = ArrayTileGrid.Parse("L?X#", "....");
+        Assert.Contains("liquid", ShelterPlan.WindowRefusal(g, new TilePoint(0, 0), 65));
+        Assert.Contains("isn't seen", ShelterPlan.WindowRefusal(g, new TilePoint(1, 0), 65));
+        Assert.Contains("unbreakable", ShelterPlan.WindowRefusal(g, new TilePoint(2, 0), 65));
+        Assert.Contains("no pickaxe", ShelterPlan.WindowRefusal(g, new TilePoint(3, 0), 0));
+        Assert.Null(ShelterPlan.WindowRefusal(g, new TilePoint(3, 0), 65));
+    }
 }

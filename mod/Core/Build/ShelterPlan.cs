@@ -5,6 +5,11 @@ namespace LlmPlayer.Core.Build;
 
 public enum ShelterMode { Auto, Box, Hole, Pillbox }
 
+/// <summary>A one-tile gap left in a box shelter's shell (shelter <c>window</c>): bullets and arrows go out, a flyer the
+/// size of a Hellbat (18 px) or bigger can't come in. <c>Down</c>: in the floor under the body's left column (the body
+/// stands on the right one), the Underworld arrival's killing window over the cavern.</summary>
+public enum ShelterWindow { None, Down, Left, Right, Up }
+
 /// <summary>What <see cref="ShelterPlan.Enclose"/> found: the cavity the player stays in, the cells that still need a
 /// block (in an order where each one touches something to attach to once the earlier ones are placed), cells that
 /// can't be closed and why, and a refusal (null = buildable). <see cref="Open"/>: cells a pillbox (or a box beside a
@@ -236,6 +241,40 @@ public static class ShelterPlan
         open.AddRange(remaining.Where(c => !IsHelper(full.Cavity, c)));
         if (chosen.Count == 0) return Refuse(full.Cavity.ToList(), "no block of the shelter can be placed here");
         return new ShelterLayout(full.Cavity, chosen, Array.Empty<TilePoint>(), null) { Open = open };
+    }
+
+    /// <summary>
+    /// The shell cell a <paramref name="window"/> opens for a box around <paramref name="cavity"/> (the player standing
+    /// at <paramref name="stand"/>): down = the cell under the cavity's lowest row in the body's left column (the right
+    /// column keeps the floor), up = above the head's row in the left column, left / right = beside the body's middle
+    /// row (the gun's height). Null for <see cref="ShelterWindow.None"/>.
+    /// </summary>
+    public static TilePoint? WindowCell(IReadOnlyList<TilePoint> cavity, TilePoint stand, ShelterWindow window)
+    {
+        if (window == ShelterWindow.None || cavity.Count == 0) return null;
+        int x1 = cavity.Min(c => c.X), x2 = cavity.Max(c => c.X), top = cavity.Min(c => c.Y);
+        int bottom = cavity.Where(c => c.X == stand.X).Max(c => c.Y);
+        return window switch
+        {
+            ShelterWindow.Down => new TilePoint(stand.X, bottom + 1),
+            ShelterWindow.Up => new TilePoint(stand.X, top - 1),
+            ShelterWindow.Left => new TilePoint(x1 - 1, stand.Y - 1),
+            _ => new TilePoint(x2 + 1, stand.Y - 1),
+        };
+    }
+
+    /// <summary>Why <paramref name="cell"/> can't be the window (null = fine): it must be known, not lava/liquid next to
+    /// the body, and mineable with <paramref name="pickPower"/> when it is solid.</summary>
+    public static string? WindowRefusal(ITileGrid g, TilePoint cell, int pickPower, Func<TilePoint, bool>? isProtected = null)
+    {
+        var t = g.Get(cell);
+        if (t.Kind == TileKind.Unknown) return $"the window cell {cell} isn't seen yet";
+        if (t.Kind is TileKind.Lava or TileKind.Water or TileKind.Honey) return $"liquid at the window cell {cell}";
+        if (t.Protected || isProtected?.Invoke(cell) == true) return $"the window cell {cell} is protected";
+        if (t.IsSolid && pickPower <= 0) return $"the window cell {cell} is solid and there is no pickaxe to open it";
+        if (t.IsSolid && t.PickPowerRequired > pickPower)
+            return $"the window cell {cell} needs pick power {(t.PickPowerRequired == int.MaxValue ? "(unbreakable)" : t.PickPowerRequired.ToString())}";
+        return null;
     }
 
     /// <summary>Not a direct neighbour of the cavity (a helper block only carries others).</summary>

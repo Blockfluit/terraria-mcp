@@ -226,6 +226,19 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
         int power = HeldItemLease.PickPower(ctx.Player);
         bool canDig = _allowDig && power > 0 && !Surface;
 
+        // Standing on a cave's roof (the Underworld's): a thin floor over a drop whose landing isn't a safe fall (too
+        // deep, out of sight, lava at its bottom). A rope goes down it now, before any walking leg or shaft choice: the
+        // choice saw "lava below" in its own column and climbed back out, or "drop 25" everywhere (seen in play at
+        // three spots); a leg toward the floor in view would have to fall. RopeClimb stops 3 rows above lava.
+        if (_dir == ExploreDirection.Down && canDig && _breakStand == null && ctx.Player.velocity.Y == 0f
+            && (!hasTarget || target.Y > here.Y + 1)
+            && DigPlanner.RoofOverDrop(ctx.Grid, here, power, ProfileBuilder.From(ctx.Player).SafeFallTiles,
+                ProfileBuilder.From(ctx.Player).NoFallDamage) is { } roof
+            && TryRopeDown(ctx, here))
+        {
+            _lastDigStop = roof.Describe(power);
+            return GameTaskStatus.Running;
+        }
         if (hasTarget && (!_digNext || !canDig)) return StartLeg(target, Along(here - _origin!.Value));
         // Below a breakthrough, over the open drop: never dig the platforms out (that is the long fall). Ground in view:
         // walk there (above); none yet: go down one platform at a time (a leg one row down: move_to places a platform
