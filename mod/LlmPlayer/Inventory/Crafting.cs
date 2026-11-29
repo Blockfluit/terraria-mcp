@@ -18,12 +18,18 @@ public sealed record RecipeView(string Result, int Stack, List<IngredientView> I
 
 /// <param name="Crafted">Times the recipe was crafted.</param>
 /// <param name="Produced">Items made: Crafted × the recipe's yield (one Wooden Arrow craft makes 25).</param>
-public sealed record CraftResult(string Item, int Crafted, int Requested, int Produced, string? Reason, int DroppedAtFeet);
+/// <param name="Dropped">Results that went onto the ground anyway (should not happen: crafts stop when the result
+/// doesn't fit), with their item ids for pick_up_items.</param>
+public sealed record CraftResult(string Item, int Crafted, int Requested, int Produced, string? Reason, int DroppedAtFeet,
+    List<DroppedView>? Dropped = null);
+
+public sealed record DroppedView(string Item, int Stack, int X, int Y, int Id);
 
 public sealed record CraftedStep(string Item, int Crafted, int Planned);
 
 /// <summary>craft with_intermediates: the requested item's outcome plus every intermediate craft, in order.</summary>
-public sealed record ChainCraftResult(string Item, int Crafted, int Requested, List<CraftedStep> Intermediates, string? Reason, int DroppedAtFeet);
+public sealed record ChainCraftResult(string Item, int Crafted, int Requested, List<CraftedStep> Intermediates, string? Reason, int DroppedAtFeet,
+    List<DroppedView>? Dropped = null);
 
 /// <summary>
 /// Reading and crafting recipes exactly as the crafting UI does. Main thread only.
@@ -36,7 +42,10 @@ public sealed record ChainCraftResult(string Item, int Crafted, int Requested, L
 /// inventory instead of the mouse cursor: clone <c>createItem</c>, roll its prefix, <see cref="Recipe.Create"/>
 /// (consumes ingredients through <c>RecipeLoader.ConsumeIngredient</c>, so alchemy-table savings and mod consumption
 /// hooks apply, then re-runs FindRecipes), then <c>RecipeLoader.OnCraft</c>. The result is handed to
-/// <see cref="Player.GetItem"/>; anything that doesn't fit is dropped at the player's feet and reported.</para>
+/// <see cref="Player.GetItem"/>. Before every craft the result must fit (<see cref="CraftRoom.Fits"/>: a stack with room or
+/// a free slot, after the ingredients are used): otherwise nothing more is crafted, and the reply says so listing the
+/// cheapest stacks (refused with inventory_full when not even one fits; the LLM decides what to free). Anything that
+/// still doesn't fit is dropped at the player's feet and reported with its position and id.</para>
 /// <para>While a guide item sits in the Guide's slot, FindRecipes lists the guide's recipes instead of craftable
 /// ones, so the guide slot is emptied for the duration of the call and restored afterwards (no frame passes).</para>
 /// </summary>
@@ -105,14 +114,21 @@ public static class Crafting
         // Craft one at a time while the game still offers the recipe (alchemy savings can stretch ingredients past
         // a precomputed maximum, so the game's availability is the stop condition).
         int crafted = 0, dropped = 0;
+        var drops = new List<DroppedView>();
+        bool full = false;
         while (crafted < count && IsAvailable(picked))
         {
-            dropped += CraftOnce(p, picked);
+            if (!ResultFits(p, picked)) { full = true; break; }
+            dropped += CraftOnce(p, picked, drops);
             crafted++;
         }
+        if (full && crafted == 0)
+            throw new CommandError(ErrorCodes.BadParams, FullReason(p, picked, 0, count));
 
         var (_, reason) = RecipeMath.PlanCount(count, crafted);
-        if (reason != null)
+        if (full)
+            reason = FullReason(p, picked, crafted, count);
+        else if (reason != null)
         {
             var missing = RecipeMath.Missing(Ingredients(p, picked));
             var stations = MissingStations(p, picked);
@@ -121,8 +137,9 @@ public static class Crafting
                 : " (recipe no longer available)";
         }
         if (dropped > 0)
-            reason = (reason == null ? "" : reason + "; ") + $"inventory full: {dropped} dropped at the player's feet";
-        return new CraftResult(picked.createItem.Name, crafted, count, crafted * Math.Max(1, picked.createItem.stack), reason, dropped);
+            reason = (reason == null ? "" : reason + "; ") + DroppedNote(drops);
+        return new CraftResult(picked.createItem.Name, crafted, count, crafted * Math.Max(1, picked.createItem.stack), reason, dropped,
+            drops.Count > 0 ? drops : null);
     }
 
     /// <summary>
@@ -181,6 +198,7 @@ public static class Crafting
     private static ChainCraftResult Execute(Player p, Recipe top, int count, ChainPlan plan)
     {
         var steps = new List<CraftedStep>();
+        var drops = new List<DroppedView>();
         int dropped = 0, topCrafted = 0;
         string? reason = null;
         for (int si = 0; si < plan.Steps.Count; si++)
@@ -188,14 +206,23 @@ public static class Crafting
             var step = plan.Steps[si];
             var r = Main.recipe[step.RecipeId];
             int crafted = 0;
+            bool full = false;
             while (crafted < step.Times && IsAvailable(r))
             {
-                dropped += CraftOnce(p, r);
+                if (!ResultFits(p, r)) { full = true; break; }
+                dropped += CraftOnce(p, r, drops);
                 crafted++;
             }
             bool isTop = si == plan.Steps.Count - 1; // the plan always ends with the requested recipe
             if (isTop) topCrafted = crafted;
             else steps.Add(new CraftedStep(r.createItem.Name, crafted, step.Times));
+            if (full)
+            {
+                // Nothing at all crafted yet: refuse like a plain craft (no ingredients used).
+                if (si == 0 && crafted == 0) throw new CommandError(ErrorCodes.BadParams, FullReason(p, r, 0, step.Times));
+                reason = $"stopped at {r.createItem.Name}: " + FullReason(p, r, crafted, step.Times);
+                break;
+            }
             if (crafted < step.Times)
             {
                 var missing = RecipeMath.Missing(Ingredients(p, r));
@@ -208,8 +235,8 @@ public static class Crafting
             }
         }
         if (dropped > 0)
-            reason = (reason == null ? "" : reason + "; ") + $"inventory full: {dropped} dropped at the player's feet";
-        return new ChainCraftResult(top.createItem.Name, topCrafted, count, steps, reason, dropped);
+            reason = (reason == null ? "" : reason + "; ") + DroppedNote(drops);
+        return new ChainCraftResult(top.createItem.Name, topCrafted, count, steps, reason, dropped, drops.Count > 0 ? drops : null);
     }
 
     /// <summary>The planner's view of a recipe: ingredients with every item type they accept (recipe groups), and
@@ -230,8 +257,53 @@ public static class Crafting
         return new ChainRecipe(r.RecipeIndex, r.createItem.Name, r.createItem.type, r.createItem.stack, ings, missing.Count == 0, missing);
     }
 
-    /// <summary>One craft, as Main.CraftItem. Returns how many result items had to be dropped (inventory full).</summary>
-    private static int CraftOnce(Player p, Recipe r)
+    /// <summary>Would one more craft of <paramref name="r"/> fit into the inventory (<see cref="CraftRoom.Fits"/>)? Coins
+    /// go to their own slots and always fit.</summary>
+    private static bool ResultFits(Player p, Recipe r)
+    {
+        var result = r.createItem;
+        if (result.IsACoin) return true;
+        var slots = new List<SlotStack>();
+        for (int i = 0; i < 58 && i < p.inventory.Length; i++)
+        {
+            var it = p.inventory[i];
+            slots.Add(it == null || it.IsAir ? new SlotStack(i, 0, 0, 0) : new SlotStack(i, it.type, it.stack, it.maxStack));
+        }
+        var consumes = new List<Consumption>();
+        foreach (var req in r.requiredItem)
+        {
+            if (req.IsAir) continue;
+            var accepted = new HashSet<int> { req.type };
+            foreach (int g in r.acceptedGroups)
+                if (RecipeGroup.recipeGroups.TryGetValue(g, out var group) && group.ContainsItem(req.type))
+                    accepted.UnionWith(group.ValidItems);
+            consumes.Add(new Consumption(accepted, req.stack));
+        }
+        return CraftRoom.Fits(slots, result.type, result.maxStack, result.ammo > 0 && !result.notAmmo, Math.Max(1, result.stack), consumes);
+    }
+
+    /// <summary><see cref="CraftRoom.FullReason"/> with the cheapest stacks that aren't this recipe's own ingredients.</summary>
+    private static string FullReason(Player p, Recipe r, int crafted, int requested)
+    {
+        var ingredients = new HashSet<int>();
+        foreach (var req in r.requiredItem)
+        {
+            if (req.IsAir) continue;
+            ingredients.Add(req.type);
+            foreach (int g in r.acceptedGroups)
+                if (RecipeGroup.recipeGroups.TryGetValue(g, out var group) && group.ContainsItem(req.type))
+                    ingredients.UnionWith(group.ValidItems);
+        }
+        var slots = InventorySpace.SlotsOf(p).Where(s => !ingredients.Contains(p.inventory[s.Slot].type)).ToList();
+        return CraftRoom.FullReason(r.createItem.Name, Math.Max(1, r.createItem.stack), crafted, requested, FullInventory.Cheapest(slots));
+    }
+
+    private static string DroppedNote(List<DroppedView> drops) =>
+        CraftRoom.DroppedNote(drops.Select(d => (d.Item, d.Stack, d.X, d.Y, d.Id)).ToList());
+
+    /// <summary>One craft, as Main.CraftItem. Returns how many result items had to be dropped (inventory full); each drop
+    /// goes into <paramref name="drops"/> with its position and item id.</summary>
+    private static int CraftOnce(Player p, Recipe r, List<DroppedView> drops)
     {
         var item = r.createItem.Clone();
         item.Prefix(-1);
@@ -243,8 +315,10 @@ public static class Crafting
         var left = p.GetItem(p.whoAmI, item, GetItemSettings.InventoryUIToInventorySettingsShowAsNew);
         if (left == null || left.IsAir) return 0;
         int n = left.stack;
-        Observe.PlayMetricsHost.M.NoteCraftDropped(n);
-        p.QuickSpawnItem(p.GetSource_Misc("LlmPlayer:craft"), left, n);
+        Observe.PlayMetricsHost.M.NoteCraftDropped(n); // the result really drops here (CraftRoom refuses most of these first)
+        int id = p.QuickSpawnItem(p.GetSource_Misc("LlmPlayer:craft"), left, n);
+        var (tx, ty) = id >= 0 && id < Main.maxItems ? EntityReader.TileOf(Main.item[id]) : StateReader.StandingTile(p);
+        drops.Add(new DroppedView(left.Name, n, tx, ty, id));
         return n;
     }
 

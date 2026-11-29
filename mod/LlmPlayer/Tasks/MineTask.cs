@@ -422,7 +422,7 @@ public sealed class MineTask : IGameTask<GameCtx>
                     ? $"{t} ({name}) is an altar: smash it with collect x={t.X} y={t.Y} allow_altar=true (Hardmode, Pwnhammer)"
                     : TileClass.IsStation(tile.TileType) && !Protection.IsProtectedArea(t.X, t.Y)
                         ? $"{t} ({name}) is a crafting station (protected): pass allow_station=true to break it and take it along"
-                        : $"{t} ({name}) is protected (furniture, station, door, NPC house or near spawn)");
+                        : $"{t} ({name}) {Protection.Explain(t.X, t.Y) ?? "is protected"}");
             }
             if (Main.tileAxe[tile.TileType] || Main.tileHammer[tile.TileType])
             {
