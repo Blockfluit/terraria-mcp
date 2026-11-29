@@ -276,8 +276,16 @@ instances in parallel. A scenario:
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
-- The bridge serves ONE client: any other connection to the same port (call.mjs, `instance.sh status`) drops the
-  runner's; the runner then fails that scenario and reconnects for the next. Don't poke an instance mid-run. Polls
+- The bridge has ONE controlling client ([MCP.md, Bridge clients](MCP.md#bridge-clients)): a read-only call (call.mjs
+  `get_*`, `find`, `check_*`, or `--read`, which say `hello {role: "read"}`) runs next to the runner without disturbing
+  it, but any connection that sends an action (call.mjs actions, `instance.sh status --probe`) takes over and drops the
+  runner's; the runner then fails that scenario and reconnects for the next. Don't act on an instance mid-run.
+- Plans (scenarios `100`-`108`): a step `"think_s": 3` waits that many game seconds before its call (an LLM thinking;
+  `100-plan-six-steps-separate-think3` vs `100-plan-six-steps` measures what `run_plan` saves); runner-side waits
+  `{"await": "plan_step", "step": 2}` (until that plan step runs), `{"await": "plan_paused"}` and `{"await": "task_done"}`
+  (the report is then the plan's); `expect.plan_steps: ["done:move_to", "skipped:mine", ...]` checks each step's
+  status:method; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
+  during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 

@@ -28,6 +28,22 @@ neither list changes at runtime).
   `{"event": "<name>", ...payload}` lines. All JSON is camelCase. It connects lazily on the first tool call and again
   on the next call after a drop. A connect attempt times out after 3 s; each bridge call after 10 s (error `timeout`).
 
+### Bridge clients
+
+The mod's bridge keeps **one controlling client** and up to 7 more connections (`ClientPolicy`, `JsonLineServer`):
+
+- The first connection is the controller; events go to the controller only.
+- Any other connection may call read methods meanwhile (`get_state`, `get_map`, `get_entities`, `find`, `inspect`,
+  `get_inventory`, `get_task`, `get_plan`, `get_metrics`, `get_perf`, `list_recipes`, `get_boss_info`, `get_control`,
+  `ping`, `dev_status`, `dev_dump`, `check_*`) without disturbing it.
+- A connection that never said `hello` (this MCP server, old scripts) or said role `control` takes over on its first
+  action: the previous controller is closed ("new client replaces the previous one"), as when the only client
+  reconnects. A connection that said `hello {role: "read"}` gets `read_only_client` for every other method instead.
+- When the controller disconnects, the oldest connection that may act becomes the controller.
+
+`scripts/play/call.mjs` says `hello {role: "read"}` for read methods (or with `--read`), so a probe while the MCP
+server or an engine test plays no longer kicks it. This server sends no hello and needs no change.
+
 ### Environment variables
 
 | Variable | Default | Meaning |
@@ -65,7 +81,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-54 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+59 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -99,6 +115,11 @@ The index below is generated; do not edit between the markers.
 | [`wait_for_task`](MCP-tools.md#wait_for_task) | read-only, blocks | Block until the current task ends or timeout_s passes (MCP-server side, polls get_task). |
 | [`cancel_task`](MCP-tools.md#cancel_task) | instant action | Stop the running task. |
 | [`wait`](MCP-tools.md#wait) | async task | Stand still for up to 60 s with reflexes active. |
+| [`run_plan`](MCP-tools.md#run_plan) | async task (a plan of steps) | Run up to 20 actions in a row with no LLM round trip between them; stop_on / pause_on conditions, per-step guards. |
+| [`edit_plan`](MCP-tools.md#edit_plan) | instant action | Change the running or paused plan's pending steps or conditions (version-checked). |
+| [`cancel_plan`](MCP-tools.md#cancel_plan) | instant action | End the plan now or after the current step. |
+| [`resume_plan`](MCP-tools.md#resume_plan) | async task | Continue a paused plan from its paused step. |
+| [`get_plan`](MCP-tools.md#get_plan) | read-only | The plan's steps with status and results, its version and what stopped or paused it. |
 
 **Movement and exploration**
 
@@ -221,7 +242,8 @@ since the previous call. Events the mod sends:
 
 | Event | Payload | When |
 |---|---|---|
-| `task_finished` | `name, status, reason, progress` (`result` stripped, see below) | A task ended (succeeded, failed, cancelled) |
+| `task_finished` | `name, status, reason, progress` (`result` stripped, see below) | A task ended (succeeded, failed, cancelled), or a `run_plan` ended or paused (name `run_plan`, status also `paused`) |
+| `plan_step` | `plan, step, of, method, name, status, reason` | A task started by a `run_plan` step ended (instead of its own `task_finished`; the plan goes on or ends) |
 | `control_changed` | `driver: "user"\|"ai", reason` | Insert pressed, `request_control`, leaving the world |
 | `player_died` | `text, killer, x, y` | The player died (the running task is cancelled; control stays with the AI) |
 | `took_damage` | `amount, source, life, lifeMax` | Each hit taken |
@@ -266,6 +288,10 @@ The message is written for the LLM and usually says what to do next.
 | `internal` | mod, server | Unexpected exception (`<Type>: <message>`) or a non-mod error in the server |
 | `not_connected` | server | The game isn't reachable at `TERRARIA_HOST:TERRARIA_PORT` (not running, mod disabled, no world, firewall) |
 | `timeout` | server | The mod didn't reply to one bridge call within 10 s |
+| `version_conflict` | mod | `edit_plan` with an `if_version` that is not the plan's version; the message carries the current plan |
+| `no_plan` | mod | `edit_plan` / `cancel_plan` / `resume_plan` with no plan running or paused (or `resume_plan` on a running one) |
+| `read_only_client` | mod | An action from a bridge connection that said `hello {role: "read"}` (see [Bridge clients](#bridge-clients)) |
+| `too_many_clients` | mod | More than 8 bridge connections at once; the new one is closed |
 | `dev_commands_disabled`, `not_singleplayer`, `item_on_cursor`, `not_test_instance` | mod | Dev commands only (below) |
 
 `no_path` and `out_of_reach` exist in `ErrorCodes` but no command raises them today: unreachable targets show up as
@@ -279,6 +305,7 @@ The mod registers these commands on the bridge; the MCP server deliberately does
 | Command | Gate | What it does |
 |---|---|---|
 | `ping` | none, works at the menu | `{pong: true, version}`: mod version check |
+| `hello {role: "read"\|"control"}` | none; answered by the bridge itself | Declares what this connection is: `read` = read methods only, never takes over the bridge ([Bridge clients](#bridge-clients)); replies `{role, controller}` |
 | `dev_status` | none, works at the menu, read-only | `{devCommands, inWorld, autoload, port, savePath, pid, fastDev, world}`: whether dev commands are on, the last auto-load outcome (used by `scripts/dev-reload.sh` to fail fast), and the fast-dev state (test instance?, time scale, render mode, measured ups/fps; `world` only in test instances) |
 | `get_perf {reset?, top?}` | none, works at the menu, read-only (fine in instance 0: only the mod's own timings) | Main-thread budget watchdog: `{slowMs, updateSlowMs, gc, tileReads, rows: [{name, count, avgMs, maxMs, lastMs, slow, maxDetails}]}`, worst max first. Names: `cmd:<method>` (handler + reply serialization), `tick:<hook>`, `host.*` / `task:<name>` / `reflex.*` (TaskHost tick parts), `state.*` (get_state parts), `drops.*` (route checks), `move.*`, `draw.*`, `update.mod` (the mod's share of one game update), `update.total` (the whole update), `update.jit` / `update.gc_pause` (runtime time inside an update). The client log gets `[perf] slow: <name> <ms> ms (<details>)` above 8 ms (rate-limited per name) and `[perf] slow update: …` when the mod's share of an update is over 33 ms. Load test: `node scripts/perf/load.mjs --port <test port>` |
 | `dev_save_and_exit {reload?}` | `DevCommands` config, single player | Runs the in-game *Save & Exit* (player + world), optionally writes an auto-load file so the next launch loads the same character and world, then quits the game. Used by `scripts/dev-reload.sh` |

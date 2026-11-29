@@ -1,0 +1,176 @@
+{
+ "name": "run_plan pause_on hit: the plan pauses (resumable), the LLM edits it, resume_plan runs the new steps",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 14,
+    "y": -2
+   }
+  ],
+  "god": true
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false
+   }
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 40
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 50,
+       "y": -1
+      }
+     }
+    ],
+    "pause_on": [
+     "hit"
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "plan_paused",
+   "timeout_s": 45
+  },
+  {
+   "method": "get_plan",
+   "expect_reply": {
+    "plan.state": "paused",
+    "plan.steps.0.status": "pending"
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "clear_hostiles": true
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true
+   }
+  },
+  {
+   "method": "edit_plan",
+   "params": {
+    "if_version": 1,
+    "replace_from": 1,
+    "pause_on": [],
+    "steps": [
+     {
+      "method": "move_to",
+      "params": {
+       "x": 6,
+       "y": -1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "expect_reply": {
+    "version": "==2"
+   },
+   "wait": false
+  },
+  {
+   "method": "resume_plan",
+   "params": {},
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 30
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "god": false
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 6,
+   "y": -1,
+   "tol": 1
+  },
+  "plan_steps": [
+   "done:move_to",
+   "done:wait"
+  ]
+ }
+}

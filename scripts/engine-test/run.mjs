@@ -67,6 +67,23 @@ class Bridge {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** A read-only client polling `method` every `every_s` wall seconds until stop(). */
+function startProbe(port, { method = "get_state", params = {}, every_s = 0.2 }) {
+  const pb = new Bridge(port), st = { calls: 0, errors: [], running: true };
+  const loop = (async () => {
+    try { await pb.connect(); } catch (e) { st.errors.push(`connect: ${e.message ?? e}`); return; }
+    const h = await pb.call("hello", { role: "read" });
+    if (h.error) { st.errors.push(`hello: ${h.error.message}`); return; }
+    while (st.running) {
+      const r = await pb.call(method, params, 5000);
+      st.calls++;
+      if (r.error && r.error.code !== "timeout") { st.errors.push(`${method}: ${r.error.code}: ${r.error.message}`); if (r.error.code === "closed") return; }
+      await sleep(every_s * 1000);
+    }
+  })();
+  return { get calls() { return st.calls; }, get errors() { return st.errors; }, stop: async () => { st.running = false; await loop; pb.close(); } };
+}
+
 /** Wait `gameSeconds` of GAME time (60 updates each), polling; also stops early when `until()` is true. Wall cap. */
 async function waitGame(b, gameSeconds, until) {
   const start = (await b.ok("dev_status")).fastDev.gameUpdateCount;
@@ -118,8 +135,32 @@ async function runScenario(b, sc) {
   const notes = []; // benchmark: steps whose task didn't succeed (e.g. a shelter that failed), shown on the BENCH line
   const startUpdate = (await b.ok("dev_status")).fastDev.gameUpdateCount;
   await b.call("get_metrics", { reset: true }); // play metrics of the steps only (docs/FAST-DEV.md)
+  // "probe": a second, read-only client (hello role "read") calls a read method every every_s wall seconds during the
+  // steps, as a call.mjs poll would next to the playing MCP server: it must neither fail nor disturb the steps.
+  const probe = sc.probe ? startProbe(b.port, sc.probe) : null;
+  try {
   for (const [i, raw] of sc.steps.entries()) {
     const step = T(raw);
+    // "think_s": game seconds of nothing before the step, like an LLM thinking between two tool calls.
+    if (step.think_s) await waitGame(b, step.think_s);
+    if (step.await === "plan_step" || step.await === "plan_paused" || step.await === "task_done") {
+      // Runner-side waits on a run_plan: until step N runs, the plan pauses, or nothing runs any more (then the
+      // report is the last task's / plan's, as after a task step).
+      const until = async () => {
+        const r = await b.call(step.await === "task_done" ? "get_task" : "get_plan");
+        if (r.error?.code === "closed") throw new Error("connection closed");
+        if (r.error) return false;
+        if (step.await === "task_done") return !r.result.current || r.result.current.status !== "running";
+        const pl = r.result.plan;
+        if (step.await === "plan_paused") return pl?.state === "paused";
+        return pl?.state === "running" && pl.current === step.step && pl.steps[step.step - 1]?.status === "running";
+      };
+      const how = await waitGame(b, step.timeout_s ?? 60, until);
+      if (how !== "done") return { failures: [`step ${i} await ${step.await}${step.step ? " " + step.step : ""}: not within ${step.timeout_s ?? 60} game s`] };
+      if (step.await === "task_done") { const t = await b.ok("get_task"); report = t.current ?? t.lastFinished; }
+      if (step.await === "plan_paused") { const t = await b.ok("get_task"); report = t.lastFinished; }
+      continue;
+    }
     if (step.await) {
       // Runner-side wait, no bridge action: e.g. until a summoned boss comes into view (it spawns off screen).
       const seen = async () => { if (step.await !== "boss_visible") return false; const r = await b.call("get_state"); if (r.error?.code === "closed") throw new Error("get_state: connection closed"); return !r.error && (r.result.boss ?? []).some((x) => x.x !== undefined); };
@@ -189,6 +230,9 @@ async function runScenario(b, sc) {
       }
     }
   }
+  } finally { if (probe) await probe.stop(); }
+  if (probe && (probe.errors.length || b.sock.destroyed)) return { failures: [`probe: ${probe.calls} calls, errors: ${probe.errors.slice(0, 3).join("; ")}${b.sock.destroyed ? "; the main connection was closed" : ""}`], report };
+  if (probe) console.log(`  probe: ${probe.calls} ${sc.probe.method ?? "get_state"} calls by a read-only client, none failed`);
   const state = await b.ok("get_state");
   const inventory = await b.ok("get_inventory");
   const before = new Set(deathsBefore);

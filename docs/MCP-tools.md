@@ -16,6 +16,7 @@ You control the user's own Terraria character through the LlmPlayer mod.
 - Coordinates: absolute tile coordinates, y grows DOWNWARD (smaller y = higher up). The player's position (x,y) is the bottom-left tile of its 2-wide x 3-tall body (feet-left): it occupies x..x+1, y-2..y, standing on tile row y+1.
 - Fair vision: you only see what the player could see. '?' in get_map = unknown/unrevealed tiles; find/get_entities only report visible things (exception: get_state lists every living boss, as the vanilla boss health bar does).
 - Actions start asynchronous tasks and return immediately. Only one task runs at a time; starting a new one cancels the old. Follow an action with wait_for_task (blocks until done) or get_task (poll).
+- Batch: each of your think-act cycles costs seconds of game time. When the next few actions don't depend on what you will see (walk there, mine, craft, place, walk back), send them as ONE run_plan with stop_on/pause_on conditions (e.g. "hit", "life_below:0.5"); change it with edit_plan if things change.
 - Suggested loop: get_state -> get_map -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
 - Never breaks protected tiles (furniture, chests, doors, stations, NPC houses, spawn area), never attacks town NPCs/critters, never teleports or spawns items.
 - Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').
@@ -178,7 +179,7 @@ How efficiently YOU have been playing, measured by the mod from your own charact
 
 Kind: **read-only** · annotations: readOnlyHint=true
 
-Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled, reason, progress, result?} (result only for tasks that return data, e.g. talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.
+Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled|paused, reason, progress, result?}; while a run_plan runs, current is the plan (name run_plan, progress "step k/n: &lt;method> (&lt;its progress>)") and lastFinished becomes the plan's report once it ends or pauses (result only for tasks that return data, e.g. talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.
 
 Parameters: none.
 
@@ -186,7 +187,7 @@ Parameters: none.
 
 Kind: **read-only, blocks** · annotations: readOnlyHint=true
 
-Block until the current task finishes (succeeded, failed or cancelled) or timeout_s passes (default 30, max 300). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.
+Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max 300). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -196,7 +197,7 @@ Block until the current task finishes (succeeded, failed or cancelled) or timeou
 
 Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
 
-Stop the running task; the player stops moving. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+Stop the running task (or the running run_plan with its step's task); the player stops moving. A paused plan stays (cancel_plan ends it). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
 
 Parameters: none.
 
@@ -209,6 +210,62 @@ Stand still for N seconds (max 60), with reflexes still active (auto-defend shoo
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
 | `seconds` | `number` | yes | > 0, ≤ 60 |  |  |
+
+### run_plan
+
+Kind: **async task (a plan of steps)** · annotations: readOnlyHint=false, destructiveHint=false
+
+Run several actions in a row with NO round trip to you between them: the mod sends each step the moment the previous one is done (a task-starting step runs until its task ends, an instant one runs at once). Your think-act cycle takes seconds; a plan of obvious steps saves all of them, so batch every sequence whose next step does not depend on what you will see (max 20 steps; reflexes such as auto-defend and quick-heal keep running). It stops at the first failing step (report.reason says "step k/n &lt;method> failed/refused: &lt;why>"), when a stop_on condition fires (the step's task is cancelled cleanly; status cancelled, reason "stopped at step k/n ...: &lt;condition>") or when the user takes control; a death, any other task-starting call (or cancel_task) and a new run_plan end it too. A pause_on condition, or a step guard (when) that fails with on_guard_fail "pause", PAUSES it instead: status paused, the step goes back to pending; then look, change it with edit_plan (or deal with the danger, e.g. attack, which leaves a paused plan alone) and resume_plan. Follow with wait_for_task like any task: it returns when the plan ends or pauses; report.result is the plan view {name, version, state, current, total, done, steps: [{step, method, status: done|running|pending|failed|stopped|skipped|not_run, kind: task|instant, reason, result, seconds}], stoppedBy, pausedBy, failedStep}; get_task/get_state show progress "step k/n: &lt;method> (&lt;its progress>)"; get_plan shows it any time. Step results longer than ~600 characters are left out (ask the tool itself if you need them). Steps' task_finished events arrive as plan_step events. Conditions (strings): "hit" (you take any damage), "life_below:F" (life fraction, e.g. life_below:0.5), "boss" (a boss appears), "event" (a world event starts: blood moon, goblin army, eclipse...), "inventory_full" (a drop did not fit / no free slot left), "hostile_near:N" (a visible hostile within N tiles, 1-100), "death", "night" (night falls), "day" (the sun rises). hit/boss/event/inventory_full/night/day compare with the moment the plan started or resumed. Examples: go down a shaft, dig to y, rope, mine a vein, recall: [{method:"move_to",params:{x:4200,y:310}}, {method:"dig_shaft",params:{to_y:420}}, {method:"mine_vein",params:{x:4203,y:425}}, {method:"use_item",params:{item:"Recall Potion"}}] with stop_on ["life_below:0.4", "boss"]. Crafting run: [{method:"move_to",params:{x,y}}, {method:"craft",params:{item:"Iron Bar",count:10}}, {method:"craft",params:{item:"Iron Pickaxe"}}, {method:"equip",params:{item:"Iron Pickaxe"}}]. Chop and build: [{method:"chop_tree",params:{x,y}}, {method:"chop_tree",params:{x:x2,y:y2}}, {method:"craft",params:{item:"Wood Platform",count:40}}, {method:"build_platforms",params:{...}}]. A step that only makes sense if things went well gets a guard, e.g. {method:"mine_vein",params:{...},when:{life_above:0.5,max_age_s:120},on_guard_fail:"skip"}; pause_on ["hit"] instead of stop_on keeps the rest of the plan for after the fight. Replies {started, task: "run_plan", steps, version, report?} (report when it already ended or paused, e.g. all instant steps or step 1 refused). Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `steps` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | yes |  |  | The actions, in order |
+| `stop_on` | `string[]` | no |  |  | End the plan when one of these holds, e.g. ["hit", "life_below:0.5", "hostile_near:10"] |
+| `pause_on` | `string[]` | no |  |  | Pause the plan (resumable) when one of these holds, e.g. ["hit"] |
+| `name` | `string` | no | non-empty |  | Label shown in progress, e.g. "iron trip" |
+
+### edit_plan
+
+Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
+
+Change the running or paused plan without restarting it, e.g. when what you see makes later steps stale. Pass if_version = the version from get_plan / run_plan / the last edit: an edit based on an outdated view is refused with version_conflict and the current plan. Positions are 1-based step numbers of that version; only the current step and later ones can change (done steps stay). replace_from k + steps: replace step k and everything after it (steps [] = drop them); insert_at k + steps: put steps before step k (k = total+1 appends; not before a step that is already running); remove: [k, ...]; append: steps at the end; stop_on / pause_on replace the conditions. Editing pending steps never interrupts the running step; removing or replacing the RUNNING step cancels its task cleanly and the plan continues with what now stands there. Returns {edited, version, view}. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `if_version` | `integer` | yes | ≥ 1 |  | The plan version your edit is based on |
+| `replace_from` | `integer` | no | ≥ 1 |  |  |
+| `insert_at` | `integer` | no | ≥ 1 |  |  |
+| `steps` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | no |  |  | New steps for replace_from / insert_at |
+| `remove` | `integer[]` | no |  |  | Step numbers to drop |
+| `append` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | no |  |  | Steps to add at the end |
+| `stop_on` | `string[]` | no |  |  | New stop_on list ([] = none) |
+| `pause_on` | `string[]` | no |  |  | New pause_on list ([] = none) |
+
+### cancel_plan
+
+Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
+
+End the running or paused plan. when "now" (default) cancels the current step's task too; "after_step" lets the running step finish, then ends the plan (status cancelled). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `when` | `"now" \| "after_step"` | no |  |  |  |
+
+### resume_plan
+
+Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
+
+Continue a paused plan from the step it paused at (that step runs again from its start; the edge-triggered conditions such as hit start counting from now). Cancels a task you started meanwhile. Follow with wait_for_task. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+
+Parameters: none.
+
+### get_plan
+
+Kind: **read-only** · annotations: readOnlyHint=true
+
+The running or paused plan (else the last one): {active, progress, plan: {name, version, state: running|paused|succeeded|failed|cancelled, current, total, done, steps: [{step, method, status, kind, reason, result, seconds, when, onGuardFail}], stopOn, pauseOn, stoppedBy, pausedBy, failedStep, seconds}}. Use version for edit_plan if_version.
+
+Parameters: none.
 
 ## Movement and exploration
 
@@ -591,7 +648,7 @@ Configure automatic behaviour while you drive: auto_defend (hit hostile enemies 
 | `reserve_ammo` | `string[]` | no |  |  | Ammo auto-defend never fires (kept for attack with ammo), e.g. ["Jester's Arrow"]; [] = none (default) |
 | `trash_when_full` | `string[]` | no |  |  | Junk to trash when a valuable drop does not fit, e.g. ["Ebonstone Block", "Dirt Block"]; [] = never (default) |
 | `auto_pickup` | `{enabled?: boolean, radius?: integer, max_detour_s?: number, always?: string[], never?: string[], min_value?: integer \| null}` | no |  |  | Standing order for drops worth a short detour; default off |
-| `on_respawn` | `{method: string, params?: object}[]` | no |  |  | Commands the mod runs the moment you respawn, in order (a step that starts a task runs until it ends, then the next is sent; each step shows as a recent event 'on_respawn: &lt;method> started/done/refused'). Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. Allowed: set_reflexes, move_to, shelter, attack, wait, use_item, build_platforms, place, mine, equip, select_hotbar, cancel_task (max 8; dying again restarts it; the user taking control stops it). [] = none (default). E.g. Goblin Army at the bed: [{method:'set_reflexes',params:{auto_defend:false}}, {method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{auto_defend:true,weapon:'Platinum Bow',ammo:"Jester's Arrow"}}] |
+| `on_respawn` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | no |  |  | Commands the mod runs the moment you respawn, in order: a run_plan started by the respawn (same steps, guards and methods; a step that starts a task runs until it ends, then the next is sent; each step shows as a recent event 'on_respawn: &lt;method> started/done', and the end as 'on_respawn succeeded/failed: …'). Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. Max 20 steps; dying again restarts it; the user taking control, a new task call or run_plan stops it; get_plan shows it. [] = none (default). E.g. Goblin Army at the bed: [{method:'set_reflexes',params:{auto_defend:false}}, {method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{auto_defend:true,weapon:'Platinum Bow',ammo:"Jester's Arrow"}}] |
 
 ## NPCs and shops
 
@@ -735,7 +792,7 @@ Play my Terraria character toward this goal: <goal>. Time budget: <time_budget>;
 - Fair play, always: use only what the tools show (fair vision; '?' on get_map is unknown), real controls and vanilla reach; no teleporting, no item spawning, no guessing off-screen positions.
 - Control: call request_control before acting. If the user presses Insert (a control_changed event with driver 'user', or user_has_control errors) or request_control is refused, stop at once, don't retry, and ask the user.
 - First call set_nameplate once with your model name (e.g. text 'Claude Opus 5.5'): the tag shown above the character.
-- Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next.
+- Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next. Batch obvious sequences: when the next steps don't depend on what you will see (e.g. go down the shaft, dig to y, place rope, mine the vein, recall; or walk to the anvil, craft, equip), send them as ONE run_plan with stop_on / pause_on conditions ("hit", "life_below:0.5", "hostile_near:10") and wait_for_task once; each think-act cycle costs seconds. If what you see makes later steps stale, edit_plan (if_version from get_plan) instead of starting over; a paused plan continues with resume_plan.
 - Plan only the next step toward the goal; plan the one after that once it is done.
 - You decide weapon, ammo and strategy (attack weapon/ammo/strategy, set_reflexes); the mod only does sub-second control.
 - Drops: the mod never fetches loot on its own. get_state nearbyDrops (value, fits, safe route) and a task's "left behind: …" note show what lies around; fetch what is worth it for your goals with pick_up_items {items: [ids]}; with a full inventory weigh the drop against the cheapest stacks it lists and trash one (drop_item trash: true, or pick_up_items trash: [names]). For things always worth a short detour (coins, hearts) set_reflexes auto_pickup {enabled: true, always: ["coins", "hearts"]}.
