@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -111,6 +111,19 @@ test("expandRuns with benchmark.step merges into that step only", () => {
 test("anchorFor below_surface", () => {
   assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600 }, { dx: -700, below_surface: 80 }), { x: 3500, y: 680 });
   assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600 }, { dx: -700 }), { x: 3500, y: 270 });
+});
+
+test("anchorFor above_bottom (the Underworld)", () => {
+  assert.deepEqual(anchorFor({ spawnX: 4200, worldSurface: 600, maxTilesY: 2400 }, { dx: 0, above_bottom: 110 }), { x: 4200, y: 2290 });
+});
+
+test("terrainBatches cuts big boxes into row bands under the dev_setup limit, in order", () => {
+  const b = terrainBatches([{ x1: 0, y1: 0, x2: 999, y2: 99, clear: true }, { x1: 0, y1: 100, x2: 999, y2: 100, tile: "Stone" }], 40000);
+  assert.equal(b.length, 3);
+  assert.deepEqual(b[0], [{ x1: 0, x2: 999, y1: 0, y2: 39, clear: true }]);
+  assert.deepEqual(b[2], [{ x1: 0, x2: 999, y1: 80, y2: 99, clear: true }, { x1: 0, y1: 100, x2: 999, y2: 100, tile: "Stone" }]);
+  for (const batch of b) assert.ok(batch.reduce((n, e) => n + (e.x2 - e.x1 + 1) * (e.y2 - e.y1 + 1), 0) <= 40000);
+  assert.deepEqual(terrainBatches([{ x: 3, y: 4, tile: "Torches" }]), [[{ x: 3, y: 4, tile: "Torches" }]]);
 });
 
 test("buildItemsOf counts platforms and cheap blocks; formatMetrics shows what was used", () => {

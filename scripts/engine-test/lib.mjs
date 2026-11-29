@@ -23,7 +23,9 @@ export function anchorFor(world, anchor = {}) {
   const dx = anchor.dx ?? 300;
   // below_surface: N tiles under the surface layer's bottom (underground biomes, e.g. a Queen Bee fight that must not
   // enrage); the scenario clears its own box, so the terrain there doesn't matter.
-  const y = anchor.y ?? (anchor.below_surface !== undefined ? Math.round(world.worldSurface + anchor.below_surface)
+  // above_bottom: N tiles above the world's bottom row (the Underworld: the Wall of Flesh only spawns there).
+  const y = anchor.y ?? (anchor.above_bottom !== undefined ? Math.round(world.maxTilesY - anchor.above_bottom)
+    : anchor.below_surface !== undefined ? Math.round(world.worldSurface + anchor.below_surface)
     : Math.round(world.worldSurface * 0.45));
   return { x: world.spawnX + dx, y };
 }
@@ -121,6 +123,34 @@ export function check(expect = {}, seen) {
 }
 
 /** Validate a scenario file's shape; returns a list of problems. */
+/**
+ * Big terrain (a scenario's `terrain`: place_tiles entries, any size) as dev_setup place_tiles batches of at most
+ * `max` tiles each (dev_setup's limit is 40 000): entries bigger than that are cut into bands of rows, in order.
+ */
+export function terrainBatches(entries, max = 40000) {
+  const pieces = [];
+  for (const e of entries ?? []) {
+    const x1 = Math.min(e.x1 ?? e.x, e.x2 ?? e.x1 ?? e.x), x2 = Math.max(e.x1 ?? e.x, e.x2 ?? e.x1 ?? e.x);
+    const y1 = Math.min(e.y1 ?? e.y, e.y2 ?? e.y1 ?? e.y), y2 = Math.max(e.y1 ?? e.y, e.y2 ?? e.y1 ?? e.y);
+    const w = x2 - x1 + 1, rows = Math.max(1, Math.floor(max / w));
+    if (w * (y2 - y1 + 1) <= max) { pieces.push({ e, n: w * (y2 - y1 + 1) }); continue; }
+    if (w > max) throw new Error(`terrain entry ${w} tiles wide: wider than ${max}`);
+    for (let y = y1; y <= y2; y += rows) {
+      const { x, y: _y, ...rest } = e;
+      pieces.push({ e: { ...rest, x1, x2, y1: y, y2: Math.min(y2, y + rows - 1) }, n: w * (Math.min(y2, y + rows - 1) - y + 1) });
+    }
+  }
+  const batches = [];
+  let cur = [], n = 0;
+  for (const p of pieces) {
+    if (n + p.n > max && cur.length) { batches.push(cur); cur = []; n = 0; }
+    cur.push(p.e);
+    n += p.n;
+  }
+  if (cur.length) batches.push(cur);
+  return batches;
+}
+
 export function validate(sc) {
   const p = [];
   if (!sc || typeof sc !== "object") return ["not an object"];
@@ -135,6 +165,7 @@ export function validate(sc) {
       if (s.run_s !== undefined && !(s.run_s > 0)) p.push(`steps[${i}].run_s must be > 0`);
     });
   if (!sc.expect || typeof sc.expect !== "object") p.push("expect missing");
+  if (sc.terrain !== undefined && !Array.isArray(sc.terrain)) p.push("terrain must be a list of place_tiles entries");
   const st = sc.benchmark?.step;
   if (st !== undefined && !(Number.isInteger(st) && st >= 0 && st < (sc.steps?.length ?? 0))) p.push("benchmark.step out of range");
   return p;
@@ -211,6 +242,7 @@ export function benchRow(label, seen) {
     dodges: r.dodges ?? g.defendDodges ?? 0,
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
     life: seen.state?.life ?? null,
+    travelled: r.travelledTiles ?? null,
     reason: seen.report?.reason ?? "",
   };
 }

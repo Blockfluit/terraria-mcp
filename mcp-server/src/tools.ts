@@ -150,12 +150,13 @@ const TOOLS: ToolDef[] = [
   {
     name: "drop_item",
     description:
-      "Throw items out of the inventory onto the ground at your feet, like the vanilla throw key: {item (name or inventory slot), count? (default the whole stack)}. Use it to free slots when the inventory is full (crafted items otherwise drop at your feet); trash: true deletes junk for good (thrown items get picked back up when walked over). pick_up_items ignores items you threw away. Favorited items are refused." +
+      "Throw items out of the inventory onto the ground at your feet, like the vanilla throw key: {item (name or inventory slot), count? (default the whole stack)}. Use it to free slots when the inventory is full (crafted items otherwise drop at your feet), or with direction to throw something somewhere (a Guide Voodoo Doll into Underworld lava summons the Wall of Flesh); trash: true deletes junk for good (thrown items get picked back up when walked over). pick_up_items ignores items you threw away. Favorited items are refused." +
       INSTANT_ACTION,
     shape: {
       item: z.string().min(1).describe("Item name (case-insensitive) or inventory slot number"),
       count: int().min(1).optional().describe("How many, default the whole stack"),
       trash: z.boolean().optional().describe("Put it in the trash slot instead (gone for good; thrown items get picked up again when you walk over them)"),
+      direction: z.enum(["left", "right"]).optional().describe("Face this way first and throw it that way (lands ~3-5 tiles ahead); e.g. a Guide Voodoo Doll into Underworld lava from the end of a bridge summons the Wall of Flesh"),
     },
   },
   {
@@ -372,7 +373,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "build_platforms",
     description:
-      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); uses real placement (needs something to attach to: an adjacent block/platform or a wall). A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported. Stops when the item runs out. report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced}." +
+      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); uses real placement (needs something to attach to: an adjacent block/platform or a wall). A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported. Stops when the item runs out. clear_above N tunnels a flat corridor (Wall of Flesh hellbridge). report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?}." +
       COORDS +
       STARTS_TASK,
     shape: {
@@ -382,6 +383,11 @@ const TOOLS: ToolDef[] = [
       item: z.string().min(1).optional().describe("Block or platform item name; default: any platform, else a cheap block"),
       rows: int().min(1).max(20).optional().describe("Number of rows, default 1"),
       spacing: int().min(1).max(50).optional().describe("Tiles between rows (upward), default 8"),
+      clear_above: int()
+        .min(0)
+        .max(4)
+        .optional()
+        .describe("Single row only: tunnel through terrain standing on the row: mine the known blocks in this many rows above it (3 = room for the body) before building each column, and replace hot row tiles (hellstone) with the item; for a Wall of Flesh hellbridge you can run along without stopping. Default 0"),
     },
   },
 
@@ -421,7 +427,7 @@ const TOOLS: ToolDef[] = [
     description:
       "YOU choose the weapon, ammo and strategy (get_inventory shows damage, useTime, ammoType; get_entities shows the enemy's defense): pass weapon (item name or slot), optionally ammo and strategy. The mod then only does what must happen within a second: aiming, dodging, stepping. Omitting weapon/strategy is a convenience (auto: highest damage-per-second after the target's defense, by weapon style), not a plan; in a real boss fight auto once switched to a useless Wand of Sparking. If the chosen weapon becomes unusable (gone, out of ammo/mana) it falls back to the best alternative and reports it (a weapon_switch event, a recent event and result.switches) and switches back once it works again; fallback: false stops the task with the reason instead. The chosen ammo is moved to the front of the ammo slots (vanilla fires the first matching stack in ammo slots 54-57, then the inventory) and put back when the task ends; when it runs out the next matching ammo fires (reported), or with fallback: false the task stops. strategy: auto (melee closes in, ranged keeps 8-15 tiles), kite (ranged: keep keep_distance tiles, default 12, and keep running along the ground/arena), hit_and_run (melee: step in, swing, back off), hold (stand your ground; only dodging moves you), flee_and_shoot (ranged: keep moving away, shooting backwards). Dodging predicted contact is always on. " +
       'Fight hostile enemies: closes in for melee or keeps its distance for ranged/magic (per strategy), and does not trade hits — when an enemy is about to touch you (from its hitbox and velocity) it backs off or jumps, never into a hole or lava, still swinging/shooting (melee becomes hit-and-run). target: an entity id from get_entities, "nearest", "boss" (the nearest boss in sight) or "all" = every visible hostile within radius, nearest first, until none remain (one call clears a group). Below retreat_below of max life with no healing potion available (quick-heal reflex handles the rest) it stops attacking, runs away for up to 3 s and fails with reason "low life". When it finishes, wait_for_task\'s report.result is {killed, kills: [names], damageTaken, durationS, dodges, retreated, potionsUsed, ammoLeft?, weapon, ammo?, strategy, switches?: [messages]}; progress shows the weapon + ammo in use (marked auto or fallback) and the strategy. Never targets town NPCs or critters.' +
-      " BOSS FIGHTS (the target is a boss, e.g. target \"boss\"): it never pathfinds and never leaves the arena; with a ranged weapon it kites back and forth across the arena (turning near the ends) shooting with lead aim, and dodges dashes sideways, by jumping, or by dropping through the platform underfoot. Visible hostile projectiles coming at you (stingers) are dodged too (dodge_projectiles, default true). Charging bosses (Queen Bee charges level with you, far faster than you run): it jumps over the charge. Jumping bosses (King Slime): it predicts the landing from the jump, runs out from under it or UNDER it to the other side while it is high (its hitbox is huge), learns its jump rhythm and keeps a stance from which the next jump can be dodged, and avoids being pinned at an arena end; give it a wide flat arena (80+ tiles), progress says CORNERED when little arena is left behind you. The boss is the target: a minion is shot only when it is right next to you, unless kill_minions: true (then any minion about to reach you is shot first). A boss that leaves the screen stays the target: you don't see where it is, so it keeps kiting by the last sighting (carried along its last motion) and shoots again once it is back in view. Skeletron: it watches the head's spin (its sprite spinning); while the head hovers, auto stays in the arena's middle moving back and forth (so a spin never starts near an end), and while it spins every strategy but hold runs straight away from it, keeping keep_distance (it is slower than you); progress says SPINS. Ends with killed, or fails with \"boss fled\" when it despawns alive (e.g. the Eye of Cthulhu at dawn). Boss results add {boss, bossKilled, bossLifeLeftPct (when not killed)}; progress shows boss life %, ammo, potions and dodges. Before a boss: build an arena first (build_platforms: 2-3 rows of platforms 60-100 tiles long, spacing ~5 so you can jump between rows), stand on it, carry a bow + plenty of arrows and healing potions, then attack with heal_below ~0.5 and retreat_below 0 (running away from a flying boss doesn't help). Use wait_for_task with a long timeout (fights take minutes) and check get_state between waits. get_boss_info has summon/strategy facts." +
+      " BOSS FIGHTS (the target is a boss, e.g. target \"boss\"): it never pathfinds and never leaves the arena; with a ranged weapon it kites back and forth across the arena (turning near the ends) shooting with lead aim, and dodges dashes sideways, by jumping, or by dropping through the platform underfoot. Visible hostile projectiles coming at you (stingers) are dodged too (dodge_projectiles, default true). Charging bosses (Queen Bee charges level with you, far faster than you run): it jumps over the charge. Jumping bosses (King Slime): it predicts the landing from the jump, runs out from under it or UNDER it to the other side while it is high (its hitbox is huge), learns its jump rhythm and keeps a stance from which the next jump can be dodged, and avoids being pinned at an arena end; give it a wide flat arena (80+ tiles), progress says CORNERED when little arena is left behind you. The boss is the target: a minion is shot only when it is right next to you, unless kill_minions: true (then any minion about to reach you is shot first). A boss that leaves the screen stays the target: you don't see where it is, so it keeps kiting by the last sighting (carried along its last motion) and shoots again once it is back in view. Skeletron: it watches the head's spin (its sprite spinning); while the head hovers, auto stays in the arena's middle moving back and forth (so a spin never starts near an end), and while it spins every strategy but hold runs straight away from it, keeping keep_distance (it is slower than you); progress says SPINS. Wall of Flesh (target \"boss\" once its screen-tall flesh is on screen): it keeps keep_distance (default 44) tiles between the wall's front edge and you along the bridge (arena = the bridge's ends, up to 3000 wide; default scan 1500 each way): it runs ahead when the gap shrinks (sooner the faster the wall is), stands and shoots an eye (defense 0, else the mouth) when the gap is wide again (kite: walks back toward it instead of standing), never steps toward it while dodging, leads with the wall's motion; progress shows the gap, the bridge left and END OF THE BRIDGE; result.travelledTiles. Ends with killed, or fails with \"boss fled\" when it despawns alive (e.g. the Eye of Cthulhu at dawn). Boss results add {boss, bossKilled, bossLifeLeftPct (when not killed)}; progress shows boss life %, ammo, potions and dodges. Before a boss: build an arena first (build_platforms: 2-3 rows of platforms 60-100 tiles long, spacing ~5 so you can jump between rows), stand on it, carry a bow + plenty of arrows and healing potions, then attack with heal_below ~0.5 and retreat_below 0 (running away from a flying boss doesn't help). Use wait_for_task with a long timeout (fights take minutes) and check get_state between waits. get_boss_info has summon/strategy facts." +
       STARTS_TASK,
     shape: {
       target: z
@@ -443,7 +449,7 @@ const TOOLS: ToolDef[] = [
       arena: z
         .object({ x1: tileX(), x2: tileX() })
         .optional()
-        .describe("Boss fights: the tile columns to stay within (6-400 wide). Default: the walkable ground/platform span around you, up to 50 tiles each way"),
+        .describe("Boss fights: the tile columns to stay within (6-3000 wide; Wall of Flesh: the whole bridge). Default: the walkable ground/platform span around you, up to 50 tiles each way (Wall of Flesh: 1500)"),
       kill_minions: z
         .boolean()
         .optional()
@@ -468,9 +474,9 @@ const TOOLS: ToolDef[] = [
       keep_distance: z
         .number()
         .min(3)
-        .max(30)
+        .max(60)
         .optional()
-        .describe("kite / flee_and_shoot: distance to keep in tiles, default 12; Skeletron: the gap kept from the spinning head"),
+        .describe("kite / flee_and_shoot: distance to keep in tiles, default 12; Skeletron: the gap kept from the spinning head; Wall of Flesh: the gap kept ahead of its front edge (default 44)"),
       target_part: z
         .enum(["head", "hands_first"])
         .optional()
@@ -695,7 +701,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "get_boss_info",
     description:
-      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron and Queen Bee: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
+      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron, Queen Bee and Wall of Flesh: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
     shape: {
       boss: z.string().min(1).optional().describe('"Eye of Cthulhu", "eoc", "King Slime", "Skeletron", "Queen Bee", ...; omit for all'),
     },

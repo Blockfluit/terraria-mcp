@@ -23,6 +23,28 @@ public sealed record Weapon(int Slot, Item Item, WeaponCandidate Stats)
 /// </summary>
 public static class CombatKit
 {
+    /// <summary>Hold fire at a Voodoo Demon over lava while the Guide lives (<see cref="VoodooGuard"/>): its doll
+    /// would fall in and summon the Wall of Flesh.</summary>
+    /// <summary>Feed <paramref name="b"/> this tick's own projectiles (the player's, friendly, active).</summary>
+    public static void ObserveOwnShots(Player p, Ballistics b)
+    {
+        var seen = new HashSet<int>();
+        foreach (var pr in Main.projectile)
+        {
+            if (!pr.active || pr.owner != p.whoAmI || !pr.friendly || pr.minion || pr.sentry) continue;
+            seen.Add(pr.identity);
+            b.Observe(pr.identity, pr.type, pr.velocity.X, pr.velocity.Y);
+        }
+        b.Prune(seen);
+    }
+
+    public static bool VoodooHold(Player p, NPC n, ITileGrid grid)
+    {
+        if (n.type != NPCID.VoodooDemon) return false;
+        int x = (int)(n.Center.X / 16f), y = (int)((n.position.Y + n.height) / 16f);
+        return VoodooGuard.HoldFire(true, NPC.AnyNPCs(NPCID.Guide), VoodooGuard.LavaBelow(grid, x, y));
+    }
+
     public static NpcTraits Traits(NPC n) =>
         new(n.whoAmI, n.friendly, n.townNPC, n.CountsAsACritter, n.dontTakeDamage, n.immortal, n.lifeMax,
             n.Center.X / 16f, n.Center.Y / 16f);
@@ -307,12 +329,21 @@ public static class CombatKit
     /// autoReuse need the button released for a tick between uses: <paramref name="lastUse"/> carries last tick's
     /// press. Only sets CursorTile and UseItem on <paramref name="intent"/>; movement keys are left as they are.
     /// </summary>
-    public static ControlIntent Aim(ControlIntent intent, Player p, Weapon w, NPC target, bool fire, ref bool lastUse)
+    /// <param name="velocity">The target's motion to lead (px/tick), if not its own velocity (a Wall of Flesh eye moves
+    /// with the mouth but reports none); <paramref name="maxLeadTicks"/> caps the lead.</param>
+    /// <param name="ballistics">What the player's own shots were seen to do (<see cref="Ballistics"/>): their real speed
+    /// for the lead, and for a falling shot (wooden arrows) the aim is raised by its drop over the flight.</param>
+    public static ControlIntent Aim(ControlIntent intent, Player p, Weapon w, NPC target, bool fire, ref bool lastUse,
+        Vector2? velocity = null, float maxLeadTicks = AimLead.MaxLeadTicks, Ballistics? ballistics = null)
     {
         var c = target.Center;
         if (w.Style == WeaponStyle.Ranged)
         {
-            var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, target.velocity.X, target.velocity.Y, w.Stats.ShootSpeed);
+            var v = velocity ?? target.velocity;
+            int? shot = ballistics?.LastType;
+            float speed = shot is { } st && ballistics!.Speed(st) > 0f ? ballistics.Speed(st) : w.Stats.ShootSpeed;
+            var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, speed, maxLeadTicks);
+            if (shot is { } s2) ay = ballistics!.RaisedAimY(s2, p.Center.X, p.Center.Y, ax, ay, speed);
             c = new Vector2(ax, ay);
         }
         intent.CursorTile = new TilePoint((int)Math.Floor(c.X / 16f), (int)Math.Floor(c.Y / 16f));

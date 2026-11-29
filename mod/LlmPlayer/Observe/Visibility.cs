@@ -47,6 +47,20 @@ public static class Visibility
 
     public static bool IsEntityVisible(Entity e) => IsEntityVisible(e, Screen, Main.LocalPlayer);
 
+    /// <summary>
+    /// The Wall of Flesh (its mouth NPC): its flesh fills the Underworld from <c>Main.wofDrawAreaTop</c> to
+    /// <c>wofDrawAreaBottom</c> wherever it is, so the wall is in sight whenever its columns are on screen and that span
+    /// overlaps the screen, even when the mouth itself is above or below the screen.
+    /// </summary>
+    public static bool IsWallOfFleshVisible(NPC mouth, ScreenRect screen)
+    {
+        if (!mouth.active) return false;
+        int left = (int)(mouth.position.X / 16f), right = (int)((mouth.position.X + mouth.width) / 16f);
+        int top = Main.wofDrawAreaTop / 16, bottom = Main.wofDrawAreaBottom / 16;
+        if (bottom <= top) { top = (int)(mouth.position.Y / 16f); bottom = (int)((mouth.position.Y + mouth.height) / 16f); }
+        return right >= screen.Left && left <= screen.Right && bottom >= screen.Top && top <= screen.Bottom;
+    }
+
     public static bool IsEntityVisible(Entity e, ScreenRect screen, Player player)
     {
         if (!e.active) return false;

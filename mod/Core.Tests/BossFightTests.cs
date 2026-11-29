@@ -369,6 +369,21 @@ public class BossFactsTests
     }
 
     [Fact]
+    public void WallOfFleshFacts_NameTheDollTheBridgeAndTheTongue()
+    {
+        var w = BossFacts.WallOfFlesh;
+        Assert.Contains("Guide Voodoo Doll", w.Summon);
+        Assert.Contains("Voodoo Demon", w.Recipe);
+        Assert.Contains("Underworld", w.SummonWhen);
+        Assert.Contains("Tongue", w.Leaves);
+        Assert.Contains("8000", w.Stats);
+        Assert.Contains(w.Tips, t => t.Contains("Hellbridge"));
+        Assert.Same(w, BossFacts.Find("wof"));
+        Assert.Same(w, BossFacts.Find("Wall of Flesh"));
+        Assert.Contains(w, BossFacts.All);
+    }
+
+    [Fact]
     public void EyeFacts_NameTheSummonAndTheDawnFlee()
     {
         var e = BossFacts.EyeOfCthulhu;

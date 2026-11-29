@@ -47,7 +47,11 @@ public static class BuildCommands
             if (visibleBlocked == count)
                 throw new CommandError(ErrorCodes.BadParams, "every tile there is already occupied or protected; nothing to build");
 
-            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing);
+            int clearAbove = Params.Int(p, "clear_above", 0);
+            if (clearAbove < 0 || clearAbove > BridgeCorridor.MaxRows)
+                throw new CommandError(ErrorCodes.BadParams, $"clear_above must be 0..{BridgeCorridor.MaxRows}");
+            if (clearAbove > 0 && rows > 1) throw new CommandError(ErrorCodes.BadParams, "clear_above works on a single row (rows 1)");
+            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing, clearAbove);
             TaskHost.Start(task);
             long toPlace = count - visibleBlocked;
             return new

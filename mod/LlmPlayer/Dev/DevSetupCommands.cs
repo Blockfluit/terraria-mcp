@@ -42,6 +42,29 @@ public static class DevSetupCommands
         }, isAction: false, requiresWorld: false);
 
         CommandRouter.Register("dev_setup", Setup, isAction: false);
+
+        // Truth probe for measuring boss mechanics (test instances only, never fair): every active NPC and hostile
+        // projectile with centre (tiles), size, velocity (tiles/tick), life and ai slots.
+        CommandRouter.Register("dev_npcs", p =>
+        {
+            FastDevSystem.Require();
+            var pl = Main.LocalPlayer;
+            return new
+            {
+                Tick = Main.GameUpdateCount,
+                Player = new { X = pl.Center.X / 16f, Y = pl.Center.Y / 16f, VX = pl.velocity.X / 16f, VY = pl.velocity.Y / 16f, pl.statLife, Horrified = pl.HasBuff(BuffID.Horrified), Tongued = pl.HasBuff(BuffID.TheTongue) },
+                Npcs = Main.npc.Where(n => n.active).Select(n => new
+                {
+                    Id = n.whoAmI, n.type, Name = n.TypeName, X = n.Center.X / 16f, Y = n.Center.Y / 16f, W = n.width / 16f, H = n.height / 16f,
+                    VX = n.velocity.X / 16f, VY = n.velocity.Y / 16f, n.life, n.lifeMax, n.defense, n.damage, n.boss, n.realLife,
+                    Ai = n.ai,
+                }).ToList(),
+                Shots = Main.projectile.Where(pr => pr.active && pr.hostile).Select(pr => new
+                {
+                    pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.damage,
+                }).ToList(),
+            };
+        }, isAction: false);
     }
 
     private static object Setup(JsonElement p)
@@ -130,6 +153,17 @@ public static class DevSetupCommands
                 pl.inventory[i].TurnToAir();
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
 
+        // life_max: the character's base max life (Life Crystals/Fruit), e.g. the real character's 200.
+        if (Params.Has(p, "life_max"))
+        {
+            // 1.4.4 derives statLifeMax from the consumed Life Crystals (+20 each, max 15) and Life Fruit (+5, max 20).
+            int want = Math.Clamp(Params.Int(p, "life_max"), 100, 500);
+            pl.ConsumedLifeCrystals = Math.Min(15, (want - 100) / 20);
+            pl.ConsumedLifeFruit = Math.Clamp((want - 100 - 20 * pl.ConsumedLifeCrystals) / 5, 0, 20);
+            pl.statLifeMax = 100 + 20 * pl.ConsumedLifeCrystals + 5 * pl.ConsumedLifeFruit;
+            pl.statLifeMax2 = Math.Max(pl.statLifeMax2, pl.statLifeMax);
+            pl.statLife = Math.Min(pl.statLife, pl.statLifeMax2);
+        }
         if (Params.Has(p, "life"))
             pl.statLife = Math.Clamp(Params.Int(p, "life"), 1, pl.statLifeMax2);
         if (Params.Bool(p, "clear_buffs", false))
