@@ -2,11 +2,12 @@ using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Nav;
 
-public enum MoveKind { Walk, StepUp, Jump, Fall, DropThrough, Swim, Dig, BuildPlatform, OpenDoor, CloseDoor, BuildDown }
+public enum MoveKind { Walk, StepUp, Jump, Fall, DropThrough, Swim, Dig, BuildPlatform, OpenDoor, CloseDoor, BuildDown, RopeDown }
 
 /// <summary>One step of a path. Pos is the standing position (feet-left tile) after the step.
 /// WorkTile is the tile to dig (Dig), place a platform on (BuildPlatform, BuildDown) or the door tile to open/close
-/// (OpenDoor/CloseDoor: Pos = the previous position, the player stands still and interacts).</summary>
+/// (OpenDoor/CloseDoor: Pos = the previous position, the player stands still and interacts).
+/// RopeDown: WorkTile = (rope column, landing feet row): hang a rope there and climb down it to Pos.</summary>
 public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? WorkTile = null);
 
 /// <param name="OpenDoors">Walk through closed doors, opening them on the way (an OpenDoor step before the Walk).</param>

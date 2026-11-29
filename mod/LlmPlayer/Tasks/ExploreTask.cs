@@ -104,7 +104,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
     public object? Result => new ExploreResult(_covered, _dug, _torchesPlaced, _stopped, _platformsUsed + LegUsed().Platforms,
-        _blocksUsed + LegUsed().Blocks, HeldItemLease.PlatformCount(Main.LocalPlayer));
+        _blocksUsed + LegUsed().Blocks, HeldItemLease.PlatformCount(Main.LocalPlayer),
+        _ropesAtStart is int r0 && r0 > HeldItemLease.RopeCount(Main.LocalPlayer) ? r0 - HeldItemLease.RopeCount(Main.LocalPlayer) : null);
 
     /// <summary>Build items placed by the legs that finished; the running leg's come from <see cref="LegUsed"/>.</summary>
     private int _platformsUsed, _blocksUsed;
@@ -146,6 +147,9 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _bestAlong = Math.Max(_bestAlong, along);
         _covered = Math.Max(0, along);
         UpdateProgress();
+        _ropesAtStart ??= HeldItemLease.RopeCount(ctx.Player);
+        // On a rope: get down to a floor first (a success mid-rope would leave the player hanging over the drop).
+        if (_rope != null) return TickRope(ctx, here);
         // Legs are MoveToTasks with tolerance 1, so the last one may stop a tile short: that counts as covered.
         if (along >= _distance - ArrivalTolerance)
         {
@@ -288,6 +292,10 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             if (hasTarget) return StartLeg(target, Along(here - _origin!.Value));
             return Fail($"stuck at {_covered}/{_distance} tiles: the way {DirName} is open but can't be walked{LastDigStop}");
         }
+        // The floor is a thin crust over an open space whose bottom is out of sight (dark, or below the screen): a rope
+        // goes down it and finds the floor on the way (the shaft would only stop at "too dark" / a drop).
+        if (stop.Kind == DigStopKind.Dark && _dir == ExploreDirection.Down && stop.At.Y >= here.Y + 2
+            && OpenUnderFloor(ctx, here) && TryRopeDown(ctx, here)) return GameTaskStatus.Running;
         if (stop.Kind == DigStopKind.Dark) return HandleDark(ctx, here, stop);
         // Digging down inside the protected spawn/NPC-house area: walk out of it and dig there instead (seen in game:
         // explore down / explore_caves from spawn failed at once with "protected tile at (4191,553)").
@@ -299,6 +307,9 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         }
         // The shaft reached the ceiling of a deep open space (the Underworld's roof, a big cavern): swap the two tiles
         // under the feet for platforms, then walk down from them (move_to builds a platform descent, never a long fall).
+        // With rope: hang one from the shaft's floor and climb down it to the first floor that comes into view (any
+        // depth, no fall); the Underworld's roof too (it stops 3 rows above lava).
+        if (_dir == ExploreDirection.Down && stop.Kind == DigStopKind.Drop && TryRopeDown(ctx, here)) return GameTaskStatus.Running;
         if (_dir == ExploreDirection.Down && stop.Kind == DigStopKind.Drop && _breakStand == null
             && TryBreakThrough(ctx, here)) return GameTaskStatus.Running;
         _lastDigStop = shaft?.Why ?? stop.Describe(power); // Why names the own column's stop too
@@ -404,6 +415,106 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _digNext = true; // plan the shaft again with the walls in
         if (_sealPlacedRound == 0 && RecordStall(false) is { } fail) return Fail($"{fail}: couldn't wall off the water beside the shaft");
         return GameTaskStatus.Running;
+    }
+
+    // ---- rope descent: a rope from the shaft's floor down a drop of any depth (RopeClimb) ----------------------------
+
+    /// <summary>Ropes kept back (not hung by a descent) and the fewest a descent starts with.</summary>
+    public const int RopeReserve = 4, MinRopes = 12, MaxRopeDescents = 8;
+    private RopeClimb? _rope;
+    private TilePoint _ropeFrom;
+    private int _ropeDescents, _ropeFailures, _ropePlatforms;
+    private int? _ropesAtStart;
+    private readonly HeldItemLease _ropeLease = new();
+
+    /// <summary>
+    /// Standing in a shaft (or anywhere) whose floor opens into a drop longer than a safe fall: a rope in the body
+    /// column beside a wall (it holds the rope once the floor is gone), rows y-3..y rigged from the stand, grabbed with
+    /// Up, the two floor tiles mined while hanging, then down tile by tile (<see cref="RopeClimb"/>, fair: only cells
+    /// seen or touching). Needs <see cref="MinRopes"/> ropes; the floor tiles must be diggable or platforms.
+    /// </summary>
+    private bool TryRopeDown(GameCtx ctx, TilePoint here)
+    {
+        var p = ctx.Player;
+        int ropes = HeldItemLease.RopeCount(p);
+        if (ropes < MinRopes || _ropeDescents >= MaxRopeDescents || _ropeFailures >= 2 || p.velocity.Y != 0f) return false;
+        int power = HeldItemLease.PickPower(p);
+        var floor = new[] { new TilePoint(here.X, here.Y + 1), new TilePoint(here.X + 1, here.Y + 1) };
+        foreach (var t in floor)
+        {
+            var info = ctx.Grid.Get(t);
+            if (info.Kind == TileKind.Platform) continue;
+            if (info.Kind != TileKind.Solid || info.Protected || info.PickPowerRequired > power) return false;
+        }
+        bool Free(int x, int y) => ctx.Grid.Get(x, y) is { Kind: TileKind.Air, Occupied: false } or { Rope: true };
+        bool Wall(int x) => ctx.Grid.Get(x, here.Y).IsSolid && ctx.Grid.Get(x, here.Y - 1).IsSolid;
+        int col;
+        float hang;
+        if (Wall(here.X - 1)) { col = here.X; hang = here.X + 0.15f; }
+        else if (Wall(here.X + 2)) { col = here.X + 1; hang = here.X + 0.6f; }
+        else return false;
+        for (int y = here.Y - 2; y <= here.Y; y++)
+            if (!Free(col, y)) return false;
+        int top = Free(col, here.Y - 3) ? here.Y - 3 : here.Y - 2;
+        int remaining = Math.Max(1, _distance - _covered);
+        int maxRows = Math.Min(ropes - RopeReserve - (here.Y - top + 1), remaining + 40);
+        var slot = HeldItemLease.RopeSlot(p);
+        _rope = new RopeClimb(col, here.Y, top, here.Y, null, maxRows, hang, grabWithUp: true,
+            ToolReach.Of(p, slot) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2 };
+        _ropeFrom = here;
+        _ropePlatforms = HeldItemLease.PlatformCount(p);
+        _shaftTop = _shaftStand = null;
+        _mode = $"hanging a rope at {here} over the drop";
+        return true;
+    }
+
+    /// <summary>The row under the body's floor is known open air in both columns (a 1-tile floor over a cave).</summary>
+    private static bool OpenUnderFloor(GameCtx ctx, TilePoint here) =>
+        ctx.Grid.Get(here.X, here.Y + 2).Kind == TileKind.Air && ctx.Grid.Get(here.X + 1, here.Y + 2).Kind == TileKind.Air;
+
+    private GameTaskStatus TickRope(GameCtx ctx, TilePoint here)
+    {
+        var p = ctx.Player;
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var intent = default(ControlIntent);
+        var st = _rope!.Tick(k, ctx.Grid, ref intent);
+        if (st == RopeStatus.Running)
+        {
+            if (intent.UseItem)
+            {
+                int slot = _rope.WantsPickaxe ? HeldItemLease.BestPickaxe(p)
+                    : _rope.WantsPlatform ? HeldItemLease.BuildItemFor(p, buildDown: true, 0)
+                    : HeldItemLease.RopeSlot(p);
+                if (slot < 0) intent.UseItem = false;
+                else if (!_ropeLease.Hold(p, slot)) intent.UseItem = false;
+                if (slot < 0 && !_rope.WantsPickaxe && !_rope.WantsPlatform)
+                {
+                    _rope = null;
+                    _ropeLease.Restore(p);
+                    ControlState.Pending = default;
+                    return Fail($"ran out of rope going down from {_ropeFrom} (hanging at {here})");
+                }
+            }
+            ControlState.Pending = intent;
+            _mode = $"{_rope.Phase} from {_ropeFrom}";
+            return GameTaskStatus.Running;
+        }
+        ControlState.Pending = default;
+        _ropeLease.Restore(p);
+        _platformsUsed += Math.Max(0, _ropePlatforms - HeldItemLease.PlatformCount(p)); // a stand over lava
+        string? why = _rope.Failure;
+        _rope = null;
+        if (st == RopeStatus.Landed)
+        {
+            _ropeDescents++;
+            _dug += 2;
+            _stalls = 0;
+            _digNext = true;
+            _mode = "walking";
+            return GameTaskStatus.Running;
+        }
+        _ropeFailures++;
+        return Fail($"rope descent from {_ropeFrom} stopped at {here}: {why}");
     }
 
     // ---- breakthrough: replace the floor of the shaft's last stand with platforms over a deep drop -----------------
@@ -905,6 +1016,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _sealQueue = null;
         _breakTask?.OnCancel(ctx);
         _breakTask = null;
+        _rope = null;
+        _ropeLease.Restore(ctx.Player);
         _breakStep = -1;
         if (_shaftWalk != null)
         {

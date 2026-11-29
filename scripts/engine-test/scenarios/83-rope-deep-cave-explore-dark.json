@@ -1,0 +1,104 @@
+{
+ "name": "explore down: the same cave dark (stone walls behind it): rope down by touch",
+ "why": "fair vision: the cave below is unseen; the rope goes down a tile at a time (the cell under the feet is known by touch) and stops at the first floor",
+ "anchor": {
+  "dx": 900
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -58,
+    "y1": -20,
+    "x2": 58,
+    "y2": 78,
+    "clear": true
+   },
+   {
+    "x1": -52,
+    "y1": 0,
+    "x2": 52,
+    "y2": 9,
+    "tile": "Stone"
+   },
+   {
+    "x1": -52,
+    "y1": 10,
+    "x2": -49,
+    "y2": 75,
+    "tile": "Stone"
+   },
+   {
+    "x1": 49,
+    "y1": 10,
+    "x2": 52,
+    "y2": 75,
+    "tile": "Stone"
+   },
+   {
+    "x1": -52,
+    "y1": 70,
+    "x2": 52,
+    "y2": 75,
+    "tile": "Stone"
+   },
+   {
+    "x1": -48,
+    "y1": 10,
+    "x2": 48,
+    "y2": 69,
+    "wall": "StoneSlab"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Rope",
+    "count": 300
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "god": false,
+  "wear": []
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 69
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 260,
+  "near": {
+   "x": 0,
+   "y": 69,
+   "tol": 3
+  },
+  "result": {
+   "ropesUsed": ">=55"
+  }
+ }
+}
