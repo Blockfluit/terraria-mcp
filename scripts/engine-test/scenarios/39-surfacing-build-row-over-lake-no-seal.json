@@ -1,0 +1,75 @@
+{
+ "name": "build_platforms with Stone Block over a lake skips the tiles above the water (never seals it)",
+ "why": "seen in play: build_platforms ran out of platforms over a lake, the row was finished with Stone Block and sealed the surface over the player; it drowned under it",
+ "anchor": {
+  "dx": -900
+ },
+ "terrain": [
+  {
+   "x1": -5,
+   "y1": 30,
+   "x2": 60,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 54,
+   "x2": 55,
+   "y2": 65,
+   "tile": "Stone"
+  },
+  {
+   "x1": 10,
+   "y1": 50,
+   "x2": 40,
+   "y2": 58,
+   "clear": true
+  },
+  {
+   "x1": 10,
+   "y1": 54,
+   "x2": 40,
+   "y2": 58,
+   "liquid": "water"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "no_spawns": true,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Stone Block",
+    "count": 60
+   }
+  ],
+  "x": 3,
+  "y": 53
+ },
+ "settle_s": 3,
+ "steps": [
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 5,
+    "x2": 45,
+    "y": 53,
+    "item": "Stone Block"
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "result": {
+   "skipped": ">=30",
+   "placed": "<=14"
+  }
+ }
+}

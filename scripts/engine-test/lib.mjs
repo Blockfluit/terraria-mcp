@@ -183,7 +183,7 @@ export function validate(sc) {
   else
     sc.steps.forEach((s, i) => {
       if (s.await !== undefined) {
-        if (s.await !== "boss_visible") p.push(`steps[${i}].await must be boss_visible`);
+        if (s.await !== "boss_visible" && s.await !== "time") p.push(`steps[${i}].await must be boss_visible or time`);
       } else if (typeof s.method !== "string") p.push(`steps[${i}].method missing`);
       if (s.run_s !== undefined && !(s.run_s > 0)) p.push(`steps[${i}].run_s must be > 0`);
     });

@@ -910,13 +910,17 @@ public static class Reflexes
     /// <summary>
     /// Fight back while surfacing: the swim/jump steering owns the movement keys, but nothing stops the weapon at
     /// auto-defend's target (in reach / range with line of sight, fair vision) on the way up; the aim only moves the
-    /// cursor, so no breath-relevant time is lost. Not while the walk out builds or digs (it holds its own tools).
+    /// cursor, so no breath-relevant time is lost. Not on ticks the walk out builds or digs (it holds its own tools).
     /// Seen in play: "surfacing: attack uptime 0% (hittable 3629 ticks, weapon used 5)", "15 hits taken while not
     /// fighting": a Nymph and a Giant Shelly killed the player at the bottom of a lake while it only swam.
     /// </summary>
     private static void SurfaceFire(Player p, TaskPhase phase, NPC? threat)
     {
-        if (!LlmConfig.Current.AutoDefend || _escape != null || _escapeDig != null)
+        // The walk out (or dig up) works tiles with its own tools: fire only on ticks it uses no item (swimming,
+        // planning, waiting for a jump), never over a placement or a swing.
+        bool walkBusy = (_escape != null || _escapeDig != null)
+                        && (ControlState.Pending.UseItem || ControlState.Pending.CursorTile != null || (p.itemAnimation > 0 && !_surfaceArmed));
+        if (!LlmConfig.Current.AutoDefend || _escapeDig != null || walkBusy)
         {
             if (_surfaceArmed) DisarmSurfaceFire(p);
             return;
@@ -977,7 +981,8 @@ public static class Reflexes
         _escapeTicks = 0;
         _escape = new MoveToTask(goal, allowDig: true, allowBuild: true, tolerance: 0, name: "surface")
         {
-            GoalSet = stands, EscapeBreath = true, PlatformReserve = 0,
+            // Passing fire: shoot back on the walk's plain swim/walk steps (its build and dig steps keep their tools).
+            GoalSet = stands, EscapeBreath = true, PlatformReserve = 0, PassingFire = true,
         };
         Report(new { Kind = "surface_escape", Goal = new { goal.X, goal.Y }, Breath = p.breath, BreathMax = p.breathMax, Paused = task?.Name },
             $"reflex: no way to swim up from ({body.X},{body.Y}): building/digging out toward ({goal.X},{goal.Y})");
