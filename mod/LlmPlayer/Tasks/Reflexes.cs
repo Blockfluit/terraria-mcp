@@ -821,7 +821,7 @@ public static class Reflexes
     public static int LavaEscapesSucceeded { get; private set; }
 
     /// <summary>In lava with lava immunity (Obsidian Skin): a walk to the nearest dry stand (<see cref="LavaEscape"/>),
-    /// planned with the lava read as water, building up with the walk's items. True while it owns the controls; the
+    /// planned with the lava read as air: wade along the bottom and jump out onto a shore or ledge in reach (no building: blocks can't be placed into lava). True while it owns the controls; the
     /// paused task resumes once the player stands on dry ground.</summary>
     private static bool LavaEscapeTick(Player p, IGameTask<GameCtx>? task)
     {
@@ -841,14 +841,16 @@ public static class Reflexes
             }
             LavaEscapes++;
             _lavaEscapeTicks = 0;
-            _lavaEscape = new MoveToTask(goal, allowDig: false, allowBuild: true, tolerance: 0, name: "lava_escape")
+            // No building: vanilla never places a block into lava (checked in the engine), so a pillar out of a lava
+            // sea is impossible; the walk wades along the bottom and jumps out where a shore or ledge is in reach.
+            _lavaEscape = new MoveToTask(goal, allowDig: false, allowBuild: false, tolerance: 0, name: "lava_escape")
             {
                 GoalSet = stands, EscapeBreath = true, PlatformReserve = 0,
             };
             Report(new { Kind = "lava_escape", Goal = new { goal.X, goal.Y }, Paused = task?.Name },
-                $"reflex: in the lava at ({body.X},{body.Y}) - building up out of it toward ({goal.X},{goal.Y})");
+                $"reflex: in the lava at ({body.X},{body.Y}) - wading out toward ({goal.X},{goal.Y})");
         }
-        var ctx = new GameCtx { Player = p, Grid = new Observe.GameTileGrid(p, lavaAsWater: true) };
+        var ctx = new GameCtx { Player = p, Grid = new Observe.GameTileGrid(p, lavaAsAir: true) };
         bool timedOut = ++_lavaEscapeTicks > LavaEscape.MaxTicks;
         var st = timedOut ? GameTaskStatus.Failed : _lavaEscape.Tick(ctx);
         if (st == GameTaskStatus.Running) return true;

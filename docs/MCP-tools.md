@@ -374,6 +374,7 @@ Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platf
 | `rows` | `integer` | no | ≥ 1, ≤ 20 |  | Number of rows, default 1 |
 | `spacing` | `integer` | no | ≥ 1, ≤ 50 |  | Tiles between rows (upward), default 8 |
 | `clear_above` | `integer` | no | ≥ 0, ≤ 4 |  | Single row only: tunnel through terrain standing on the row: mine the known blocks in this many rows above it (3 = room for the body) before building each column, and replace hot row tiles (hellstone) with the item; for a Wall of Flesh hellbridge you can run along without stopping. Default 0 |
+| `tip_guard` | `boolean` | no |  |  | Single row of blocks over lava/a deadly drop: keep one block on the row above the newest tile (moved along as the bridge grows) so a knockback toward the open end stops against it; slower. Remove the last one (mine) before throwing anything off the end. Default false |
 
 ### build_house
 

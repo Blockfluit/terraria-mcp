@@ -24,17 +24,19 @@ public class LavaEscapeTests
     }
 
     [Fact]
-    public void WithTheLavaReadAsWater_TheWalkPillarsUpOntoTheBridge()
+    public void ShallowLavaBesideALedge_WalkOutWithoutBuilding()
     {
-        var g = Sea();
-        // The lava-escape walk plans over the same grid with lava as water.
-        var water = new GridBuilder(50, 32).Fill(0, 10, 20, 10, '#').Fill(0, 20, 49, 29, '~').Fill(0, 30, 49, 31, 'X').Parse().Grid;
-        var start = new TilePoint(25, 29);
+        // A 3-deep lava pool (rows 12..14) beside a ledge whose top is row 12: the player at the pool's bottom wades to
+        // the ledge and jumps up onto it (lava read as air, no building).
+        var g = new GridBuilder(30, 17).Fill(0, 15, 29, 16, 'X').Fill(0, 12, 19, 14, 'L').Fill(20, 12, 29, 14, '#').Parse().Grid;
+        var air = new GridBuilder(30, 17).Fill(0, 15, 29, 16, 'X').Fill(20, 12, 29, 14, '#').Parse().Grid;
+        var start = new TilePoint(10, 14);
         var stands = LavaEscape.Stands(g, start);
-        var p = JumpModel.Apply(new MovementProfile(BuildItemCount: 200, BuildPlatformCount: 0, MaxSubmergedSteps: BreathMath.MaxSteps), PlayerPhysics.Vanilla);
-        var r = Pathfinder.FindPath(water, start, LavaEscape.Nearest(stands, start)!.Value, p,
-            new PathOptions(AllowDig: false, GoalSet: stands, MaxNodes: 200_000));
+        Assert.Contains(new TilePoint(22, 11), stands);
+        var p = JumpModel.Apply(new MovementProfile(), PlayerPhysics.Vanilla);
+        var r = Pathfinder.FindPath(air, start, LavaEscape.Nearest(stands, start)!.Value, p,
+            new PathOptions(AllowDig: false, AllowBuild: false, GoalSet: stands));
         Assert.True(r.Success, r.FailureReason);
-        Assert.Contains(stands, s => s == r.Steps[^1].Pos);
+        Assert.DoesNotContain(r.Steps, st => st.Kind == MoveKind.BuildPlatform);
     }
 }

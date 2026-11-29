@@ -5,8 +5,10 @@ namespace LlmPlayer.Core.Nav;
 /// <summary>
 /// Knocked off the hellbridge into a lava sea with lava immunity (Obsidian Skin): the player sinks to the bottom and,
 /// before this, stayed there (engine benchmark 46: 3 of 8 end-to-end runs ended so after the merge; the build then had
-/// nothing to attach to). The lava-escape reflex plans a walk out with the lava treated like water (only while immune)
-/// to the nearest real stand on dry ground: pillar up with the build items, then step onto the bridge.
+/// nothing to attach to). The lava-escape reflex plans a walk out with the lava read as air (only while immune) to the
+/// nearest real stand on dry ground: along the bottom and a jump out onto a shore or ledge in reach. It can't pillar:
+/// vanilla never places a block into lava (checked in the engine: "the game refused"), so out of a deep lava sea 20+
+/// rows under the bridge there is no way back; the bridge's tip has to keep the player from falling in.
 /// </summary>
 public static class LavaEscape
 {
