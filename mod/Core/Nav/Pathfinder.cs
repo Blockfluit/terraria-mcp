@@ -714,6 +714,17 @@ public static class Pathfinder
                 }
             }
             float g = _nodes[parent].G + cost;
+            if (_o.AvoidMoves is { } avoid
+                && avoid.TryGetValue((new TilePoint(_nodes[parent].X, _nodes[parent].Y), new TilePoint(x, y)), out float failed))
+            {
+                if (float.IsPositiveInfinity(failed)) return; // failed twice while followed: never again this walk
+                g += failed;
+            }
+            if (_o.AvoidStands is { } stands && stands.TryGetValue(new TilePoint(x, y), out float missed))
+            {
+                if (float.IsPositiveInfinity(missed)) return;
+                g += missed;
+            }
             if (BodyHas(x, y, TileCache.Unknown)) g += UnknownPenalty;
             int sub = 0;
             if (_trackBreath && HeadWet(x, y))

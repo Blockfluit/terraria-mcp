@@ -45,6 +45,21 @@ public class MainShaftTests(ITestOutputHelper output)
         Assert.Single(down.Steps, s => s.Kind == MoveKind.Climb);
     }
 
+    /// <summary>A Climb that got stuck is remembered like any move (RouteKeeper): excluded, the plan finds no other way
+    /// up this shaft (no build items), so it fails instead of riding the same rope again.</summary>
+    [Fact]
+    public void FailedClimb_IsAvoided()
+    {
+        var g = Shaft();
+        var from = new TilePoint(12, 64);
+        var first = Pathfinder.FindPath(g, from, new TilePoint(9, 5), Real(), new());
+        var climb = Assert.Single(first.Steps, s => s.Kind == MoveKind.Climb);
+        var avoid = new Dictionary<(TilePoint From, TilePoint To), float> { [(from, climb.Pos)] = float.PositiveInfinity };
+        var again = Pathfinder.FindPath(g, from, new TilePoint(9, 5), Real(), new() { AvoidMoves = avoid });
+        Log(again);
+        Assert.DoesNotContain(again.Steps, s => s.Kind == MoveKind.Climb && s.Pos == climb.Pos && again.Steps[0] == s);
+    }
+
     [Fact]
     public void SameShaft_WithoutRope_Unreachable()
     {
