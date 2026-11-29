@@ -1,0 +1,101 @@
+{
+ "name": "attackers at a cliff edge (3 tiles of floor to a fatal drop), wait 30 s with auto-defend at 500 life: never falls off",
+ "why": "engine bench 99-rim-edge-attackers-bench died in 13 of 27 runs on feat/v1 56b90fe (and on the build that added it), every death a fall after two or three Nymph hits toward the edge: the back-off gave up with the attackers in the way ('fighting here') and the defence stood on the rim, where the first hit's unbraked knockback had put it. Now RimEscape jumps over the attackers (or runs through them while immune) to the land side, a knockback that would land on the rim is braked, and right at the edge the back-off's cooldown doesn't hold it. 500 life: the attackers' hits alone can't kill in 30 s, a fall still does",
+ "anchor": {
+  "dx": 3200
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -50,
+    "y1": -30,
+    "x2": 50,
+    "y2": 60,
+    "clear": true
+   },
+   {
+    "x1": -3,
+    "y1": 1,
+    "x2": 48,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": -3,
+    "y1": 1,
+    "x2": 48,
+    "y2": 1,
+    "tile": "Grass"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Light's Bane"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life": 500,
+  "life_max": 500,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "Giant Shelly",
+    "x": 8,
+    "y": 0
+   },
+   {
+    "npc": "Nymph",
+    "x": 13,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": 22,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": 28,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Light's Bane",
+    "quick_heal_threshold": 0.5,
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 45
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

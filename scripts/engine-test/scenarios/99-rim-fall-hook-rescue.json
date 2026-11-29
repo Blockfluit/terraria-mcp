@@ -1,0 +1,81 @@
+{
+ "name": "over a cliff's edge with a Grappling Hook equipped (in the air 3 tiles beside the cliff, a fatal drop below): the grapple rescue hooks the cliff, no death",
+ "why": "the fall rescue must keep firing once the player does go over an edge (RimGuard / RimEscape only keep it from going over): Reflexes.GrappleTick on a fatal fall, whatever task runs",
+ "anchor": {
+  "dx": 3200
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -50,
+    "y1": -30,
+    "x2": 50,
+    "y2": 60,
+    "clear": true
+   },
+   {
+    "x1": -3,
+    "y1": 1,
+    "x2": 48,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": -3,
+    "y1": 1,
+    "x2": 48,
+    "y2": 1,
+    "tile": "Grass"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": -7,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Light's Bane"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "spawn": [],
+  "hook": "Grappling Hook"
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Light's Bane",
+    "quick_heal_threshold": 0.5,
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

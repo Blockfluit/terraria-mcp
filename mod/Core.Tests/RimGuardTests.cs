@@ -114,4 +114,16 @@ public class RimGuardTests
         Assert.NotNull(RimGuard.Fly(g, KnockedRight(x), PlayerPhysics.Vanilla, 0, SafeFall, Floor - 1));
         Assert.NotNull(RimGuard.Fly(g, KnockedRight(x), PlayerPhysics.Vanilla, 1, SafeFall, Floor - 1));
     }
+
+    [Fact]
+    public void Recover_AfterAHit_BrakesWhenTheRideWouldLandOnTheRim()
+    {
+        // Five floor tiles to the chasm: riding the knockback out lands alive but right at the edge.
+        var g = Chasm();
+        int x = 30 - 2 - RimGuard.SafeTiles;
+        Assert.Null(RimGuard.Recover(g, KnockedRight(x), PlayerPhysics.Vanilla, SafeFall, Floor - 1));
+        Assert.Equal(-1, RimGuard.Recover(g, KnockedRight(x), PlayerPhysics.Vanilla, SafeFall, Floor - 1, keepOffRim: true));
+        // Far from any edge there is nothing to keep off.
+        Assert.Null(RimGuard.Recover(g, KnockedRight(10), PlayerPhysics.Vanilla, SafeFall, Floor - 1, keepOffRim: true));
+    }
 }
