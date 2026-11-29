@@ -189,7 +189,15 @@ public static class InventoryCommands
             if (IsProtectedObject(t.X, t.Y))
                 throw new CommandError(ErrorCodes.ProtectedTile, $"{t} holds a protected object (furniture, door, chest or station)");
             var tile = Main.tile[t.X, t.Y];
-            if (item.createTile >= 0)
+            int soil = LlmPlayer.Core.Observe.GrassSeeds.SoilFor(item.createTile);
+            if (soil >= 0)
+            {
+                // Grass seeds go ON the soil block (Jungle Grass Seeds on Mud): it turns into grass.
+                if (!tile.HasTile || tile.TileType != soil)
+                    throw new CommandError(ErrorCodes.BadParams, $"{item.Name} must be aimed at a {LlmPlayer.Observe.TileClass.Name(soil)} tile; {t} holds " +
+                        (tile.HasTile ? LlmPlayer.Observe.TileClass.Name(tile.TileType) : "nothing"));
+            }
+            else if (item.createTile >= 0)
             {
                 if (tile.HasTile && !Main.tileCut[tile.TileType])
                     throw new CommandError(ErrorCodes.BadParams, $"{t} is not empty (mine it first or pick another tile)");
@@ -201,6 +209,58 @@ public static class InventoryCommands
             var task = new PlaceTask(pl, slot, t);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name, Item = item.Name };
+        }, isAction: true);
+
+        // Grass seeds on every exposed, visible soil tile of an area (Jungle Grass Seeds on Mud makes a dug room count as
+        // jungle again): spots thinned to `spacing`, nearest first, each walked to and planted like place.
+        CommandRouter.Register("plant", p =>
+        {
+            var pl = Main.LocalPlayer;
+            int slot = ItemLookup.FindSlot(pl, Params.String(p, "item"));
+            var item = pl.inventory[slot];
+            int soil = LlmPlayer.Core.Observe.GrassSeeds.SoilFor(item.createTile);
+            if (soil < 0) throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is not a grass seed (plant takes Jungle Grass Seeds, Grass Seeds, Mushroom Grass Seeds, ...)");
+            int x1 = Params.Int(p, "x1"), y1 = Params.Int(p, "y1"), x2 = Params.Int(p, "x2"), y2 = Params.Int(p, "y2");
+            if (Math.Abs(x2 - x1) + 1 > 200 || Math.Abs(y2 - y1) + 1 > 100) throw new CommandError(ErrorCodes.BadParams, "area is at most 200 wide x 100 tall");
+            int spacing = Params.Int(p, "spacing", 1), max = Params.Int(p, "max", 200);
+            if (spacing is < 1 or > 50) throw new CommandError(ErrorCodes.BadParams, "spacing must be 1..50");
+            if (max is < 1 or > 500) throw new CommandError(ErrorCodes.BadParams, "max must be 1..500");
+            var screen = Visibility.Screen;
+            int TypeAt(int x, int y)
+            {
+                if (!WorldGen.InWorld(x, y, 2) || !Visibility.IsTileVisible(x, y, screen, pl) || Protection.IsProtected(x, y)) return -1;
+                var t = Main.tile[x, y];
+                return t.HasTile ? t.TileType : -1;
+            }
+            bool Open(int x, int y)
+            {
+                if (!WorldGen.InWorld(x, y)) return false;
+                var t = Main.tile[x, y];
+                return !t.HasTile || !Main.tileSolid[t.TileType] || Main.tileSolidTop[t.TileType] || t.IsActuated;
+            }
+            var (sx, sy) = StateReader.StandingTile(pl);
+            var me = new TilePoint(sx, sy);
+            var grid = new GameTileGrid(pl);
+            var reach = new LlmPlayer.Core.Gather.ReachSpec(Player.tileRangeX, Player.tileRangeY, item.tileBoost);
+            var exposed = LlmPlayer.Core.Observe.GrassSeeds.Exposed(x1, y1, x2, y2, soil, TypeAt, Open);
+            // Only spots some visible floor reaches (a 24-tall room's ceiling doesn't), nearest first, then thinned.
+            var reachable = exposed
+                .Select(s => (Spot: s, Stand: LlmPlayer.Core.Observe.GrassSeeds.StandFor(grid, s, reach, me)))
+                .Where(s => s.Stand != null)
+                .OrderBy(s => (long)(s.Spot.X - sx) * (s.Spot.X - sx) + (long)(s.Spot.Y - sy) * (s.Spot.Y - sy))
+                .ToList();
+            var kept = LlmPlayer.Core.Observe.GrassSeeds.Thin(reachable.Select(s => s.Spot), spacing, Math.Min(max, CountOf(pl, item.type)));
+            string soilName = LlmPlayer.Observe.TileClass.Name(soil);
+            if (kept.Count == 0)
+                throw new CommandError(ErrorCodes.BadParams, exposed.Count == 0
+                    ? $"no visible {soilName} touching air in ({x1},{y1})..({x2},{y2}) (seeds need an exposed {soilName} face)"
+                    : $"{exposed.Count} exposed {soilName} tiles in the area, but none within reach of a floor you could stand on (a high ceiling: build a platform row under it first)");
+            var standOf = reachable.ToDictionary(s => s.Spot, s => s.Stand!.Value);
+            var order = LlmPlayer.Core.Observe.GrassSeeds.Order(kept, sx, sy).Select(s => (s, standOf[s])).ToList();
+            var task = new PlantTask(pl, slot, order);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Item = item.Name, Spots = order.Count, Exposed = exposed.Count,
+                Unreachable = exposed.Count - reachable.Count, First = order[0].s };
         }, isAction: true);
     }
 
@@ -380,6 +440,13 @@ public static class InventoryCommands
         int x = Params.Int(p, "x"), y = Params.Int(p, "y");
         if (!WorldGen.InWorld(x, y, 10)) throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
         return new TilePoint(x, y);
+    }
+
+    private static int CountOf(Player pl, int type)
+    {
+        int n = 0;
+        for (int i = 0; i < 58; i++) if (!pl.inventory[i].IsAir && pl.inventory[i].type == type) n += pl.inventory[i].stack;
+        return n;
     }
 
     /// <summary>Protected because of what is on the tile (not where it is).</summary>

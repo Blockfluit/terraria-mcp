@@ -1,0 +1,327 @@
+{
+ "name": "queen bee, jungle zone: a mud room whose west end isn't jungle, fixed with Jungle Grass Seeds",
+ "why": "Instance-0 room: dug out of mud (mining turns jungle grass into mud), reads jungle in the middle (natural jungle and a hive nearby) but not at the west end, where the player died to an enraged Queen Bee. check_biome must show it, plant must fix it (seeds on the west wall and on the mud under the water), and the fight from the west end must then not enrage",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 80
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -45,
+    "x2": 140,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 0,
+    "y1": -24,
+    "x2": 90,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 1,
+    "x2": 90,
+    "y2": 2,
+    "liquid": "water"
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 0,
+    "tile": "Platforms"
+   },
+   {
+    "x1": 10,
+    "y1": -25,
+    "x2": 90,
+    "y2": -25,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 50,
+    "y1": -30,
+    "x2": 79,
+    "y2": -30,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 106,
+    "y1": -20,
+    "x2": 125,
+    "y2": -15,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 2,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 38,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 50,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 62,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 68,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "x": 45,
+  "y": -1,
+  "clear_inventory": true,
+  "clear_items": true,
+  "clear_hostiles": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 14
+   },
+   {
+    "name": "Abeemination"
+   },
+   {
+    "name": "Jungle Grass Seeds",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Wood Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots"
+  ],
+  "life_max": 300,
+  "life": 300,
+  "time": "noon",
+  "god": false,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 600
+   }
+  ]
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "check_biome",
+   "params": {
+    "x1": 1,
+    "x2": 89,
+    "y": -1
+   },
+   "print_reply": true,
+   "expect_reply": {
+    "here.zoneJungle": true,
+    "arena.allEnough": false
+   }
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 2,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "check_biome",
+   "params": {},
+   "print_reply": true,
+   "expect_reply": {
+    "here.zoneJungle": false,
+    "here.jungleTiles": "<140"
+   }
+  },
+  {
+   "method": "plant",
+   "params": {
+    "item": "Jungle Grass Seeds",
+    "x1": -1,
+    "y1": -26,
+    "x2": 40,
+    "y2": 3
+   },
+   "timeout_s": 180,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 2,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "check_biome",
+   "params": {
+    "x1": 1,
+    "x2": 89,
+    "y": -1
+   },
+   "print_reply": true,
+   "expect_reply": {
+    "here.zoneJungle": true,
+    "here.jungleTiles": ">=140"
+   }
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 30,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Abeemination"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 4,
+    "y": -1
+   },
+   "timeout_s": 60
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Platinum Bow",
+    "ammo": "Flaming Arrow",
+    "strategy": "hold",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "run_s": 300,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "planted (50 Jungle Grass Seeds at the west end)"
+   },
+   {
+    "label": "not planted (control)",
+    "setup": {
+     "items": [
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Flaming Arrow",
+       "count": 999
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 14
+      },
+      {
+       "name": "Abeemination"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, checkReply } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -96,6 +96,9 @@ test("benchRow and summarize", () => {
   assert.deepEqual({ runs: s.runs, kills: s.kills, deaths: s.deaths, killTimeS: s.killTimeS, damage: s.damage, bossLeftPct: s.bossLeftPct },
     { runs: 2, kills: 1, deaths: 1, killTimeS: 60, damage: 200, bossLeftPct: 20 });
   assert.match(summaryTable([s]), /\| k \| 2 \| 1 \| 1 \| 60.0 \| 200 \|/);
+  assert.match(summaryTable([s]), /\| 0 \|$/);
+  const e = summarize([benchRow("e", { report: { result: { bossKilled: false, enragedS: 12.5 } }, deathsBefore: 0, deathsAfter: 1 })])[0];
+  assert.equal(e.enragedRuns, 1);
 });
 
 test("expandRuns with benchmark.step merges into that step only", () => {
@@ -137,4 +140,12 @@ test("check compares fields of the last task's result", () => {
   assert.deepEqual(check({ result: { placed: ">=58", skipped: 0 } }, { report, state: {}, inventory: {} }), []);
   assert.deepEqual(check({ result: { placed: ">=60", remaining: 0 } }, { report, state: {}, inventory: {} }),
     ["result.placed = 58, expected >=60", "result.remaining = missing, expected 0"]);
+});
+
+test("checkReply compares dotted paths: booleans and strings equal, numbers by comparison", () => {
+  const reply = { here: { zoneJungle: false, jungleTiles: 96, biome: "caverns" }, arena: { allEnough: true } };
+  assert.deepEqual(checkReply({ "arena.allEnough": true, "here.jungleTiles": "<140", "here.biome": "caverns" }, reply), []);
+  const bad = checkReply({ "here.zoneJungle": true, "here.jungleTiles": ">=140", "arena.missing": 3 }, reply);
+  assert.equal(bad.length, 3);
+  assert.match(bad[0], /here.zoneJungle = false, expected true/);
 });

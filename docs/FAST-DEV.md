@@ -204,6 +204,10 @@ instances in parallel. A scenario:
   Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
 - A step with `"may_fail": true` doesn't fail the scenario when the bridge refuses it (the error is noted and the
   next step runs): for steps whose refusal is a normal outcome of the scene (a pour that made no Obsidian to mine).
+- A step with `"expect_reply": {"here.zoneJungle": false, "here.jungleTiles": "<140", "arena.allEnough": true}` checks
+  the bridge reply itself (dotted paths; booleans/strings equal, numbers by comparison), for read-only commands such as
+  `check_biome` between actions; it fails the scenario (a benchmark only notes it on the BENCH line).
+  `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
@@ -223,7 +227,7 @@ instances in parallel. A scenario:
   died stops its remaining steps. `--filter` also matches a variant label. A run
   that ended in a death waits for the respawn before the next scene. Boss benchmarks: `40-wall-of-flesh-stone-bridge.json`, `41-wall-of-flesh-platform-bridge.json` (results in
   [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)), `1[0-7]-queen-bee-*.json`
-  (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `73-queen-bee-real-loadouts.json` (the real character's loadouts: arrows, Musket, Light's Bane, potions, hold vs kite), `75-queen-bee-enrage-check.json` (jungle room vs plain mud room vs a room at the surface line), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
+  (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `73-queen-bee-real-loadouts.json` (the real character's loadouts: arrows, Musket, Light's Bane, potions, hold vs kite), `75-queen-bee-enrage-check.json` (jungle room vs plain mud room vs a room at the surface line), `78-queen-bee-jungle-zone-seeds.json` (a mud room jungle only in the middle: check_biome before/after `plant` Jungle Grass Seeds, then the fight from the short end; BENCH lines show `ENRAGED N s` and the table an "enraged runs" column from attack's `enragedS`), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
   `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)

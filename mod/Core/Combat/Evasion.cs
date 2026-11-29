@@ -433,7 +433,8 @@ public sealed record AttackResult(int Killed, string[] Kills, int DamageTaken, f
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ammo = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Strategy = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Switches = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TravelledTiles = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TravelledTiles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? EnragedS = null);
 
 /// <summary>Running totals for one attack task: life lost (decreases only; healing doesn't offset it), kills, dodges,
 /// potions, and the boss's last seen life.</summary>
@@ -489,13 +490,18 @@ public sealed class AttackStats
         TravelledTiles = Math.Max(TravelledTiles ?? 0, Math.Abs(standX - _startX.Value));
     }
 
+    /// <summary>Game ticks the boss fought enraged (Queen Bee outside the Underground Jungle); reported as
+    /// <see cref="AttackResult.EnragedS"/> when above 0.</summary>
+    public int EnragedTicks { get; set; }
+
     /// <summary>Boss life left in percent (rounded up, so a sliver of life never reads 0), null if no boss.</summary>
     public int? BossLifeLeftPct => Boss == null ? null : (int)Math.Ceiling(100.0 * _bossLife / _bossLifeMax);
 
     public AttackResult Result(uint nowTick) =>
         new(_kills.Count, _kills.ToArray(), DamageTaken, MathF.Round((nowTick - _startTick) / 60f, 1), Dodges, Retreated,
             PotionsUsed, Boss, Boss == null ? null : BossKilled, Boss == null || BossKilled ? null : BossLifeLeftPct, AmmoLeft,
-            Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null, TravelledTiles);
+            Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null, TravelledTiles,
+            EnragedTicks > 0 ? MathF.Round(EnragedTicks / 60f, 1) : null);
 }
 
 /// <summary>
