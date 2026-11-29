@@ -1,0 +1,144 @@
+{
+ "name": "main shaft: move_to the bottom of a known 300-row rope shaft rides the rope down",
+ "why": "user request (main shaft): a shaft known from an earlier session (map revealed, no travel trail) is used, not a new one dug; 0 dug, 0 placed, no damage",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 312,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -12,
+   "y1": -12,
+   "x2": 12,
+   "y2": 310,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 12,
+   "y2": 310,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 300,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 0,
+   "y2": 300,
+   "tile": "Rope"
+  },
+  {
+   "x1": 1,
+   "y1": 51,
+   "x2": 1,
+   "y2": 51,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 1,
+   "y1": 101,
+   "x2": 1,
+   "y2": 101,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 1,
+   "y1": 151,
+   "x2": 1,
+   "y2": 151,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 1,
+   "y1": 201,
+   "x2": 1,
+   "y2": 201,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 1,
+   "y1": 251,
+   "x2": 1,
+   "y2": 251,
+   "tile": "Platforms"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": -4,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 400
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "reveal_map": {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 312
+  }
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 300,
+    "tolerance": 1
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 300,
+   "tol": 2
+  }
+ }
+}

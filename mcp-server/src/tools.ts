@@ -203,7 +203,8 @@ const TOOLS: ToolDef[] = [
       "Walk to a tile or an entity with smart pathfinding (jumps, drops, platforms; digs and builds if allowed). Give x,y (a standing position; a target inside solid ground snaps to the nearest standable tile) or entity_id from get_entities. Fails with a reason if unreachable. When no known way exists but digging is allowed, it plans through tiles you haven't seen as if they were rock to dig (e.g. back up through dark caves), replanning as they come into view. " +
       "Travel memory: the mod remembers where you have stood this session (a trail every ~8 tiles, per world, also your own walks when the user drives). A tile goal beyond one planning window (more than ~120 tiles across or ~80 up/down) first follows that trail toward the goal (surface trails preferred; progress says \"following a known trail\"), hop by hop, then plans the rest normally; a walk that stops making progress tries the trail instead of failing. So for long trips, walking a route once (e.g. along the surface via waypoints) makes later trips reliable. " +
       "Torches (default on, needs torches in the inventory): in the dark underground or in a tunnel it digs, with no torch within ~10 tiles, it pauses between steps, places a torch within reach and walks on, so the way is revealed (the pathfinder only knows tiles you have seen: unlit tunnels stay unknown). Never in an NPC house or the spawn area. " +
-      "Platform reserve: building keeps platform_reserve platforms (default 20, see set_reflexes) for later descents: the route may only use platforms above it plus cheap blocks, bridges and climbs switch to dirt/stone/… at the reserve, and only when no route fits does it use the reserve (reserveReleased). When the task ends, report.result is {torchesPlaced, platformsUsed, blocksUsed, platformsLeft, reserveReleased, note?} (note when platforms run short). " +
+      "Platform reserve: building keeps platform_reserve platforms (default 20, see set_reflexes) for later descents: the route may only use platforms above it plus cheap blocks, bridges and climbs switch to dirt/stone/… at the reserve, and only when no route fits does it use the reserve (reserveReleased). When the task ends, report.result is {torchesPlaced, platformsUsed, blocksUsed, platformsLeft, reserveReleased, note?, ropeRides?} (note when platforms run short; ropeRides: long rope rides taken). " +
+      "Ropes already hanging (a main shaft from dig_shaft, an earlier rope descent) are climbed up and down: grabbed from a stand beside them, ridden to a stand under the hanging body, beside it (a jump off the rope) or a safe fall below its end; a goal 100+ rows up/down along a rope is ridden in one go. " +
       "Falls: up to 24 rows are taken (vanilla hurts from 26); longer drops onto seen ground: with Rope (Vine/Silk/Web Rope) in the inventory it hangs a rope beside the edge and climbs down it (1 Rope per row, preferred over a platform staircase); with an extra jump ready (Cloud/Blizzard/Sandstorm in a Bottle, Fart in a Jar …) it just falls and the jump breaks the fall a few rows above the floor (also under any task); wings / Lucky Horseshoe: no fall damage at all. " +
       "Water Walking (Water Walking Potion, or Water Walking Boots and their upgrades): lakes and honey are walked over like floor (lava too only with lava immunity); drink the potion first with use_item. With the potion the route never stops on the water and crossings longer than the buff time left are refused (\"water walking would run out\"): drink a fresh one. Without it a non-swimmer only crosses water along the bottom (within breath) or over a platform bridge." +
       COORDS +
@@ -241,6 +242,26 @@ const TOOLS: ToolDef[] = [
       allow_dig: z.boolean().optional().describe("Dig when there is no visible ground to walk to, default true"),
       torches: z.boolean().optional().describe("Place torches from the inventory in the dark, default true"),
       surface: z.boolean().optional().describe("left/right only: follow the visible ground surface up and down hills, never tunnel; default false"),
+    },
+  },
+
+  {
+    name: "dig_shaft",
+    description:
+      "Build (or extend) a main shaft, the way players build a hellevator: from (x, y) (default: where you stand; with x you first walk there, y defaults to the topmost known stand in that column) straight down to to_y (default 20 rows above the Underworld), 2 wide, lined with Rope all the way in its left column (from 3 rows above the start, so it is grabbed from the surface), a platform stop in the other column every platforms_every rows if asked, torches on the way (never in the rope's column). " +
+      "Digging works like explore down (liquid checks, sidesteps around liquid, walling water off with blocks, rope descents through caves) but walking legs stay in the shaft's column. " +
+      "Afterwards move_to anywhere into, along or out of the shaft rides the rope both ways (fast: ~15-25 rows/s up, ~37 rows/s down, no fall damage), also long trips far beyond one planning window in one ride (progress \"riding the rope ...\"); a known rope anywhere (e.g. an old shaft) is used the same way. " +
+      "To extend a shaft: move_to its bottom, then dig_shaft without x. Nothing is remembered by the mod: write the result's x / top / bottom into your notes. " +
+      "Needs a pickaxe, and Rope (1 per row; Vine/Silk/Web Rope too) unless rope:false. " +
+      "Result: {x, top, bottom, ropeColumn, ropeTop, ropeBottom, ropesPlaced, platformsPlaced, dug, torchesPlaced, segments (rope pieces: 1 + sidesteps), reached, stoppedBecause?, note}." +
+      STARTS_TASK,
+    shape: {
+      x: tileX().optional().describe("Column of the shaft's left side (default: where you stand)"),
+      y: tileY().optional().describe("Feet row to start from (needs x; default: the topmost known stand in column x near you)"),
+      to_y: tileY().optional().describe("Row to dig down to (default: 20 rows above the Underworld)"),
+      rope: z.boolean().optional().describe("Line the shaft with rope, default true"),
+      platforms_every: int().min(0).max(200).optional().describe("A platform stop every N rows (10..200), default 0 = none"),
+      torches: z.boolean().optional().describe("Place torches on the way, default true"),
     },
   },
 

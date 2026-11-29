@@ -51,6 +51,7 @@ public sealed record BossSummon(string Display, SummonKind Kind, IReadOnlyList<s
 ///  "clear_inventory":true, "items":[{"name":"Wooden Bow","count":1}],
 ///  "life":100, "life_max":260, "time":"noon"|"dusk"|"midnight"|"dawn"|"HH:MM", "clear_hostiles":true, "clear_items":true,
 ///  "forget_map":true,                   forget the revealed map, explore memory and travel trails
+///  "reveal_map":{"x1":..,"y1":..,"x2":..,"y2":..},   reveal a rectangle of the map (seen in an earlier session)
 ///  "place_tiles":[{"x1":..,"y1":..,"x2":..,"y2":..,"clear":true} | {..,"tile":"Stone","shape":"q"} | {..,"tile":"BloomingHerbs","style":5} | {..,"liquid":"water"}],
 ///  "spawn":[{"npc":"King Slime","x":..,"y":..}],
 ///  "boss":"Eater of Worlds" | ["The Twins", ...],   summoned the way the game does (<see cref="Summons"/>)

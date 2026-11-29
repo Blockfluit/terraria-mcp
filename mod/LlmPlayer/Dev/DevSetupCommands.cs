@@ -171,6 +171,19 @@ public static class DevSetupCommands
             Nav.TravelMemory.ForgetAll();
         }
 
+        // Reveal a rectangle of the map as if the player had seen it (a shaft dug in an earlier session: the game keeps
+        // the map across reloads, the travel trail not). Test instances only, like every dev_setup option.
+        if (Params.Has(p, "reveal_map") && p.GetProperty("reveal_map") is { ValueKind: JsonValueKind.Object } rv)
+        {
+            int rx1 = Params.Int(rv, "x1"), ry1 = Params.Int(rv, "y1"), rx2 = Params.Int(rv, "x2"), ry2 = Params.Int(rv, "y2");
+            if ((long)(Math.Abs(rx2 - rx1) + 1) * (Math.Abs(ry2 - ry1) + 1) > 200000)
+                throw new CommandError(ErrorCodes.BadParams, "reveal_map: at most 200000 tiles");
+            for (int ry = Math.Min(ry1, ry2); ry <= Math.Max(ry1, ry2); ry++)
+                for (int rx = Math.Min(rx1, rx2); rx <= Math.Max(rx1, rx2); rx++)
+                    if (WorldGen.InWorld(rx, ry)) Main.Map.Update(rx, ry, 255);
+            Main.refreshMap = true;
+        }
+
         int cleared = 0;
         if (Params.Bool(p, "clear_hostiles", false))
         {

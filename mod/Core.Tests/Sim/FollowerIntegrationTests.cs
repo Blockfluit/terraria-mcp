@@ -17,10 +17,28 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
             PlayerPhysics.Vanilla);
 
     internal sealed record Scenario(string Name, GridBuilder Grid, MovementProfile Profile, PathOptions Options, int MaxTicks,
-        int PickPower = 35, int Platforms = 100, int Blocks = 0, int MaxPlaced = int.MaxValue);
+        int PickPower = 35, int Platforms = 100, int Blocks = 0, int MaxPlaced = int.MaxValue, int MaxMined = int.MaxValue);
+
+    /// <summary>A main shaft: ground from row 6, a 2-wide shaft (columns 12..13) down to its floor at row 65, a rope in
+    /// column 12 from row 3 (above the ground) to the floor; optionally a 3-tall side tunnel (rows 30..32, columns
+    /// 14..21) off the shaft.</summary>
+    private static GridBuilder Shaft(bool tunnel = false, int ropeCol = 12)
+    {
+        var b = new GridBuilder(30, 70).Fill(0, 6, 29, 69, '#').Fill(12, 6, 13, 64, '.').Fill(ropeCol, 3, ropeCol, 64, '!');
+        if (tunnel) b.Fill(14, 30, 21, 32, '.');
+        return b;
+    }
 
     private static readonly Dictionary<string, Scenario> Scenarios = new Scenario[]
     {
+        // A main shaft lined with rope: down and up along the rope (Climb), never digging or building, though both are
+        // allowed (the user's request: the bot dug a second shaft because it couldn't route into its first one).
+        new("shaft_rope_down", Shaft().Put(9, 5, 'S').Put(12, 64, 'G'), Real(pick: 35, builds: 30), new(), 1500, MaxPlaced: 0, MaxMined: 0),
+        new("shaft_rope_up", Shaft().Put(12, 64, 'S').Put(9, 5, 'G'), Real(pick: 35, builds: 30), new(), 1500, MaxPlaced: 0, MaxMined: 0),
+        new("shaft_rope_down_to_side_tunnel", Shaft(tunnel: true).Put(9, 5, 'S').Put(18, 32, 'G'), Real(pick: 35, builds: 30), new(), 1500, MaxPlaced: 0, MaxMined: 0),
+        new("shaft_rope_up_from_side_tunnel", Shaft(tunnel: true).Put(18, 32, 'S').Put(9, 5, 'G'), Real(pick: 35, builds: 30), new(), 1500, MaxPlaced: 0, MaxMined: 0),
+        new("shaft_rope_up_to_platform_stop", Shaft(ropeCol: 13).Put(12, 35, '=').Put(12, 64, 'S').Put(12, 34, 'G'), Real(pick: 35, builds: 30), new(), 1500, MaxPlaced: 0, MaxMined: 0),
+        new("shaft_rope_down_to_platform_stop", Shaft(ropeCol: 13).Put(12, 35, '=').Put(9, 5, 'S').Put(12, 34, 'G'), Real(pick: 35, builds: 30), new(), 1500, MaxPlaced: 0, MaxMined: 0),
         new("flat_walk",
             new GridBuilder(40, 8).Fill(0, 6, 39, 7, '#').Put(2, 5, 'S').Put(30, 5, 'G'),
             Real(), new(), 400),
@@ -431,6 +449,7 @@ public class FollowerIntegrationTests(ITestOutputHelper output)
         Assert.Equal(plan.Steps.Count > 0 ? plan.Steps[^1].Pos : sim.StandingTile, sim.StandingTile);
         Assert.Equal(0, sim.Misuse);
         Assert.True(sim.Placed.Count <= sc.MaxPlaced, $"placed {sim.Placed.Count} tiles, at most {sc.MaxPlaced} expected");
+        Assert.True(sim.Mined.Count <= sc.MaxMined, $"mined {sim.Mined.Count} tiles, at most {sc.MaxMined} expected");
         // (A cut cactus brings down the segments above it too.)
         Assert.All(sim.Mined.Where(t => !cactusTiles.Contains(t)), t => Assert.Contains(t, plannedDigs));
         Assert.All(sim.Mined.Where(cactusTiles.Contains), t => Assert.Contains(plannedDigs, d => d.X == t.X && d.Y >= t.Y));
