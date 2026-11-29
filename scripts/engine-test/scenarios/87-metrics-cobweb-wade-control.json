@@ -304,8 +304,8 @@
    }
   ],
   "life": 100,
-  "god": true,
-  "clear_hostiles": true
+  "clear_hostiles": true,
+  "no_spawns": true
  },
  "settle_s": 2,
  "steps": [

@@ -80,7 +80,6 @@
   ],
   "life": 100,
   "clear_hostiles": true,
-  "god": true,
   "no_spawns": true
  },
  "settle_s": 2,
