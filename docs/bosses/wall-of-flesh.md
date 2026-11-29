@@ -22,10 +22,10 @@ Underworld was looked at.
 - **Weapons**: the bow needs Hellfire Arrows (Platinum Bow + Hellfire 2/3, Jester's/Wooden 0/15); **Molten Fury +
   Hellfire Arrows** won 3/3 in **94 s using ~680 tiles** of bridge; Musket + Meteor Shot 3/3 in 132 s. With the
   Hellstone trip done, take the Molten Fury + Hellfire Arrows and build ~1000 tiles.
-- **End to end** (engine, 6 runs: build 1400 tiles in 7 pieces from the middle side toward the edge, summon at the end,
-  fight): **every completed bridge was a kill (3/3)**, but **3 of 6 died during the build** (pieces 1-3). The build
-  is the dangerous part: ~1070 s under fire, ~1000-1300 damage, 10-11 potions, ~780 Musket Balls (auto-defend
-  shoots a lot: carry 1500+ for build and fight). Each 200-tile piece over a lava sea dies roughly 1 time in 8.
+- **End to end** (engine: build 1400 tiles in 7 pieces from the middle side toward the edge over a lava sea, summon at
+  the end, fight): **with a Calming Potion each piece 6 of 6 won, 0 deaths** (build ~770-840 s, 360-810 damage, 1-8
+  potions; fight ~154 s, ~117 damage, ~1150 tiles); without Calm 3 of 6 (all 3 deaths during the build; every finished
+  bridge was a kill). ~600 Musket Balls for build + fight (auto-defend shoots a lot: carry 1000+).
 - **Building**: build from the shaft (middle side) toward the edge so you end at the summon spot (walking 1400 tiles
   back died to Bone Serpents). Over lava the build never stands on the newest tile; auto-defend shoots Demons first and
   dodges sickles. **Obsidian Skin + Ironskin + a Calming Potion** for every piece, quick heal 0.75: with Obsidian Skin
@@ -199,6 +199,19 @@ kill_minions heal 0.75:
 | 5 | 7/7 (1069 s) | 955 | 10 | **killed** in 141 s, 1040 tiles, 76 damage |
 | 6 | died after piece 1 (121 s, drinking between pieces) | 257 | 1 | - |
 
+Then the same with a **Calming Potion** drunk before every piece (`plan + Calming`, 6 runs): **6 kills, 0 deaths**.
+
+| Run | Build damage | Heals | Fight |
+|---|---|---|---|
+| 1 | 660 | 7 | killed, 147 s, 1084 tiles, 123 damage |
+| 2 | 571 | 6 | killed, 157 s, 1171 tiles, 132 damage |
+| 3 | 358 | 1 | killed, 158 s, 1183 tiles, 149 damage |
+| 4 | 808 | 7 | killed, 146 s, 1103 tiles, 106 damage |
+| 5 | 483 | 4 | killed, 161 s, 1209 tiles, 111 damage |
+| 6 | 755 | 8 | killed, 155 s, 1173 tiles, 79 damage |
+
+Whole runs (build + summon + fight) took 916-995 game s; 570-680 Musket Balls used in all.
+
 Earlier tries of the same: building from the edge side and walking the 1400 tiles back died to Bone Serpents on the
 walk; 600 Musket Balls ran out before the fight (the build used ~650); a Voodoo Demon shot near the bridge's start
 summoned the wall mid-build (now held: `VoodooGuard` spread).
@@ -228,7 +241,7 @@ Fair play throughout: the real character finds, digs and builds everything itsel
 is in the real Underworld.
 
 1. **Gear and potions** (before going down): best is the **Molten Fury + Hellfire Arrows** (Hellstone trip, gear
-   plan: 94 s kills, ~680 tiles of bridge); else the Musket with **1500+ Musket Balls** (the build's auto-defend used
+   plan: 94 s kills, ~680 tiles of bridge); else the Musket with **1000+ Musket Balls** (1500 without Calm: the build's auto-defend used
    ~650, the fight ~250; buy from the Arms Dealer; Meteor Shot is faster if there is a meteorite). **20+ Lesser + every
    Healing Potion**, **Ironskin**, **Obsidian Skin** and a **Calming Potion** (fewer spawns: a third of the build's
    damage; check its recipe with `list_recipes`) for every 200-tile piece (7 of each for 1400 tiles: ~110-150 s a
@@ -290,9 +303,9 @@ wait_for_task {"timeout_s": 300}
   where the mouth will sit relative to the bridge, and so how far the Hungry reach, can only be seen in the real fight.
   Over ash ground instead of a lava sea a knockback off the bridge isn't fatal: real terrain is likely kinder than the
   test's 1500-tile lava sea.
-- **The build is the risk**: ~1 death in 8 per 200-tile piece over a lava sea (damage, not lava: the tip margin ended
-  the knock-offs seen before); 3 of 6 end-to-end runs died building. More life (Life Crystals), Molten armour,
-  Regeneration, or a shorter bridge (Molten Fury: ~1000 tiles) cut it.
+- **The build is the risk** without Calm: ~1 death in 8 per 200-tile piece over a lava sea (damage, not lava: the
+  tip margin ended the knock-offs seen before); 3 of 6 end-to-end runs died building. With Calm 0 of 6 (42 pieces).
+  Only Calm was benchmarked end to end; Molten armour / Regeneration only per piece.
 - Waiting for the coast to clear before building (holding back 10 tiles from the tip while anything was about) was
   tried and dropped: the build took 2.5 times as long and every run died (the damage rate doesn't stop while waiting).
 - Walking over Hellstone without fire immunity now costs the pathfinder (it tunnels or detours); with no other way it
