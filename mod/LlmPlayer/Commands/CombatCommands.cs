@@ -17,6 +17,8 @@ namespace LlmPlayer.Commands;
 [CommandGroup]
 public static class CombatCommands
 {
+    private static readonly object WofSentinel = new();
+
     public static void Register()
     {
         CommandRouter.Register("attack", p =>
@@ -57,14 +59,28 @@ public static class CombatCommands
             if (Params.StringOrNull(p, "target_part") is { } tp && !TargetParts.TryParse(tp, out targetPart))
                 throw new CommandError(ErrorCodes.BadParams, $"target_part must be one of {string.Join(", ", TargetParts.Names)}");
             bool fallback = Params.Bool(p, "fallback", true);
+            bool allowWof = Params.Bool(p, "allow_wof_summon", false);
+            // Resolve the target with the WoF rule lifted only when asked; the task keeps it lifted while it runs.
+            CombatKit.WofSummonAllowedBy = allowWof ? WofSentinel : null;
             if (chosen != null && CombatKit.Candidate(player, CombatKit.Locate(player, chosen)) is { } cc
                 && Strategies.CheckWeapon(strategy, cc.Style, chosen.Name) is { } mismatch)
                 throw new CommandError(ErrorCodes.BadParams, mismatch);
-            var npc = all ? Nearest(player, radius) : ResolveTarget(p, player);
-            var weapon = chosen ?? CombatKit.BestWeapon(player, npc.defense, Strategies.RequiredStyle(strategy), ammo?.ammo ?? 0)?.Item
-                ?? throw new CommandError(ErrorCodes.MissingItem, "no usable weapon (need a damaging item with its ammo/mana)");
+            NPC npc;
+            Item weapon;
+            try
+            {
+                npc = all ? Nearest(player, radius) : ResolveTarget(p, player);
+                weapon = chosen ?? CombatKit.BestWeapon(player, npc.defense, Strategies.RequiredStyle(strategy), ammo?.ammo ?? 0)?.Item
+                    ?? throw new CommandError(ErrorCodes.MissingItem, "no usable weapon (need a damaging item with its ammo/mana)");
+            }
+            catch
+            {
+                CombatKit.WofSummonAllowedBy = null;
+                throw;
+            }
             var loadout = new WeaponLoadout(chosen, ammo, fallback, strategy);
             var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep, targetPart, dodgeShots);
+            CombatKit.WofSummonAllowedBy = allowWof ? task : null;
             TaskHost.Start(task);
             return new
             {
@@ -256,9 +272,11 @@ public static class CombatCommands
     private static NPC Nearest(Player player, float radius)
     {
         var c = player.Center / 16f;
-        var pick = TargetRules.PickNearest(CombatKit.VisibleNpcs(player), c.X, c.Y, radius)
-            ?? throw new CommandError(ErrorCodes.NotVisible, $"no hostile enemy visible within {radius:0} tiles");
-        return Main.npc[pick.Id];
+        var visible = CombatKit.VisibleNpcs(player);
+        if (TargetRules.PickNearest(visible, c.X, c.Y, radius) is { } pick) return Main.npc[pick.Id];
+        bool spared = visible.Any(n => n.WofRisk && Math.Abs(n.X - c.X) <= radius && Math.Abs(n.Y - c.Y) <= radius);
+        throw new CommandError(ErrorCodes.NotVisible, $"no hostile enemy visible within {radius:0} tiles"
+            + (spared ? $" except {WofGuard.Explain}" : ""));
     }
 
     /// <summary>
@@ -291,6 +309,7 @@ public static class CombatCommands
             case TargetVerdict.Critter: throw new CommandError(ErrorCodes.BadParams, $"{name} is a critter; attacking critters is not allowed");
             case TargetVerdict.Friendly: throw new CommandError(ErrorCodes.BadParams, $"{name} is friendly; only hostile enemies can be attacked");
             case TargetVerdict.Invulnerable: throw new CommandError(ErrorCodes.BadParams, $"{name} can't be damaged");
+            case TargetVerdict.WofSummonRisk: throw new CommandError(ErrorCodes.BadParams, $"{name} is {WofGuard.Explain}");
         }
         if (!Visibility.IsEntityVisible(npc) && !EntityReader.IsBoss(npc))
             throw new CommandError(ErrorCodes.NotVisible, $"entity {id} is not visible");

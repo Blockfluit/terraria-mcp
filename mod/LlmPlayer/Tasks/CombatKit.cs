@@ -25,7 +25,34 @@ public static class CombatKit
 {
     public static NpcTraits Traits(NPC n) =>
         new(n.whoAmI, n.friendly, n.townNPC, n.CountsAsACritter, n.dontTakeDamage, n.immortal, n.lifeMax,
-            n.Center.X / 16f, n.Center.Y / 16f);
+            n.Center.X / 16f, n.Center.Y / 16f, WofRisk(n));
+
+    /// <summary>Set while an attack the LLM started with <c>allow_wof_summon</c> runs: Voodoo Demons over lava may be
+    /// killed (the owner is that task; cleared when it ends).</summary>
+    public static object? WofSummonAllowedBy { get; set; }
+
+    /// <summary>A Voodoo Demon whose death now would summon the Wall of Flesh (<see cref="WofGuard"/>): the Guide lives,
+    /// no Wall yet, and lava (or unseen ground) under it in the fair-vision grid.</summary>
+    public static bool WofRisk(NPC n)
+    {
+        if (n.type != NPCID.VoodooDemon || WofSummonAllowedBy != null) return false;
+        if (!NPC.AnyNPCs(NPCID.Guide) || NPC.AnyNPCs(NPCID.WallofFlesh)) return false;
+        return WofGuard.OverLava(new GameTileGrid(Main.LocalPlayer), (int)(n.Center.X / 16f), (int)(n.Bottom.Y / 16f));
+    }
+
+    private static readonly HashSet<int> _wofWarned = new();
+
+    /// <summary>One reflex event per Voodoo Demon spared for the WoF rule.</summary>
+    private static void WarnWof(NPC n)
+    {
+        if (!_wofWarned.Add(n.whoAmI)) return;
+        if (_wofWarned.Count > 50) _wofWarned.Clear();
+        LlmPlayer.Bridge.BridgeSystem.Emit(LlmPlayer.Bridge.EventNames.Reflex, new
+        {
+            Kind = "voodoo_demon_spared", Target = n.whoAmI, Name = n.GivenOrTypeName,
+            Note = "auto-defend and attack skip it: " + WofGuard.Explain,
+        });
+    }
 
     /// <summary>Visible, active NPCs (fair vision) as traits.</summary>
     public static List<NpcTraits> VisibleNpcs(Player p)
@@ -98,12 +125,20 @@ public static class CombatKit
         var nearby = new List<NPC>();
         foreach (var n in Main.npc)
         {
-            if (!n.active || !TargetRules.IsAttackable(Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            if (!n.active || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var verdict = TargetRules.Check(Traits(n));
+            if (verdict is not (TargetVerdict.Ok or TargetVerdict.WofSummonRisk)) continue;
             var off = Offset(p, n);
             float d = off.Length();
             if (d <= DodgeTiles) nearby.Add(n);
             if (n.noGravity && d < flyer) flyer = d;
             if (d <= ThreatRules.DangerTiles) danger = true;
+            if (verdict == TargetVerdict.WofSummonRisk)
+            {
+                // Dodged like any hostile, never shot at (its doll would summon the Wall of Flesh).
+                if (d <= ThreatRules.DangerTiles * 2) WarnWof(n);
+                continue;
+            }
             int sinceContact = TicksSinceContact(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact)) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);

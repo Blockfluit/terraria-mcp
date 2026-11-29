@@ -112,6 +112,19 @@ public static class DevSetupCommands
             foreach (var pr in Main.projectile)
                 if (pr.active && pr.hostile) pr.active = false;
         }
+        // despawn: every NPC of these names, town NPCs included (e.g. the Guides earlier runs spawned for the WoF rule).
+        if (Params.Has(p, "despawn") && p.GetProperty("despawn").ValueKind == JsonValueKind.Array)
+            foreach (var e in p.GetProperty("despawn").EnumerateArray())
+            {
+                if (e.ValueKind != JsonValueKind.String) continue;
+                int type = NpcType(e.GetString()!);
+                foreach (var n in Main.npc)
+                    if (n.active && n.type == type)
+                    {
+                        n.active = false;
+                        cleared++;
+                    }
+            }
         if (Params.Bool(p, "clear_items", false))
             foreach (var it in Main.item)
                 it.active = false;

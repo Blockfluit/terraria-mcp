@@ -50,6 +50,7 @@ public sealed record BossSummon(string Display, SummonKind Kind, IReadOnlyList<s
 ///  "spawn":[{"npc":"King Slime","x":..,"y":..}],
 ///  "boss":"Eater of Worlds" | ["The Twins", ...],   summoned the way the game does (<see cref="Summons"/>)
 ///  "god":true|false,                                 life (and breath) refilled every tick, death prevented; hits counted
+///  "despawn":["Guide"],                             remove every NPC of these names (town NPCs too)
 ///  "no_spawns":true|false,                           no natural enemy spawns (cleared on entering a world)
 ///  "buffs":[{"name":"Ironskin","seconds":300}]}
 /// </code>
