@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -137,4 +137,17 @@ test("check compares fields of the last task's result", () => {
   assert.deepEqual(check({ result: { placed: ">=58", skipped: 0 } }, { report, state: {}, inventory: {} }), []);
   assert.deepEqual(check({ result: { placed: ">=60", remaining: 0 } }, { report, state: {}, inventory: {} }),
     ["result.placed = 58, expected >=60", "result.remaining = missing, expected 0"]);
+});
+
+test("bench_items: gains per run, mean column in the table", () => {
+  const before = { items: [{ name: "Soul of Flight", stack: 3 }], ammo: [] };
+  const after = { items: [{ name: "Soul of Flight", stack: 10 }, { name: "Feather", stack: 2 }], ammo: [] };
+  assert.deepEqual(itemGains(["Soul of Flight", "Feather"], before, after), { "Soul of Flight": 7, Feather: 2 });
+  const a = benchRow("w", { report: { result: {} }, deathsBefore: 0, deathsAfter: 0, items: { "Soul of Flight": 7 } });
+  const b = benchRow("w", { report: { result: {} }, deathsBefore: 0, deathsAfter: 0, items: { "Soul of Flight": 0 } });
+  const [s] = summarize([a, b]);
+  assert.equal(s.items["Soul of Flight"], 3.5);
+  assert.match(summaryTable([s]), /items gained \/ run \|[\s\S]*Soul of Flight 3\.5 \|/);
+  assert.doesNotMatch(summaryTable(summarize([benchRow("x", { report: { result: {} }, deathsBefore: 0, deathsAfter: 0 })])), /items gained/);
+  assert.deepEqual(validate({ name: "n", setup: {}, steps: [{ method: "wait" }], expect: {}, bench_items: [1] }), ["bench_items must be a list of item names"]);
 });
