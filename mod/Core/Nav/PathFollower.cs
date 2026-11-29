@@ -163,6 +163,10 @@ public sealed class PathFollower
         _gravityPx = phys.Gravity;
     }
 
+    /// <summary>Rows the player falls unhurt (<see cref="MovementProfile.SafeFallTiles"/>; null with no fall damage):
+    /// rope rides never let the body drop further (<see cref="RopeRide.SafeFall"/>).</summary>
+    public int? SafeFall { get; init; } = 20;
+
     public int RemainingSteps => _steps.Count - _index;
 
     /// <summary>The step being followed (null when done) and where the path ends (play metrics: planned waits, braking
@@ -699,7 +703,7 @@ public sealed class PathFollower
     private FollowerStatus? Climb(PathStep step, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
     {
         if (step.WorkTile is not { } w) return FollowerStatus.NeedsReplan;
-        _ride ??= new RopeRide(RopeRide.RopeColumn(grid, w.X, w.Y), w.X, w.Y, step.Pos);
+        _ride ??= new RopeRide(RopeRide.RopeColumn(grid, w.X, w.Y), w.X, w.Y, step.Pos) { SafeFall = SafeFall };
         var st = _ride.Tick(k, grid, ref intent);
         switch (st)
         {

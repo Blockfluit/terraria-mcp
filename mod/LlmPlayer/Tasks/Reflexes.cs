@@ -220,6 +220,9 @@ public static class Reflexes
             using var surf = Observe.Perf.Measure("reflex.surface");
             return Surface(p, task, d.SurfaceStarted);
         }
+        // Falling to death past a rope (a missed grab, a rope that ended, knocked off): steer onto it and hold Up.
+        using (Observe.Perf.Measure("reflex.rope_catch"))
+            if (RopeCatchTick(p, task)) return true;
         // Falling to death / into lava, or in lava, with a grappling hook equipped: hook the nearest bridge tile in reach.
         using (Observe.Perf.Measure("reflex.grapple"))
             if (GrappleTick(p, task)) return true;
@@ -953,10 +956,10 @@ public static class Reflexes
     }
 
     /// <summary>The fall under way ends fatally or in lava whatever the steering (RimGuard's flight model).</summary>
-    private static bool FatalFall(Player p)
+    private static bool FatalFall(Player p, bool ignoreRope = false)
     {
         if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
-        if (GrabbingRope(p)) return false;
+        if (!ignoreRope && GrabbingRope(p)) return false;
         var grid = new Observe.GameTileGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var phys = ProfileBuilderPhysics(p);
@@ -964,6 +967,48 @@ public static class Reflexes
         int safe = SafeFall(p);
         return RimGuard.Fly(grid, k, phys, 0, safe, fallStartRow) == null && RimGuard.Fly(grid, k, phys, -1, safe, fallStartRow) == null
             && RimGuard.Fly(grid, k, phys, 1, safe, fallStartRow) == null;
+    }
+
+    // ---- rope catch -------------------------------------------------------------------------------------------
+
+    private static int? _ropeCatchCol;
+    /// <summary>Falls caught on a rope by the reflex since the game started.</summary>
+    public static int RopeCatches { get; private set; }
+
+    /// <summary>
+    /// A fatal fall (whatever the steering, RimGuard's flight model) passes a rope in or beside the fall line
+    /// (<see cref="RopeCatch"/>): steer the centre over it and hold Up, which grabs it (vanilla, any fall speed); fall
+    /// damage then counts from the rope. Whatever task runs: instance 0 fell to death at full life past a shaft's rope
+    /// (a missed grab from the rim). Runs until the body stops falling (on the rope, or landed). True while it owns the
+    /// controls.
+    /// </summary>
+    private static bool RopeCatchTick(Player p, IGameTask<GameCtx>? task)
+    {
+        if (p.velocity.Y <= 0f || p.mount.Active || p.dead || (_ropeCatchCol != null && p.pulley))
+        {
+            if (_ropeCatchCol != null)
+            {
+                RopeCatches++;
+                BridgeSystem.Emit(EventNames.Reflex, new { Kind = "rope_catch_end", X = (int)(p.Center.X / 16f), Y = (int)(p.Center.Y / 16f) });
+            }
+            _ropeCatchCol = null;
+            return false;
+        }
+        var grid = new Observe.GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        if (_ropeCatchCol == null)
+        {
+            // The task's own grab (Up/Down held right over the rope) is left alone; only a fall that kills is caught.
+            // On a rope already (vanilla's pulley state: a rope descent sliding or hanging still) nothing is falling.
+            if (p.pulley || p.velocity.Y < 1f) return false;
+            if (GrabbingRope(p) || !FatalFall(p, ignoreRope: true) || RopeCatch.Column(grid, k) is not { } col) return false;
+            _ropeCatchCol = col;
+            Report(new { Kind = "rope_catch", Column = col, Paused = task?.Name },
+                $"reflex: catching the rope in column {col} while falling" + (task != null ? $" (paused {task.Name})" : ""));
+        }
+        else if (RopeCatch.Column(grid, k) is { } again) _ropeCatchCol = again;
+        ControlState.Pending = RopeCatch.Steer(k, _ropeCatchCol.Value);
+        return true;
     }
 
     /// <summary>Knocked off the bridge (a fall that ends in lava or fatally) or already in lava, with a grappling hook
@@ -1079,6 +1124,7 @@ public static class Reflexes
         _lastTask = null;
         CancelEscape();
         Rescue.Reset();
+        _ropeCatchCol = null;
         if (_lavaEscape != null && Main.LocalPlayer is { active: true }) _lavaEscape.OnCancel(GameCtx.ForLocalPlayer());
         _lavaEscape = null;
         _lavaEscapeRetry = 0;

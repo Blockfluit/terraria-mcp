@@ -168,6 +168,8 @@ client anyway, which is what a test instance with `render off` is.
   get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
+- `hook: "none" | "Grappling Hook"`: empties (or fills) the grappling hook slot, e.g. a fall test without the grapple
+  rescue reflex.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
   slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
 - `downed_plantera` / `downed_golem: true|false`: the world's defeated flags (the Lihzahrd Altar and Door need Plantera
@@ -240,7 +242,8 @@ instances in parallel. A scenario:
   `check_biome` between actions; it fails the scenario (a benchmark only notes it on the BENCH line).
   `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
-  spawn off screen.
+  spawn off screen. `{"await": "time", "timeout_s": 20}` just lets the game run that long (a step before it with
+  `"wait": false` keeps running; with ENGINE_TRACE its path is traced).
 - `"bench_items": ["Soul of Flight", "Feather"]` (benchmarks): each BENCH line adds how many of each the run gained
   (inventory after minus before) and the table a mean `items gained / run` column. A scenario whose setup starts an
   `invasion` adds `invasion N% left` per run and `invasions beaten` / `invasion left %` columns.

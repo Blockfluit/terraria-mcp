@@ -229,6 +229,14 @@ public static class DevSetupCommands
                 pl.inventory[i].TurnToAir();
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
         var worn = wearTypes.Count > 0 || Params.Has(p, "wear") ? Wear(pl, wearTypes) : null;
+        // hook: "none" empties the grappling hook slot (a fall test without the grapple rescue), or a hook's name.
+        string? hook = null;
+        if (Params.Has(p, "hook"))
+        {
+            string h = Params.String(p, "hook");
+            pl.miscEquips[4] = string.Equals(h, "none", StringComparison.OrdinalIgnoreCase) ? new Item() : new Item(ItemType(h));
+            hook = pl.miscEquips[4].IsAir ? "none" : pl.miscEquips[4].Name;
+        }
 
         // life_max: the character's base max life (Life Crystals/Fruit), e.g. the real character's 200.
         if (Params.Has(p, "life_max"))
@@ -345,6 +353,7 @@ public static class DevSetupCommands
             HostilesCleared = cleared,
             Items = given,
             Worn = worn,
+            Hook = hook,
             Spawned = spawned,
             Bosses = summoned,
             Ritual = ritualResult is List<object> { Count: 0 } || ritualResult == null && ritual != null
