@@ -1,6 +1,6 @@
 {
   "name": "hole shelter under hovering Eaters of Souls: explore left (bow) gets out",
-  "why": "instance 0: after a night in shelter {mode:'hole'}, explore stayed paused a whole day: Eaters of Souls hovered over the roof, out of the bow's sight and the sword's reach, and 'a hostile within 6 tiles' kept auto-defend on. The stalled defence must release the task within ~5 s (recent event 'can't reach them') and the task must get out",
+  "why": "instance 0: after a night in shelter {mode:'hole'}, explore stayed paused a whole day: Eaters of Souls hovered over the roof, out of the bow's sight and the sword's reach, and 'a hostile within 6 tiles' kept auto-defend on. The stalled defence must release the task within ~5 s (recent event 'can't reach them') and the task must get out. Since the reachability fix (CombatKit.CanReach) Eaters of Souls over the closed lid can't reach the player at all, so the defence never engages and nothing stalls: the task just gets out (no 'can't reach them' release needed)",
   "anchor": {
     "dx": -1600
   },
@@ -132,7 +132,6 @@
       "x": 0,
       "y": 3,
       "min": 3
-    },
-    "recent_contains": "can't reach them"
+    }
   }
 }

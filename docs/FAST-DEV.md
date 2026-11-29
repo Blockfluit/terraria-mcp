@@ -208,6 +208,8 @@ instances in parallel. A scenario:
             "buff": "Water Walking", "inventory": {"Life Crystal": ">=1"}, "reason_contains": "..."}}
 ```
 
+- `expect.recent_contains` / `expect.recent_excludes`: text the final get_state's recent events must / must not
+  include (a string or a list; e.g. a reflex that must not have fired).
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
   `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
   `"print_result": true` prints the last task's `report.result` JSON after the scenario line. A `"report": true` scenario's metrics also show `used N platforms, M blocks` (inventory before the
@@ -367,6 +369,14 @@ Platinum Bow, attack all 90 s vs auto-defend; read kills, dealt, uptime, damage,
 Bane had 16-25 % uptime and died 2 of 3 times in the dodge case; after, 93-94 % and no deaths (bow 39 → 93 % in the
 crowd). `89-boss-eye-king-slime-weapon-layer` (benchmark): Eye of Cthulhu at night / King Slime by day on a lit floor,
 90 s, bow and sword: the regression check for boss fights.
+`99-reach-*` (pass/fail, user report "auto defense triggers even though the enemy can't physically reach me since
+there is a wall in between"): zombies behind 1-wide walls (wait with Light's Bane / Wooden Bow, move_to), outside a
+closed room with a closed door (wait, move_to), across a 12-wide 10-deep chasm (wait, move_to with a bow: passing fire
+may shoot) and in a lit cave under a 1-thick floor: `auto-defend.ticks` must stay 0 (metrics), no recent event may
+contain "auto-defend vs" / "can't reach them" / "paused" (`expect.recent_excludes`), and with melee no hittable ticks;
+the `-control` files (a 3-tall opening at the wall's foot, the doorway open, a 3-wide hole they jump) must engage
+(`auto-defend.ticks >= 60`). Before the fix (feat/v1 3d49279) all 8 non-control scenarios failed (auto-defend
+211-568 ticks); after, 0. Core: `Reachability` (bounded search, `CombatKit.CanReach`, cached 12 ticks per NPC).
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.

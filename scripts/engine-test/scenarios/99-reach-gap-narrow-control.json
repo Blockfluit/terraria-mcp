@@ -1,0 +1,127 @@
+{
+ "name": "reachability control: a 3-wide hole zombies jump over, wait 12 s with a bow: auto-defend engages",
+ "why": "user report: 'Auto defense sometimes triggers even though the enemy can't physically reach me since there is a wall in between': only hostiles that can get at the player (CombatKit.CanReach) may make auto-defend engage, dodge or back off",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -60,
+    "y1": -30,
+    "x2": 60,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -58,
+    "y1": 1,
+    "x2": 58,
+    "y2": 12,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -58,
+    "y1": 1,
+    "x2": 58,
+    "y2": 1,
+    "tile": "Grass"
+   },
+   {
+    "x1": -4,
+    "y1": 1,
+    "x2": -2,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -4,
+    "y1": 11,
+    "x2": -2,
+    "y2": 13,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 7,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wooden Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 500
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "21:00",
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": -12,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -16,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -20,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -24,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Wooden Bow",
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 12
+   },
+   "timeout_s": 22
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "recent_contains": "auto-defend vs",
+  "metrics": {
+   "auto-defend.ticks": ">=60"
+  }
+ }
+}

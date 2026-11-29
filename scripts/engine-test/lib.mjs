@@ -128,6 +128,11 @@ export function check(expect = {}, seen) {
     const ev = state.recentEvents ?? [];
     if (!ev.some((e) => String(e).includes(want))) f.push(`no recent event containing '${want}' (got: ${ev.join(" / ") || "none"})`);
   }
+  for (const not of [].concat(expect.recent_excludes ?? [])) {
+    // recent_excludes: text no LLM-visible recent event may include (a reflex that must not have fired).
+    const hit = (state.recentEvents ?? []).find((e) => String(e).includes(not));
+    if (hit !== undefined) f.push(`recent event '${hit}' contains '${not}'`);
+  }
   if (expect.alive && (state.life <= 0 || seen.deathsAfter > seen.deathsBefore))
     f.push(`the player died (${seen.deathsAfter - seen.deathsBefore} death(s), life ${state.life})`);
   if (expect.life_min !== undefined && state.life < expect.life_min) f.push(`life ${state.life} < ${expect.life_min}`);
