@@ -30,20 +30,34 @@ public static class CombatKit
     public static void ObserveOwnShots(Player p, Ballistics b)
     {
         var seen = new HashSet<int>();
+        bool stormbow = p.HeldItem.type == ItemID.DaedalusStormbow;
         foreach (var pr in Main.projectile)
         {
             if (!pr.active || pr.owner != p.whoAmI || !pr.friendly || pr.minion || pr.sentry) continue;
             seen.Add(pr.identity);
+            // A new arrow while the Daedalus Stormbow is held: where its volley starts (high above the player).
+            if (stormbow && !SkySeen.Contains(pr.identity) && pr.arrow) Sky.Observe(pr.Center.X, pr.Center.Y, p.Center.Y, LastAimPx);
             b.Observe(pr.identity, pr.type, pr.velocity.X, pr.velocity.Y);
         }
         b.Prune(seen);
+        SkySeen.Clear();
+        SkySeen.UnionWith(seen);
     }
+
+    /// <summary>Where the Daedalus Stormbow's volleys start (learnt from its arrows; <see cref="SkyVolley"/>).</summary>
+    public static readonly SkyVolley Sky = new();
+    private static readonly HashSet<int> SkySeen = new();
+    /// <summary>The world x (px) last aimed at.</summary>
+    private static float LastAimPx;
+
+    /// <summary>Does this weapon's shot come down from the sky above the cursor (Daedalus Stormbow)?</summary>
+    public static bool FromSky(Item it) => it.type == ItemID.DaedalusStormbow;
 
     public static bool VoodooHold(Player p, NPC n, ITileGrid grid)
     {
         if (n.type != NPCID.VoodooDemon) return false;
         int x = (int)(n.Center.X / 16f), y = (int)((n.position.Y + n.height) / 16f);
-        return VoodooGuard.HoldFire(true, NPC.AnyNPCs(NPCID.Guide), VoodooGuard.LavaNear(grid, x, y));
+        return VoodooGuard.HoldFire(true, NPC.AnyNPCs(NPCID.Guide), VoodooGuard.LavaBelow(grid, x, y));
     }
 
     public static NpcTraits Traits(NPC n) =>
@@ -152,12 +166,13 @@ public static class CombatKit
             if (d <= DodgeTiles) nearby.Add(n);
             if (n.noGravity && d < flyer) flyer = d;
             if (d <= ThreatRules.DangerTiles) danger = true;
+            // A Voodoo Demon over lava is dodged but never made the target: holding fire on a chosen target still let
+            // auto-defend kill it over the lava (engine scenario 63-voodoo-demon-island-defend: the Wall of Flesh came in
+            // 3 of 5 runs; excluded from targeting, 0 of 3), so it is shot only once it is over solid ground.
+            if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
             int sinceContact = TicksSinceContact(n);
             bool shooter = IsShooter(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact, shooter)) continue;
-            // A Voodoo Demon near lava while the Guide lives is never shot (VoodooGuard): don't make it the target either,
-            // or the defence aims at it and holds fire while the others hit (it is still dodged: Nearby).
-            if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
             float score = ThreatRules.Priority(d, closing, shooter);
             if (score >= bestScore) continue;
@@ -192,9 +207,32 @@ public static class CombatKit
 
     private static readonly (int Type, uint Tick)[] LastContact = new (int, uint)[Main.maxNPCs];
 
+    /// <summary>The game tick an NPC last hurt the local player by touching it. 0 = never.</summary>
+    public static uint LastContactHurtTick { get; private set; }
+
+    /// <summary>Ticks since an NPC last hurt the local player by contact, or int.MaxValue.</summary>
+    public static int TicksSinceContactHurt =>
+        LastContactHurtTick == 0 || LastContactHurtTick > Main.GameUpdateCount ? int.MaxValue : (int)Math.Min(int.MaxValue, Main.GameUpdateCount - LastContactHurtTick);
+
     internal static void RecordContact(NPC npc)
     {
+        LastContactHurtTick = Main.GameUpdateCount;
         if (npc.whoAmI >= 0 && npc.whoAmI < Main.maxNPCs) LastContact[npc.whoAmI] = (npc.type, Main.GameUpdateCount);
+    }
+
+    /// <summary>The last hostile projectile that hurt the local player: the tick (0 = never), its name, the side it came
+    /// from (-1 left, +1 right: against its horizontal velocity at impact; 0 straight down/up) and the tile it hit at.
+    /// Fair: it touched the body.</summary>
+    public static ShotHit LastShotHit { get; private set; } = new(0, "", 0, 0, 0, 0f, 0f);
+
+    /// <param name="VX">The projectile's velocity at impact (px/tick).</param>
+    public readonly record struct ShotHit(uint Tick, string Name, int FromDir, int X, int Y, float VX, float VY);
+
+    internal static void RecordShotHit(Projectile pr)
+    {
+        int from = pr.velocity.X > 0.5f ? -1 : pr.velocity.X < -0.5f ? 1 : 0;
+        LastShotHit = new ShotHit(Main.GameUpdateCount, Lang.GetProjectileName(pr.type).Value, from, (int)(pr.Center.X / 16f),
+            (int)(pr.Center.Y / 16f), pr.velocity.X, pr.velocity.Y);
     }
 
     /// <summary>Ticks since this NPC last hurt the local player by touching it, or int.MaxValue if it never did.</summary>
@@ -363,6 +401,9 @@ public static class CombatKit
     /// with the mouth but reports none); <paramref name="maxLeadTicks"/> caps the lead.</param>
     /// <param name="ballistics">What the player's own shots were seen to do (<see cref="Ballistics"/>): their real speed
     /// for the lead, and for a falling shot (wooden arrows) the aim is raised by its drop over the flight.</param>
+    /// <summary>Lead cap for a sky volley (its flight is 40-60 ticks).</summary>
+    public const float SkyLeadTicks = 90f;
+
     public static ControlIntent Aim(ControlIntent intent, Player p, Weapon w, NPC target, bool fire, ref bool lastUse,
         Vector2? velocity = null, float maxLeadTicks = AimLead.MaxLeadTicks, Ballistics? ballistics = null)
     {
@@ -372,11 +413,39 @@ public static class CombatKit
             var v = velocity ?? target.velocity;
             int? shot = ballistics?.LastType;
             float speed = shot is { } st && ballistics!.Speed(st) > 0f ? ballistics.Speed(st) : w.Stats.ShootSpeed;
-            var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, speed, maxLeadTicks);
-            if (shot is { } s2) ay = ballistics!.RaisedAimY(s2, p.Center.X, p.Center.Y, ax, ay, speed);
-            c = new Vector2(ax, ay);
+            if (FromSky(w.Item))
+            {
+                // The volley comes down from far above: lead over that flight (gravity only speeds it up on the way down).
+                var (sx, sy) = Sky.AimPoint(p.Center.Y, c.X, c.Y, v.X, v.Y, speed, SkyLeadTicks);
+                c = new Vector2(sx, sy);
+            }
+            else
+            {
+                var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, speed, maxLeadTicks);
+                if (shot is { } s2) ay = ballistics!.RaisedAimY(s2, p.Center.X, p.Center.Y, ax, ay, speed);
+                c = new Vector2(ax, ay);
+            }
         }
+        return UseAt(intent, p, w, c, fire, ref lastUse);
+    }
+
+    /// <summary>Aim at a world point (px) with no target there to lead: a shot back into the dark where projectiles
+    /// came from. A falling shot is aimed above the point by its seen drop (<paramref name="ballistics"/>).</summary>
+    public static ControlIntent AimAt(ControlIntent intent, Player p, Weapon w, Vector2 point, bool fire, ref bool lastUse,
+        Ballistics? ballistics = null)
+    {
+        if (w.Style == WeaponStyle.Ranged && ballistics?.LastType is { } st)
+        {
+            float speed = ballistics.Speed(st) > 0f ? ballistics.Speed(st) : w.Stats.ShootSpeed;
+            point.Y = ballistics.RaisedAimY(st, p.Center.X, p.Center.Y, point.X, point.Y, speed);
+        }
+        return UseAt(intent, p, w, point, fire, ref lastUse);
+    }
+
+    private static ControlIntent UseAt(ControlIntent intent, Player p, Weapon w, Vector2 c, bool fire, ref bool lastUse)
+    {
         intent.CursorTile = new TilePoint((int)Math.Floor(c.X / 16f), (int)Math.Floor(c.Y / 16f));
+        LastAimPx = c.X;
 
         bool use = fire;
         if (use && !w.Stats.AutoReuse && !w.Stats.Channel && p.itemAnimation == 0 && lastUse) use = false; // release
@@ -429,6 +498,11 @@ public sealed class CombatContactTracker : ModPlayer
     public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo)
     {
         if (Player.whoAmI == Main.myPlayer) CombatKit.RecordContact(npc);
+    }
+
+    public override void OnHitByProjectile(Projectile proj, Player.HurtInfo hurtInfo)
+    {
+        if (Player.whoAmI == Main.myPlayer) CombatKit.RecordShotHit(proj);
     }
 
     public override void PostHurt(Player.HurtInfo info)

@@ -240,4 +240,25 @@ public class ToolReachTests(ITestOutputHelper output)
         Assert.True(broke.Ok);
         Assert.Contains("broke", broke.Detail);
     }
+
+    [Fact]
+    public void SwingProgress_GrassTurningToMud_IsProgress()
+    {
+        var sp = new LlmPlayer.Core.Gather.SwingProgress();
+        var t = new LlmPlayer.Core.Grid.TilePoint(5, 5);
+        const int grass = 60, mud = 59;
+        Assert.False(sp.Observe(t, 0, 0, grass));
+        // Each swing start after the first: the hit turned grass into mud (damage stays 0), then mud takes damage.
+        Assert.False(sp.Observe(t, 20, 0, grass));
+        Assert.False(sp.Observe(t, 0, 0, mud));
+        Assert.False(sp.Observe(t, 20, 0, mud));
+        Assert.False(sp.Observe(t, 0, 0, mud));
+        Assert.False(sp.Observe(t, 20, 30, mud));
+        // Without any change, the old rule still fires after MaxIdleSwings swings.
+        var idle = new LlmPlayer.Core.Gather.SwingProgress();
+        bool fired = false;
+        idle.Observe(t, 0, 0, grass);
+        for (int i = 0; i < 6 && !fired; i++) { fired = idle.Observe(t, 20, 0, grass); idle.Observe(t, 0, 0, grass); }
+        Assert.True(fired);
+    }
 }

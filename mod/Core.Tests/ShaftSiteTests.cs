@@ -204,4 +204,69 @@ public class ShaftSiteTests
         m.UseWorld("other");
         Assert.False(m.ShaftBlocked(new TilePoint(100, 50), ExploreMemory.ShaftTtlTicks + 3));
     }
+
+    // Deep in rock: the player stands in a 2-wide shaft (rows 0..2 open only over columns 13,14), nothing walkable.
+    private static ArrayTileGrid InShaft(int width = 40, int depth = 30)
+    {
+        var rows = new List<string>();
+        for (int i = 0; i < 3; i++) rows.Add(new string('#', 13) + ".." + new string('#', width - 15));
+        for (int i = 0; i < depth; i++) rows.Add(new string('#', width));
+        return ArrayTileGrid.Parse(rows.ToArray()).Grid;
+    }
+
+    [Fact]
+    public void LavaPocketBesideAShaftInRock_SidestepsAwayFromIt()
+    {
+        var g = InShaft();
+        Fill(g, 15, 8, 17, 10, TileKind.Lava); // beside the right body column, 6 rows down
+        var c = Choose(g, new TilePoint(13, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(new TilePoint(11, 2), c.SidestepTo); // body 11,12; wall 13,14 keeps 2 from the lava at 15
+        Assert.All(c.Plan.Tiles, t => { Assert.InRange(t.X, 11, 12); Assert.InRange(t.Y, 0, 2); });
+    }
+
+    [Fact]
+    public void LavaUnderAShaftInRock_SidestepsFarEnough()
+    {
+        var g = InShaft();
+        Fill(g, 9, 9, 14, 11, TileKind.Lava); // under the shaft and 4 columns to its left
+        var c = Choose(g, new TilePoint(13, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.Equal(new TilePoint(16, 2), c.SidestepTo); // 13+3: shaft 16,17, its left neighbour 15 is dry
+        Assert.All(c.Plan.Tiles, t => Assert.InRange(t.X, 15, 17));
+    }
+
+    [Fact]
+    public void Sidestep_NeverTunnelsNextToLava()
+    {
+        var g = InShaft();
+        Fill(g, 9, 0, 10, 12, TileKind.Lava);  // left: a lava column right beside the tunnel's way
+        Fill(g, 15, 0, 16, 12, TileKind.Lava); // right as well
+        var c = Choose(g, new TilePoint(13, 2));
+        Assert.Null(c.SidestepTo);
+        Assert.False(c.Plan.HasWork);
+    }
+
+    [Fact]
+    public void OpenGround_NeverSidesteps()
+    {
+        var g = Ground();
+        Fill(g, 12, 5, 17, 7, TileKind.Water);
+        var c = Choose(g, new TilePoint(13, 2));
+        Assert.Null(c.SidestepTo); // a walkable dry column is there
+    }
+
+    [Fact]
+    public void SidestepIntoTheDark_DigsTheKnownPartAwayFromTheLiquid()
+    {
+        var g = InShaft();
+        Fill(g, 9, 9, 15, 11, TileKind.Lava); // under the shaft, wide
+        for (int x = 18; x < 40; x++) for (int y = 0; y < 33; y++) g.Set(x, y, new TileInfo(TileKind.Unknown)); // right: unseen
+        for (int x = 0; x < 6; x++) for (int y = 0; y < 33; y++) g.Set(x, y, new TileInfo(TileKind.Unknown));   // left: unseen
+        var c = Choose(g, new TilePoint(13, 2));
+        Assert.True(c.Plan.HasWork);
+        Assert.NotNull(c.SidestepTo);
+        Assert.Equal(new TilePoint(15, 2), c.SidestepTo); // right (away from the lava), as far as the tunnel sees: column 17 is unseen ahead
+        Assert.All(c.Plan.Tiles, t => Assert.InRange(t.X, 15, 16));
+    }
 }

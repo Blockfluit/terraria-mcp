@@ -2,10 +2,12 @@ using LlmPlayer.Bridge;
 using LlmPlayer.Config;
 using LlmPlayer.Control;
 using LlmPlayer.Core.Combat;
+using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Observe;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 
@@ -44,6 +46,10 @@ namespace LlmPlayer.Tasks;
 /// takes over even without a target in reach and walks away from the edge first (<c>rim_back_off</c>); dodges never go
 /// toward an edge closer than <see cref="RimGuard.DodgeRoomTiles"/>. In the air after a hit (or a defence's hop), when
 /// the trajectory would end in a fatal fall, it steers against the knockback (<c>rim_recover</c>), over every task.</item>
+/// <item>Under fire (<see cref="UnderFire"/>): repeated projectile hits with nothing hit back (a Spiked Jungle Slime
+/// shooting from the dark): a torch toward the shooter (so fair vision sees it and the defence shoots), then backing
+/// off out of its reach; a sticky recent event tells the LLM. Ranged shots are aimed above far targets by the drop
+/// the player's own arrows were seen to have (<see cref="Ballistics"/>).</item>
 /// <item>attack (and a use_item that already pressed "use") keeps the controls.</item>
 /// </list>
 /// Each firing emits <c>reflex {kind, …}</c> and is noted in get_state's recent events. Main thread only.
@@ -151,7 +157,7 @@ public static class Reflexes
         bool engaged = threat != null || view.Danger || rimAlert || incoming != null;
         var (nearest, nearestName) = NearestHostile(p, view);
         var stall = Stall.Tick(new StallInputs(engaged && cfg.AutoDefend, phase == TaskPhase.Defendable, nearest,
-            HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceHurt <= 1));
+            HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceContactHurt <= 1));
         if (stall.Released) StallReleased(task, view, nearestName);
         if (stall.Reengaged)
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_reengaged", Name = nearestName, Distance = MathF.Round(nearest, 1), Paused = task?.Name });
@@ -170,8 +176,16 @@ public static class Reflexes
         if (d.QuickHeal) QuickHeal(p);
         if (d.DefendEnded) EndDefense(p);
         if (d.SurfaceEnded) EndSurfacing(p);
-        NotePause(task, d.Surface ? "surfacing for air" : d.Defend ? "auto-defend" : null, threat?.GivenOrTypeName ?? nearestName);
-        if (d.Surface) return Surface(p, task, d.SurfaceStarted);
+        NotePause(task, d.Surface ? "surfacing for air" : Fire.Lighting || Fire.Retreating ? "under fire" : d.Defend ? "auto-defend" : null,
+            Fire.Lighting || Fire.Retreating ? CombatKit.LastShotHit.Name : threat?.GivenOrTypeName ?? nearestName);
+        if (d.Surface)
+        {
+            StopFire();
+            return Surface(p, task, d.SurfaceStarted);
+        }
+        if (cfg.AutoDefend && phase != TaskPhase.Busy) CombatKit.ObserveOwnShots(p, DefendShots);
+        // Under fire from a shooter it can't hit (UnderFire): light toward it, then back off out of its reach.
+        if (FireTick(p, task, threat, view, cfg.AutoDefend && phase != TaskPhase.Busy)) return true;
         int? recover = AirRecovery(p, task);
         if (!d.Defend)
         {
@@ -211,13 +225,252 @@ public static class Reflexes
             bool held = _lease.Hold(p, w.Slot);
             // A Voodoo Demon over lava keeps its doll out of the lava (it would summon the Wall of Flesh): aim, don't fire.
             bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
-            intent = CombatKit.Aim(intent, p, w, threat, fire: held && !voodoo, ref _lastUse);
+            intent = CombatKit.Aim(intent, p, w, threat, fire: held && !voodoo, ref _lastUse, ballistics: DefendShots);
         }
         ControlState.Pending = intent;
         return true;
     }
 
     private static readonly DefendStall Stall = new();
+
+    /// <summary>How the defence's own shots fall (wooden arrows drop): the aim is raised by as much, as attack does.
+    /// Seen in a test: a Spiked Jungle Slime on the floor 15 tiles away took 1 hit of ~20 wooden arrows.</summary>
+    private static readonly Ballistics DefendShots = new();
+
+    // ---- under fire -------------------------------------------------------------------------------------------------
+
+    private static readonly UnderFire Fire = new();
+    private static PlaceTask? _firePlace;
+    private static bool _fireLightDone, _retreatBlocked, _retreatJump, _blindHeld;
+    private static int _retreatStill;
+    private static uint _seenShotTick, _seenLandedTick;
+    private const int RetreatStillTicks = 45;
+
+    /// <summary>Under-fire episodes (taking projectile hits it couldn't answer) and their retreats since the game started.</summary>
+    public static int FireAlerts { get; private set; }
+    public static int FireRetreats { get; private set; }
+    public static int FireTorches { get; private set; }
+    public static int BlindShots { get; private set; }
+
+    private static void StopFire()
+    {
+        if (_firePlace != null)
+        {
+            _firePlace.OnCancel(GameCtx.ForLocalPlayer());
+            _firePlace = null;
+        }
+        if (Fire.Active) Fire.Reset();
+        if (_blindHeld && !Arbiter.Defending)
+        {
+            _loadout.Restore(Main.LocalPlayer);
+            _lease.Restore(Main.LocalPlayer);
+        }
+        _blindHeld = false;
+        _fireLightDone = _retreatBlocked = _retreatJump = false;
+        _retreatStill = 0;
+    }
+
+    /// <summary>
+    /// Feeds <see cref="UnderFire"/> (projectile hits, hits landed, whether the defence has a target) and carries out its
+    /// decision: place a torch toward the shooter (a <see cref="PlaceTask"/> in reach), or walk away from it
+    /// (<see cref="CombatKit.Step"/>: safe columns only; blocked when unsafe or not moving). True = it owns the controls.
+    /// </summary>
+    private static bool FireTick(Player p, IGameTask<GameCtx>? task, NPC? threat, CombatKit.DefendView view, bool allowed)
+    {
+        if (!allowed)
+        {
+            StopFire();
+            return false;
+        }
+        var shot = CombatKit.LastShotHit;
+        bool rangedHit = shot.Tick != 0 && shot.Tick != _seenShotTick && shot.Tick <= Main.GameUpdateCount;
+        if (rangedHit) _seenShotTick = shot.Tick;
+        bool landed = CombatKit.LastHitNpcTick != 0 && CombatKit.LastHitNpcTick != _seenLandedTick;
+        if (landed) _seenLandedTick = CombatKit.LastHitNpcTick;
+        if (!rangedHit && !Fire.Active) return false; // the common case: nothing to do
+
+        var (sx, sy) = StateReader.StandingTile(p);
+        var here = new TilePoint(sx, sy);
+        int side = rangedHit && shot.FromDir != 0 ? shot.FromDir : Fire.ShooterSide;
+        int slot = -1;
+        TilePoint spot = default;
+        bool canLight = rangedHit && _firePlace == null && side != 0 && TorchTowards(p, here, side, out slot, out spot);
+        bool canShoot = _weapon is { Style: WeaponStyle.Ranged };
+        var d = Fire.Tick(new FireInputs(rangedHit, rangedHit ? shot.FromDir : 0, landed, threat != null, canLight, sx,
+            LightDone: _fireLightDone, RetreatBlocked: _retreatBlocked, CanShoot: canShoot));
+        _fireLightDone = _retreatBlocked = false;
+
+        if (d.Alert) FireAlert(p, task, view, shot, d);
+        if (d.RetreatStarted)
+        {
+            FireRetreats++;
+            _retreatStill = 0;
+            _retreatJump = false;
+            if (!d.Alert)
+                Report(new { Kind = "under_fire_retreat", Source = shot.Name, From = SideName(Fire.ShooterSide), Dir = d.Dir, Retreats = Fire.Retreats, Paused = task?.Name },
+                    $"reflex: still taking fire from {shot.Name} ({SideName(Fire.ShooterSide)}) - backing off {SideName(d.Dir)}");
+        }
+        if (d.RetreatEnded) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "under_fire_retreat_end", Retreats = Fire.Retreats });
+
+        if (d.Action != FireAction.Shoot && _blindHeld)
+        {
+            // Blind fire over: let the shot finish, then give the task back its item (the defence restores its own).
+            if (Arbiter.Defending) _blindHeld = false;
+            else if (p.itemAnimation > 0 && d.Action == FireAction.None)
+            {
+                ControlState.Pending = default;
+                return true;
+            }
+            else
+            {
+                _loadout.Restore(p);
+                _lease.Restore(p);
+                _lastUse = false;
+                _blindHeld = false;
+            }
+        }
+        switch (d.Action)
+        {
+            case FireAction.Shoot:
+            {
+                if (_weapon is not { } w) return false;
+                if (!_blindHeld)
+                {
+                    BlindShots++;
+                    _sweepIdx = _sweepTicks = _sweepHold = 0;
+                }
+                _blindHeld = true;
+                _loadout.ApplyAmmo(p);
+                bool held = _lease.Hold(p, w.Slot);
+                // Sweep the aim up and down (a tile at a time) until something lands; keep the height that hits.
+                if (landed) _sweepHold = SweepHoldTicks;
+                if (_sweepHold > 0) _sweepHold--;
+                else if (++_sweepTicks >= SweepStepTicks) { _sweepTicks = 0; _sweepIdx = (_sweepIdx + 1) % Sweep.Length; }
+                var aim = BlindAim(p, shot) + new Vector2(0f, Sweep[_sweepIdx] * 16f);
+                ControlState.Pending = CombatKit.AimAt(default, p, w, aim, fire: held, ref _lastUse, DefendShots);
+                return true;
+            }
+            case FireAction.Light:
+                if (_firePlace == null && slot >= 0)
+                {
+                    _firePlace = new PlaceTask(p, slot, spot);
+                    FireTorches++;
+                }
+                if (_firePlace == null)
+                {
+                    _fireLightDone = true;
+                    return false;
+                }
+                if (_firePlace.Tick(GameCtx.ForLocalPlayer()) != GameTaskStatus.Running)
+                {
+                    _firePlace = null;
+                    _fireLightDone = true;
+                }
+                return true;
+            case FireAction.Retreat:
+            {
+                var intent = CombatKit.Step(default, p, new Observe.GameTileGrid(p), d.Dir, wantUp: false, ref _retreatJump);
+                if (!intent.Left && !intent.Right) _retreatBlocked = true;
+                _retreatStill = Math.Abs(p.velocity.X) < 0.1f ? _retreatStill + 1 : 0;
+                if (_retreatStill >= RetreatStillTicks) _retreatBlocked = true;
+                ControlState.Pending = intent;
+                return true;
+            }
+            default:
+                if (_firePlace != null)
+                {
+                    _firePlace.OnCancel(GameCtx.ForLocalPlayer());
+                    _firePlace = null;
+                }
+                return false;
+        }
+    }
+
+    private const float BlindAimTiles = 16f;
+    private static readonly int[] Sweep = { 0, -1, 1, -2, 2 };
+    private const int SweepStepTicks = 45, SweepHoldTicks = 120;
+    private static int _sweepIdx, _sweepTicks, _sweepHold;
+    private const uint AlertRepeatTicks = 30 * 60;
+    private static (string? Name, uint Tick) _lastAlert;
+
+    /// <summary>Where to shoot back blind: <see cref="BlindAimTiles"/> back along the last projectile's path at impact
+    /// (no steeper than 45°: a falling spike comes in steeper than the line to its shooter), on its side.</summary>
+    private static Vector2 BlindAim(Player p, CombatKit.ShotHit shot)
+    {
+        int side = Fire.ShooterSide != 0 ? Fire.ShooterSide : shot.FromDir;
+        float dx = MathF.Abs(shot.VX) > 0.1f ? -shot.VX : side;
+        float dy = -shot.VY;
+        if (MathF.Abs(dy) > MathF.Abs(dx)) dy = MathF.Sign(dy) * MathF.Abs(dx);
+        var dir = new Vector2(dx, dy);
+        dir = dir.LengthSquared() < 1e-4f ? new Vector2(side, 0f) : Vector2.Normalize(dir);
+        return p.Center + dir * BlindAimTiles * 16f;
+    }
+
+    private static string SideName(int dir) => dir < 0 ? "left" : dir > 0 ? "right" : "unknown side";
+
+    private static void FireAlert(Player p, IGameTask<GameCtx>? task, CombatKit.DefendView view, CombatKit.ShotHit shot, FireDecision d)
+    {
+        FireAlerts++;
+        var (sx, sy) = StateReader.StandingTile(p);
+        // The visible hostile on that side, if any (it may be the shooter, or the shooter is in the dark beyond it).
+        NPC? seen = null;
+        float best = float.MaxValue;
+        var screen = Visibility.Screen;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || !TargetRules.IsAttackable(CombatKit.Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var off = CombatKit.Offset(p, n);
+            if (Fire.ShooterSide != 0 && Math.Sign(off.X) != Fire.ShooterSide) continue;
+            float dist = off.Length();
+            if (dist < best) { best = dist; seen = n; }
+        }
+        string from = SideName(Fire.ShooterSide);
+        string who = seen != null
+            ? $"{seen.GivenOrTypeName} at ({(int)(seen.position.X / 16f)},{(int)((seen.position.Y + seen.height) / 16f) - 1}) is in view but nothing hit it"
+            : "the shooter is out of sight (dark?)";
+        string action = d.Action switch
+        {
+            FireAction.Light => $"placing a torch toward it, then shooting back blind / backing off {SideName(-Fire.ShooterSide)} if the hits go on",
+            FireAction.Retreat => $"backing off {SideName(d.Dir)} out of its reach",
+            FireAction.Shoot => $"shooting back blind toward it, then backing off {SideName(-Fire.ShooterSide)} if nothing lands",
+            _ => Fire.ShooterSide == 0 ? "can't tell where it comes from" : "auto-defend is shooting; backing off if the hits go on",
+        };
+        BridgeSystem.Emit(EventNames.Reflex, new
+        {
+            Kind = "under_fire", Source = shot.Name, From = from, X = sx, Y = sy, Seen = seen?.GivenOrTypeName,
+            Action = d.Action.ToString().ToLowerInvariant(), Paused = task?.Name,
+        });
+        // One sticky line per source every 30 s: a fight that answers the fire (hits landed) ends the episode, and the
+        // next two spikes start a new one.
+        bool repeat = _lastAlert.Name == shot.Name && Main.GameUpdateCount - _lastAlert.Tick < AlertRepeatTicks;
+        _lastAlert = (shot.Name, Main.GameUpdateCount);
+        if (repeat) return;
+        RecentEvents.Add($"under fire: repeated hits from {shot.Name} coming from the {from} at ({sx},{sy}) and nothing hit back - {who}; {action}. "
+            + "Light the area, attack it with a path to line of sight, or leave this spot", sticky: true);
+    }
+
+    /// <summary>A torch spot in reach toward <paramref name="dir"/> (at least one column that way, no torch within 2
+    /// tiles of it already), aimed 6 tiles out at head height: it lights the shooter's side.</summary>
+    private static bool TorchTowards(Player p, TilePoint here, int dir, out int slot, out TilePoint spot)
+    {
+        spot = default;
+        slot = ExploreTask.TorchSlot(p);
+        if (slot < 0) return false;
+        var reach = new ReachSpec(Player.tileRangeX, Player.tileRangeY, p.inventory[slot].tileBoost);
+        var focus = new TilePoint(here.X + 6 * dir + (dir > 0 ? 1 : 0), here.Y - 1);
+        if (TorchPlanner.BestSpot(new Observe.GameTileGrid(p), FireTorchCell, here, reach, focus) is not { } s) return false;
+        if ((s.X - here.X) * dir < 1 || ExploreTask.NearestTorch(new TilePoint(s.X, s.Y + 1), 2) != null) return false;
+        spot = s;
+        return true;
+    }
+
+    private static TorchCell FireTorchCell(TilePoint t)
+    {
+        if (!WorldGen.InWorld(t.X, t.Y, 2)) return new TorchCell(false, false);
+        var tile = Main.tile[t.X, t.Y];
+        bool free = (!tile.HasTile || Main.tileCut[tile.TileType]) && tile.LiquidAmount == 0;
+        return new TorchCell(free, tile.WallType != WallID.None);
+    }
 
     /// <summary>Times a stalled defence released its task since the game started.</summary>
     public static int StallReleases { get; private set; }
@@ -272,7 +525,7 @@ public static class Reflexes
         if (_pauseReflex != reflex || !ReferenceEquals(_pauseTask, task)) _pauseSince = Main.GameUpdateCount;
         _pauseReflex = reflex;
         _pauseTask = task;
-        if (who != null || reflex != "auto-defend") _pauseWho = reflex == "auto-defend" ? who : null;
+        if (who != null || reflex != "auto-defend") _pauseWho = reflex is "auto-defend" or "under fire" ? who : null;
     }
 
     /// <summary>The running task's progress as get_task / get_state show it: prefixed with the reflex pausing it.</summary>

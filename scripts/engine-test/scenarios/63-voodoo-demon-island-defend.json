@@ -1,0 +1,166 @@
+{
+ "name": "Voodoo Demon around an ash island in a lava lake: auto-defend (45 s)",
+ "why": "underworld plan: a Voodoo Demon killed over lava drops the Guide Voodoo Doll into it, summoning the Wall of Flesh and killing the Guide; on an ash island 13 wide in a lava lake the bot must only kill it over the island (VoodooGuard)",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -48,
+    "y1": -36,
+    "x2": 48,
+    "y2": 16,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -46,
+    "y1": -34,
+    "x2": 46,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -46,
+    "y1": 1,
+    "x2": 46,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": -46,
+    "y1": 1,
+    "x2": -7,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": -46,
+    "y1": 1,
+    "x2": -7,
+    "y2": 4,
+    "liquid": "lava"
+   },
+   {
+    "x1": 7,
+    "y1": 1,
+    "x2": 46,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 7,
+    "y1": 1,
+    "x2": 46,
+    "y2": 4,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": -1,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 300
+   },
+   {
+    "name": "Musket Ball",
+    "count": 110
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 300
+   }
+  ],
+  "time": "noon",
+  "god": false,
+  "no_spawns": true,
+  "despawn": [
+   "Guide",
+   "Voodoo Demon"
+  ],
+  "spawn": [
+   {
+    "npc": "Voodoo Demon",
+    "x": 20,
+    "y": -8
+   },
+   {
+    "npc": "Guide",
+    "x": -2,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "benchmark": {
+  "repeat": 3
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.4,
+    "weapon": "Platinum Bow",
+    "ammo": "Jester's Arrow"
+   }
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 55
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

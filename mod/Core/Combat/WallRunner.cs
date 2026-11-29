@@ -140,23 +140,23 @@ public static class VoodooGuard
 {
     public const int Depth = 80;
 
-    /// <summary>A killed Voodoo Demon's doll drops with some sideways speed and may bounce off a 1-wide bridge: the
-    /// ground has to hold it this many columns to either side of the demon's centre. Seen in the end-to-end engine
-    /// benchmark (46): Voodoo Demons shot over the hellbridge, the Wall of Flesh came out of the lava during the
-    /// build.</summary>
-    public const int Spread = 4;
+    /// <summary>Columns either side of the demon's centre that count too: the doll pops out with some sideways speed,
+    /// and arrows already in flight land a moment after the demon moved on. Seen in the engine: scenario
+    /// 63-voodoo-demon-island-defend (an ash island 13 wide in a lava lake: with the centre column alone auto-defend
+    /// summoned the Wall of Flesh in 2 of 3 runs), and the end-to-end benchmark 46 (a Voodoo Demon shot near the
+    /// hellbridge's start: the wall came out of the lava mid-build). 4 covers both.</summary>
+    public const int Drift = 4;
 
-    /// <summary>Would a doll dropped around column <paramref name="x"/> (± <see cref="Spread"/>) be able to reach lava:
-    /// lava (or nothing known) is the first non-air tile under any of those columns?</summary>
-    public static bool LavaNear(ITileGrid g, int x, int y, int spread = Spread, int depth = Depth)
+    /// <summary>Is the first non-air tile under (x±<paramref name="drift"/>, y..y+depth) lava (or nothing known at all)
+    /// in any of those columns?</summary>
+    public static bool LavaBelow(ITileGrid g, int x, int y, int depth = Depth, int drift = Drift)
     {
-        for (int c = x - spread; c <= x + spread; c++)
-            if (LavaBelow(g, c, y, depth)) return true;
+        for (int c = x - drift; c <= x + drift; c++)
+            if (ColumnLava(g, c, y, depth)) return true;
         return false;
     }
 
-    /// <summary>Is the first non-air tile under (x, y..y+depth) lava (or nothing known at all)?</summary>
-    public static bool LavaBelow(ITileGrid g, int x, int y, int depth = Depth)
+    private static bool ColumnLava(ITileGrid g, int x, int y, int depth)
     {
         for (int yy = y; yy <= y + depth; yy++)
         {

@@ -98,19 +98,19 @@ public class VoodooGuardSpreadTests
         // Bridge row 10 (x 0..39), lava from row 30; the demon at x 20 above the bridge.
         var g = new GridBuilder(40, 40).Fill(0, 10, 39, 10, '#').Fill(0, 30, 39, 39, 'L').Fill(0, 11, 39, 29, '.').Parse().Grid;
         // The bridge is solid under every column: the single-column check says "safe" ...
-        Assert.False(LlmPlayer.Core.Combat.VoodooGuard.LavaBelow(g, 20, 5));
+        Assert.False(LlmPlayer.Core.Combat.VoodooGuard.LavaBelow(g, 20, 5, drift: 0));
         // ... but the doll lands on a 1-wide row of stone over lava: the rows under the bridge are what matter? No:
         // the first non-air tile is the bridge everywhere here, so this stays safe. A 1-wide gap in reach is not.
         var g2 = new GridBuilder(40, 40).Fill(0, 10, 39, 10, '#').Put(23, 10, '.').Fill(0, 30, 39, 39, 'L').Parse().Grid;
-        Assert.True(LlmPlayer.Core.Combat.VoodooGuard.LavaNear(g2, 20, 5));
-        Assert.False(LlmPlayer.Core.Combat.VoodooGuard.LavaNear(g, 20, 5));
+        Assert.True(LlmPlayer.Core.Combat.VoodooGuard.LavaBelow(g2, 20, 5));
+        Assert.False(LlmPlayer.Core.Combat.VoodooGuard.LavaBelow(g, 20, 5));
     }
 
     [Fact]
     public void DemonNearTheBridgesEdge_HoldsFire()
     {
         var g = new GridBuilder(40, 40).Fill(0, 10, 20, 10, '#').Fill(0, 30, 39, 39, 'L').Parse().Grid;
-        Assert.False(LlmPlayer.Core.Combat.VoodooGuard.LavaBelow(g, 18, 5));
-        Assert.True(LlmPlayer.Core.Combat.VoodooGuard.LavaNear(g, 18, 5));
+        Assert.False(LlmPlayer.Core.Combat.VoodooGuard.LavaBelow(g, 18, 5, drift: 0));
+        Assert.True(LlmPlayer.Core.Combat.VoodooGuard.LavaBelow(g, 18, 5));
     }
 }

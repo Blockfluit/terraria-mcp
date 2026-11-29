@@ -127,6 +127,8 @@ async function runScenario(b, sc) {
     if (r.error && sc.benchmark && ((await b.call("get_state")).result?.life ?? 1) <= 0) break;
     if (r.error) {
       if (step.expect_error && r.error.code === step.expect_error) continue;
+      // "may_fail": a refusal is part of the scene (e.g. a bucket pour that made no Obsidian: "nothing to mine there").
+      if (step.may_fail) { notes.push(`${step.method}: ${r.error.code}: ${r.error.message}`); continue; }
       return { failures: [`step ${i} ${step.method}: ${r.error.code}: ${r.error.message}`], wallS: (Date.now() - t0) / 1000 };
     }
     if (step.expect_error) return { failures: [`step ${i} ${step.method}: expected error ${step.expect_error}`] };
@@ -174,8 +176,9 @@ async function runScenario(b, sc) {
   }
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
-  // no_spawns is a per-scenario setting: never let it leak into the next scenario.
-  await b.call("dev_setup", { clear_hostiles: true, ...(sc.setup?.no_spawns ? { no_spawns: false } : {}) });
+  // no_spawns and hardmode are per-scenario settings: never let them leak into the next scenario.
+  await b.call("dev_setup", { clear_hostiles: true, ...(sc.setup?.no_spawns ? { no_spawns: false } : {}),
+    ...(sc.setup?.hardmode ? { hardmode: false } : {}) });
   return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics,
     bench: sc.benchmark ? { ...benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS, god: endStatus.god }), notes } : undefined };
 }
@@ -212,7 +215,7 @@ await Promise.all(ports.map(async (port) => {
         try { await b.connect(); } catch (e) { console.log(`port ${port}: reconnect failed: ${e.message ?? e}`); results.push({ name: sc.name, port, ...r }); return; }
       }
       results.push({ name: sc.name, port, ...r });
-      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
+      if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.underFire ? ` [under fire: ${r.bench.underFire}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}`);
       else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}${sc.print_result && r.report?.result ? "\n  result: " + JSON.stringify(r.report.result) : ""}`);
     }
   } finally { b.close(); }

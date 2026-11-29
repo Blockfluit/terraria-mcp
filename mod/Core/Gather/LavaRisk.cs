@@ -14,8 +14,9 @@ namespace LlmPlayer.Core.Gather;
 /// Sideways spread is capped (<see cref="MaxSide"/>: half a tile spreads thin but still burns on contact; a pool's
 /// volume goes further: <see cref="MaxSidePool"/>), falling is capped by <see cref="MaxDown"/>. Unknown cells count as
 /// open (conservative).</para>
-/// <para>A stand is endangered when one of the body's six cells is in that region, or when the broken tile is one of
-/// the two floor tiles under the feet (the player drops into the lava's way). Lava-immune players (Obsidian Skin) skip
+/// <para>A stand is endangered when one of the body's six cells is in that region, when the broken tile is one of
+/// the two floor tiles under the feet (the player drops into the lava's way), or when a cell right under the floor is in
+/// the region (a crust over the pool: its floor is lava's next way up). Lava-immune players (Obsidian Skin) skip
 /// all of this.</para>
 /// </summary>
 public static class LavaRisk
@@ -77,6 +78,16 @@ public static class LavaRisk
     {
         if (region.Count == 0) return false;
         if (target.Y == stand.Y + 1 && (target.X == stand.X || target.X == stand.X + 1)) return true;
+        // Standing on a crust over the lava (an Obsidian sheet made by a Water Bucket on a pool): the cells under the
+        // floor are in the lava's reach, and the floor itself is the next tile to mine. Seen in the engine test
+        // "Underworld end to end": mine_area walked out onto the crust for the far tiles, mined them from there and was
+        // left on a last tile over the pool; the next walk stepped into the lava (2 x 64 damage in 3 of 4 runs).
+        for (int dx = 0; dx < 2; dx++)
+        {
+            var floor = new TilePoint(stand.X + dx, stand.Y + 1);
+            // Only a solid floor tile (region cells are never solid) with the lava's way right under it.
+            if (!region.Contains(floor) && region.Contains(new TilePoint(floor.X, floor.Y + 1))) return true;
+        }
         for (int dy = 0; dy < 3; dy++)
             for (int dx = 0; dx < 2; dx++)
                 if (region.Contains(new TilePoint(stand.X + dx, stand.Y - dy))) return true;

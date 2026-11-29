@@ -148,13 +148,17 @@ client anyway, which is what a test instance with `render off` is.
 - `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
-  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy}` (reset by any `god` value; the counters also
+  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
-  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player). For combat benchmarks.
+  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
 
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
+- `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
+  conversion). The runner switches it off after a scenario that set it.
+- `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
+  slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
 - `life_max: 200`: the character's base max life (sets the consumed Life Crystals/Fruit, 100..500), e.g. the real
   character's, before `life`.
 - `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
@@ -196,6 +200,8 @@ instances in parallel. A scenario:
   tiles (`terrainBatches`), for scenes too big for one call (a 1500-wide Underworld bridge over a lava sea).
 - `anchor.below_surface: N` puts the anchor N tiles below the surface layer instead (underground biomes; e.g. the
   Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
+- A step with `"may_fail": true` doesn't fail the scenario when the bridge refuses it (the error is noted and the
+  next step runs): for steps whose refusal is a normal outcome of the scene (a pour that made no Obsidian to mine).
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
@@ -214,7 +220,9 @@ instances in parallel. A scenario:
   that ended in a death waits for the respawn before the next scene. Boss benchmarks: `40-wall-of-flesh-stone-bridge.json`, `41-wall-of-flesh-platform-bridge.json` (results in
   [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)), `1[0-7]-queen-bee-*.json`
   (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
-  (results in [bosses/skeletron.md](bosses/skeletron.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
+  (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
+  probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
+  `65-twins-flat-rows.json` ([bosses/twins.md](bosses/twins.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
@@ -240,10 +248,20 @@ a water tunnel under a dirt ceiling (the surfacing reflex walks out: builds up o
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.
+`58-jungle-spike-*` (benchmarks): a Spiked Jungle Slime in a dark Underground Jungle tunnel (variants floor 12 tiles
+away, on a ledge above, behind a wall with a 1-tile gap, in a water pool) shooting Jungle Spikes at a player with the
+real loadout (260 life, gold armour, Platinum Bow, auto-defend, quick heal 0.6), idle `wait` 60 s / `explore_caves`
+right 90 s: the instance-0 deaths "impaled by Jungle Spike" (it never saw the slime). Read deaths, damage, kills.
 `5[0-6]-*` (gear plan, [gear-plan.md](gear-plan.md)): Hellstone veins at Underworld depth (`anchor.y` 2290 on the large
 world: mined Hellstone leaves lava there) beside lava, without and with Obsidian Skin (`no_spawns`), bucket Obsidian
 (sky and Underworld), mine_area of an Obsidian crust over a lava pool, Hellforge smelting + Molten Helmet + Obsidian
 Skull crafted and equipped.
+`60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
+into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
+weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);
+move_to across a lava pool (65); bucket Obsidian twice on a flush pool (66). dev_setup extras they use: `life_max`,
+`style` on a tile entry (herbs: `{"tile": "BloomingHerbs", "style": 5}` = a blooming Fireblossom; furniture styles),
+`despawn: ["Guide"]` (remove every NPC of those names, town NPCs too).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups
@@ -265,7 +283,7 @@ They are regression tests: some may fail until the behaviour they describe is fi
 | `dev_timescale {factor}` | test instance | `dev_status.fastDev` |
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
-| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's centre, velocity, life, Horrified / The Tongue |
+| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own projectiles (`own`: type, identity, centre, velocity, timeLeft, minion) and the cursor, the player's centre, velocity, life, Horrified / The Tongue |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 
 Launch options (test instances; ignored with a log line elsewhere): `-llmrender off|minimal|full`,

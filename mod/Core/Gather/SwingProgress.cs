@@ -16,7 +16,7 @@ public sealed class SwingProgress
     public const int MaxIdleSwings = 3;
 
     private TilePoint? _target;
-    private int _damage, _idle, _prevAnimation;
+    private int _damage, _idle, _prevAnimation, _tileKey;
 
     /// <summary>Swings started at the current target since its damage last went up.</summary>
     public int IdleSwings => _idle;
@@ -28,7 +28,10 @@ public sealed class SwingProgress
     }
 
     /// <summary>One tick of swinging at <paramref name="target"/>. True when the swings there are doing nothing.</summary>
-    public bool Observe(TilePoint target, int itemAnimation, int damage)
+    /// <param name="tileKey">What sits on the tile (e.g. its type, -1 when unknown): a change counts as progress. Seen in
+    /// game: the first pickaxe hit on Jungle Grass turns it into Mud and resets the recorded damage, so a walk failed
+    /// with "swings did nothing" on plain grass.</param>
+    public bool Observe(TilePoint target, int itemAnimation, int damage, int tileKey = -1)
     {
         if (_target != target)
         {
@@ -36,6 +39,14 @@ public sealed class SwingProgress
             _damage = damage;
             _idle = 0;
             _prevAnimation = itemAnimation;
+            _tileKey = tileKey;
+            return false;
+        }
+        if (tileKey != _tileKey)
+        {
+            _tileKey = tileKey;
+            _damage = damage;
+            _idle = 0;
             return false;
         }
         bool started = itemAnimation > _prevAnimation;

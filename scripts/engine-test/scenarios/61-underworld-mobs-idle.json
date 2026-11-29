@@ -1,0 +1,500 @@
+{
+ "name": "Underworld mobs vs the real loadout: auto-defend while idle (60 s)",
+ "why": "underworld plan: which auto-defend weapon survives Fire Imps, Demons, Bone Serpents, Lava Bats, Hellbats (and natural spawns) at Underworld depth; 260 life, ~16 defense, Ironskin, 20 Lesser Healing Potions",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -48,
+    "y1": -36,
+    "x2": 48,
+    "y2": 16,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -46,
+    "y1": -34,
+    "x2": 46,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -46,
+    "y1": 1,
+    "x2": 46,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": 18,
+    "y1": 1,
+    "x2": 32,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 18,
+    "y1": 1,
+    "x2": 32,
+    "y2": 3,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": -4,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 300
+   },
+   {
+    "name": "Musket Ball",
+    "count": 110
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 300
+   }
+  ],
+  "time": "noon",
+  "god": false,
+  "no_spawns": true
+ },
+ "settle_s": 1,
+ "report": true,
+ "benchmark": {
+  "repeat": 2,
+  "step": 0,
+  "variants": [
+   {
+    "label": "fire-imps bow-jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Fire Imp",
+       "x": -22,
+       "y": -1
+      },
+      {
+       "npc": "Fire Imp",
+       "x": 14,
+       "y": -1
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "fire-imps musket",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Fire Imp",
+       "x": -22,
+       "y": -1
+      },
+      {
+       "npc": "Fire Imp",
+       "x": 14,
+       "y": -1
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "demons bow-jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Demon",
+       "x": -25,
+       "y": -12
+      },
+      {
+       "npc": "Demon",
+       "x": 25,
+       "y": -14
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "demons musket",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Demon",
+       "x": -25,
+       "y": -12
+      },
+      {
+       "npc": "Demon",
+       "x": 25,
+       "y": -14
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "bone-serpent bow-jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Bone Serpent Head",
+       "x": -20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "bone-serpent musket",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Bone Serpent Head",
+       "x": -20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "lava-bats bow-jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Lava Bat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Lava Bat",
+       "x": 20,
+       "y": -12
+      },
+      {
+       "npc": "Lava Bat",
+       "x": -30,
+       "y": -6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "lava-bats musket",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Lava Bat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Lava Bat",
+       "x": 20,
+       "y": -12
+      },
+      {
+       "npc": "Lava Bat",
+       "x": -30,
+       "y": -6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "hellbats bow-jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Hellbat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Hellbat",
+       "x": 20,
+       "y": -12
+      },
+      {
+       "npc": "Hellbat",
+       "x": -30,
+       "y": -6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "hellbats musket",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Hellbat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Hellbat",
+       "x": 20,
+       "y": -12
+      },
+      {
+       "npc": "Hellbat",
+       "x": -30,
+       "y": -6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "mixed bow-jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Fire Imp",
+       "x": -22,
+       "y": -1
+      },
+      {
+       "npc": "Demon",
+       "x": 25,
+       "y": -14
+      },
+      {
+       "npc": "Hellbat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Bone Serpent Head",
+       "x": 20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "mixed musket",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Fire Imp",
+       "x": -22,
+       "y": -1
+      },
+      {
+       "npc": "Demon",
+       "x": 25,
+       "y": -14
+      },
+      {
+       "npc": "Hellbat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Bone Serpent Head",
+       "x": 20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "natural bow-jester",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "spawn": [],
+     "no_spawns": false
+    }
+   },
+   {
+    "label": "natural musket",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball"
+    },
+    "setup": {
+     "spawn": [],
+     "no_spawns": false
+    }
+   },
+   {
+    "label": "bone-serpent lights-bane",
+    "params": {
+     "weapon": "Light's Bane"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Bone Serpent Head",
+       "x": -20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "mixed lights-bane",
+    "params": {
+     "weapon": "Light's Bane"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Fire Imp",
+       "x": -22,
+       "y": -1
+      },
+      {
+       "npc": "Demon",
+       "x": 25,
+       "y": -14
+      },
+      {
+       "npc": "Hellbat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Bone Serpent Head",
+       "x": 20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.4
+   }
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

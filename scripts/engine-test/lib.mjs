@@ -240,6 +240,7 @@ export function benchRow(label, seen) {
     kills: r.killed ?? g.kills ?? null,
     hitsBy: g.hitsBy ?? null,
     dodges: r.dodges ?? g.defendDodges ?? 0,
+    underFire: g.underFire ?? null,
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
     life: seen.state?.life ?? null,
     travelled: r.travelledTiles ?? null,
