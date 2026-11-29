@@ -93,6 +93,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>
     /// beats none.</summary>
     public bool EscapeBreath { get; init; }
 
+    /// <summary>Node budget of an <see cref="EscapeBreath"/> plan.</summary>
+    public const int EscapeMaxNodes = 60000;
+
     /// <summary>A cap on the platforms this walk may place, shared with the other walks of one call (explore_caves'
     /// max_platforms). At 0 bridges, climbs and descents use blocks only.</summary>
     public PlatformBudget? Budget { get; init; }
@@ -492,7 +495,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>
                 EndSubmergedOk: EndSubmergedOk && _goalSet != null,
                 // The walk out of water: unseen tiles are rock to dig (likely: a pit's walls), never open water or air to
                 // sink through toward a stand below (seen in a test: the route swam down through the unseen floor).
-                DigUnknown: EscapeBreath && _allowDig);
+                DigUnknown: EscapeBreath && _allowDig,
+                // Out of a deep pit the search holds many states per water cell (breath run, water-jump rise): a wide
+                // flooded pit under a ceiling needed more than the usual 20000 nodes (engine test, dark walls unseen).
+                MaxNodes: EscapeBreath ? EscapeMaxNodes : 20000);
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         _job = new PlanJob(here, target, profile, options, hint);
