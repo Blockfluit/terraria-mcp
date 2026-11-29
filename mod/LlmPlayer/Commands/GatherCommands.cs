@@ -113,9 +113,13 @@ public static class GatherCommands
             int radius = Params.Int(p, "radius", 10);
             if (radius < 1 || radius > MaxPickupRadius)
                 throw new CommandError(ErrorCodes.BadParams, $"radius must be 1..{MaxPickupRadius}");
-            var task = new PickUpTask(radius);
+            // name: only items whose name matches (any part, like find's name filter), e.g. "Fallen Star" on a star night.
+            string? only = Params.Has(p, "name") ? Params.String(p, "name") : null;
+            if (only != null && string.IsNullOrWhiteSpace(only)) throw new CommandError(ErrorCodes.BadParams, "name must not be empty");
+            Func<int, bool>? filter = only == null ? null : i => Core.Observe.NameMatch.Matches(only, Main.item[i].Name);
+            var task = new PickUpTask(radius, filter: filter);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name };
+            return new { Started = true, Task = task.Name, Name = only };
         }, isAction: true);
     }
 }

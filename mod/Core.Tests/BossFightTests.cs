@@ -393,4 +393,12 @@ public class BossFactsTests
         Assert.Contains("dawn", e.Leaves);
         Assert.Contains("200", e.NaturalSpawn);
     }
+
+    [Fact]
+    public void QueenBeeEnrage_WarnsOutsideTheUndergroundJungle()
+    {
+        Assert.Null(BossFacts.QueenBeeEnrage(inJungle: true, aboveSurface: false, "jungle"));
+        Assert.Contains("biome is caverns", BossFacts.QueenBeeEnrage(false, false, "caverns"));
+        Assert.Contains("above the surface layer", BossFacts.QueenBeeEnrage(true, true, "jungle"));
+    }
 }

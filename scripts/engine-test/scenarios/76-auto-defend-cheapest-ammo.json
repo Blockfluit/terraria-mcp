@@ -1,0 +1,99 @@
+{
+ "name": "auto-defend fires the cheapest arrows: Jester's in the first ammo slot stay, Wooden Arrows are shot",
+ "why": "Instance 0: auto-defend burned all Jester's and Flaming Arrows on ordinary enemies before Queen Bee (vanilla ammo order fires the first ammo slot)",
+ "anchor": {
+  "dx": 520
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -20,
+    "x2": 40,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": -40,
+    "y1": 0,
+    "x2": 40,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 100
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 100
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 100
+   }
+  ],
+  "time": "noon",
+  "no_spawns": true,
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "auto",
+    "ammo": "auto",
+    "reserve_ammo": []
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Zombie",
+      "x": -22,
+      "y": -1
+     },
+     {
+      "npc": "Zombie",
+      "x": 24,
+      "y": -1
+     },
+     {
+      "npc": "Blue Slime",
+      "x": 18,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 25
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Jester's Arrow": ">=100",
+   "Flaming Arrow": ">=100",
+   "Wooden Arrow": "<=97"
+  }
+ }
+}

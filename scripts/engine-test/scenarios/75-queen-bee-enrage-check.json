@@ -1,0 +1,419 @@
+{
+ "name": "queen bee, enrage check: jungle room vs plain mud room vs room at the surface line",
+ "why": "The instance-0 loss (300 life, 82% boss left after 67 s) looks like the enraged benchmarks; does a room without jungle grass, or one at the surface layer line, enrage her? Dev spawn (Abeemination needs the jungle biome)",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 80
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -40,
+    "x2": 105,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 0,
+    "y1": -24,
+    "x2": 90,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": -25,
+    "x2": 90,
+    "y2": -25,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 2,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 38,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 50,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 62,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 68,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "x": 45,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 14
+   }
+  ],
+  "wear": [
+   "Wood Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots"
+  ],
+  "life_max": 300,
+  "life": 300,
+  "time": "noon",
+  "god": false,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 480
+   }
+  ]
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "boss": "Queen Bee"
+   },
+   "timeout_s": 5,
+   "wait": false
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Platinum Bow",
+    "ammo": "Wooden Arrow",
+    "strategy": "hold",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "run_s": 300,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "jungle grass room (control)"
+   },
+   {
+    "label": "plain mud room, platform floor over water",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -15,
+       "y1": -40,
+       "x2": 105,
+       "y2": 8,
+       "tile": "Mud"
+      },
+      {
+       "x1": 0,
+       "y1": -24,
+       "x2": 90,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 2,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 90,
+       "y2": 2,
+       "liquid": "water"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 0,
+       "tile": "Platforms"
+      },
+      {
+       "x1": 2,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 56,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 62,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -1,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "jungle room straddling the surface line",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -15,
+       "y1": -118,
+       "x2": 105,
+       "y2": -70,
+       "tile": "Mud"
+      },
+      {
+       "x1": 0,
+       "y1": -102,
+       "x2": 90,
+       "y2": -79,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -103,
+       "x2": 90,
+       "y2": -103,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": -78,
+       "x2": 90,
+       "y2": -78,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 2,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 56,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 62,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -79,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -79,
+       "tile": "Torches"
+      }
+     ],
+     "y": -79
+    }
+   }
+  ]
+ }
+}

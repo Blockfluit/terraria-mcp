@@ -10,7 +10,7 @@ GUARD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GUARD_REPO="$(cd "$GUARD_DIR/../.." && pwd)"
 GUARD_START=$SECONDS
 GUARD_LASTPOS=""; GUARD_SAME=0
-REFLEXES=${REFLEXES:-'{"auto_defend":true,"quick_heal_threshold":0.6,"weapon":"Platinum Bow","platform_reserve":20,"trash_when_full":["Dirt Block","Ebonstone Block","Sand Block","Mud Block","Silt Block","Snow Block","Ice Block","Ebonsand Block","Copper Ore","Tin Ore","Acorn","Cactus","Worm Tooth","Rotten Chunk","Cobweb","Vine","Jungle Grass Seeds","Blinkroot Seeds"]}'}
+REFLEXES=${REFLEXES:-'{"auto_defend":true,"quick_heal_threshold":0.5,"weapon":"Platinum Bow","ammo":"Wooden Arrow","reserve_ammo":["Flaming Arrow","Jester\u0027s Arrow"],"platform_reserve":20,"trash_when_full":["Dirt Block","Ebonstone Block","Sand Block","Mud Block","Silt Block","Snow Block","Ice Block","Ebonsand Block","Acorn","Cactus","Worm Tooth","Rotten Chunk","Cobweb","Vine","Jungle Grass Seeds","Blinkroot Seeds"]}'}
 
 guard_state() { timeout 40 node "$GUARD_DIR/call.mjs" get_state '{}' 15 2>/dev/null | head -1; }
 

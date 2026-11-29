@@ -1,0 +1,96 @@
+{
+ "name": "auto-defend never fires reserved ammo: only Jester's Arrows left (reserved) -> it fights with the sword",
+ "why": "set_reflexes reserve_ammo keeps boss ammo for attack: a bow with only reserved arrows is out of ammo for auto-defend",
+ "anchor": {
+  "dx": 640
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -20,
+    "x2": 40,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": -40,
+    "y1": 0,
+    "x2": 40,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Platinum Broadsword"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 100
+   }
+  ],
+  "time": "noon",
+  "no_spawns": true,
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "auto",
+    "ammo": "auto",
+    "reserve_ammo": [
+     "Jester's Arrow"
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Zombie",
+      "x": -12,
+      "y": -1
+     },
+     {
+      "npc": "Zombie",
+      "x": 14,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 20
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "reserve_ammo": []
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Jester's Arrow": ">=100"
+  }
+ }
+}
