@@ -21,5 +21,5 @@ for i in $(seq 1 ${LEGS:-15}); do
     echo "  moving 30 east on the surface"; $C explore '{"direction":"right","distance":30,"surface":true}' 300 >/dev/null
     $C explore '{"direction":"down","distance":120}' 500 | grep -E "DONE|TIMEOUT" | grep -o '"status":"[a-z]*"\|"stoppedBecause":"[^"]*"' | tr '\n' ' ' | sed 's/^/  down: /'; echo
   fi
-  l=$(echo "$s" | grep -o '"life":[0-9]*' | head -1 | cut -d: -f2); [ "${l:-0}" -lt 60 ] && { echo "low life: stop"; exit 1; }
+  l=$(echo "$s" | grep -o '"life":[0-9]*' | head -1 | cut -d: -f2); [ "${l:-0}" -lt ${LOW:-60} ] && { echo "low life: stop"; exit 1; }
 done
