@@ -723,12 +723,20 @@ public sealed class CombatContactTracker : ModPlayer
 {
     public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo)
     {
-        if (Player.whoAmI == Main.myPlayer) CombatKit.RecordContact(npc);
+        if (Player.whoAmI == Main.myPlayer)
+        {
+            CombatKit.RecordContact(npc);
+            Reflexes.NoteSiegeHit(Player, npc.GivenOrTypeName);
+        }
     }
 
     public override void OnHitByProjectile(Projectile proj, Player.HurtInfo hurtInfo)
     {
-        if (Player.whoAmI == Main.myPlayer) CombatKit.RecordShotHit(proj);
+        if (Player.whoAmI == Main.myPlayer)
+        {
+            CombatKit.RecordShotHit(proj);
+            Reflexes.NoteSiegeHit(Player, Lang.GetProjectileName(proj.type).Value);
+        }
     }
 
     public override void PostHurt(Player.HurtInfo info)
@@ -738,7 +746,11 @@ public sealed class CombatContactTracker : ModPlayer
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
-        if (Player.whoAmI == Main.myPlayer) CombatKit.LastHitNpcTick = Main.GameUpdateCount;
+        if (Player.whoAmI == Main.myPlayer)
+        {
+            CombatKit.LastHitNpcTick = Main.GameUpdateCount;
+            Reflexes.Siege.Landed();
+        }
     }
 }
 

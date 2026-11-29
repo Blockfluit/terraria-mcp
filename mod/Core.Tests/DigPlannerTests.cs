@@ -509,3 +509,68 @@ public class DigLoopSimTests
         Assert.Equal(3 * (21 - 4 + 1), dug); // columns 4..21 (the body's right column reaches x 21)
     }
 }
+
+public class DigPlannerRoofTests
+{
+    private const int Power = 65, SafeFall = 24;
+
+    // A shaft (body x 2..3) whose floor (row 3) is the roof of a cave: `open` rows of air below it, then `bottom`.
+    private static ArrayTileGrid Roof(int open, char bottom = '#', int width = 8)
+    {
+        var rows = new List<string> { "##..####", "##..####", "##..####", new('#', width) };
+        for (int i = 0; i < open; i++) rows.Add(new string('.', width));
+        rows.Add(new string(bottom, width));
+        rows.Add(new string('#', width));
+        return ArrayTileGrid.Parse(rows.ToArray()).Grid;
+    }
+
+    private static readonly TilePoint Stand = new(2, 2);
+
+    [Fact]
+    public void DeepCave_IsARoof_Drop()
+    {
+        var stop = DigPlanner.RoofOverDrop(Roof(40), Stand, Power, SafeFall, false);
+        Assert.Equal(DigStopKind.Drop, stop!.Kind);
+    }
+
+    [Fact]
+    public void LavaAtTheBottomOfAShortDrop_IsARoof_Lava()
+    {
+        // Seen in play: the own column read "lava below" and explore climbed back out of the shaft.
+        var stop = DigPlanner.RoofOverDrop(Roof(12, 'L'), Stand, Power, SafeFall, false);
+        Assert.Equal(DigStopKind.Lava, stop!.Kind);
+        Assert.True(stop.At.Y > Stand.Y + 1);
+    }
+
+    [Fact]
+    public void BottomOutOfSight_IsARoof_Dark()
+    {
+        var stop = DigPlanner.RoofOverDrop(Roof(10, '?'), Stand, Power, SafeFall, false);
+        Assert.Equal(DigStopKind.Dark, stop!.Kind);
+    }
+
+    [Fact]
+    public void ShortSafeDrop_IsNoRoof()
+    {
+        Assert.Null(DigPlanner.RoofOverDrop(Roof(8), Stand, Power, SafeFall, false));
+    }
+
+    [Fact]
+    public void ThickFloorOrTooHardFloor_IsNoRoof()
+    {
+        var g = Roof(40);
+        g.Set(2, 4, new TileInfo(TileKind.Solid)); // the row under the floor isn't open
+        Assert.Null(DigPlanner.RoofOverDrop(g, Stand, Power, SafeFall, false));
+        g = Roof(40);
+        g.Set(3, 3, new TileInfo(TileKind.Solid, 100));
+        Assert.Null(DigPlanner.RoofOverDrop(g, Stand, Power, SafeFall, false));
+    }
+
+    [Fact]
+    public void LavaBesideTheFloor_IsNoRoof()
+    {
+        var g = Roof(40);
+        g.Set(1, 3, new TileInfo(TileKind.Lava));
+        Assert.Null(DigPlanner.RoofOverDrop(g, Stand, Power, SafeFall, false));
+    }
+}

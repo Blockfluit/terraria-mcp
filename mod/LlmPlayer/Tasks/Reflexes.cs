@@ -334,6 +334,28 @@ public static class Reflexes
     /// Seen in a test: a Spiked Jungle Slime on the floor 15 tiles away took 1 hit of ~20 wooden arrows.</summary>
     private static readonly Ballistics DefendShots = new();
 
+    // ---- slow attrition (SiegeWatch) ----------------------------------------------------------------------------
+
+    /// <summary>Hits taken over minutes at one spot with nothing hit back (<see cref="SiegeWatch"/>).</summary>
+    public static readonly SiegeWatch Siege = new();
+
+    /// <summary>A hit taken (contact or projectile): feeds <see cref="Siege"/>; its alert is a sticky recent event and a
+    /// reflex {kind: "siege"} event naming the sources, with a hint for the Underworld's roof.</summary>
+    public static void NoteSiegeHit(Player p, string source)
+    {
+        float x = p.position.X / 16f, y = (p.position.Y + p.height) / 16f;
+        if (Siege.Hit(Main.GameUpdateCount, x, y, source) is not { } hits) return;
+        var task = TaskHost.Runner.CurrentTask;
+        string what = SiegeWatch.Summary(hits);
+        int tx = (int)x, ty = (int)y - 1;
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "siege", Hits = hits.Count, Sources = what, X = tx, Y = ty, Paused = task?.Name });
+        string hint = p.ZoneUnderworldHeight
+            ? "in the Underworld: at a shaft's end on the cavern roof go down now (explore down hangs a rope through the roof and stops above lava) (shelter {mode: \"box\"} only to heal up: nothing can be shot from inside the rock); elsewhere move where auto-defend can see them (docs: underworld-arrival playbook)"
+            : "light the area, fight from where you can see them, or leave this spot";
+        RecentEvents.Add($"attrition: {hits.Count} hits in a few minutes at ({tx},{ty}) with nothing hit back ({what})"
+            + (task != null ? $" during {task.Name}" : "") + $"; they come through blocks or from out of sight - {hint}", sticky: true);
+    }
+
     // ---- under fire -------------------------------------------------------------------------------------------------
 
     private static readonly UnderFire Fire = new();
@@ -757,6 +779,14 @@ public static class Reflexes
         }
         var grid = new Observe.GameTileGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        // Hanging on a rope (a rope descent paused for the fight): a dodge step or hop lets go of it over the drop.
+        // Hold still and shoot; the descent goes on once the fight is over.
+        if (RopeRide.Hanging(k, grid))
+        {
+            _evasion.Reset();
+            _lastJump = false;
+            return intent;
+        }
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
         var others = new List<EnemyMotion>();

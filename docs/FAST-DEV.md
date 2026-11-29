@@ -419,6 +419,17 @@ Measured (5 runs each): platforms 8.8 hits, 1 death, ~81 s (the breakthrough's ~
 open cavern is the exposure); rope 4.0 hits, 0 deaths, ~45 s. Tried and dropped (no gain within the noise): holding
 at the shaft's mouth until the flyers are cleared (7.6 hits, 1 death, and the 20 s stall watchdog cancelled 4 of 5
 runs), swinging the sword at Demons inside the rock (9.4 hits, 0 deaths, ~90 s).
+`100-underworld-waves-{open,roof}-{idle,mine,place}` (benchmark, the instance-0 deaths at the Underworld roof: Musket
+auto-defend, place/mine tasks, Demon Sickles / Burning Spheres / Hellbats over 15-30 min): 300 life, gold armour (18
+defense), Lesser Healing Potions, a wave every 60 s for 5 game minutes (Hellbat + Demon, Fire Imps, a Voodoo Demon),
+Musket / Platinum Bow + Wooden Arrows / Light's Bane, natural spawns off, 3 runs; "open" = on the cavern floor,
+"roof" = at the bottom of a roped shaft whose floor is the cavern's roof (roof-idle also: `window` = shelter box with
+window down first, `descend` = explore down through the roof, then fight below). Numbers: docs/playbooks/underworld-arrival.md.
+`101-underworld-roof-*` (pass/fail, the instance-0 stall "drop 25" / "lava below" at the roof): explore down and
+dig_shaft from 30 rows above a 4-row ash roof over a shallow cavern with lava under the shaft, or a 28-deep cavern over
+a lava sea: rope through the roof, stand on 2 platforms 3 rows above the lava, unhurt (before: a 33-column sidestep
+tunnel through the rock, or climbing back out). Their shell is Lihzahrd Brick: an Obsidian shell was dug through into
+the world copy's own Underworld once.
 `96-craft-full-inventory*` / `97-place-*` (pass/fail, instance 0 during a Goblin Army: craft with 0 free slots put 99
 Torches and a Work Bench on the ground while reporting them produced; place Work Bench on the grass floor row and on
 sunflowers was refused as "holds a protected object"): craft with all 50 slots full is refused before anything is used

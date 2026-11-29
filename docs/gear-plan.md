@@ -174,8 +174,15 @@ damage with the Lucky Horseshoe (35 rows: 0), wings, into liquid, or once a rope
 with one ready the planners take any drop onto a seen floor and a reflex presses the jump ~8 rows above it
 (scenario 83-rope-cloud-drop).
 
-Not done yet (wiki research, worth adding): the standard arrival is to stop 15-20 rows above the Underworld, wall off a
-small room and shoot Hellbats before opening the floor; water evaporates in the Underworld (buckets won't make a pool
+**The roof (instance-0 deaths, fixed):** with lava at the bottom of the cavern under the shaft, the shaft choice read
+"lava below" 8 rows above the roof and climbed out / sidestepped, and at the roof every column said "drop 25", so
+dig_shaft and explore down never went in and the player stood at the roof for 15-30 minutes placing rope by hand while
+Burning Spheres / Demon Sickles came through the roof (auto-defend had nothing in line of sight). Now a thin floor over
+a drop whose landing isn't safe (too deep, out of sight, or lava near the Underworld) is roped through at once
+(`DigPlanner.RoofOverDrop`), the shaft stays straight down to it (`ShaftSite` lavaRoofFromY), over lava the rope is hung
+down to the feet and two platforms go beside it, and explore / dig_shaft stop there with "went down a rope ... and stand
+on platforms: lava ... right below" (scenarios `101-underworld-roof-*`: 3/3, 0 damage). The arrival recipe (window,
+attrition alert, numbers): `docs/playbooks/underworld-arrival.md`. Still open: water evaporates in the Underworld (buckets won't make a pool
 there); a Rolling Cactus (underground desert) starts rolling when hit by a projectile or pickaxe or when the blocks under
 it are mined (70 damage, knockback 10: it knocked the real bot into lava). The grid already marks it protected solid
 (never dug); its supporting blocks and keeping distance are not handled yet. Falls longer than 24 rows that would only
