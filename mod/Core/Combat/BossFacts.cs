@@ -81,8 +81,13 @@ public static class BossFacts
         Key: "queen_bee",
         Name: "Queen Bee",
         Summon: "Abeemination (consumed on use), or break a Bee Larva inside a Bee Hive in the Underground Jungle",
-        Recipe: "5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand (no station). Honey Block: honey meeting "
-            + "water; Hive: mined in Bee Hives; Stinger: Hornets; Bottled Honey: a Bottle filled at honey",
+        Recipe: "5 Honey Block + 1 Stinger + 5 Hive + 1 Bottled Honey, by hand (no station). Hive: mine Hive blocks "
+            + "(any pickaxe, 1 per block). Honey Block: no crafting recipe from liquids; it forms where honey meets water "
+            + "(mine it, any pickaxe): pour a Water Bucket onto a honey pool (Empty Bucket = 2 Iron/Lead Bars at an Anvil; "
+            + "use_item the Empty Bucket at water, then the Water Bucket at an empty tile just above the honey: ~3 blocks "
+            + "per bucket), or mine natural Honey Blocks near hives. Bottled Honey: craft a Bottle while standing within "
+            + "~4 tiles of honey (Bottle: Glass at a Furnace; Glass: Sand Block at a Furnace). Stinger: Hornets "
+            + "(Underground Jungle)",
         SummonWhen: "any time, but only while in the Jungle (surface or underground)",
         NaturalSpawn: "never on her own; only the Larva or the Abeemination",
         Leaves: "never despawns because you are far away (she follows you, even across the map); only if every player dies",
@@ -115,6 +120,18 @@ public static class BossFacts
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;
     }
+
+    /// <summary>Why a boss summon item may refuse to work (vanilla's CanUseItem conditions), for use_item's failure
+    /// reason; null for other items. Seen in the engine: the Abeemination used in the sky just "didn't use".</summary>
+    public static string? SummonConditionHint(string itemName) => Norm(itemName) switch
+    {
+        "suspiciouslookingeye" => "the Suspicious Looking Eye works only at night, with no Eye of Cthulhu alive",
+        "abeemination" => "the Abeemination works only in the Jungle (get_state biome must say jungle: enough jungle grass / mud around you), with no Queen Bee alive",
+        "wormfood" => "Worm Food works only in the Corruption, with no Eater of Worlds alive",
+        "bloodyspine" => "the Bloody Spine works only in the Crimson, with no Brain of Cthulhu alive",
+        "slimecrown" => "the Slime Crown fails while King Slime is alive",
+        _ => null,
+    };
 
     private static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 }

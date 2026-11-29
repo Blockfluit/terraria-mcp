@@ -113,9 +113,15 @@ public static class InventoryCommands
                 // Breaking tools respect full protection (incl. spawn area / houses); placing only
                 // needs the target itself not to be a protected object — placing into empty space is harmless.
                 bool breaks = item.pick > 0 || item.axe > 0 || item.hammer > 0;
+                bool bucket = LlmPlayer.Tasks.Buckets.Kind(item.type) != LlmPlayer.Core.Inventory.BucketKind.None;
                 bool places = item.createTile >= 0 || item.createWall > 0;
                 if ((breaks && Protection.IsProtected(t.X, t.Y)) || (places && IsProtectedObject(t.X, t.Y)))
                     throw new CommandError(ErrorCodes.ProtectedTile, $"{t} is protected (house, spawn area, furniture or station)");
+                // Buckets use the same reach as tools (vanilla ItemCheck_UseBuckets: tileRange + tileBoost).
+                if (bucket && !LlmPlayer.Tasks.ToolReach.InReach(pl, slot, t.X, t.Y))
+                    throw new CommandError(ErrorCodes.OutOfReach,
+                        $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body, " +
+                        $"{Player.tileRangeY + item.tileBoost - 1} rows below the feet): move closer first");
                 // Vanilla ignores a tool swung at a tile beyond its reach (IsTargetTileInItemRange; blockRange counted to be
                 // lenient): say so instead of animating a swing that does nothing. Seen in game: six "used Copper Axe" at
                 // a cactus 3 rows below the feet, none of which hit.
@@ -126,7 +132,8 @@ public static class InventoryCommands
                         $"tileBoost {item.tileBoost}): move closer first (mine / chop_tree walk into reach themselves)");
                 aim = t;
             }
-            else if (item.pick > 0 || item.axe > 0 || item.hammer > 0 || item.createTile >= 0 || item.createWall > 0)
+            else if (item.pick > 0 || item.axe > 0 || item.hammer > 0 || item.createTile >= 0 || item.createWall > 0
+                     || LlmPlayer.Tasks.Buckets.Kind(item.type) != LlmPlayer.Core.Inventory.BucketKind.None)
             {
                 throw new CommandError(ErrorCodes.BadParams, $"{item.Name} works on tiles: give x and y to aim it (or use mine/place)");
             }

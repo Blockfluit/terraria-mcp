@@ -73,7 +73,7 @@ public sealed class CollectTask : IGameTask<GameCtx>
         }
 
         bool gone = !Present(_t);
-        if (!gone && (_t.Kind == ValuableKind.Orb ? Protection.IsProtectedArea(_t.At.X, _t.At.Y) : Protection.IsProtected(_t.At.X, _t.At.Y)))
+        if (!gone && (_t.Kind is ValuableKind.Orb or ValuableKind.Larva ? Protection.IsProtectedArea(_t.At.X, _t.At.Y) : Protection.IsProtected(_t.At.X, _t.At.Y)))
             return Finish(ctx, GameTaskStatus.Failed, $"{_t.Name} at {_t.At} became protected; stopped");
 
         var s = _worker.Tick(ctx, gone);
@@ -148,6 +148,13 @@ public sealed class CollectTask : IGameTask<GameCtx>
         var kind = TileClass.Valuable(tile);
         string tileName = TileClass.Name(tile.TileType);
         bool orb = kind == ValuableKind.Orb && allowOrb;
+        // The Bee Larva: one hit summons Queen Bee right there (vanilla: when a player is within 300 tiles). Never by
+        // accident: only on purpose with allow_boss_summon. Like an orb it stays protected by type everywhere else.
+        bool larva = kind == ValuableKind.Larva;
+        if (larva && !allowBossSummon)
+            throw new CommandError(ErrorCodes.BadParams,
+                $"({x},{y}) is a Bee Larva: breaking it summons Queen Bee at once, right here (pass allow_boss_summon to do it on purpose; fight her in a room >= 90 wide, see get_boss_info)");
+        orb |= larva;
         if (orb && WorldGen.shadowOrbCount >= 2 && !allowBossSummon)
             throw new CommandError(ErrorCodes.BadParams,
                 $"{WorldGen.shadowOrbCount} orbs were already broken: the next one summons the Eater of Worlds / Brain of Cthulhu (pass allow_boss_summon to do it on purpose)");
@@ -169,8 +176,8 @@ public sealed class CollectTask : IGameTask<GameCtx>
         string name = Valuables.Name(k, Main.tile[ox, oy].TileFrameX);
         bool prot = orb ? Protection.IsProtectedArea(ox, oy) : Protection.IsProtected(ox, oy) || Protection.IsProtected(x, y);
         if (prot) throw new CommandError(ErrorCodes.ProtectedTile, $"{name} at ({ox},{oy}) is protected (NPC house or near spawn)");
-        if (orb && BestHammer(p) < 0) throw new CommandError(ErrorCodes.MissingItem, "no hammer in inventory (orbs break only to hammers: craft a Wooden Hammer, 8 Wood at a Work Bench)");
-        if (!orb && HeldItemLease.BestPickaxe(p) < 0) throw new CommandError(ErrorCodes.MissingItem, "no pickaxe in inventory (collect breaks things with a pickaxe)");
+        if (orb && !larva && BestHammer(p) < 0) throw new CommandError(ErrorCodes.MissingItem, "no hammer in inventory (orbs break only to hammers: craft a Wooden Hammer, 8 Wood at a Work Bench)");
+        if ((!orb || larva) && HeldItemLease.BestPickaxe(p) < 0) throw new CommandError(ErrorCodes.MissingItem, "no pickaxe in inventory (collect breaks things with a pickaxe)");
         return new CollectTarget(new TilePoint(ox, oy), tile.TileType, k, name);
     }
 }

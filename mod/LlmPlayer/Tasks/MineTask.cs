@@ -73,6 +73,10 @@ public sealed class MineTask : IGameTask<GameCtx>
             var t = _tiles[_index];
             // Gone also when a different tile now sits there: walking to a stand spot can dig the tile out and put a
             // platform in its place (seen in game mining a vein beside a shaft: it then tried to mine its own platform).
+            // A first hit on grass/moss turns it into its soil (TileDegrade): keep mining that instead of calling it gone.
+            if (HasMinableTile(t.X, t.Y) && _typeAtStart.TryGetValue(t, out var typeWas)
+                && TileDegrade.IsDegraded(typeWas, Main.tile[t.X, t.Y].TileType, SoilOf))
+                _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
             bool gone = !HasMinableTile(t.X, t.Y)
                         || (_typeAtStart.TryGetValue(t, out var type0) && Main.tile[t.X, t.Y].TileType != type0);
             if (!gone && Protection.IsProtected(t.X, t.Y))
@@ -137,6 +141,31 @@ public sealed class MineTask : IGameTask<GameCtx>
         _worker.Cancel(ctx);
         _lease.Restore(ctx.Player);
     }
+
+    /// <summary>Grass and moss types → the soil a pickaxe hit turns them into (<see cref="TileDegrade"/>).</summary>
+    private static readonly Dictionary<int, int> SoilOf = new()
+    {
+        [Terraria.ID.TileID.Grass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.CorruptGrass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.CrimsonGrass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.HallowedGrass] = Terraria.ID.TileID.Dirt,
+        [Terraria.ID.TileID.JungleGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.MushroomGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.CorruptJungleGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.CrimsonJungleGrass] = Terraria.ID.TileID.Mud,
+        [Terraria.ID.TileID.AshGrass] = Terraria.ID.TileID.Ash,
+        [Terraria.ID.TileID.GreenMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.BrownMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.RedMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.BlueMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.PurpleMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.LavaMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.KryptonMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.XenonMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.ArgonMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.VioletMoss] = Terraria.ID.TileID.Stone,
+        [Terraria.ID.TileID.RainbowMoss] = Terraria.ID.TileID.Stone,
+    };
 
     /// <summary>Is there something a pickaxe can break at (x,y)? (A tile that isn't a tree/axe or hammer-only tile.)</summary>
     public static bool HasMinableTile(int x, int y)
