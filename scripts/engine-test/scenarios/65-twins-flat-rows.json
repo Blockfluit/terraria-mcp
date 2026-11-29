@@ -130,7 +130,7 @@
      "x2": 298
     }
    },
-   "run_s": 300,
+   "run_s": 420,
    "stop_when_done": true
   }
  ],
@@ -141,122 +141,86 @@
   "repeat": 3,
   "variants": [
    {
-    "label": "titanium megashark crystal",
-    "params": {},
-    "setup": {
-     "wear": [
-      "Titanium Mask",
-      "Titanium Breastplate",
-      "Titanium Leggings"
-     ],
-     "buffs": [
-      {
-       "name": "Regeneration",
-       "seconds": 480
-      },
-      {
-       "name": "Endurance",
-       "seconds": 240
-      },
-      {
-       "name": "Archery",
-       "seconds": 240
-      }
-     ]
-    }
-   },
-   {
-    "label": "titanium megashark musket ball",
+    "label": "hallowed wings 500 life spazmatism_first kite 20",
     "params": {
-     "ammo": "Musket Ball"
+     "target_part": "spazmatism_first",
+     "strategy": "kite",
+     "keep_distance": 20
     },
-    "setup": {
-     "wear": [
-      "Titanium Mask",
-      "Titanium Breastplate",
-      "Titanium Leggings"
-     ],
-     "buffs": [
-      {
-       "name": "Regeneration",
-       "seconds": 480
-      },
-      {
-       "name": "Endurance",
-       "seconds": 240
-      },
-      {
-       "name": "Archery",
-       "seconds": 240
-      }
-     ]
-    }
-   },
-   {
-    "label": "titanium repeater jester",
-    "params": {
-     "weapon": "Titanium Repeater",
-     "ammo": "Jester's Arrow"
-    },
-    "setup": {
-     "wear": [
-      "Titanium Mask",
-      "Titanium Breastplate",
-      "Titanium Leggings"
-     ],
-     "buffs": [
-      {
-       "name": "Regeneration",
-       "seconds": 480
-      },
-      {
-       "name": "Endurance",
-       "seconds": 240
-      },
-      {
-       "name": "Archery",
-       "seconds": 240
-      }
-     ]
-    }
-   },
-   {
-    "label": "titanium stormbow unholy",
-    "params": {
-     "weapon": "Daedalus Stormbow",
-     "ammo": "Unholy Arrow"
-    },
-    "setup": {
-     "wear": [
-      "Titanium Mask",
-      "Titanium Breastplate",
-      "Titanium Leggings"
-     ],
-     "buffs": [
-      {
-       "name": "Regeneration",
-       "seconds": 480
-      },
-      {
-       "name": "Endurance",
-       "seconds": 240
-      },
-      {
-       "name": "Archery",
-       "seconds": 240
-      }
-     ]
-    }
-   },
-   {
-    "label": "hallowed megashark crystal",
-    "params": {},
     "setup": {
      "wear": [
       "Hallowed Helmet",
       "Hallowed Plate Mail",
-      "Hallowed Greaves"
+      "Hallowed Greaves",
+      "Lightning Boots",
+      "Angel Wings"
      ],
+     "life_max": 500,
+     "life": 500,
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 240
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "hallowed wings 500 life spazmatism_first kite 28",
+    "params": {
+     "target_part": "spazmatism_first",
+     "strategy": "kite",
+     "keep_distance": 28
+    },
+    "setup": {
+     "wear": [
+      "Hallowed Helmet",
+      "Hallowed Plate Mail",
+      "Hallowed Greaves",
+      "Lightning Boots",
+      "Angel Wings"
+     ],
+     "life_max": 500,
+     "life": 500,
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 240
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    }
+   },
+   {
+    "label": "titanium on foot spazmatism_first kite 20",
+    "params": {
+     "target_part": "spazmatism_first",
+     "strategy": "kite",
+     "keep_distance": 20
+    },
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings"
+     ],
+     "life_max": 400,
+     "life": 400,
      "buffs": [
       {
        "name": "Regeneration",

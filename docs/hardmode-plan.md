@@ -83,9 +83,15 @@ that piercing arrows and the Stormbow shred, and its Souls of Might make the Meg
 two phases: needs mobility), then Skeletron Prime (a spinning head plus four arms; dangerous at close range). The
 Hallowed Bars from the first kill give Hallowed armour/Repeater, which makes the next two easier.
 
-Readiness check before a mechanical boss (from the benchmarks): see the TL;DR of
-[bosses/destroyer.md](bosses/destroyer.md). In short: 400 life, Titanium or Adamantite armour, a piercing/sky weapon
-(Daedalus Stormbow + Unholy Arrows), Greater Healing Potions, Ironskin + Regeneration + Endurance + Archery.
+Readiness from the engine benchmarks:
+
+- **The Destroyer** ([bosses/destroyer.md](bosses/destroyer.md)): Daedalus Stormbow + Unholy Arrows, `kill_minions`,
+  fought from a stone sky box (`shelter {mode: "box"}`): Titanium armour 3 of 3, Adamantite 2 of 3, Cobalt only with
+  all buffs + Greater Healing Potions (2 of 3). Without a Stormbow (repeater, Musket) it is not winnable yet.
+- **The Twins** ([bosses/twins.md](bosses/twins.md)): on foot they lost every fight (their dashes are 4x the run
+  speed); with **wings** + Lightning Boots, Hallowed armour, 500 life and `kite keep_distance 20,
+  target_part spazmatism_first` they won 2 of 3. So: wings before the Twins.
+- **Skeletron Prime**: not measured yet; it comes last.
 
 ## What the mod already covers / gaps
 

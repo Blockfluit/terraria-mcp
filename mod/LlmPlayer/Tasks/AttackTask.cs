@@ -372,11 +372,13 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if (!TargetRules.IsAttackable(CombatKit.Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
             var o = CombatKit.Offset(p, n);
             float od = o.Length();
-            if (od > MinionFocus.KeepRange) continue;
+            // Another boss on screen (the other Twin) is watched from any distance: its dashes cover 16 tiles in a blink.
+            bool otherBoss = n.boss;
+            if (od > MinionFocus.KeepRange && !otherBoss) continue;
             bool segment = _isWorm && IsSegmentOf(n, _id);
-            near.Add((od, segment ? SegMotion(n) : Motion(n)));
-            // The boss's own segments are aimed at through WormTarget, never picked as minions.
-            if (!segment) contenders.Add(new Contender(n.whoAmI, o.X, o.Y, n.velocity.X / 16f, n.velocity.Y / 16f));
+            near.Add((otherBoss ? Math.Min(od, MinionFocus.CloseTiles) : od, segment ? SegMotion(n) : Motion(n)));
+            // The boss's own segments are aimed at through WormTarget, never picked as minions; nor is another boss.
+            if (!segment && !otherBoss) contenders.Add(new Contender(n.whoAmI, o.X, o.Y, n.velocity.X / 16f, n.velocity.Y / 16f));
         }
         // The nearest ones (a worm's 80 segments would otherwise crowd out what is closest).
         others.AddRange(near.OrderBy(t => t.D).Take(MaxOthers).Select(t => t.M));
@@ -696,6 +698,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (npc.type == NPCID.WallofFleshEye && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } mouth) npc = mouth;
         // A Destroyer body/tail segment shares the head's life: the head is the target (segments are aimed at by WormTarget).
         if (npc.type is NPCID.TheDestroyerBody or NPCID.TheDestroyerTail && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } wormHead) npc = wormHead;
+        // target_part spazmatism_first: Retinazer chosen while Spazmatism lives and is in sight: Spazmatism first.
+        if (_targetPart == TargetPart.SpazmatismFirst && npc.type == NPCID.Retinazer)
+            foreach (var n in Main.npc)
+                if (n.active && n.type == NPCID.Spazmatism && n.life > 0 && Visibility.IsEntityVisible(n)) { npc = n; break; }
         _isWall = npc.type == NPCID.WallofFlesh;
         _isWorm = npc.type == NPCID.TheDestroyer;
         _segments.Reset();
