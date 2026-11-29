@@ -1,0 +1,225 @@
+{
+ "name": "Temple corridor: explore right past Lihzahrd pressure plates (wired to a dart and a super dart trap) and a wooden spike pit, dark (no torches)",
+ "why": "pass/fail (regression): the same corridor unlit: fair vision only knows the tiles touching the body until torches go up; the walk must still not step on a plate it can't see. docs/bosses/golem.md",
+ "anchor": {
+  "dx": 700,
+  "below_surface": 300
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 90,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 90,
+   "y2": 6,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 90,
+   "y2": 6,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 80,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 80,
+   "y2": -1,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 14,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 14,
+   "y1": 0,
+   "x2": 14,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 26,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 26,
+   "y1": 0,
+   "x2": 26,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 27,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 27,
+   "y1": 0,
+   "x2": 27,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 40,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 40,
+   "y1": 0,
+   "x2": 40,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 58,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 58,
+   "y1": 0,
+   "x2": 58,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 66,
+   "y1": -1,
+   "tile": "PressurePlates",
+   "style": 6,
+   "wire": true
+  },
+  {
+   "x1": 66,
+   "y1": 0,
+   "x2": 66,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 14,
+   "y1": 1,
+   "x2": 81,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 81,
+   "y1": -2,
+   "x2": 81,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 81,
+   "y1": -2,
+   "tile": "Traps",
+   "style": 0,
+   "dir": "left",
+   "wire": true
+  },
+  {
+   "x1": -1,
+   "y1": -2,
+   "tile": "Traps",
+   "style": 1,
+   "dir": "right",
+   "wire": true
+  },
+  {
+   "x1": -1,
+   "y1": -2,
+   "x2": -1,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": -1,
+   "y1": 1,
+   "x2": 14,
+   "y2": 1,
+   "wire": true
+  },
+  {
+   "x1": 48,
+   "y1": 0,
+   "x2": 50,
+   "y2": 0,
+   "tile": "WoodenSpikes"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "no_spawns": true,
+  "forget_map": true,
+  "wear": [
+   "Hermes Boots"
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 76
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "near": {
+   "x": 77,
+   "y": -1,
+   "tol": 4
+  },
+  "alive": true,
+  "life_min": 500
+ }
+}

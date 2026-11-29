@@ -379,6 +379,20 @@ public static class DevSetupCommands
                     t.RedWire = true;
                     n++;
                     break;
+                case TileOpKind.Tile when tileType == TileID.ClosedDoor && op.Style >= 0:
+                    // A closed door (1x3, (x,y) = its middle tile) set by frame: style 11 is the locked Lihzahrd Door,
+                    // which vanilla's placement refuses (no item places it locked).
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        var d = Main.tile[x, y + dy];
+                        d.ClearTile();
+                        d.HasTile = true;
+                        d.TileType = TileID.ClosedDoor;
+                        d.TileFrameX = 0;
+                        d.TileFrameY = (short)(op.Style * 54 + (dy + 1) * 18);
+                    }
+                    n += 3;
+                    break;
                 case TileOpKind.Tile when tileType is TileID.Traps or TileID.PressurePlates:
                     // Traps (dart, super dart, flame, spiky ball, spear) and pressure plates keep their kind in frameY
                     // (style * 18); a trap's frameX 0 faces left, 18 right.

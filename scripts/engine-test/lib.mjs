@@ -113,6 +113,8 @@ export function check(expect = {}, seen) {
   if (expect.alive && (state.life <= 0 || seen.deathsAfter > seen.deathsBefore))
     f.push(`the player died (${seen.deathsAfter - seen.deathsBefore} death(s), life ${state.life})`);
   if (expect.life_min !== undefined && state.life < expect.life_min) f.push(`life ${state.life} < ${expect.life_min}`);
+  // life_below: a control scenario that must hurt (a trap that fires when stepped on).
+  if (expect.life_below !== undefined && state.life >= expect.life_below) f.push(`life ${state.life} >= ${expect.life_below} (expected to be hurt)`);
   if (expect.buff && !(state.buffs ?? []).some((b) => b.toLowerCase() === expect.buff.toLowerCase()))
     f.push(`no buff '${expect.buff}' (buffs: ${(state.buffs ?? []).join(", ") || "none"})`);
   for (const [name, spec] of Object.entries(expect.inventory ?? {})) {

@@ -36,6 +36,8 @@ test("check passes and reports each failure", () => {
   assert.equal(check({ alive: true }, { ...seen, deathsAfter: 1 }).length, 1);
   assert.deepEqual(check({ breath_full: true }, seen), []);
   assert.equal(check({ breath_full: true }, { ...seen, state: { ...seen.state, breath: { now: 40, max: 200 } } }).length, 1);
+  assert.deepEqual(check({ life_below: 100 }, seen), []);
+  assert.equal(check({ life_below: 80 }, seen).length, 1);
 });
 
 test("check moved and recent_contains", () => {
