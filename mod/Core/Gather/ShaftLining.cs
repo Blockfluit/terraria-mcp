@@ -28,6 +28,8 @@ public readonly record struct LiningJob(LiningKind Kind, TilePoint At);
 /// </summary>
 public sealed class ShaftLining
 {
+    /// <summary>Rows a platform stop may move down when its row is taken (a torch).</summary>
+    public const int StopSlack = 3;
     public int Col { get; private set; }
     public int Top { get; private set; }
     public int StartFeet { get; }
@@ -107,14 +109,19 @@ public sealed class ShaftLining
             int other = Col == here.X ? here.X + 1 : here.X;
             for (int k = 1; ; k++)
             {
-                int row = StartFeet + k * PlatformsEvery + 1;
-                if (row > here.Y - 3) break;
-                if (row < here.Y - 8) continue;
-                var at = new TilePoint(other, row);
-                if (_refused.Contains(at)) continue;
-                var t = g.Get(at);
-                if (!Free(t) || !(g.Get(other + (other > Col ? 1 : -1), row).IsSolid)) continue;
-                if (platformReach(at)) return new LiningJob(LiningKind.Platform, at);
+                int stop = StartFeet + k * PlatformsEvery + 1;
+                if (stop > here.Y - 3) break;
+                if (stop + StopSlack < here.Y - 8) continue;
+                // A torch (explore lights the shaft from its other column) or a refusal there: a row or two lower.
+                bool done = false;
+                for (int row = stop; row <= stop + StopSlack && !done; row++) done = g.Get(other, row).Kind == TileKind.Platform;
+                if (done) continue;
+                for (int row = stop; row <= stop + StopSlack && row <= here.Y - 3; row++)
+                {
+                    var at = new TilePoint(other, row);
+                    if (_refused.Contains(at) || !Free(g.Get(at)) || !g.Get(other + (other > Col ? 1 : -1), row).IsSolid) continue;
+                    if (platformReach(at)) return new LiningJob(LiningKind.Platform, at);
+                }
             }
         }
         return null;

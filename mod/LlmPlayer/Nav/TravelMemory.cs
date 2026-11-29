@@ -41,6 +41,9 @@ public sealed class TravelMemory : ModSystem
         if (Worlds.TryGetValue(ExploreCavesTask.WorldKey, out var g)) g.Break();
     }
 
+    private static bool Floor(int x, int y) =>
+        WorldGen.InWorld(x, y) && Main.tile[x, y] is { HasTile: true } t && (Main.tileSolid[t.TileType] || Main.tileSolidTop[t.TileType]);
+
     private static void Tick()
     {
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
@@ -53,6 +56,8 @@ public sealed class TravelMemory : ModSystem
         // On the ground: no vertical motion, not grappling or flying a mount.
         if (p.velocity.Y != 0f || p.grappling[0] >= 0 || (p.mount.Active && p.mount.CanFly())) return;
         var (x, y) = StateReader.StandingTile(p);
+        // Hanging still on a rope (velocity 0 there too): no floor, not a place to walk to.
+        if (!Floor(x, y + 1) && !Floor(x + 1, y + 1) && !Floor(x, y) && !Floor(x + 1, y)) return;
         g.Record(new TilePoint(x, y), y <= Main.worldSurface);
     }
 }

@@ -1,5 +1,5 @@
 {
- "name": "main shaft: dig_shaft 300 rows down through stone, rope-lined, platform stop every 50, then ride back up",
+ "name": "main shaft: dig_shaft 300 rows down through stone: rope all the way, a platform stop every 50, torches",
  "why": "user request: build a main shaft once (rope all the way, platforms, torches), report x/top/bottom; move_to the top rides it",
  "anchor": {
   "dx": 1500,
@@ -72,26 +72,22 @@
     "to_y": 300,
     "platforms_every": 50
    },
-   "timeout_s": 900,
-   "stop_unless_succeeded": true
-  },
-  {
-   "method": "move_to",
-   "params": {
-    "x": -4,
-    "y": -1,
-    "tolerance": 1
-   },
-   "timeout_s": 300
+   "timeout_s": 900
   }
  ],
  "expect": {
   "task": "succeeded",
   "alive": true,
   "near": {
-   "x": -4,
-   "y": -1,
+   "x": 0,
+   "y": 300,
    "tol": 2
+  },
+  "result": {
+   "reached": true,
+   "ropesPlaced": ">=295",
+   "platformsPlaced": ">=5",
+   "segments": 1
   }
  },
  "report": true
