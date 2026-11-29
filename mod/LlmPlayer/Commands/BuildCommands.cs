@@ -51,7 +51,18 @@ public static class BuildCommands
             if (clearAbove < 0 || clearAbove > BridgeCorridor.MaxRows)
                 throw new CommandError(ErrorCodes.BadParams, $"clear_above must be 0..{BridgeCorridor.MaxRows}");
             if (clearAbove > 0 && rows > 1) throw new CommandError(ErrorCodes.BadParams, "clear_above works on a single row (rows 1)");
-            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing, clearAbove, Params.Bool(p, "tip_guard", false));
+            bool sealLiquid = Params.Bool(p, "seal_liquid", false);
+            // A solid block right above water/lava closes the surface (a swimmer can't come up through it; platforms
+            // it can): skipped unless asked for (the task skips them too, as it gets there).
+            int overLiquid = 0;
+            if (!sealLiquid && !anyPlatform && type > 0 && new Item(type).createTile is int ct && ct >= 0 && Main.tileSolid[ct] && !Main.tileSolidTop[ct])
+                foreach (int ry in PlatformPlan.RowYs(y, rows, spacing))
+                    for (int x = Math.Min(x1, x2); x <= Math.Max(x1, x2); x++)
+                        if (BuildPlatformsTask.AboveLiquid(pl, x, ry)) overLiquid++;
+            if (overLiquid > 0 && overLiquid == count)
+                throw new CommandError(ErrorCodes.BadParams, $"every tile of the row is right above liquid: {name} would seal its surface "
+                    + "(no swimming up through it). Use platforms, or seal_liquid: true to close it on purpose");
+            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing, clearAbove, Params.Bool(p, "tip_guard", false), sealLiquid);
             TaskHost.Start(task);
             long toPlace = count - visibleBlocked;
             return new
@@ -62,7 +73,11 @@ public static class BuildCommands
                 Tiles = count,
                 ToPlaceEstimate = toPlace,
                 Have = have,
-                Warning = have < toPlace ? $"only {have} {name} for ~{toPlace} tiles: it will stop when they run out" : null,
+                Warning = string.Join("; ", new[]
+                {
+                    have < toPlace ? $"only {have} {name} for ~{toPlace} tiles: it will stop when they run out" : null,
+                    overLiquid > 0 ? $"{overLiquid} tiles right above liquid are skipped: {name} would seal the surface (platforms don't; seal_liquid: true to close it)" : null,
+                }.Where(w => w != null)) is { Length: > 0 } warn ? warn : null,
             };
         }, isAction: true);
     }

@@ -46,19 +46,27 @@ public static class SurfaceDirection
     /// after a few breaths) over air it can stand in.</summary>
     public const int ApexPenalty = 80;
     private const int Sinking = -1;
+    /// <summary>How much cheaper (cost units, ~10 per tile) another air must be to replace the one being steered for.</summary>
+    public const int KeepBonus = 25;
+
+    /// <summary>Rough ticks under water for a path of this cost (~10 per tile, <see cref="BreathMath.TicksPerSubmergedStep"/> each).</summary>
+    public static int TicksFor(int cost) => cost * BreathMath.TicksPerSubmergedStep / SideCost;
 
     public static bool IsLiquid(TileKind k) => k is TileKind.Water or TileKind.Honey;
 
     /// <summary>Either head cell (top body row) holds water/honey.</summary>
-    public static bool HeadInLiquid(ITileGrid g, TilePoint body) =>
-        IsLiquid(g.Get(body.X, body.Y - 2).Kind) || IsLiquid(g.Get(body.X + 1, body.Y - 2).Kind);
+    public static bool HeadInLiquid(ITileGrid g, TilePoint body) => Wet(g.Get(body.X, body.Y - 2)) || Wet(g.Get(body.X + 1, body.Y - 2));
+
+    /// <summary>A head in this cell is under: water/honey, or liquid held in a passable tile (<see cref="TileInfo.ThinLiquid"/>:
+    /// a platform, a rubble pile or a pot on a lake's floor).</summary>
+    public static bool Wet(TileInfo t) => IsLiquid(t.Kind) || t.ThinLiquid;
 
     private static bool Breathable(ITileGrid g, TilePoint body)
     {
         for (int x = body.X; x <= body.X + 1; x++)
         {
-            var k = g.Get(x, body.Y - 2).Kind;
-            if (k == TileKind.Unknown || IsLiquid(k)) return false;
+            var t = g.Get(x, body.Y - 2);
+            if (t.Kind == TileKind.Unknown || Wet(t)) return false;
         }
         return true;
     }
@@ -96,11 +104,19 @@ public static class SurfaceDirection
     /// <param name="startIsAir">False when the game says the head is under (vanilla's drown check) though the grid
     /// shows the head row dry: the body's own position is then never the answer (seen in play: a no-op "escape" to
     /// the body's own position every tick while the player drowned).</param>
+    /// <param name="prefer">The air chosen last time: kept unless another is more than <see cref="KeepBonus"/> cheaper
+    /// (re-made every tile moved, two near-equal targets otherwise flip the steering back and forth: seen in play, the
+    /// reflex swam between two neighbouring floor cells until the player drowned).</param>
+    /// <param name="breathTicks">Ticks of breath left. Non-swimmers: air to stand in that is farther than this (about
+    /// <see cref="BreathMath.TicksPerSubmergedStep"/> per tile) loses to the nearest air at the top of a water jump,
+    /// which is reached sooner (a breath there beats drowning on the way to the shore).</param>
     public static SurfaceChoice Choose(ITileGrid g, TilePoint body, int maxRadius = MaxRadius, bool canSwim = false,
-        int waterJumpUp = JumpModel.VanillaWaterJumpUp, int honeyJumpUp = JumpModel.VanillaHoneyJumpUp, bool startIsAir = true)
+        int waterJumpUp = JumpModel.VanillaWaterJumpUp, int honeyJumpUp = JumpModel.VanillaHoneyJumpUp, bool startIsAir = true,
+        TilePoint? prefer = null, int breathTicks = int.MaxValue)
     {
         if (startIsAir && Breathable(g, body)) return new SurfaceChoice(body, Array.Empty<TilePoint>(), 0, false);
-        if (!canSwim) return ChooseWading(g, body, maxRadius, waterJumpUp, Math.Min(honeyJumpUp, waterJumpUp));
+        if (!canSwim) return ChooseWading(g, body, maxRadius, waterJumpUp, Math.Min(honeyJumpUp, waterJumpUp), prefer, breathTicks);
+        int keep = prefer != null ? KeepBonus : 0, bestCost = int.MaxValue;
 
         var dist = new Dictionary<TilePoint, int> { [body] = 0 };
         var parent = new Dictionary<TilePoint, TilePoint>();
@@ -111,10 +127,16 @@ public static class SurfaceDirection
         while (open.TryDequeue(out var p, out var pr))
         {
             if (pr.Item1 != dist[p]) continue; // stale
+            if ((long)pr.Item1 >= (long)bestCost + keep) break;
             if (p != body && Breathable(g, p))
             {
-                found = p;
-                break;
+                int c = pr.Item1 - (p == prefer ? keep : 0);
+                if (c < bestCost)
+                {
+                    bestCost = c;
+                    found = p;
+                }
+                continue;
             }
             for (int dy = -1; dy <= 1; dy++)
                 for (int dx = -1; dx <= 1; dx++)
@@ -151,8 +173,12 @@ public static class SurfaceDirection
     /// <summary>Non-swimmer search over (position, water-jump state): 0 = on ground, 1..waterJumpUp = tiles risen
     /// in a jump from ground, <see cref="Sinking"/>. Up is set only when the very next step rises (jump now: a jump
     /// started early drifts into whatever is above the bottom on the way).</summary>
-    private static SurfaceChoice ChooseWading(ITileGrid g, TilePoint body, int maxRadius, int waterJumpUp, int honeyJumpUp)
+    private static SurfaceChoice ChooseWading(ITileGrid g, TilePoint body, int maxRadius, int waterJumpUp, int honeyJumpUp,
+        TilePoint? prefer, int breathTicks)
     {
+        int keep = prefer != null ? KeepBonus : 0;
+        (TilePoint P, int R)? fastest = null; // the first air reached, standing or not
+        int fastestCost = 0;
         var startKey = (body, Supported(g, body) ? 0 : Sinking);
         var dist = new Dictionary<(TilePoint P, int R), int> { [startKey] = 0 };
         var parent = new Dictionary<(TilePoint P, int R), (TilePoint P, int R)>();
@@ -163,11 +189,16 @@ public static class SurfaceDirection
         while (open.TryDequeue(out var s, out var pr))
         {
             if (pr.Item1 != dist[s]) continue; // stale
-            if (pr.Item1 >= bestCost) break;
+            if ((long)pr.Item1 >= (long)bestCost + keep) break;
             var p = s.P;
             if (p != body && Breathable(g, p))
             {
-                int c = pr.Item1 + (s.R == 0 ? 0 : ApexPenalty);
+                if (fastest == null)
+                {
+                    fastest = s;
+                    fastestCost = pr.Item1;
+                }
+                int c = pr.Item1 + (s.R == 0 ? 0 : ApexPenalty) - (p == prefer ? keep : 0);
                 if (c < bestCost)
                 {
                     bestCost = c;
@@ -214,6 +245,8 @@ public static class SurfaceDirection
         }
 
         if (best is not { } air) return new SurfaceChoice(null, Array.Empty<TilePoint>(), 0, true); // just try up
+        // Not enough breath for the way to the stand: the nearest air (a jump's apex) first, the stand after a breath.
+        if (fastest is { } f && f != air && TicksFor(dist[air]) > breathTicks && fastestCost < dist[air]) air = f;
         var path = new List<TilePoint>();
         for (var q = air; q != startKey; q = parent[q]) path.Add(q.P);
         path.Reverse();
@@ -253,15 +286,22 @@ public sealed class Surfacer
 
     public SurfaceChoice? Choice => _choice;
 
+    /// <summary>Times the air steered for changed to another one (a flip-flop shows up here).</summary>
+    public int Switches { get; private set; }
+
     /// <param name="headWet">The game says the head is under (vanilla's drown check): the body's own position is not
     /// air even when the grid shows its head row dry (<see cref="SurfaceDirection.Choose"/>'s startIsAir).</param>
-    public ControlIntent Tick(ITileGrid grid, PlayerKinematics k, bool headWet = false)
+    /// <param name="breathTicks">Ticks of breath left (<see cref="SurfaceDirection.Choose"/>).</param>
+    public ControlIntent Tick(ITileGrid grid, PlayerKinematics k, bool headWet = false, int breathTicks = int.MaxValue)
     {
         var body = NavMath.StandingTile(k, grid);
         bool rising = !_canSwim && !k.OnGround && k.VelY < 0 && _jumpHeld;
         if (_choice == null || (!rising && (body != _at || ++_age >= RechooseTicks)))
         {
-            _choice = SurfaceDirection.Choose(grid, body, canSwim: _canSwim, waterJumpUp: _waterJumpUp, startIsAir: !headWet);
+            var last = _choice?.Air;
+            _choice = SurfaceDirection.Choose(grid, body, canSwim: _canSwim, waterJumpUp: _waterJumpUp, startIsAir: !headWet,
+                prefer: last, breathTicks: breathTicks);
+            if (last != null && _choice.Air != null && _choice.Air != last) Switches++;
             _at = body;
             _age = 0;
         }
@@ -290,5 +330,6 @@ public sealed class Surfacer
         _choice = null;
         _age = 0;
         _jumpHeld = false;
+        Switches = 0;
     }
 }

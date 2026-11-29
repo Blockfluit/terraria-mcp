@@ -93,6 +93,25 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private MineTask? _unguard;
     private int _guardsPlaced;
 
+    /// <summary>seal_liquid: solid blocks may go on tiles right above water, honey or lava (default: skipped).</summary>
+    private readonly bool _sealLiquid;
+
+    /// <summary>Skip reason for a solid block on (x, y) right above liquid the player can see: it would close the
+    /// surface. Seen in play: build_platforms ran out of platforms over a lake and the row was finished with Stone
+    /// Block, which sealed the surface over the Life Crystals below; the player drowned under it (the platforms beside
+    /// still let a swimmer up through them).</summary>
+    public const string OverLiquid = "over liquid: a solid block would seal it (use platforms, or seal_liquid: true)";
+
+    public static bool AboveLiquid(Player p, int x, int y)
+    {
+        if (!WorldGen.InWorld(x, y + 1, 10)) return false;
+        var t = new Observe.GameTileGrid(p).Get(x, y + 1);
+        return t.Kind is Core.Grid.TileKind.Water or Core.Grid.TileKind.Honey or Core.Grid.TileKind.Lava || t.ThinLiquid;
+    }
+
+    private bool Seals(Player p, TilePoint t) =>
+        !_sealLiquid && !_anyPlatform && TileSolidBlock(_itemType) && !_targetIsSupport && AboveLiquid(p, t.X, t.Y);
+
     public string Name => "build_platforms";
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
@@ -106,8 +125,9 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     /// <param name="clearAbove">Tunnel through: mine the known terrain in this many rows above the (single) row before
     /// building each column, and replace hot row tiles (hellstone) (<see cref="BridgeCorridor"/>); 0 = off.</param>
     public BuildPlatformsTask(int itemType, bool anyPlatform, string itemName, int x1, int x2, int y, int rows, int spacing,
-        int clearAbove = 0, bool tipGuard = false)
+        int clearAbove = 0, bool tipGuard = false, bool sealLiquid = false)
     {
+        _sealLiquid = sealLiquid;
         _tipGuard = tipGuard && rows == 1;
         _clearAbove = rows == 1 ? Math.Clamp(clearAbove, 0, BridgeCorridor.MaxRows) : 0;
         _itemType = itemType;
@@ -335,7 +355,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 _remaining = new List<TilePoint>();
                 foreach (var t in PlatformPlan.SweepRow(_x1, _x2, _rowYs[_rowIdx], px))
                 {
-                    if (SkipReason(t.X, t.Y) is not { } why || (_clearAbove > 0 && IsHot(p, t.X, t.Y))) _remaining.Add(t);
+                    if (SkipReason(t.X, t.Y) is null && Seals(p, t)) _skips.Add(t, OverLiquid);
+                    else if (SkipReason(t.X, t.Y) is not { } why || (_clearAbove > 0 && IsHot(p, t.X, t.Y))) _remaining.Add(t);
                     else if (Main.tile[t.X, t.Y].HasTile && PlacedByUs(t, Main.tile[t.X, t.Y].TileType)) _placed++;
                     else _skips.Add(t, why);
                 }

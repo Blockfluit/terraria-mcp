@@ -217,8 +217,9 @@ public static class Reflexes
         if (d.Surface)
         {
             StopFire();
-            using var surf = Observe.Perf.Measure("reflex.surface");
-            return Surface(p, task, d.SurfaceStarted);
+            using (Observe.Perf.Measure("reflex.surface")) Surface(p, task, d.SurfaceStarted);
+            SurfaceFire(p, phase, threat);
+            return true;
         }
         // Falling to death / into lava, or in lava, with a grappling hook equipped: hook the nearest bridge tile in reach.
         using (Observe.Perf.Measure("reflex.grapple"))
@@ -665,7 +666,9 @@ public static class Reflexes
     /// reach): its knockback throws over a rim as well as a contact's.</param>
     private static RimView RimScan(Player p, List<NPC>? nearby, float nearestFlyer, bool shotIncoming = false)
     {
-        if (nearby == null || NoFallDamage(p) || p.mount.Active) return RimView.None;
+        // Under water no fall is fatal (vanilla restarts the fall while wet): backing off a "rim" on a lake's floor only
+        // kept the player from fighting (seen in play: rim_back_off spammed under a lake while a Nymph killed it).
+        if (nearby == null || NoFallDamage(p) || p.mount.Active || HeadInLiquid(p)) return RimView.None;
         var (sx, sy) = StateReader.StandingTile(p);
         int l, r;
         if (p.velocity.Y == 0f)
@@ -845,7 +848,7 @@ public static class Reflexes
             Surfacer = new Surfacer(canSwim);
             ControlState.Pending = default;
         }
-        var intent = Surfacer.Tick(grid, k, headWet: HeadInLiquid(p));
+        var intent = Surfacer.Tick(grid, k, headWet: HeadInLiquid(p), breathTicks: Math.Max(0, p.breath) * Math.Max(1, p.breathCDMax));
         if (_escapeRetry > 0) _escapeRetry--;
         if (_escapeDig != null)
         {
@@ -896,6 +899,55 @@ public static class Reflexes
         ControlState.Pending = intent;
         return true;
     }
+
+    private static bool _surfaceArmed;
+
+    /// <summary>
+    /// Fight back while surfacing: the swim/jump steering owns the movement keys, but nothing stops the weapon at
+    /// auto-defend's target (in reach / range with line of sight, fair vision) on the way up; the aim only moves the
+    /// cursor, so no breath-relevant time is lost. Not while the walk out builds or digs (it holds its own tools).
+    /// Seen in play: "surfacing: attack uptime 0% (hittable 3629 ticks, weapon used 5)", "15 hits taken while not
+    /// fighting": a Nymph and a Giant Shelly killed the player at the bottom of a lake while it only swam.
+    /// </summary>
+    private static void SurfaceFire(Player p, TaskPhase phase, NPC? threat)
+    {
+        if (!LlmConfig.Current.AutoDefend || _escape != null || _escapeDig != null)
+        {
+            if (_surfaceArmed) DisarmSurfaceFire(p);
+            return;
+        }
+        if (threat == null && phase == TaskPhase.Busy)
+        {
+            // A Busy task (attack, use_item) skipped the scan; surfacing pauses it, so look now.
+            _weapon = _loadout.Tick(p, 0, applyAmmo: false);
+            if (_weapon != null) threat = CombatKit.DefendScan(p, _weapon).Target;
+        }
+        if (threat == null || _weapon is not { } w)
+        {
+            if (_surfaceArmed) ControlState.Pending = ControlState.Pending with { UseItem = false };
+            _lastUse = false;
+            return;
+        }
+        bool ammoOk = _loadout.ApplyAmmo(p);
+        bool held = _lease.Hold(p, w.Slot);
+        _surfaceArmed = true;
+        bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
+        ControlState.Pending = CombatKit.Aim(ControlState.Pending, p, w, threat, fire: held && !voodoo && ammoOk, ref _lastUse,
+            ballistics: DefendShots);
+        SurfaceShots++;
+    }
+
+    private static void DisarmSurfaceFire(Player p)
+    {
+        _surfaceArmed = false;
+        _lastUse = false;
+        if (Arbiter.Defending) return;
+        _loadout.Restore(p);
+        _lease.Restore(p);
+    }
+
+    /// <summary>Ticks surfacing aimed the weapon at a hittable attacker since the game started.</summary>
+    public static int SurfaceShots { get; private set; }
 
     private static void ReportSurface(Player p, IGameTask<GameCtx>? task)
     {
@@ -1066,6 +1118,7 @@ public static class Reflexes
     private static void EndSurfacing(Player p)
     {
         CancelEscape();
+        if (_surfaceArmed) DisarmSurfaceFire(p);
         Surfacer.Reset();
         ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_end", Breath = p.breath, BreathMax = p.breathMax,
@@ -1084,6 +1137,7 @@ public static class Reflexes
         _lavaEscapeRetry = 0;
         _trapped = false;
         _trappedCheckIn = 0;
+        _surfaceArmed = false;
         Surfacer.Reset();
         _healOwner = null;
         if (p != null)

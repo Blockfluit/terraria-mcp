@@ -126,9 +126,9 @@ public static class AirEscape
         for (int y = p.Y - 2; y <= p.Y; y++)
             for (int x = p.X; x <= p.X + 1; x++)
             {
-                var k = g.Get(x, y).Kind;
-                if (k is TileKind.Solid or TileKind.Lava or TileKind.Hazard or TileKind.Unknown) return false;
-                if (y == p.Y - 2 && SurfaceDirection.IsLiquid(k)) return false;
+                var t = g.Get(x, y);
+                if (t.Kind is TileKind.Solid or TileKind.Lava or TileKind.Hazard or TileKind.Unknown) return false;
+                if (y == p.Y - 2 && SurfaceDirection.Wet(t)) return false;
             }
         return true;
     }

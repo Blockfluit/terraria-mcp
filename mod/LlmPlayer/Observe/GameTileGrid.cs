@@ -97,6 +97,13 @@ public sealed class GameTileGrid : ITileGrid
             info = info with { Occupied = true, Rope = Main.tileRope[t.TileType] };
         // A cobweb slows the body to a crawl until it tears; walks break the ones on their way with a swing.
         if (t.HasTile && !t.IsActuated && t.TileType == TileID.Cobweb && info.Kind == TileKind.Air) info = info with { Web = true };
+        // Water/honey inside a passable tile that keeps its own kind (a platform, a rubble pile, a pot, a Life Crystal:
+        // GetCore returns those before looking at the liquid): a head there is under water (vanilla's drown check reads
+        // only the liquid). Seen in play (fixture drown_lake_floor): piles and platforms on a lake's floor read as dry
+        // air, the surfacing reflex swam back and forth between two of them and the player drowned.
+        if (!info.ThinLiquid && info.Kind is TileKind.Air or TileKind.Platform && t.LiquidAmount > 0
+            && t.LiquidType is LiquidID.Water or LiquidID.Honey)
+            info = info with { ThinLiquid = true };
         return info;
     }
 

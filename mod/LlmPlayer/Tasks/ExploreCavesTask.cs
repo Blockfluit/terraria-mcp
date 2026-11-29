@@ -762,10 +762,16 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>
         }
     }
 
+    /// <summary>ignore: valuables (within <see cref="IgnoreTiles"/> of one of these) that never stop the call.</summary>
+    public IReadOnlyList<TilePoint> Ignore { get; init; } = Array.Empty<TilePoint>();
+    public const int IgnoreTiles = 2;
+
     /// <summary>Why this stop_on hit must not end the call (<see cref="ExploreMemory.SkipStop"/>), or null.</summary>
-    private static string? StopSkip(ValuableHit h, FoundThing thing)
+    private string? StopSkip(ValuableHit h, FoundThing thing)
     {
         var at = new TilePoint(h.X, h.Y);
+        foreach (var i in Ignore)
+            if (Math.Abs(i.X - h.X) <= IgnoreTiles && Math.Abs(i.Y - h.Y) <= IgnoreTiles) return "ignored";
         bool chest = h.Kind == ValuableKind.Chest;
         bool opened = chest && Memory.ChestSeenOpened(at);
         return ExploreMemory.SkipStop(Memory.WasReported(thing.Kind, at, Now), chest,

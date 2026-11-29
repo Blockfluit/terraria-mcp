@@ -107,7 +107,9 @@ public static class CaveCommands
                 if (!bounds.Contains(at))
                     throw new CommandError(ErrorCodes.BadParams, $"you are at ({at.X},{at.Y}), outside the bounds ({bounds}): move_to inside them first");
             }
-            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms, steer);
+            var ignore = Ignore(p);
+            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms, steer)
+                { Ignore = ignore };
             TaskHost.Start(task);
             return new
             {
@@ -118,6 +120,24 @@ public static class CaveCommands
     }
 
     private static int? OptInt(JsonElement p, string name) => Params.Has(p, name) ? Params.Int(p, name) : null;
+
+    /// <summary>ignore: [{x, y}, ...] valuables that never stop the call (still listed in found), e.g. a Life Crystal
+    /// already known under a lake. Seen in play: explore_caves kept stopping on the same underwater crystal.</summary>
+    private static List<Core.Grid.TilePoint> Ignore(JsonElement p)
+    {
+        var list = new List<Core.Grid.TilePoint>();
+        if (!Params.Has(p, "ignore")) return list;
+        var v = p.GetProperty("ignore");
+        if (v.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, "ignore must be an array of {x, y}");
+        foreach (var e in v.EnumerateArray())
+        {
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("x", out var x) || !e.TryGetProperty("y", out var y)
+                || !x.TryGetInt32(out int xi) || !y.TryGetInt32(out int yi))
+                throw new CommandError(ErrorCodes.BadParams, "ignore: each entry is {x, y}");
+            if (list.Count < 50) list.Add(new Core.Grid.TilePoint(xi, yi));
+        }
+        return list;
+    }
 
     /// <summary>stop_on: an array of kind keys (default <see cref="Valuables.DefaultStopOn"/>; [] = never stop early).</summary>
     private static List<ValuableKind> StopOn(JsonElement p)
