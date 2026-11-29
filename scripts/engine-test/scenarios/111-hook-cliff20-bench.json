@@ -1,0 +1,91 @@
+{
+ "name": "hook: move_to up a 20-tile cliff (hook moves vs platforms)",
+ "why": "user report: 'the bot also has a hook; it can use that to move up or away faster'. A flat floor and a 20-row cliff, a Grappling Hook equipped and 200 Wood Platforms: with hook moves the walk hangs on the face, creeps up it and jumps onto the rim (no platforms); with allow_hook false it builds a platform pillar. Benchmark: time, platformsUsed / hooksUsed (move_to result)",
+ "anchor": {
+  "dx": -1500
+ },
+ "terrain": [
+  {
+   "x1": -12,
+   "y1": -45,
+   "x2": 75,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": 0,
+   "x2": 72,
+   "y2": 3,
+   "tile": "Stone"
+  },
+  {
+   "x1": 30,
+   "y1": -20,
+   "x2": 72,
+   "y2": -1,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "clear_inventory": true,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "items": [
+   {
+    "name": "Grappling Hook"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   }
+  ],
+  "x": 5,
+  "y": -1
+ },
+ "settle_s": 2,
+ "report": true,
+ "print_result": true,
+ "print_metrics": true,
+ "benchmark": {
+  "repeat": 3,
+  "step": 1,
+  "variants": [
+   {
+    "label": "hook moves"
+   },
+   {
+    "label": "allow_hook false",
+    "params": {
+     "allow_hook": false
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Grappling Hook"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 45,
+    "y": -21,
+    "allow_dig": false
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

@@ -131,6 +131,7 @@ public sealed class MiniPhysics
         float liquidMove = honey ? JumpModel.HoneyMoveFactor : 0.5f;
 
         if (Rope(c, tool)) return;
+        if (Grapple(c)) return;
 
         Horizontal(c);
 
@@ -229,6 +230,89 @@ public sealed class MiniPhysics
     /// <summary>On a rope (rope tiles in the grid, '!'): the hitbox hangs centred on the column, Up/Down climb, Jump
     /// lets go. Constants measured in the engine (see <see cref="RopeRide"/>). True when the tick was a rope tick.</summary>
     public bool OnRope { get; private set; }
+    // ---- grappling hook (vanilla numbers measured in the engine, see HookSim) ------------------------------------------
+
+    /// <summary>The equipped hook (null: none).</summary>
+    public HookStats? Hook;
+    /// <summary>Hooks fired, and ticks spent latched.</summary>
+    public int HookShots { get; private set; }
+    public int HookTicks { get; private set; }
+    private TilePoint? _hookTile, _hookFlight;
+    private int _hookLatchAt, _hookFlyUntil;
+    private bool _hookKey;
+
+    /// <summary>What the follower is told about the hook (as the game glue reads it from the player).</summary>
+    public HookState HookState => new(_hookTile == null && Ticks < _hookFlyUntil, _hookTile);
+
+    /// <summary>The hook key (thrown at the cursor; a new throw lets go of the old hook), the flight (the latch the
+    /// projectile finds, <see cref="HookSim.Shoot"/>, after its flight time) and the pull. True when the tick was a
+    /// grappled tick (no gravity, no running).</summary>
+    private bool Grapple(ControlIntent c)
+    {
+        if (Hook == null) return false;
+        if (c.Hook && !_hookKey && c.CursorTile is { } aim)
+        {
+            HookShots++;
+            bool wasLatched = _hookTile != null;
+            _hookTile = null;
+            _hookFlight = HookSim.Shoot(_g, X + W / 2f, Y + H / 2f, aim, Hook, out int ticks, wasLatched ? PlayerPhysics.Vanilla : null);
+            _hookLatchAt = Ticks + ticks + 1;
+            // A miss flies out to its reach and back.
+            _hookFlyUntil = _hookFlight != null ? _hookLatchAt : Ticks + (int)(2f * Hook.ReachPx / Hook.ShootSpeed);
+        }
+        _hookKey = c.Hook;
+        if (_hookFlight is { } f && Ticks >= _hookLatchAt)
+        {
+            _hookFlight = null;
+            if (HookSim.Latchable(_g.Get(f))) _hookTile = f;
+        }
+        if (_hookTile is not { } t) return false;
+        if (!HookSim.Latchable(_g.Get(t)))
+        {
+            _hookTile = null; // the tile is gone
+            return false;
+        }
+        HookTicks++;
+        _fallStart = (int)(Y / 16f);
+        if (c.Jump && _releaseJump)
+        {
+            // Jump lets go; only a body exactly at rest also jumps (vanilla: else velocity.Y += 0.01 and no jump).
+            _hookTile = null;
+            _releaseJump = false;
+            if (VY != 0f || VX != 0f)
+            {
+                VY += 0.01f;
+                return true;
+            }
+            // The jump's speed with half its time, no gravity this tick (measured).
+            VX = 0f;
+            VY = -JumpSpeed;
+            _jump = JumpHeight / 2;
+            float up0 = CollideY(VY, false, out bool bonk);
+            Y += up0;
+            if (bonk)
+            {
+                VY = 0.01f;
+                _jump = 0;
+            }
+            return true;
+        }
+        if (!c.Jump) _releaseJump = true;
+        float dx = t.X * 16 + 8 - (X + W / 2f), dy = t.Y * 16 + 8 - (Y + H / 2f), dist = MathF.Sqrt(dx * dx + dy * dy);
+        float k = dist > Hook.PullSpeed ? Hook.PullSpeed / dist : 1f;
+        VX = dx * k;
+        VY = dy * k;
+        float mx = CollideX(VX);
+        X += mx;
+        float my = CollideY(VY, true, out _);
+        Y += my;
+        VX = mx;
+        VY = MathF.Abs(my) < 0.0005f ? 0f : my; // (float positions: the pull's last steps round to nothing)
+        _jump = 0;
+        if (Overlaps(X, Y, kind => kind is TileKind.Lava or TileKind.Hazard)) Hurt ??= $"touched lava/hazard at tick {Ticks}";
+        return true;
+    }
+
     private int _ropeCol;
     /// <summary>Ticks spent on a rope.</summary>
     public int RopeTicks { get; private set; }

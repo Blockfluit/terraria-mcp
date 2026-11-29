@@ -1,0 +1,190 @@
+{
+ "name": "flow course: landings flow on (chained jumps, step-ups, drops, a turn) in under 13.5 s",
+ "why": "pass/fail twin of 110-flow-chain-course-bench: the walk must finish every leg, alive, with at most 2 full stops mid-path and in under 13.5 s of move_to (feat/v1 e6f3992: 13.7-13.8 s; after the flowhook change 12.6-13.0 s). The turn between the two ledges keeps ~27 slow ticks (a standing takeoff at the edge), so the half-speed flag is not asserted",
+ "anchor": {
+  "dx": -1300
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "clear_inventory": true,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -40,
+    "x2": 135,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 132,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 16,
+    "y1": -2,
+    "x2": 19,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 20,
+    "y1": -4,
+    "x2": 23,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 24,
+    "y1": -6,
+    "x2": 27,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 28,
+    "y1": -8,
+    "x2": 40,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 44,
+    "y1": -8,
+    "x2": 47,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 51,
+    "y1": -8,
+    "x2": 54,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 58,
+    "y1": -8,
+    "x2": 70,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 71,
+    "y1": -5,
+    "x2": 74,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 75,
+    "y1": -2,
+    "x2": 78,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 90,
+    "y1": -2,
+    "x2": 100,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 93,
+    "y1": -3,
+    "x2": 100,
+    "y2": -3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 112,
+    "y1": -4,
+    "x2": 118,
+    "y2": -4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 104,
+    "y1": -9,
+    "x2": 110,
+    "y2": -9,
+    "tile": "Stone"
+   }
+  ],
+  "x": 2,
+  "y": -1,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   }
+  ]
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 36,
+    "y": -9,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 66,
+    "y": -9,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 98,
+    "y": -4,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 105,
+    "y": -10,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "metrics": {
+   "move_to.stops": "<=2",
+   "move_to.slowPct": "<10",
+   "move_to.seconds": "<13.5"
+  },
+  "no_flags": [
+   "full stops"
+  ]
+ }
+}

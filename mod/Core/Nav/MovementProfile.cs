@@ -50,6 +50,10 @@ namespace LlmPlayer.Core.Nav;
 /// below it and none in it): off by default, since such a block closes the surface and nobody under it can swim up
 /// through it (platforms can be swum through). Seen in play: platforms ran out over a lake, the row was finished with
 /// Stone Block and the player drowned under it. Lava is not guarded (hellbridges are built with blocks over it).</param>
+/// <param name="Hook">The equipped grappling hook when hook moves may be planned with it (<see cref="HookStats.Single"/>
+/// hooks only; null: none): pulls up to a ledge, across a gap or up a shaft wall (<see cref="HookSim"/>).</param>
+/// <param name="Physics">The movement constants the jump numbers were derived from (<see cref="JumpModel.Apply"/>; null:
+/// vanilla), for moves the planner simulates itself (the jump off a hook).</param>
 /// <param name="ExtraJump">An extra jump is ready (Cloud / Blizzard / Sandstorm in a Bottle, Fart in a Jar …): pressed just
 /// before landing it resets the fall (measured: a 41-row fall took 158 damage, the same fall with a Cloud jump ~6 rows
 /// above the floor none). The profile then already carries a long <see cref="SafeFallTiles"/>; the fall-break reflex
@@ -79,7 +83,9 @@ public sealed record MovementProfile(
     int RopeCount = 0,
     bool ExtraJump = false,
     int BreathUsedSteps = 0,
-    bool SealLiquid = false)
+    bool SealLiquid = false,
+    HookStats? Hook = null,
+    PlayerPhysics? Physics = null)
 {
     /// <summary><see cref="CutReach"/>, or the weakest tools' reach.</summary>
     public ReachSpec CutReachOrWeakest => CutReach ?? ReachSpec.WeakTool;

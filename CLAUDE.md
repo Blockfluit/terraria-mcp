@@ -55,6 +55,8 @@ next step when the current one is done. Fix or add tools when play shows a real 
   'until grep -q done log; do sleep 15; done'`); engine tests via `timeout … scripts/engine-test.sh`. Agents get this rule
   in their prompt. `scripts/stuck-check.sh [--max-min N] [--kill]` finds/kills leftovers (check-all reports them; the main
   session also runs it periodically). Seen: two agent wait loops polled a dead log for 9+ hours.
+- Agents never use `git stash` (the stash is shared by all worktrees: one agent popped another agent's stash) and
+  never wait on `pgrep check-all` (it matches other worktrees' checks); they open only one action connection per port.
 - Play helpers for the main session: `scripts/play/` (see its README); every loop sources `guard.sh` (bridge down ->
   one auto reload, else exit; 30 min cap; stops when not moving) so a crash never leaves a loop spinning unnoticed. Every loop and bridge call must be bounded
   (call.mjs has a hard deadline) and background launches fully detached, so nothing can hang a session.

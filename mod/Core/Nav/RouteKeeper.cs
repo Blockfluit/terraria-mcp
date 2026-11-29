@@ -29,6 +29,8 @@ public static class RouteCost
                 MoveKind.BuildPlatform or MoveKind.BuildDown => s.WorkTile is { } b && g.Get(b).IsStandable ? 0f : 4f,
                 MoveKind.OpenDoor or MoveKind.CloseDoor => 2f,
                 MoveKind.RopeDown => 6f + 0.1f * Math.Max(0, dy),
+                MoveKind.Hook => 14f + 0.6f * MathF.Sqrt(dx * dx + dy * dy),
+                MoveKind.HookHang => 5f + 0.6f * MathF.Sqrt(dx * dx + dy * dy),
                 _ => 1f,
             };
             if (s.Kind is not (MoveKind.Dig or MoveKind.OpenDoor or MoveKind.CloseDoor))

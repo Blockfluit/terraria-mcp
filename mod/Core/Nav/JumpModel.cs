@@ -107,7 +107,7 @@ public static class JumpModel
         return baseProfile with
         {
             MaxJumpUp = maxUp, MaxJumpGap = reach.Max(), JumpReach = reach, MaxWaterJumpUp = WaterJumpUp(),
-            ArcU = arcU, ArcRise = arcRise,
+            ArcU = arcU, ArcRise = arcRise, Physics = phys,
         };
     }
 

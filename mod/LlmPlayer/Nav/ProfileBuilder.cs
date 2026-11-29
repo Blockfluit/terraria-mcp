@@ -17,7 +17,8 @@ namespace LlmPlayer.Nav;
 /// <item>Extra jumps (bottles), wings and rocket boots are ignored; run boots too (maxRunSpeed only).</item>
 /// <item>SafeFallTiles = 25 + extraFall (vanilla's damage threshold, measured) - 1 margin (<see cref="FallBreak"/>), or
 /// <see cref="FallBreak.ExtraJumpSafeFall"/> with an extra jump ready (the fall-break reflex jumps before landing);
-/// NoFallDamage = noFallDmg or wings equipped (vanilla skips fall damage for both). RopeCount = rope items (RopeDown).</item>
+/// NoFallDamage = noFallDmg or wings equipped (vanilla skips fall damage for both). RopeCount = rope items (RopeDown).
+/// Hook = the equipped grappling hook's reach and speeds (<see cref="HookGear"/>).</item>
 /// <item>Breath: MaxSubmergedSteps from breathMax × breathCDMax (<see cref="BreathMath"/>; Breathing Reed / Diving
 /// Gear raise breathCDMax); WaterBreathing = gills or merfolk (no breath loss at all).</item>
 /// <item>CanSwim (<see cref="CanSwim"/>): without it the pathfinder treats water like vanilla does for a player
@@ -119,6 +120,8 @@ public static class ProfileBuilder
             NoFallDamage = p.noFallDmg || p.equippedWings != null,
             ExtraJump = ExtraJumpReady(p),
             RopeCount = allowBuild ? HeldItemLease.RopeCount(p) : 0,
+            // The equipped grappling hook (hook moves: only single-latch hooks, see HookGear).
+            Hook = HookGear.Equipped(p),
             PickPower = allowDig ? HeldItemLease.PickPower(p) : 0,
             CanChopCactus = allowDig && ChopTreeTask.BestAxe(p) >= 0,
             // How far the axe really reaches (tileBoost: -1 for Copper/Tin), so planned cuts are ones it can make.

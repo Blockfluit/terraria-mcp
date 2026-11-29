@@ -278,6 +278,8 @@ public static class Pathfinder
     private struct Node
     {
         public int X, Y, Parent, Builds, DigStart, DigCount, WX, WY;
+        /// <summary>Hook / HookHang: the tile the hook is thrown at (<see cref="PathStep.Aim"/>).</summary>
+        public int AX, AY;
         /// <summary>Steps from the start, and the nearest earlier node on the chain to here whose step dug
         /// tiles (0 = none: the start never digs), for <c>CollectRecentDigs</c>.</summary>
         public int Depth, DigAnc;
@@ -293,7 +295,7 @@ public static class Pathfinder
         public MoveKind Kind;
     }
 
-    private const int Sinking = -1;
+    private const int Sinking = -1, HangLeft = -2, HangRight = -3;
 
     private sealed class Search : IDisposable
     {
@@ -420,7 +422,7 @@ public static class Pathfinder
                 ref var n = ref _nodes[ni];
                 if (n.Closed) continue;
                 n.Closed = true;
-                if (_o.BestEffort && !n.Built && CanEnd(n) && H(n.X, n.Y) < closestH)
+                if (_o.BestEffort && !n.Built && n.Kind != MoveKind.HookHang && CanEnd(n) && H(n.X, n.Y) < closestH)
                 {
                     closestH = H(n.X, n.Y);
                     closest = ni;
@@ -549,7 +551,8 @@ public static class Pathfinder
                     continue;
                 }
                 steps.Add(new PathStep(new TilePoint(n.X, n.Y), n.Kind,
-                    n.HasWork ? new TilePoint(n.WX, n.WY) : null));
+                    n.HasWork ? new TilePoint(n.WX, n.WY) : null,
+                    n.Kind is MoveKind.Hook or MoveKind.HookHang ? new TilePoint(n.AX, n.AY) : null));
             }
             if (_o.CloseDoorsBehind) AddDoorCloses(steps);
             int maxSub = 0;
@@ -723,9 +726,13 @@ public static class Pathfinder
         /// current water jump, or <see cref="Sinking"/> (the default: falling or walking into liquid sinks).
         /// Ignored (0) anywhere else.</param>
         private void Add(int parent, int x, int y, int builds, bool built, float cost, MoveKind kind,
-            bool withDigs = false, int wx = 0, int wy = 0, bool hasWork = false, bool door = false, int rise = Sinking)
+            bool withDigs = false, int wx = 0, int wy = 0, bool hasWork = false, bool door = false, int rise = Sinking,
+            int ax = 0, int ay = 0)
         {
             if (built || !Afloat(x, y)) rise = 0;
+            // A body hanging on its hook is its own state (per side of the latched tile): it must not shadow, or be
+            // shadowed by, a stand or a platform built at the same cell.
+            if (kind == MoveKind.HookHang) rise = HookSim.HangSide(new TilePoint(x, y), new TilePoint(wx, wy)) < 0 ? HangLeft : HangRight;
             // A block (platforms ran out) right above water/honey seals the surface (MovementProfile.SealLiquid).
             if (hasWork && kind is MoveKind.BuildPlatform or MoveKind.BuildDown && !_p.SealLiquid && !_p.BuildIsPlatform(builds)
                 && SealsLiquid(wx, wy))
@@ -835,7 +842,7 @@ public static class Pathfinder
             {
                 Depth = depth, DigAnc = digAnc,
                 X = x, Y = y, G = g, Parent = parent, Builds = builds, Built = built, Kind = kind, Sub = sub, Rise = rise, T = t,
-                DigStart = digStart, DigCount = digCount, HasWork = hasWork, WX = wx, WY = wy, Door = door,
+                DigStart = digStart, DigCount = digCount, HasWork = hasWork, WX = wx, WY = wy, Door = door, AX = ax, AY = ay,
             };
             _open.Enqueue(idx, g + _hw * H(x, y));
         }
@@ -1222,9 +1229,10 @@ public static class Pathfinder
             if (!built && !HasSupport(x, y))
             {
                 // Mid-air (e.g. the start while jumping): the only thing that can happen is falling. A start hanging on a
-                // rope (a ride that was interrupted) may also ride on.
+                // rope (a ride that was interrupted) may also ride on; a body hanging on its hook may hook on.
                 if (ni == 0) Climb(ni, x, y, builds, hanging: true);
                 if (ni == 0) RopeExtend(ni, x, y, builds);
+                if (ni == 0 ? _o.StartHook != null : n.Kind == MoveKind.HookHang) Hooks(ni, x, y, builds, hanging: true);
                 if (FallScan(x, y, out int ly, out bool lq) && (lq || FallOk(ly - y)))
                     Add(ni, x, ly, builds, false, FallCost(ly - y), MoveKind.Fall);
                 return;
@@ -1242,7 +1250,207 @@ public static class Pathfinder
             BuildDown(ni, x, y, builds, built);
             if (!built) RopeDown(ni, x, y, builds);
             Climb(ni, x, y, builds, hanging: false, built);
+            if (!built) Hooks(ni, x, y, builds, hanging: false);
         }
+
+        // ---- grappling hook ------------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// Cost of a hook move, from its measured time (a walked tile, cost 1, is ~5.3 ticks): stopping centred for the
+        /// throw (~15 ticks), per tile the flight and the pull (11.5 and 11 px/tick: ~2.9 ticks a tile), waiting for the
+        /// pull to come to rest (~15: the jump off needs exact rest) and the jump off onto the stand (~30). Engine: a
+        /// 17-tile hook across a gap took ~110 ticks (cost 24 here). So a hook never undercuts running and jumping the
+        /// same way (seen in the engine with a lower base: a hook over four 2-row stairs, slower than running them), and
+        /// wins against a platform pillar (<see cref="BuildCost"/> 4 a row; engine: 20-row cliff 5.8 s vs 12.1 s) or
+        /// dug steps (9 a column). A hang (no stop, no rest, no jump) is cheaper.
+        /// </summary>
+        private const float HookBase = 11f, HookHangBase = 5f, HookPerTile = 0.6f, HookOffCost = 3f;
+        /// <summary>Hook shots simulated per search at most (each a flight, a pull and maybe a jump: ~10 µs), and per node.</summary>
+        private const int MaxHookSims = 2500, MaxHookTries = 8, MaxHookMoves = 4;
+        /// <summary>A hook move must bring the body at least this much closer to the goal (estimate): hooks to ledges
+        /// that lead nowhere aren't worth simulating.</summary>
+        private const float MinHookGain = 4f;
+        private int _hookSims;
+        private PlayerPhysics _phys => _p.Physics ?? PlayerPhysics.Vanilla;
+        private FlagGrid? _flagGrid;
+        private readonly List<(float Score, TilePoint Aim)> _hookCands = new();
+
+        /// <summary>The tiles as the search knows them, for <see cref="HookSim"/>: the real tile (its shape matters to
+        /// a body sliding on it), but deadly or unknown wherever the search's cache says so (liquid beside a hazard,
+        /// unseen cells under liquid).</summary>
+        private sealed class FlagGrid(TileCache t) : ITileGrid
+        {
+            public TileInfo Get(int x, int y)
+            {
+                ushort f = t.F(x, y);
+                if ((f & TileCache.Unknown) != 0) return new TileInfo(TileKind.Unknown);
+                if ((f & TileCache.Deadly) != 0) return new TileInfo(TileKind.Hazard);
+                return t.Raw(x, y);
+            }
+        }
+
+        /// <summary>
+        /// Grappling-hook moves from the body at (x, y), standing centred or hanging on its hook (the equipped hook's
+        /// numbers: <see cref="MovementProfile.Hook"/>; everything is simulated with <see cref="HookSim"/> on the known
+        /// tiles, so a planned shot latches the tile it is aimed at, the pull touches nothing it must not and the body
+        /// ends where the plan says):
+        /// <list type="bullet">
+        /// <item>Hook: the lip of a ledge or a platform in reach (a standable tile, open above and on the side facing
+        /// the body): pulled beside it, then a jump off the hook onto the stand on top of it. Up a cliff, across a gap
+        /// onto the far rim, up to a platform.</item>
+        /// <item>HookHang: a wall tile (the first block met sideways at its row, open on the body's side): pulled beside
+        /// it and left hanging there, to hook on from (the opposite wall higher up: a shaft is climbed in a zigzag; the
+        /// same wall only gives a row or two a shot, measured) or to let go where the fall is safe. Never a hang with
+        /// floor under it (that is a stand).</item>
+        /// </list>
+        /// Only where it gains at least <see cref="MinHookGain"/> on the goal, the best few per node. A hang is planned
+        /// only as a way on: the search never ends on one.
+        /// </summary>
+        private void Hooks(int ni, int x, int y, int builds, bool hanging)
+        {
+            if (_p.Hook is not { Single: true } hook || !_o.AllowHook || _hookSims >= MaxHookSims) return;
+            float sx, sy;
+            if (!hanging) (sx, sy) = HookSim.StandPx(new TilePoint(x, y));
+            else if (ni == 0) (sx, sy) = (_o.StartLeftPx, _o.StartTopPx);
+            else
+            {
+                var at = new TilePoint(_nodes[ni].WX, _nodes[ni].WY);
+                int hs = HookSim.HangSide(new TilePoint(x, y), at);
+                if (hs == 0) return;
+                (sx, sy) = HookSim.HangPx(at, hs);
+            }
+            float cx = sx + PlayerPhysics.HitboxWidthPx / 2f, cy = sy + PlayerPhysics.HitboxHeightPx / 2f;
+            float reach = hook.PlanReachTiles, here = H(x, y);
+            // (From a hang every row counts: along the wall it hangs on, a shot gains a row or two.)
+            // A walk that starts hanging (a hook move that ended somewhere else than planned) takes any way off the hook:
+            // also to a stand below or farther from the goal.
+            bool stranded = hanging && ni == 0;
+            float minGain = stranded ? float.NegativeInfinity : hanging ? 1f : MinHookGain;
+            int below = stranded ? (int)reach : 3;
+            int r = (int)reach, cxT = (int)MathF.Floor(cx / 16f), cyT = (int)MathF.Floor(cy / 16f);
+            _hookCands.Clear();
+
+            bool InReach(int tx, int ty)
+            {
+                float dx = tx + 0.5f - cx / 16f, dy = ty + 0.5f - cy / 16f;
+                return dx * dx + dy * dy <= reach * reach;
+            }
+
+            // Tiles to throw at. Lips: a standable tile with open cells above it and beside it on the body's side (a
+            // platform's every tile).
+            for (int ty = cyT - r; ty <= cyT + below; ty++)
+                for (int tx = cxT - r; tx <= cxT + r; tx++)
+                {
+                    if (!InReach(tx, ty) || !IsLip(tx, ty, cx, out int side)) continue;
+                    float gain = here - H(side < 0 ? tx - 1 : tx, ty - 1);
+                    if (gain >= minGain) _hookCands.Add((-gain, new TilePoint(tx, ty)));
+                }
+            // Walls: per row, the first block met to either side of the body's column.
+            for (int ty = cyT - r; ty <= (stranded ? cyT + below : cyT - 1); ty++)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    // side: where the body would hang relative to the tile (the wall is on the body's other side).
+                    int tx = cxT;
+                    bool found = false;
+                    for (int k = 0; k <= r; k++, tx -= side)
+                    {
+                        ushort f = _t.F(tx, ty);
+                        if ((f & (TileCache.Unknown | TileCache.Deadly | TileCache.Liquid | TileCache.Plat)) != 0) break;
+                        if ((f & TileCache.Block) == 0) continue;
+                        found = true;
+                        break;
+                    }
+                    if (!found || !InReach(tx, ty)) continue;
+                    var node = HookSim.HangTile(new TilePoint(tx, ty), side);
+                    float gain = here - H(node.X, node.Y);
+                    if (gain >= minGain) _hookCands.Add((-gain + 0.5f, new TilePoint(tx, ty)));
+                }
+            if (_hookCands.Count == 0) return;
+            _hookCands.Sort(static (a, b) => a.Score.CompareTo(b.Score));
+
+            var g = _flagGrid ??= new FlagGrid(_t);
+            int shots = 0, pulls = 0;
+            _hookSeen.Clear();
+            _hookMoves.Clear();
+            foreach (var c in _hookCands)
+            {
+                if (shots >= MaxHookShots || pulls >= MaxHookTries || _hookSims >= MaxHookSims) break;
+                shots++;
+                // What the throw really latches (the first tile its flight touches): often not the tile aimed at, and
+                // the same tile for many aims.
+                if (HookSim.Shoot(g, cx, cy, c.Aim, hook, out int flight, hanging ? _phys : null) is not { } latch) continue;
+                if (_hookSeen.Contains(latch)) continue;
+                _hookSeen.Add(latch);
+                pulls++;
+                _hookSims++;
+                // Thrown from a hang the old latch lets go at once: the body falls while the new hook flies.
+                float px = sx, py = sy;
+                if (hanging)
+                {
+                    if (HookSim.Drop(g, sx, sy, flight + 1, _phys) is not { } fell) continue;
+                    (px, py) = fell;
+                }
+                if (HookSim.Pull(g, px, py, latch, hook) is not { } rest) continue;
+                float ddx = latch.X * 16 + 8 - cx, ddy = latch.Y * 16 + 8 - cy, dist = MathF.Sqrt(ddx * ddx + ddy * ddy) / 16f;
+                bool added = false;
+                if (IsLip(latch.X, latch.Y, cx, out int ls))
+                {
+                    // Onto the stand on top of the tile: the side the body hangs on first.
+                    for (int k = 0; k < 2 && !added; k++)
+                    {
+                        int tx = (ls < 0) == (k == 0) ? latch.X - 1 : latch.X, ty = latch.Y - 1;
+                        if (!BodyClear(tx, ty) || BodyHas(tx, ty, TileCache.Liquid) || !StandsOn(tx, ty)) continue;
+                        if ((tx == x && ty == y) || here - H(tx, ty) < minGain) continue;
+                        if (HookSim.JumpOff(g, rest.X, rest.Y, new TilePoint(tx, ty), _phys) == null) continue;
+                        _hookMoves.Add((here - H(tx, ty), new TilePoint(tx, ty), latch, c.Aim, HookBase + HookPerTile * dist + HookOffCost, MoveKind.Hook));
+                        added = true;
+                    }
+                }
+                if (!added && (_t.F(latch.X, latch.Y) & TileCache.Plat) == 0)
+                {
+                    // Left hanging beside the wall tile, exactly as HangPx says (a body stopped short hangs somewhere
+                    // the next shot can't be planned from) and with nothing under it (else it is a stand).
+                    int side = rest.X + PlayerPhysics.HitboxWidthPx / 2f < latch.X * 16 + 8 ? -1 : 1;
+                    var (hx, hy) = HookSim.HangPx(latch, side);
+                    var node = HookSim.HangTile(latch, side);
+                    if (MathF.Abs(rest.X - hx) > 1.5f || MathF.Abs(rest.Y - hy) > 1.5f || HasSupport(node.X, node.Y)) continue;
+                    if (here - H(node.X, node.Y) < minGain) continue;
+                    _hookMoves.Add((here - H(node.X, node.Y), node, latch, c.Aim, HookHangBase + HookPerTile * dist, MoveKind.HookHang));
+                }
+            }
+            // The best few by what they really gain (the stands first: a hang is only a way on).
+            _hookMoves.Sort(static (a, b) => (b.Gain + (b.Kind == MoveKind.Hook ? 2f : 0f)).CompareTo(a.Gain + (a.Kind == MoveKind.Hook ? 2f : 0f)));
+            int moves = 0, hangs = 0;
+            foreach (var mv in _hookMoves)
+            {
+                if (moves >= MaxHookMoves) break;
+                if (mv.Kind == MoveKind.HookHang && ++hangs > 2) continue;
+                Add(ni, mv.Pos.X, mv.Pos.Y, builds, false, mv.Cost, mv.Kind, wx: mv.Latch.X, wy: mv.Latch.Y, hasWork: true, ax: mv.Aim.X, ay: mv.Aim.Y);
+                moves++;
+            }
+        }
+
+        private readonly List<(float Gain, TilePoint Pos, TilePoint Latch, TilePoint Aim, float Cost, MoveKind Kind)> _hookMoves = new();
+        private const int MaxHookShots = 40;
+        private readonly List<TilePoint> _hookSeen = new();
+
+        /// <summary>A tile whose top a body pulled beside it can jump onto: standable (not a slope or half block), open
+        /// above, and open beside it on the body's side (<paramref name="side"/>: -1 the body is to its left; a
+        /// platform is passed through, so any side does).</summary>
+        private bool IsLip(int tx, int ty, float cx, out int side)
+        {
+            side = tx * 16 + 8 > cx ? -1 : 1;
+            ushort f = _t.F(tx, ty);
+            if ((f & TileCache.Stand) == 0 || (f & (TileCache.Deadly | TileCache.Unknown | TileCache.Liquid | TileCache.LowTop)) != 0) return false;
+            return Open(tx, ty - 1) && ((f & TileCache.Plat) != 0 || Open(tx + side, ty));
+        }
+
+        /// <summary>Plain open cell: no block, platform, liquid, hazard or unknown.</summary>
+        private bool Open(int x, int y) =>
+            (_t.F(x, y) & (TileCache.Block | TileCache.Plat | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown)) == 0;
+
+        /// <summary>Tiles (not this path's builds) hold the body at (x, y).</summary>
+        private bool StandsOn(int x, int y) => ((_t.F(x, y + 1) | _t.F(x + 1, y + 1)) & TileCache.Stand) != 0;
 
         /// <summary>Base cost of a rope descent (rigging, grabbing) and per row: a 60-row drop costs ~12, a BuildDown
         /// staircase over the same drop ~150.</summary>
@@ -2342,6 +2550,9 @@ public static class Pathfinder
 
         /// <summary>The tile's kind, read through (only the lava rules ask, for cells already known to be Deadly).</summary>
         public TileKind Kind(int x, int y) => _g.Get(x, y).Kind;
+
+        /// <summary>The tile itself (uncached).</summary>
+        public TileInfo Raw(int x, int y) => _g.Get(x, y);
 
         /// <summary>Is the tile a cobweb (<see cref="TileInfo.Web"/>)? Cached like <see cref="Hot"/>.</summary>
         public bool Web(int x, int y)

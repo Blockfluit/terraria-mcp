@@ -39,7 +39,7 @@ public static class TaskCommands
         CommandRouter.Register("move_to", p =>
         {
             bool dig = Params.Bool(p, "allow_dig", true), build = Params.Bool(p, "allow_build", true), torches = Params.Bool(p, "torches", true),
-                defend = Params.Bool(p, "defend", true), passing = Params.Bool(p, "passing_fire", true);
+                defend = Params.Bool(p, "defend", true), passing = Params.Bool(p, "passing_fire", true), hook = Params.Bool(p, "allow_hook", true);
             int reserve = Params.Has(p, "platform_reserve") ? Params.Int(p, "platform_reserve") : MoveToTask.DefaultPlatformReserve;
             if (reserve < 0 || reserve > 9999) throw new CommandError(ErrorCodes.BadParams, "platform_reserve must be 0..9999");
             MoveToTask task;
@@ -50,7 +50,7 @@ public static class TaskCommands
                     throw new CommandError(ErrorCodes.BadParams, $"no entity {id} (ids come from get_entities)");
                 if (!Visibility.IsEntityVisible(e))
                     throw new CommandError(ErrorCodes.NotVisible, $"entity {id} is not visible");
-                task = new MoveToTask(id, dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing };
+                task = new MoveToTask(id, dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing, AllowHook = hook };
             }
             else
             {
@@ -63,9 +63,9 @@ public static class TaskCommands
                     ? new MoveToTask(chest.Goal, dig, build, chest.Tolerance)
                     {
                         Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing,
-                        GoalSet = chest.Stands, DigToGoal = chest.Stands == null && dig, ExplainFailure = chest.Explain,
+                        AllowHook = hook, GoalSet = chest.Stands, DigToGoal = chest.Stands == null && dig, ExplainFailure = chest.Explain,
                     }
-                    : new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing };
+                    : new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing, AllowHook = hook };
             }
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };

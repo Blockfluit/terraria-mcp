@@ -108,6 +108,8 @@ public struct MetricSample
     /// <summary>Stopping is expected now: the current step works a tile, a door, a rope, goes straight up/down, an
     /// item is in use, or the path's end is within a few tiles.</summary>
     public bool PlannedWait;
+    /// <summary>What a full stop right now would be about (see <see cref="StopCause"/>); null = unknown.</summary>
+    public string? StopCause;
     /// <summary>Standing on flat ground (no slope or half block under the feet, not in liquid).</summary>
     public bool Flat;
     public bool InWeb;
@@ -368,7 +370,11 @@ public sealed class PlayMetrics
             if (still)
             {
                 Add(k, Metric.StoppedTicks, 1);
-                if (_wasRunning && !_stopped) Add(k, Metric.Stops, 1, example: true);
+                if (_wasRunning && !_stopped)
+                {
+                    Add(k, Metric.Stops, 1, example: true);
+                    NoteStopCause(k, s.StopCause ?? "unknown");
+                }
                 _stopped = true;
             }
             else _stopped = false;
@@ -511,6 +517,25 @@ public sealed class PlayMetrics
         return v;
     }
 
+    // ---- why the walk stopped -----------------------------------------------------------------------------------------
+
+    private const int MaxStopCauses = 4000;
+    private readonly List<(long Tick, int Kind, string Cause)> _stopCauses = new(MaxStopCauses);
+
+    private void NoteStopCause(int kind, string cause)
+    {
+        if (_stopCauses.Count >= MaxStopCauses) _stopCauses.RemoveRange(0, MaxStopCauses / 4);
+        _stopCauses.Add((_now, kind, cause));
+    }
+
+    /// <summary>Full stops by cause for a kind (-1: all kinds) in the window, most frequent first.</summary>
+    public List<(string Cause, int Count)> StopCauses(int kind, bool recent)
+    {
+        long since = recent ? _now - (long)WindowBuckets * BucketTicks : long.MinValue;
+        return _stopCauses.Where(c => c.Tick >= since && (kind < 0 || c.Kind == kind)).GroupBy(c => c.Cause)
+            .Select(g => (g.Key, g.Count())).OrderByDescending(g => g.Item2).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+    }
+
     // ---- the report -------------------------------------------------------------------------------------------------
 
     /// <summary>The numbers for one window: per kind (non-zero counters plus derived percentages), the total, the
@@ -533,7 +558,7 @@ public sealed class PlayMetrics
             if (v.All(x => x == 0)) continue;
             allTicks += v[(int)Metric.Ticks];
             kinds[_kinds[k]] = View(v);
-            Flag(_kinds[k], k, v, flags);
+            Flag(_kinds[k], k, v, flags, recent);
         }
         long idle = _kindIndex.TryGetValue("idle", out int ik) ? Sum(ik, Metric.Ticks, recent) : 0;
         if (allTicks >= 3600 && idle >= 1800 && idle * 100 / allTicks >= 25)
@@ -542,7 +567,10 @@ public sealed class PlayMetrics
         if (deaths > 0) flags.Add((1000 + deaths, $"{deaths} death(s): {string.Join("; ", _deaths)}"));
         long span = recent ? Math.Min(_now - _sessionStart, (long)WindowBuckets * BucketTicks) : _now - _sessionStart;
         return new MetricsReport(window, Math.Round(Math.Max(0, span) / 60.0, 1), Math.Round(total[(int)Metric.WallUs] / 1e6, 1),
-            flags.OrderByDescending(f => f.Score).Take(10).Select(f => f.Text).ToList(), View(total), kinds, _deaths.ToList());
+            flags.OrderByDescending(f => f.Score).Take(10).Select(f => f.Text).ToList(), View(total), kinds, _deaths.ToList())
+        {
+            StopCauses = StopCauses(-1, recent).ToDictionary(c => c.Cause, c => c.Count),
+        };
     }
 
     /// <summary>One compact line for the client log: the window's totals and its flags.</summary>
@@ -601,7 +629,7 @@ public sealed class PlayMetrics
     public const double SlowPctFlag = 5, StopsPerMinFlag = 3, UptimePctFlag = 60, DodgeNoAttackPctFlag = 40,
         DodgeHitPctFlag = 40, DeadSwingPctFlag = 15, StillPctFlag = 30, WalkPerRouteFlag = 1.5;
 
-    private void Flag(string kind, int k, long[] v, List<(double, string)> flags)
+    private void Flag(string kind, int k, long[] v, List<(double, string)> flags, bool recent = false)
     {
         long V(Metric m) => v[(int)m];
         void F(double score, string text, Metric ex) => flags.Add((score, text + Example(k, ex)));
@@ -612,7 +640,12 @@ public sealed class PlayMetrics
             F(Pct(slow, path) / SlowPctFlag, $"{kind}: {Pct(slow, path):0}% of path ticks below half speed on flat ground ({slow} of {path})", Metric.SlowTicks);
         long stops = V(Metric.Stops);
         if (path >= 600 && stops >= 3 && stops * 3600.0 / path >= StopsPerMinFlag)
-            F(stops * 3600.0 / path / StopsPerMinFlag, $"{kind}: {stops} full stops mid-path ({stops * 3600.0 / path:0.0} per minute of walking)", Metric.Stops);
+        {
+            // The top two causes (StopCause): which step or event the walk stopped for.
+            var causes = StopCauses(k, recent);
+            string why = causes.Count == 0 ? "" : "; mostly " + string.Join(", ", causes.Take(2).Select(c => $"{c.Cause} {c.Count}"));
+            F(stops * 3600.0 / path / StopsPerMinFlag, $"{kind}: {stops} full stops mid-path ({stops * 3600.0 / path:0.0} per minute of walking{why})", Metric.Stops);
+        }
         long web = V(Metric.WebTicks);
         if (web >= 30) F(web / 30.0, $"{kind}: {web} ticks wading through cobwebs (speed ~1/3; any swing breaks one)", Metric.WebTicks);
         long sw = V(Metric.RouteSwitches), osc = V(Metric.Oscillations);
@@ -675,7 +708,78 @@ public sealed class PlayMetrics
 /// tiles, wallS in seconds) plus derived values: seconds, slowPct, uptimePct, dodgeNoAttackPct, dodgeHitPct,
 /// deadSwingPct, stillPct, walkPerStraight, walkPerRoute, stopsPerMin.</param>
 public sealed record MetricsReport(string Window, double GameSeconds, double WallSeconds, List<string> Flags,
-    Dictionary<string, double> Total, Dictionary<string, Dictionary<string, double>> Kinds, List<string> Deaths);
+    Dictionary<string, double> Total, Dictionary<string, Dictionary<string, double>> Kinds, List<string> Deaths)
+{
+    /// <summary>Full stops mid-path by cause (all kinds): "replan" (a new path took over within the last half second),
+    /// "after reflex" (a reflex had the controls just before), "torch" (the walk pauses to place one), "before Dig" /
+    /// "before BuildPlatform" / ... (the next steps work a tile, a door, a rope, a hook), "Walk→Jump" (the step it
+    /// stopped in and the next move of another kind), "path end" (the last steps of the path).</summary>
+    public Dictionary<string, int> StopCauses { get; init; } = new();
+}
+
+/// <summary>Stops the walk has to make (not counted as full stops mid-path).</summary>
+public static class PlannedStop
+{
+    /// <summary>The body stands at (or within a tile of) the stand the next step works from: a dig, a build, a door, a
+    /// rope or a hook starts from a standstill there, so coming to rest is the plan. (The stop used to be counted while
+    /// the last walk step before the work was still the current one: in the real-terrain fuzz a quarter of all "full
+    /// stops" were these.)</summary>
+    /// <summary>Ticks after a work step ended during which a stop still belongs to it (the landing on the platform a
+    /// climb just placed: a third of the "full stops" in the real-terrain fuzz).</summary>
+    public const int AfterWorkTicks = 12;
+
+    public static bool IsWork(Nav.MoveKind k) =>
+        k is not (Nav.MoveKind.Walk or Nav.MoveKind.StepUp or Nav.MoveKind.Jump or Nav.MoveKind.Fall or Nav.MoveKind.DropThrough or Nav.MoveKind.Swim);
+
+    public static bool BeforeWork(IEnumerable<Nav.PathStep> steps, int tx, int ty)
+    {
+        Nav.PathStep? cur = null;
+        foreach (var s in steps)
+        {
+            if (cur == null)
+            {
+                cur = s;
+                continue;
+            }
+            bool work = s.Kind is not (Nav.MoveKind.Walk or Nav.MoveKind.StepUp or Nav.MoveKind.Jump or Nav.MoveKind.Fall or Nav.MoveKind.DropThrough or Nav.MoveKind.Swim);
+            return work && Math.Abs(cur.Value.Pos.X - tx) <= 1 && Math.Abs(cur.Value.Pos.Y - ty) <= 1;
+        }
+        return false;
+    }
+}
+
+/// <summary>Names what a full stop mid-path is about, from the walk's state (pure; the host fills the inputs).</summary>
+public static class StopCause
+{
+    public const int ReplanTicks = 30, ReflexTicks = 45, Lookahead = 3;
+
+    /// <param name="ticksSincePlan">Ticks since the path being followed took over.</param>
+    /// <param name="ticksSinceReflex">Ticks since a reflex last owned the controls.</param>
+    /// <param name="torch">The walk is pausing to place a torch.</param>
+    /// <param name="steps">The steps not yet done, the current one first.</param>
+    public static string Of(int ticksSincePlan, int ticksSinceReflex, bool torch, IEnumerable<Nav.PathStep> steps)
+    {
+        if (torch) return "torch";
+        if (ticksSinceReflex <= ReflexTicks) return "after reflex";
+        if (ticksSincePlan <= ReplanTicks) return "replan";
+        Nav.MoveKind? cur = null;
+        int n = 0, left = 0;
+        string? next = null;
+        foreach (var s in steps)
+        {
+            left++;
+            if (n == 0) cur = s.Kind;
+            if (n++ > Lookahead) continue;
+            if (next != null) continue;
+            if (s.Kind is not (Nav.MoveKind.Walk or Nav.MoveKind.StepUp or Nav.MoveKind.Jump or Nav.MoveKind.Fall or Nav.MoveKind.DropThrough or Nav.MoveKind.Swim))
+                next = "before " + s.Kind;
+            else if (n > 1 && s.Kind != cur && s.Kind is not (Nav.MoveKind.Walk or Nav.MoveKind.StepUp)) next = $"{cur}→{s.Kind}";
+        }
+        if (cur == null) return "no path";
+        if (next != null) return next;
+        return left <= Lookahead + 1 ? "path end" : cur.Value.ToString();
+    }
+}
 
 /// <summary>
 /// Judges each tool swing, for <see cref="PlayMetrics.NoteToolSwing(bool, string?)"/>: a swing starts when the item
