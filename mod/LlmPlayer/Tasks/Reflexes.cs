@@ -324,11 +324,20 @@ public static class Reflexes
             case FireAction.Shoot:
             {
                 if (_weapon is not { } w) return false;
-                if (!_blindHeld) BlindShots++;
+                if (!_blindHeld)
+                {
+                    BlindShots++;
+                    _sweepIdx = _sweepTicks = _sweepHold = 0;
+                }
                 _blindHeld = true;
                 _loadout.ApplyAmmo(p);
                 bool held = _lease.Hold(p, w.Slot);
-                ControlState.Pending = CombatKit.AimAt(default, p, w, BlindAim(p, shot), fire: held, ref _lastUse, DefendShots);
+                // Sweep the aim up and down (a tile at a time) until something lands; keep the height that hits.
+                if (landed) _sweepHold = SweepHoldTicks;
+                if (_sweepHold > 0) _sweepHold--;
+                else if (++_sweepTicks >= SweepStepTicks) { _sweepTicks = 0; _sweepIdx = (_sweepIdx + 1) % Sweep.Length; }
+                var aim = BlindAim(p, shot) + new Vector2(0f, Sweep[_sweepIdx] * 16f);
+                ControlState.Pending = CombatKit.AimAt(default, p, w, aim, fire: held, ref _lastUse, DefendShots);
                 return true;
             }
             case FireAction.Light:
@@ -368,6 +377,9 @@ public static class Reflexes
     }
 
     private const float BlindAimTiles = 16f;
+    private static readonly int[] Sweep = { 0, -1, 1, -2, 2 };
+    private const int SweepStepTicks = 45, SweepHoldTicks = 120;
+    private static int _sweepIdx, _sweepTicks, _sweepHold;
     private const uint AlertRepeatTicks = 30 * 60;
     private static (string? Name, uint Tick) _lastAlert;
 

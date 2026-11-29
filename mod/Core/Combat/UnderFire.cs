@@ -40,7 +40,7 @@ public readonly record struct FireDecision(FireAction Action, int Dir, bool Aler
 /// ranged weapon: shoot back along the way the projectiles come in, like a player firing into the dark. Each hit landed
 /// keeps it going (the shooter is being hurt); it stops <see cref="ShootQuietTicks"/> after the last projectile hit or
 /// hit landed (the shooter died or lost sight), when auto-defend gets a target, or, after
-/// <see cref="ShootNoHitTicks"/> without landing anything, gives way to a retreat (once per episode).</item>
+/// <see cref="ShootNoHitTicks"/> without landing anything, gives way to a retreat (after which it may try again).</item>
 /// <item>Retreat: the next projectile hit with still nothing hit back (while auto-defend is shooting it gets
 /// <see cref="DefendGraceTicks"/> after the light first), or when nothing else is possible: walk away from the shooter until
 /// <see cref="RetreatTiles"/> from where the retreat started (out of its reach), <see cref="RetreatMaxTicks"/> passed,
@@ -124,6 +124,7 @@ public sealed class UnderFire
             if (far || i.RetreatBlocked || _now - _retreatStart >= RetreatMaxTicks)
             {
                 Retreating = false;
+                _shootFailed = false; // a new spot, a new angle: blind fire may try again on the next hit
                 return new FireDecision(FireAction.None, 0, alert, RetreatEnded: true);
             }
             return new FireDecision(FireAction.Retreat, _retreatDir, alert);

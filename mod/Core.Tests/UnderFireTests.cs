@@ -193,4 +193,17 @@ public class UnderFireTests
         Assert.Equal(FireAction.None, g.Tick(Calm() with { CanShoot = true, Targeting = true }).Action);
         Assert.False(g.Shooting);
     }
+
+    [Fact]
+    public void AfterARetreat_BlindFireMayTryAgain()
+    {
+        var g = new UnderFire();
+        var hit = Spike() with { CanLight = false, CanShoot = true };
+        g.Tick(hit);
+        g.Tick(hit);
+        for (int t = 1; t <= UnderFire.ShootNoHitTicks; t++) g.Tick(Calm() with { CanLight = false, CanShoot = true, RangedHit = t % 50 == 0, FromDir = 1 });
+        Assert.True(g.Retreating);
+        g.Tick(Calm() with { CanLight = false, CanShoot = true, RetreatBlocked = true });
+        Assert.Equal(FireAction.Shoot, g.Tick(hit).Action);
+    }
 }
