@@ -10,7 +10,14 @@ namespace LlmPlayer.Core.Combat;
 /// <param name="HitLanded">The player hit an NPC this tick (any weapon, any projectile).</param>
 /// <param name="Hurt">The player took a contact hit this tick. Projectile hits don't count: a shooter the defence can't
 /// hit kept it standing in the line of fire; <see cref="UnderFire"/> answers those.</param>
-public readonly record struct StallInputs(bool Engaged, bool TaskPaused, float Nearest, bool HitLanded, bool Hurt);
+/// <param name="Target">The defence has a target this tick: a hostile that can reach the player
+/// (<see cref="Reachability"/>) in the weapon's reach / range with the hit getting through. Fighting it is never a
+/// stall, even while the shots miss (seen in game: pick_up_items went on collecting while zombies and goblin archers
+/// attacked and nothing fought back).</param>
+/// <param name="HurtRecently">A hostile that can reach the player hurt it by contact within
+/// <see cref="ThreatRules.ReachContactTicks"/>.</param>
+public readonly record struct StallInputs(bool Engaged, bool TaskPaused, float Nearest, bool HitLanded, bool Hurt,
+    bool Target = false, bool HurtRecently = false);
 
 /// <param name="Suppress">Don't let auto-defend take (or keep) the controls this tick: the task runs.</param>
 /// <param name="Released">This tick the guard released the task (once per stall; see <see cref="DefendStall.FirstRelease"/>).</param>
@@ -61,7 +68,7 @@ public sealed class DefendStall
             return default;
         }
         _calm = 0;
-        bool useful = i.HitLanded || i.Hurt || i.Nearest <= ImminentTiles
+        bool useful = i.HitLanded || i.Hurt || i.Target || i.HurtRecently || i.Nearest <= ImminentTiles
             || (!float.IsPositiveInfinity(i.Nearest) && (float.IsPositiveInfinity(_closest) || i.Nearest <= _closest - CloseInTiles));
         if (useful)
         {

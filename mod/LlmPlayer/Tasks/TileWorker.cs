@@ -43,7 +43,7 @@ internal sealed class TileWorker
     private TilePoint _target;
     private IReadOnlySet<TilePoint>? _pending;
     private MoveToTask? _move;
-    private int _approaches, _swingTicks, _settleWait;
+    private int _approaches, _swingTicks, _settleWait, _noWalkWait;
 
     /// <summary>Ticks to let the player come to rest after arriving before judging reach again.</summary>
     private const int SettleTicks = 20;
@@ -63,6 +63,10 @@ internal sealed class TileWorker
     /// lava (<see cref="LavaRisk.UnsafeStand"/>: a platform over a pool, the edge of a pit with lava in it), whatever the
     /// tile; a tile with only such stands fails with a "lava risk" reason. For the LLM's own mining commands.</summary>
     public bool DryStands { get; init; }
+
+    /// <summary>Never walk: a tile out of reach from where the player stands (once it has come to rest) fails at once
+    /// (dig_column: the body stays in its column; walking there built platforms in the shaft).</summary>
+    public bool NoWalk { get; init; }
 
     /// <summary>Reason prefix of a tile given up because every stand in reach is in lava's way.</summary>
     public const string LavaRiskReason = "lava risk";
@@ -90,7 +94,7 @@ internal sealed class TileWorker
         StopMove(ctx);
         _target = target;
         _pending = pending;
-        _approaches = _swingTicks = _settleWait = _closer = 0;
+        _approaches = _swingTicks = _settleWait = _closer = _noWalkWait = 0;
         _swings.Reset();
         _working = false;
         Reason = null;
@@ -197,6 +201,14 @@ internal sealed class TileWorker
             _settleWait--;
             ControlState.Pending = default;
             return GameTaskStatus.Running;
+        }
+        if (_move == null && NoWalk)
+        {
+            ControlState.Pending = default;
+            if (!settled && ++_noWalkWait < 120) return GameTaskStatus.Running; // falling to the next floor first
+            return Fail(ctx, lavaAvoid != null
+                ? $"{LavaRiskReason}: lava could reach the stand once {_target} breaks (this task doesn't walk to another stand)"
+                : $"{_target} is out of reach from {here} (this task doesn't walk)");
         }
         if (_move == null)
         {

@@ -1,0 +1,108 @@
+{
+ "name": "run_plan pause_on hostile_near (control): the same Zombie with no cell around it pauses the plan",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true,
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 12,
+    "y": -1
+   }
+  ],
+  "god": true
+ },
+ "settle_s": 0.2,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false
+   }
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 20
+      }
+     }
+    ],
+    "pause_on": [
+     "hostile_near:14"
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "plan_paused",
+   "timeout_s": 15
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true
+   }
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "god": false,
+    "clear_hostiles": true
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "task": "paused",
+  "reason_contains": "hostile_near: Zombie"
+ }
+}

@@ -56,6 +56,7 @@ describe("registerTools", () => {
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
         "build_house", "check_housing", "shelter", "check_biome", "plant", "get_metrics",
+        "dig_column", "drain", "get_playbook",
         "run_plan", "edit_plan", "cancel_plan", "resume_plan", "get_plan",
       ].sort(),
     );
@@ -180,6 +181,33 @@ describe("registerTools", () => {
     expect(res.content[0].text).toContain("Insert");
   });
 
+  it("get_playbook lists the playbooks and returns one's Markdown, without calling the mod", async () => {
+    const conn = new FakeConn();
+    const client = await setup(conn);
+    const list = JSON.parse((await call(client, "get_playbook")).content[0].text);
+    expect(list.playbooks).toContainEqual({ name: "hellevator", title: expect.stringContaining("hellevator") });
+    const pb = JSON.parse((await call(client, "get_playbook", { name: "Hellevator" })).content[0].text);
+    expect(pb.name).toBe("hellevator");
+    for (const w of ["dig_column", "drain", "Recall Potion", "wall_liquid", "rope_bottom"]) expect(pb.text).toContain(w);
+    const bad = await call(client, "get_playbook", { name: "nope" });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain("hellevator");
+    expect(conn.calls).toHaveLength(0);
+  });
+
+  it("dig_column and drain point to the playbook and forward their params", async () => {
+    const conn = new FakeConn(() => ({ started: true }));
+    const client = await setup(conn);
+    const tools = (await client.listTools()).tools;
+    for (const n of ["dig_column", "drain"]) expect(tools.find((t) => t.name === n)!.description).toContain("get_playbook");
+    await call(client, "dig_column", { x: 100, to_y: 900, width: 3, drops: "rope" });
+    expect(conn.calls.at(-1)).toEqual({ method: "dig_column", params: { x: 100, to_y: 900, width: 3, drops: "rope" } });
+    const half = await call(client, "drain", { x: 1, y: 2, dump_x: 5 });
+    expect(half.isError).toBe(true);
+    await call(client, "drain", { x: 1, y: 2, method: "channel", column_x: 100 });
+    expect(conn.calls.at(-1)).toEqual({ method: "drain", params: { x: 1, y: 2, method: "channel", column_x: 100 } });
+  });
+
   it("wait_for_task polls until succeeded", async () => {
     let polls = 0;
     const conn = new FakeConn((method) => {
@@ -199,6 +227,21 @@ describe("registerTools", () => {
     expect(body.report).toMatchObject({ name: "move_to", status: "succeeded" });
   });
 
+  it("wait_for_task after an instant action does not hand out the earlier task's report as its result", async () => {
+    const conn = new FakeConn((method) =>
+      method === "get_task"
+        ? { current: null, lastFinished: { name: "move_to", status: "succeeded", reason: null }, instantActionSince: "sell" }
+        : {},
+    );
+    const client = await setup(conn);
+    const res = await call(client, "wait_for_task", { timeout_s: 5 });
+    expect(res.isError).toBeFalsy();
+    const body = JSON.parse(res.content[0].text);
+    expect(body.report).toBeNull();
+    expect(body.note).toContain("no task running: your last action (sell) was instant");
+    expect(body.last_finished).toMatchObject({ name: "move_to", status: "succeeded" });
+  });
+
   it("run_plan forwards steps, guards and conditions; refuses unknown methods without calling the mod", async () => {
     const conn = new FakeConn(() => ({ started: true, task: "run_plan", steps: 2, version: 1 }));
     const client = await setup(conn);
@@ -212,6 +255,26 @@ describe("registerTools", () => {
     const bad = await call(client, "run_plan", { steps: [{ method: "dev_setup" }] });
     expect(bad.isError).toBe(true);
     expect(conn.calls.length).toBe(1);
+  });
+
+  it("run_plan forwards on_fail (per step and as the plan default) and refuses unknown values", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "run_plan", steps: 3, version: 1 }));
+    const client = await setup(conn);
+    const steps = [
+      { method: "move_to", params: { x: 10, y: 20 }, on_fail: "stop" },
+      { method: "sell", params: { item: "Lens" } },
+      { method: "sell", params: { item: "Dirt Block" }, on_fail: "pause" },
+    ];
+    const args = { steps, on_fail: "skip", pause_on: ["life_below:0.5", "damage_above:80", "hits_above:5"] };
+    const res = await call(client, "run_plan", args);
+    expect(res.isError).toBeFalsy();
+    expect(conn.calls[0]).toEqual({ method: "run_plan", params: args });
+    expect((await call(client, "run_plan", { steps: [{ method: "sell", params: { item: "Lens" }, on_fail: "ignore" }] })).isError).toBe(true);
+    expect(conn.calls.length).toBe(1);
+    const d = (await client.listTools()).tools.find((t) => t.name === "run_plan")!.description!;
+    expect(d).toContain("on_fail");
+    expect(d).toContain("damage_above");
+    expect(d).toContain("skipped");
   });
 
   it("run_plan and the prompts tell the LLM to batch obvious sequences", async () => {
@@ -719,7 +782,7 @@ describe("registerTools", () => {
         "relocates", "relocations", "failedTunnels", "remembered across calls"])
         expect(tool?.description).toContain(s);
       expect(Object.keys((tool?.inputSchema as { properties: object }).properties).sort()).toEqual(
-        ["bias", "collect_pots", "direction", "max_platforms", "max_seconds", "radius", "stop_on", "torches",
+        ["avoid", "bias", "collect_pots", "direction", "ignore", "ignore_junk", "max_damage", "max_platforms", "max_seconds", "radius", "stop_on", "torches",
           "x_max", "x_min", "y_max", "y_min"],
       );
       for (const s of ["Steering", "legsToward", "progress", "inside the bounds", "default 0.7"]) expect(tool?.description).toContain(s);

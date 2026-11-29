@@ -40,7 +40,10 @@ namespace LlmPlayer.Tasks;
 /// then it steps or jumps out of the way (safe columns only, never dropping through the floor). It aims and swings/shoots; it switches
 /// to its weapon only after a tool swing in progress ends (<see cref="HeldItemLease.Hold"/> waits; meanwhile "use" is
 /// released, so the swing does end). The previously held item comes back (<see cref="EndDefense"/>) before the task
-/// ticks again, so a task lease that swapped a main-inventory tool into the hotbar finds it where it left it.</item>
+/// ticks again, so a task lease that swapped a main-inventory tool into the hotbar finds it where it left it.
+/// Only hostiles that can get at the player count (<see cref="CombatKit.CanReach"/>: no wall, closed door it can't open,
+/// gap or floor in between; shooters with a clear shot; tile passers always): user report "auto defense triggers even
+/// though the enemy can't physically reach me since there is a wall in between".</item>
 /// <item>Passing fire (<see cref="PassingTarget"/>, move_to <c>passing_fire</c>, default on): a walk the defence doesn't
 /// pause (defend false, a stalled defence released) still shoots / swings at auto-defend's target on plain walking steps,
 /// without stopping.</item>
@@ -48,7 +51,10 @@ namespace LlmPlayer.Tasks;
 /// within <see cref="RimGuard.AlertTiles"/> (a flyer within <see cref="RimGuard.FlyerAlertTiles"/>), auto-defend
 /// takes over even without a target in reach and walks away from the edge first (<c>rim_back_off</c>); dodges never go
 /// toward an edge closer than <see cref="RimGuard.DodgeRoomTiles"/>. In the air after a hit (or a defence's hop), when
-/// the trajectory would end in a fatal fall, it steers against the knockback (<c>rim_recover</c>), over every task.</item>
+/// the trajectory would end in a fatal fall (after a hit also: on the rim), it steers against the knockback
+/// (<c>rim_recover</c>), over every task. Pinned between the drop and walking attackers (the back-off can't pass them),
+/// it gets to their land side: through them while immune, or a jump over them (<see cref="RimEscape"/>,
+/// <c>rim_escape</c>); right at the edge the back-off's cooldown doesn't hold it.</item>
 /// <item>Under fire (<see cref="UnderFire"/>): repeated projectile hits with nothing hit back (a Spiked Jungle Slime
 /// shooting from the dark): a torch toward the shooter (so fair vision sees it and the defence shoots), then backing
 /// off out of its reach; a sticky recent event tells the LLM. Ranged shots are aimed above far targets by the drop
@@ -88,11 +94,14 @@ public static class Reflexes
     private static WeaponLoadout NewLoadout(Item? weapon, Item? ammo) =>
         new(weapon, ammo, fallback: true, AttackStrategy.Hold, who: "auto-defend", defend: true, fallbackWeapon: _defendFallback);
 
-    /// <summary>get_state's autoDefend: only while auto-defend's chosen ammo is low or gone ({ammo, left, low|out,
-    /// using}); null otherwise.</summary>
+    /// <summary>get_state's autoDefend: {off, note} while auto-defend is switched off (seen in the real game: a plan
+    /// left it off and nobody noticed for ten minutes of contact hits), {ammo, left, low|out, using} while its chosen
+    /// ammo is low or gone; null otherwise.</summary>
     public static object? StatusView()
     {
-        if (!LlmConfig.Current.AutoDefend || _loadout.Watch is not { } w || !(w.Low || w.Out)) return null;
+        if (!LlmConfig.Current.AutoDefend)
+            return new { Off = true, Note = "auto-defend is OFF: nothing fights back or dodges while you walk or work (set_reflexes {auto_defend: true} turns it on)" };
+        if (_loadout.Watch is not { } w || !(w.Low || w.Out)) return null;
         return new
         {
             Ammo = _loadout.AmmoName,
@@ -187,7 +196,8 @@ public static class Reflexes
         bool engaged = threat != null || view.Danger || rimAlert || incoming != null;
         var (nearest, nearestName) = NearestHostile(p, view);
         var stall = Stall.Tick(new StallInputs(engaged && cfg.AutoDefend, phase == TaskPhase.Defendable, nearest,
-            HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceContactHurt <= 1));
+            HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceContactHurt <= 1, Target: threat != null,
+            HurtRecently: CombatKit.TicksSinceContactHurt <= ThreatRules.ReachContactTicks));
         if (stall.Released) StallReleased(task, view, nearestName);
         if (stall.Reengaged)
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_reengaged", Name = nearestName, Distance = MathF.Round(nearest, 1), Paused = task?.Name });
@@ -217,9 +227,13 @@ public static class Reflexes
         if (d.Surface)
         {
             StopFire();
-            using var surf = Observe.Perf.Measure("reflex.surface");
-            return Surface(p, task, d.SurfaceStarted);
+            using (Observe.Perf.Measure("reflex.surface")) Surface(p, task, d.SurfaceStarted);
+            SurfaceFire(p, phase, threat);
+            return true;
         }
+        // Falling to death past a rope (a missed grab, a rope that ended, knocked off): steer onto it and hold Up.
+        using (Observe.Perf.Measure("reflex.rope_catch"))
+            if (RopeCatchTick(p, task)) return true;
         // Falling to death / into lava, or in lava, with a grappling hook equipped: hook the nearest bridge tile in reach.
         using (Observe.Perf.Measure("reflex.grapple"))
             if (GrappleTick(p, task)) return true;
@@ -256,18 +270,25 @@ public static class Reflexes
         using (Observe.Perf.Measure("reflex.dodge")) intent = Dodge(p, threat, view.Nearby, rim, incoming);
         // Off the rim first: walking away from the edge beats any dodge there (a dodge hop on the rim is what the next
         // hit's knockback throws over it).
-        if (rim.BackOff != 0 && recover == null)
+        // Once per episode (RimBackOffGate): a hit, the attacker on that side or a long walk hands the movement back to
+        // the fight, and no new back-off follows for a while (seen in instance 0: back-off and defence alternated at a
+        // lake edge, "rim_back_off edgeLeft 3" over and over, until the player died).
+        var gateMain = threat ?? Nearest(p, view.Nearby);
+        var gate = recover != null ? default : RimGate.Tick(new RimGateInputs(rim.BackOff,
+            gateMain == null ? 0 : Math.Sign(gateMain.Center.X - p.Center.X),
+            gateMain != null && CombatKit.Offset(p, gateMain).Length() <= RimBackOffGate.BlockTiles,
+            Hurt: CombatKit.TicksSinceHurt <= 1, Critical: Math.Min(rim.Left, rim.Right) < RimBackOffGate.CriticalTiles));
+        if (gate.Started)
         {
-            if (!_backingOff)
-            {
-                _backingOff = true;
-                RimBackOffs++;
-                Report(new { Kind = "rim_back_off", Dir = rim.BackOff, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
-                    $"reflex: backing off a fatal drop ({(rim.BackOff < 0 ? "left" : "right")}) before fighting");
-            }
-            intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, rim.BackOff);
+            RimBackOffs++;
+            Report(new { Kind = "rim_back_off", Dir = rim.BackOff, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
+                $"reflex: backing off a fatal drop ({(rim.BackOff < 0 ? "left" : "right")}) before fighting");
         }
-        else if (rim.BackOff == 0) _backingOff = false;
+        if (gate.Aborted) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "rim_back_off_end", Reason = "fighting here", EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right) });
+        if (gate.Dir != 0) intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, gate.Dir);
+        // Pinned between the drop and the attackers (the back-off can't get past them): through them while immune, or a
+        // jump over them, to the land side, where a hit's knockback goes inland (RimEscape).
+        if (recover == null) intent = RimEscapeTick(intent, p, task, view.Nearby, rim, incoming);
         if (recover is { } r) intent = intent with { Left = r < 0, Right = r > 0, Jump = false };
         if (threat != null && _weapon is { } w)
         {
@@ -295,7 +316,9 @@ public static class Reflexes
     /// DefendStall, a target the defence hasn't engaged yet) may shoot at in passing, without stopping: auto-defend's
     /// weapon and target (<see cref="CombatKit.DefendScan"/>: in reach / range with line of sight, fair vision), only
     /// with auto-defend on. Seen in game: "move_to: attack uptime 0% (hittable 976 ticks, weapon used 0)" walking
-    /// through goblins with defend false. The scan auto-defend made this tick is reused.
+    /// through goblins with defend false. The scan auto-defend made this tick is reused. A hostile that can't reach the
+    /// player (<see cref="CombatKit.CanReach"/>: behind a wall, across a gap) never pauses the walk, but passing fire
+    /// still shoots it when the hit gets through (<see cref="CombatKit.DefendView.Passing"/>).
     /// </summary>
     public static (NPC Npc, Weapon W)? PassingTarget(Player p)
     {
@@ -306,7 +329,7 @@ public static class Reflexes
             _scanView = _weapon != null ? CombatKit.DefendScan(p, _weapon) : default;
             _scanTick = Main.GameUpdateCount;
         }
-        if (_weapon is not { } w || _scanView.Target is not { } t) return null;
+        if (_weapon is not { } w || _scanView.Passing is not { } t) return null;
         _loadout.ApplyAmmo(p);
         _passingAmmo = true;
         return (t, w);
@@ -323,6 +346,28 @@ public static class Reflexes
     /// <summary>How the defence's own shots fall (wooden arrows drop): the aim is raised by as much, as attack does.
     /// Seen in a test: a Spiked Jungle Slime on the floor 15 tiles away took 1 hit of ~20 wooden arrows.</summary>
     private static readonly Ballistics DefendShots = new();
+
+    // ---- slow attrition (SiegeWatch) ----------------------------------------------------------------------------
+
+    /// <summary>Hits taken over minutes at one spot with nothing hit back (<see cref="SiegeWatch"/>).</summary>
+    public static readonly SiegeWatch Siege = new();
+
+    /// <summary>A hit taken (contact or projectile): feeds <see cref="Siege"/>; its alert is a sticky recent event and a
+    /// reflex {kind: "siege"} event naming the sources, with a hint for the Underworld's roof.</summary>
+    public static void NoteSiegeHit(Player p, string source)
+    {
+        float x = p.position.X / 16f, y = (p.position.Y + p.height) / 16f;
+        if (Siege.Hit(Main.GameUpdateCount, x, y, source) is not { } hits) return;
+        var task = TaskHost.Runner.CurrentTask;
+        string what = SiegeWatch.Summary(hits);
+        int tx = (int)x, ty = (int)y - 1;
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "siege", Hits = hits.Count, Sources = what, X = tx, Y = ty, Paused = task?.Name });
+        string hint = p.ZoneUnderworldHeight
+            ? "in the Underworld: at a shaft's end on the cavern roof go down now (explore down hangs a rope through the roof and stops above lava) (shelter {mode: \"box\"} only to heal up: nothing can be shot from inside the rock); elsewhere move where auto-defend can see them (docs: underworld-arrival playbook)"
+            : "light the area, fight from where you can see them, or leave this spot";
+        RecentEvents.Add($"attrition: {hits.Count} hits in a few minutes at ({tx},{ty}) with nothing hit back ({what})"
+            + (task != null ? $" during {task.Name}" : "") + $"; they come through blocks or from out of sight - {hint}", sticky: true);
+    }
 
     // ---- under fire -------------------------------------------------------------------------------------------------
 
@@ -645,7 +690,7 @@ public static class Reflexes
         public static readonly RimView None = new(int.MaxValue, int.MaxValue, false, 0);
     }
 
-    private static bool _backingOff;
+    private static readonly RimBackOffGate RimGate = new();
     private static bool _recovering;
 
     /// <summary>Times auto-defend backed off a rim / steered against knockback over a fatal drop since the game started.</summary>
@@ -665,7 +710,9 @@ public static class Reflexes
     /// reach): its knockback throws over a rim as well as a contact's.</param>
     private static RimView RimScan(Player p, List<NPC>? nearby, float nearestFlyer, bool shotIncoming = false)
     {
-        if (nearby == null || NoFallDamage(p) || p.mount.Active) return RimView.None;
+        // Under water no fall is fatal (vanilla restarts the fall while wet): backing off a "rim" on a lake's floor only
+        // kept the player from fighting (seen in play: rim_back_off spammed under a lake while a Nymph killed it).
+        if (nearby == null || NoFallDamage(p) || p.mount.Active || HeadInLiquid(p)) return RimView.None;
         var (sx, sy) = StateReader.StandingTile(p);
         int l, r;
         if (p.velocity.Y == 0f)
@@ -696,6 +743,51 @@ public static class Reflexes
         return new RimView(l, r, alert && near, alert && near ? back : 0);
     }
 
+    private static readonly RimEscape Escape = new();
+    private static bool _escapeJump;
+
+    /// <summary>Times the defence broke out from between a fatal drop and its attackers since the game started.</summary>
+    public static int RimEscapes { get; private set; }
+
+    /// <summary><see cref="RimEscape"/> with the game's inputs: when it decides to go, it owns the run and jump keys
+    /// (the aim and the weapon stay with the defence).</summary>
+    private static ControlIntent RimEscapeTick(ControlIntent intent, Player p, IGameTask<GameCtx>? task, List<NPC>? nearby, RimView rim,
+        List<EnemyMotion>? incoming)
+    {
+        if (nearby == null || nearby.Count == 0 || p.mount.Active || p.grappling[0] >= 0 || p.pulley
+            || (rim.Left == int.MaxValue && rim.Right == int.MaxValue && !Escape.Jumping))
+        {
+            Escape.Reset();
+            _escapeJump = false;
+            return intent;
+        }
+        var grid = new Observe.GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var (sx, sy) = StateReader.StandingTile(p);
+        int inland = rim.Left < rim.Right ? 1 : -1;
+        var enemies = new List<EnemyMotion>(nearby.Count + (incoming?.Count ?? 0));
+        foreach (var n in nearby) enemies.Add(CombatKit.Motion(n));
+        if (incoming != null) enemies.AddRange(incoming);
+        var d = Escape.Tick(new RimEscapeInputs(k, rim.Left, rim.Right, enemies, ContactPredictor.FloorBelow(grid, k),
+            p.immune ? p.immuneTime : 0, StepSafety.IsSafe(grid, new TilePoint(sx, sy), inland), BodySpace.Scan(grid, k).CeilingOrOpen));
+        if (d.Dir == 0)
+        {
+            _escapeJump = false;
+            return intent;
+        }
+        if (d.Started)
+        {
+            RimEscapes++;
+            Report(new { Kind = "rim_escape", How = d.Kind == RimEscapeKind.Over ? "over" : "through", d.Dir, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
+                $"reflex: pinned at a fatal drop - getting {(d.Kind == RimEscapeKind.Over ? "over" : "past")} the attackers to the {(d.Dir < 0 ? "left" : "right")}");
+        }
+        return intent with
+        {
+            Left = d.Dir < 0, Right = d.Dir > 0,
+            Jump = JumpPulse.Next(d.Jump, k.OnGround, p.velocity.Y, ref _escapeJump),
+        };
+    }
+
     private static int Shift(int edge, int by) => edge == int.MaxValue ? edge : Math.Max(0, edge + by);
 
     /// <summary>Walk away from a rim: the run key only (no jump: a hop would leave the ground the scan stands on),
@@ -717,9 +809,12 @@ public static class Reflexes
             return null;
         }
         if (!_recovering && CombatKit.TicksSinceHurt > 45 && !Arbiter.Defending) return null;
+        // A jump over the attackers (RimEscape) heads inland on a forecast of its own: only a hit's knockback overrides it.
+        if (!_recovering && Escape.Jumping && CombatKit.TicksSinceHurt > KnockbackTicks) return null;
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         float fallStartRow = p.fallStart + p.height / 16f - 1f;
-        int? dir = RimGuard.Recover(new Observe.GameTileGrid(p), k, ProfileBuilderPhysics(p), SafeFall(p), fallStartRow);
+        int? dir = RimGuard.Recover(new Observe.GameTileGrid(p), k, ProfileBuilderPhysics(p), SafeFall(p), fallStartRow,
+            keepOffRim: CombatKit.TicksSinceHurt <= KnockbackTicks);
         if (dir != null && !_recovering)
         {
             _recovering = true;
@@ -729,6 +824,9 @@ public static class Reflexes
         }
         return _recovering ? dir : null;
     }
+
+    /// <summary>A hit's knockback flight is over by then (about 18 ticks on level ground, longer off a hop).</summary>
+    private const int KnockbackTicks = 45;
 
     private static PlayerPhysics ProfileBuilderPhysics(Player p) => Nav.ProfileBuilder.Physics(p);
 
@@ -747,6 +845,14 @@ public static class Reflexes
         }
         var grid = new Observe.GameTileGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        // Hanging on a rope (a rope descent paused for the fight): a dodge step or hop lets go of it over the drop.
+        // Hold still and shoot; the descent goes on once the fight is over.
+        if (RopeRide.Hanging(k, grid))
+        {
+            _evasion.Reset();
+            _lastJump = false;
+            return intent;
+        }
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
         var others = new List<EnemyMotion>();
@@ -845,7 +951,7 @@ public static class Reflexes
             Surfacer = new Surfacer(canSwim);
             ControlState.Pending = default;
         }
-        var intent = Surfacer.Tick(grid, k, headWet: HeadInLiquid(p));
+        var intent = Surfacer.Tick(grid, k, headWet: HeadInLiquid(p), breathTicks: Math.Max(0, p.breath) * Math.Max(1, p.breathCDMax));
         if (_escapeRetry > 0) _escapeRetry--;
         if (_escapeDig != null)
         {
@@ -878,6 +984,11 @@ public static class Reflexes
             // A walk that "arrived" with the head still under (the grid and the game disagree about it) or failed: swim
             // for a moment before planning another, never a new walk every tick.
             if (!ok || HeadInLiquid(p)) _escapeRetry = AirEscape.RetryTicks;
+            // No route at all while the swim/jump steering knows air (the top of a water jump): jump for air rather than
+            // re-plan the same impossible walk every second (each search holds the controls while it runs). Seen in the
+            // engine (lake floor, nothing to build with): walks "unreachable" back to back, no jumps between, drowned
+            // under open water.
+            if (!ok && Surfacer.Choice?.Known == true) _escapeRetry = AirEscape.NoRouteRetryTicks;
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_escape_end", Ok = ok, Reason = _escape.Reason, Breath = p.breath, BreathMax = p.breathMax });
             string? why = _escape.Reason;
             _escape = null;
@@ -896,6 +1007,59 @@ public static class Reflexes
         ControlState.Pending = intent;
         return true;
     }
+
+    private static bool _surfaceArmed;
+
+    /// <summary>
+    /// Fight back while surfacing: the swim/jump steering owns the movement keys, but nothing stops the weapon at
+    /// auto-defend's target (in reach / range with line of sight, fair vision) on the way up; the aim only moves the
+    /// cursor, so no breath-relevant time is lost. Not on ticks the walk out builds or digs (it holds its own tools).
+    /// Seen in play: "surfacing: attack uptime 0% (hittable 3629 ticks, weapon used 5)", "15 hits taken while not
+    /// fighting": a Nymph and a Giant Shelly killed the player at the bottom of a lake while it only swam.
+    /// </summary>
+    private static void SurfaceFire(Player p, TaskPhase phase, NPC? threat)
+    {
+        // The walk out (or dig up) works tiles with its own tools: fire only on ticks it uses no item (swimming,
+        // planning, waiting for a jump), never over a placement or a swing.
+        bool walkBusy = (_escape != null || _escapeDig != null)
+                        && (ControlState.Pending.UseItem || ControlState.Pending.CursorTile != null || (p.itemAnimation > 0 && !_surfaceArmed));
+        if (!LlmConfig.Current.AutoDefend || _escapeDig != null || walkBusy)
+        {
+            if (_surfaceArmed) DisarmSurfaceFire(p);
+            return;
+        }
+        if (threat == null && phase == TaskPhase.Busy)
+        {
+            // A Busy task (attack, use_item) skipped the scan; surfacing pauses it, so look now.
+            _weapon = _loadout.Tick(p, 0, applyAmmo: false);
+            if (_weapon != null) threat = CombatKit.DefendScan(p, _weapon).Target;
+        }
+        if (threat == null || _weapon is not { } w)
+        {
+            if (_surfaceArmed) ControlState.Pending = ControlState.Pending with { UseItem = false };
+            _lastUse = false;
+            return;
+        }
+        bool ammoOk = _loadout.ApplyAmmo(p);
+        bool held = _lease.Hold(p, w.Slot);
+        _surfaceArmed = true;
+        bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
+        ControlState.Pending = CombatKit.Aim(ControlState.Pending, p, w, threat, fire: held && !voodoo && ammoOk, ref _lastUse,
+            ballistics: DefendShots);
+        SurfaceShots++;
+    }
+
+    private static void DisarmSurfaceFire(Player p)
+    {
+        _surfaceArmed = false;
+        _lastUse = false;
+        if (Arbiter.Defending) return;
+        _loadout.Restore(p);
+        _lease.Restore(p);
+    }
+
+    /// <summary>Ticks surfacing aimed the weapon at a hittable attacker since the game started.</summary>
+    public static int SurfaceShots { get; private set; }
 
     private static void ReportSurface(Player p, IGameTask<GameCtx>? task)
     {
@@ -920,7 +1084,8 @@ public static class Reflexes
         _escapeTicks = 0;
         _escape = new MoveToTask(goal, allowDig: true, allowBuild: true, tolerance: 0, name: "surface")
         {
-            GoalSet = stands, EscapeBreath = true, PlatformReserve = 0,
+            // Passing fire: shoot back on the walk's plain swim/walk steps (its build and dig steps keep their tools).
+            GoalSet = stands, EscapeBreath = true, PlatformReserve = 0, PassingFire = true,
         };
         Report(new { Kind = "surface_escape", Goal = new { goal.X, goal.Y }, Breath = p.breath, BreathMax = p.breathMax, Paused = task?.Name },
             $"reflex: no way to swim up from ({body.X},{body.Y}): building/digging out toward ({goal.X},{goal.Y})");
@@ -953,10 +1118,14 @@ public static class Reflexes
     }
 
     /// <summary>The fall under way ends fatally or in lava whatever the steering (RimGuard's flight model).</summary>
-    private static bool FatalFall(Player p)
+    private static bool FatalFall(Player p, bool ignoreRope = false)
     {
         if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
-        if (GrabbingRope(p)) return false;
+        if (!ignoreRope && GrabbingRope(p)) return false;
+        // A hellevator fall (move_to's ShaftFall) catches its rope further down: not a fall to rescue from (neither by
+        // the grapple nor by the rope catch, which would grab the rope early and end the fall).
+        if (MoveToTask.ActiveShaftFall is { } sf && (int)Math.Floor((p.position.Y - 8f) / 16f) <= sf.RopeBottom
+            && Math.Abs(p.Center.X / 16f - (sf.Col + 1f)) <= 1.5f) return false;
         var grid = new Observe.GameTileGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var phys = ProfileBuilderPhysics(p);
@@ -964,6 +1133,48 @@ public static class Reflexes
         int safe = SafeFall(p);
         return RimGuard.Fly(grid, k, phys, 0, safe, fallStartRow) == null && RimGuard.Fly(grid, k, phys, -1, safe, fallStartRow) == null
             && RimGuard.Fly(grid, k, phys, 1, safe, fallStartRow) == null;
+    }
+
+    // ---- rope catch -------------------------------------------------------------------------------------------
+
+    private static int? _ropeCatchCol;
+    /// <summary>Falls caught on a rope by the reflex since the game started.</summary>
+    public static int RopeCatches { get; private set; }
+
+    /// <summary>
+    /// A fatal fall (whatever the steering, RimGuard's flight model) passes a rope in or beside the fall line
+    /// (<see cref="RopeCatch"/>): steer the centre over it and hold Up, which grabs it (vanilla, any fall speed); fall
+    /// damage then counts from the rope. Whatever task runs: instance 0 fell to death at full life past a shaft's rope
+    /// (a missed grab from the rim). Runs until the body stops falling (on the rope, or landed). True while it owns the
+    /// controls.
+    /// </summary>
+    private static bool RopeCatchTick(Player p, IGameTask<GameCtx>? task)
+    {
+        if (p.velocity.Y <= 0f || p.mount.Active || p.dead || (_ropeCatchCol != null && p.pulley))
+        {
+            if (_ropeCatchCol != null)
+            {
+                RopeCatches++;
+                BridgeSystem.Emit(EventNames.Reflex, new { Kind = "rope_catch_end", X = (int)(p.Center.X / 16f), Y = (int)(p.Center.Y / 16f) });
+            }
+            _ropeCatchCol = null;
+            return false;
+        }
+        var grid = new Observe.GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        if (_ropeCatchCol == null)
+        {
+            // The task's own grab (Up/Down held right over the rope) is left alone; only a fall that kills is caught.
+            // On a rope already (vanilla's pulley state: a rope descent sliding or hanging still) nothing is falling.
+            if (p.pulley || p.velocity.Y < 1f) return false;
+            if (GrabbingRope(p) || !FatalFall(p, ignoreRope: true) || RopeCatch.Column(grid, k) is not { } col) return false;
+            _ropeCatchCol = col;
+            Report(new { Kind = "rope_catch", Column = col, Paused = task?.Name },
+                $"reflex: catching the rope in column {col} while falling" + (task != null ? $" (paused {task.Name})" : ""));
+        }
+        else if (RopeCatch.Column(grid, k) is { } again) _ropeCatchCol = again;
+        ControlState.Pending = RopeCatch.Steer(k, _ropeCatchCol.Value);
+        return true;
     }
 
     /// <summary>Knocked off the bridge (a fall that ends in lava or fatally) or already in lava, with a grappling hook
@@ -1072,6 +1283,7 @@ public static class Reflexes
     private static void EndSurfacing(Player p)
     {
         CancelEscape();
+        if (_surfaceArmed) DisarmSurfaceFire(p);
         Surfacer.Reset();
         ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_end", Breath = p.breath, BreathMax = p.breathMax,
@@ -1085,11 +1297,13 @@ public static class Reflexes
         _lastTask = null;
         CancelEscape();
         Rescue.Reset();
+        _ropeCatchCol = null;
         if (_lavaEscape != null && Main.LocalPlayer is { active: true }) _lavaEscape.OnCancel(GameCtx.ForLocalPlayer());
         _lavaEscape = null;
         _lavaEscapeRetry = 0;
         _trapped = false;
         _trappedCheckIn = 0;
+        _surfaceArmed = false;
         Surfacer.Reset();
         _healOwner = null;
         if (p != null)
@@ -1102,7 +1316,10 @@ public static class Reflexes
         _weapon = null;
         _targetId = -1;
         _lastUse = _lastJump = false;
-        _backingOff = _recovering = false;
+        RimGate.Reset();
+        Escape.Reset();
+        _escapeJump = false;
+        _recovering = false;
         _evasion.Reset();
         Stall.Reset();
         _pauseReflex = _pauseWho = null;
@@ -1117,6 +1334,8 @@ public static class Reflexes
         _targetId = -1;
         _lastUse = _lastJump = false;
         _evasion.Reset();
+        Escape.Reset();
+        _escapeJump = false;
         ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_end", Resumed = TaskHost.Runner.Current?.Name });
     }

@@ -146,7 +146,7 @@ client anyway, which is what a test instance with `render off` is.
   `NPC.SpawnSkeletron` (the Old Man's curse: night only) and `NPC.SpawnWOF` (underworld only). Known names and aliases:
   `DevSetup.Summons` (EoC, King Slime, EoW, BoC, Queen Bee, Skeletron, Deerclops, WoF, Queen Slime, The Twins, The
   Destroyer, Skeletron Prime, Plantera, Golem, Duke Fishron, Empress of Light). The reply lists what spawned or why not.
-- `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
+- `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0, and a slime rain is ended; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
   bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire, placeableBreakSwings}` (reset by any `god` value; the counters also
@@ -169,6 +169,8 @@ client anyway, which is what a test instance with `render off` is.
   get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
+- `hook: "none" | "Grappling Hook"`: empties (or fills) the grappling hook slot, e.g. a fall test without the grapple
+  rescue reflex.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
   slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
 - `downed_plantera` / `downed_golem: true|false`: the world's defeated flags (the Lihzahrd Altar and Door need Plantera
@@ -192,6 +194,9 @@ client anyway, which is what a test instance with `render off` is.
 - `reveal_map: {x1, y1, x2, y2}`: reveal that rectangle of the map, as if the player had seen it in an earlier session
   (the game keeps the map across reloads; the travel trail is memory only). E.g. a main shaft built by the terrain whose
   rope move_to should ride (scenarios 86-*). Applied after `forget_map`.
+- `unreveal_map: {x1, y1, x2, y2}`: take that rectangle off the vanilla map again (after `reveal_map`); what the session
+  remembers having seen (`SeenTiles`: get_map, find, inspect, explore_caves reports) stays. For "seen before, not in view"
+  targets that never got onto the map (scenarios `112`, `113-loot-chest-seen-before-walled-in`).
 - It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
   position, life}`.
 
@@ -209,6 +214,8 @@ instances in parallel. A scenario:
             "buff": "Water Walking", "inventory": {"Life Crystal": ">=1"}, "reason_contains": "..."}}
 ```
 
+- `expect.recent_contains` / `expect.recent_excludes`: text the final get_state's recent events must / must not
+  include (a string or a list; e.g. a reflex that must not have fired).
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
   `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
   `expect.min_breath_pct: ">=40"`: the lowest breath the runner saw while the steps ran (it polls get_state on every
@@ -241,7 +248,9 @@ instances in parallel. A scenario:
   `check_biome` between actions; it fails the scenario (a benchmark only notes it on the BENCH line).
   `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
-  spawn off screen.
+  spawn off screen. `{"await": "time", "timeout_s": 20}` just lets the game run that long (a step before it with
+  `"wait": false` keeps running; with ENGINE_TRACE its path is traced; with no task the reflexes keep running, e.g.
+  surfacing that holds the controls longer than a `wait` task would allow).
 - `"bench_items": ["Soul of Flight", "Feather"]` (benchmarks): each BENCH line adds how many of each the run gained
   (inventory after minus before) and the table a mean `items gained / run` column. A scenario whose setup starts an
   `invasion` adds `invasion N% left` per run and `invasions beaten` / `invasion left %` columns.
@@ -291,6 +300,14 @@ instances in parallel. A scenario:
   status:method; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
   during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
+- Plan polish (scenarios `109`-`117`, from a real session's notes): `109-move-to-cave-crowd-uptime` (benchmark: move_to
+  through 8 melee enemies in a cave corridor, uptime / hits), `110-plan-on-fail-skip` / `-pause` (a refused step skipped
+  with its reason / pausing the plan), `111-plan-hostile-near-walled-off` / `-free` / `111-plan-damage-above`
+  (hostile_near counts only hostiles that can get at the player; damage_above), `112-mine-seen-before-not-in-view` and
+  `113-loot-chest-seen-before-walled-in` (a remembered target is walked into sight first; never-seen tiles stay refused),
+  `113-move-to-chest-walled-in` / `114-loot-chest-walled-in-dig-stand` (a chest with nowhere to stand at it: a stand within
+  interaction reach, else a dug one), `115-encumbering-stone-pickups`, `116-plan-*-auto-defend-restored` (a plan that
+  switched auto-defend off and ended early), `117-get-task-instant-action-life-crystal-cap`.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
 The scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake
@@ -347,6 +364,17 @@ Skull crafted and equipped.
 (RopeDown step); the same drop with a Cloud in a Bottle and no rope (the fall-break jump), and a control with nothing
 (refused). `84-hellevator-rope`: scenario 60 with 300 Rope and only 20 platforms (rope through the roof, platforms
 from the rope over the lava basin).
+`86-hellevator-fall-rope` (pass/fail, user request "a continuous shaft and maybe rope at the end", wiki
+Guide:Hellevator): move_to from 3 columns beside the mouth of a dug, map-known 300-row 2-wide column with 13 rows of rope
+at its bottom must fall it in one go (`ShaftFall`, result `shaftFalls` ≥ 1) and grab the rope: 0 damage (life 400),
+~10 game s. The composed hellevator flow (docs/playbooks/hellevator.md) is benchmarked by
+`node scripts/engine-test/flows/hellevator.mjs --port P [--old] [--runs N] [--descent-only]` on
+`flows/hellevator-column.json` (500 rows under an obsidian shell: a 13-row cave, a 6-tile and a 55-tile water pocket in
+the column with a lit cave below-left, a lake beside the column, a 41-row cave across it, lava 2 columns away and lava
+touching it, sand): it calls dig_column and, on each stop, what the playbook says (drain / wall_liquid / drops:"rope" /
+lava_margin / drain lava), then moves the player beside the mouth (dev teleport) and times move_to to the bottom. BENCH
+line: columns the body used outside the column (sampled every 250 ms; drain walks listed apart), calls, game seconds
+digging / draining / descending, damage, items used; `--old` runs dig_shaft (rope all the way) instead.
 `60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
 into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
 weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);
@@ -379,6 +407,46 @@ Platinum Bow, attack all 90 s vs auto-defend; read kills, dealt, uptime, damage,
 Bane had 16-25 % uptime and died 2 of 3 times in the dodge case; after, 93-94 % and no deaths (bow 39 → 93 % in the
 crowd). `89-boss-eye-king-slime-weapon-layer` (benchmark): Eye of Cthulhu at night / King Slime by day on a lit floor,
 90 s, bow and sword: the regression check for boss fights.
+`99-reach-*` (pass/fail, user report "auto defense triggers even though the enemy can't physically reach me since
+there is a wall in between"): zombies behind 1-wide walls (wait with Light's Bane / Wooden Bow, move_to), outside a
+closed room with a closed door (wait, move_to), across a 12-wide 10-deep chasm (wait, move_to with a bow: passing fire
+may shoot) and in a lit cave under a 1-thick floor: `auto-defend.ticks` must stay 0 (metrics), no recent event may
+contain "auto-defend vs" / "can't reach them" / "paused" (`expect.recent_excludes`), and with melee no hittable ticks;
+the `-control` files (a 3-tall opening at the wall's foot, the doorway open, a 3-wide hole they jump) must engage
+(`auto-defend.ticks >= 60`). Before the fix (feat/v1 3d49279) all 8 non-control scenarios failed (auto-defend
+211-568 ticks); after, 0. Core: `Reachability` (bounded search, `CombatKit.CanReach`, cached 12 ticks per NPC).
+`99-pickup-under-attack-{sword,bow}` (pass/fail) / `-bench` (instance 0, user watching: pick_up_items went on
+collecting with "attack uptime 0% (hittable 1091 ticks, weapon used 0)"): 8 drops on a sky floor, 4 zombies + 2
+Goblin Archers arriving; auto-defend must take over (`auto-defend.ticks >= 60`) and the pickups finish. The game's
+cause was DefendStall: a defence whose hits didn't land for 4 s released its task, and projectile hits never counted
+as useful, so archers kept it released; now a target in reach or a contact hit within 2 s
+(`ThreatRules.ReachContactTicks`) never stalls. Bench (3 runs, god counters reset): damage sword 6 → 10, bow 24 → 23
+(this layout fights on both builds); `89-goblin-*` auto-defend variants unchanged within noise (uptime 89-93 %).
+`99-rim-edge-attackers-bench` (instance 0: a Nymph and a Giant Shelly at a lake edge, "rim_back_off edgeLeft 3" over
+and over alternating with the defence, 28 engagements, death): a cliff with 3 tiles of floor to a fatal drop, Giant
+Shelly + Nymph + 2 zombies, wait 30 s with Light's Bane. `RimBackOffGate`: one back-off per episode, stopped by a hit,
+the attacker close on that side, safe floor or 90 ticks; none restarts for 240 ticks. Before (3d49279) → after, 3 runs:
+damage 156 → 35-56, hits 7.7 → 1.3-2.7, auto_defend engagements 18-30 → 3-8. `33-bench-chasm-eaters-rim` (5 runs,
+mortal): sword 2 → 3 deaths (damage 82 → 109; feat/v1 already loses 2 of 5 there), bow 0 → 0.
+Re-measured over 27 runs (feat/v1 56b90fe 5/9 deaths, the merge that added the gate 60b2a4b 4/9, its branch tip 4/9):
+the "35-56 damage, no deaths" above was 3 lucky runs. Every death was a fall after two or three Nymph hits: the first
+hit, taken 5 tiles from the edge, was ridden out onto the rim (no fatal fall in sight, so no `rim_recover`), the back-off
+gave up there with the attackers in the way ("fighting here", then 240 ticks of cooldown), and the next hit threw the
+player over. The runs that lived were those where a dodge hop happened to carry it over the attackers, or the Nymph ran
+off the cliff itself. Fix: `RimEscape` (pinned between a fatal drop and walking attackers: a jump over them when the
+forecast of the whole jump is clear, or a run through them during the hit immunity, to the land side, where a hit's
+knockback goes inland; `rim_escape`), `RimGuard.Recover` brakes a knockback that would land on the rim, and right at the
+edge (under 3 tiles) the back-off's cooldown doesn't hold it. After, 36 runs: 0 falls; 2 deaths, both from 13 Nymph hits
+in under 30 s on open ground (300 life, no potions); damage 0-256 a run, mean about 105 (4.6 hits): the Nymph now stays
+alive on the plateau for the whole 30 s and lands a hit every 3-5 s there, where before the run ended in a fall or
+with the Nymph over the cliff. Open issue, not rim-related: a leaping Nymph beats the defence's hop in place, and the
+target flips between hostiles several times a second. `99-rim-edge-attackers-no-fall` (pass/fail, the same scene at 500
+life: only a fall kills) 9/9; `99-rim-fall-hook-rescue` (in the air beside the cliff with a Grappling Hook: the grapple
+rescue still fires). A slime rain dropped slimes into the scene during the measurements: `no_spawns` now ends one.
+Unchanged within noise on the same commit: `33-bench-chasm-eaters-rim` mortal sword 9/10 deaths before, 5/5 after (all
+by Eater hits at 100 life, none a fall; the scene inherits the armour worn before it), bow 0/10 and 0/5;
+`89-goblin-*-uptime` auto-defend damage sword 247/290 → 251/246, bow 75/87 → 117/112; `98-goblin-town-*`, `89-tangle-*`,
+`86-hellevator-fall-rope`, `39-surfacing-*` (4) pass.
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.
@@ -386,6 +454,17 @@ Measured (5 runs each): platforms 8.8 hits, 1 death, ~81 s (the breakthrough's ~
 open cavern is the exposure); rope 4.0 hits, 0 deaths, ~45 s. Tried and dropped (no gain within the noise): holding
 at the shaft's mouth until the flyers are cleared (7.6 hits, 1 death, and the 20 s stall watchdog cancelled 4 of 5
 runs), swinging the sword at Demons inside the rock (9.4 hits, 0 deaths, ~90 s).
+`100-underworld-waves-{open,roof}-{idle,mine,place}` (benchmark, the instance-0 deaths at the Underworld roof: Musket
+auto-defend, place/mine tasks, Demon Sickles / Burning Spheres / Hellbats over 15-30 min): 300 life, gold armour (18
+defense), Lesser Healing Potions, a wave every 60 s for 5 game minutes (Hellbat + Demon, Fire Imps, a Voodoo Demon),
+Musket / Platinum Bow + Wooden Arrows / Light's Bane, natural spawns off, 3 runs; "open" = on the cavern floor,
+"roof" = at the bottom of a roped shaft whose floor is the cavern's roof (roof-idle also: `window` = shelter box with
+window down first, `descend` = explore down through the roof, then fight below). Numbers: docs/playbooks/underworld-arrival.md.
+`101-underworld-roof-*` (pass/fail, the instance-0 stall "drop 25" / "lava below" at the roof): explore down and
+dig_shaft from 30 rows above a 4-row ash roof over a shallow cavern with lava under the shaft, or a 28-deep cavern over
+a lava sea: rope through the roof, stand on 2 platforms 3 rows above the lava, unhurt (before: a 33-column sidestep
+tunnel through the rock, or climbing back out). Their shell is Lihzahrd Brick: an Obsidian shell was dug through into
+the world copy's own Underworld once.
 `96-craft-full-inventory*` / `97-place-*` (pass/fail, instance 0 during a Goblin Army: craft with 0 free slots put 99
 Torches and a Work Bench on the ground while reporting them produced; place Work Bench on the grass floor row and on
 sunflowers was refused as "holds a protected object"): craft with all 50 slots full is refused before anything is used
@@ -484,6 +563,35 @@ scenario so a later change that brings the slowdown back fails. Measured on inst
 (86) plain slowPct 0, 1 stop, walk/route 1.15-1.2; cobweb corridor with a pickaxe 5 web ticks, without a tool 1025 (flagged);
 King Slime (05) attack uptime 86%, 24 dodges; Goblin Army defend (79, Musket) auto-defend uptime 94%, dodges without
 attacking 1.7%; explore down 40 (86-dig-walkers) 73 tool swings, 4-5 without damage.
+
+## Game-thread time (get_perf) in engine scenarios
+
+`"expect": {"perf": {"task:explore_caves.maxMs": "<16", "task:explore_caves.slow": "<=3"}}` checks `get_perf` rows
+(reset right before the steps): keys are `name.field` with field `maxMs`, `avgMs`, `slow` (measurements over 8 ms) or
+`count`; a name that never ran is 0. `"print_perf": true` (or a list of name prefixes, e.g. `["task:", "caves.",
+"move."]`) prints the rows under the result. The numbers are milliseconds of the game thread per measured piece, so
+they hold at any timescale; the first run after a mod (re)load includes JIT (`update.jit`), so judge the second run.
+`expect.result` keys may be dotted (`"hazards.length": ">=3"`).
+
+explore_caves' own rows: `caves.survey_step` (copying tiles for a decision, 2000 a tick, and collecting the result),
+`caves.decide`, `caves.leg` / `caves.pot` / `caves.tunnel` / `caves.descend` / `caves.relocate` (the sub-task's tick),
+`caves.break_check`, `caves.scan` (`caves.scan_valuables`, `caves.scan_hazards`), `caves.reveal_count`,
+`caves.torch_check`; walks: `move.start_plan`, `move.poll_plan` (`move.plan_step`), `move.follower`.
+
+`scripts/engine-test/gen-big-cave.mjs` writes the `88-*` scenarios (seeded, so they can be regenerated):
+
+- `88-caves-big-perf`: a closed 200x110 stone/dirt box underground with worm caves, 40 cobweb pockets, 40 pots, 8
+  chests, 2 Life Crystals, ore veins, natural spawns, god mode; explore_caves 150 s with `collect_pots`. Instance 0 had
+  logged 255 `[perf] slow: task:explore_caves` lines in 10 minutes (ticks of 14-70 ms).
+- `88-caves-big-full-junk`: the same kind of cave, all 50 slots taken, nothing valuable to dig: no item may be noted as
+  left behind (`ignore_junk`), no oscillation.
+- `88-caves-full-valuable-pause`: a full inventory and ore veins everywhere: the first ore a walk digs through fails
+  the call with "inventory full: … cheapest stacks: …".
+- `88-caves-trap-only-way` / `-alternative`: a pressure plate wired to Explosives under a corridor floor: alive at
+  full life, `result.hazards` lists the plate and the charges. `88-caves-max-damage`: four zombies, no weapon,
+  `max_damage: 60`: fails with "took N damage during this call (max_damage 60)".
+- `88-web-*`: move_to / pick_up_items through dense cobweb pockets (every cell a web), starting inside one with a
+  torch in hand, and down a pit hung with webs.
 
 ## 4. Other speed-ups
 

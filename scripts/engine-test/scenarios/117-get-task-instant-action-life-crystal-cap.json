@@ -1,0 +1,112 @@
+{
+ "name": "get_task after an instant action marks the earlier report as stale; use_item Life Crystal at 400 max life says why it is refused",
+ "why": "real game: 'wait_for_task after an instant action returned the previous task's stale report'; a use_item of a Life Crystal at max life 400 failed and ended a plan without saying that crystals are capped.",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   },
+   {
+    "name": "Life Crystal"
+   }
+  ],
+  "no_spawns": true,
+  "life_max": 400,
+  "life": 400
+ },
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 10,
+    "y": -1
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "set_reflexes",
+   "params": {},
+   "wait": false
+  },
+  {
+   "method": "get_task",
+   "wait": false,
+   "expect_reply": {
+    "instantActionSince": "set_reflexes",
+    "lastFinished.name": "move_to"
+   }
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Life Crystal"
+   },
+   "wait": false,
+   "expect_error": "bad_params",
+   "expect_error_contains": [
+    "max life from Life Crystals reached (400)",
+    "Life Fruit needed"
+   ]
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 14,
+    "y": -1
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 14,
+   "y": -1,
+   "tol": 1
+  },
+  "inventory": {
+   "Life Crystal": ">=1"
+  }
+ }
+}

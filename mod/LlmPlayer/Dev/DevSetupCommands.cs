@@ -166,6 +166,7 @@ public static class DevSetupCommands
         if (forgot)
         {
             Main.Map.Clear();
+            Observe.SeenTiles.Clear();
             Main.refreshMap = true;
             Tasks.ExploreCavesTask.Memory.Clear(); // failed walks/shafts/tunnels remembered by explore/explore_caves
             Nav.TravelMemory.ForgetAll();
@@ -181,6 +182,23 @@ public static class DevSetupCommands
             for (int ry = Math.Min(ry1, ry2); ry <= Math.Max(ry1, ry2); ry++)
                 for (int rx = Math.Min(rx1, rx2); rx <= Math.Max(rx1, rx2); rx++)
                     if (WorldGen.InWorld(rx, ry)) Main.Map.Update(rx, ry, 255);
+            Main.refreshMap = true;
+        }
+
+        // Take a rectangle off the vanilla map again (what the session remembers having seen, SeenTiles, stays): a target
+        // shown earlier that never got onto the map, for the "seen before, not in view" scenarios. After reveal_map.
+        if (Params.Has(p, "unreveal_map") && p.GetProperty("unreveal_map") is { ValueKind: JsonValueKind.Object } uv)
+        {
+            int ux1 = Params.Int(uv, "x1"), uy1 = Params.Int(uv, "y1"), ux2 = Params.Int(uv, "x2"), uy2 = Params.Int(uv, "y2");
+            if ((long)(Math.Abs(ux2 - ux1) + 1) * (Math.Abs(uy2 - uy1) + 1) > 200000)
+                throw new CommandError(ErrorCodes.BadParams, "unreveal_map: at most 200000 tiles");
+            for (int uy = Math.Min(uy1, uy2); uy <= Math.Max(uy1, uy2); uy++)
+                for (int ux = Math.Min(ux1, ux2); ux <= Math.Max(ux1, ux2); ux++)
+                {
+                    if (!WorldGen.InWorld(ux, uy)) continue;
+                    var blank = default(Terraria.Map.MapTile);
+                    Main.Map.SetTile(ux, uy, ref blank);
+                }
             Main.refreshMap = true;
         }
 
@@ -235,6 +253,14 @@ public static class DevSetupCommands
         }
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
         var worn = wearTypes.Count > 0 || Params.Has(p, "wear") ? Wear(pl, wearTypes) : null;
+        // hook: "none" empties the grappling hook slot (a fall test without the grapple rescue), or a hook's name.
+        string? hook = null;
+        if (Params.Has(p, "hook"))
+        {
+            string h = Params.String(p, "hook");
+            pl.miscEquips[4] = string.Equals(h, "none", StringComparison.OrdinalIgnoreCase) ? new Item() : new Item(ItemType(h));
+            hook = pl.miscEquips[4].IsAir ? "none" : pl.miscEquips[4].Name;
+        }
 
         // life_max: the character's base max life (Life Crystals/Fruit), e.g. the real character's 200.
         if (Params.Has(p, "life_max"))
@@ -351,6 +377,7 @@ public static class DevSetupCommands
             HostilesCleared = cleared,
             Items = given,
             Worn = worn,
+            Hook = hook,
             Spawned = spawned,
             Bosses = summoned,
             Ritual = ritualResult is List<object> { Count: 0 } || ritualResult == null && ritual != null

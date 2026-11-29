@@ -184,6 +184,12 @@ public class PlayMetricsTests
         m.NoteRouteDropped(Upper(40, 90));
         m.NotePlan(Lower(40, 90), null);
         Assert.Equal(1, m.Get("move_to", Metric.RouteSwitches));
+        // Dropped before a step was walked (explore_caves puts an opening off once it knows the builds its walk needs):
+        // the next plan elsewhere is no route switch.
+        m.NoteRouteDropped(Lower(40, 90));
+        m.NoteRouteUnwalked();
+        m.NotePlan(Upper(40, 90), null);
+        Assert.Equal(1, m.Get("move_to", Metric.RouteSwitches));
     }
 
     [Fact]

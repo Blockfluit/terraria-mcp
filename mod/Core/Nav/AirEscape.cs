@@ -28,6 +28,9 @@ public static class AirEscape
     /// <summary>After a walk-out failed, swim/jump for this long before planning another.</summary>
     public const int RetryTicks = 60;
 
+    /// <summary>After a walk-out failed while known air can be jumped or swum to: that long before planning another.</summary>
+    public const int NoRouteRetryTicks = 10 * 60;
+
     /// <summary>A walk out (or dig up) running longer than this is dropped (the swim/jump steering takes over until the
     /// next try): it must never hold the controls indefinitely.</summary>
     public const int MaxTicks = 20 * 60;
@@ -126,9 +129,9 @@ public static class AirEscape
         for (int y = p.Y - 2; y <= p.Y; y++)
             for (int x = p.X; x <= p.X + 1; x++)
             {
-                var k = g.Get(x, y).Kind;
-                if (k is TileKind.Solid or TileKind.Lava or TileKind.Hazard or TileKind.Unknown) return false;
-                if (y == p.Y - 2 && SurfaceDirection.IsLiquid(k)) return false;
+                var t = g.Get(x, y);
+                if (t.Kind is TileKind.Solid or TileKind.Lava or TileKind.Hazard or TileKind.Unknown) return false;
+                if (y == p.Y - 2 && SurfaceDirection.Wet(t)) return false;
             }
         return true;
     }

@@ -18,6 +18,13 @@ public static class CaveCommands
 {
     public const int MaxRadius = 200, DefaultRadius = 80, MaxSeconds = 600, DefaultSeconds = 120;
 
+    /// <summary>explore_caves avoid: biome names as get_state reports them, with underscores.</summary>
+    public static readonly string[] AvoidBiomes =
+    {
+        "underground_desert", "desert", "jungle", "corruption", "crimson", "hallow", "snow", "dungeon", "glowing_mushroom", "hive",
+        "underworld", "meteorite", "shimmer",
+    };
+
     public static void Register()
     {
         CommandRouter.Register("collect", p =>
@@ -71,7 +78,19 @@ public static class CaveCommands
                 if (!Params.Has(p, "x") || !Params.Has(p, "y")) throw new CommandError(ErrorCodes.BadParams, "give both x and y, or neither");
                 int x = Params.Int(p, "x"), y = Params.Int(p, "y");
                 if (!WorldGen.InWorld(x, y, 10)) throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
-                if (!Visibility.IsTileVisible(x, y)) throw new CommandError(ErrorCodes.NotVisible, $"({x},{y}) is not visible");
+                // Seen before, not in view now: walk within sight first, then check and loot as usual.
+                if (SeenTiles.Remembered(x, y))
+                {
+                    var walk = new SightFirstTask("loot_chest", new Core.Grid.TilePoint(x, y), () =>
+                    {
+                        var seen = ChestAccess.Resolve(x, y) ?? throw new CommandError(ErrorCodes.BadParams, $"no chest or other container at ({x},{y})");
+                        if (ChestAccess.Refusal(Main.LocalPlayer, seen) is { } no) throw new CommandError(ErrorCodes.BadParams, no);
+                        return new LootChestTask(seen);
+                    });
+                    TaskHost.Start(walk);
+                    return new { Started = true, Task = walk.Name, Chest = (object?)null, SightFirst = true, Note = (string?)$"({x},{y}) was seen before but is not in view: walking within sight first, then looting" };
+                }
+                if (!Visibility.IsTileVisible(x, y)) throw new CommandError(ErrorCodes.NotVisible, $"({x},{y}) is not visible (never seen: explore toward it first)");
                 c = ChestAccess.Resolve(x, y) ?? throw new CommandError(ErrorCodes.BadParams, $"no chest or other container at ({x},{y})");
             }
             else
@@ -84,7 +103,7 @@ public static class CaveCommands
             if (ChestAccess.Refusal(pl, c) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
             var task = new LootChestTask(c);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Chest = new { c.X, c.Y, Name = ChestAccess.NameOf(c) } };
+            return new { Started = true, Task = task.Name, Chest = (object?)new { c.X, c.Y, Name = ChestAccess.NameOf(c) }, SightFirst = false, Note = (string?)null };
         }, isAction: true);
 
         CommandRouter.Register("explore_caves", p =>
@@ -107,7 +126,25 @@ public static class CaveCommands
                 if (!bounds.Contains(at))
                     throw new CommandError(ErrorCodes.BadParams, $"you are at ({at.X},{at.Y}), outside the bounds ({bounds}): move_to inside them first");
             }
-            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms, steer);
+            var avoid = new List<string>();
+            if (Params.Has(p, "avoid"))
+            {
+                var v = p.GetProperty("avoid");
+                if (v.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, $"avoid must be an array of: {string.Join(", ", AvoidBiomes)}");
+                foreach (var e in v.EnumerateArray())
+                {
+                    string b = (e.GetString() ?? "").Trim().ToLowerInvariant().Replace(' ', '_');
+                    if (!AvoidBiomes.Contains(b)) throw new CommandError(ErrorCodes.BadParams, $"avoid: unknown biome '{b}' (one of: {string.Join(", ", AvoidBiomes)})");
+                    avoid.Add(b);
+                }
+                string now = StateReader.Biome(Main.LocalPlayer).Replace(' ', '_');
+                if (avoid.Contains(now)) throw new CommandError(ErrorCodes.BadParams, $"you are in the {now}, which avoid excludes: leave it first");
+            }
+            int maxDamage = Params.Int(p, "max_damage", -1);
+            if (maxDamage < -1) throw new CommandError(ErrorCodes.BadParams, "max_damage must be >= 0 (0 = no limit)");
+            var ignore = Ignore(p);
+            var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms, steer)
+                { Ignore = ignore, IgnoreJunk = Params.Bool(p, "ignore_junk", true), Avoid = avoid, MaxDamage = maxDamage };
             TaskHost.Start(task);
             return new
             {
@@ -118,6 +155,24 @@ public static class CaveCommands
     }
 
     private static int? OptInt(JsonElement p, string name) => Params.Has(p, name) ? Params.Int(p, name) : null;
+
+    /// <summary>ignore: [{x, y}, ...] valuables that never stop the call (still listed in found), e.g. a Life Crystal
+    /// already known under a lake. Seen in play: explore_caves kept stopping on the same underwater crystal.</summary>
+    private static List<Core.Grid.TilePoint> Ignore(JsonElement p)
+    {
+        var list = new List<Core.Grid.TilePoint>();
+        if (!Params.Has(p, "ignore")) return list;
+        var v = p.GetProperty("ignore");
+        if (v.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, "ignore must be an array of {x, y}");
+        foreach (var e in v.EnumerateArray())
+        {
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("x", out var x) || !e.TryGetProperty("y", out var y)
+                || !x.TryGetInt32(out int xi) || !y.TryGetInt32(out int yi))
+                throw new CommandError(ErrorCodes.BadParams, "ignore: each entry is {x, y}");
+            if (list.Count < 50) list.Add(new Core.Grid.TilePoint(xi, yi));
+        }
+        return list;
+    }
 
     /// <summary>stop_on: an array of kind keys (default <see cref="Valuables.DefaultStopOn"/>; [] = never stop early).</summary>
     private static List<ValuableKind> StopOn(JsonElement p)

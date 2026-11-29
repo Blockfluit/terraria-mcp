@@ -102,6 +102,17 @@ public sealed class ExploreMemory
         return false;
     }
 
+    /// <summary>What is blocked at <paramref name="now"/>, copied for a search on another thread
+    /// (<see cref="MemoryView"/> answers like <see cref="StandBlocked"/>, <see cref="FrontierBlocked"/> and
+    /// <see cref="TunnelBlocked"/>).</summary>
+    public MemoryView View(long now)
+    {
+        Tick(now);
+        FrontierBlocked(default, now); // fills the cache of blocked frontier areas
+        return new MemoryView(_walks.Select(w => w.Stand).ToArray(), _blockedFrontiers!.ToArray(),
+            _tunnels.Select(t => (t.Dir, t.Start)).ToArray());
+    }
+
     public void TunnelFailed(TunnelDir dir, TilePoint start, long now)
     {
         Tick(now);

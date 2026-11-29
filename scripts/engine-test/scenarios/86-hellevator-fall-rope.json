@@ -1,0 +1,107 @@
+{
+ "name": "hellevator fall: move_to from beside the mouth of a dug 300-row column falls it and grabs the bottom rope (no fall damage)",
+ "why": "user request: a hellevator is fallen down, the fall caught by a short rope at the bottom (wiki Guide:Hellevator); move_to must fall and grab it",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 312,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -12,
+   "y1": -12,
+   "x2": 12,
+   "y2": 310,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 12,
+   "y2": 308,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 300,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 288,
+   "x2": 0,
+   "y2": 300,
+   "tile": "Rope"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": -3,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "reveal_map": {
+   "x1": -3,
+   "y1": -3,
+   "x2": 4,
+   "y2": 302
+  }
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 300
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 300,
+   "tol": 2
+  },
+  "result": {
+   "shaftFalls": ">=1"
+  }
+ }
+}

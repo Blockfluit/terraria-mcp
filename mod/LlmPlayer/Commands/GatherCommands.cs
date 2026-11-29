@@ -28,10 +28,24 @@ public static class GatherCommands
             // allow_station: break a crafting station outside NPC houses / spawn and take it along (an Underworld
             // ruin's Hellforge: the Adamantite Forge recipe consumes one).
             bool allowStation = Params.Bool(p, "allow_station", false);
-            var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _, allowBed, allowStation: allowStation);
-            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true), allowBed: allowBed, allowStation: allowStation, dryStands: true);
+            bool torches = Params.Bool(p, "torches", true);
+            MineTask Make()
+            {
+                var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _, allowBed, allowStation: allowStation);
+                return new MineTask(tiles, "mine", torches: torches, allowBed: allowBed, allowStation: allowStation, dryStands: true);
+            }
+            // Seen before, not in view now (ore a Spelunker Potion showed, a crystal explore_caves reported): walk within
+            // sight first, then check and mine as usual. Never-seen tiles are still refused (not_visible).
+            if (WorldGen.InWorld(t.X, t.Y, 10) && SeenTiles.Remembered(t.X, t.Y))
+            {
+                if (HeldItemLease.PickPower(Main.LocalPlayer) <= 0) throw new CommandError(ErrorCodes.MissingItem, "no pickaxe in inventory");
+                var walk = new SightFirstTask("mine", t, Make);
+                TaskHost.Start(walk);
+                return new { Started = true, Task = walk.Name, SightFirst = true, Note = (string?)$"{t} was seen before but is not in view: walking within sight first, then mining" };
+            }
+            var task = Make();
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name };
+            return new { Started = true, Task = task.Name, SightFirst = false, Note = (string?)null };
         }, isAction: true);
 
         // One ore vein (or `max` tiles of any block): visible tiles of the same type 8-connected to (x,y), nearest to
@@ -167,6 +181,10 @@ public static class GatherCommands
             Func<int, bool>? filter = names.Count == 0 && ids.Count == 0 ? null
                 : i => (idTypes.TryGetValue(i, out int t) && Main.item[i].type == t)
                        || names.Any(n => Core.Observe.NameMatch.Matches(n, Main.item[i].Name));
+            // An Encumbering Stone in the inventory: vanilla picks up nothing but hearts and stars; say so instead of
+            // walking around and returning pickedUp [] (seen in the real game).
+            if (LlmPlayer.Inventory.PickupBlock.Active(Main.LocalPlayer))
+                throw new CommandError(ErrorCodes.PickupsBlocked, LlmPlayer.Inventory.PickupBlock.Why);
             var task = new PickUpTask(radius, filter: filter)
             {
                 Targeted = targeted, MaxDetourSeconds = maxDetour, Trash = trash,

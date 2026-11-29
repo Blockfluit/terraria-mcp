@@ -220,6 +220,9 @@ public sealed class RopeClimb
         if (feet > _bestRow) { _bestRow = feet; _stall = 0; }
         else if (++_stall > StallTicks) return Fail($"stopped going down the rope at row {feet}");
 
+        // Building the stand over lava already (StopAbove): keep at it until landed on it (the platforms just placed
+        // would otherwise hide the lava from the check below and the rope went on into it).
+        if (_stopWhy != null) return StopAbove(k, g, ref intent, x0, x1, feet, _stopWhy);
         // Lava, water or a hazard right below: stop here, hanging (stopping above lava, not in it).
         for (int r = feet + 1; r <= feet + LiquidStopRows; r++)
             for (int c = Math.Min(x0, _col); c <= Math.Max(x1, _col); c++)
@@ -278,8 +281,24 @@ public sealed class RopeClimb
     private RopeStatus StopAbove(PlayerKinematics k, ITileGrid g, ref ControlIntent intent, int x0, int x1, int feet, string why)
     {
         if (!PlatformsOk) return Fail(why);
+        _stopWhy = why;
         _stall = 0;
         if (++_stopTicks > StallTicks) return Fail(why + " (couldn't place platforms to stand on)");
+        // The rope ends above the feet (it is grabbed 8 px over the hitbox): hang it on down to the row under the feet
+        // first, so the platform beside it has something to attach to. Without that every stand failed "no spot for a
+        // platform" (engine 101-underworld-roof-deep-lava-sea: the rope stopped 3 rows above the lava sea).
+        int rb = RopeBottom(g, _rigTop);
+        if (rb != int.MinValue && rb < feet + 1)
+        {
+            var ext = new TilePoint(_col, rb + 1);
+            if (FreeForRope(g.Get(ext)) && Reach.FromKinematics(k, ext, _reach))
+            {
+                intent.UseItem = true;
+                intent.CursorTile = ext;
+                Working = true;
+                return RopeStatus.Running;
+            }
+        }
         for (int c = x0; c <= x1; c++)
         {
             var t = g.Get(c, feet + 1);
@@ -302,6 +321,7 @@ public sealed class RopeClimb
     /// <summary>The cursor points at a cell to put a platform into (hold a platform).</summary>
     public bool WantsPlatform { get; private set; }
     private int _stopTicks, _jumpTicks;
+    private string? _stopWhy;
 
     /// <summary>Steer the hitbox left edge to <paramref name="target"/> at walking pace (a tile in ~6 ticks).</summary>
     private static void SteerTo(float target, PlayerKinematics k, ref ControlIntent intent)

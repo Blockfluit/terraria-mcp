@@ -11,6 +11,29 @@ namespace LlmPlayer.Commands;
 [CommandGroup]
 public static class TaskCommands
 {
+    /// <summary>
+    /// move_to aimed at a visible chest (any container) with nowhere to stand at it (a chest walled into rock, a pocket
+    /// too low for the body): the goal becomes any stand within vanilla's interaction range of it
+    /// (<see cref="Core.Interact.InteractStands"/>), or with allow_dig the walk digs the body a place at the chest; null
+    /// for every other goal (the plain walk). Seen in the real game: "goal_not_standable: no standable position within
+    /// 3 tiles" for a Gold Chest, from move_to and loot_chest alike.
+    /// </summary>
+    private static (TilePoint Goal, int Tolerance, IReadOnlySet<TilePoint>? Stands, Func<string?, string?> Explain)? ChestWalk(int x, int y, bool dig, bool build)
+    {
+        if (!Visibility.IsTileVisible(x, y) || LlmPlayer.Interact.ChestAccess.Resolve(x, y) is not { } c) return null;
+        var pl = Main.LocalPlayer;
+        var grid = new GameTileGrid(pl);
+        var floor = new TilePoint(c.X, c.Y + c.Height - 1);
+        if (Core.Interact.InteractStands.PlainGoalStandable(grid, floor) || Core.Interact.InteractStands.PlainGoalStandable(grid, new TilePoint(x, y)))
+            return null;
+        int rows = c.Kind == LlmPlayer.Interact.ContainerKind.Dresser ? 1 : c.Height;
+        var stands = Core.Interact.InteractStands.Find(grid, c.X, c.Y, c.Width, rows, Player.tileRangeX, Player.tileRangeY);
+        string label = $"the {LlmPlayer.Interact.ChestAccess.NameOf(c)} at ({c.X},{c.Y})";
+        string? Explain(string? why) => Core.Interact.InteractStands.ExplainWalkFailure(why, label, Player.tileRangeX, Player.tileRangeY)
+                                        + (dig ? "" : " (allow_dig is off)");
+        return (floor, 0, stands.Count > 0 ? stands : null, Explain);
+    }
+
     public static void Register()
     {
         CommandRouter.Register("move_to", p =>
@@ -36,7 +59,13 @@ public static class TaskCommands
                 int x = Params.Int(p, "x"), y = Params.Int(p, "y");
                 if (!WorldGen.InWorld(x, y, 10))
                     throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
-                task = new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing, AllowHook = hook };
+                task = ChestWalk(x, y, dig, build) is { } chest
+                    ? new MoveToTask(chest.Goal, dig, build, chest.Tolerance)
+                    {
+                        Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing,
+                        AllowHook = hook, GoalSet = chest.Stands, DigToGoal = chest.Stands == null && dig, ExplainFailure = chest.Explain,
+                    }
+                    : new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing, AllowHook = hook };
             }
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
@@ -76,6 +105,55 @@ public static class TaskCommands
             return new { Started = true, Task = task.Name };
         }, isAction: true);
 
+        CommandRouter.Register("dig_column", p =>
+        {
+            int x = Params.Int(p, "x");
+            int width = Params.Int(p, "width", 2);
+            if (width is < 2 or > 3) throw new CommandError(ErrorCodes.BadParams, "width must be 2 or 3");
+            int? fromY = Params.Has(p, "from_y") ? Params.Int(p, "from_y") : null;
+            int toY = Params.Int(p, "to_y");
+            if (!WorldGen.InWorld(x, fromY ?? 100, 10)) throw new CommandError(ErrorCodes.BadParams, $"x {x} is outside the world");
+            if (toY < 10 || toY >= Main.maxTilesY - 10) throw new CommandError(ErrorCodes.BadParams, $"to_y {toY} is outside the world");
+            int every = Params.Int(p, "torches_every", 0);
+            if (every < 0 || every > 500) throw new CommandError(ErrorCodes.BadParams, "torches_every must be 0..500");
+            int ropeBottom = Params.Int(p, "rope_bottom", 0);
+            if (ropeBottom < 0 || ropeBottom > 60) throw new CommandError(ErrorCodes.BadParams, "rope_bottom must be 0..60");
+            int margin = Params.Int(p, "lava_margin", 2);
+            if (margin is < 1 or > 4) throw new CommandError(ErrorCodes.BadParams, "lava_margin must be 1..4");
+            string drops = Params.Has(p, "drops") ? Params.String(p, "drops").Trim().ToLowerInvariant() : "stop";
+            if (drops is not ("stop" or "rope")) throw new CommandError(ErrorCodes.BadParams, "drops must be \"stop\" or \"rope\"");
+            var task = new DigColumnTask(x, width, fromY, toY, every, Params.Bool(p, "wall_liquid", false), drops == "rope", ropeBottom, margin);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
+        CommandRouter.Register("drain", p =>
+        {
+            int x = Params.Int(p, "x"), y = Params.Int(p, "y");
+            if (!WorldGen.InWorld(x, y, 10)) throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
+            var method = (Params.Has(p, "method") ? Params.String(p, "method").Trim().ToLowerInvariant() : "auto") switch
+            {
+                "auto" => DrainMethod.Auto,
+                "channel" => DrainMethod.Channel,
+                "bucket" => DrainMethod.Bucket,
+                var m => throw new CommandError(ErrorCodes.BadParams, $"method must be auto, channel or bucket (got '{m}')"),
+            };
+            int max = Params.Int(p, "max_tiles", 60);
+            if (max < 1 || max > 500) throw new CommandError(ErrorCodes.BadParams, "max_tiles must be 1..500");
+            int? cx = Params.Has(p, "column_x") ? Params.Int(p, "column_x") : null;
+            int? cw = Params.Has(p, "column_width") ? Params.Int(p, "column_width") : null;
+            if (cw is int w && (w < 1 || w > 6)) throw new CommandError(ErrorCodes.BadParams, "column_width must be 1..6");
+            TilePoint? dump = null;
+            if (Params.Has(p, "dump_x") || Params.Has(p, "dump_y"))
+            {
+                if (!Params.Has(p, "dump_x") || !Params.Has(p, "dump_y")) throw new CommandError(ErrorCodes.BadParams, "give dump_x and dump_y together");
+                dump = new TilePoint(Params.Int(p, "dump_x"), Params.Int(p, "dump_y"));
+            }
+            var task = new DrainTask(new TilePoint(x, y), method, max, cx, cw, dump);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
         CommandRouter.Register("cancel_task", _ =>
         {
             // From a client, cancel_task ends a running plan with its step's task (a plan's own cancel_task step doesn't).
@@ -92,6 +170,8 @@ public static class TaskCommands
         {
             Current = TaskHost.CurrentReport,
             LastFinished = TaskHost.LastFinished,
+            // An instant action (no task) came after lastFinished: that report is an EARLIER task's, not the action's.
+            InstantActionSince = TaskHost.CurrentReport == null ? TaskHost.InstantSinceFinished : null,
         }, isAction: false);
     }
 }

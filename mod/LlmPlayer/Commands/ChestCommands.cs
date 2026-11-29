@@ -24,11 +24,24 @@ public static class ChestCommands
         CommandRouter.Register("open_chest", p =>
         {
             var pl = Main.LocalPlayer;
+            // Seen before, not in view now: walk within sight first, then check and open as usual.
+            if (Params.Has(p, "x") && Params.Has(p, "y") && Params.Int(p, "x") is var sx && Params.Int(p, "y") is var sy
+                && WorldGen.InWorld(sx, sy, 10) && SeenTiles.Remembered(sx, sy))
+            {
+                var walk = new SightFirstTask("open_chest", new Core.Grid.TilePoint(sx, sy), () =>
+                {
+                    var seen = ChestAccess.Resolve(sx, sy) ?? throw new CommandError(ErrorCodes.BadParams, $"no chest or other container at ({sx},{sy})");
+                    if (ChestAccess.Refusal(Main.LocalPlayer, seen) is { } no) throw new CommandError(ErrorCodes.BadParams, no);
+                    return new OpenChestTask(seen);
+                });
+                TaskHost.Start(walk);
+                return new { Started = true, Task = walk.Name, Chest = (object?)null, SightFirst = true, Note = (string?)$"({sx},{sy}) was seen before but is not in view: walking within sight first, then opening" };
+            }
             var c = Params.Has(p, "x") || Params.Has(p, "y") ? ContainerAt(p) : NearestContainer(pl);
             if (ChestAccess.Refusal(pl, c) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
             var task = new OpenChestTask(c);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Chest = new { c.X, c.Y, Name = ChestAccess.NameOf(c) } };
+            return new { Started = true, Task = task.Name, Chest = (object?)new { c.X, c.Y, Name = ChestAccess.NameOf(c) }, SightFirst = false, Note = (string?)null };
         }, isAction: true);
 
         CommandRouter.Register("close_chest", _ =>

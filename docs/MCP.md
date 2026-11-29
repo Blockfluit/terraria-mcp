@@ -9,7 +9,7 @@ schemas, annotations) and the full prompt texts are generated from the code into
 |---|---|
 | Tools | Yes ([index below](#tools), [full reference](MCP-tools.md)) |
 | Server instructions | Yes (`initialize` → `instructions`, text in [MCP-tools.md](MCP-tools.md#server-instructions)) |
-| Prompts | Yes: `play`, `prepare_boss`, `after_death` ([below](#prompts), [full text](MCP-tools.md#prompts)) |
+| Prompts | Yes: `play`, `prepare_boss`, `after_death`, one `playbook-<name>` per playbook ([below](#prompts), [full text](MCP-tools.md#prompts)) |
 | Resources | **No**, deliberately ([why](#why-no-resources)); `resources/list` answers "Method not found" |
 | Sampling, elicitation, logging, completions | No |
 | Notifications to the client | None; game events ride along in tool results (see [Events](#events)) |
@@ -81,7 +81,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-59 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+62 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -105,6 +105,7 @@ The index below is generated; do not edit between the markers.
 | [`check_housing`](MCP-tools.md#check_housing) | read-only | Vanilla housing query for a room, plus residents, homeless NPCs and who could move in. |
 | [`check_biome`](MCP-tools.md#check_biome) | read-only | The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check). |
 | [`get_boss_info`](MCP-tools.md#get_boss_info) | read-only | Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated). |
+| [`get_playbook`](MCP-tools.md#get_playbook) | read-only | Playbooks for multi-step jobs (e.g. hellevator): how players do it and the decision procedure with the tools. |
 | [`get_metrics`](MCP-tools.md#get_metrics) | read-only | Your own play efficiency per task kind (slowdowns, stops, route switches, attack uptime, dodges, dead swings, drops left) with flags for the worst. |
 
 **Tasks**
@@ -128,7 +129,8 @@ The index below is generated; do not edit between the markers.
 | [`move_to`](MCP-tools.md#move_to) | async task | A\* walk to a tile or entity: jumps, drops, swims, digs, builds platforms, opens doors, lights tunnels. |
 | [`explore`](MCP-tools.md#explore) | async task | Travel a distance in a direction, digging a shaft or tunnel when nothing visible is walkable. |
 | [`explore_caves`](MCP-tools.md#explore_caves) | async task | Systematic cave exploration frontier by frontier; stops when loot such as a Life Crystal comes into view; direction/bias and x_min..y_max bounds steer it. |
-| [`dig_shaft`](MCP-tools.md#dig_shaft) | async task | Build or extend a main shaft (hellevator): straight down, lined with rope (climbed both ways by move_to), optional platform stops, torches. |
+| [`dig_shaft`](MCP-tools.md#dig_shaft) | async task | Build or extend a main shaft lined with rope all the way (climbed both ways by move_to), optional platform stops, torches. |
+| [`dig_column`](MCP-tools.md#dig_column) | async task | Dig a strictly straight column (hellevator) down, stopping with a structured reason before liquid, lava, deep caves or darkness. |
 | [`door`](MCP-tools.md#door) | instant action | Open or close a door within reach. |
 
 **Gathering and mining**
@@ -141,6 +143,7 @@ The index below is generated; do not edit between the markers.
 | [`chop_tree`](MCP-tools.md#chop_tree) | async task | Chop a tree (given or nearest allowed) and collect the wood. |
 | [`pick_up_items`](MCP-tools.md#pick_up_items) | async task | Walk over visible dropped items in a radius. |
 | [`collect`](MCP-tools.md#collect) | async task | Break cave loot (pot, Life Crystal, Life Fruit, sword in stone) and pick up the drops. |
+| [`drain`](MCP-tools.md#drain) | async task | Move a liquid body away: a gravity channel into a seen space below, or Empty Buckets (lava, small pockets). |
 | [`blast`](MCP-tools.md#blast) | async task | Blow up a block with a thrown explosive after a full safety check of the blast area. |
 
 **Building**
@@ -200,17 +203,25 @@ Prompts are templates the **user** invokes (in Claude Code as slash commands, e.
 `prompts/get` returns one user message that packages how to use the tools for a recurring situation; a prompt calls
 nothing and holds no game data. They live in `src/prompts.ts`.
 
+**Playbooks** ([docs/playbooks/](playbooks/), the single source): how-tos for multi-step jobs the LLM composes from the
+general tools, e.g. [hellevator.md](playbooks/hellevator.md) (dig_column → on each stop drain / wall_liquid /
+drops:"rope" / lava_margin → bottom rope → Recall; later trips: move_to falls the column and grabs the rope). Each file is
+served as the prompt `playbook-<name>` and by the read-only tool `get_playbook {name?}` (lists them without a name), so a
+playing LLM can read one itself; dig_column and drain point to it. Files are read on every call (no rebuild needed).
+
 <!-- BEGIN GENERATED PROMPT INDEX (npm run docs) -->
 
 Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged":true}}`.
 
-3 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
+5 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
 
 | Prompt | Arguments | Purpose |
 |---|---|---|
 | [`play`](MCP-tools.md#prompt-play) | `goal`, `time_budget` (optional) | Play the character toward a goal with the standard loop, fair-play rules and control etiquette. |
 | [`prepare_boss`](MCP-tools.md#prompt-prepare_boss) | `boss` | Checklist to get ready for a boss (gear, potions, arena, summon) and then fight it with attack. |
 | [`after_death`](MCP-tools.md#prompt-after_death) | none | Read what killed the player, recover dropped coins/items fairly and adjust the plan before retrying. |
+| [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool). |
+| [`playbook-underworld-arrival`](MCP-tools.md#prompt-playbook-underworld-arrival) | none | Playbook "underworld-arrival (from the shaft's end into the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/underworld-arrival.md; also the get_playbook tool). |
 
 <!-- END GENERATED PROMPT INDEX -->
 
@@ -247,7 +258,7 @@ since the previous call. Events the mod sends:
 | `control_changed` | `driver: "user"\|"ai", reason` | Insert pressed, `request_control`, leaving the world |
 | `player_died` | `text, killer, x, y` | The player died (the running task is cancelled; control stays with the AI) |
 | `took_damage` | `amount, source, life, lifeMax` | Each hit taken |
-| `reflex` | `kind: "auto_defend"` (`target, name, paused`), `"auto_defend_end"` (`resumed`), `"auto_defend_released"` (`hostiles, nearest, resumed, releases`: a defence that could not hit or be hit for ~4 s let the paused task run; the first per episode is also a sticky recent event), `"auto_defend_reengaged"` (`name, distance, paused`), `"under_fire"` (`source, from, x, y, seen, action, paused`: repeated projectile hits with nothing hit back; `action` light = placing a torch toward the shooter, shoot = shooting back blind, retreat = backing off, none = auto-defend is shooting it; also a sticky recent event), `"under_fire_retreat"` (`source, from, dir, retreats, paused`) / `"under_fire_retreat_end"` (`retreats`), `"rim_back_off"` (`dir, edgeLeft, edgeRight, paused`: walking away from a fatal drop before fighting), `"rim_recover"` (`dir, paused`: steering against knockback over a fatal drop), `"quick_heal"` (`item, lifeBefore, life, lifeMax`), `"surface"` / `"surface_end"` (`breath, breathMax, paused`/…), `"surface_escape"` (`goal, breath, breathMax, paused`: no swim/wade way to air, walking out by building/digging) / `"surface_escape_end"` (`ok, reason, breath, breathMax`), `"surface_dig"` (`tiles`: digging straight up through a ceiling) / `"surface_dig_end"` (`ok, reason`), `"auto_trash"` (`trashed, count, slot, for`) | A reflex fired |
+| `reflex` | `kind: "auto_defend"` (`target, name, paused`), `"auto_defend_end"` (`resumed`), `"auto_defend_released"` (`hostiles, nearest, resumed, releases`: a defence that could not hit or be hit for ~4 s let the paused task run; the first per episode is also a sticky recent event), `"auto_defend_reengaged"` (`name, distance, paused`), `"under_fire"` (`source, from, x, y, seen, action, paused`: repeated projectile hits with nothing hit back; `action` light = placing a torch toward the shooter, shoot = shooting back blind, retreat = backing off, none = auto-defend is shooting it; also a sticky recent event), `"under_fire_retreat"` (`source, from, dir, retreats, paused`) / `"under_fire_retreat_end"` (`retreats`), `"rim_back_off"` (`dir, edgeLeft, edgeRight, paused`: walking away from a fatal drop before fighting), `"rim_recover"` (`dir, paused`: steering against knockback over a fatal drop, or one that would land on its rim), `"rim_escape"` (`how: "over"|"through", dir, edgeLeft, edgeRight, paused`: pinned between a fatal drop and walking attackers: a jump over them, or a run through them while immune after a hit, to the land side, where a hit's knockback goes inland), `"quick_heal"` (`item, lifeBefore, life, lifeMax`), `"surface"` / `"surface_end"` (`breath, breathMax, paused`/…), `"surface_escape"` (`goal, breath, breathMax, paused`: no swim/wade way to air, walking out by building/digging) / `"surface_escape_end"` (`ok, reason, breath, breathMax`), `"surface_dig"` (`tiles`: digging straight up through a ceiling) / `"surface_dig_end"` (`ok, reason`), `"auto_trash"` (`trashed, count, slot, for`) | A reflex fired |
 | `weapon_switch` | `by, from, to, message` | The chosen weapon/ammo became unusable (fallback) or works again |
 | `inventory_full` | `item, stack, x, y, freeSlots, suggestion` | A drop could not be picked up |
 
@@ -279,8 +290,10 @@ The message is written for the LLM and usually says what to do next.
 |---|---|---|
 | `bad_params` | mod, server | Missing/invalid parameter, or a request that can't be done as asked (no such target, nothing visible nearby, refused chest such as `locked:` / `rigged` / `in_use:`, `chest_full`, `inventory_full` on a chest transfer, site not clear, ...) |
 | `user_has_control` | mod | An action tool was called while the user drives. Call `request_control`; if refused, stop and ask the user |
+| `player_dead` | mod | A task-starting tool was called while the player is dead. Wait for the respawn (`get_state` life > 0) and decide again from the spawn; a running task already ended with reason `player_died` |
 | `not_in_world` | mod | At the main menu or loading |
 | `not_visible` | mod | The target tile/entity is not visible to the player (fair vision) |
+| `pickups_blocked` | mod | pick_up_items with an Encumbering Stone in the inventory: vanilla picks up no item (get_state `pickupsBlocked`) |
 | `protected_tile` | mod | The target is protected (furniture, chest, door, station, NPC house, spawn area, or a `blast` radius containing such) |
 | `missing_item` | mod | The required item or ingredients aren't in the inventory (message lists counts) |
 | `missing_station` | mod | `craft`: the crafting station is not in range |

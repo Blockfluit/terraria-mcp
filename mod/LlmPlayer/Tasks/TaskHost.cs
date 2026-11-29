@@ -1,5 +1,6 @@
 using LlmPlayer.Bridge;
 using LlmPlayer.Control;
+using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Control;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Observe;
@@ -26,8 +27,11 @@ public sealed class GameCtx
 /// <list type="bullet">
 /// <item>Ticks once per game update (BridgeSystem.Tick) and only while the AI drives.</item>
 /// <item>Resets <see cref="ControlState.Pending"/> whenever no task runs, so a finished task never leaves keys held.</item>
-/// <item>Cancels the task when the driver changes (reason = the change's reason, e.g. "user_input",
-/// "player_died", "left_world") and on world unload.</item>
+/// <item>Cancels the task when the driver changes (reason = the change's reason, e.g. "user_input", "left_world") and
+/// on world unload.</item>
+/// <item>Death ends every task (reason "player_died"): the Kill hook (<see cref="NoteDeath"/>), and each tick a task
+/// that runs while dead or was started in an earlier life is cancelled (<see cref="TaskRunner{TCtx}.EndIfDead"/>);
+/// <see cref="Start"/> refuses while dead (player_dead).</item>
 /// <item>Emits <c>task_finished</c> with the report; the indicator shows "&lt;name&gt; (&lt;progress&gt;)".</item>
 /// </list>
 /// Tasks write <see cref="ControlState.Pending"/> themselves; a task can run another as a sub-task by calling its
@@ -39,13 +43,21 @@ public sealed class TaskHost : ModSystem
 
     /// <summary>Start a task, cancelling the running one with reason "replaced". Main thread only. Any other task than
     /// open_chest closes an open chest first (vanilla would close it anyway once the player walks out of reach).</summary>
+    /// <exception cref="CommandError">player_dead: the player is dead (a task started now would run on into the next
+    /// life and walk the respawned body back; the on_respawn plan starts its steps after the respawn).</exception>
     public static void Start(IGameTask<GameCtx> task)
     {
+        if (Main.LocalPlayer is { dead: true })
+            throw new CommandError(ErrorCodes.PlayerDead, "the player is dead: wait for the respawn (get_state life > 0), then decide again " +
+                "from where the player respawned (set_reflexes on_respawn runs steps right after a respawn)");
         if (task is not OpenChestTask && Main.LocalPlayer is { } p) Interact.ChestAccess.Close(p);
         PlanRunner.OnNewTask(task.Name); // a client's task call ends a running plan (a plan's own steps don't)
         Runner.Start(task, GameCtx.ForLocalPlayer()); // finishes the old task first (its full-inventory note included)
         LlmPlayer.Inventory.InventorySpace.BeginTask();
     }
+
+    /// <summary>The local player died: whatever task runs (sub-walks included) ends, cancelled with "player_died".</summary>
+    public static void NoteDeath() => Runner.NoteDeath(GameCtx.ForLocalPlayer());
 
     /// <summary>Cancel the running task (no-op when idle). Returns the cancelled task's name, or null.</summary>
     public static string? Cancel(string reason)
@@ -62,9 +74,28 @@ public sealed class TaskHost : ModSystem
     /// <summary>What runs now: the running plan (its progress shows the step's task), else the task.</summary>
     public static TaskReport? CurrentReport => PlanRunner.Report ?? Runner.Current;
 
+    /// <summary>The last action call that started no task (sell, craft, equip, drop_item, set_reflexes, …), while it is
+    /// newer than <see cref="LastFinished"/>; null otherwise. Seen in the real game: "wait_for_task after an instant
+    /// action returned the previous task's stale report" as if it were that action's. get_task reports it and
+    /// wait_for_task then answers "no task running" with the earlier report marked as such.</summary>
+    public static string? InstantSinceFinished { get; private set; }
+
+    private static readonly HashSet<string> PlanCalls = new(StringComparer.Ordinal) { "run_plan", "resume_plan", "edit_plan", "cancel_plan", "cancel_task" };
+
+    /// <summary>An action command returned (CommandRouter). <paramref name="before"/>: the task running before it.</summary>
+    internal static void NoteAction(string method, object? before)
+    {
+        if (PlanRunner.Dispatching || PlanCalls.Contains(method)) return; // plan steps and plan calls report through the plan
+        var now = Runner.CurrentTask;
+        bool started = now != null && !ReferenceEquals(now, before);
+        if (started || now != null) InstantSinceFinished = null; // a task runs: its report comes next
+        else InstantSinceFinished = method;
+    }
+
     /// <summary>A plan ended or paused: its report is the last finished one and the task_finished event.</summary>
     internal static void NotePlanFinished(TaskReport report)
     {
+        InstantSinceFinished = null;
         LastFinished = report;
         BridgeSystem.Emit("task_finished", report);
     }
@@ -127,6 +158,8 @@ public sealed class TaskHost : ModSystem
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
         if (ControlState.Driver != Driver.Ai) { PlanRunner.Stop("user_input"); return; }
         using (Perf.Measure("host.play_metrics")) PlayMetricsHost.Sample(p, Runner.CurrentTask, _reflexOwned); // what the last update did (get_metrics)
+        // Structural: no task outlives its life (a death the Kill hook missed, a task started while dead).
+        if (Runner.EndIfDead(p.dead, GameCtx.ForLocalPlayer())) ControlState.Pending = default;
         using (Perf.Measure("host.plan")) PlanRunner.Tick(p); // run_plan / on_respawn: conditions, next steps
         bool reflexOwnsControls;
         using (Perf.Measure("host.reflexes")) reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
@@ -138,6 +171,7 @@ public sealed class TaskHost : ModSystem
             using var s = Perf.Measure(Perf.Name("task:", Runner.CurrentTask?.Name ?? "?"));
             Runner.Tick(GameCtx.ForLocalPlayer());
         }
+        if (!reflexOwnsControls && !Runner.IsIdle) CutWebOnBody(p);
         using (Perf.Measure("host.inventory_space"))
             if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
         using (Perf.Measure("host.stall_check")) CheckStalled(p, reflexOwnsControls);
@@ -148,6 +182,52 @@ public sealed class TaskHost : ModSystem
             PathOverlayState.Clear();
         }
         using (Perf.Measure("host.play_metrics_after")) PlayMetricsHost.AfterControls(p); // the cursor tile before the update (get_metrics)
+    }
+
+    /// <summary>
+    /// A cobweb on the body while the task's controls leave the hand free (waiting for a plan, looking around, walking a
+    /// step that doesn't swing) and a pickaxe or axe is in hand: swing at it. The walk's own look-ahead
+    /// (<see cref="Core.Nav.PathFollower"/>) cuts the webs on its way; this covers every phase without a path. Seen in
+    /// game: "explore_caves: 416 ticks wading through cobwebs", most of them not on a walk step that swings. The held
+    /// item is only switched after <see cref="WebIdleTicks"/> idle ticks in a web (a task that holds a torch or a
+    /// platform is about to use it).
+    /// </summary>
+    public const int WebIdleTicks = 8;
+    private static int _webIdle;
+
+    private static void CutWebOnBody(Player p)
+    {
+        var intent = ControlState.Pending;
+        if (intent.UseItem || intent.Interact != null || intent.Hook)
+        {
+            _webIdle = 0;
+            return;
+        }
+        var held = p.HeldItem;
+        bool tool = held != null && !held.IsAir && (held.pick > 0 || held.axe > 0);
+        if (!tool && (!Observe.PlayMetricsHost.TouchesWeb(p) || ++_webIdle < WebIdleTicks || p.itemAnimation > 0 || p.itemTime > 0)) return;
+        if (!tool)
+        {
+            // Hands idle in a web for a while with something else held (a torch after placing one, the weapon after a
+            // fight): take the pickaxe. Not at once: a task that just selected an item uses it within a tick or two.
+            int slot = HeldItemLease.BestPickaxe(p);
+            if (slot < 0) return;
+            p.selectedItem = slot;
+            return;
+        }
+        int x0 = (int)(p.position.X / 16f), x1 = (int)((p.position.X + p.width - 1) / 16f);
+        int y0 = (int)(p.position.Y / 16f), y1 = (int)((p.position.Y + p.height - 1) / 16f);
+        for (int y = y1; y >= y0; y--)
+            for (int x = x0; x <= x1; x++)
+            {
+                if (!WorldGen.InWorld(x, y) || Main.tile[x, y] is not { HasTile: true } t || t.TileType != Terraria.ID.TileID.Cobweb) continue;
+                if (Safety.Protection.IsProtected(x, y) || !ToolReach.InReach(p, p.selectedItem, x, y)) continue;
+                intent.UseItem = true;
+                intent.CursorTile = new Core.Grid.TilePoint(x, y);
+                intent.ClearWeb = true;
+                ControlState.Pending = intent;
+                return;
+            }
     }
 
     private static readonly StallWatchdog Watchdog = new();
@@ -197,6 +277,7 @@ public sealed class TaskHost : ModSystem
     private static void OnFinished(TaskReport report)
     {
         PlayMetricsHost.NoteFinished(report);
+        InstantSinceFinished = null;
         LastFinished = report;
         if (!PlanRunner.OnTaskFinished(report)) BridgeSystem.Emit("task_finished", report); // plan steps: plan_step events
     }

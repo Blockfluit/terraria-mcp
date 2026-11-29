@@ -251,6 +251,9 @@ public static class PlayMetricsHost
         return any;
     }
 
+    /// <summary>A cobweb touching the hitbox (for tasks that report where their web ticks come from).</summary>
+    public static bool TouchesWeb(Player p) => InWeb(p);
+
     /// <summary>A cobweb touching the hitbox (vanilla's sticky tile).</summary>
     private static bool InWeb(Player p)
     {

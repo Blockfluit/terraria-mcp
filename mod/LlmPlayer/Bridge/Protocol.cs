@@ -9,12 +9,14 @@ public static class ErrorCodes
     public const string BadParams = "bad_params";
     public const string NotInWorld = "not_in_world";
     public const string UserHasControl = "user_has_control";
+    public const string PlayerDead = "player_dead";
     public const string NotVisible = "not_visible";
     public const string ProtectedTile = "protected_tile";
     public const string OutOfReach = "out_of_reach";
     public const string MissingItem = "missing_item";
     public const string MissingStation = "missing_station";
     public const string NoPath = "no_path";
+    public const string PickupsBlocked = "pickups_blocked";
     public const string Internal = "internal";
 }
 

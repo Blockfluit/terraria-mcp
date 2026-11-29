@@ -89,7 +89,14 @@ public sealed record StepGuard(float? LifeAbove = null, string? HasItem = null, 
 public sealed record GuardView(float LifeFraction, int X, int Y, Func<string, int> CountItem, IReadOnlyCollection<string> Events, double AgeS);
 
 /// <summary>One command of a <see cref="CommandPlan"/>: a bridge method, its params (raw JSON text) and an optional guard.</summary>
-public sealed record PlanStep(string Method, string ParamsJson, StepGuard? When = null, bool SkipOnGuardFail = false);
+/// <param name="OnFail">What a refusal (bad params, missing item, nothing to sell, …) or a failed task does:
+/// <see cref="StepFail.Stop"/> fails the plan there (default), <see cref="StepFail.Skip"/> marks the step skipped (with
+/// the reason) and goes on, <see cref="StepFail.Pause"/> pauses the plan at the step.</param>
+public sealed record PlanStep(string Method, string ParamsJson, StepGuard? When = null, bool SkipOnGuardFail = false,
+    StepFail OnFail = StepFail.Stop);
+
+/// <summary>A step's on_fail: see <see cref="PlanStep"/>.</summary>
+public enum StepFail { Stop, Skip, Pause }
 
 /// <summary>
 /// A run_plan stop condition (stop_on / pause_on): checked every tick while the plan runs. Edge-triggered ones compare
@@ -99,11 +106,12 @@ public sealed record PlanStep(string Method, string ParamsJson, StepGuard? When 
 public sealed record StopCondition(string Kind, float Value = 0)
 {
     public const string Hit = "hit", LifeBelow = "life_below", Boss = "boss", Event = "event", InventoryFull = "inventory_full",
-        HostileNear = "hostile_near", Death = "death", Night = "night", Day = "day";
+        HostileNear = "hostile_near", Death = "death", Night = "night", Day = "day", DamageAbove = "damage_above",
+        HitsAbove = "hits_above";
 
     public static readonly IReadOnlyList<string> Kinds = new[]
     {
-        Hit, LifeBelow + ":F", Boss, Event, InventoryFull, HostileNear + ":N", Death, Night, Day,
+        Hit, HitsAbove + ":K", DamageAbove + ":D", LifeBelow + ":F", Boss, Event, InventoryFull, HostileNear + ":N", Death, Night, Day,
     };
 
     /// <summary>"hit", "life_below:0.5", "hostile_near:10", …; null with <paramref name="error"/> when it is not one.</summary>
@@ -127,6 +135,14 @@ public sealed record StopCondition(string Kind, float Value = 0)
                 if (!int.TryParse(arg, out var n) || n < 1 || n > 100)
                 { error = $"'{text}': hostile_near needs a distance of 1..100 tiles, e.g. hostile_near:12"; return null; }
                 return new StopCondition(kind, n);
+            case DamageAbove:
+                if (!int.TryParse(arg, out var dmg) || dmg < 1 || dmg > 100000)
+                { error = $"'{text}': damage_above needs a damage total (1 or more), e.g. damage_above:80"; return null; }
+                return new StopCondition(kind, dmg);
+            case HitsAbove:
+                if (!int.TryParse(arg, out var hits) || hits < 1 || hits > 1000)
+                { error = $"'{text}': hits_above needs a number of hits (1..1000), e.g. hits_above:5"; return null; }
+                return new StopCondition(kind, hits);
             default:
                 error = $"'{text}' is unknown (known: {string.Join(", ", Kinds)})";
                 return null;
@@ -137,6 +153,10 @@ public sealed record StopCondition(string Kind, float Value = 0)
     public string? Check(PlanSignals now, PlanSignals baseline) => Kind switch
     {
         Hit when now.Hits > baseline.Hits => "hit" + (now.LastHit != null ? $": {now.LastHit}" : ""),
+        HitsAbove when now.Hits - baseline.Hits > Value =>
+            $"hits_above: {now.Hits - baseline.Hits} hits taken (> {(int)Value})" + (now.LastHit != null ? $", last: {now.LastHit}" : ""),
+        DamageAbove when now.Damage - baseline.Damage > Value =>
+            $"damage_above: {now.Damage - baseline.Damage} damage taken (> {(int)Value})" + (now.LastHit != null ? $", last: {now.LastHit}" : ""),
         LifeBelow when now.LifeFraction < Value && !now.Dead => $"life_below: life {Math.Round(now.LifeFraction * 100)}% < {Math.Round(Value * 100)}%",
         Boss when now.BossNames.FirstOrDefault(b => !baseline.BossNames.Contains(b)) is { } boss => $"boss: {boss} appeared",
         Event when now.EventNames.FirstOrDefault(e => !baseline.EventNames.Contains(e)) is { } ev => $"event: {ev} started",
@@ -153,17 +173,19 @@ public sealed record StopCondition(string Kind, float Value = 0)
     public override string ToString() => Kind switch
     {
         LifeBelow => $"{Kind}:{Value.ToString(CultureInfo.InvariantCulture)}",
-        HostileNear => $"{Kind}:{(int)Value}",
+        HostileNear or DamageAbove or HitsAbove => $"{Kind}:{(int)Value}",
         _ => Kind,
     };
 }
 
 /// <summary>What the stop conditions look at, read by the mod each tick (fair: only what the player sees or feels).
 /// <paramref name="Hits"/> / <paramref name="FullDrops"/> are running counters (hits taken, drops that didn't fit);
-/// <paramref name="NearestHostile"/>: tiles to the nearest visible hostile (null = none in sight).</summary>
+/// <paramref name="Damage"/> the total damage of those hits; <paramref name="NearestHostile"/>: tiles to the nearest
+/// visible hostile that can get at the player (its body can reach it or it can shoot it; null = none: a slime behind a
+/// wall or a worm that can't be seen doesn't count).</summary>
 public sealed record PlanSignals(int Hits = 0, string? LastHit = null, float LifeFraction = 1,
     IReadOnlyCollection<string>? Bosses = null, IReadOnlyCollection<string>? Events = null, int FullDrops = 0, int FreeSlots = 50,
-    float? NearestHostile = null, string? NearestHostileName = null, bool Dead = false, bool Night = false)
+    float? NearestHostile = null, string? NearestHostileName = null, bool Dead = false, bool Night = false, int Damage = 0)
 {
     public IReadOnlyCollection<string> BossNames => Bosses ?? Array.Empty<string>();
     public IReadOnlyCollection<string> EventNames => Events ?? Array.Empty<string>();
@@ -195,7 +217,8 @@ public enum PlanState { Running, Paused, Succeeded, Failed, Cancelled }
 /// <summary>
 /// run_plan: commands the LLM chose in advance, run by the mod one after another with no LLM round trip between them.
 /// A step that starts a task runs until that task ends (succeeded: the next step is sent; failed or cancelled: the
-/// plan fails there); an instant command just runs. The first refused or failed step fails the plan; a stop_on
+/// plan fails there); an instant command just runs. The first refused or failed step fails the plan (unless its
+/// on_fail is "skip": marked skipped with the reason, the plan goes on; or "pause"); a stop_on
 /// condition stops it (cancelled), a pause_on condition or a step guard with on_guard_fail "pause" pauses it (the step
 /// goes back to pending; resume_plan runs it again). The LLM can edit the steps not yet done while it runs or is
 /// paused (<see cref="Edit"/>), guarded by <see cref="Version"/>. set_reflexes on_respawn is the same plan, started by
@@ -248,6 +271,8 @@ public sealed class CommandPlan
     public string CurrentMethod => _list.Count == 0 ? "" : _list[Current].Method;
     public string? StoppedBy { get; private set; }
     public string? PausedBy { get; private set; }
+    /// <summary>How many times the plan has paused (tells two pauses with the same reason apart).</summary>
+    public int PauseCount { get; private set; }
 
     public GameTaskStatus Status => State switch
     {
@@ -286,9 +311,10 @@ public sealed class CommandPlan
         return null;
     }
 
-    /// <summary>Parse a JSON array of {method, params?, when?, on_guard_fail?} into steps and <see cref="Validate"/>
+    /// <summary>Parse a JSON array of {method, params?, when?, on_guard_fail?, on_fail?} into steps and <see cref="Validate"/>
     /// them; null with the error. A set_reflexes step may not set on_respawn.</summary>
-    public static List<PlanStep>? ParseSteps(JsonElement v, string what, out string? error, bool allowEmpty = false)
+    public static List<PlanStep>? ParseSteps(JsonElement v, string what, out string? error, bool allowEmpty = false,
+        StepFail defaultOnFail = StepFail.Stop)
     {
         error = null;
         if (v.ValueKind != JsonValueKind.Array) { error = $"{what} must be an array of {{method, params}}"; return null; }
@@ -318,11 +344,27 @@ public sealed class CommandPlan
                 if (g is not ("skip" or "pause")) { error = $"{sw}: on_guard_fail must be \"skip\" or \"pause\""; return null; }
                 skip = g == "skip";
             }
-            steps.Add(new PlanStep(m.GetString()!, ps, when, skip));
+            var onFail = defaultOnFail;
+            if (e.TryGetProperty("on_fail", out var of) && of.ValueKind != JsonValueKind.Null)
+            {
+                if (ParseOnFail(of.ValueKind == JsonValueKind.String ? of.GetString() : null) is not { } f)
+                { error = $"{sw}: on_fail must be \"stop\", \"skip\" or \"pause\""; return null; }
+                onFail = f;
+            }
+            steps.Add(new PlanStep(m.GetString()!, ps, when, skip, onFail));
         }
         error = Validate(steps, what, allowEmpty);
         return error == null ? steps : null;
     }
+
+    /// <summary>"stop" | "skip" | "pause" as a <see cref="StepFail"/>; null for anything else.</summary>
+    public static StepFail? ParseOnFail(string? text) => text switch
+    {
+        "stop" => StepFail.Stop,
+        "skip" => StepFail.Skip,
+        "pause" => StepFail.Pause,
+        _ => null,
+    };
 
     private static string Short(JsonElement e)
     {
@@ -366,7 +408,7 @@ public sealed class CommandPlan
             }
             if (_cur >= _list.Count)
             {
-                Finish(PlanState.Succeeded, $"all {_list.Count} steps done", tick);
+                Finish(PlanState.Succeeded, DoneReason(), tick);
                 return null;
             }
             var o = _list[_cur];
@@ -409,18 +451,41 @@ public sealed class CommandPlan
         WaitingForTask = true;
     }
 
-    /// <summary>The step just sent was refused (bad params, missing item, …): the plan fails there.</summary>
+    /// <summary>on_fail "skip" / "pause" for a refused step or a failed task: true when it took care of the failure
+    /// (the step is skipped and the plan goes on, or the plan is paused at it).</summary>
+    private bool FailHandled(PlanStepOutcome o, string why, long tick)
+    {
+        switch (o.Source.OnFail)
+        {
+            case StepFail.Skip:
+                o.Status = "skipped";
+                o.Reason = why;
+                o.Seconds = Secs(tick - o.StartTick);
+                _cur++;
+                return true;
+            case StepFail.Pause:
+                Pause($"step {o.Step}/{_list.Count} {o.Method} {why}", tick);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>The step just sent was refused (bad params, missing item, …): the plan fails there, unless the step's
+    /// on_fail skips it or pauses the plan.</summary>
     public void Refused(string code, string message, long tick)
     {
         if (RunningEntry() is not { } o) return;
         o.Kind ??= "instant";
+        if (FailHandled(o, $"refused: {code}: {message}", tick)) return;
         o.Status = "failed";
         o.Reason = $"{code}: {message}";
         o.Seconds = Secs(tick - o.StartTick);
         Finish(PlanState.Failed, $"step {o.Step}/{_list.Count} {o.Method} refused: {code}: {message}", tick);
     }
 
-    /// <summary>The task the current step started ended. Succeeded: on to the next step; anything else fails the plan.</summary>
+    /// <summary>The task the current step started ended. Succeeded: on to the next step; anything else fails the plan
+    /// (a failed task: unless the step's on_fail skips it or pauses the plan).</summary>
     public void TaskEnded(GameTaskStatus status, string? reason, object? result, long tick)
     {
         if (!WaitingForTask) return;
@@ -435,6 +500,8 @@ public sealed class CommandPlan
             _cur++;
             return;
         }
+        // on_fail covers a task that failed; one that was cancelled (something outside the plan stopped it) ends the plan.
+        if (status == GameTaskStatus.Failed && FailHandled(o, $"failed: {reason ?? "no reason"}", tick)) return;
         o.Status = "failed";
         string what = status == GameTaskStatus.Cancelled ? "was cancelled" : "failed";
         Finish(PlanState.Failed, $"step {o.Step}/{_list.Count} {o.Method} {what}: {reason ?? "no reason"}", tick);
@@ -464,6 +531,7 @@ public sealed class CommandPlan
         }
         WaitingForTask = false;
         State = PlanState.Paused;
+        PauseCount++;
         PausedBy = reason;
         Reason = $"paused: {reason}";
         _endTick = tick;
@@ -508,6 +576,36 @@ public sealed class CommandPlan
         }
         WaitingForTask = false;
         Finish(state, reason, tick);
+    }
+
+    /// <summary>
+    /// The plan itself switched auto-defend off (the last set_reflexes step of it that ran and named auto_defend set it
+    /// false). The mod switches it back on when such a plan ends any way but succeeded (a failed or cancelled step, a
+    /// stop condition, replaced by a new plan or task, a death): a plan that ends abnormally never leaves the player
+    /// without its defence. A plan that runs to its end keeps what its steps set. Seen in the real game: the on_respawn
+    /// plan [set_reflexes auto_defend:false, move_to, set_reflexes auto_defend:true] was replaced by a new run_plan 2 s
+    /// after the respawn (another time its move_to failed), and the 5-minute corpse run through a cave crowd took 42
+    /// contact hits with auto-defend off ("move_to: attack uptime 0%").
+    /// </summary>
+    public bool LeftAutoDefendOff()
+    {
+        bool off = false;
+        foreach (var o in _list)
+            if (o.Method == "set_reflexes" && o.Status == "done" && AutoDefendOf(o.Source.ParamsJson) is { } on) off = !on;
+        return off;
+    }
+
+    private static bool? AutoDefendOf(string paramsJson)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(paramsJson);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("auto_defend", out var v)
+                && v.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                return v.GetBoolean();
+        }
+        catch (JsonException) { /* not ours to judge: the step itself is refused when it runs */ }
+        return null;
     }
 
     /// <summary>Record the stop condition that stopped the plan (shown as stoppedBy).</summary>
@@ -586,13 +684,30 @@ public sealed class CommandPlan
     public PlanView View(Func<object?, object?>? brief = null) => new(Name, Version, State, Math.Min(_cur + 1, _list.Count), _list.Count,
         _list.Count(o => o.Status == "done"),
         _list.Select(o => new PlanStepView(o.Step, o.Method, o.Status, o.Kind, o.Reason, brief != null ? brief(o.Result) : o.Result, o.Seconds,
-            o.Source.When, o.Source.When != null ? (o.Source.SkipOnGuardFail ? "skip" : "pause") : null)).ToList(),
+            o.Source.When, o.Source.When != null ? (o.Source.SkipOnGuardFail ? "skip" : "pause") : null,
+            o.Source.OnFail == StepFail.Stop ? null : o.Source.OnFail.ToString().ToLowerInvariant())).ToList(),
         Stops.Select(s => s.ToString()).ToList(), Pauses.Select(s => s.ToString()).ToList(), StoppedBy, PausedBy,
         State == PlanState.Failed ? _list.FirstOrDefault(o => o.Status == "failed")?.Step : null,
-        Secs((Done || Paused ? _endTick : _lastTick) - _startTick), IsRespawn ? true : null);
+        Secs((Done || Paused ? _endTick : _lastTick) - _startTick), IsRespawn ? true : null,
+        _list.Any(o => o.Status == "skipped")
+            ? _list.Where(o => o.Status == "skipped").Select(o => new SkippedStep(o.Step, o.Method, o.Reason ?? "skipped")).ToList()
+            : null);
 
     /// <summary>The tick of the latest observation, for the running plan's elapsed time.</summary>
     public void Observe(long tick) => _lastTick = tick;
+
+    /// <summary>"all 5 steps done", or "3 of 5 steps done, 2 skipped (step 2 sell: refused: …; step 4 …)".</summary>
+    private string DoneReason()
+    {
+        var skipped = _list.Where(o => o.Status == "skipped").ToList();
+        if (skipped.Count == 0) return $"all {_list.Count} steps done";
+        const int shown = 4;
+        string list = string.Join("; ", skipped.Take(shown).Select(o => $"step {o.Step} {o.Method}: {Clip(o.Reason ?? "skipped", 90)}"));
+        if (skipped.Count > shown) list += $"; +{skipped.Count - shown} more";
+        return $"{_list.Count - skipped.Count} of {_list.Count} steps done, {skipped.Count} skipped ({list})";
+    }
+
+    private static string Clip(string s, int max) => s.Length <= max ? s : s[..(max - 3)] + "...";
 
     private PlanStepOutcome? RunningEntry() => _cur < _list.Count && _list[_cur].Status == "running" ? _list[_cur] : null;
 
@@ -614,12 +729,16 @@ public sealed class CommandPlan
 }
 
 public sealed record PlanStepView(int Step, string Method, string Status, string? Kind, string? Reason, object? Result, double? Seconds,
-    StepGuard? When, string? OnGuardFail);
+    StepGuard? When, string? OnGuardFail, string? OnFail = null);
+
+/// <summary>A step the plan skipped (a failed guard with on_guard_fail "skip", or a refusal / failed task with on_fail
+/// "skip") and why.</summary>
+public sealed record SkippedStep(int Step, string Method, string Reason);
 
 /// <summary>get_plan / run_plan's report.result. <c>current</c> is 1-based.</summary>
 public sealed record PlanView(string Name, int Version, PlanState State, int Current, int Total, int Done, IReadOnlyList<PlanStepView> Steps,
     IReadOnlyList<string> StopOn, IReadOnlyList<string> PauseOn, string? StoppedBy, string? PausedBy, int? FailedStep, double Seconds,
-    bool? OnRespawn);
+    bool? OnRespawn, IReadOnlyList<SkippedStep>? Skipped = null);
 
 /// <summary>Edge detector for the respawn plan: true on the first alive tick after being dead.</summary>
 public sealed class RespawnWatch

@@ -39,11 +39,25 @@ public static class CaveFrontier
 
     public static FrontierPick? Pick(ITileGrid g, TilePoint here, TilePoint origin, int radius,
         Func<TilePoint, bool>? rejected = null, int pickPower = 0, int maxNodes = DefaultMaxNodes,
-        Func<TilePoint, bool>? ignoreFrontier = null, ExploreSteer? steer = null)
+        Func<TilePoint, bool>? ignoreFrontier = null, ExploreSteer? steer = null) =>
+        Survey(g, here, origin, radius, rejected, pickPower, maxNodes, ignoreFrontier, steer).Pick;
+
+    /// <summary><see cref="Pick"/> and <see cref="NearestFrontier"/> from one flood (explore_caves needs both when
+    /// there is nowhere to walk; each flood reads tens of thousands of tiles).</summary>
+    public static (FrontierPick? Pick, TilePoint? Nearest) Survey(ITileGrid g, TilePoint here, TilePoint origin, int radius,
+        Func<TilePoint, bool>? rejected = null, int pickPower = 0, int maxNodes = DefaultMaxNodes,
+        Func<TilePoint, bool>? ignoreFrontier = null, ExploreSteer? steer = null, bool pick = true)
     {
         var dist = Flood(g, here, origin, radius, pickPower, maxNodes, steer);
         var frontiers = Frontiers(g, dist, Steered(ignoreFrontier, steer, radius));
-        if (frontiers.Count == 0) return null;
+        if (frontiers.Count == 0) return (null, null);
+        var nearest = frontiers.MinBy(x => dist[x.Cell]).Cell;
+        return (pick ? Best(g, here, radius, rejected, steer, dist, frontiers) : null, nearest);
+    }
+
+    private static FrontierPick? Best(ITileGrid g, TilePoint here, int radius, Func<TilePoint, bool>? rejected, ExploreSteer? steer,
+        Dictionary<TilePoint, int> dist, List<(TilePoint Cell, int Unknown)> frontiers)
+    {
 
         // Nearest frontier cell (Manhattan) and how many are in view, for every cell within ViewRadius of one.
         var near = new Dictionary<TilePoint, (int D, TilePoint F, int Count)>();

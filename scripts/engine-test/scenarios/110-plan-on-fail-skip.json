@@ -1,0 +1,106 @@
+{
+ "name": "run_plan on_fail skip: refused instant steps (craft without materials, use_item without the item) are skipped with their reason, the plan goes on",
+ "why": "real player: 'a refused INSTANT step (sell worth nothing, missing_item) fails the plan even with on_guard_fail skip'. Plan-level on_fail skip; the walk keeps on_fail stop.",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "on_fail": "skip",
+    "steps": [
+     {
+      "method": "move_to",
+      "params": {
+       "x": 20,
+       "y": -1
+      },
+      "on_fail": "stop"
+     },
+     {
+      "method": "craft",
+      "params": {
+       "item": "Iron Pickaxe"
+      }
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Life Crystal"
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "timeout_s": 60,
+   "print_result": true
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "reason_contains": "2 of 4 steps done, 2 skipped (step 2 craft: refused:",
+  "plan_steps": [
+   "done:move_to",
+   "skipped:craft",
+   "skipped:use_item",
+   "done:wait"
+  ],
+  "near": {
+   "x": 20,
+   "y": -1,
+   "tol": 1
+  }
+ }
+}

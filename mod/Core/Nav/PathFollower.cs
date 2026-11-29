@@ -189,6 +189,10 @@ public sealed class PathFollower
         _gravityPx = phys.Gravity;
     }
 
+    /// <summary>Rows the player falls unhurt (<see cref="MovementProfile.SafeFallTiles"/>; null with no fall damage):
+    /// rope rides never let the body drop further (<see cref="RopeRide.SafeFall"/>).</summary>
+    public int? SafeFall { get; init; } = 20;
+
     public int RemainingSteps => _steps.Count - _index;
 
     /// <summary>The step being followed (null when done) and where the path ends (play metrics: planned waits, braking
@@ -246,12 +250,19 @@ public sealed class PathFollower
         if (fail is { } f) return Finish(f);
 
         if (_clearWebs && !intent.UseItem && intent.Interact == null && step.Kind is MoveKind.Walk or MoveKind.StepUp or MoveKind.Jump
-                or MoveKind.Fall or MoveKind.DropThrough or MoveKind.Swim && WebAhead(k, grid) is { } web)
+                or MoveKind.Fall or MoveKind.DropThrough or MoveKind.Swim or MoveKind.BuildPlatform or MoveKind.BuildDown
+            && WebAhead(k, grid) is { } web)
         {
             intent.UseItem = true;
             intent.CursorTile = web;
             intent.ClearWeb = true;
         }
+        // A build step whose tile holds a cobweb: nothing can be placed into it, so the swing cuts it first (the caller
+        // takes a tool for ClearWeb). Before, the step waited until the web tore by itself (seen in the engine: ~90 web
+        // ticks per platform descent through a cobweb pocket).
+        else if (_clearWebs && intent.UseItem && intent.CursorTile is { } bw && step.Kind is MoveKind.BuildPlatform or MoveKind.BuildDown
+                 && grid.Get(bw) is { Web: true, Protected: false })
+            intent.ClearWeb = true;
         if (intent.Jump && !_jumpHeld && k.OnGround) _sustain = _phys.JumpHeight;
         else if (intent.Jump && !k.OnGround) _sustain = Math.Max(0, _sustain - 1);
         else if (!intent.Jump) _sustain = 0;
@@ -716,6 +727,8 @@ public sealed class PathFollower
 
     /// <summary>Steps ahead whose bodies are checked for cobwebs to break (<see cref="WebAhead"/>).</summary>
     public const int WebLookahead = 4;
+    /// <summary>Rows of a drop checked for cobwebs between its two stands.</summary>
+    public const int WebDropRows = 12;
 
     /// <summary>
     /// A cobweb in the body the player stands in or in the bodies of the next <see cref="WebLookahead"/> steps, within the
@@ -728,9 +741,9 @@ public sealed class PathFollower
         TilePoint? best = null;
         float bestD = float.MaxValue;
         float cx = k.X + PlayerPhysics.HitboxWidth / 2f, cy = k.Y - 0.3f;
-        void Check(TilePoint body)
+        void Check(TilePoint body, bool bottomRowOnly = false)
         {
-            for (int r = body.Y - 2; r <= body.Y; r++)
+            for (int r = bottomRowOnly ? body.Y : body.Y - 2; r <= body.Y; r++)
                 for (int c = body.X; c <= body.X + 1; c++)
                 {
                     if (grid.Get(c, r) is not { Web: true, Protected: false }) continue;
@@ -740,9 +753,26 @@ public sealed class PathFollower
                     if (d < bestD) (best, bestD) = (w, d);
                 }
         }
-        Check(NavMath.StandingTile(k));
+        var from = NavMath.StandingTile(k);
+        Check(from);
         int end = Math.Min(_steps.Count, _index + WebLookahead);
-        for (int i = _index; i < end; i++) Check(_steps[i].Pos);
+        for (int i = _index; i < end; i++)
+        {
+            var to = _steps[i].Pos;
+            // A drop: the body also passes the rows between the two stands (a pit hung with webs). Only the landing was
+            // checked, so the webs were met one by one in mid-fall.
+            for (int r = from.Y + 1, n = 0; r <= to.Y - 3 && n < WebDropRows; r++, n++) Check(new TilePoint(to.X, r), bottomRowOnly: true);
+            // A rise (a jump, a climb onto a ledge): the head passes the rows above the source stand and beside the
+            // target before it gets there; a web in them clamps the jump (seen in the engine: 40-70 web ticks on Jump
+            // steps per explore_caves run).
+            for (int r = from.Y - 3, n = 0; r >= to.Y - 2 && n < WebDropRows; r--, n++)
+            {
+                Check(new TilePoint(from.X, r), bottomRowOnly: true);
+                if (to.X != from.X) Check(new TilePoint(to.X, r), bottomRowOnly: true);
+            }
+            Check(to);
+            from = to;
+        }
         return best;
     }
 
@@ -750,7 +780,7 @@ public sealed class PathFollower
     private FollowerStatus? Climb(PathStep step, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
     {
         if (step.WorkTile is not { } w) return FollowerStatus.NeedsReplan;
-        _ride ??= new RopeRide(RopeRide.RopeColumn(grid, w.X, w.Y), w.X, w.Y, step.Pos);
+        _ride ??= new RopeRide(RopeRide.RopeColumn(grid, w.X, w.Y), w.X, w.Y, step.Pos) { SafeFall = SafeFall };
         var st = _ride.Tick(k, grid, ref intent);
         switch (st)
         {

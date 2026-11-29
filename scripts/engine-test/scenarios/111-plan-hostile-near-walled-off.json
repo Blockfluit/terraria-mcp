@@ -1,0 +1,130 @@
+{
+ "name": "run_plan pause_on hostile_near: a Zombie shut in a stone cell 8 tiles away can't reach the player, the plan runs through",
+ "why": "real player: 'pause_on hostile_near:10-12 pauses for every slime'. hostile_near now counts only hostiles that can reach or shoot the player (Reachability, as auto-defend).",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 10,
+    "y1": -6,
+    "x2": 16,
+    "y2": -6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 10,
+    "y1": -5,
+    "x2": 10,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 16,
+    "y1": -5,
+    "x2": 16,
+    "y2": -1,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true,
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 12,
+    "y": -1
+   }
+  ],
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 6
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ],
+    "pause_on": [
+     "hostile_near:14"
+    ]
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "get_entities",
+   "params": {
+    "radius": 20
+   },
+   "wait": false,
+   "print_reply": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "god": false
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "plan_steps": [
+   "done:wait",
+   "done:wait"
+  ]
+ }
+}

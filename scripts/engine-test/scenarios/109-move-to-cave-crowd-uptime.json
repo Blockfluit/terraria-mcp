@@ -1,0 +1,235 @@
+{
+ "name": "move_to through a melee crowd in a cave corridor (auto-defend uptime)",
+ "why": "real player (Sonnet session, mushroom cave corpse run): 'move_to through a mushroom-cave crowd took 42 contact hits with attack uptime 0%: auto-defend did not engage during that move_to' ([metrics] move_to: attack uptime 0% (hittable 5977 ticks, weapon used 0), 42 hits taken while not fighting). A 120-wide cave corridor 6 high (stone, stone wall, torches) in the sky, 8 mushroom-cave melee enemies spread along it, the real kit (Musket, 400 life); move_to with default options from one end to the other. Read uptime, hits, damage, kills and whether the walk arrives.",
+ "anchor": {
+  "dx": -1500
+ },
+ "terrain": [
+  {
+   "x1": -70,
+   "y1": -24,
+   "x2": 70,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -65,
+   "y1": 1,
+   "x2": 65,
+   "y2": 4,
+   "tile": "Stone"
+  },
+  {
+   "x1": -65,
+   "y1": -9,
+   "x2": 65,
+   "y2": -6,
+   "tile": "Stone"
+  },
+  {
+   "x1": -65,
+   "y1": -5,
+   "x2": -62,
+   "y2": 0,
+   "tile": "Stone"
+  },
+  {
+   "x1": 62,
+   "y1": -5,
+   "x2": 65,
+   "y2": 0,
+   "tile": "Stone"
+  },
+  {
+   "x1": -61,
+   "y1": -5,
+   "x2": 61,
+   "y2": 0,
+   "wall": "Stone"
+  },
+  {
+   "x1": -55,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": -45,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": -35,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": -25,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": -15,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": -5,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 5,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 15,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 25,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 35,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 45,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 55,
+   "y1": -4,
+   "tile": "Torches"
+  }
+ ],
+ "report": true,
+ "bench_all_kills": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -56,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 600
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Healing Potion",
+    "count": 5
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "time": "12:00",
+  "hardmode": false,
+  "god": false,
+  "invasion": "none",
+  "spawn": [
+   {
+    "npc": "Spore Zombie",
+    "x": -18,
+    "y": 0
+   },
+   {
+    "npc": "Anomura Fungus",
+    "x": -10,
+    "y": 0
+   },
+   {
+    "npc": "Mushi Ladybug",
+    "x": -2,
+    "y": 0
+   },
+   {
+    "npc": "Spore Skeleton",
+    "x": 6,
+    "y": 0
+   },
+   {
+    "npc": "Spore Zombie",
+    "x": 14,
+    "y": 0
+   },
+   {
+    "npc": "Anomura Fungus",
+    "x": 22,
+    "y": 0
+   },
+   {
+    "npc": "Mushi Ladybug",
+    "x": 30,
+    "y": 0
+   },
+   {
+    "npc": "Spore Skeleton",
+    "x": 38,
+    "y": 0
+   }
+  ],
+  "forget_map": true,
+  "reveal_map": {
+   "x1": -65,
+   "y1": -9,
+   "x2": 65,
+   "y2": 4
+  }
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.4,
+    "weapon": "Musket"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 56,
+    "y": 0
+   },
+   "timeout_s": 180,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "move_to default, Musket"
+   }
+  ]
+ }
+}

@@ -1,0 +1,200 @@
+{
+ "name": "loot_chest on a chest sealed in rock 15 tiles beyond the cave's end, out of reach of every stand: the walk digs itself a place at the chest",
+ "why": "the chest's pocket is exactly its own size; no stand within interaction reach exists. The rock around it was seen before (reveal_map), the chest shows through a Spelunker Potion.",
+ "anchor": {
+  "dx": -2300
+ },
+ "terrain": [
+  {
+   "x1": -35,
+   "y1": -28,
+   "x2": 205,
+   "y2": 8,
+   "clear": true
+  },
+  {
+   "x1": -30,
+   "y1": -22,
+   "x2": 200,
+   "y2": 6,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 195,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 195,
+   "y2": -1,
+   "wall": "Stone"
+  },
+  {
+   "x1": 40,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 50,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 60,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 70,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 80,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 90,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 100,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 110,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 120,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 130,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 140,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 150,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 160,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 170,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 180,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 190,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": -16,
+   "y1": -2,
+   "x2": -15,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": -16,
+   "y1": -2,
+   "x2": -15,
+   "y2": -1,
+   "wall": "Stone"
+  },
+  {
+   "x1": -16,
+   "y1": -1,
+   "tile": "Containers",
+   "style": 1
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "x": 12,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   },
+   {
+    "name": "Wood Platform",
+    "count": 80
+   }
+  ],
+  "wear": [],
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Spelunker",
+    "seconds": 900
+   }
+  ],
+  "forget_map": true,
+  "life_max": 400,
+  "life": 400,
+  "reveal_map": {
+   "x1": -28,
+   "y1": -8,
+   "x2": 0,
+   "y2": 3
+  }
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "loot_chest",
+   "params": {
+    "x": -16,
+    "y": -1
+   },
+   "timeout_s": 240,
+   "print_result": true,
+   "expect_reply": {
+    "sightFirst": false
+   }
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "reason_contains": "Chest"
+ }
+}

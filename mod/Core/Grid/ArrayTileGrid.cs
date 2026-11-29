@@ -39,7 +39,8 @@ public sealed class ArrayTileGrid : ITileGrid
     /// Parse ASCII rows (origin 0,0, row 0 = top). Glyphs: '#' solid, 'X' unbreakable,
     /// 'P' protected solid, '=' platform, '.' air, '~' water, 'L' lava, '^' hazard (spikes, thorns), 'Y' cactus (a hazard an axe can cut),
     /// '%' hellstone for a player without fire immunity (<see cref="HotRock"/>: burns on touch),
-    /// '!' a rope tile (air the player can climb), '?' unknown, '|' closed door (protected solid that can be opened); any of "SGABCD" is air recorded as a marker.
+    /// '!' a rope tile (air the player can climb), ',' air holding some water (<see cref="TileInfo.ThinLiquid"/>: a thin
+    /// film, or a passable tile such as a rubble pile or a pot under water), '+' a platform holding water, '?' unknown, '|' closed door (protected solid that can be opened); any of "SGABCD" is air recorded as a marker.
     /// Shaped solid blocks: '/' floor slope high at the right (SlopeDownRight, the surface rises left to right),
     /// '\' floor slope high at the left (SlopeDownLeft), '_' half block, 'r' / 'q' ceiling slopes UpLeft / UpRight.
     /// The same shapes in unbreakable rock (like 'X', e.g. Ebonstone slopes for a weak pickaxe; written by dev_dump):
@@ -69,7 +70,8 @@ public sealed class ArrayTileGrid : ITileGrid
                     '.' => TileInfo.Air,
                     '!' => new TileInfo(TileKind.Air, Occupied: true, Rope: true),
                     '*' => new TileInfo(TileKind.Air, Web: true),
-                    ',' => new TileInfo(TileKind.Air, ThinLiquid: true), // water under half full (a head in it drowns)
+                    ',' => new TileInfo(TileKind.Air, ThinLiquid: true), // water under half full, or in a passable tile (a head in it drowns)
+                    '+' => new TileInfo(TileKind.Platform, ThinLiquid: true), // a platform holding water (a head in it drowns)
                     '~' => new TileInfo(TileKind.Water),
                     'L' => new TileInfo(TileKind.Lava),
                     'h' => new TileInfo(TileKind.Honey),
@@ -120,6 +122,7 @@ public sealed class ArrayTileGrid : ITileGrid
         }
         return t.Kind switch
         {
+            TileKind.Platform when t.ThinLiquid => '+',
             TileKind.Platform => '=',
             TileKind.Water => '~',
             TileKind.Honey => 'h',
@@ -127,6 +130,7 @@ public sealed class ArrayTileGrid : ITileGrid
             TileKind.Hazard => t.Cactus ? 'Y' : '^',
             TileKind.Unknown => '?',
             _ when t.Web => '*',
+            _ when t.ThinLiquid => ',',
             _ => '.',
         };
     }

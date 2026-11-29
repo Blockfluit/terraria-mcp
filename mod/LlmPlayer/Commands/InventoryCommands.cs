@@ -103,7 +103,11 @@ public static class InventoryCommands
             }
             it.stack -= count;
             if (it.stack <= 0) it.TurnToAir();
-            return new { Dropped = name, Count = count, Slot = slot, Direction = pl.direction > 0 ? "right" : "left" };
+            return new
+            {
+                Dropped = name, Count = count, Slot = slot, Direction = pl.direction > 0 ? "right" : "left",
+                Warning = dropped.type == ItemID.EncumberingStone ? LlmPlayer.Inventory.PickupBlock.DropWarning : null,
+            };
         }, isAction: true);
 
         CommandRouter.Register("unequip", p =>
@@ -116,73 +120,28 @@ public static class InventoryCommands
         CommandRouter.Register("use_item", p =>
         {
             var pl = Main.LocalPlayer;
-            int slot = ResolveItemOrSlot(pl, p);
-            var item = pl.inventory[slot];
-            TilePoint? aim = null;
-            if (Params.Has(p, "x") || Params.Has(p, "y"))
+            // A target seen before but not in view now: walk up to it first, then check (reach, protection, …) and use
+            // the item as usual. Never-seen tiles are still refused (not_visible).
+            if (Params.Has(p, "x") && Params.Has(p, "y") && Target(p) is var far && LlmPlayer.Observe.SeenTiles.Remembered(far.X, far.Y))
             {
-                var t = Target(p);
-                if (!Visibility.IsTileVisible(t.X, t.Y))
-                    throw new CommandError(ErrorCodes.NotVisible, $"{t} is not visible");
-                // Breaking tools respect full protection (incl. spawn area / houses); placing only
-                // needs the target itself not to be a protected object — placing into empty space is harmless.
-                bool breaks = item.pick > 0 || item.axe > 0 || item.hammer > 0;
-                bool places = item.createTile >= 0 || item.createWall > 0;
-                if (breaks && Protection.IsProtected(t.X, t.Y))
-                    throw new CommandError(ErrorCodes.ProtectedTile, $"{t} {Protection.Explain(t.X, t.Y) ?? "is protected"}: {item.Name} would break it");
-                if (places && IsProtectedObject(t.X, t.Y))
-                    throw new CommandError(ErrorCodes.ProtectedTile, $"{t} {Protection.Explain(t.X, t.Y) ?? "holds a protected object"}: pick an empty tile");
-                // Vanilla ignores a tool swung at a tile beyond its reach (IsTargetTileInItemRange; blockRange counted to be
-                // lenient): say so instead of animating a swing that does nothing. Seen in game: six "used Copper Axe" at
-                // a cactus 3 rows below the feet, none of which hit.
-                if (breaks && !LlmPlayer.Tasks.ToolReach.InReach(pl, slot, t.X, t.Y, pl.blockRange))
-                    throw new CommandError(ErrorCodes.OutOfReach,
-                        $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body, " +
-                        $"{Player.tileRangeY + item.tileBoost - 1} rows below the feet, {Player.tileRangeY + item.tileBoost + 1} rows above them; " +
-                        $"tileBoost {item.tileBoost}): move closer first (mine / chop_tree walk into reach themselves)");
-                // Buckets work on the cursor tile within the same reach as a tool (vanilla ItemCheck_UseBuckets).
-                bool bucket = IsBucket(item.type);
-                if (bucket && !LlmPlayer.Tasks.ToolReach.InReach(pl, slot, t.X, t.Y, pl.blockRange))
-                    throw new CommandError(ErrorCodes.OutOfReach,
-                        $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body): move closer first");
-                // Pouring lava: never where it could run into the player's own stand (LavaRisk, as mining does).
-                if (item.type is ItemID.LavaBucket or ItemID.BottomlessLavaBucket && !pl.lavaImmune)
+                string name = pl.inventory[ResolveItemOrSlot(pl, p)].Name;
+                var args = p.Clone();
+                var walk = new LlmPlayer.Tasks.SightFirstTask("use_item", far, () =>
                 {
-                    var grid = new GameTileGrid(pl);
-                    var region = Core.Gather.LavaRisk.FlowRegion(grid, t, releases: true);
-                    var k = Core.Nav.NavMath.FromPixels(pl.position.X, pl.position.Y, pl.velocity.X, pl.velocity.Y, pl.height);
-                    if (Core.Gather.LavaRisk.Endangers(region, t, Core.Nav.NavMath.StandingTile(k, grid)))
-                        throw new CommandError(ErrorCodes.BadParams,
-                            $"pouring lava at {t} could run into where you stand: pour it lower than your feet or with a wall between (or drink an Obsidian Skin Potion)");
-                }
-                aim = t;
+                    var (s2, a2, _) = PrepareUse(Main.LocalPlayer, args);
+                    return new UseItemTask(Main.LocalPlayer, s2, a2);
+                }, near: true);
+                TaskHost.Start(walk);
+                return new { Started = true, Task = walk.Name, Item = name, Queued = (int?)null, SightFirst = true, Note = (string?)$"{far} was seen before but is not in view: walking up to it first, then using {name}" };
             }
-            else if (IsBucket(item.type))
-            {
-                throw new CommandError(ErrorCodes.BadParams, $"{item.Name} works on a tile: give x and y (scoop: a liquid tile; pour: an empty tile)");
-            }
-            else if (item.pick > 0 || item.axe > 0 || item.hammer > 0 || item.createTile >= 0 || item.createWall > 0)
-            {
-                throw new CommandError(ErrorCodes.BadParams, $"{item.Name} works on tiles: give x and y to aim it (or use mine/place)");
-            }
-            if (LlmPlayer.Tasks.CombatKit.IsExplosive(item.shoot))
-                throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is an explosive: use_item never throws explosives (they destroy tiles, furniture and walls in a radius): use blast, which checks the radius and keeps you clear");
-            // Teleports away (Recall Potion, mirrors, phones, conches) are refused while Horrified or while a boss that
-            // follows you (Queen Bee) is alive, unless force: true (docs/wiki-audit.md item 8).
-            var bossesAlive = Main.npc.Where(n => n.active && LlmPlayer.Observe.EntityReader.IsBoss(n))
-                .Select(n => NPCID.Search.TryGetName(n.type, out var bn) ? bn : n.TypeName).ToList();
-            if (Core.Npc.TeleportGuard.Refusal(ItemLookup.InternalName(item.type), item.Name, pl.HasBuff(BuffID.Horrified),
-                    bossesAlive, Params.Bool(p, "force", false)) is { } tpNo)
-                throw new CommandError(ErrorCodes.BadParams, tpNo);
-            if (item.potion && pl.potionDelay > 0)
-                throw new CommandError(ErrorCodes.BadParams, $"potion sickness: can't drink {item.Name} for another {(pl.potionDelay + 59) / 60}s");
+            var (slot, aim, item) = PrepareUse(pl, p);
             // A use_item already running (e.g. buff potions drunk one after another): queue behind it instead of
             // cancelling it before its use happened.
             if (TaskHost.Runner.CurrentTask is UseItemTask running && running.TryEnqueue(pl, slot, aim))
-                return new { Started = true, Task = running.Name, Item = item.Name, Queued = running.Queued };
+                return new { Started = true, Task = running.Name, Item = item.Name, Queued = (int?)running.Queued, SightFirst = false, Note = (string?)null };
             var task = new UseItemTask(pl, slot, aim);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Item = item.Name };
+            return new { Started = true, Task = task.Name, Item = item.Name, Queued = (int?)null, SightFirst = false, Note = (string?)null };
         }, isAction: true);
 
         CommandRouter.Register("place", p =>
@@ -454,6 +413,83 @@ public static class InventoryCommands
         if (hasItem == hasSlot) throw new CommandError(ErrorCodes.BadParams, "give exactly one of item or slot");
         if (hasItem) return ItemLookup.FindSlot(pl, Params.String(p, "item"));
         return ItemLookup.FindSlot(pl, Params.Int(p, "slot").ToString());
+    }
+
+    /// <summary>use_item's checks (item, target visibility, protection, reach, lava, explosives, teleports, potion
+    /// sickness) for the player as it is now; throws the refusal. Returns the slot, the aim and the item.</summary>
+    private static (int Slot, TilePoint? Aim, Item Item) PrepareUse(Player pl, JsonElement p)
+    {
+        int slot = ResolveItemOrSlot(pl, p);
+        var item = pl.inventory[slot];
+        TilePoint? aim = null;
+        if (Params.Has(p, "x") || Params.Has(p, "y"))
+        {
+            var t = Target(p);
+            if (!Visibility.IsTileVisible(t.X, t.Y))
+                throw new CommandError(ErrorCodes.NotVisible, $"{t} is not visible");
+            // Breaking tools respect full protection (incl. spawn area / houses); placing only
+            // needs the target itself not to be a protected object — placing into empty space is harmless.
+            bool breaks = item.pick > 0 || item.axe > 0 || item.hammer > 0;
+            bool places = item.createTile >= 0 || item.createWall > 0;
+            if (breaks && Protection.IsProtected(t.X, t.Y))
+                throw new CommandError(ErrorCodes.ProtectedTile, $"{t} {Protection.Explain(t.X, t.Y) ?? "is protected"}: {item.Name} would break it");
+            if (places && IsProtectedObject(t.X, t.Y))
+                throw new CommandError(ErrorCodes.ProtectedTile, $"{t} {Protection.Explain(t.X, t.Y) ?? "holds a protected object"}: pick an empty tile");
+            // Vanilla ignores a tool swung at a tile beyond its reach (IsTargetTileInItemRange; blockRange counted to be
+            // lenient): say so instead of animating a swing that does nothing. Seen in game: six "used Copper Axe" at
+            // a cactus 3 rows below the feet, none of which hit.
+            if (breaks && !LlmPlayer.Tasks.ToolReach.InReach(pl, slot, t.X, t.Y, pl.blockRange))
+                throw new CommandError(ErrorCodes.OutOfReach,
+                    $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body, " +
+                    $"{Player.tileRangeY + item.tileBoost - 1} rows below the feet, {Player.tileRangeY + item.tileBoost + 1} rows above them; " +
+                    $"tileBoost {item.tileBoost}): move closer first (mine / chop_tree walk into reach themselves)");
+            // Buckets work on the cursor tile within the same reach as a tool (vanilla ItemCheck_UseBuckets).
+            bool bucket = IsBucket(item.type);
+            if (bucket && !LlmPlayer.Tasks.ToolReach.InReach(pl, slot, t.X, t.Y, pl.blockRange))
+                throw new CommandError(ErrorCodes.OutOfReach,
+                    $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body): move closer first");
+            // Pouring lava: never where it could run into the player's own stand (LavaRisk, as mining does).
+            if (item.type is ItemID.LavaBucket or ItemID.BottomlessLavaBucket && !pl.lavaImmune)
+            {
+                var grid = new GameTileGrid(pl);
+                var region = Core.Gather.LavaRisk.FlowRegion(grid, t, releases: true);
+                var k = Core.Nav.NavMath.FromPixels(pl.position.X, pl.position.Y, pl.velocity.X, pl.velocity.Y, pl.height);
+                if (Core.Gather.LavaRisk.Endangers(region, t, Core.Nav.NavMath.StandingTile(k, grid)))
+                    throw new CommandError(ErrorCodes.BadParams,
+                        $"pouring lava at {t} could run into where you stand: pour it lower than your feet or with a wall between (or drink an Obsidian Skin Potion)");
+            }
+            aim = t;
+        }
+        else if (IsBucket(item.type))
+        {
+            throw new CommandError(ErrorCodes.BadParams, $"{item.Name} works on a tile: give x and y (scoop: a liquid tile; pour: an empty tile)");
+        }
+        else if (item.pick > 0 || item.axe > 0 || item.hammer > 0 || item.createTile >= 0 || item.createWall > 0)
+        {
+            throw new CommandError(ErrorCodes.BadParams, $"{item.Name} works on tiles: give x and y to aim it (or use mine/place)");
+        }
+        if (LlmPlayer.Tasks.CombatKit.IsExplosive(item.shoot))
+            throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is an explosive: use_item never throws explosives (they destroy tiles, furniture and walls in a radius): use blast, which checks the radius and keeps you clear");
+        // Teleports away (Recall Potion, mirrors, phones, conches) are refused while Horrified or while a boss that
+        // follows you (Queen Bee) is alive, unless force: true (docs/wiki-audit.md item 8).
+        var bossesAlive = Main.npc.Where(n => n.active && LlmPlayer.Observe.EntityReader.IsBoss(n))
+            .Select(n => NPCID.Search.TryGetName(n.type, out var bn) ? bn : n.TypeName).ToList();
+        if (Core.Npc.TeleportGuard.Refusal(ItemLookup.InternalName(item.type), item.Name, pl.HasBuff(BuffID.Horrified),
+                bossesAlive, Params.Bool(p, "force", false)) is { } tpNo)
+            throw new CommandError(ErrorCodes.BadParams, tpNo);
+        if (item.potion && pl.potionDelay > 0)
+            throw new CommandError(ErrorCodes.BadParams, $"potion sickness: can't drink {item.Name} for another {(pl.potionDelay + 59) / 60}s");
+        // Life Crystals stop at 400 max life (15 of them), Life Fruit at 500 and only from 400 on: vanilla refuses the
+        // use silently. Say so, so the LLM stops collecting them (seen: a plan ended on use_item Life Crystal at 400).
+        if (item.type == ItemID.LifeCrystal && pl.ConsumedLifeCrystals >= Player.LifeCrystalMax)
+            throw new CommandError(ErrorCodes.BadParams, $"max life from Life Crystals reached ({pl.statLifeMax}): a Life Crystal does nothing any more; Life Fruit needed (Underground Jungle in hardmode, up to 500). Stop collecting Life Crystals (sell or stash them)");
+        if (item.type == ItemID.LifeFruit && pl.ConsumedLifeCrystals < Player.LifeCrystalMax)
+            throw new CommandError(ErrorCodes.BadParams, $"Life Fruit only works at 400 max life (now {pl.statLifeMax}): use Life Crystals first");
+        if (item.type == ItemID.LifeFruit && pl.ConsumedLifeFruit >= Player.LifeFruitMax)
+            throw new CommandError(ErrorCodes.BadParams, $"max life from Life Fruit reached ({pl.statLifeMax}): a Life Fruit does nothing any more");
+        if (item.type == ItemID.ManaCrystal && pl.ConsumedManaCrystals >= Player.ManaCrystalMax)
+            throw new CommandError(ErrorCodes.BadParams, $"max mana from Mana Crystals reached ({pl.statManaMax}): a Mana Crystal does nothing any more");
+        return (slot, aim, item);
     }
 
     private static TilePoint Target(JsonElement p)

@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkMetrics, formatPlay, checkReply, terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains } from "./lib.mjs";
+import { checkMetrics, checkPerf, formatPerf, formatPlay, checkReply, terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -149,6 +149,7 @@ async function runScenario(b, sc) {
   const notes = []; // benchmark: steps whose task didn't succeed (e.g. a shelter that failed), shown on the BENCH line
   const startUpdate = (await b.ok("dev_status")).fastDev.gameUpdateCount;
   await b.call("get_metrics", { reset: true }); // play metrics of the steps only (docs/FAST-DEV.md)
+  if (sc.expect?.perf || sc.print_perf) await b.call("get_perf", { reset: true }); // game-thread ms of the steps only
   // "probe": a second, read-only client (hello role "read") calls a read method every every_s wall seconds during the
   // steps, as a call.mjs poll would next to the playing MCP server: it must neither fail nor disturb the steps.
   const probe = sc.probe ? startProbe(b.port, sc.probe) : null;
@@ -179,6 +180,7 @@ async function runScenario(b, sc) {
       // Runner-side wait, no bridge action: e.g. until a summoned boss comes into view (it spawns off screen).
       const seen = async () => { if (step.await !== "boss_visible") return false; const r = await b.call("get_state"); if (r.error?.code === "closed") throw new Error("get_state: connection closed"); return !r.error && (r.result.boss ?? []).some((x) => x.x !== undefined); };
       const how = await waitGame(b, step.timeout_s ?? 30, seen);
+      if (step.await === "time") continue; // just let the game run (a task started with "wait": false goes on)
       if (how !== "done") return { failures: [`step ${i} await ${step.await}: not within ${step.timeout_s ?? 30} game s`] };
       continue;
     }
@@ -252,8 +254,11 @@ async function runScenario(b, sc) {
   const before = new Set(deathsBefore);
   const deathsAfter = (state.lastDeaths ?? []).filter((d) => !before.has(deathKey(d))).length;
   const play = (await b.call("get_metrics", { window: "session" })).result;
-  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, minBreathPct: track.minPct, minBreathAt: track.at }), ...checkMetrics(sc.expect, play)];
-  const playLine = sc.report || sc.print_metrics || sc.expect?.metrics || sc.expect?.no_flags ? formatPlay(play) : "";
+  const perf = sc.expect?.perf || sc.print_perf ? (await b.call("get_perf", { top: 300 })).result : null;
+  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, minBreathPct: track.minPct, minBreathAt: track.at }), ...checkMetrics(sc.expect, play),
+    ...checkPerf(sc.expect, perf)];
+  let playLine = sc.report || sc.print_metrics || sc.expect?.metrics || sc.expect?.no_flags ? formatPlay(play) : "";
+  if (perf) playLine += `${playLine ? "\n  " : ""}perf: ${formatPerf(perf, [].concat(sc.print_perf && sc.print_perf !== true ? sc.print_perf : ["task:", "update.total", "update.jit"]))}`;
   const endStatus = await b.ok("dev_status");
   const gameS = (endStatus.fastDev.gameUpdateCount - startUpdate) / 60;
   // Benchmarks ("report": true): what god mode counted and the bosses' life left (docs/FAST-DEV.md).

@@ -20,6 +20,8 @@ public static class RecentEvents
     /// stop_on "hit" compares the counter with its value when the plan started.</summary>
     public static int HitCount { get; internal set; }
     public static string? LastHit { get; internal set; }
+    /// <summary>Total damage of those hits (run_plan's "damage_above:D" compares it with the plan's start / resume).</summary>
+    public static int DamageTaken { get; internal set; }
 
     public static List<DeathView> DeathsView() => Deaths.View(Main.GameUpdateCount);
 }
@@ -72,6 +74,7 @@ public sealed class RecentEventsPlayer : ModPlayer
         while (Hits.Count > HitsKept) Hits.Dequeue();
         PlayMetricsHost.NoteHit(Player, info);
         RecentEvents.HitCount++;
+        RecentEvents.DamageTaken += Math.Max(0, info.Damage);
         RecentEvents.LastHit = $"{info.Damage} damage from {source} ({Player.statLife}/{Player.statLifeMax2} life)";
         BridgeSystem.Emit(EventNames.TookDamage,
             new { Amount = info.Damage, Source = source, Life = Player.statLife, LifeMax = Player.statLifeMax2 });

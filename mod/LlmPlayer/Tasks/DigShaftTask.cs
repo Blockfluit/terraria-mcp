@@ -83,11 +83,16 @@ public sealed class DigShaftTask : IGameTask<GameCtx>, IFullInventoryPolicy
             return new DigShaftResult(s.X, s.Y, bottom, l.Col, _rope && rb >= l.Top ? l.Top : null, _rope && rb >= l.Top ? rb : null,
                 _ropesPlaced, _platformsPlaced, _dug + ExploreUsed().Dug, _torchesPlaced + ExploreUsed().Torches, l.Segments, _reached, _stopped,
                 $"note it: shaft at x={s.X} from y={s.Y} to y={bottom}" + (_rope ? $", rope in column {l.Col}" : "")
-                + $"; move_to ({s.X},{s.Y}) / ({l.Col},{bottom}) rides it");
+                + $"; move_to ({s.X},{s.Y}) / ({l.Col},{bottom}) rides it"
+                + (DarkTorches > 0 ? $"; {DarkTorches} torch(es) placed although torches:false: the tiles ahead were too dark to dig" : ""));
         }
     }
 
     private (int Dug, int Torches) ExploreUsed() => _explore?.Result is ExploreResult r ? (r.Dug, r.TorchesPlaced) : (0, 0);
+
+    /// <summary>With torches off: torches the digging placed anyway because the next tiles were too dark to see.</summary>
+    private int _darkTorches;
+    private int DarkTorches => _darkTorches + (_explore?.Result is ExploreResult { DarkTorches: int n } ? n : 0);
 
     public GameTaskStatus Tick(GameCtx ctx)
     {
@@ -124,6 +129,7 @@ public sealed class DigShaftTask : IGameTask<GameCtx>, IFullInventoryPolicy
             {
                 _explore.OnCancel(ctx);
                 var (d, t) = ExploreUsed();
+                _darkTorches = DarkTorches;
                 _dug += d;
                 _torchesPlaced += t;
                 _explore = null;
@@ -150,6 +156,7 @@ public sealed class DigShaftTask : IGameTask<GameCtx>, IFullInventoryPolicy
         Progress = $"shaft at x={_start!.Value.X}: {here.Y - _start.Value.Y} rows down (to y={_targetY}); {_explore.Progress}";
         if (st == GameTaskStatus.Running) return st;
         var (dug, torches) = ExploreUsed();
+        _darkTorches = DarkTorches;
         _dug += dug;
         _torchesPlaced += torches;
         string? why = _explore.Reason;
