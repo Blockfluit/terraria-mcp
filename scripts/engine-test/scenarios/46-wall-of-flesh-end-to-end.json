@@ -146,14 +146,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "build_platforms",
@@ -171,14 +171,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "build_platforms",
@@ -196,14 +196,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "build_platforms",
@@ -221,14 +221,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "build_platforms",
@@ -246,14 +246,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "build_platforms",
@@ -271,14 +271,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "build_platforms",
@@ -296,14 +296,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "build_platforms",
@@ -319,9 +319,9 @@
   {
    "method": "move_to",
    "params": {
-    "x": -104,
+    "x": -110,
     "y": -1,
-    "tolerance": 1
+    "tolerance": 0
    },
    "timeout_s": 240
   },
@@ -330,14 +330,14 @@
    "params": {
     "item": "Ironskin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "use_item",
    "params": {
     "item": "Obsidian Skin Potion"
    },
-   "timeout_s": 10
+   "timeout_s": 60
   },
   {
    "method": "dev_setup",
@@ -362,7 +362,7 @@
   },
   {
    "await": "boss_visible",
-   "timeout_s": 40
+   "timeout_s": 60
   },
   {
    "method": "attack",

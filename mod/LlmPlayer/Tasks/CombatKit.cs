@@ -43,7 +43,7 @@ public static class CombatKit
     {
         if (n.type != NPCID.VoodooDemon) return false;
         int x = (int)(n.Center.X / 16f), y = (int)((n.position.Y + n.height) / 16f);
-        return VoodooGuard.HoldFire(true, NPC.AnyNPCs(NPCID.Guide), VoodooGuard.LavaBelow(grid, x, y));
+        return VoodooGuard.HoldFire(true, NPC.AnyNPCs(NPCID.Guide), VoodooGuard.LavaNear(grid, x, y));
     }
 
     public static NpcTraits Traits(NPC n) =>

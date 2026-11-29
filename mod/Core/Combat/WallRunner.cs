@@ -140,6 +140,21 @@ public static class VoodooGuard
 {
     public const int Depth = 80;
 
+    /// <summary>A killed Voodoo Demon's doll drops with some sideways speed and may bounce off a 1-wide bridge: the
+    /// ground has to hold it this many columns to either side of the demon's centre. Seen in the end-to-end engine
+    /// benchmark (46): Voodoo Demons shot over the hellbridge, the Wall of Flesh came out of the lava during the
+    /// build.</summary>
+    public const int Spread = 4;
+
+    /// <summary>Would a doll dropped around column <paramref name="x"/> (± <see cref="Spread"/>) be able to reach lava:
+    /// lava (or nothing known) is the first non-air tile under any of those columns?</summary>
+    public static bool LavaNear(ITileGrid g, int x, int y, int spread = Spread, int depth = Depth)
+    {
+        for (int c = x - spread; c <= x + spread; c++)
+            if (LavaBelow(g, c, y, depth)) return true;
+        return false;
+    }
+
     /// <summary>Is the first non-air tile under (x, y..y+depth) lava (or nothing known at all)?</summary>
     public static bool LavaBelow(ITileGrid g, int x, int y, int depth = Depth)
     {
@@ -152,6 +167,6 @@ public static class VoodooGuard
         return true;
     }
 
-    /// <summary>Hold fire at this target? Only a Voodoo Demon over lava while the Guide lives.</summary>
+    /// <summary>Hold fire at this target? Only a Voodoo Demon over (or near) lava while the Guide lives.</summary>
     public static bool HoldFire(bool voodooDemon, bool guideAlive, bool lavaBelow) => voodooDemon && guideAlive && lavaBelow;
 }
