@@ -229,6 +229,21 @@ public class ReflexArbiterTests
         Assert.False(a.Tick(Calm(TaskPhase.Busy) with { Breath = 200, BreathMax = 200 }).SurfaceEnded);
     }
 
+    /// <summary>Walks out keep starting (Escaping) and the player keeps jumping to the surface (never Standing, the head
+    /// in and out), but the breath stays above 90 %: surfacing hands back after twice <see cref="ReflexArbiter.MaxHoldTicks"/>.</summary>
+    [Fact]
+    public void FullBreath_HeadOut_EndsEvenWhileEscapingAndJumping()
+    {
+        var a = new ReflexArbiter();
+        a.Tick(Underwater(TaskPhase.Idle, 60));
+        var out_ = Calm(TaskPhase.Idle) with { Breath = 200, BreathMax = 200, Escaping = true, Standing = false };
+        var under = Underwater(TaskPhase.Idle, 185) with { Escaping = true, Standing = false };
+        for (int t = 0; t < 2 * ReflexArbiter.MaxHoldTicks; t++) Assert.True(a.Tick(t % 3 == 0 ? under : out_).Surface);
+        var end = a.Tick(out_);
+        Assert.False(end.Surface);
+        Assert.True(end.SurfaceEnded);
+    }
+
     [Fact]
     public void WaterBreathing_NeverSurfaces()
     {

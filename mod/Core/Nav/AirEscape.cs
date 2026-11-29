@@ -28,6 +28,9 @@ public static class AirEscape
     /// <summary>After a walk-out failed, swim/jump for this long before planning another.</summary>
     public const int RetryTicks = 60;
 
+    /// <summary>After a walk-out failed while known air can be jumped or swum to: that long before planning another.</summary>
+    public const int NoRouteRetryTicks = 10 * 60;
+
     /// <summary>A walk out (or dig up) running longer than this is dropped (the swim/jump steering takes over until the
     /// next try): it must never hold the controls indefinitely.</summary>
     public const int MaxTicks = 20 * 60;

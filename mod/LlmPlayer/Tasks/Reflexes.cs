@@ -881,6 +881,11 @@ public static class Reflexes
             // A walk that "arrived" with the head still under (the grid and the game disagree about it) or failed: swim
             // for a moment before planning another, never a new walk every tick.
             if (!ok || HeadInLiquid(p)) _escapeRetry = AirEscape.RetryTicks;
+            // No route at all while the swim/jump steering knows air (the top of a water jump): jump for air rather than
+            // re-plan the same impossible walk every second (each search holds the controls while it runs). Seen in the
+            // engine (lake floor, nothing to build with): walks "unreachable" back to back, no jumps between, drowned
+            // under open water.
+            if (!ok && Surfacer.Choice?.Known == true) _escapeRetry = AirEscape.NoRouteRetryTicks;
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_escape_end", Ok = ok, Reason = _escape.Reason, Breath = p.breath, BreathMax = p.breathMax });
             string? why = _escape.Reason;
             _escape = null;

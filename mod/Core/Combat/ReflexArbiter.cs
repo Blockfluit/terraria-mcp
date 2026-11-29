@@ -82,7 +82,7 @@ public sealed class ReflexArbiter
     /// task gets the controls again rather than the reflex holding them for ever; it fires again when needed).</summary>
     public const int MaxHoldTicks = 600;
 
-    private int _breathBackTicks;
+    private int _breathBackTicks, _fullBreathTicks;
 
     private int _noThreatTicks;
     private int _releaseWait;
@@ -107,13 +107,19 @@ public sealed class ReflexArbiter
             && (i.StartWet || i.Breath < (i.Trapped ? TrappedSurfaceBelow : SurfaceBelow) * i.BreathMax))
         {
             Surfacing = surfaceStarted = true;
-            _breathBackTicks = 0;
+            _breathBackTicks = _fullBreathTicks = 0;
         }
         else if (Surfacing)
         {
             bool breathBack = i.Breath >= SurfaceResumeAt * i.BreathMax && !i.Escaping;
             _breathBackTicks = breathBack ? _breathBackTicks + 1 : 0;
-            if (!canDrown || (breathBack && ((!i.HeadInLiquid && i.Standing) || _breathBackTicks > MaxHoldTicks)))
+            // The breath stays up though no dry stand is reached and walks out keep starting (and failing): hand back
+            // after a while all the same; the task gets the controls and surfacing fires again when the breath is low.
+            // Seen in the engine (lake floor under a sealed row, nothing to build with): jumps to the surface kept the
+            // breath up, every walk out failed, and surfacing held the controls for good (a wait never ended).
+            _fullBreathTicks = i.Breath >= SurfaceResumeAt * i.BreathMax ? _fullBreathTicks + 1 : 0;
+            if (!canDrown || (breathBack && ((!i.HeadInLiquid && i.Standing) || _breathBackTicks > MaxHoldTicks))
+                || _fullBreathTicks > 2 * MaxHoldTicks)
             {
                 Surfacing = false;
                 surfaceEnded = true;

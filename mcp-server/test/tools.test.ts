@@ -674,7 +674,7 @@ describe("registerTools", () => {
         "relocates", "relocations", "failedTunnels", "remembered across calls"])
         expect(tool?.description).toContain(s);
       expect(Object.keys((tool?.inputSchema as { properties: object }).properties).sort()).toEqual(
-        ["bias", "collect_pots", "direction", "max_platforms", "max_seconds", "radius", "stop_on", "torches",
+        ["bias", "collect_pots", "direction", "ignore", "max_platforms", "max_seconds", "radius", "stop_on", "torches",
           "x_max", "x_min", "y_max", "y_min"],
       );
       for (const s of ["Steering", "legsToward", "progress", "inside the bounds", "default 0.7"]) expect(tool?.description).toContain(s);
