@@ -148,6 +148,9 @@ public sealed class GameTileGrid : ITileGrid
                 _ => new TileInfo(TileKind.Water, Protected: prot),
             };
         }
+        // A lava film an immune player wades is walkable air, but vanilla places no tile into lava (engine scenario 64:
+        // a bridge planned over a sunk pool's thin top row was refused at every attempt and the walk stalled 20 s).
+        if (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava) return new TileInfo(TileKind.Air, Protected: prot, Occupied: true);
         return prot ? new TileInfo(TileKind.Air, Protected: true) : TileInfo.Air;
     }
 

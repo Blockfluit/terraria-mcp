@@ -190,6 +190,8 @@ instances in parallel. A scenario:
   passed.
 - `anchor.below_surface: N` puts the anchor N tiles below the surface layer instead (underground biomes; e.g. the
   Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
+- A step with `"may_fail": true` doesn't fail the scenario when the bridge refuses it (the error is noted and the
+  next step runs): for steps whose refusal is a normal outcome of the scene (a pour that made no Obsidian to mine).
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's

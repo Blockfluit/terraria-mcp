@@ -185,10 +185,26 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             long dx = x - c.X, dy = y - c.Y;
             if (dx * dx + dy * dy > r2) continue;
             if (!Visibility.IsEntityVisible(it, screen, p)) continue;
+            if (!p.lavaImmune && InLava(x, y)) continue; // an item lying in a lava pool: the walk to it ends in the lava
             if (takes) list.Add(i);
             else if (InventorySpace.Blocked(p, i)) blocked.Add(i);
         }
         return list;
+    }
+
+    /// <summary>Lava in the item's tile, under it, or beside it (it floats in or sank into a pool). Seen in the engine
+    /// test "bucket Obsidian on a flush lava pool": an Obsidian drop fell into the pool beside the mined crust and the
+    /// sweep after mine_vein walked after it into the lava (died 1 run in 3).</summary>
+    private static bool InLava(int x, int y)
+    {
+        for (int dy = 0; dy <= 2; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (!WorldGen.InWorld(x + dx, y + dy) || !Visibility.IsTileVisible(x + dx, y + dy)) continue;
+                var t = Main.tile[x + dx, y + dy];
+                if (t.LiquidAmount > 0 && t.LiquidType == Terraria.ID.LiquidID.Lava) return true;
+            }
+        return false;
     }
 
     private static bool InGrabRange(Player p, Item it) =>

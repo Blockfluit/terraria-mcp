@@ -1,0 +1,598 @@
+{
+ "name": "Underworld end to end: Fireblossom, bucket Obsidian, Obsidian Skin, mine Hellstone, smelt at a ruined house's Hellforge, Molten Helmet",
+ "why": "underworld plan steps D/E: the whole trip's loop in one fake Underworld (natural spawns on) with the real loadout and Water Buckets carried down",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -52,
+    "y1": -32,
+    "x2": 52,
+    "y2": 16,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -50,
+    "y1": -30,
+    "x2": 50,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -50,
+    "y1": 1,
+    "x2": 50,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": 20,
+    "y1": 1,
+    "x2": 42,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 20,
+    "y1": 1,
+    "x2": 42,
+    "y2": 3,
+    "liquid": "lava"
+   },
+   {
+    "x1": -10,
+    "y1": 1,
+    "x2": -3,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 1,
+    "x2": -3,
+    "y2": 3,
+    "liquid": "lava"
+   },
+   {
+    "x1": -22,
+    "y1": 1,
+    "x2": -13,
+    "y2": 3,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": -22,
+    "y1": 4,
+    "x2": -17,
+    "y2": 4,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": -46,
+    "y1": -9,
+    "x2": -32,
+    "y2": 0,
+    "tile": "ObsidianBrick"
+   },
+   {
+    "x1": -46,
+    "y1": 1,
+    "x2": -32,
+    "y2": 1,
+    "tile": "HellstoneBrick"
+   },
+   {
+    "x1": -45,
+    "y1": -8,
+    "x2": -33,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": -45,
+    "y1": 1,
+    "x2": -33,
+    "y2": 1,
+    "tile": "HellstoneBrick"
+   },
+   {
+    "x1": -32,
+    "y1": -3,
+    "x2": -32,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": -46,
+    "y1": -9,
+    "x2": -32,
+    "y2": 0,
+    "wall": "ObsidianBrickUnsafe"
+   },
+   {
+    "x1": -45,
+    "y1": -8,
+    "x2": -33,
+    "y2": 0,
+    "wall": "ObsidianBrickUnsafe"
+   },
+   {
+    "x1": -39,
+    "y1": 0,
+    "tile": "Hellforge"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "tile": "BloomingHerbs",
+    "style": 5
+   },
+   {
+    "x1": 9,
+    "y1": 0,
+    "tile": "BloomingHerbs",
+    "style": 5
+   },
+   {
+    "x1": 12,
+    "y1": 0,
+    "tile": "MatureHerbs",
+    "style": 5
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "forget_map": true,
+  "x": 2,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Musket Ball",
+    "count": 110
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Water Bucket",
+    "count": 12
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 2
+   },
+   {
+    "name": "Bottled Water",
+    "count": 2
+   },
+   {
+    "name": "Waterleaf",
+    "count": 2
+   },
+   {
+    "name": "Bottle",
+    "count": 1
+   },
+   {
+    "name": "Iron Anvil"
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 300
+   }
+  ],
+  "time": "17:00",
+  "god": false,
+  "no_spawns": false,
+  "despawn": [
+   "Voodoo Demon"
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.4,
+    "weapon": "Platinum Bow",
+    "ammo": "Jester's Arrow"
+   }
+  },
+  {
+   "method": "find",
+   "params": {
+    "category": "plant"
+   }
+  },
+  {
+   "method": "find",
+   "params": {
+    "category": "station"
+   }
+  },
+  {
+   "method": "find",
+   "params": {
+    "category": "block",
+    "name": "Obsidian Brick"
+   }
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 6,
+    "y": 0
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 9,
+    "y": 0
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 12,
+    "y": 0
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 12
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 18,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 20,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 22,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 20,
+    "y1": -1,
+    "x2": 42,
+    "y2": 3
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -1,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -3,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -4,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": -10,
+    "y1": -1,
+    "x2": -3,
+    "y2": 3
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -1,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -3,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -4,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": -10,
+    "y1": -1,
+    "x2": -3,
+    "y2": 3
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 18,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 20,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 21,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 22,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 20,
+    "y1": -1,
+    "x2": 42,
+    "y2": 3
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 14,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Wood Platform",
+    "x": 11,
+    "y": 0
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Bottle",
+    "x": 11,
+    "y": -1
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "list_recipes",
+   "params": {
+    "name": "Obsidian Skin Potion",
+    "craftable_only": false
+   }
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   }
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Obsidian Skin Potion"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": -15,
+    "y": 1,
+    "max": 40
+   },
+   "timeout_s": 180
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -36,
+    "y": 0
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Hellstone Bar",
+    "count": 10
+   }
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Iron Anvil",
+    "x": -42,
+    "y": 0
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Molten Helmet"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Molten Helmet"
+   }
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Molten Helmet": ">=1"
+  }
+ }
+}

@@ -1,0 +1,178 @@
+{
+ "name": "move_to across an 11-wide lava pool (no immunity / Obsidian Skin)",
+ "why": "seen in 64: 'took 64 damage from lava' twice and a death while walking between lava pools in a fake Underworld",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -32,
+    "y1": -22,
+    "x2": 32,
+    "y2": 12,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -30,
+    "y1": -20,
+    "x2": 30,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -30,
+    "y1": 1,
+    "x2": 30,
+    "y2": 10,
+    "tile": "Ash"
+   },
+   {
+    "x1": -5,
+    "y1": 1,
+    "x2": 5,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": -5,
+    "y1": 1,
+    "x2": 5,
+    "y2": 3,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -15,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 15,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -15,
+    "y": 0
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {
+   "x": -15,
+   "y": 0,
+   "tol": 1
+  }
+ },
+ "benchmark": {
+  "repeat": 1,
+  "variants": [
+   {
+    "label": "no immunity"
+   },
+   {
+    "label": "Obsidian Skin",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, pool sunk a row",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ],
+     "place_tiles": [
+      {
+       "x1": -32,
+       "y1": -22,
+       "x2": 32,
+       "y2": 12,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -30,
+       "y1": -20,
+       "x2": 30,
+       "y2": 10,
+       "clear": true
+      },
+      {
+       "x1": -30,
+       "y1": 1,
+       "x2": 30,
+       "y2": 10,
+       "tile": "Ash"
+      },
+      {
+       "x1": -5,
+       "y1": 1,
+       "x2": 5,
+       "y2": 3,
+       "clear": true
+      },
+      {
+       "x1": -5,
+       "y1": 1,
+       "x2": 5,
+       "y2": 3,
+       "liquid": "lava"
+      },
+      {
+       "x1": -5,
+       "y1": 1,
+       "x2": 5,
+       "y2": 1,
+       "clear": true
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
