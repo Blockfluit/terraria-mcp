@@ -1148,6 +1148,12 @@ public static class Reflexes
         int pick = HeldItemLease.PickPower(p);
         _rockTicks = Unbury.Inside(grid, b, includeRock: true).Count > 0 ? Math.Min(_rockTicks + 1, RockTicks) : 0;
         var step = Unbury.Decide(grid, b, pick, includeRock: _rockTicks >= RockTicks, _unburyMined, _unburyDir);
+        if (_unburyTarget is { } was && !(Main.tile[was.X, was.Y].HasTile && Main.tileSolid[Main.tile[was.X, was.Y].TileType]))
+        {
+            _unburyMined++;
+            UnburyTiles++;
+            _unburyTarget = null;
+        }
         if (!step.Buried)
         {
             if (!_unburying) return false;
@@ -1178,12 +1184,6 @@ public static class Reflexes
         _unburyClear = 0;
         _unburyLeft = Math.Min(_unburyLeft, b.Left);
         _unburyRight = Math.Max(_unburyRight, b.Right);
-        if (_unburyTarget is { } was && !(Main.tile[was.X, was.Y].HasTile && Main.tileSolid[Main.tile[was.X, was.Y].TileType]))
-        {
-            _unburyMined++;
-            UnburyTiles++;
-            _unburyTarget = null;
-        }
         int walk = step.Walk != 0 && SideWalkable(grid, b, step.Walk, pick) ? step.Walk : 0;
         if (walk != 0) _unburyDir = walk;
         var intent = new ControlIntent { Left = walk < 0, Right = walk > 0 };
@@ -1223,7 +1223,7 @@ public static class Reflexes
         _unburyLease.Restore(p);
         ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "unbury_end", How = how, Mined = _unburyMined, LifeLost = Math.Max(0, _unburyLife - p.statLife),
-            Life = p.statLife, Seconds = MathF.Round(_unburyTicks / 60f, 1), Resumed = TaskHost.Runner.Current?.Name });
+            Life = p.statLife, Seconds = MathF.Round(_unburyTicks / 60f, 2), Resumed = TaskHost.Runner.Current?.Name });
         if (how == "free")
             RecentEvents.Add($"reflex: dug out ({_unburyMined} block{(_unburyMined == 1 ? "" : "s")} mined, {Math.Max(0, _unburyLife - p.statLife)} life lost)"
                 + " - sand/silt/slush falls when what holds it is mined or a block beside a hanging part changes: keep out from under it");

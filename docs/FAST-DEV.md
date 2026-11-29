@@ -168,6 +168,11 @@ client anyway, which is what a test instance with `render off` is.
   get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
+- `hang: true` (with `x`, `y`): the player hangs still on the rope in column `x` with the feet on row `y` (vanilla's
+  pulley state, centred on the rope), as after a rope ride that stopped there: the start state of the rope-end scenarios
+  (`121-rope-end-*`: a rope ending 40 rows over a cave floor; move_to / explore down / dig_shaft / mine_area /
+  build_platforms from the hang, with and without spare rope). `120-buried-*` are the falling sand/silt benchmarks
+  (BENCH lines show `life N` at the end of the run).
 - `hook: "none" | "Grappling Hook"`: empties (or fills) the grappling hook slot, e.g. a fall test without the grapple
   rescue reflex.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour

@@ -226,7 +226,12 @@ public sealed class RopeClimb
         {
             int fr = (int)MathF.Round(k.Y);
             for (int c = x0; c <= x1; c++)
+            {
+                // Not a wall column the hanging hitbox only clips (a full block at the feet's own row): its top under the
+                // feet row is no floor (a hang beside a shaft wall with the feet on a row boundary read as landed).
+                if (g.Get(c, fr).IsSolid && !g.Get(c, fr).IsLowTop) continue;
                 if (g.Get(c, fr + 1).IsStandable && fr > _srcY) return RopeStatus.Landed;
+            }
         }
         if (feet > _bestRow) { _bestRow = feet; _stall = 0; }
         else if (++_stall > StallTicks) return Fail($"stopped going down the rope at row {feet}");
