@@ -101,7 +101,7 @@
   ],
   "life": 500,
   "clear_buffs": true,
-  "time": "20:00",
+  "time": "19:30",
   "hardmode": true,
   "god": false,
   "boss": "Skeletron Prime",
@@ -146,7 +146,7 @@
      "x2": 298
     }
    },
-   "run_s": 420,
+   "run_s": 520,
    "stop_when_done": true
   }
  ],
@@ -154,33 +154,13 @@
   "alive": true
  },
  "benchmark": {
-  "repeat": 3,
+  "repeat": 6,
   "variants": [
    {
-    "label": "auto",
-    "params": {
-     "strategy": "auto"
-    }
-   },
-   {
-    "label": "auto hands_first",
-    "params": {
-     "strategy": "auto",
-     "target_part": "hands_first"
-    }
-   },
-   {
-    "label": "kite 20",
+    "label": "kite 28 hands_first",
     "params": {
      "strategy": "kite",
-     "keep_distance": 20
-    }
-   },
-   {
-    "label": "fly_kite 20 hands_first",
-    "params": {
-     "strategy": "fly_kite",
-     "keep_distance": 20,
+     "keep_distance": 28,
      "target_part": "hands_first"
     }
    }

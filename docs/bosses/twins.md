@@ -11,13 +11,17 @@ built in the sky. Only one loadout has won so far, and it needs gear the charact
   Retinazer's) are 13 px/tick, four times the run speed, from 5-15 tiles away; two thirds of all hits.
 - **Wings change it**: Angel Wings + Lightning Boots doubled to tripled the time alive (90-300 s); one eye died in
   some runs. Then Spazmatism's phase-2 flamethrower (Eye Fire) is the main damage.
-- **Winning so far**: Hallowed armour + wings + boots, 500 life, `strategy "kite", keep_distance 20,
-  target_part "spazmatism_first"`: 3 wins, 2 deaths, 1 timeout (at 2%) in 6 runs, ~4-5 min per fight. Rough odds:
-  coin flip. More defense, Life Fruit and a better gun are what would push it.
+- **Winning now** (flight model, [flight.md](../flight.md)): Hallowed armour + Angel Wings + Lightning Boots, 500
+  life, `strategy "kite", keep_distance 28, target_part "spazmatism_first"`: **7 wins in 9 runs**, ~3.5-5 min per
+  fight (was 3 in 6 at keep 20 with the old code). The dodges fly, the eyes' dashes are anticipated, the player
+  breaks out past an eye that pins it at an arena end, and the guns reach the kite band.
+- The deaths that remain all come when Spazmatism turns to phase 2 (~2 min in) with both eyes alive: 11-16 Eye Fire
+  hits in ~20 s.
+- `strategy "fly_kite"` (hovering in the air) lost all 14 runs: don't use it here.
 - Needed before trying it in instance 0: **wings** (Soul of Flight), Hallowed armour (Destroyer's bars), 500 life
   (Life Fruit after the first mechanical boss), Megashark + Crystal Bullets, Greater Healing Potions, all buffs.
 - attack: `target "boss", weapon "Megashark", ammo "Crystal Bullet", target_part "spazmatism_first",
-  strategy "kite", keep_distance 20, heal_below 0.6, retreat_below 0, arena` = a wide arena; after one eye dies
+  strategy "kite", keep_distance 28, heal_below 0.6, retreat_below 0, arena` = a wide arena; after one eye dies
   attack goes on with the other.
 
 ## The boss (Classic, 1.4.4)
@@ -161,41 +165,56 @@ in 4 s with knockback into the wall. Round 9 added the breakout (fly past it, ov
 | R10 kite 20 spazmatism_first | 6 | 3 | 3 | 243 | 1016 | 37 | 0, 43, 0, 44, 0, 39 | 2, 0, 2, 0, 2, 0 |
 | R11 kite 20 retinazer_first | 6 | 4 | 2 | 298 | 1128 | 42 | 0, 0, 0, 9, 0, 49 | 2, 2, 2, 1, 2, 0 |
 
-ROUND12
+Round 12: ranged fire at a boss now reaches the kite band (it stopped at 25 tiles, so keep 28 hardly shot in round 5),
+and keep_distance 28; round 13 repeated the best row:
+
+| Variant | Runs | Wins | Deaths | Time s | Damage | Hits | Left % | Eyes |
+|---|---|---|---|---|---|---|---|---|
+| R12 kite 28 spazmatism_first | 3 | 3 | 0 | 228 | 823 | 34 | 0, 0, 0 | 2, 2, 2 |
+| R12 kite 28 retinazer_first | 3 | 2 | 1 | 185 | 805 | 28 | 41, 0, 0 | 0, 2, 2 |
+| R13 kite 28 spazmatism_first | 6 | 4 | 2 | 210 | 867 | 32 | 0, 34, 0, 0, 0, 38 | 2, 0, 2, 2, 2, 0 |
+
+**Pooled, the best setup now (kite 28, spazmatism_first, wings + Lightning Boots, Hallowed, 500 life): 9 runs, 7 wins,
+2 deaths; a win takes 200-325 s and ~800 damage.** Keeping 28 tiles cut the time to a kill by a third (~230 s vs
+300-360 s at keep 20) and the damage taken by a quarter.
 
 Reading it:
 
 - **fly_kite lost all 14 runs** (Spazmatism's contact and Eye Fire, often within 60-120 s): hovering at a steady
   height across the arena is easier to hit than sprinting on the floor and jumping/flying only to dodge. Its parts that
   work (flight dodges, dash anticipation, breakout, early turns) are now in every strategy.
-- **kite + flight dodges** with the breakout: 10 wins in 15 runs (rounds 9-11, both target orders); before (rounds
-  3-5, old code) 3 in 6. The deaths are nearly all the same moment: Spazmatism turning to phase 2 at ~110-170 s with
+- **kite + flight dodges** with the breakout: 10 wins in 15 runs at keep 20 (rounds 9-11, both target orders), 9 in
+  12 at keep 28 (rounds 12-13); before (rounds 3-5, old code) 3 in 6. The deaths are nearly all the same moment: Spazmatism turning to phase 2 at ~110-170 s with
   both eyes still up (combined life left ~40-50%), 11-16 Eye Fire hits in ~20 s. A run that gets past that wins
   (~5-6 minutes).
-- The fights are long: ~160 DPS on the eyes. More damage per second shortens the dangerous window most.
+- The fights are long: ~160-200 DPS on the eyes. More damage per second shortens the dangerous window most; the goal
+  of 5 in 6 is not reached yet (7 in 9).
 
 ## Plan for instance 0 (once the gear is there)
 
 1. After the Destroyer: Hallowed armour (Hallowed Helmet + Plate Mail + Greaves, 12/24/18 Hallowed Bars), Megashark
    (Souls of Might), Life Fruit to 500, **wings**, Lightning/Hermes Boots, Crystal Bullets (Crystal Shards), Greater
    Healing Potions, every buff.
-2. Arena: a flat surface strip 300+ wide or the Destroyer's sky row widened, with 2 platform rows 8 apart.
+2. Arena: a flat strip 300+ wide (600 wasn't better) or the Destroyer's sky row widened, with 2 platform rows 8
+   apart, and **clear sky above it**: the flight dodges and the breakout climb 10-20 tiles (the benchmark box is
+   cleared 120 tiles up; nothing there is hit).
 3. At night: `use_item {item: "Mechanical Eye"}`, then as soon as `get_state` shows an eye with a position:
 
 ```json
 attack {"target": "boss", "weapon": "Megashark", "ammo": "Crystal Bullet", "target_part": "spazmatism_first",
-        "strategy": "kite", "keep_distance": 20, "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}
+        "strategy": "kite", "keep_distance": 28, "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}
 wait_for_task {"timeout_s": 300}
 ```
 
-   A fight takes ~5 minutes: wait again while the task runs; summon right after dusk.
+   A fight takes ~4 minutes: wait again while the task runs; summon right after dusk.
 
-4. Re-test in a dev instance with the real character's gear first (`dev_setup wear`/`items`): only one loadout has
-   won, half of its 6 runs.
+4. Re-test in a dev instance with the real character's gear first (`dev_setup wear`/`items`, scenario 67): the best
+   loadout wins ~3 in 4. If it dies, it is at Spazmatism's phase 2: retry the next night.
 
 ## Gaps
 
-- No dash dodge that beats a 13 px/tick charge on foot; flight is only what holding jump does (no hovering, no
-  deliberate flying above the eyes). A wing-aware plan (fly up out of the dash line, as players do) is the next step.
+- Spazmatism's phase-2 onset is still where 2 in 9 runs die: nothing reacts to the transformation itself (e.g.
+  putting maximum distance in before it, or switching to Retinazer for a while).
+- fly_kite (a hovering kite) is worse than kite; the flight model itself matches the engine, so the gap is the plan.
 - Retinazer's phase-2 lasers need line of sight: a roof or wall to break it was not tried.
 - Dash accessories (Shield of Cthulhu is Expert only; Tabi / Master Ninja Gear) are not used by the mod.

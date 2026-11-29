@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh, the Destroyer and the Twins. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee, the Wall of Flesh, the Destroyer, the Twins and Skeletron Prime. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -176,13 +176,33 @@ public static class BossFacts
             + "from 5-15 tiles away; they fly through blocks.",
         Tips: new[]
         {
-            "Wings first: on foot the dashes can't be outrun or jumped (engine benchmarks: every fight lost on foot). With Angel/Demon Wings + Lightning Boots it was winnable.",
-            "attack target \"boss\", target_part \"spazmatism_first\", strategy \"kite\", keep_distance 20 (out of the flamethrower's reach), heal_below 0.6, retreat_below 0, a wide flat arena (300 tiles, 2 platform rows); it goes on with the other eye after one dies. ~5 minutes per fight: summon right after dusk.",
+            "Wings first: on foot the dashes can't be outrun or jumped (engine benchmarks: every fight lost on foot). With Angel/Demon Wings + Lightning Boots the dodges fly and the dashes are anticipated: 7 wins in 9.",
+            "attack target \"boss\", target_part \"spazmatism_first\", strategy \"kite\", keep_distance 28 (out of the flamethrower's reach; the guns reach the band), heal_below 0.6, retreat_below 0, a wide flat arena (300 tiles, 2 platform rows, clear sky above); it goes on with the other eye after one dies. ~4 minutes per fight: summon right after dusk. Not fly_kite (it lost every run here).",
             "Hallowed armour (from the Destroyer's bars), 500 life (Life Fruit), Megashark + Crystal Bullets, Greater Healing Potions, Ironskin/Regeneration/Endurance/Archery. See docs/bosses/twins.md.",
             "Drops: 25-40 Soul of Sight, 15-30 Hallowed Bar, Greater Healing Potions.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins };
+    public static readonly BossFact SkeletronPrime = new(
+        Key: "skeletron_prime",
+        Name: "Skeletron Prime",
+        Summon: "Mechanical Skull (consumed on use)",
+        Recipe: "30 Bone + 5 Iron/Lead Bar + 3 Soul of Light + 3 Soul of Night at a Mythril or Orichalcum Anvil",
+        SummonWhen: "night only (7:30 PM - 4:30 AM), Hardmode",
+        NaturalSpawn: "Hardmode, after an altar was smashed: a small chance each night until defeated (\"The air is getting "
+            + "colder around you...\")",
+        Leaves: "at dawn (4:30 AM) or when every player is dead",
+        Stats: "Head 28000 life, defense 24, contact 47; it spins for ~6.7 s every ~10 s: defense 48, contact 94, but it "
+            + "only creeps after you (~2 px/tick). Four arms, each its own life: Prime Cannon 7000 (defense 23, bombs that "
+            + "hit for 49-63), Prime Saw 9000 (38, contact 56), Prime Vice 9000 (34, contact 52), Prime Laser 6000 (20, Death "
+            + "Lasers 18-31). Flies through blocks (measured in the engine).",
+        Tips: new[]
+        {
+            "attack target \"boss\", target_part \"hands_first\" (the arms first, least life first: half the damage taken), strategy \"kite\", keep_distance 28, heal_below 0.6, retreat_below 0, a 300-wide arena; ~7 minutes, so summon right at dusk (it leaves at dawn).",
+            "Same kit as the Twins: Hallowed armour, wings + Lightning Boots, 500 life, Megashark + Crystal Bullets, Greater Healing Potions, buffs. See docs/bosses/skeletron-prime.md.",
+            "Drops: 25-40 Soul of Fright, 15-30 Hallowed Bar, Greater Healing Potions.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime };
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -195,6 +215,7 @@ public static class BossFacts
         if (q is "wof" or "wall" or "wallofflesh" or "flesh" or "guidevoodoodoll") return WallOfFlesh;
         if (q is "destroyer" or "mechanicalworm" or "mechworm") return Destroyer;
         if (q is "twins" or "mechanicaleye" or "retinazer" or "spazmatism") return Twins;
+        if (q is "prime" or "skeletronprime" or "mechanicalskull") return SkeletronPrime;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

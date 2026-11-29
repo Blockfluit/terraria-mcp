@@ -48,13 +48,22 @@ movement are not modelled (they are treated like standard wings).
 - **fly_kite** (`attack strategy: "fly_kite"`, `FlyKite`): kite across the arena in the air at the wings' speed,
   hovering 7-13 tiles above the ground (platform rows don't count), dropping to the nearest floor to refill when 30
   ticks are left; turns before an arena end (braking distance + 12 tiles) so it never stops in a corner. Without wings
-  it runs as kite.
+  it runs as kite. **Measured worse than kite for the Twins (0 wins in 14 runs vs 7 in 9)**: hovering at a steady
+  height is easier to hit than sprinting on the floor and flying only to dodge. Kept as an option for other flyers.
 - **Dash anticipation** (`DashThreat`): against the Twins every visible eye within 20 tiles is also treated as if it
   dashed at the player right now (13 px/tick, 12 ticks, then slowing), so the dodges keep the player on paths such a
   dash would miss (a dash can't be dodged once it has started: it covers 10 tiles in 12 ticks).
+- **Plain jumps stay jumps**: with wings the key is let go when the wings would take over (holding on climbed 50-70
+  tiles, out of the arena); in the air only the arena's ends bound the plan (nothing underfoot is a step to fall from).
+- **Breakout** (`Breakout`): pinned near an arena end (< 20 tiles behind, the boss within 25 on the open side), fly past
+  the boss, over it (under it when it is well above), until it is behind.
 - Not yet: `move_to` / the pathfinder still plan jumps only (flight would cross gaps and climb shafts); the profile's
   `NoFallDamage` already counts wings.
 
 ## Benchmarks
 
-See [bosses/twins.md](bosses/twins.md) (round 6+) and [bosses/skeletron-prime.md](bosses/skeletron-prime.md).
+- [bosses/twins.md](bosses/twins.md) rounds 6-13: kite + flight dodges, keep_distance 28, spazmatism_first: 7 wins in 9
+  (on foot: 0 in 15; old wing behaviour: 3 in 6).
+- [bosses/skeletron-prime.md](bosses/skeletron-prime.md): kite 28 + hands_first: 8 wins, 1 timeout, 0 deaths in 9.
+- `Core.Tests/Sim/TwinsSimTests.cs`: two 13 px/tick dashers in the sim (harsher than the engine): fly_kite / kite with
+  wings take ~25% fewer contact hits than kite on foot.

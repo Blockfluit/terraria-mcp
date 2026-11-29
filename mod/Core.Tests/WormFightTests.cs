@@ -130,4 +130,17 @@ public class WormFightTests
         Assert.Same(t, BossFacts.Find("the twins"));
         Assert.Contains(t, BossFacts.All);
     }
+
+    [Fact]
+    public void SkeletronPrime_facts()
+    {
+        var p = BossFacts.SkeletronPrime;
+        Assert.Contains("Mechanical Skull", p.Summon);
+        Assert.Contains("Bone", p.Recipe);
+        Assert.Contains(p.Tips, x => x.Contains("hands_first"));
+        Assert.Same(p, BossFacts.Find("Skeletron Prime"));
+        Assert.Same(p, BossFacts.Find("mechanical skull"));
+        Assert.NotSame(p, BossFacts.Find("skeletron"));
+        Assert.Contains(p, BossFacts.All);
+    }
 }
