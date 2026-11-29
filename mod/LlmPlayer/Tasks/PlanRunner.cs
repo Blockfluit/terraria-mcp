@@ -16,7 +16,7 @@ namespace LlmPlayer.Tasks;
 /// real task), and the plan waits for its report. While a plan runs, get_task / get_state / the indicator show the
 /// plan ("step k/n: move_to (…)") and the step tasks' task_finished events go out as plan_step events; the plan's
 /// end (or pause) is the task_finished event.
-/// A running plan ends on its first refused/failed step, a stop_on condition, a new task call (any task-starting
+/// A running plan ends on its first refused/failed step (unless that step's on_fail is "skip" or "pause"), a stop_on condition, a new task call (any task-starting
 /// command or cancel_task from a client), cancel_plan, the user taking control, a death (the respawn plan restarts on
 /// the next respawn) or leaving the world. A pause_on condition or a failed step guard pauses it instead: it stays
 /// (get_plan, edit_plan) until resume_plan, cancel_plan, a new run_plan, the user taking control, a death or leaving
@@ -61,7 +61,7 @@ public static class PlanRunner
     {
         if (_plan != null) Stop($"replaced by a new {plan.Name}");
         if (!TaskHost.Runner.IsIdle) TaskHost.Cancel($"replaced by {CommandPlan.DefaultName}");
-        plan.Begin(Signals(p), Now);
+        plan.Begin(Signals(p, plan), Now);
         _plan = plan;
         LlmPlayerMod.Log($"plan {plan.Name}: {plan.Count} steps ({string.Join(", ", plan.Outcomes.Select(s => s.Method))})"
             + (plan.Stops.Count > 0 ? $", stop_on {string.Join(", ", plan.Stops)}" : "") + (plan.Pauses.Count > 0 ? $", pause_on {string.Join(", ", plan.Pauses)}" : ""));
@@ -84,7 +84,7 @@ public static class PlanRunner
         if (!_plan.Running) return;
         var a = _plan;
         a.Observe(Now);
-        if (a.Stops.Count + a.Pauses.Count > 0 && a.CheckConditions(Signals(p)) is { } c)
+        if (a.Stops.Count + a.Pauses.Count > 0 && a.CheckConditions(Signals(p, a)) is { } c)
         {
             string at = $"step {a.Current + 1}/{a.Count} {a.CurrentMethod}";
             if (c.Pause) PauseNow($"{c.Reason} (at {at})");
@@ -126,7 +126,7 @@ public static class PlanRunner
         if (_plan is not { Paused: true } a)
             throw new CommandError("no_plan", _plan != null ? "the plan is not paused (it is running)" : "no paused plan (get_plan shows the last one)");
         if (!TaskHost.Runner.IsIdle) TaskHost.Cancel($"replaced by {CommandPlan.DefaultName} (resume_plan)");
-        a.Resume(Signals(p), Now);
+        a.Resume(Signals(p, a), Now);
         LlmPlayerMod.Log($"plan {a.Name} resumed at step {a.Current + 1}/{a.Count}");
         Advance(p);
         return new { Resumed = true, Task = CommandPlan.DefaultName, a.Version, Report = _plan is { Running: true } ? null : ReportOf(a) };
@@ -169,8 +169,11 @@ public static class PlanRunner
         int step = a.Current + 1;
         BridgeSystem.Emit("plan_step", new { Plan = a.Name, Step = step, Of = a.Count, Method = a.CurrentMethod, report.Name, report.Status, report.Reason });
         if (_stopping) return true;
-        a.TaskEnded(report.Status, report.Reason, report.Result, Now);
+        // A death fails or cancels the step's task: the plan ends with it (Tick: player_died), on_fail doesn't apply.
+        var status = report.Status == GameTaskStatus.Failed && Main.LocalPlayer.dead ? GameTaskStatus.Cancelled : report.Status;
+        a.TaskEnded(status, report.Reason, report.Result, Now);
         if (a.Done) Complete(a); // the step failed: the plan ends with it (a success sends the next step next tick)
+        else NotePausedOnce(a);  // on_fail "pause"
         return true;
     }
 
@@ -210,17 +213,20 @@ public static class PlanRunner
             Dispatch(a, step);
         }
         if (_plan is { Done: true } done) Complete(done);
-        else if (_plan is { Paused: true } paused && !_pauseNoted.Equals((paused, paused.Version, paused.PausedBy)))
-        {
-            // A guard paused it inside Next.
-            _pauseNoted = (paused, paused.Version, paused.PausedBy);
-            LlmPlayerMod.Log($"plan {paused.Name} paused: {paused.PausedBy}");
-            RecentEvents.Add($"{paused.Name} paused: {paused.PausedBy} - edit_plan / resume_plan / cancel_plan", sticky: true);
-            TaskHost.NotePlanFinished(ReportOf(paused));
-        }
+        else if (_plan is { } paused) NotePausedOnce(paused); // a guard paused it inside Next, or a refused step with on_fail "pause"
     }
 
-    private static (CommandPlan?, int, string?) _pauseNoted;
+    /// <summary>The plan paused itself (a guard, a step's on_fail "pause"): log, recent event and the report, once per pause.</summary>
+    private static void NotePausedOnce(CommandPlan paused)
+    {
+        if (!paused.Paused || _pauseNoted.Equals((paused, paused.Version, paused.PausedBy, paused.PauseCount))) return;
+        _pauseNoted = (paused, paused.Version, paused.PausedBy, paused.PauseCount);
+        LlmPlayerMod.Log($"plan {paused.Name} paused: {paused.PausedBy}");
+        RecentEvents.Add($"{paused.Name} paused: {paused.PausedBy} - edit_plan / resume_plan / cancel_plan", sticky: true);
+        TaskHost.NotePlanFinished(ReportOf(paused));
+    }
+
+    private static (CommandPlan?, int, string?, int) _pauseNoted;
 
     private static void Dispatch(CommandPlan a, PlanStep step)
     {
@@ -266,11 +272,25 @@ public static class PlanRunner
         if (!ReferenceEquals(_plan, a)) return;
         _plan = null;
         _last = a;
+        RestoreAutoDefend(a);
         var report = ReportOf(a);
         LlmPlayerMod.Log($"plan {a.Name} {a.Status.ToString().ToLowerInvariant()}: {a.Reason}");
         if (a.IsRespawn || a.Status != GameTaskStatus.Succeeded)
             RecentEvents.Add($"{a.Name} {a.Status.ToString().ToLowerInvariant()}: {a.Reason}", sticky: a.Status == GameTaskStatus.Failed);
         TaskHost.NotePlanFinished(report);
+    }
+
+    /// <summary>A plan that switched auto-defend off itself and did not run to its end
+    /// (<see cref="CommandPlan.LeftAutoDefendOff"/>): on again, with a sticky recent event.</summary>
+    private static void RestoreAutoDefend(CommandPlan a)
+    {
+        var cfg = LlmPlayer.Config.LlmConfig.Current;
+        if (a.Status == GameTaskStatus.Succeeded || cfg.AutoDefend || !a.LeftAutoDefendOff()) return;
+        cfg.AutoDefend = true;
+        string note = $"auto-defend switched back ON: {a.Name} turned it off and ended early ({a.Status.ToString().ToLowerInvariant()}); set_reflexes auto_defend:false outside a plan keeps it off";
+        LlmPlayerMod.Log($"plan {a.Name}: {note}");
+        RecentEvents.Add(note, sticky: true);
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_restored", Plan = a.Name, Message = note });
     }
 
     private static GuardView GuardViewOf(Player p, double ageS)
@@ -296,24 +316,32 @@ public static class PlanRunner
 
     /// <summary>What the conditions see now (fair: own life and hits, the boss bars, world-event messages, the
     /// player's own inventory and hostiles on screen).</summary>
-    private static PlanSignals Signals(Player p)
+    /// <remarks>hostile_near counts only hostiles that can get at the player (<see cref="CombatKit.CanReach"/>: its
+    /// body can reach it, it can shoot it, or it touched it lately), as auto-defend does: the real player's plans paused
+    /// "for every slime or worm" behind a wall. Only hostiles within the plan's widest hostile_near are checked.</remarks>
+    private static PlanSignals Signals(Player p, CommandPlan plan)
     {
         var bosses = new HashSet<string>();
         float? nearest = null;
         string? nearestName = null;
+        float nearR = 0;
+        foreach (var c in plan.Stops) if (c.Kind == StopCondition.HostileNear) nearR = Math.Max(nearR, c.Value);
+        foreach (var c in plan.Pauses) if (c.Kind == StopCondition.HostileNear) nearR = Math.Max(nearR, c.Value);
         var screen = Visibility.Screen;
         foreach (var n in Main.npc)
         {
             if (!n.active || n.life <= 0) continue;
             if (EntityReader.IsBoss(n)) bosses.Add(n.GivenOrTypeName); // the health bar shows every living boss
+            if (nearR <= 0 || p.dead) continue;
             if (EntityReader.KindOf(n) != EntityKind.Hostile || !Visibility.IsEntityVisible(n, screen, p)) continue;
             float d = (n.Center - p.Center).Length() / 16f;
-            if (nearest is { } best && d >= best) continue;
+            if (d > nearR || (nearest is { } best && d >= best)) continue;
+            if (!CombatKit.CanReach(p, n)) continue;
             nearest = d;
             nearestName = n.GivenOrTypeName;
         }
         return new PlanSignals(RecentEvents.HitCount, RecentEvents.LastHit, p.statLifeMax2 > 0 ? (float)p.statLife / p.statLifeMax2 : 1,
             bosses, WorldEventNames(), LlmPlayer.Inventory.InventorySpace.FullDrops, LlmPlayer.Inventory.InventorySpace.FreeSlots(p),
-            nearest, nearestName, p.dead, !Main.dayTime);
+            nearest, nearestName, p.dead, !Main.dayTime, RecentEvents.DamageTaken);
     }
 }

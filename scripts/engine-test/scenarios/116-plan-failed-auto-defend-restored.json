@@ -1,0 +1,106 @@
+{
+ "name": "a plan that switched auto-defend off and fails at a later step: auto-defend is restored",
+ "why": "real game: auto-defend was found OFF at the start of a session with zombies at the bed: the on_respawn pattern [auto_defend off, move_to, auto_defend on] stopped at a failed move_to and the defence stayed off for good.",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true
+   },
+   "expect_reply": {
+    "autoDefend": true
+   }
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "craft",
+      "params": {
+       "item": "Iron Pickaxe"
+      }
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true
+      }
+     }
+    ]
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "set_reflexes",
+   "params": {},
+   "expect_reply": {
+    "autoDefend": true
+   }
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "recent_contains": "auto-defend switched back ON",
+  "plan_steps": [
+   "done:set_reflexes",
+   "failed:craft",
+   "not_run:set_reflexes"
+  ]
+ }
+}

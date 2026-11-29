@@ -104,6 +104,10 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             DropTarget(ctx);
         }
 
+        // The Encumbering Stone came into the inventory meanwhile (a sub-task of collect / a walk over it): nothing
+        // will come in any more; say why instead of ending with nothing picked up.
+        if (LlmPlayer.Inventory.PickupBlock.Active(p) && StoneBlocked(p))
+            return Finish(ctx, GameTaskStatus.Failed, (_pickedUp > 0 ? $"picked up {_pickedUp}; " : "") + LlmPlayer.Inventory.PickupBlock.Why);
         TrackIncoming(p);
         var candidates = Candidates(p, out var blocked);
         _blockedNow = blocked;
@@ -262,6 +266,25 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         _return = null;
         StopMove(ctx);
         ControlState.Pending = default;
+    }
+
+    /// <summary>A visible drop in range (matching the filter) that only the Encumbering Stone keeps out.</summary>
+    private bool StoneBlocked(Player p)
+    {
+        var screen = Visibility.Screen;
+        var c = _centre!.Value;
+        long r2 = (long)_radius * _radius;
+        for (int i = 0; i < Main.maxItems; i++)
+        {
+            var it = Main.item[i];
+            if (!it.active || it.IsAir || IsIgnored(i) || it.playerIndexTheItemIsReservedFor != p.whoAmI) continue;
+            if (_filter != null && !_filter(i)) continue;
+            var (x, y) = EntityReader.TileOf(it);
+            long dx = x - c.X, dy = y - c.Y;
+            if (dx * dx + dy * dy > r2 || !Visibility.IsEntityVisible(it, screen, p)) continue;
+            if (LlmPlayer.Inventory.PickupBlock.Blocks(p, it)) return true;
+        }
+        return false;
     }
 
     private List<int> Candidates(Player p, out List<int> blocked)

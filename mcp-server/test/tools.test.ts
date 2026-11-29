@@ -227,6 +227,21 @@ describe("registerTools", () => {
     expect(body.report).toMatchObject({ name: "move_to", status: "succeeded" });
   });
 
+  it("wait_for_task after an instant action does not hand out the earlier task's report as its result", async () => {
+    const conn = new FakeConn((method) =>
+      method === "get_task"
+        ? { current: null, lastFinished: { name: "move_to", status: "succeeded", reason: null }, instantActionSince: "sell" }
+        : {},
+    );
+    const client = await setup(conn);
+    const res = await call(client, "wait_for_task", { timeout_s: 5 });
+    expect(res.isError).toBeFalsy();
+    const body = JSON.parse(res.content[0].text);
+    expect(body.report).toBeNull();
+    expect(body.note).toContain("no task running: your last action (sell) was instant");
+    expect(body.last_finished).toMatchObject({ name: "move_to", status: "succeeded" });
+  });
+
   it("run_plan forwards steps, guards and conditions; refuses unknown methods without calling the mod", async () => {
     const conn = new FakeConn(() => ({ started: true, task: "run_plan", steps: 2, version: 1 }));
     const client = await setup(conn);
@@ -240,6 +255,26 @@ describe("registerTools", () => {
     const bad = await call(client, "run_plan", { steps: [{ method: "dev_setup" }] });
     expect(bad.isError).toBe(true);
     expect(conn.calls.length).toBe(1);
+  });
+
+  it("run_plan forwards on_fail (per step and as the plan default) and refuses unknown values", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "run_plan", steps: 3, version: 1 }));
+    const client = await setup(conn);
+    const steps = [
+      { method: "move_to", params: { x: 10, y: 20 }, on_fail: "stop" },
+      { method: "sell", params: { item: "Lens" } },
+      { method: "sell", params: { item: "Dirt Block" }, on_fail: "pause" },
+    ];
+    const args = { steps, on_fail: "skip", pause_on: ["life_below:0.5", "damage_above:80", "hits_above:5"] };
+    const res = await call(client, "run_plan", args);
+    expect(res.isError).toBeFalsy();
+    expect(conn.calls[0]).toEqual({ method: "run_plan", params: args });
+    expect((await call(client, "run_plan", { steps: [{ method: "sell", params: { item: "Lens" }, on_fail: "ignore" }] })).isError).toBe(true);
+    expect(conn.calls.length).toBe(1);
+    const d = (await client.listTools()).tools.find((t) => t.name === "run_plan")!.description!;
+    expect(d).toContain("on_fail");
+    expect(d).toContain("damage_above");
+    expect(d).toContain("skipped");
   });
 
   it("run_plan and the prompts tell the LLM to batch obvious sequences", async () => {

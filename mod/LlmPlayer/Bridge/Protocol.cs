@@ -16,6 +16,7 @@ public static class ErrorCodes
     public const string MissingItem = "missing_item";
     public const string MissingStation = "missing_station";
     public const string NoPath = "no_path";
+    public const string PickupsBlocked = "pickups_blocked";
     public const string Internal = "internal";
 }
 

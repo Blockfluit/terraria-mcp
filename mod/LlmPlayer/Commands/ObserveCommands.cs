@@ -75,6 +75,7 @@ public static class ObserveCommands
             if (!WorldGen.InWorld(x, y)) throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
             if (!Visibility.IsTileVisible(x, y)) throw new CommandError(ErrorCodes.NotVisible, $"({x},{y}) is not visible");
             var t = Main.tile[x, y];
+            SeenTiles.Note(x, y);
             var info = new GameTileGrid(Main.LocalPlayer).Get(x, y);
             return new
             {
@@ -102,6 +103,7 @@ public static class ObserveCommands
             var me = new TilePoint(x, y);
             var w = MapWindow.Resolve(me, Opt("radius"), Opt("x"), Opt("y"), Opt("x1"), Opt("y1"), Opt("x2"), Opt("y2"), out var err)
                     ?? throw new CommandError(ErrorCodes.BadParams, err!);
+            SeenTiles.NoteVisible(player, w.Left, w.Top, w.Width, w.Height); // what the map shows is remembered (mine / loot_chest later)
             return new { Map = MapRenderer.RenderRect(new GameTileGrid(player), w.Left, w.Top, w.Width, w.Height, me, Markers(player), MarkerNames) };
         }, isAction: false);
 

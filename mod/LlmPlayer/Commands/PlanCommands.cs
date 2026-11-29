@@ -17,7 +17,12 @@ public static class PlanCommands
         {
             if (PlanRunner.Dispatching) throw new CommandError(ErrorCodes.BadParams, "run_plan: plans can't be nested");
             if (!Params.Has(p, "steps")) throw new CommandError(ErrorCodes.BadParams, "missing required param 'steps'");
-            var steps = CommandPlan.ParseSteps(p.GetProperty("steps"), "run_plan", out var why) ?? throw new CommandError(ErrorCodes.BadParams, why!);
+            // on_fail at the plan level: the default for every step without its own (e.g. a sell list: "skip").
+            var onFail = StepFail.Stop;
+            if (Params.StringOrNull(p, "on_fail") is { } of)
+                onFail = CommandPlan.ParseOnFail(of) ?? throw new CommandError(ErrorCodes.BadParams, "on_fail must be \"stop\", \"skip\" or \"pause\"");
+            var steps = CommandPlan.ParseSteps(p.GetProperty("steps"), "run_plan", out var why, defaultOnFail: onFail)
+                ?? throw new CommandError(ErrorCodes.BadParams, why!);
             var stops = Conditions(p, "stop_on") ?? new List<StopCondition>();
             var pauses = Conditions(p, "pause_on") ?? new List<StopCondition>();
             string? name = Params.StringOrNull(p, "name");

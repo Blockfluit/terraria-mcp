@@ -36,6 +36,7 @@ public static class Drops
 
     public static DropFit Fit(Player p, Item it)
     {
+        if (PickupBlock.Blocks(p, it)) return DropFit.Blocked;
         if (ItemID.Sets.IsAPickup[it.type]) return DropFit.Pickup;
         if (!p.ItemSpace(it).CanTakeItem) return DropFit.NoRoom;
         if (it.IsACoin) return DropFit.Stacks;
@@ -88,7 +89,8 @@ public static class Drops
             {
                 ["Id"] = d.Id, ["Name"] = d.Name, ["Stack"] = d.Stack, ["Value"] = d.Value, ["ValueText"] = DropRules.Coins(d.Value),
                 ["X"] = d.X, ["Y"] = d.Y, ["Distance"] = d.Distance,
-                ["Fits"] = d.Fit switch { DropFit.Stacks => "stacks", DropFit.FreeSlot => "needs a free slot", DropFit.Pickup => "pickup", _ => "no room" },
+                ["Fits"] = d.Fit switch { DropFit.Stacks => "stacks", DropFit.FreeSlot => "needs a free slot", DropFit.Pickup => "pickup",
+                    DropFit.Blocked => "blocked: Encumbering Stone in inventory stops all item pickups", _ => "no room" },
                 ["Route"] = route,
             };
             if (d.Thrown) e["Thrown"] = true;

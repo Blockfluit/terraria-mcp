@@ -1064,9 +1064,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         return false;
     }
 
+    /// <summary>Rewrites the reason of a failed walk (e.g. a chest's "goal_not_standable" into advice).</summary>
+    public Func<string?, string?>? ExplainFailure { get; init; }
+
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string? reason)
     {
-        Reason = reason;
+        Reason = status == GameTaskStatus.Failed && ExplainFailure != null ? ExplainFailure(reason) : reason;
         Cleanup(ctx);
         return status;
     }

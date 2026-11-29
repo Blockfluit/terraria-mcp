@@ -15,6 +15,9 @@ public enum DropFit
     NoRoom,
     /// <summary>A heart / mana star / other pickup: used up on touch, never takes a slot.</summary>
     Pickup,
+    /// <summary>Vanilla won't pick it up whatever room there is: an Encumbering Stone in the inventory blocks every
+    /// item pickup.</summary>
+    Blocked,
 }
 
 /// <summary>What the drop rules know about one visible dropped item (from vanilla's Item, fair vision only).</summary>
@@ -24,7 +27,7 @@ public enum DropFit
 public sealed record DropFacts(int Id, string Name, int Stack, long Value, int Rarity, int X, int Y, double Distance,
     DropFit Fit, bool Coin = false, bool Potion = false, bool Thrown = false)
 {
-    public bool Fits => Fit != DropFit.NoRoom;
+    public bool Fits => Fit is not (DropFit.NoRoom or DropFit.Blocked);
 }
 
 /// <summary>Result of the there-and-back route check to a drop (Pathfinder rules: no lava, no drowning, no fatal falls;

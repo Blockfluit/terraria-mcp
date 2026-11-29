@@ -293,6 +293,7 @@ The message is written for the LLM and usually says what to do next.
 | `player_dead` | mod | A task-starting tool was called while the player is dead. Wait for the respawn (`get_state` life > 0) and decide again from the spawn; a running task already ended with reason `player_died` |
 | `not_in_world` | mod | At the main menu or loading |
 | `not_visible` | mod | The target tile/entity is not visible to the player (fair vision) |
+| `pickups_blocked` | mod | pick_up_items with an Encumbering Stone in the inventory: vanilla picks up no item (get_state `pickupsBlocked`) |
 | `protected_tile` | mod | The target is protected (furniture, chest, door, station, NPC house, spawn area, or a `blast` radius containing such) |
 | `missing_item` | mod | The required item or ingredients aren't in the inventory (message lists counts) |
 | `missing_station` | mod | `craft`: the crafting station is not in range |

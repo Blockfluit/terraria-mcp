@@ -35,7 +35,9 @@ public static class ValuableScan
             if (kind is not { } k || !Visibility.IsTileVisible(x, y, screen, p)) continue;
             int rx = x, ry = y;
             if (k != ValuableKind.Ore) (rx, ry) = TileClass.ObjectOrigin(x, y, tile);
+            SeenTiles.Note(x, y);
             if (!seen.Add((rx, ry))) continue;
+            SeenTiles.Note(rx, ry);
             list.Add(new ValuableHit(k, NameOf(k, rx, ry, tile), rx, ry));
         }
         foreach (var e in EntityReader.ReadAll(p, radius))

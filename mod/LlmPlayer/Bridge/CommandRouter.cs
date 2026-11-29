@@ -27,8 +27,23 @@ public static class CommandRouter
     /// Handlers run on the main thread; throw <see cref="CommandError"/> for expected failures and use
     /// <see cref="Params"/> to read params. The return value is serialized camelCase as "result".
     /// </summary>
-    public static void Register(string method, Func<JsonElement, object?> handler, bool isAction, bool requiresWorld = true) =>
-        Registry.Register(method, handler, isAction, requiresWorld);
+    public static void Register(string method, Func<JsonElement, object?> handler, bool isAction, bool requiresWorld = true)
+    {
+        if (!isAction)
+        {
+            Registry.Register(method, handler, isAction, requiresWorld);
+            return;
+        }
+        // Actions tell TaskHost whether they started a task (get_task / wait_for_task: an instant action's reply is its
+        // result; the task that finished before it is not).
+        Registry.Register(method, p =>
+        {
+            var before = LlmPlayer.Tasks.TaskHost.Runner.CurrentTask;
+            var result = handler(p);
+            LlmPlayer.Tasks.TaskHost.NoteAction(method, before);
+            return result;
+        }, isAction, requiresWorld);
+    }
 
     /// <summary>Throws CommandError (unknown_method, not_in_world, …).</summary>
     public static object? Dispatch(string method, JsonElement @params) => Registry.Dispatch(method, @params);

@@ -71,7 +71,19 @@ public static class CaveCommands
                 if (!Params.Has(p, "x") || !Params.Has(p, "y")) throw new CommandError(ErrorCodes.BadParams, "give both x and y, or neither");
                 int x = Params.Int(p, "x"), y = Params.Int(p, "y");
                 if (!WorldGen.InWorld(x, y, 10)) throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
-                if (!Visibility.IsTileVisible(x, y)) throw new CommandError(ErrorCodes.NotVisible, $"({x},{y}) is not visible");
+                // Seen before, not in view now: walk within sight first, then check and loot as usual.
+                if (SeenTiles.Remembered(x, y))
+                {
+                    var walk = new SightFirstTask("loot_chest", new Core.Grid.TilePoint(x, y), () =>
+                    {
+                        var seen = ChestAccess.Resolve(x, y) ?? throw new CommandError(ErrorCodes.BadParams, $"no chest or other container at ({x},{y})");
+                        if (ChestAccess.Refusal(Main.LocalPlayer, seen) is { } no) throw new CommandError(ErrorCodes.BadParams, no);
+                        return new LootChestTask(seen);
+                    });
+                    TaskHost.Start(walk);
+                    return new { Started = true, Task = walk.Name, Chest = (object?)null, SightFirst = true, Note = (string?)$"({x},{y}) was seen before but is not in view: walking within sight first, then looting" };
+                }
+                if (!Visibility.IsTileVisible(x, y)) throw new CommandError(ErrorCodes.NotVisible, $"({x},{y}) is not visible (never seen: explore toward it first)");
                 c = ChestAccess.Resolve(x, y) ?? throw new CommandError(ErrorCodes.BadParams, $"no chest or other container at ({x},{y})");
             }
             else
@@ -84,7 +96,7 @@ public static class CaveCommands
             if (ChestAccess.Refusal(pl, c) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
             var task = new LootChestTask(c);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Chest = new { c.X, c.Y, Name = ChestAccess.NameOf(c) } };
+            return new { Started = true, Task = task.Name, Chest = (object?)new { c.X, c.Y, Name = ChestAccess.NameOf(c) }, SightFirst = false, Note = (string?)null };
         }, isAction: true);
 
         CommandRouter.Register("explore_caves", p =>
