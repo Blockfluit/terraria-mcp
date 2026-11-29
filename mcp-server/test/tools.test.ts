@@ -155,7 +155,7 @@ describe("registerTools", () => {
     for (const word of ["shaft", "tunnel", "torch", "lava", "pick power", "too dark: no torches", "torchesPlaced", "stoppedBecause"])
       expect(tool?.description).toContain(word);
     const props = (tool?.inputSchema as { properties: Record<string, unknown> }).properties;
-    expect(Object.keys(props).sort()).toEqual(["allow_dig", "direction", "distance", "surface", "torches"]);
+    expect(Object.keys(props).sort()).toEqual(["allow_dig", "direction", "distance", "ignore_junk", "surface", "torches"]);
   });
 
   it("explore forwards surface and explains following the terrain", async () => {
@@ -308,6 +308,25 @@ describe("registerTools", () => {
     expect((await call(client, "set_reflexes", { weapon: 3 })).isError).toBeFalsy();
     expect((await call(client, "set_reflexes", { weapon: -1 })).isError).toBe(true);
     expect(conn.calls.map((c) => c.params)).toEqual([{ weapon: "Wooden Bow", ammo: "auto" }, { weapon: 3 }]);
+  });
+
+  it("set_reflexes forwards fallback_weapon and describes the chosen-ammo rule", async () => {
+    const conn = new FakeConn(() => ({ autoDefend: true, fallbackWeapon: "Copper Broadsword" }));
+    const client = await setup(conn);
+    expect((await call(client, "set_reflexes", { ammo: "Wooden Arrow", fallback_weapon: "Copper Broadsword" })).isError).toBeFalsy();
+    expect((await call(client, "set_reflexes", { fallback_weapon: 4 })).isError).toBeFalsy();
+    expect(conn.calls.map((c) => c.params)).toEqual([{ ammo: "Wooden Arrow", fallback_weapon: "Copper Broadsword" }, { fallback_weapon: 4 }]);
+    const tool = (await client.listTools()).tools.find((t) => t.name === "set_reflexes")!;
+    for (const word of ["ONLY ammo it fires", "ran out, using", "ammo_low", "autoDefend"]) expect(tool.description).toContain(word);
+  });
+
+  it("dig_shaft forwards ignore_junk and describes the full-inventory pause", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "dig_shaft" }));
+    const client = await setup(conn);
+    expect((await call(client, "dig_shaft", { ignore_junk: false })).isError).toBeFalsy();
+    expect(conn.calls[0]).toEqual({ method: "dig_shaft", params: { ignore_junk: false } });
+    const tool = (await client.listTools()).tools.find((t) => t.name === "dig_shaft")!;
+    for (const word of ["trash_when_full", "ignore_junk", "paused so it isn't lost", "cheapest stacks"]) expect(tool.description).toContain(word);
   });
 
   it("get_inventory description lists the weapon/ammo facts for choosing", async () => {

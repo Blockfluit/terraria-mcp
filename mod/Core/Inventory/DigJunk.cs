@@ -1,0 +1,66 @@
+namespace LlmPlayer.Core.Inventory;
+
+/// <summary>What a digging task does with a drop that doesn't fit into the full inventory.</summary>
+public enum FullDropAction
+{
+    /// <summary>Common dug junk (ignore_junk): leave it lying, no note, no event.</summary>
+    Ignore,
+    /// <summary>Note it (inventory_full event, recent event, the task's reason) and go on.</summary>
+    Note,
+    /// <summary>A valuable drop would be lost: stop the task with <see cref="DigJunk.PauseReason"/>, the LLM decides.</summary>
+    Pause,
+}
+
+/// <summary>
+/// dig_shaft / explore down and a full inventory. Seen in game: a shaft dug with all 50 slots taken left its Mud, Sand
+/// and Cobweb on the ground and every task's reason ended with "inventory full: Mud Block x62 … not picked up — drop/trash
+/// something", which read as the reason it stopped. Now the shaft's own junk (<see cref="IsJunk"/>) can be left lying
+/// silently (<c>ignore_junk</c>, default on for dig_shaft), set_reflexes <c>trash_when_full</c> keeps a slot free as for
+/// every task, and a valuable drop (ore, gems, …) that still doesn't fit pauses the dig with the cheapest stacks to free
+/// a slot from, instead of being left behind. Pure.
+/// </summary>
+public static class DigJunk
+{
+    private static readonly HashSet<string> Junk = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Dirt Block", "Mud Block", "Sand Block", "Silt Block", "Slush Block", "Ash Block", "Stone Block", "Clay Block",
+        "Snow Block", "Ice Block", "Hardened Sand Block", "Sandstone Block", "Ebonstone Block", "Crimstone Block",
+        "Pearlstone Block", "Ebonsand Block", "Crimsand Block", "Pearlsand Block", "Hardened Ebonsand Block",
+        "Hardened Crimsand Block", "Hardened Pearlsand Block", "Ebonsandstone Block", "Crimsandstone Block",
+        "Pearlsandstone Block", "Marble Block", "Granite Block", "Cobweb",
+    };
+
+    /// <summary>The common blocks a shaft digs through (and Cobweb): never worth a stop.</summary>
+    public static bool IsJunk(string name) => Junk.Contains(name);
+
+    public static IReadOnlyCollection<string> Names => Junk;
+
+    /// <param name="ignoreJunk">The task's ignore_junk.</param>
+    /// <param name="pauseOnValuable">The task pauses for valuables (dig_shaft, explore down).</param>
+    public static FullDropAction Decide(ItemWorth item, bool ignoreJunk, bool pauseOnValuable)
+    {
+        bool valuable = FullInventory.IsValuable(item);
+        if (ignoreJunk && !valuable && IsJunk(item.Name)) return FullDropAction.Ignore;
+        return pauseOnValuable && valuable ? FullDropAction.Pause : FullDropAction.Note;
+    }
+
+    /// <summary>"inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); cheapest stacks: …; free a
+    /// slot …, pick_up_items it, then dig_shaft again to go on".</summary>
+    public static string PauseReason(LeftItem item, IReadOnlyList<string> cheapest, string task)
+    {
+        string what = (item.Stack > 1 ? $"{item.Name} x{item.Stack}" : item.Name) + $" at ({item.X},{item.Y})";
+        string stacks = cheapest.Count > 0 ? $"; cheapest stacks: {string.Join(", ", cheapest)}" : "";
+        return $"inventory full: {what} not picked up (paused so it isn't lost){stacks}; free a slot (drop_item {{item, trash: true}}, " +
+               $"or list junk in set_reflexes trash_when_full), pick_up_items it, then {task} again to go on";
+    }
+
+    /// <summary>"junk left on the ground (ignore_junk): Mud Block x120, Sand Block x40", biggest first; null when none.</summary>
+    public static string? IgnoredNote(IReadOnlyDictionary<string, int> ignored, int max = 4)
+    {
+        if (ignored.Count == 0) return null;
+        var parts = ignored.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(max)
+            .Select(kv => kv.Value > 1 ? $"{kv.Key} x{kv.Value}" : kv.Key);
+        return "junk left on the ground (inventory full, ignore_junk): " + string.Join(", ", parts)
+               + (ignored.Count > max ? $" (+{ignored.Count - max} more)" : "");
+    }
+}

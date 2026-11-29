@@ -1,0 +1,112 @@
+{
+ "name": "auto-defend chosen ammo runs out with fallback_weapon set: the fallback weapon, not the stronger sword or other arrows",
+ "why": "set_reflexes fallback_weapon: the LLM picks what auto-defend fights with once its ammo is gone",
+ "anchor": {
+  "dx": 640
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -20,
+    "x2": 40,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": -40,
+    "y1": 0,
+    "x2": 40,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Platinum Broadsword"
+   },
+   {
+    "name": "Wooden Sword"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 8
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 100
+   }
+  ],
+  "time": "noon",
+  "no_spawns": true,
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Platinum Bow",
+    "ammo": "Wooden Arrow",
+    "fallback_weapon": "Wooden Sword",
+    "reserve_ammo": []
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Zombie",
+      "x": -12,
+      "y": -1
+     },
+     {
+      "npc": "Zombie",
+      "x": 14,
+      "y": -1
+     },
+     {
+      "npc": "Zombie",
+      "x": -18,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 25
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "weapon": "auto",
+    "ammo": "auto",
+    "fallback_weapon": "auto"
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Flaming Arrow": ">=100"
+  },
+  "recent_contains": [
+   "auto-defend: Wooden Arrow ran out, using Wooden Sword"
+  ]
+ }
+}

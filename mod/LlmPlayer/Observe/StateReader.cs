@@ -63,6 +63,8 @@ public static class StateReader
         if (events.Count > 0) state["WorldEvents"] = events;
         using (Perf.Measure("state.housing"))
             if (LlmPlayer.Interact.Housing.StateSummary() is { } housing) state["Housing"] = housing;
+        // Auto-defend's chosen ammo running low / out (it never fires other ammo by itself).
+        if (LlmPlayer.Tasks.Reflexes.StatusView() is { } defend) state["AutoDefend"] = defend;
         state["Driver"] = LlmPlayer.Control.ControlState.Driver.WireName();
         using (Perf.Measure("state.task")) state["Task"] = LlmPlayer.Tasks.TaskHost.Runner.Current;
         state["RecentEvents"] = RecentEvents.Log.Drain();

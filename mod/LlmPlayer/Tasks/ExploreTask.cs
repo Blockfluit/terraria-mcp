@@ -67,8 +67,14 @@ public enum ExploreDirection { Left, Right, Down, Up }
 /// Result: <see cref="ExploreResult"/> {covered, dug, torchesPlaced, stoppedBecause?, platformsUsed, blocksUsed,
 /// platformsLeft} (what the walks built with: summed over the legs' <see cref="MoveToResult"/>s).
 /// </summary>
-public sealed class ExploreTask : IGameTask<GameCtx>
+public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullInventoryPolicy
 {
+    /// <summary>Leave the common dug blocks lying when the inventory is full, without a note (explore ignore_junk).</summary>
+    public bool IgnoreJunk { get; init; }
+    /// <summary>Down: pause when a valuable drop doesn't fit (the descent would leave ore and gems behind).</summary>
+    public bool PauseWhenFull => _dir == ExploreDirection.Down;
+    public string TaskName => $"explore {DirName}";
+
     private const int MaxStalls = 5, MaxWalkStalls = 3, LegReach = 40, LateralReach = 15, ArrivalTolerance = 1;
     private const int MaxDigFailures = 3, MaxTorchFailures = 3, TorchCheckTicks = 60, LightSettleTicks = 15, AlignTimeoutTicks = 180;
     private const int TunnelScanMax = 12;
@@ -162,6 +168,14 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _ropesAtStart ??= HeldItemLease.RopeCount(ctx.Player);
         // On a rope: get down to a floor first (a success mid-rope would leave the player hanging over the drop).
         if (_rope != null) return TickRope(ctx, here);
+        // explore down on its own (dig_shaft handles its own): a valuable drop doesn't fit, stop on solid ground.
+        if (LlmPlayer.Inventory.InventorySpace.PauseReason is { } full && ReferenceEquals(TaskHost.Runner.CurrentTask, this)
+            && ctx.Player.velocity.Y == 0f)
+        {
+            CancelSubTasks(ctx);
+            Reason = _stopped = $"paused at {here}: {full}";
+            return GameTaskStatus.Failed;
+        }
         // Legs are MoveToTasks with tolerance 1, so the last one may stop a tile short: that counts as covered.
         if (along >= _distance - ArrivalTolerance)
         {
