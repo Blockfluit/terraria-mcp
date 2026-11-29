@@ -13,11 +13,14 @@ Underworld was looked at.
   of bridge. Build it with `build_platforms {item: "Stone Block", clear_above: 3}` in 200-tile pieces.
 - **Summon** from the bridge's edge-side end: `drop_item {item: "Guide Voodoo Doll", direction: <toward the edge>}`
   into the lava below it (the Guide must be alive). The wall appears ~70 tiles beyond, on the edge side.
-- **attack**: `target "boss"`, **Musket + Musket Ball**, strategy `auto`, `keep_distance 44` (the default now),
-  **`heal_below 0.75`**, `retreat_below 0`, `arena` = the bridge's ends. ~150 s per kill, ~250 Musket Balls.
-- With the current gear (200 life, 15 defense + Ironskin) it is close to a coin flip with the old settings and
-  RESULT_PLACEHOLDER with the recommended ones; see the benchmarks. More defense (Molten armor), Regeneration and
-  Obsidian Skin potions are what would make it safe.
+- **attack**: `target "boss"`, **Musket + Musket Ball**, strategy `auto`, **`kill_minions: true`**,
+  **`heal_below 0.75`**, `retreat_below 0`, `keep_distance 44` (the default now), `arena` = the bridge's ends.
+  ~155 s per kill, ~250 Musket Balls.
+- With the current gear (200 life, 15 defense + Ironskin) that won **11 of 12** engine fights taking ~150 damage;
+  the same without `kill_minions` 6 of 9, the bow never (0 of 15 over all rounds), a Wood Platform
+  bridge 0 of 3.
+- **The build is the riskier part**: 2 deaths in 6 runs of 200 tiles over lava (Demon sickles, Bone Serpents, knocked
+  off the tip into lava). Build in short pieces, clear the enemies between pieces, Obsidian Skin on.
 
 ## The boss (Classic, 1.4.4)
 
@@ -91,7 +94,19 @@ bridge. The wall is summoned (dev_setup, the same `NPC.SpawnWOF` as the doll) at
 from its start; `attack target "boss", retreat_below 0, arena {bridge}` once it is on screen, up to 420 s. 3 runs
 per row. Time = mean kill time (kills), damage = mean life lost (healing not subtracted), travelled = bridge used.
 
-BENCH_V3_PLACEHOLDER
+Final rounds (v3/v4: current code; `kill_minions` = shoot Hungry II, Leeches, imps, bats about to reach you first):
+
+| Variant | Runs | Kills | Deaths | Kill time s | Damage | Hits | Potions | Boss life left % |
+|---|---|---|---|---|---|---|---|---|
+| **musket auto k44 heal 0.75 kill_minions** (4 rows pooled) | 12 | **11** | 1 | 156 | 151 | 11 | 1.2 | 4 |
+| musket auto k44 heal 0.75 (2 rows pooled) | 6 | 3 | 3 | 152 | 285 | 18 | 1.8 | 16 |
+| musket auto k44 heal 0.75 + Regeneration | 3 | 2 | 1 | 150 | 273 | 18 | 1.0 | 13 |
+| musket auto k36 heal 0.5 | 3 | 1 | 2 | 158 | 462 | 29 | 1.7 | 10 |
+| bow Jester's auto k44 heal 0.75 + Archery | 3 | 0 | 3 | - | 372 | 23 | 2.0 | 25 |
+| Wood Platform bridge, musket auto k44 heal 0.75 | 3 | 0 | 3 | - | 356 | 20 | 1.7 | 28 |
+
+The kill_minions runs: damage 40-338 per fight, mostly eye lasers; the one death came at 91 s from Fire Imps'
+burning spheres plus lasers. Travelled 1097-1230 tiles per kill.
 
 Earlier rounds (same scene; v1 = before the ballistics and the 44 default; v2 = with them):
 
@@ -114,10 +129,14 @@ Other measurements:
 - One-off probes (fight.mjs): bridge at the mouth's height, musket k44: died at 7% (15 Hungry hits: they reach much
   farther there). Roof 6 above the bridge: 0 damage either way.
 - `42-hellbridge-build-over-lava`: build_platforms Stone Block `clear_above 3`, 200 tiles from an ash shore out over
-  lava, tunnelling a 9-wide ash hill (27 tiles mined), auto-defend with the Musket. BUILD_PLACEHOLDER
+  lava, tunnelling a 9-wide ash hill (27 tiles mined), auto-defend with the Musket, 6 runs: 4 built all 191 tiles in 80-130
+  game s, 2 died (one with Obsidian Skin to Demon sickles and Hellbats at 90 s, one without to the lava after a hit
+  at the bridge's tip); damage taken 24-299 per run, mostly Bone Serpents, Hellbats and Demon sickles.
 
 Reading it:
 
+- **kill_minions on.** Shooting what is about to reach you (Hungry II, Leeches, imps, bats) before the wall halved
+  the damage and removed almost all deaths; the wall still died as fast.
 - **Musket, not the bow.** The Musket (no drop, 38 damage, eyes at defense 0) killed in ~150 s; every bow run died
   with the wall at ~45-50%: arrows at 40-60 tiles are slow and (wooden) fall.
 - **Healing is the limit.** Potion sickness allows one potion a minute; with heal_below 0.5 the first potion comes
@@ -125,7 +144,9 @@ Reading it:
   2-3 potions per fight, and the deaths went away in that variant.
 - Damage taken is ~2-3 per second all fight: a third Hungry, a third lasers, the rest Underworld spawns. 200 life +
   ~300 healing barely covers 150 s. More defense helps every hit (Molten armor would add ~10 over the current set).
-- Keeping 44 tiles beat 28 and 36 (fewer Hungry hits); kite (never standing) didn't help.
+- Keeping 44 tiles beat 28 and 36 (fewer Hungry hits); kite (never standing) didn't help. Identical settings varied a
+  lot between rounds (0/3 then 3/3): read rows of 3 as rough.
+- A Wood Platform bridge lost every fight: lasers from below pass through it (a stone bridge blocks them).
 - The bridge used was 1090-1190 tiles per kill, plus ~70 from the summon spot to where the fight settles: **build
   1400** for slack (a slower kill uses more).
 
@@ -154,7 +175,8 @@ is in the real Underworld.
    where `get_map` shows open space. Lower is better: the mouth stays near the middle of the open space and the Hungry
    reach less far the farther the bridge is below it. Kill Voodoo Demons over ground when one comes (attack holds fire
    over lava); `pick_up_items` the Guide Voodoo Doll. Keep it in a normal slot (not favorited, `drop_item` refuses).
-6. **Build** in 200-tile pieces, standing on the last piece, y = the row under your feet:
+6. **Build** in pieces (200 tiles at most per call; 100 is safer over lava), standing on the last piece, y = the row
+   under your feet. First `set_reflexes {auto_defend: true, weapon: "Musket", quick_heal_threshold: 0.5}`:
 
 ```json
 build_platforms {"x1": X, "x2": X+199, "y": ROW, "item": "Stone Block", "clear_above": 3}
@@ -175,7 +197,7 @@ drop_item {"item": "Guide Voodoo Doll", "direction": "left"}
    lists the Wall of Flesh with a position (on screen, a few seconds later):
 
 ```json
-attack {"target": "boss", "weapon": "Musket", "ammo": "Musket Ball", "strategy": "auto",
+attack {"target": "boss", "weapon": "Musket", "ammo": "Musket Ball", "strategy": "auto", "kill_minions": true,
         "heal_below": 0.75, "retreat_below": 0, "arena": {"x1": BRIDGE_LEFT, "x2": BRIDGE_RIGHT}}
 wait_for_task {"timeout_s": 300}
 ```

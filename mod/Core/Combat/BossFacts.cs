@@ -123,9 +123,9 @@ public static class BossFacts
         Tips: new[]
         {
             "Hellbridge: one straight row of blocks (Stone Block) over the Underworld, at least ~1300 tiles long from the summon spot toward the world's middle (engine fights used 1100-1200 tiles), 3+ free rows above it, no lava on it. Build it with build_platforms item \"Stone Block\" in 200-tile pieces.",
-            "attack target \"boss\", weapon Musket + Musket Ball (or Platinum Bow + Jester's Arrow), strategy auto, heal_below 0.5, retreat_below 0, arena {x1, x2} = the bridge's ends: it keeps keep_distance (default 44) tiles ahead of the wall's front edge, running when the gap shrinks and standing to shoot the eyes (defense 0) when it is wide again.",
+            "attack target \"boss\", weapon Musket + Musket Ball, strategy auto, kill_minions true, heal_below 0.75, retreat_below 0, arena {x1, x2} = the bridge's ends: it keeps keep_distance (default 44) tiles ahead of the wall's front edge, running when the gap shrinks and standing to shoot the eyes (defense 0) when it is wide again, and shoots Hungry/Leeches/imps about to reach you first. Engine (200 life, 15 defense + Ironskin): 11 kills in 12 fights, ~155 s, ~150 damage taken; without kill_minions 6 of 9 won; every bow fight died (too little damage at 40-60 tiles); a platform bridge 0 of 3.",
             "Stand at the bridge's end nearer the world's edge to summon; the wall comes from that side and pushes you along the bridge toward the middle.",
-            "Drink Ironskin (and Regeneration/Archery/Swiftness if you have them); Obsidian Skin makes a fall into lava survivable. Carry 20+ healing potions (potion sickness: one per minute).",
+            "Drink Ironskin (and Regeneration/Swiftness if you have them); Obsidian Skin makes a fall into lava survivable (building the bridge: knockback off its tip into the lava killed the player in tests). Carry 20+ healing potions (potion sickness: one per minute) and 500+ Musket Balls (~250 per fight).",
             "Never fight it without a bridge: ash hills and lava lakes stop you, the wall doesn't stop.",
             "Drops (Classic): Pwnhammer, one emblem (Warrior/Ranger/Sorcerer/Summoner), one of Breaker Blade / Clockwork Assault Rifle / Laser Rifle / Firecracker, 5-15 Healing Potions; starts Hardmode.",
         });
