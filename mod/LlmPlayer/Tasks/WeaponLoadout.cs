@@ -23,6 +23,7 @@ public sealed class WeaponLoadout
     private readonly int _ammoType, _ammoClass;
     private readonly string? _ammoName;
     private readonly string _who;
+    private readonly bool _defend;
     private readonly SwapJournal<Item> _ammoSwaps = new();
     private readonly List<string> _switches = new();
 
@@ -43,8 +44,12 @@ public sealed class WeaponLoadout
     /// <param name="weapon">The chosen weapon (an inventory item), or null = pick the best (auto).</param>
     /// <param name="ammo">The chosen ammo stack (its item type is what counts), or null = vanilla's order.</param>
     /// <param name="who">"attack" or "auto-defend", for the messages.</param>
-    public WeaponLoadout(Item? weapon, Item? ammo, bool fallback, AttackStrategy strategy, string who = "attack")
+    /// <param name="defend">Auto-defend's ammo rule: never fire <see cref="AmmoReserve"/> ammo, fire the cheapest stack
+    /// when no ammo is chosen (a weapon with only reserved ammo left is out of ammo). Attack without a chosen ammo only
+    /// puts unreserved ammo first when there is some.</param>
+    public WeaponLoadout(Item? weapon, Item? ammo, bool fallback, AttackStrategy strategy, string who = "attack", bool defend = false)
     {
+        _defend = defend;
         _chosen = weapon;
         _chosenName = weapon?.Name;
         _ammoType = ammo?.type ?? 0;
@@ -64,7 +69,7 @@ public sealed class WeaponLoadout
         var w = _chosen == null ? TickAuto(p, targetDefense) : TickChosen(p, targetDefense);
         if (w != null && applyAmmo && !ApplyAmmo(p)) return null;
         // Ammo order changes the shot's damage/speed (aim lead): refresh the stats.
-        if (w != null) _current = w = CombatKit.Candidate(p, w.Slot) is { } c ? w with { Stats = c } : w;
+        if (w != null) _current = w = CombatKit.Candidate(p, w.Slot, Spare) is { } c ? w with { Stats = c } : w;
         return w;
     }
 
@@ -85,12 +90,15 @@ public sealed class WeaponLoadout
     /// <summary>Put moved ammo stacks back where they were (only if both are still where we left them).</summary>
     public void Restore(Player p) => _ammoSwaps.Restore(p.inventory);
 
+    /// <summary>Ammo the usability checks must not count (auto-defend only).</summary>
+    private IReadOnlyCollection<int>? Spare => _defend ? AmmoReserve.Types : null;
+
     private Weapon? TickAuto(Player p, int defense)
     {
-        bool unusable = _current != null && !CombatKit.StillUsable(p, _current);
+        bool unusable = _current != null && !CombatKit.StillUsable(p, _current, Spare);
         if (_current != null && !unusable && --_age > 0) return Relocate(p, _current);
         var old = _current;
-        _current = CombatKit.BestWeapon(p, defense, Strategies.RequiredStyle(Strategy), _ammoClass);
+        _current = CombatKit.BestWeapon(p, defense, Strategies.RequiredStyle(Strategy), _ammoClass, spare: Spare);
         _age = RecheckTicks;
         if (unusable && old != null && _current != null && !ReferenceEquals(old.Item, _current.Item))
             Switch(WeaponFallback.SwitchMessage(old.Item.Name, Issue(p, old.Item), _current.Item.Name, _who), old.Item.Name, _current.Item.Name);
@@ -116,20 +124,20 @@ public sealed class WeaponLoadout
             else
             {
                 // Keep the fallback weapon; re-pick only when it stops working or every second.
-                if (_current != null && CombatKit.StillUsable(p, _current) && --_age > 0) return Relocate(p, _current);
+                if (_current != null && CombatKit.StillUsable(p, _current, Spare) && --_age > 0) return Relocate(p, _current);
                 return PickFallback(p, defense, issue == WeaponIssue.None ? _fallbackIssue : issue, slot);
             }
         }
 
         if (issue == WeaponIssue.None)
-            return _current = new Weapon(slot, p.inventory[slot], CombatKit.Candidate(p, slot)!.Value);
+            return _current = new Weapon(slot, p.inventory[slot], CombatKit.Candidate(p, slot, Spare)!.Value);
         return PickFallback(p, defense, issue, slot);
     }
 
     private Weapon? PickFallback(Player p, int defense, WeaponIssue issue, int chosenSlot)
     {
         var d = WeaponFallback.Decide(_chosenName!, chosenSlot, issue, Fallback,
-            CombatKit.Candidates(p, chosenSlot >= 0 ? p.inventory[chosenSlot] : null), defense, Strategies.RequiredStyle(Strategy));
+            CombatKit.Candidates(p, chosenSlot >= 0 ? p.inventory[chosenSlot] : null, Spare), defense, Strategies.RequiredStyle(Strategy));
         _age = RecheckTicks;
         if (d.Kind == WeaponDecisionKind.Stop)
         {
@@ -137,7 +145,7 @@ public sealed class WeaponLoadout
             _current = null;
             return null;
         }
-        var next = new Weapon(d.Slot, p.inventory[d.Slot], CombatKit.Candidate(p, d.Slot)!.Value);
+        var next = new Weapon(d.Slot, p.inventory[d.Slot], CombatKit.Candidate(p, d.Slot, Spare)!.Value);
         bool changed = _fallbackIssue == WeaponIssue.None || _current == null || !ReferenceEquals(_current.Item, next.Item);
         _fallbackIssue = issue;
         if (changed)
@@ -149,7 +157,8 @@ public sealed class WeaponLoadout
     /// weapon uses another ammo class). False = stop (it ran out and fallback is off).</summary>
     public bool ApplyAmmo(Player p)
     {
-        if (_ammoType == 0 || _current is not { } w || w.Item.useAmmo != _ammoClass) return true;
+        if (_current is not { } w || w.Item.useAmmo <= 0) return true;
+        if (_ammoType == 0 || w.Item.useAmmo != _ammoClass) return ApplySparing(p, w);
         var slots = CombatKit.AmmoSlots(p);
         var plan = AmmoOrder.Plan(slots, _ammoClass, _ammoType);
         switch (plan.Kind)
@@ -171,12 +180,24 @@ public sealed class WeaponLoadout
                 if (!_ammoOut)
                 {
                     _ammoOut = true;
-                    int alt = AmmoOrder.Alternative(slots, _ammoClass, _ammoType);
+                    int alt = _defend ? AmmoOrder.PickSparing(slots, _ammoClass, AmmoReserve.Types, cheapest: true)
+                        : AmmoOrder.Alternative(slots, _ammoClass, _ammoType);
                     if (alt >= 0)
                         Switch(WeaponFallback.AmmoSwitchMessage(_ammoName!, p.inventory[alt].Name, _who), _ammoName!, p.inventory[alt].Name);
                 }
-                return true;
+                return _defend ? ApplySparing(p, w) : true;
         }
+    }
+
+    /// <summary>No chosen ammo (or it ran out, auto-defend): auto-defend puts the cheapest unreserved stack first;
+    /// attack puts the first unreserved one first, only when ammo is reserved and some other is left.</summary>
+    private bool ApplySparing(Player p, Weapon w)
+    {
+        if (!_defend && AmmoReserve.Types.Count == 0) return true;
+        var plan = AmmoOrder.PlanSparing(CombatKit.AmmoSlots(p), w.Item.useAmmo, AmmoReserve.Types, cheapest: _defend);
+        if (plan.Kind != AmmoPlanKind.Swap || plan.A == p.selectedItem || plan.B == p.selectedItem) return true;
+        _ammoSwaps.Swap(p.inventory, plan.A, plan.B);
+        return true;
     }
 
     private static Weapon? Relocate(Player p, Weapon w)
@@ -185,12 +206,12 @@ public sealed class WeaponLoadout
         return s < 0 || s == w.Slot ? w : w with { Slot = s };
     }
 
-    private static WeaponIssue Issue(Player p, Item it)
+    private WeaponIssue Issue(Player p, Item it)
     {
         int s = CombatKit.Locate(p, it);
         if (s < 0) return WeaponIssue.Gone;
-        var c = CombatKit.Candidate(p, s);
-        return WeaponFallback.Diagnose(true, it.useAmmo > 0, it.useAmmo <= 0 || p.HasAmmo(it),
+        var c = CombatKit.Candidate(p, s, Spare);
+        return WeaponFallback.Diagnose(true, it.useAmmo > 0, it.useAmmo <= 0 || (Spare is { } sp ? CombatKit.SparingAmmo(p, it, sp) != null : p.HasAmmo(it)),
             it.mana > 0, it.mana <= 0 || p.CheckMana(it, -1, false, true), c is { Usable: true });
     }
 

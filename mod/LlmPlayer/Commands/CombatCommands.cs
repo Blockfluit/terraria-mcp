@@ -123,6 +123,25 @@ public static class CombatCommands
                     if (!trash.Contains(name, StringComparer.OrdinalIgnoreCase)) trash.Add(name);
                 }
             }
+            List<Item>? reserveAmmo = null;
+            if (Params.Has(p, "reserve_ammo"))
+            {
+                var v = p.GetProperty("reserve_ammo");
+                if (v.ValueKind != JsonValueKind.Array)
+                    throw new CommandError(ErrorCodes.BadParams, "reserve_ammo must be an array of ammo names ([] = reserve nothing)");
+                reserveAmmo = new List<Item>();
+                foreach (var e in v.EnumerateArray())
+                {
+                    int type = e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString()) ? ItemLookup.TypeByName(e.GetString()!) : 0;
+                    if (type <= 0) throw new CommandError(ErrorCodes.BadParams, $"reserve_ammo: {e} is not an item name");
+                    var sample = ContentSamples.ItemsByType[type];
+                    if (sample.ammo <= 0) throw new CommandError(ErrorCodes.BadParams, $"reserve_ammo: {sample.Name} is not ammo");
+                    reserveAmmo.Add(sample);
+                }
+            }
+            var reservedNow = reserveAmmo?.Select(i => i.type).ToHashSet() ?? AmmoReserve.Types.ToHashSet();
+            if (defAmmo != null && reservedNow.Contains(defAmmo.type))
+                throw new CommandError(ErrorCodes.BadParams, $"{defAmmo.Name} is reserved (reserve_ammo): auto-defend never fires it; choose other ammo or unreserve it");
             float? threshold = null;
             if (Params.Has(p, "quick_heal_threshold"))
             {
@@ -140,12 +159,14 @@ public static class CombatCommands
             if (reserve is { } pr) MoveToTask.DefaultPlatformReserve = pr;
             if (trash != null) InventorySpace.TrashWhenFull = trash;
             if (hasWeapon || hasAmmo) Reflexes.SetDefendLoadout(pl, defWeapon, defAmmo);
+            if (reserveAmmo != null) AmmoReserve.Set(reserveAmmo);
             bool sp = Main.netMode == NetmodeID.SinglePlayer;
             return new
             {
                 AutoDefend = cfg.AutoDefend,
                 Weapon = Reflexes.DefendWeapon?.Name ?? "auto",
                 Ammo = Reflexes.DefendAmmo?.Name ?? "auto",
+                ReserveAmmo = AmmoReserve.Names,
                 QuickHealThreshold = cfg.QuickHealThreshold,
                 PauseWhenIdle = cfg.PauseWhenIdle,
                 PlatformReserve = MoveToTask.DefaultPlatformReserve,

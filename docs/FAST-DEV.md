@@ -154,6 +154,8 @@ client anyway, which is what a test instance with `render off` is.
 
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
+- `falling_stars: [{"x": 10, "y": -30, "vx": 1}]`: a falling star at that tile (vanilla's star-fall projectile, 12 px/tick
+  down, `vx` px/tick sideways): it falls visibly and lands as a Fallen Star item (scenario 74, the star-night routine).
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
@@ -221,7 +223,7 @@ instances in parallel. A scenario:
   died stops its remaining steps. `--filter` also matches a variant label. A run
   that ended in a death waits for the respawn before the next scene. Boss benchmarks: `40-wall-of-flesh-stone-bridge.json`, `41-wall-of-flesh-platform-bridge.json` (results in
   [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)), `1[0-7]-queen-bee-*.json`
-  (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
+  (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `73-queen-bee-real-loadouts.json` (the real character's loadouts: arrows, Musket, Light's Bane, potions, hold vs kite), `75-queen-bee-enrage-check.json` (jungle room vs plain mud room vs a room at the surface line), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
   `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)

@@ -341,3 +341,54 @@ public class AttackResultLoadoutTests
         Assert.Equal(new[] { "attack: Flaming Arrow ran out, firing Wooden Arrow" }, r.Switches);
     }
 }
+
+public class AmmoSparingTests
+{
+    private const int Arrow = 40, Bullet = 97;
+    private const int WoodenArrow = 40, FlamingArrow = 41, JestersArrow = 51, UnholyArrow = 47, MusketBall = 97, EndlessQuiver = 3103;
+    private static readonly int[] None = Array.Empty<int>();
+
+    private static AmmoSlot[] Inv(params (int Slot, int Ammo, int Item, int Stack, int Value)[] items)
+    {
+        var a = new AmmoSlot[AmmoOrder.SearchedSlots];
+        foreach (var (slot, ammo, item, stack, value) in items) a[slot] = new AmmoSlot(ammo, item, stack, value);
+        return a;
+    }
+
+    [Fact]
+    public void Cheapest_FiresWoodenBeforeJesters_EvenWhenJestersComeFirst()
+    {
+        // The instance-0 case: Jester's Arrows in the first ammo slot, auto-defend burned them all on zombies.
+        var inv = Inv((54, Arrow, JestersArrow, 200, 40), (55, Arrow, FlamingArrow, 100, 15), (56, Arrow, WoodenArrow, 500, 5));
+        Assert.Equal(new AmmoPlan(AmmoPlanKind.Swap, 54, 56), AmmoOrder.PlanSparing(inv, Arrow, None, cheapest: true));
+    }
+
+    [Fact]
+    public void Reserved_NeverPicked_MissingWhenOnlyReservedLeft()
+    {
+        var inv = Inv((54, Arrow, JestersArrow, 200, 40), (55, Arrow, UnholyArrow, 50, 40), (3, Arrow, WoodenArrow, 0, 5));
+        var reserved = new[] { JestersArrow, UnholyArrow };
+        Assert.Equal(AmmoPlanKind.Missing, AmmoOrder.PlanSparing(inv, Arrow, reserved, cheapest: true).Kind);
+        Assert.Equal(AmmoPlanKind.Missing, AmmoOrder.PlanSparing(inv, Arrow, reserved, cheapest: false).Kind);
+        // Only Jester's reserved: Unholy is next.
+        Assert.Equal(new AmmoPlan(AmmoPlanKind.Swap, 54, 55), AmmoOrder.PlanSparing(inv, Arrow, new[] { JestersArrow }, cheapest: true));
+    }
+
+    [Fact]
+    public void NotCheapest_KeepsVanillaOrderAmongTheUnreserved()
+    {
+        var inv = Inv((54, Arrow, JestersArrow, 200, 40), (55, Arrow, FlamingArrow, 100, 15), (56, Arrow, WoodenArrow, 500, 5));
+        Assert.Equal(new AmmoPlan(AmmoPlanKind.Swap, 54, 55), AmmoOrder.PlanSparing(inv, Arrow, new[] { JestersArrow }, cheapest: false));
+        Assert.Equal(AmmoPlanKind.Ready, AmmoOrder.PlanSparing(inv, Arrow, None, cheapest: false).Kind);
+    }
+
+    [Fact]
+    public void Cheapest_TiesGoInVanillaOrder_ZeroValueEndlessQuiverWins_OtherClassesIgnored()
+    {
+        var inv = Inv((55, Arrow, WoodenArrow, 10, 5), (2, Arrow, WoodenArrow, 99, 5), (54, Bullet, MusketBall, 50, 1));
+        Assert.Equal(55, AmmoOrder.PickSparing(inv, Arrow, None, cheapest: true));
+        inv[10] = new AmmoSlot(Arrow, EndlessQuiver, 1, 0);
+        Assert.Equal(10, AmmoOrder.PickSparing(inv, Arrow, None, cheapest: true));
+        Assert.Equal(54, AmmoOrder.PickSparing(inv, Bullet, None, cheapest: true));
+    }
+}

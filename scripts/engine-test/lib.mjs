@@ -244,6 +244,7 @@ export function benchRow(label, seen) {
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
     life: seen.state?.life ?? null,
     travelled: r.travelledTiles ?? null,
+    ammoLeft: r.ammoLeft ?? null,
     reason: seen.report?.reason ?? "",
   };
 }

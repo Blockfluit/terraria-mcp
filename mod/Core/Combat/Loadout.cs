@@ -1,8 +1,9 @@
 namespace LlmPlayer.Core.Combat;
 
 /// <summary>One inventory slot as ammo ordering sees it. <see cref="AmmoType"/> = the item's ammo class (Terraria's
-/// <c>Item.ammo</c>, 0 = not ammo), <see cref="ItemType"/> = which item it is. Empty slots: all zero.</summary>
-public readonly record struct AmmoSlot(int AmmoType, int ItemType, int Stack)
+/// <c>Item.ammo</c>, 0 = not ammo), <see cref="ItemType"/> = which item it is, <see cref="Value"/> = what one costs
+/// (the item's value; 0 for ammo that is never used up, e.g. an Endless Quiver). Empty slots: all zero.</summary>
+public readonly record struct AmmoSlot(int AmmoType, int ItemType, int Stack, int Value = 0)
 {
     public bool Matches(int useAmmo) => useAmmo > 0 && AmmoType == useAmmo && Stack > 0;
 }
@@ -60,6 +61,35 @@ public static class AmmoOrder
         if (inv[want].AmmoType != useAmmo) return new AmmoPlan(AmmoPlanKind.WrongAmmo);
         int first = FirstUsed(inv, useAmmo);
         return first == want ? new AmmoPlan(AmmoPlanKind.Ready) : new AmmoPlan(AmmoPlanKind.Swap, first, want);
+    }
+
+    /// <summary>
+    /// Ammo choice that spares the reserved ammo (set_reflexes <c>reserve_ammo</c>, e.g. Jester's Arrows kept for a
+    /// boss): the matching stacks whose item isn't in <paramref name="reserved"/>; with <paramref name="cheapest"/> the
+    /// one with the lowest <see cref="AmmoSlot.Value"/> (ties: vanilla order), else the first in vanilla order.
+    /// Ready / Swap (A = the stack fired first now, B = the pick) as <see cref="Plan"/>; Missing = only reserved ammo
+    /// (or none) is left. Auto-defend uses it with cheapest = true, attack without a chosen ammo with false.
+    /// </summary>
+    public static AmmoPlan PlanSparing(IReadOnlyList<AmmoSlot> inv, int useAmmo, IReadOnlyCollection<int> reserved, bool cheapest)
+    {
+        int pick = PickSparing(inv, useAmmo, reserved, cheapest);
+        if (pick < 0) return new AmmoPlan(AmmoPlanKind.Missing);
+        int first = FirstUsed(inv, useAmmo);
+        return first == pick ? new AmmoPlan(AmmoPlanKind.Ready) : new AmmoPlan(AmmoPlanKind.Swap, first, pick);
+    }
+
+    /// <summary>The slot <see cref="PlanSparing"/> picks, or -1 (nothing but reserved ammo).</summary>
+    public static int PickSparing(IReadOnlyList<AmmoSlot> inv, int useAmmo, IReadOnlyCollection<int> reserved, bool cheapest)
+    {
+        int pick = -1;
+        foreach (int i in VanillaOrder(inv.Count))
+        {
+            var s = inv[i];
+            if (!s.Matches(useAmmo) || reserved.Contains(s.ItemType)) continue;
+            if (!cheapest) return i;
+            if (pick < 0 || s.Value < inv[pick].Value) pick = i;
+        }
+        return pick;
     }
 
     /// <summary>Other ammo the weapon would fire instead (the first matching stack of a different item), or -1.</summary>

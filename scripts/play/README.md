@@ -9,6 +9,10 @@ server. Fair play rules apply exactly as through the MCP tools.
 - `cave_loop.sh N`: N rounds of explore_caves (stops on life crystals), collect + use crystals, mine nearby veins.
 - `mine_nearby.sh [n] [radius]`: mine the nearest visible ore veins.
 - `farm.sh X` / `Y=… farm2.sh X`: night farming rounds at x=X (attack all, pick up), until dawn.
+- `stars.mjs [--port N] [--x1 X --x2 X] [--leg 30] [--max-min 15]`: star night: collects Fallen Stars (for Jester's
+  Arrows) on the surface until dawn: `find item "Fallen Star"` → `pick_up_items name "Fallen Star"`, else waits 4 s
+  (or patrols x1..x2 in legs). Fair (only visible stars), one bridge connection, bounded; exits 3 on a dead bridge
+  (it never reloads the game).
 - `caves.py`: summarises an explore_caves result.
 
 Rule for scripts: every loop must end on its own (bounded iterations, and every bridge call has a deadline), and
