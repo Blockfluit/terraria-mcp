@@ -1163,6 +1163,9 @@ public static class Pathfinder
             if ((f & TileCache.Block) == 0) return 0;
             if (_recentDigs.Count > 0 && RecentlyDug(x, y)) return 0; // mined earlier on this path
             if (!_canDig || (f & TileCache.Diggable) == 0) return -1;
+            // Never dig a block above the own head that holds sand/silt/slush: the stack on it falls onto the body and
+            // buries it (Suffocation, 20 life/s; a death in play). Beside the body the stack only refills the hole.
+            if (y < _sy - 2 && x >= _sx && x <= _sx + 1 && _t.Falling(x, y - 1)) return -1;
             var p = new TilePoint(x, y);
             if (!_digs.Contains(p)) _digs.Add(p);
             return 1;
@@ -2287,7 +2290,7 @@ public static class Pathfinder
         private readonly int _x0, _y0, _w, _h, _pick;
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
-        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid.</summary>
+        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid, 8 = falling block.</summary>
         private readonly byte[] _extra;
         /// <summary>A cobweb was classified (<see cref="Web"/> can only be true then).</summary>
         public bool AnyWeb { get; private set; }
@@ -2320,6 +2323,14 @@ public static class Pathfinder
             if (!TryIndex(x, y, out int i)) return _g.Get(x, y).ThinLiquid;
             if (_f[i] == 0) F(x, y);
             return (_extra[i] & 4) != 0;
+        }
+
+        /// <summary>A falling block (<see cref="TileInfo.Falling"/>: sand, silt, slush). Cached like <see cref="Hot"/>.</summary>
+        public bool Falling(int x, int y)
+        {
+            if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Falling;
+            if (_f[i] == 0) F(x, y);
+            return (_extra[i] & 8) != 0;
         }
 
         public bool Hot(int x, int y)
@@ -2446,7 +2457,7 @@ public static class Pathfinder
             {
                 var t = _g.Get(x, y);
                 _f[i] = b = Classify(t, x, y);
-                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0));
+                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0) | (t.Falling ? 8 : 0));
                 if (t.Web) AnyWeb = true;
             }
             return b;

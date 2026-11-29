@@ -38,7 +38,7 @@ public sealed class ArrayTileGrid : ITileGrid
     /// <summary>
     /// Parse ASCII rows (origin 0,0, row 0 = top). Glyphs: '#' solid, 'X' unbreakable,
     /// 'P' protected solid, '=' platform, '.' air, '~' water, 'L' lava, '^' hazard (spikes, thorns), 'Y' cactus (a hazard an axe can cut),
-    /// '%' hellstone for a player without fire immunity (<see cref="HotRock"/>: burns on touch),
+    /// 's' a falling block (sand, silt, slush: <see cref="TileInfo.Falling"/>), '%' hellstone for a player without fire immunity (<see cref="HotRock"/>: burns on touch),
     /// '!' a rope tile (air the player can climb), ',' air holding some water (<see cref="TileInfo.ThinLiquid"/>: a thin
     /// film, or a passable tile such as a rubble pile or a pot under water), '+' a platform holding water, '?' unknown, '|' closed door (protected solid that can be opened); any of "SGABCD" is air recorded as a marker.
     /// Shaped solid blocks: '/' floor slope high at the right (SlopeDownRight, the surface rises left to right),
@@ -78,6 +78,7 @@ public sealed class ArrayTileGrid : ITileGrid
                     '^' => new TileInfo(TileKind.Hazard),
                     'Y' => Cactus,
                     '%' => HotRock,
+                    's' => new TileInfo(TileKind.Solid, Falling: true), // sand / silt / slush: falls, suffocates
                     '?' => new TileInfo(TileKind.Unknown),
                     '|' => ClosedDoor,
                     '/' => new TileInfo(TileKind.Solid, Slope: TileSlope.DownRight),

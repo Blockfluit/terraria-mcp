@@ -68,6 +68,13 @@ internal sealed class TileWorker
     /// (dig_column: the body stays in its column; walking there built platforms in the shaft).</summary>
     public bool NoWalk { get; init; }
 
+    /// <summary>Falling-block awareness (<see cref="FallingBlocks"/>): prefer a stand out from under the sand/silt/slush
+    /// the tile lets fall. On for every tile task; off for a column dig (the body stays in its column).</summary>
+    public bool FallGuard { get; init; } = true;
+    private bool _fallNoted;
+    /// <summary>Times a worker stepped out from under falling blocks before mining, since the game started.</summary>
+    public static int SteppedAside { get; private set; }
+
     /// <summary>Reason prefix of a tile given up because every stand in reach is in lava's way.</summary>
     public const string LavaRiskReason = "lava risk";
 
@@ -97,6 +104,7 @@ internal sealed class TileWorker
         _approaches = _swingTicks = _settleWait = _closer = _noWalkWait = 0;
         _swings.Reset();
         _working = false;
+        _fallNoted = false;
         Reason = null;
         LastLavaRegion = null;
     }
@@ -149,9 +157,22 @@ internal sealed class TileWorker
         // Whatever the tile: never work from a stand that is itself over lava (a platform laid over a pool, the edge
         // of a pit with lava in it) when a dry one is in reach, and never walk to one (LavaRisk.UnsafeStand).
         Func<TilePoint, bool>? standAvoid = LavaGuard && DryStands && !immune ? s => LavaRisk.UnsafeStand(ctx.Grid, s) : null;
-        Func<TilePoint, bool>? avoid = lavaAvoid == null ? standAvoid
+        Func<TilePoint, bool>? liquidAvoid = lavaAvoid == null ? standAvoid
             : standAvoid == null ? lavaAvoid
             : s => lavaAvoid!(s) || standAvoid!(s);
+        // Falling blocks (FallingBlocks): a tile that holds sand/silt/slush over the body, or touches a mass of it that
+        // hangs over the body, is mined from a stand out from under it (a death in play: buried by silt, Suffocation).
+        // A preference: with no such stand it is mined from where it can be (the dig-out reflex covers that).
+        Func<TilePoint, bool>? fallAvoid = null;
+        if (FallGuard && (!inReach || !_working) && (FallingBlocks.StackOn(ctx.Grid, _target) > 0 || FallingBlocks.TouchesFalling(ctx.Grid, _target)))
+        {
+            var t0 = _target;
+            var grid = ctx.Grid;
+            fallAvoid = s => FallingBlocks.Endangers(grid, t0, s);
+        }
+        Func<TilePoint, bool>? avoid = fallAvoid == null ? liquidAvoid
+            : liquidAvoid == null ? fallAvoid
+            : s => liquidAvoid!(s) || fallAvoid!(s);
         var kNow = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var here = NavMath.StandingTile(kNow, ctx.Grid);
         // Only judged standing on the ground: a walk that jumps over the pit came into reach mid-air, swung from a "safe"
@@ -163,6 +184,18 @@ internal sealed class TileWorker
         // Standing over lava (checked before the first swing from a stand): move to a dry stand if one is in reach.
         if (inReach && !_working && standAvoid != null && grounded && standAvoid(here) && FindStand(avoid) != null)
             inReach = false;
+
+        // Under what the tile lets fall (checked before the first swing from a stand): step aside if a stand allows.
+        if (inReach && !_working && fallAvoid != null && grounded && fallAvoid(here) && FindStand(avoid) != null)
+        {
+            inReach = false;
+            if (!_fallNoted)
+            {
+                _fallNoted = true;
+                SteppedAside++;
+                Bridge.BridgeSystem.Emit(Bridge.EventNames.Reflex, new { Kind = "falling_blocks_step_aside", Tile = new { _target.X, _target.Y }, Task = _name });
+            }
+        }
 
         if (inReach)
         {
@@ -214,6 +247,8 @@ internal sealed class TileWorker
         {
             if (++_approaches > MaxApproaches) return Fail(ctx, $"couldn't get within reach of {_target}");
             var stand = FindStand(avoid);
+            // No stand out from under the falling blocks: any stand the lava rules allow.
+            if (stand == null && fallAvoid != null) stand = FindStand(liquidAvoid);
             if (stand == null && lavaAvoid != null)
             {
                 // Digging toward the tile itself would walk into the lava's way.
