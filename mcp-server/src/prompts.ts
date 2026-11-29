@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
+import { getPlaybook, listPlaybooks } from "./playbooks.js";
 
 /**
  * MCP prompts: user-invoked templates (Claude Code shows them as /mcp__terraria__<name>). They only package how to
@@ -20,7 +21,12 @@ const LOOP =
   "Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory " +
   "as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or " +
   "cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, " +
-  "inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next.";
+  "inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next. " +
+  "Batch obvious sequences: when the next steps don't depend on what you will see (e.g. go down the shaft, dig to y, " +
+  "place rope, mine the vein, recall; or walk to the anvil, craft, equip), send them as ONE run_plan with stop_on / " +
+  "pause_on conditions (\"hit\", \"life_below:0.5\", \"hostile_near:10\") and wait_for_task once; each think-act " +
+  "cycle costs seconds. If what you see makes later steps stale, edit_plan (if_version from get_plan) instead of " +
+  "starting over; a paused plan continues with resume_plan.";
 
 const text = (t: string): GetPromptResult => ({ messages: [{ role: "user", content: { type: "text", text: t } }] });
 
@@ -124,5 +130,10 @@ export function registerPrompts(server: McpServer): void {
     else
       server.registerPrompt(p.name, { ...config, argsSchema: shape as z.ZodRawShape }, ((args: Record<string, string | undefined>) =>
         text(p.render(args))) as never);
+  }
+  // Playbooks (docs/playbooks/*.md) as prompts playbook-<name>: the file's text, read when the prompt is fetched.
+  for (const pb of listPlaybooks()) {
+    server.registerPrompt(`playbook-${pb.name}`, { title: `Playbook: ${pb.title}`, description: `Playbook "${pb.title}": how players do it and the decision procedure with the tools (docs/playbooks/${pb.name}.md; also the get_playbook tool).` },
+      () => text((getPlaybook(pb.name) ?? pb).text));
   }
 }

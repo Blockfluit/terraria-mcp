@@ -105,7 +105,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return new MoveToResult(TorchesPlaced, Math.Max(0, _startPlatforms - platforms), Math.Max(0, _startBlocks - blocks),
                 platforms, _reserveReleased,
                 _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null,
-                RopeRides > 0 ? RopeRides : null);
+                RopeRides > 0 ? RopeRides : null, ShaftFalls > 0 ? ShaftFalls : null);
         }
     }
 
@@ -272,6 +272,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return Finish(ctx, GameTaskStatus.Succeeded, null);
 
         if (_express != null) return TickExpress(ctx, k, here);
+        if (_shaftFall != null) return TickShaftFall(ctx, k, here);
         if (_torch != null) return TickTorch(ctx, here);
         if (Torches && _follower != null && TryStartTorch(ctx, k, here)) return GameTaskStatus.Running;
 
@@ -656,6 +657,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private void StartPlan(Player p, TilePoint here, bool periodic = false)
     {
         if (TryExpress(p, here)) return;
+        if (TryShaftFall(p, here)) return;
         // At (or next to) the rope shaft's stand and the ride didn't start from here: plan to the goal itself.
         if (_ropeWay is { } way && Chebyshev(here, way) <= 2) SetRopeWay(null);
         if (!periodic && _follower == null && TryStartRopeScan(p, here)) return;
@@ -823,6 +825,85 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         return GameTaskStatus.Running;
     }
 
+    // ---- hellevator fall: straight down an open column, caught by the rope at its bottom (ShaftFall) --------------
+
+    private ShaftFallPlan? _shaftFallPlan;
+    private ShaftFallPlan? _shaftFall
+    {
+        get => _shaftFallPlan;
+        set { _shaftFallPlan = value; ActiveShaftFall = value; }
+    }
+
+    /// <summary>The shaft fall under way (any walk): the grapple rescue leaves such a fall alone while the body is above
+    /// the rope that will catch it (it hooked the shaft walls on the way down and the rope was missed).</summary>
+    public static ShaftFallPlan? ActiveShaftFall { get; private set; }
+    private int _shaftFallTicks, _caughtTicks;
+    private bool _shaftFallen;
+    private readonly HashSet<TilePoint> _shaftFallTried = new();
+
+    /// <summary>Shaft falls taken by this walk.</summary>
+    public int ShaftFalls { get; private set; }
+
+    /// <summary>Standing over (or beside) a known open column far down to the goal with a rope near its bottom (or water):
+    /// step in and fall, holding Up as the grab row passes that rope (<see cref="ShaftFall"/>). Once per stand.</summary>
+    private bool TryShaftFall(Player p, TilePoint here)
+    {
+        if (_follower != null || _shaftFall != null || _entityId != null || p.velocity.Y != 0f) return false;
+        if (_goal.Y - here.Y < ShaftFall.MinGoalRows || !_shaftFallTried.Add(here)) return false;
+        var profile = ProfileBuilder.From(p);
+        if (profile.NoFallDamage) return false; // the planner falls freely then
+        if (ShaftFall.Pick(new GameTileGrid(p), here, _goal, profile.SafeFallTiles, out string why) is not { } f)
+        {
+            if (why != "" && _shaftFallTried.Count == 1) RecentEvents.Add($"move_to: no shaft fall from {here}: {why}");
+            return false;
+        }
+        _job?.Cancel();
+        _job = null;
+        _shaftFall = f;
+        _shaftFallTicks = 0;
+        _shaftFallen = false;
+        _caughtTicks = 0;
+        ShaftFalls++;
+        Progress = $"falling down the shaft in column {f.Col} ({f.Rows} rows) to catch the rope at {f.RopeCol},{f.RopeTop}..{f.RopeBottom}";
+        return true;
+    }
+
+    private GameTaskStatus TickShaftFall(GameCtx ctx, PlayerKinematics k, TilePoint here)
+    {
+        var f = _shaftFall!;
+        var p = ctx.Player;
+        bool falling = p.velocity.Y != 0f;
+        if (falling) _shaftFallen = true;
+        int grabRow = RopeClimb.GrabRow(k);
+        // Caught = hanging still on the catching rope for a few ticks (Up held until then): ending on the first tick the
+        // centre crossed a rope cell let the body fall on before vanilla had caught it (fallStart not reset: died).
+        bool onCatch = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol) && grabRow >= f.RopeTop - 1 && grabRow <= f.RopeBottom;
+        _caughtTicks = onCatch && p.velocity.Y == 0f ? _caughtTicks + 1 : 0;
+        bool caught = _caughtTicks >= 5;
+        if (_shaftFallen && !onCatch && p.velocity.Y == 0f && RopeRide.Hanging(k, ctx.Grid) && ++_shaftFallTicks < 60 * 60) { ControlState.Pending = new ControlIntent { Down = true }; return GameTaskStatus.Running; } // a higher rope: slide on
+        bool landed = _shaftFallen && !falling && !onCatch;
+        if (caught || landed || ++_shaftFallTicks > 60 * 60)
+        {
+            _shaftFall = null;
+            ControlState.Pending = default;
+            StartPlan(p, here); // ride the rope down / walk on from where it ended
+            return GameTaskStatus.Running;
+        }
+        var intent = default(ControlIntent);
+        // Steer the hitbox so its centre is over the rope's column (left column: hug the left; right column: the right).
+        float target = f.RopeCol == f.Col ? f.Col + 0.1f : f.Col + 0.65f;
+        // A speed toward the target, braking near it: momentum from walking in would carry the falling body out of the
+        // column where a cave has no walls (seen in the engine: it landed on a cave floor beside the column).
+        var (left, right) = ShaftFall.Steer(k, target);
+        intent.Left = left;
+        intent.Right = right;
+        intent.Up = _shaftFallen && (ShaftFall.WantsUp(f, k) || onCatch);
+        intent.Down = !intent.Up && ShaftFall.WantsDown(f, k, ctx.Grid);
+        Progress = $"falling down the shaft (row {here.Y}, rope at {f.RopeTop}..{f.RopeBottom})";
+        ControlState.Pending = intent;
+        return GameTaskStatus.Running;
+    }
+
     /// <summary>The trail started or ended: the progress measure changed meaning, so start a fresh guard.</summary>
     private void SyncProgress()
     {
@@ -986,6 +1067,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     private void Cleanup(GameCtx ctx)
     {
+        if (_shaftFall != null) _shaftFall = null;
         _torch?.OnCancel(ctx);
         _torch = null;
         _job?.Cancel();

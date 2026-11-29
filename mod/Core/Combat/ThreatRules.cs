@@ -17,6 +17,12 @@ public static class ThreatRules
     public const int ContactMemoryTicks = 60;
     public const float ContactExtraTiles = 1f;
 
+    /// <summary>A hostile that hurt the player by contact this recently always counts as able to reach it
+    /// (<see cref="Reachability.Threatens"/>) and keeps the defence from releasing its task (<see cref="DefendStall"/>).</summary>
+    public const int ReachContactTicks = 120;
+
+    public static bool ContactWithin(int ticksSinceContact, int ticks) => ticksSinceContact >= 0 && ticksSinceContact <= ticks;
+
     /// <summary>How far auto-defend shoots with a ranged weapon (line of sight needed).</summary>
     public const float RangedDefendTiles = 25f;
 

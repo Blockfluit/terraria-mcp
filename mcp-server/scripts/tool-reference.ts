@@ -48,6 +48,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       check_housing: "Vanilla housing query for a room, plus residents, homeless NPCs and who could move in.",
       check_biome: "The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check).",
       get_boss_info: "Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated).",
+      get_playbook: "Playbooks for multi-step jobs (e.g. hellevator): how players do it and the decision procedure with the tools.",
       get_metrics: "Your own play efficiency per task kind (slowdowns, stops, route switches, attack uptime, dodges, dead swings, drops left) with flags for the worst.",
     },
   },
@@ -58,6 +59,11 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       wait_for_task: "Block until the current task ends or timeout_s passes (MCP-server side, polls get_task).",
       cancel_task: "Stop the running task.",
       wait: "Stand still for up to 60 s with reflexes active.",
+      run_plan: "Run up to 20 actions in a row with no LLM round trip between them; stop_on / pause_on conditions, per-step guards.",
+      edit_plan: "Change the running or paused plan's pending steps or conditions (version-checked).",
+      cancel_plan: "End the plan now or after the current step.",
+      resume_plan: "Continue a paused plan from its paused step.",
+      get_plan: "The plan's steps with status and results, its version and what stopped or paused it.",
     },
   },
   {
@@ -66,7 +72,8 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       move_to: "A* walk to a tile or entity: jumps, drops, swims, digs, builds platforms, opens doors, lights tunnels.",
       explore: "Travel a distance in a direction, digging a shaft or tunnel when nothing visible is walkable.",
       explore_caves: "Systematic cave exploration frontier by frontier; stops when loot such as a Life Crystal comes into view; direction/bias and x_min..y_max bounds steer it.",
-      dig_shaft: "Build or extend a main shaft (hellevator): straight down, lined with rope (climbed both ways by move_to), optional platform stops, torches.",
+      dig_shaft: "Build or extend a main shaft lined with rope all the way (climbed both ways by move_to), optional platform stops, torches.",
+      dig_column: "Dig a strictly straight column (hellevator) down, stopping with a structured reason before liquid, lava, deep caves or darkness.",
       door: "Open or close a door within reach.",
     },
   },
@@ -79,6 +86,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       chop_tree: "Chop a tree (given or nearest allowed) and collect the wood.",
       pick_up_items: "Walk over visible dropped items in a radius.",
       collect: "Break cave loot (pot, Life Crystal, Life Fruit, sword in stone) and pick up the drops.",
+      drain: "Move a liquid body away: a gravity channel into a seen space below, or Empty Buckets (lava, small pockets).",
       blast: "Blow up a block with a thrown explosive after a full safety check of the blast area.",
     },
   },
@@ -235,6 +243,7 @@ const cell = (t: string) => prose(t).replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 export function kindOf(t: ListedTool): string {
   if (t.name === "wait_for_task") return "read-only, blocks";
+  if (t.name === "run_plan") return "async task (a plan of steps)";
   if (t.annotations?.readOnlyHint) return "read-only";
   const d = t.description ?? "";
   if (d.includes("Starts an async task")) return "async task";

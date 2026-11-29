@@ -39,8 +39,15 @@ describe("registerPrompts", () => {
     const args = Object.fromEntries(
       prompts.map((p) => [p.name, (p.arguments ?? []).map((a) => `${a.name}${a.required ? "" : "?"}`)]),
     );
-    expect(args).toEqual({ play: ["goal", "time_budget?"], prepare_boss: ["boss"], after_death: [] });
+    expect(args).toEqual({ play: ["goal", "time_budget?"], prepare_boss: ["boss"], after_death: [], "playbook-hellevator": [] });
     for (const p of prompts) expect(p.description).toBeTruthy();
+  });
+
+  it("serves docs/playbooks/hellevator.md as the playbook-hellevator prompt", async () => {
+    const client = await setup();
+    const t = await text(client, "playbook-hellevator");
+    expect(t).toMatch(/^# Playbook: hellevator/);
+    for (const w of ["dig_column", "drain", "Recall Potion"]) expect(t).toContain(w);
   });
 
   it("play substitutes the goal and only mentions the time budget when given", async () => {
@@ -74,7 +81,10 @@ describe("registerPrompts", () => {
 
   it("every tool a prompt names exists", async () => {
     const client = await setup();
-    const tools = new Set((await client.listTools()).tools.map((t) => t.name));
+    const listed = (await client.listTools()).tools;
+    const tools = new Set(listed.map((t) => t.name));
+    // Parameter names (dig_column's to_y, drain's column_x ...) are fine too.
+    const params = new Set(listed.flatMap((t) => Object.keys((t.inputSchema as { properties?: object }).properties ?? {})));
     const words = new Set<string>();
     for (const p of (await client.listPrompts()).prompts) {
       const args = Object.fromEntries((p.arguments ?? []).map((a) => [a.name, "x"]));
@@ -83,9 +93,10 @@ describe("registerPrompts", () => {
     const notTools = new Set([
       "quick_heal_threshold", "heal_below", "retreat_below", "with_intermediates", "timeout_s", "timed_out",
       "control_changed", "took_damage", "player_died", "weapon_switch", "inventory_full", "time_budget",
-      "prepare_boss", "after_death", "user_has_control", "quick_heal", "auto_pickup",
+      "prepare_boss", "after_death", "user_has_control", "quick_heal", "auto_pickup", "too_hard", "stop_on", "pause_on",
+      "life_below", "hostile_near", "if_version",
     ]);
-    const unknown = [...words].filter((w) => !tools.has(w) && !notTools.has(w));
+    const unknown = [...words].filter((w) => !tools.has(w) && !notTools.has(w) && !params.has(w));
     expect(unknown).toEqual([]);
   });
 });

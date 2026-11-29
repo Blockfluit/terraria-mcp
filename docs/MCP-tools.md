@@ -16,6 +16,7 @@ You control the user's own Terraria character through the LlmPlayer mod.
 - Coordinates: absolute tile coordinates, y grows DOWNWARD (smaller y = higher up). The player's position (x,y) is the bottom-left tile of its 2-wide x 3-tall body (feet-left): it occupies x..x+1, y-2..y, standing on tile row y+1.
 - Fair vision: you only see what the player could see. '?' in get_map = unknown/unrevealed tiles; find/get_entities only report visible things (exception: get_state lists every living boss, as the vanilla boss health bar does).
 - Actions start asynchronous tasks and return immediately. Only one task runs at a time; starting a new one cancels the old. Follow an action with wait_for_task (blocks until done) or get_task (poll).
+- Batch: each of your think-act cycles costs seconds of game time. When the next few actions don't depend on what you will see (walk there, mine, craft, place, walk back), send them as ONE run_plan with stop_on/pause_on conditions (e.g. "hit", "life_below:0.5"); change it with edit_plan if things change.
 - Suggested loop: get_state -> get_map -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
 - Never breaks protected tiles (furniture, chests, doors, stations, NPC houses, spawn area), never attacks town NPCs/critters, never teleports or spawns items.
 - Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').
@@ -161,6 +162,16 @@ Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently E
 |---|---|---|---|---|---|
 | `boss` | `string` | no | non-empty |  | "Eye of Cthulhu", "eoc", "King Slime", "Skeletron", "Queen Bee", ...; omit for all |
 
+### get_playbook
+
+Kind: **read-only** · annotations: readOnlyHint=true
+
+How-to playbooks for multi-step jobs you compose from the other tools (e.g. hellevator: dig_column, drain, place, use_item): how real players do it and the decision procedure. Without name: {playbooks: [{name, title}]}; with name: {name, title, text} (Markdown). Read the matching one before such a job.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `name` | `string` | no | non-empty |  | Playbook name, e.g. "hellevator"; omit to list them |
+
 ### get_metrics
 
 Kind: **read-only** · annotations: readOnlyHint=true
@@ -178,7 +189,7 @@ How efficiently YOU have been playing, measured by the mod from your own charact
 
 Kind: **read-only** · annotations: readOnlyHint=true
 
-Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled, reason, progress, result?} (result only for tasks that return data, e.g. talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.
+Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled|paused, reason, progress, result?}; while a run_plan runs, current is the plan (name run_plan, progress "step k/n: &lt;method> (&lt;its progress>)") and lastFinished becomes the plan's report once it ends or pauses (result only for tasks that return data, e.g. talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.
 
 Parameters: none.
 
@@ -186,7 +197,7 @@ Parameters: none.
 
 Kind: **read-only, blocks** · annotations: readOnlyHint=true
 
-Block until the current task finishes (succeeded, failed or cancelled) or timeout_s passes (default 30, max 300). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.
+Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max 300). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -196,7 +207,7 @@ Block until the current task finishes (succeeded, failed or cancelled) or timeou
 
 Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
 
-Stop the running task; the player stops moving. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+Stop the running task (or the running run_plan with its step's task); the player stops moving. A paused plan stays (cancel_plan ends it). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
 
 Parameters: none.
 
@@ -209,6 +220,62 @@ Stand still for N seconds (max 60), with reflexes still active (auto-defend shoo
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
 | `seconds` | `number` | yes | > 0, ≤ 60 |  |  |
+
+### run_plan
+
+Kind: **async task (a plan of steps)** · annotations: readOnlyHint=false, destructiveHint=false
+
+Run several actions in a row with NO round trip to you between them: the mod sends each step the moment the previous one is done (a task-starting step runs until its task ends, an instant one runs at once). Your think-act cycle takes seconds; a plan of obvious steps saves all of them, so batch every sequence whose next step does not depend on what you will see (max 20 steps; reflexes such as auto-defend and quick-heal keep running). It stops at the first failing step (report.reason says "step k/n &lt;method> failed/refused: &lt;why>"), when a stop_on condition fires (the step's task is cancelled cleanly; status cancelled, reason "stopped at step k/n ...: &lt;condition>") or when the user takes control; a death, any other task-starting call (or cancel_task) and a new run_plan end it too. A pause_on condition, or a step guard (when) that fails with on_guard_fail "pause", PAUSES it instead: status paused, the step goes back to pending; then look, change it with edit_plan (or deal with the danger, e.g. attack, which leaves a paused plan alone) and resume_plan. Follow with wait_for_task like any task: it returns when the plan ends or pauses; report.result is the plan view {name, version, state, current, total, done, steps: [{step, method, status: done|running|pending|failed|stopped|skipped|not_run, kind: task|instant, reason, result, seconds}], stoppedBy, pausedBy, failedStep}; get_task/get_state show progress "step k/n: &lt;method> (&lt;its progress>)"; get_plan shows it any time. Step results longer than ~600 characters are left out (ask the tool itself if you need them). Steps' task_finished events arrive as plan_step events. Conditions (strings): "hit" (you take any damage), "life_below:F" (life fraction, e.g. life_below:0.5), "boss" (a boss appears), "event" (a world event starts: blood moon, goblin army, eclipse...), "inventory_full" (a drop did not fit / no free slot left), "hostile_near:N" (a visible hostile within N tiles, 1-100), "death", "night" (night falls), "day" (the sun rises). hit/boss/event/inventory_full/night/day compare with the moment the plan started or resumed. Examples: go down a shaft, dig to y, rope, mine a vein, recall: [{method:"move_to",params:{x:4200,y:310}}, {method:"dig_shaft",params:{to_y:420}}, {method:"mine_vein",params:{x:4203,y:425}}, {method:"use_item",params:{item:"Recall Potion"}}] with stop_on ["life_below:0.4", "boss"]. Crafting run: [{method:"move_to",params:{x,y}}, {method:"craft",params:{item:"Iron Bar",count:10}}, {method:"craft",params:{item:"Iron Pickaxe"}}, {method:"equip",params:{item:"Iron Pickaxe"}}]. Chop and build: [{method:"chop_tree",params:{x,y}}, {method:"chop_tree",params:{x:x2,y:y2}}, {method:"craft",params:{item:"Wood Platform",count:40}}, {method:"build_platforms",params:{...}}]. A step that only makes sense if things went well gets a guard, e.g. {method:"mine_vein",params:{...},when:{life_above:0.5,max_age_s:120},on_guard_fail:"skip"}; pause_on ["hit"] instead of stop_on keeps the rest of the plan for after the fight. Replies {started, task: "run_plan", steps, version, report?} (report when it already ended or paused, e.g. all instant steps or step 1 refused). Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `steps` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | yes |  |  | The actions, in order |
+| `stop_on` | `string[]` | no |  |  | End the plan when one of these holds, e.g. ["hit", "life_below:0.5", "hostile_near:10"] |
+| `pause_on` | `string[]` | no |  |  | Pause the plan (resumable) when one of these holds, e.g. ["hit"] |
+| `name` | `string` | no | non-empty |  | Label shown in progress, e.g. "iron trip" |
+
+### edit_plan
+
+Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
+
+Change the running or paused plan without restarting it, e.g. when what you see makes later steps stale. Pass if_version = the version from get_plan / run_plan / the last edit: an edit based on an outdated view is refused with version_conflict and the current plan. Positions are 1-based step numbers of that version; only the current step and later ones can change (done steps stay). replace_from k + steps: replace step k and everything after it (steps [] = drop them); insert_at k + steps: put steps before step k (k = total+1 appends; not before a step that is already running); remove: [k, ...]; append: steps at the end; stop_on / pause_on replace the conditions. Editing pending steps never interrupts the running step; removing or replacing the RUNNING step cancels its task cleanly and the plan continues with what now stands there. Returns {edited, version, view}. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `if_version` | `integer` | yes | ≥ 1 |  | The plan version your edit is based on |
+| `replace_from` | `integer` | no | ≥ 1 |  |  |
+| `insert_at` | `integer` | no | ≥ 1 |  |  |
+| `steps` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | no |  |  | New steps for replace_from / insert_at |
+| `remove` | `integer[]` | no |  |  | Step numbers to drop |
+| `append` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | no |  |  | Steps to add at the end |
+| `stop_on` | `string[]` | no |  |  | New stop_on list ([] = none) |
+| `pause_on` | `string[]` | no |  |  | New pause_on list ([] = none) |
+
+### cancel_plan
+
+Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
+
+End the running or paused plan. when "now" (default) cancels the current step's task too; "after_step" lets the running step finish, then ends the plan (status cancelled). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `when` | `"now" \| "after_step"` | no |  |  |  |
+
+### resume_plan
+
+Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
+
+Continue a paused plan from the step it paused at (that step runs again from its start; the edge-triggered conditions such as hit start counting from now). Cancels a task you started meanwhile. Follow with wait_for_task. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+
+Parameters: none.
+
+### get_plan
+
+Kind: **read-only** · annotations: readOnlyHint=true
+
+The running or paused plan (else the last one): {active, progress, plan: {name, version, state: running|paused|succeeded|failed|cancelled, current, total, done, steps: [{step, method, status, kind, reason, result, seconds, when, onGuardFail}], stopOn, pauseOn, stoppedBy, pausedBy, failedStep, seconds}}. Use version for edit_plan if_version.
+
+Parameters: none.
 
 ## Movement and exploration
 
@@ -281,6 +348,24 @@ Build (or extend) a main shaft, the way players build a hellevator: from (x, y) 
 | `platforms_every` | `integer` | no | ≥ 0, ≤ 200 |  | A platform stop every N rows (10..200), default 0 = none |
 | `torches` | `boolean` | no |  |  | Place torches on the way, default true; false only stops the routine lighting: when the tiles ahead are too dark to dig it still places a torch (said in the note) |
 | `ignore_junk` | `boolean` | no |  |  | Full inventory: leave the shaft's dug Dirt/Mud/Sand/Silt/Ash/Stone/Cobweb… lying without a note, default true |
+
+### dig_column
+
+Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
+
+Dig a strictly straight column (a hellevator: read get_playbook {name: "hellevator"} first) at x..x+width-1 from where you stand (with from_y or when you stand elsewhere: first walk to its top) down to to_y, descending inside it (walking/falling only in the column, never sidestepping). It STOPS before anything that needs your decision and then succeeds with result.stopped {kind, x, y, detail, liquidTiles?, liquidOpenEdge?, liquidTop?, liquidBottom?, floorY?, next}: kind liquid (water/honey in the column or flowing into it from a side cell; liquidTiles = the pocket's size as seen), lava (within lava_margin columns, under the drop or released by hellstone), drop (a cave below deeper than a safe fall: floorY), dark (no torches to see what is ahead), protected / too_hard / hazard, inventory_full. Decide (drain it, wall_liquid, drops:"rope", lava_margin:1 behind a rock wall, another x), then call again with the same x/width/to_y: it resumes from where you stand. Torches: only where it must see what is ahead (and every torches_every rows), never in the column's left column (the bottom rope's). Hostiles about to fall in get a lid of blocks over your head (reflex). Result {x, width, top, bottom, reached, rowsDug, dug, torchesPlaced, blocksPlaced, ropesPlaced, ropeDescents, bodyMinX, bodyMaxX (columns the body used), maxFallRows, stopped?, note}. Coordinates are absolute tiles, y grows downward; player position = feet-left tile of its 2x3 body. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `x` | `integer` | yes |  |  | The column's left tile column |
+| `width` | `integer` | no | ≥ 2, ≤ 3 |  | 2 (default) or 3 tiles wide |
+| `from_y` | `integer` | no |  |  | Feet row to start from (default: where you stand, else the topmost known stand in column x) |
+| `to_y` | `integer` | yes |  |  | Feet row to dig down to (the Underworld's roof: about 20 rows above where the Underworld starts) |
+| `torches_every` | `integer` | no | ≥ 0, ≤ 500 |  | A torch at least every N rows (default 0: only where needed to see ahead) |
+| `wall_liquid` | `boolean` | no |  |  | Water/honey in a side cell: place a block into it (wall it off) instead of stopping; default false |
+| `drops` | `"stop" \| "rope"` | no |  |  | A cave deeper than a safe fall: stop (default) or climb down a rope hung in the column's left column |
+| `rope_bottom` | `integer` | no | ≥ 0, ≤ 60 |  | Hang rope in the left column over the last N rows above to_y (catches the fall on later trips; 10-15 is plenty), default 0 |
+| `lava_margin` | `integer` | no | ≥ 1, ≤ 4 |  | Stop for lava this many columns beside the column (default 2; 1 = only lava touching it, e.g. behind a 1-tile rock wall) |
 
 ### door
 
@@ -376,6 +461,23 @@ Break one piece of natural cave loot with your best pickaxe and pick up what dro
 | `allow_boss_summon` | `boolean` | no |  |  | Also allow breaking the 3rd orb, which summons the Eater of Worlds / Brain of Cthulhu, a Bee Larva, which summons Queen Bee at once, or Plantera's Bulb, which summons Plantera; on the Lihzahrd Altar it uses a Lihzahrd Power Cell (summons Golem) |
 | `allow_altar` | `boolean` | no |  |  | Smash a Demon / Crimson Altar with your best hammer (Hardmode and hammer power 80+ only, e.g. the Pwnhammer; refused otherwise, since a weaker hit hurts you): adds hardmode ore to the world, may spawn Wraiths |
 | `torches` | `boolean` | no |  |  | Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true |
+
+### drain
+
+Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
+
+Remove the liquid body holding tile (x,y) (as you see it) out of the way, e.g. a pocket dig_column stopped at (get_playbook hellevator). method channel (gravity, fast for big water/honey bodies): digs a 1-wide channel from the body's lowest row, only down or sideways, into a seen open space below it that can hold the volume, never into or beside the column to keep dry (column_x/column_width, default your own 2 columns) or your stand; the cell touching the liquid is opened last, from your stand when in reach; then waits until it stops draining. method bucket (small bodies under ~10 tiles, and lava, which is never channelled): Empty Buckets scoop the body's cells within reach of where you stand, through rock (one tile each; filled buckets stack and are carried, or poured out at dump_x/dump_y if given); never while you stand next to lava; a lava film too thin to scoop gets a Water Bucket poured onto it (Obsidian; scoop the leftover water after). auto (default): lava -> bucket; under 10 tiles with enough buckets -> bucket; else channel; else bucket. Fails with the reason (no channel: why; no buckets) and what would help. Result {method, liquid, tilesBefore, drained, remaining, openEdge, channel? {fromX, fromY, intoX, intoY, length, dug, capacity, capacityOpen}, noChannel? (why no channel), bucketsFilled, poured, obsidianPours, seconds, note}. Coordinates are absolute tiles, y grows downward; player position = feet-left tile of its 2x3 body. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `x` | `integer` | yes |  |  | Absolute tile x |
+| `y` | `integer` | yes |  |  | Absolute tile y (grows downward) |
+| `method` | `"auto" \| "channel" \| "bucket"` | no |  |  | auto (default), channel or bucket |
+| `column_x` | `integer` | no |  |  | Left column of the shaft to keep dry (default: your body's columns) |
+| `column_width` | `integer` | no | ≥ 1, ≤ 6 |  | Width of that shaft, default 2 |
+| `max_tiles` | `integer` | no | ≥ 1, ≤ 500 |  | Bucket method: at most this many scoops, default 60 |
+| `dump_x` | `integer` | no |  |  | Bucket method: pour the filled buckets out at this tile afterwards (an empty cell in reach, away from the body and your shaft) |
+| `dump_y` | `integer` | no |  |  | Absolute tile y (grows downward) |
 
 ### blast
 
@@ -577,7 +679,7 @@ YOU choose the weapon, ammo and strategy (get_inventory shows damage, useTime, a
 
 Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
 
-Configure automatic behaviour while you drive: auto_defend (hit hostile enemies in reach, or that just hit you, while idle, waiting, moving, exploring, chopping, mining, placing, picking up or walking to an NPC: the task pauses and resumes after the fight; attack and an item use already under way keep the controls; a ranged weapon engages from 25 tiles with line of sight, the enemy that will be nearest soonest first (a diving Eater of Souls before a slow zombie), and it steps or jumps out of the way of a predicted contact instead of standing still; arrows and bullets don't pass blocks, a sword does; near a fatal drop such as a chasm rim it first walks 5 tiles back from the edge, never dodges toward it, and steers against a hit's knockback in the air; a defence that can't do anything — enemies out of sight and reach, e.g. hovering over a shelter roof, nothing closing in or landing hits — releases the paused task after ~4 s with a recent event "auto-defend: … can't reach them (in shelter?) - task … resumed" and re-engages when one closes in; under fire — two or more projectile hits (e.g. Jungle Spikes from a Spiked Jungle Slime in the dark) within 8 s with nothing hit back — it places a torch toward the shooter (so it can be seen and shot), shoots back blind along the way the shots came in while it stays unseen, and if nothing lands backs off ~16 tiles away from it (up to 3 times; a hostile in reach on the way is still hit), with a sticky recent event "under fire: repeated hits from … coming from the &lt;side> …" and reflex {kind: "under_fire"}: then light the area, attack the shooter or leave that spot; own arrows are aimed above far targets as much as they were seen to drop; while a reflex pauses a task, its progress reads "paused: auto-defend vs &lt;enemy> (N s) | &lt;progress>"), quick_heal_threshold (quick-heal below this life fraction), pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; "auto" = the best weapon by damage per second, the default; without a chosen ammo auto-defend fires the CHEAPEST ammo of the class first (Wooden before Flaming before Jester's Arrows), so boss ammo isn't burned on zombies; a chosen ammo is the ONLY ammo it fires: when it runs out it never moves on to other ammo of the class (seen: Wooden Arrows ran out and Flaming Arrows went 197 -> 40 in one trip) but fights with fallback_weapon, else your best melee weapon, with a weapon_switch event and a recent event "auto-defend: Wooden Arrow ran out, using Copper Broadsword", and goes back to the ammo once you restock ("… restocked (N), back to …"); below 50 left a recent event "auto-defend: only N Wooden Arrow left (below 50) …" and reflex {kind: "ammo_low"} warn early, and while it is low or gone get_state has autoDefend {ammo, ammoLeft, ammoLow?, ammoOut?, using, note}; a chosen weapon that becomes unusable falls back to fallback_weapon / the best melee weapon / the best other one, with a weapon_switch event, and comes back once usable), fallback_weapon (what auto-defend fights with when its weapon is unusable, e.g. its ammo ran out: item name or slot, "auto" = the best melee weapon, the default; used only while usable), reserve_ammo (ammo names auto-defend never fires, e.g. ["Jester's Arrow", "Unholy Arrow"], default []: a weapon with only reserved ammo left counts as out of ammo for auto-defend (it falls back to another weapon); attack fires reserved ammo only when you name it with ammo, or when nothing else of that class is left; works for ammo you don't carry yet; [] = reserve nothing), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; default 20, 0 = use all), trash_when_full (junk item names, default [] = never: while a task runs and fewer than 2 main slots are free, the largest listed stack is trashed at once so a slot stays free for the next drop; also, when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, never favorited, goes to the trash slot (gone for good) so it fits; at most 5 per task, each with a reflex {kind: "auto_trash"} event; e.g. ["Ebonstone Block", "Dirt Block", "Stone Block", "Mud Block"]; valuable names are refused), auto_pickup ({enabled, radius, max_detour_s, always, never, min_value}; default OFF with empty lists: your standing order for drops always worth a short detour, e.g. {enabled: true, always: ["coins", "hearts"]}; always/never hold item names (any part, ignoring case) and the categories coins, hearts, stars (mana stars), potions, ores, bars, gems; min_value (copper) also fetches anything worth at least that; never wins over always, and items you threw away are never fetched. While move_to, explore, explore_caves, mine, mine_area, mine_vein, chop_tree, collect or wait runs (never while idle), at a natural pause — standing, not swinging, e.g. right after a fight — it pauses the task, walks to a listed visible drop within radius (default 12) that fits, waits for the grab, walks back to the exact tile it left and resumes the task; only with a safe route there and back (no digging/building, no lava, drowning or deadly falls) estimated within max_detour_s (default 5; a task spends at most 4x that in all); never during a boss fight, with a hostile within 15 tiles, within 3 s of a hit or below half life; it never trashes anything (a listed drop that doesn't fit is reported). Events reflex {kind: "auto_pickup" | "auto_pickup_skip" …}, recent events, and the task's reason ends with "auto-picked up: …" / "auto-pickup skipped: &lt;item> at (x,y): &lt;why>"; while it runs the task's progress reads "paused: auto-pickup (&lt;item>) …". Everything else stays your call: see get_state nearbyDrops and pick_up_items). Omitted fields keep their value; returns the current settings. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+Configure automatic behaviour while you drive: auto_defend (hit hostile enemies in reach, or that just hit you, while idle, waiting, moving, exploring, chopping, mining, placing, picking up or walking to an NPC: the task pauses and resumes after the fight; attack and an item use already under way keep the controls; a ranged weapon engages from 25 tiles with line of sight, the enemy that will be nearest soonest first (a diving Eater of Souls before a slow zombie), and it steps or jumps out of the way of a predicted contact instead of standing still; arrows and bullets don't pass blocks, a sword does; only enemies that can actually get at you count: one behind a wall, a closed door it can't open (most fighters open doors, zombies and skeletons only in a Blood Moon), across a gap or under a floor is never fought, dodged or backed off from and never pauses the task (move_to's passing fire may still shoot it with a clear shot), while ghosts and worms that pass through blocks, bosses, shooters with a clear shot or shots that pass blocks, and incoming projectiles always count; near a fatal drop such as a chasm rim it first walks 5 tiles back from the edge (once: a hit or the attacker in the way ends it and the fight takes over), never dodges toward it, and steers against a hit's knockback in the air; a defence that can't do anything — enemies out of sight and reach, e.g. hovering over a shelter roof, nothing closing in or landing hits — releases the paused task after ~4 s (never while it has an enemy in reach to hit or one touched you within 2 s) with a recent event "auto-defend: … can't reach them (in shelter?) - task … resumed" and re-engages when one closes in; under fire — two or more projectile hits (e.g. Jungle Spikes from a Spiked Jungle Slime in the dark) within 8 s with nothing hit back — it places a torch toward the shooter (so it can be seen and shot), shoots back blind along the way the shots came in while it stays unseen, and if nothing lands backs off ~16 tiles away from it (up to 3 times; a hostile in reach on the way is still hit), with a sticky recent event "under fire: repeated hits from … coming from the &lt;side> …" and reflex {kind: "under_fire"}: then light the area, attack the shooter or leave that spot; own arrows are aimed above far targets as much as they were seen to drop; while a reflex pauses a task, its progress reads "paused: auto-defend vs &lt;enemy> (N s) | &lt;progress>"), quick_heal_threshold (quick-heal below this life fraction), pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; "auto" = the best weapon by damage per second, the default; without a chosen ammo auto-defend fires the CHEAPEST ammo of the class first (Wooden before Flaming before Jester's Arrows), so boss ammo isn't burned on zombies; a chosen ammo is the ONLY ammo it fires: when it runs out it never moves on to other ammo of the class (seen: Wooden Arrows ran out and Flaming Arrows went 197 -> 40 in one trip) but fights with fallback_weapon, else your best melee weapon, with a weapon_switch event and a recent event "auto-defend: Wooden Arrow ran out, using Copper Broadsword", and goes back to the ammo once you restock ("… restocked (N), back to …"); below 50 left a recent event "auto-defend: only N Wooden Arrow left (below 50) …" and reflex {kind: "ammo_low"} warn early, and while it is low or gone get_state has autoDefend {ammo, ammoLeft, ammoLow?, ammoOut?, using, note}; a chosen weapon that becomes unusable falls back to fallback_weapon / the best melee weapon / the best other one, with a weapon_switch event, and comes back once usable), fallback_weapon (what auto-defend fights with when its weapon is unusable, e.g. its ammo ran out: item name or slot, "auto" = the best melee weapon, the default; used only while usable), reserve_ammo (ammo names auto-defend never fires, e.g. ["Jester's Arrow", "Unholy Arrow"], default []: a weapon with only reserved ammo left counts as out of ammo for auto-defend (it falls back to another weapon); attack fires reserved ammo only when you name it with ammo, or when nothing else of that class is left; works for ammo you don't carry yet; [] = reserve nothing), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; default 20, 0 = use all), trash_when_full (junk item names, default [] = never: while a task runs and fewer than 2 main slots are free, the largest listed stack is trashed at once so a slot stays free for the next drop; also, when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, never favorited, goes to the trash slot (gone for good) so it fits; at most 5 per task, each with a reflex {kind: "auto_trash"} event; e.g. ["Ebonstone Block", "Dirt Block", "Stone Block", "Mud Block"]; valuable names are refused), auto_pickup ({enabled, radius, max_detour_s, always, never, min_value}; default OFF with empty lists: your standing order for drops always worth a short detour, e.g. {enabled: true, always: ["coins", "hearts"]}; always/never hold item names (any part, ignoring case) and the categories coins, hearts, stars (mana stars), potions, ores, bars, gems; min_value (copper) also fetches anything worth at least that; never wins over always, and items you threw away are never fetched. While move_to, explore, explore_caves, mine, mine_area, mine_vein, chop_tree, collect or wait runs (never while idle), at a natural pause — standing, not swinging, e.g. right after a fight — it pauses the task, walks to a listed visible drop within radius (default 12) that fits, waits for the grab, walks back to the exact tile it left and resumes the task; only with a safe route there and back (no digging/building, no lava, drowning or deadly falls) estimated within max_detour_s (default 5; a task spends at most 4x that in all); never during a boss fight, with a hostile within 15 tiles, within 3 s of a hit or below half life; it never trashes anything (a listed drop that doesn't fit is reported). Events reflex {kind: "auto_pickup" | "auto_pickup_skip" …}, recent events, and the task's reason ends with "auto-picked up: …" / "auto-pickup skipped: &lt;item> at (x,y): &lt;why>"; while it runs the task's progress reads "paused: auto-pickup (&lt;item>) …". Everything else stays your call: see get_state nearbyDrops and pick_up_items). Omitted fields keep their value; returns the current settings. Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -591,7 +693,7 @@ Configure automatic behaviour while you drive: auto_defend (hit hostile enemies 
 | `reserve_ammo` | `string[]` | no |  |  | Ammo auto-defend never fires (kept for attack with ammo), e.g. ["Jester's Arrow"]; [] = none (default) |
 | `trash_when_full` | `string[]` | no |  |  | Junk to trash when a valuable drop does not fit, e.g. ["Ebonstone Block", "Dirt Block"]; [] = never (default) |
 | `auto_pickup` | `{enabled?: boolean, radius?: integer, max_detour_s?: number, always?: string[], never?: string[], min_value?: integer \| null}` | no |  |  | Standing order for drops worth a short detour; default off |
-| `on_respawn` | `{method: string, params?: object}[]` | no |  |  | Commands the mod runs the moment you respawn, in order (a step that starts a task runs until it ends, then the next is sent; each step shows as a recent event 'on_respawn: &lt;method> started/done/refused'). Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. Allowed: set_reflexes, move_to, shelter, attack, wait, use_item, build_platforms, place, mine, equip, select_hotbar, cancel_task (max 8; dying again restarts it; the user taking control stops it). [] = none (default). E.g. Goblin Army at the bed: [{method:'set_reflexes',params:{auto_defend:false}}, {method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{auto_defend:true,weapon:'Platinum Bow',ammo:"Jester's Arrow"}}] |
+| `on_respawn` | `{method: "move_to" \| "explore" \| "explore_caves" \| "dig_shaft" \| "mine" \| "mine_area" \| "mine_vein" \| "chop_tree" \| "collect" \| "pick_up_items" \| "place" \| "plant" \| "blast" \| "build_platforms" \| "build_house" \| "shelter" \| "attack" \| "wait" \| "use_item" \| "craft" \| "equip" \| "unequip" \| "select_hotbar" \| "swap_slots" \| "drop_item" \| "open_chest" \| "close_chest" \| "chest_deposit" \| "chest_withdraw" \| "loot_chest" \| "door" \| "use_bed" \| "talk_to_npc" \| "buy" \| "sell" \| "nurse_heal" \| "set_reflexes" \| "cancel_task", params?: object, when?: {life_above?: number, has_item?: {name: string, count?: integer}, near?: {x: integer, y: integer, r?: integer}, not_event?: string, max_age_s?: number}, on_guard_fail?: "skip" \| "pause"}[]` | no |  |  | Commands the mod runs the moment you respawn, in order: a run_plan started by the respawn (same steps, guards and methods; a step that starts a task runs until it ends, then the next is sent; each step shows as a recent event 'on_respawn: &lt;method> started/done', and the end as 'on_respawn succeeded/failed: …'). Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. Max 20 steps; dying again restarts it; the user taking control, a new task call or run_plan stops it; get_plan shows it. [] = none (default). E.g. Goblin Army at the bed: [{method:'set_reflexes',params:{auto_defend:false}}, {method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{auto_defend:true,weapon:'Platinum Bow',ammo:"Jester's Arrow"}}] |
 
 ## NPCs and shops
 
@@ -735,7 +837,7 @@ Play my Terraria character toward this goal: <goal>. Time budget: <time_budget>;
 - Fair play, always: use only what the tools show (fair vision; '?' on get_map is unknown), real controls and vanilla reach; no teleporting, no item spawning, no guessing off-screen positions.
 - Control: call request_control before acting. If the user presses Insert (a control_changed event with driver 'user', or user_has_control errors) or request_control is refused, stop at once, don't retry, and ask the user.
 - First call set_nameplate once with your model name (e.g. text 'Claude Opus 5.5'): the tag shown above the character.
-- Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next.
+- Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next. Batch obvious sequences: when the next steps don't depend on what you will see (e.g. go down the shaft, dig to y, place rope, mine the vein, recall; or walk to the anvil, craft, equip), send them as ONE run_plan with stop_on / pause_on conditions ("hit", "life_below:0.5", "hostile_near:10") and wait_for_task once; each think-act cycle costs seconds. If what you see makes later steps stale, edit_plan (if_version from get_plan) instead of starting over; a paused plan continues with resume_plan.
 - Plan only the next step toward the goal; plan the one after that once it is done.
 - You decide weapon, ammo and strategy (attack weapon/ammo/strategy, set_reflexes); the mod only does sub-second control.
 - Drops: the mod never fetches loot on its own. get_state nearbyDrops (value, fits, safe route) and a task's "left behind: …" note show what lies around; fetch what is worth it for your goals with pick_up_items {items: [ids]}; with a full inventory weigh the drop against the cheapest stacks it lists and trash one (drop_item trash: true, or pick_up_items trash: [names]). For things always worth a short detour (coins, hearts) set_reflexes auto_pickup {enabled: true, always: ["coins", "hearts"]}.
@@ -782,4 +884,102 @@ The character died. Recover and adjust before trying again. Fair play, always: u
 3. Recover: in Classic mode about half your coins drop where you died (other items too in Mediumcore). Walk back with move_to to the death x,y if the way is safe, then pick_up_items; dropped items despawn after a while.
 4. Adjust the plan: better armor or weapon, more potions, a higher quick_heal_threshold or heal_below, a different strategy or arena, fighting in daylight, or skip the danger.
 5. Say what you will change, then continue with the next step.
+```
+
+### prompt: playbook-hellevator
+
+**Playbook: hellevator (a straight shaft to the Underworld)**: Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool).
+
+Arguments: none.
+
+```text
+# Playbook: hellevator (a straight shaft to the Underworld)
+
+How players build one, and how you build one with the tools. `get_playbook {name: "hellevator"}` returns this file;
+the MCP prompt `playbook-hellevator` does the same.
+
+## How real players do it
+
+Sources: terraria.wiki.gg [Guide:Practical tips](https://terraria.wiki.gg/wiki/Guide:Practical_tips) (Hellevator),
+[The Underworld](https://terraria.wiki.gg/wiki/The_Underworld), Steam community threads on hellevators.
+
+- **One straight shaft**, 2-3 tiles wide (3 wide also stops Corruption/Crimson/Hallow spreading across it), from the
+  surface down to just above the Underworld. Never next to the Jungle (the Lihzahrd Temple can't be mined before
+  Plantera) and away from your NPC houses' spawn area.
+- **You fall down it.** Climbing a 1000-row rope both ways is slow; players fall and come back with a **Magic Mirror /
+  Recall Potion** (faster than a mirror, consumable).
+- **Landing**: fall damage is cancelled by landing in liquid (a few tiles of water in a pool just above the
+  Underworld, where it doesn't evaporate; honey too), by **grabbing a rope** (a short segment at the bottom is enough),
+  cobwebs, a hook, a Cloud in a Bottle jump, Featherfall, or a Lucky Horseshoe / wings.
+- **Caves** are crossed by continuing straight: the shaft just passes through the cave's air. A cave deeper than a safe
+  fall (~20 rows) needs something to break the fall the first time down (a rope down the column), afterwards the whole
+  shaft is one fall to the bottom rope.
+- **Water** met on the way is drained or kept out: small pockets just drain down, big ones are walled off with a row of
+  blocks along the shaft side, or drained by a channel into a cave below. Gills potions help.
+- **Lava**: keep at least a 1-tile wall of rock between you and lava; lava next to the shaft is removed with a bucket or
+  turned into obsidian with water (a Water Bucket poured onto it); Obsidian Skin for emergencies.
+- **Sand / silt** only falls straight down: in a shaft dug top-down it is just mined on the way.
+
+## The tools
+
+| Tool | What it does |
+|---|---|
+| `dig_column {x, width, to_y, from_y?, torches_every?, wall_liquid?, drops?, rope_bottom?, lava_margin?}` | Mines a strictly straight column x..x+width-1 (never sidesteps), descending inside it, and **stops before anything that needs a decision** with `result.stopped {kind, x, y, detail, liquidTiles?, floorY?, next}`. Call it again with the same x/width/to_y to resume. |
+| `drain {x, y, method?: auto\|channel\|bucket, column_x?, column_width?, max_tiles?, dump_x?, dump_y?}` | Removes the liquid body holding (x,y): **channel** (gravity: a 1-wide channel from the body's low end into a seen open space below that holds it, away from the column) or **bucket** (Empty Buckets scoop it through rock; filled buckets stack and are carried or poured at dump). auto: lava → bucket, under 10 tiles → bucket, else channel. |
+| `place` | Blocks to wall off a side, a rope, a torch by hand. |
+| `use_item {item: "Recall Potion"}` / Magic Mirror | Back home from the bottom. |
+| `move_to` | From beside the column's mouth (up to 3 columns aside, or on its edge) to its bottom: steps in, falls the whole column and grabs the bottom rope (no fall damage; ropes higher up, e.g. a cave crossing, are fallen past). Needs the column known (you dug it: it is on your map) and a rope of 3+ rows whose bottom is within a safe fall of the floor (or water at the bottom). |
+
+## Procedure
+
+0. **Prepare**: a pickaxe, ~99 torches, ~50 blocks (dirt/stone), ~20 rope, 5-10 Empty Buckets (2 Iron/Lead Bars each),
+   Recall Potions or a Magic Mirror, healing potions. Note `x` in your notes.
+1. **Pick x** on the surface, away from the Jungle, NPC houses and the spawn point, on flat ground. width 2 (3 if you
+   want an evil-spread barrier).
+2. `dig_column {x, width: 2, to_y: <Underworld top - 20>, rope_bottom: 12, torches_every: 25}` in one call; it runs
+   until done or a stop. Then `wait_for_task` (long timeouts) and read `result`.
+3. On `result.stopped`, decide by `kind`:
+   - **liquid** (water/honey):
+     - `liquidTiles` small (< ~10): `drain {x, y, method: "bucket"}` (or just `auto`).
+     - big, and **outside the column** (a lake beside it): wall it: `dig_column ... wall_liquid: true` (blocks go into
+       the side cells; the column stays dry), or `drain {x, y, column_x, column_width}` if a cave is in view below.
+     - big and **in the column**: `drain {x, y, column_x: x, column_width: width}` (channel); if it says "no drain
+       channel" (no seen space below), use buckets in a few rounds (pour them out with dump_x/dump_y somewhere dry far
+       from the shaft, or keep them), or choose another x.
+     - `liquidOpenEdge: true` = it runs on into unseen tiles (a lake): wall it, don't drain it.
+   - **lava**: never stand next to it. `drain {x, y, method: "bucket"}` scoops it through the rock (keep the lava
+     buckets or pour them into a pit far away); or pour a Water Bucket onto it (obsidian). Lava 2 columns away behind
+     a 1-tile rock wall is fine: call again with `lava_margin: 1`.
+   - **drop** (a cave deeper than a safe fall, floor at `floorY`): `dig_column ... drops: "rope"` hangs a rope down
+     the column's left column and climbs down to the floor; the column then goes on straight below the cave. (One
+     rope per cave crossing: the later fall is caught by the bottom rope.)
+   - **dark**: get torches. **protected / too_hard / hazard**: choose another x (or a better pickaxe).
+   - **inventory_full**: trash/deposit stone, then resume.
+   Then call `dig_column` again with the same arguments.
+4. At `to_y`: the last `rope_bottom` rows hold a rope (in column x). Write down x, top and bottom.
+5. **Return**: `use_item {item: "Recall Potion"}` (or Magic Mirror). **Next trips**: stand beside the mouth and
+   `move_to {x, y: bottom}`: it falls the column and grabs the rope (300 rows in ~10 s, no fall damage). Don't place
+   platforms or blocks in the column afterwards: they stop the fall.
+
+## Checks while digging
+
+- The column's straightness: `result.bodyMinX..bodyMaxX` must stay inside x..x+width-1.
+- `result.maxFallRows` > 20 with no rope or water below means the cave rule failed: report it.
+- Hostiles falling in: the column gets a lid of two blocks over your head (a reflex); that lid is mined on the next
+  trip down only by `move_to` (it digs), so prefer resuming right away.
+
+## Measured (engine, `scripts/engine-test/flows/hellevator.mjs`, 3 runs each)
+
+500-row column with a 13-row cave, a 6-tile and a 55-tile water pocket in the column (a lit cave below-left), a lake
+beside it, a 41-row cave across it, lava 2 columns away and lava touching it, sand:
+
+| | this playbook (dig_column + drain …) | old dig_shaft (rope all the way) |
+|---|---|---|
+| columns the body used outside x..x+1 while digging | none | 40 (sidesteps to x+41; 2 rope segments) |
+| calls (LLM decisions) | 11 (6 stops: bucket drain, channel drain, wall_liquid, drops rope, lava_margin 1, bucket lava) | 1 |
+| digging time | ~505 game s, of it ~45 s draining (the 55-tile pocket: channel, 42 s) | ~623 game s |
+| rope / torches | 60 rope (46 for the cave crossing, 14 at the bottom) / 22 torches | 358 rope / 36 torches |
+| damage | 0 | 0 |
+| later trip down (move_to from beside the mouth) | 15.8-17.1 s, 0 damage, one fall onto the bottom rope | rides the rope (~37 rows/s) |
+
 ```

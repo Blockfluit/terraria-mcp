@@ -113,6 +113,15 @@ public class DefendStallTests
         var g = new DefendStall();
         Assert.True(TicksUntilRelease(g, _ => Hover(float.PositiveInfinity)) > 0);
     }
+
+    [Fact]
+    public void ATarget_OrARecentContactHit_NeverStalls()
+    {
+        var g = new DefendStall();
+        Assert.Equal(-1, TicksUntilRelease(g, _ => Hover(8f) with { Target = true }, 2000));
+        g = new DefendStall();
+        Assert.Equal(-1, TicksUntilRelease(g, _ => Hover(8f) with { HurtRecently = true }, 2000));
+    }
 }
 
 public class PauseNoteTests

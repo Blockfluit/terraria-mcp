@@ -41,6 +41,9 @@ public static class InventorySpace
 
     private static IFullInventoryPolicy? Policy => LlmPlayer.Tasks.TaskHost.Runner.CurrentTask as IFullInventoryPolicy;
 
+    /// <summary>Drops that didn't fit this session (each inventory_full event): run_plan's stop_on "inventory_full".</summary>
+    public static int FullDrops { get; private set; }
+
     /// <summary>Empty main inventory slots (0-49).</summary>
     public static int FreeSlots(Player p)
     {
@@ -113,6 +116,7 @@ public static class InventorySpace
         {
             var (px0, py0) = EntityReader.TileOf(it);
             PauseReason = DigJunk.PauseReason(new LeftItem(it.Name, it.stack, px0, py0), FullInventory.Cheapest(Slots(p)), pol!.TaskName);
+            FullDrops++;
             BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = px0, Y = py0, FreeSlots = FreeSlots(p), Paused = pol.TaskName });
             RecentEvents.Add($"inventory full: {it.Name}{(it.stack > 1 ? $" x{it.stack}" : "")} at ({px0},{py0}) doesn't fit: {pol.TaskName} paused so it isn't lost");
             PlayMetricsHost.M.NoteDroppedFull();
@@ -122,6 +126,7 @@ public static class InventorySpace
         PlayMetricsHost.M.NoteDroppedFull();
         var (x, y) = EntityReader.TileOf(it);
         string? hint = Suggest(p);
+        FullDrops++;
         BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = x, Y = y, FreeSlots = FreeSlots(p), Suggestion = hint });
         RecentEvents.Add($"inventory full: {it.Name}{(it.stack > 1 ? $" x{it.stack}" : "")} not picked up at ({x},{y})");
         return false;

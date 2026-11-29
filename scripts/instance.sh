@@ -111,10 +111,14 @@ HOST="${HOST:-127.0.0.1}"
 
 port_open() { timeout 2 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$HOST" "$1" 2>/dev/null; }
 
-# bridge_call PORT METHOD PARAMS_JSON [TIMEOUT_S] -> the response line. Replaces any other client of that instance.
+# bridge_call PORT METHOD PARAMS_JSON [TIMEOUT_S] -> the response line. Reads say hello as a reader (they don't
+# disturb the instance's client); actions replace any other client of that instance.
 bridge_call() {
   timeout "${4:-10}" bash -c '
     exec 3<>"/dev/tcp/$0/$1" || exit 1
+    # Read methods say hello {role: "read"} first (id 0, its reply is skipped below): the bridge answers them next to
+    # the controlling client instead of replacing it. Actions connect as a normal client and take over (as before).
+    case "$2" in get_state|get_task|get_control|dev_status|ping) printf "{\"id\":0,\"method\":\"hello\",\"params\":{\"role\":\"read\"}}\n" >&3 ;; esac
     printf "{\"id\":1,\"method\":\"%s\",\"params\":%s}\n" "$2" "$3" >&3
     while IFS= read -r line <&3; do
       case "$line" in "{\"id\":1,"*) printf "%s\n" "$line"; exit 0 ;; esac
@@ -426,8 +430,8 @@ case "$CMD" in
       found=1
       if instance_running "$n"; then
         p="$(instance_port "$n")"
-        # The bridge takes one client and a new one replaces it, so probing kicks whoever owns the instance (seen: an
-        # agent's engine runs died with "connection closed"). Only probe with --probe.
+        # The probe is a read (hello role "read"): it no longer kicks the instance's client. Still only with --probe:
+        # a mod built before read-only clients would kick it (seen: an agent's engine runs died with "connection closed").
         if (( PROBE )); then
           st="$(bridge_call "$p" get_state '{}' 3 || true)"
           detail="$( [[ "$st" == '{"id":1,"result"'* ]] && echo "in world: ${st:0:160}" || echo "no world / bridge busy")"
