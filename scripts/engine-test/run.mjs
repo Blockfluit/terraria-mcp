@@ -95,6 +95,7 @@ async function waitGame(b, gameSeconds, until) {
     const st = await b.call("dev_status");
     if (st.error) { if (st.error.code === "closed") throw new Error("dev_status: connection closed"); await sleep(100); continue; }
     const now = st.result.fastDev.gameUpdateCount;
+    if (b.sample) await b.sample(now);
     if (now - start >= gameSeconds * 60) return "elapsed";
     if (Date.now() > wallEnd) return "wall_timeout";
     await sleep(100);
@@ -129,6 +130,19 @@ async function runScenario(b, sc) {
   const deathsBefore = ((await b.ok("get_state")).lastDeaths ?? []).map(deathKey);
   await waitGame(b, sc.settle_s ?? 1); // liquids settle, lighting catches up, the player lands
 
+  // "expect.min_breath_pct" (or ENGINE_TRACE): sample breath and position while the steps run (get_state per poll):
+  // the lowest breath seen, and a path trace in the trace file.
+  const track = { minPct: 100, at: null, path: [] };
+  if (sc.expect?.min_breath_pct !== undefined || process.env.ENGINE_TRACE)
+    b.sample = async (tick) => {
+      const r = await b.call("get_state");
+      if (r.error) return;
+      const s = r.result, pct = s.breath ? (100 * s.breath.now) / s.breath.max : 100;
+      if (pct < track.minPct) { track.minPct = pct; track.at = { x: s.x - a.x, y: s.y - a.y }; }
+      const last = track.path[track.path.length - 1];
+      if (!last || last.x !== s.x - a.x || last.y !== s.y - a.y || last.b !== Math.round(pct))
+        if (track.path.length < 4000) track.path.push({ t: tick, x: s.x - a.x, y: s.y - a.y, b: Math.round(pct) });
+    };
   let report = null, attackReport = null;
   const invBefore = sc.report || sc.bench_items ? await b.ok("get_inventory") : null;
   const itemsBefore = sc.report ? buildItemsOf(invBefore) : null;
@@ -230,7 +244,7 @@ async function runScenario(b, sc) {
       }
     }
   }
-  } finally { if (probe) await probe.stop(); }
+  } finally { b.sample = null; if (probe) await probe.stop(); }
   if (probe && (probe.errors.length || b.sock.destroyed)) return { failures: [`probe: ${probe.calls} calls, errors: ${probe.errors.slice(0, 3).join("; ")}${b.sock.destroyed ? "; the main connection was closed" : ""}`], report };
   if (probe) console.log(`  probe: ${probe.calls} ${sc.probe.method ?? "get_state"} calls by a read-only client, none failed`);
   const state = await b.ok("get_state");
@@ -238,7 +252,7 @@ async function runScenario(b, sc) {
   const before = new Set(deathsBefore);
   const deathsAfter = (state.lastDeaths ?? []).filter((d) => !before.has(deathKey(d))).length;
   const play = (await b.call("get_metrics", { window: "session" })).result;
-  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter }), ...checkMetrics(sc.expect, play)];
+  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, minBreathPct: track.minPct, minBreathAt: track.at }), ...checkMetrics(sc.expect, play)];
   const playLine = sc.report || sc.print_metrics || sc.expect?.metrics || sc.expect?.no_flags ? formatPlay(play) : "";
   const endStatus = await b.ok("dev_status");
   const gameS = (endStatus.fastDev.gameUpdateCount - startUpdate) / 60;
@@ -251,7 +265,7 @@ async function runScenario(b, sc) {
     fs.mkdirSync(dir, { recursive: true });
     const name = `${(sc.label ?? sc.name).replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}-${Date.now()}.json`;
     fs.writeFileSync(path.join(dir, name), JSON.stringify({ name: sc.name, label: sc.label, deathsAfter, at: { x: state.x - a.x, y: state.y - a.y },
-      lastDeaths: state.lastDeaths, god: endStatus.god, report, anchor: a, events: b.trace }, null, 1));
+      lastDeaths: state.lastDeaths, god: endStatus.god, report, anchor: a, minBreathPct: track.minPct, minBreathAt: track.at, path: track.path, events: b.trace }, null, 1));
     b.trace = [];
   }
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });

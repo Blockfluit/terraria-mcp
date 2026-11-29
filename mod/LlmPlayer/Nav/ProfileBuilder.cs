@@ -130,6 +130,7 @@ public static class ProfileBuilder
                 : buildOnly is { } o ? (o.Platforms ? o.Count : 0)
                 : Core.Build.BuildReserve.PlatformBudget(HeldItemLease.PlatformCount(p), platformReserve, released: platformReserve <= 0),
             MaxSubmergedSteps = BreathMath.MaxSubmergedSteps(p.breathMax, p.breathCDMax),
+            BreathUsedSteps = BreathMath.UsedSteps(p.breath, p.breathMax, p.breathCDMax),
             WaterBreathing = Tasks.Reflexes.CanBreatheInLiquid(p),
             CanSwim = CanSwim(p),
             WaterWalk = ww.Water,

@@ -11,6 +11,9 @@ namespace LlmPlayer.Core.Nav;
 /// sideways motion, 0..MaxJumpUp+1). Indexed by <see cref="ReachIndex"/>. Null → MaxJumpGap everywhere (box model).</param>
 /// <param name="MaxSubmergedSteps">Most consecutive path steps with the head in water/honey (<see cref="BreathMath"/>;
 /// default: vanilla's 200 breath). Ignored with <paramref name="WaterBreathing"/>.</param>
+/// <param name="BreathUsedSteps">Of <paramref name="MaxSubmergedSteps"/>, how many the current breath has already used up
+/// (<see cref="BreathMath.UsedSteps"/>): a plan whose start has the head under water starts its submerged run there.
+/// 0 = full breath.</param>
 /// <param name="WaterBreathing">The player can't drown (gills, merfolk): submerged steps are neither capped nor
 /// penalised.</param>
 /// <param name="CanSwim">The player can swim up through water/honey (Flippers, Diving Gear, Flipper Potion, Neptune's
@@ -70,7 +73,8 @@ public sealed record MovementProfile(
     ReachSpec? CutReach = null,
     int MaxHoneyJumpUp = JumpModel.VanillaHoneyJumpUp,
     int RopeCount = 0,
-    bool ExtraJump = false)
+    bool ExtraJump = false,
+    int BreathUsedSteps = 0)
 {
     /// <summary><see cref="CutReach"/>, or the weakest tools' reach.</summary>
     public ReachSpec CutReachOrWeakest => CutReach ?? ReachSpec.WeakTool;
