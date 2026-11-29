@@ -124,6 +124,7 @@ public sealed class PathFollower
     /// <summary>The running Hook / HookHang step's controller (null otherwise) and whether it ended where planned.</summary>
     private HookRide? _hookRide;
     private bool _hookDone;
+    private int _rideThrows;
 
     /// <summary>The player's grappling hook as the game reports it; set before every <see cref="Tick"/> (default: none).</summary>
     public HookState Hook { get; set; }
@@ -281,6 +282,7 @@ public sealed class PathFollower
         _winStep = -1;
         _hookRide = null;
         _hookDone = false;
+        _rideThrows = 0;
     }
 
     private static float Tx(TilePoint p) => p.X + PlayerPhysics.CenterOffset;
@@ -764,7 +766,8 @@ public sealed class PathFollower
         if (step.WorkTile is not { } latch || _hookStats == null) return FollowerStatus.NeedsReplan;
         _hookRide ??= new HookRide(from, latch, step.Pos, step.Kind == MoveKind.Hook, _phys, step.Aim);
         var st = _hookRide.Tick(k, Hook, ref intent);
-        HookThrows = Math.Max(HookThrows, _hookRide.Throws);
+        HookThrows += _hookRide.Throws - _rideThrows;
+        _rideThrows = _hookRide.Throws;
         switch (st)
         {
             case HookRideStatus.Done:

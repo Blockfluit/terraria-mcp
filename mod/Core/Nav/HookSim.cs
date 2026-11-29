@@ -47,8 +47,9 @@ public readonly record struct HookState(bool Flying, TilePoint? Tile)
 /// tile's centre where nothing is in the way (a platform: the body passes through it), else against the block: beside
 /// a wall tile its hitbox is flush with the face and its centre level with the tile's (feet 13 px below the tile's
 /// bottom edge); under a ceiling tile its head is against it.</item>
-/// <item>Jump (the key pressed anew) lets go and jumps with half the jump time (jump = jumpHeight / 2 = 7): 61.6 px =
-/// 3.85 tiles of rise from a standstill; steering works as in any jump. Firing again while latched lets go of the first
+/// <item>Jump (the key pressed anew) lets go and, only when the body hangs exactly at rest (velocity.Y == 0, which the
+/// pull reaches 10-25 ticks after the body arrives), jumps with half the jump time (jump = jumpHeight / 2 = 7): 61.6 px =
+/// 3.85 tiles of rise; with any speed left it only lets go (seen: 0.03 px/tick short of rest, no jump); steering works as in any jump. Firing again while latched lets go of the first
 /// hook (single hooks) and flies the new one.</item>
 /// </list>
 /// Deliberately strict where it matters: an unknown tile in the hook's or the body's way, liquid, lava, a hazard or a

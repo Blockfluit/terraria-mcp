@@ -60,25 +60,29 @@ public static class HookGear
         return new HookStats(reach * 16f, speed, pull / MphPerPx, single, h.Name);
     }
 
-    /// <summary>The player's hook right now: latched to a tile (vanilla grappling[0]), or in the air on its way out.</summary>
+    /// <summary>The player's hook right now: latched to a tile, or in the air on its way out. Read from the hook
+    /// projectile itself (vanilla AI 7: ai[0] 0 flying, 1 coming back, 2 latched): the player's grappling[] slots are
+    /// cleared and refilled every update, so they read empty at some points of a tick.</summary>
     public static HookState State(Player p)
     {
-        if (p.grapCount > 0 && p.grappling[0] >= 0 && p.grappling[0] < Main.maxProjectiles)
+        bool flying = false;
+        for (int i = 0; i < Main.maxProjectiles; i++)
         {
-            var hook = Main.projectile[p.grappling[0]];
-            if (hook.active && hook.ai[0] == 2f)
-                return new HookState(false, new TilePoint((int)(hook.Center.X / 16f), (int)(hook.Center.Y / 16f)));
+            var pr = Main.projectile[i];
+            if (!pr.active || pr.owner != p.whoAmI || pr.aiStyle != 7) continue;
+            if (pr.ai[0] == 2f) return new HookState(false, new TilePoint((int)(pr.Center.X / 16f), (int)(pr.Center.Y / 16f)));
+            if (pr.ai[0] == 0f) flying = true;
         }
-        return new HookState(Flying(p), null);
+        return new HookState(flying, null);
     }
 
-    /// <summary>A hook of the player's is flying out (not yet latched, not on its way back).</summary>
-    public static bool Flying(Player p)
+    /// <summary>A hook of the player's is out: latched, flying or on its way back.</summary>
+    public static bool Out(Player p)
     {
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             var pr = Main.projectile[i];
-            if (pr.active && pr.owner == p.whoAmI && pr.aiStyle == 7 && pr.ai[0] == 0f) return true;
+            if (pr.active && pr.owner == p.whoAmI && pr.aiStyle == 7) return true;
         }
         return false;
     }

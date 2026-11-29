@@ -276,9 +276,15 @@ public sealed class MiniPhysics
         _fallStart = (int)(Y / 16f);
         if (c.Jump && _releaseJump)
         {
-            // Jump lets go: the jump's speed with half its time, no gravity this tick (measured).
+            // Jump lets go; only a body exactly at rest also jumps (vanilla: else velocity.Y += 0.01 and no jump).
             _hookTile = null;
             _releaseJump = false;
+            if (VY != 0f || VX != 0f)
+            {
+                VY += 0.01f;
+                return true;
+            }
+            // The jump's speed with half its time, no gravity this tick (measured).
             VX = 0f;
             VY = -JumpSpeed;
             _jump = JumpHeight / 2;
@@ -301,7 +307,7 @@ public sealed class MiniPhysics
         float my = CollideY(VY, true, out _);
         Y += my;
         VX = mx;
-        VY = MathF.Abs(my) < 0.005f ? 0f : my;
+        VY = MathF.Abs(my) < 0.0005f ? 0f : my; // (float positions: the pull's last steps round to nothing)
         _jump = 0;
         if (Overlaps(X, Y, kind => kind is TileKind.Lava or TileKind.Hazard)) Hurt ??= $"touched lava/hazard at tick {Ticks}";
         return true;

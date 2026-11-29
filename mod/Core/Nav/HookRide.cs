@@ -17,7 +17,8 @@ public enum HookRideStatus { Riding, Done, Failed, Elsewhere }
 /// <item>Latched: on another tile than planned, or hanging somewhere else than planned at the pull's end: Elsewhere
 /// (the walk plans on from where it hangs; it never lets go by itself). Not latched after the hook came back: one more
 /// throw, then Failed.</item>
-/// <item>Off (Hook): jump (lets go), held until the feet are clear of the stand's floor
+/// <item>Off (Hook): once the body hangs exactly at rest, jump (lets go and jumps; with any speed left vanilla only
+/// lets go), held until the feet are clear of the stand's floor
 /// (<see cref="HookSim.HoldJump"/>), steered onto the stand; Done standing there, Elsewhere standing anywhere else.</item>
 /// </list>
 /// </summary>
@@ -133,6 +134,10 @@ public sealed class HookRide
                     return side != 0 && MathF.Abs(k.X - hx / PlayerPhysics.TilePx) <= HangTolerance && MathF.Abs(k.Y - feet) <= HangTolerance
                         ? HookRideStatus.Done : HookRideStatus.Elsewhere;
                 }
+                // The jump off needs the body exactly at rest (vanilla: with any speed left, jump only lets go: seen in
+                // the engine, the hook let go 0.03 px/tick short of rest and the body fell beside the rim).
+                if (!k.OnGround || k.VelX != 0f)
+                    return _ticks > HookSim.MaxPullTicks + 30 ? Fail("the pull never came to rest") : HookRideStatus.Riding;
                 _phase = Phase.Off;
                 _ticks = 0;
                 _offHeld = true;

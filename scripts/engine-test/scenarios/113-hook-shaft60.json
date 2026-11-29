@@ -1,0 +1,93 @@
+{
+ "name": "hook: up a 60-row shaft with the hook, no platforms",
+ "why": "pass/fail twin of 113-hook-shaft60-bench: arrives alive, platformsUsed 0, hooksUsed >= 1",
+ "anchor": {
+  "dx": -1900
+ },
+ "terrain": [
+  {
+   "x1": -4,
+   "y1": -76,
+   "x2": 44,
+   "y2": 6,
+   "tile": "Stone"
+  },
+  {
+   "x1": 4,
+   "y1": -3,
+   "x2": 22,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 17,
+   "y1": -66,
+   "x2": 22,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 17,
+   "y1": -66,
+   "x2": 34,
+   "y2": -61,
+   "clear": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "clear_inventory": true,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "items": [
+   {
+    "name": "Grappling Hook"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   }
+  ],
+  "x": 6,
+  "y": -1,
+  "forget_map": true,
+  "reveal_map": {
+   "x1": -4,
+   "y1": -76,
+   "x2": 44,
+   "y2": 6
+  }
+ },
+ "settle_s": 2,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Grappling Hook"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 30,
+    "y": -61,
+    "allow_dig": false
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "result": {
+   "platformsUsed": 0,
+   "hooksUsed": ">=1"
+  }
+ }
+}
