@@ -1,0 +1,177 @@
+{
+ "name": "The Twins with wings: fly_kite on a 300-wide sky arena (stone floor + 2 platform rows)",
+ "why": "benchmark: flight (fly_kite: airborne kite with wing-aware dodges and anticipated dashes) against the Twins with the realistic post-Destroyer loadout (Hallowed armour, Megashark + Crystal Bullets, Angel Wings + Lightning Boots, 500 life, Greater Healing Potions, buffs). Results: docs/bosses/twins.md",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": -250
+ },
+ "terrain": [
+  {
+   "x1": -30,
+   "y1": -120,
+   "x2": 330,
+   "y2": 12,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": 0,
+   "x2": 310,
+   "y2": 3,
+   "tile": "Stone"
+  },
+  {
+   "x1": -12,
+   "y1": -60,
+   "x2": -11,
+   "y2": 3,
+   "tile": "Stone"
+  },
+  {
+   "x1": 311,
+   "y1": -60,
+   "x2": 312,
+   "y2": 3,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": -8,
+   "x2": 300,
+   "y2": -8,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -16,
+   "x2": 300,
+   "y2": -16,
+   "tile": "Platforms"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 150,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Daedalus Stormbow"
+   },
+   {
+    "name": "Titanium Repeater"
+   },
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 500,
+  "wear": [
+   "Hallowed Helmet",
+   "Hallowed Plate Mail",
+   "Hallowed Greaves",
+   "Lightning Boots",
+   "Angel Wings"
+  ],
+  "life": 500,
+  "clear_buffs": true,
+  "time": "20:00",
+  "hardmode": true,
+  "god": false,
+  "boss": "The Twins",
+  "buffs": [
+   {
+    "name": "Regeneration",
+    "seconds": 480
+   },
+   {
+    "name": "Endurance",
+    "seconds": 240
+   },
+   {
+    "name": "Archery",
+    "seconds": 240
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 5
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Megashark",
+    "ammo": "Crystal Bullet",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 298
+    }
+   },
+   "run_s": 420,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 4,
+  "variants": [
+   {
+    "label": "fly_kite 20 spazmatism_first",
+    "params": {
+     "target_part": "spazmatism_first",
+     "strategy": "fly_kite",
+     "keep_distance": 20
+    }
+   },
+   {
+    "label": "kite 20 spazmatism_first (flight dodges)",
+    "params": {
+     "target_part": "spazmatism_first",
+     "strategy": "kite",
+     "keep_distance": 20
+    }
+   }
+  ]
+ }
+}

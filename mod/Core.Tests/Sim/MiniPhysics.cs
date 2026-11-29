@@ -39,6 +39,13 @@ public enum SimTool { None, Pickaxe, Platform, Block, Axe }
 /// (snaps down by up to the step's horizontal distance + 1 px, 8.5 px near a half block) while the player was on the
 /// ground and isn't jumping. The hitbox rests on the highest surface point under it, i.e. a corner on a slope.
 /// StepUp onto a half block rises 8 px, onto a full block from a half block 8 px. Ceiling slopes are full blocks.</item>
+/// <item>Wings / rocket boots / run boots (<see cref="Flight"/>, from the engine traces of tModLoader 1.4.4, not from
+/// <see cref="FlightMath"/>): with the key held, jump over (velocity.Y != 0) and flight time left, a tick
+/// flies instead of falling (Down doesn't stop it): −0.1 px/tick, then −0.5 more while still falling or −0.1 more
+/// while rising slower than jumpSpeed/2, no gravity, capped at 1.5 × jumpSpeed; one tick of wing time (else, once released in the air, rocket time) used.
+/// The tick a held jump's sustain ends already flies. Held while falling with wings and no time left: a third of
+/// gravity and of the fall speed (glide). Flight time refills on the ground. Horizontal: past 3 px/tick, holding the
+/// direction adds the sprint acceleration up to the boots' speed on the ground, or the air speed with wings.</item>
 /// <item>Water walking (<see cref="WaterWalk"/>, <see cref="LavaWalk"/>; Collision.WaterCollision): the top of a liquid
 /// cell with no liquid above it stops a falling hitbox like a platform (the grid has no liquid levels: the cell top),
 /// ignored while Down is held. <see cref="WaterWalkTicks"/> counts down; at 0 the buff is gone.</item>
@@ -58,6 +65,13 @@ public sealed class MiniPhysics
     private readonly ArrayTileGrid _g;
     private int _jump;
     private bool _releaseJump = true, _wet;
+    /// <summary>Wings / boots (null: none). Flight time left: <see cref="WingLeft"/>, <see cref="RocketLeft"/>.</summary>
+    public FlightStats? Flight;
+    public float WingLeft;
+    public int RocketLeft;
+    private bool _rocketArmed;
+    /// <summary>Ticks spent flying (flight time used).</summary>
+    public int FlightTicks { get; private set; }
     private int _fallStart;
     private int _itemTime;
     private readonly Dictionary<TilePoint, int> _digProgress = new();
@@ -136,8 +150,33 @@ public sealed class MiniPhysics
             _releaseJump = true;
         }
 
+        bool flew = false, glide = false;
+        if (Flight is { } fl && !_wet)
+        {
+            if (grounded)
+            {
+                WingLeft = fl.WingTicks;
+                RocketLeft = fl.RocketTicks;
+                _rocketArmed = false;
+            }
+            else if (!c.Jump) _rocketArmed = true;
+            if (c.Jump && _jump == 0 && VY != 0f && (WingLeft > 0f || (RocketLeft > 0 && _rocketArmed)))
+            {
+                if (WingLeft > 0f) WingLeft--;
+                else RocketLeft--;
+                FlightTicks++;
+                VY -= 0.1f;
+                if (VY > 0f) VY -= 0.5f;
+                else if (VY > -JumpSpeed / 2f) VY -= 0.1f;
+                VY = Math.Max(VY, -JumpSpeed * 1.5f);
+                flew = true;
+            }
+            else glide = c.Jump && fl.Glide && VY > 0f;
+        }
+
         bool jumping = VY < 0f;
-        VY = Math.Min(VY + g, maxFall);
+        if (glide) VY = Math.Min(VY + g / 3f, maxFall / 3f);
+        else if (!flew) VY = Math.Min(VY + g, maxFall);
 
         if (VY >= g && !c.Down) StepUp(c.Up);
 
@@ -180,6 +219,27 @@ public sealed class MiniPhysics
 
     private void Horizontal(ControlIntent c)
     {
+        if (Flight is { } fl)
+        {
+            bool ground = VY == 0f;
+            float top = ground ? fl.SprintSpeed : fl.WingTicks > 0 ? fl.AirSpeed : MaxRun;
+            if (c.Left && VX <= -MaxRun && VX > -top)
+            {
+                VX = Math.Max(VX - fl.SprintAccel, -top);
+                return;
+            }
+            if (c.Right && VX >= MaxRun && VX < top)
+            {
+                VX = Math.Min(VX + fl.SprintAccel, top);
+                return;
+            }
+            if (top > MaxRun && ((c.Left && VX <= -top) || (c.Right && VX >= top)))
+            {
+                float s = ground ? RunSlowdown : RunSlowdown * 0.5f;
+                VX = c.Right ? Math.Max(VX - s, top) : Math.Min(VX + s, -top);
+                return;
+            }
+        }
         if (c.Left && VX > -MaxRun)
         {
             if (VX > RunSlowdown) VX -= RunSlowdown;

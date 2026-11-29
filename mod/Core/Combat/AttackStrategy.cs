@@ -9,9 +9,11 @@ namespace LlmPlayer.Core.Combat;
 /// <item><see cref="HitAndRun"/> (melee): close in, swing, back off (<see cref="HitAndRunRhythm"/>), repeat.</item>
 /// <item><see cref="Hold"/>: stand your ground; only dodging moves the player.</item>
 /// <item><see cref="FleeAndShoot"/> (ranged): keep moving away from the target, shooting backwards.</item>
+/// <item><see cref="FlyKite"/> (ranged, wings): boss fights: kite in the air (<see cref="Combat.FlyKite"/>), hovering
+/// in a band above the ground, with flight-aware dodges; without wings (or outside boss fights) it is kite.</item>
 /// </list>
 /// </summary>
-public enum AttackStrategy { Auto, Kite, HitAndRun, Hold, FleeAndShoot }
+public enum AttackStrategy { Auto, Kite, HitAndRun, Hold, FleeAndShoot, FlyKite }
 
 public static class Strategies
 {
@@ -23,7 +25,7 @@ public static class Strategies
     /// <summary>flee_and_shoot keeps running away while the target is closer than keep × this.</summary>
     public const float FleeFactor = 1.5f;
 
-    public static readonly string[] Names = { "auto", "kite", "hit_and_run", "hold", "flee_and_shoot" };
+    public static readonly string[] Names = { "auto", "kite", "hit_and_run", "hold", "flee_and_shoot", "fly_kite" };
 
     public static string Name(AttackStrategy s) => Names[(int)s];
 
@@ -40,7 +42,7 @@ public static class Strategies
     /// <summary>The weapon style a strategy needs, or null (any).</summary>
     public static WeaponStyle? RequiredStyle(AttackStrategy s) => s switch
     {
-        AttackStrategy.Kite or AttackStrategy.FleeAndShoot => WeaponStyle.Ranged,
+        AttackStrategy.Kite or AttackStrategy.FleeAndShoot or AttackStrategy.FlyKite => WeaponStyle.Ranged,
         AttackStrategy.HitAndRun => WeaponStyle.Melee,
         _ => null,
     };
@@ -62,7 +64,7 @@ public static class Strategies
     /// <summary>Distance band (tiles) a ranged weapon keeps: auto 8-15, kite keep-2..keep+3.</summary>
     public static (float Min, float Max) Band(AttackStrategy s, float keep) => s switch
     {
-        AttackStrategy.Kite => (Math.Max(2f, keep - KiteBelow), keep + KiteAbove),
+        AttackStrategy.Kite or AttackStrategy.FlyKite => (Math.Max(2f, keep - KiteBelow), keep + KiteAbove),
         AttackStrategy.FleeAndShoot => (keep * FleeFactor, keep * FleeFactor),
         _ => (CombatStance.RangedMinTiles, CombatStance.RangedMaxTiles),
     };
@@ -102,7 +104,7 @@ public static class Strategies
         style == WeaponStyle.Melee ? dist <= reachTiles + 1f : los && dist <= FireRange(s, keep);
 
     /// <summary>Kite keeps running (<see cref="Kiter"/>) instead of standing while inside its band.</summary>
-    public static bool KeepsMoving(AttackStrategy s) => s == AttackStrategy.Kite;
+    public static bool KeepsMoving(AttackStrategy s) => s is AttackStrategy.Kite or AttackStrategy.FlyKite;
 
     /// <summary>
     /// Boss fights: the planned direction before evasion. <paramref name="kiterDir"/> is the <see cref="Kiter"/>'s
@@ -121,7 +123,7 @@ public static class Strategies
         {
             AttackStrategy.Hold => 0,
             AttackStrategy.FleeAndShoot => Can(away) ? away : kiterDir,
-            AttackStrategy.Kite => dist < Band(s, keep).Min && Can(away) ? away : kiterDir,
+            AttackStrategy.Kite or AttackStrategy.FlyKite => dist < Band(s, keep).Min && Can(away) ? away : kiterDir,
             AttackStrategy.HitAndRun => backOff ? (Can(away) ? away : 0) : toward,
             _ => style == WeaponStyle.Ranged ? kiterDir : toward,
         };

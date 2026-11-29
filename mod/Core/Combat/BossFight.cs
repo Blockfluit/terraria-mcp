@@ -158,24 +158,34 @@ public sealed class Kiter
     /// <param name="standX">Feet-left column.</param>
     /// <param name="bossDx">Boss centre minus player centre, tiles.</param>
     /// <param name="canLeft">A step left is allowed (safe and inside the arena); likewise <paramref name="canRight"/>.</param>
-    public int Plan(int standX, ArenaBounds? arena, float bossDx, bool canLeft, bool canRight)
+    /// <param name="margin">Turn this many columns before an end (default <see cref="EdgeMargin"/>; flying fast needs
+    /// more: <see cref="TurnMargin"/>).</param>
+    public int Plan(int standX, ArenaBounds? arena, float bossDx, bool canLeft, bool canRight, int margin = EdgeMargin)
     {
         if (arena is { } a && !a.Contains(standX)) return _dir = standX < a.X1 ? 1 : -1; // head back in
         if (_dir == 0) _dir = bossDx > 0 ? -1 : 1;
-        if (Blocked(_dir, standX, arena, canLeft, canRight))
+        if (Blocked(_dir, standX, arena, canLeft, canRight, margin))
         {
-            if (Blocked(-_dir, standX, arena, canLeft, canRight))
+            if (Blocked(-_dir, standX, arena, canLeft, canRight, margin))
                 return (_dir < 0 ? canLeft : canRight) ? _dir : (_dir < 0 ? canRight : canLeft) ? -_dir : 0;
             _dir = -_dir;
         }
         return _dir;
     }
 
-    private static bool Blocked(int dir, int standX, ArenaBounds? arena, bool canLeft, bool canRight)
+    private static bool Blocked(int dir, int standX, ArenaBounds? arena, bool canLeft, bool canRight, int margin)
     {
         if (!(dir < 0 ? canLeft : canRight)) return true;
         if (arena is not { } a) return false;
-        return dir < 0 ? standX - EdgeMargin < a.X1 : standX + 1 + EdgeMargin > a.X2;
+        return dir < 0 ? standX - margin < a.X1 : standX + 1 + margin > a.X2;
+    }
+
+    /// <summary>Columns before an arena end to turn at speed <paramref name="vx"/> (tiles/tick): the braking distance
+    /// (opposite key, 0.28 px/tick²) plus <paramref name="extra"/>, at least <see cref="EdgeMargin"/>.</summary>
+    public static int TurnMargin(float vx, float extra)
+    {
+        float v = MathF.Abs(vx) * 16f;
+        return Math.Max(EdgeMargin, (int)MathF.Ceiling(v * v / (2f * 0.28f) / 16f + extra));
     }
 }
 
@@ -245,12 +255,16 @@ public sealed class MinionFocus
 /// <see cref="Spinning"/>: null for most bosses; for a hover-and-spin boss (Skeletron) whether it spins now
 /// (<see cref="SpinDetector"/>), which switches on <see cref="SpinnerDodge"/>; <see cref="SpinGap"/> its distance.
 /// <see cref="Wall"/>: the boss is the Wall of Flesh (<see cref="WallRunner"/>: keep <see cref="KeepTiles"/> ahead of
-/// it, never step toward it).</summary>
+/// it, never step toward it). <see cref="Flight"/>: the flight left (wings / rocket boots, with
+/// <see cref="PlayerPhysics.Flight"/>): evasion then dodges with flight maneuvers, and fly_kite flies.
+/// <see cref="Dashers"/>: bosses that dash at the player (the Twins): fly_kite anticipates their dashes
+/// (<see cref="DashThreat"/>).</summary>
 public readonly record struct BossMoveInputs(
     PlayerKinematics Me, ITileGrid Grid, ArenaBounds? Arena, EnemyMotion Boss, IReadOnlyList<EnemyMotion>? Others,
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
-    bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false);
+    bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
+    IReadOnlyList<EnemyMotion>? Dashers = null);
 
 /// <param name="Drop">Hold Down this tick to drop through the platform underfoot.</param>
 /// <param name="Fire">Worth shooting/swinging at the boss now.</param>
@@ -260,8 +274,11 @@ public readonly record struct BossMoveInputs(
 /// <param name="Crossing">Running under a jumping boss to its other side.</param>
 /// <param name="CutJump">Let go of the jump key now even while rising (the jumper dodge planned without the extra
 /// height: going up into a hopping boss is the worst place to be).</param>
+/// <param name="Flying">Flight semantics for the jump key (<see cref="Maneuver"/>): <see cref="Jump"/> = hold it now
+/// (on the ground: jump), <see cref="Hover"/> = hold it only while falling; neither = let go. Otherwise
+/// <see cref="Jump"/> is a jump wish (<see cref="JumpPulse"/>).</param>
 public readonly record struct BossMoveDecision(int Dir, bool Jump, bool Drop, bool Evading, bool DodgeStarted, bool Fire,
-    float DistTiles, bool Cornered = false, bool Crossing = false, bool CutJump = false);
+    float DistTiles, bool Cornered = false, bool Crossing = false, bool CutJump = false, bool Flying = false, bool Hover = false);
 
 /// <summary>
 /// How attack moves against a boss (and the boss sim drives the same code): never pathfinding, never leaving the
@@ -287,6 +304,8 @@ public sealed class BossMovement
     public const float FireTiles = 25f;
 
     private readonly Evasion _evasion;
+    private readonly PlayerPhysics _phys;
+    private readonly FlyKite _fly = new();
     private readonly Kiter _kiter = new();
     private readonly JumperDodge _jumper;
     private readonly SpinnerDodge _spinner = new();
@@ -297,6 +316,7 @@ public sealed class BossMovement
     /// <param name="jumperAware">Use <see cref="JumperDodge"/> against gravity-bound bosses (off only for comparisons).</param>
     public BossMovement(PlayerPhysics? phys = null, bool jumperAware = true)
     {
+        _phys = phys ?? PlayerPhysics.Vanilla;
         _evasion = new Evasion(phys);
         _jumper = new JumperDodge(phys);
         _jumperAware = jumperAware;
@@ -311,8 +331,12 @@ public sealed class BossMovement
         _jumper.Reset();
         _spinner.Reset();
         _wall.Reset();
+        _fly.Reset();
         _jumperDodging = false;
     }
+
+    /// <summary>fly_kite's height plan (for progress).</summary>
+    public FlyKite Fly => _fly;
 
     /// <summary>The Wall of Flesh plan (<see cref="WallRunner"/>), for progress and results.</summary>
     public WallRunner Wall => _wall;
@@ -331,7 +355,10 @@ public sealed class BossMovement
 
         bool canL = leftOk && safeL, canR = rightOk && safeR;
         if (i.Wall) return WallTick(i, me, pcx, dist, leftOk, rightOk, safeL, safeR);
-        bool kites = i.Strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot
+        FlightNow? flight = _phys.Flight is { CanFly: true } ? i.Flight : null;
+        if (flight is { } fl && i.Strategy == AttackStrategy.FlyKite && !JumperDodge.IsJumper(b))
+            return FlyTick(i, me, stand, fl, dx, dist, leftOk, rightOk, safeL, safeR);
+        bool kites = i.Strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot or AttackStrategy.FlyKite
                      || (i.Strategy == AttackStrategy.Auto && i.Style == WeaponStyle.Ranged);
         int kiterDir = kites ? _kiter.Plan(stand.X, i.Arena, b.CX - pcx, canL, canR) : 0;
         int plan = Strategies.BossPlan(i.Strategy, i.Style, dx, dist, i.ReachTiles, i.KeepTiles, i.BackOff, kiterDir, canL, canR);
@@ -396,12 +423,62 @@ public sealed class BossMovement
         bool climb = i.Strategy != AttackStrategy.Hold && !jumper && !spinning && me.OnGround && !float.IsFinite(dropFloor)
                      && PlatformAbove(i.Grid, me) && !DashDetector.IsDash(me, b);
 
+        if (flight is { } f2)
+        {
+            // Wings: the dodges may fly. In the air the plan holds the key while rising, as the jump pulse does.
+            bool hold = me.OnGround ? climb : me.VelY < 0f;
+            var fd = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
+                safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers), leftOk, rightOk, f2));
+            return Finish(i, me, fd.Dir, fd.Jump, fd.Evading && fd.Drop, fd.Evading, fd.Evading && fd.Started, fire, dist, cornered,
+                crossing, flying: true, hover: fd.Hover);
+        }
+
         var d = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, climb, floor,
             safeL, safeR, dropFloor, i.Others, leftOk, rightOk));
 
         return d.Evading
             ? Finish(i, me, d.Dir, d.Jump, d.Drop, true, d.Started, fire, dist, cornered, crossing)
             : Finish(i, me, d.Dir, d.Jump, false, false, false, fire, dist, cornered, crossing);
+    }
+
+    /// <summary>How far below the feet the flight forecasts look for the floor they would land on.</summary>
+    public const int FlightFloorDepth = 24;
+
+    /// <summary>fly_kite turns this many tiles before an arena end beyond the braking distance.</summary>
+    public const float FlyTurnExtraTiles = 12f;
+
+    /// <summary>The listed dashers' hypothetical dashes added to <paramref name="others"/> (<see cref="DashThreat"/>).</summary>
+    private static IReadOnlyList<EnemyMotion>? WithDashes(in PlayerKinematics me, IReadOnlyList<EnemyMotion>? others,
+        IReadOnlyList<EnemyMotion>? dashers)
+    {
+        if (dashers is not { Count: > 0 }) return others;
+        var virt = DashThreat.Virtual(me, dashers);
+        return virt.Count == 0 ? others : (others ?? Array.Empty<EnemyMotion>()).Concat(virt).ToList();
+    }
+
+    /// <summary>
+    /// fly_kite (wings): the kite's direction (<see cref="Kiter"/>, running away inside the band), across the arena in
+    /// the air, and <see cref="FlyKite"/>'s height plan; evasion with the flight maneuvers overrides both. In the air the
+    /// arena's ends still bound it, ground safety doesn't (nothing underfoot to step off).
+    /// </summary>
+    private BossMoveDecision FlyTick(in BossMoveInputs i, in PlayerKinematics me, TilePoint stand, FlightNow fl, float dx,
+        float dist, bool leftOk, bool rightOk, bool safeL, bool safeR)
+    {
+        var b = i.Boss;
+        float pcx = me.X + PlayerPhysics.HitboxWidth / 2f;
+        bool canL = leftOk && (!me.OnGround || safeL), canR = rightOk && (!me.OnGround || safeR);
+        // Turn well before an end, still in the open: a turn costs all the speed (~2 s back to full), and an eye that
+        // closes in meanwhile dashes from close range.
+        int kiterDir = _kiter.Plan(stand.X, i.Arena, b.CX - pcx, canL, canR, Kiter.TurnMargin(me.VelX, FlyTurnExtraTiles));
+        int plan = Strategies.BossPlan(AttackStrategy.FlyKite, i.Style, dx, dist, i.ReachTiles, i.KeepTiles, false, kiterDir, canL, canR);
+        var (hold, hover) = _fly.Plan(me, FlyKite.GroundBelow(i.Grid, me), fl);
+        bool fire = i.CanSeeBoss && i.LineOfSight && dist <= FireTiles;
+        bool cornered = Cornered(i.Arena, pcx, b);
+        var others = WithDashes(me, i.Others, i.Dashers);
+        var d = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold || hover, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
+            safeL, safeR, DropThrough.FloorBelow(i.Grid, me), others, leftOk, rightOk, fl, hover));
+        return Finish(i, me, d.Dir, d.Jump, d.Evading && d.Drop, d.Evading, d.Evading && d.Started, fire, dist, cornered, false,
+            flying: true, hover: d.Hover);
     }
 
     public const float WallFireTiles = 80f;
@@ -444,10 +521,10 @@ public sealed class BossMovement
 
     /// <summary>The decision, braking near an arena edge.</summary>
     private static BossMoveDecision Finish(in BossMoveInputs i, in PlayerKinematics me, int dir, bool jump, bool drop,
-        bool evading, bool started, bool fire, float dist, bool cornered, bool crossing)
+        bool evading, bool started, bool fire, float dist, bool cornered, bool crossing, bool flying = false, bool hover = false)
     {
         if (i.Arena is { } a && BrakeFor(a, me) is var brake && brake != 0) dir = brake;
-        return new BossMoveDecision(dir, jump, drop, evading, started, fire, dist, cornered, crossing);
+        return new BossMoveDecision(dir, jump, drop, evading, started, fire, dist, cornered, crossing, Flying: flying, Hover: hover);
     }
 
     public const float CornerTiles = 8f, CornerNearTiles = 12f;

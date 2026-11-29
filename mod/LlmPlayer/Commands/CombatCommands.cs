@@ -76,7 +76,7 @@ public static class CombatCommands
                 WeaponChoice = chosen != null ? "chosen" : "auto",
                 Ammo = ammo?.Name ?? (weapon.useAmmo > 0 ? player.ChooseAmmo(weapon)?.Name : null),
                 Strategy = Strategies.Name(strategy),
-                KeepDistance = strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot ? Strategies.Keep(keep) : (float?)null,
+                KeepDistance = strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot or AttackStrategy.FlyKite ? Strategies.Keep(keep) : (float?)null,
                 Fallback = fallback,
                 TargetPart = targetPart != TargetPart.Main ? TargetParts.Name(targetPart) : null,
                 Boss = EntityReader.IsBoss(npc) ? true : (bool?)null,

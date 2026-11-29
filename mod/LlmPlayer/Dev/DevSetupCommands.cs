@@ -43,6 +43,15 @@ public static class DevSetupCommands
 
         CommandRouter.Register("dev_setup", Setup, isAction: false);
 
+        // Movement measurement: hold scripted keys for N ticks each and record the player's motion per tick.
+        CommandRouter.Register("dev_controls", p =>
+        {
+            FastDevSystem.Require();
+            var task = new ControlScriptTask(ControlScriptTask.Parse(p));
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
         // Truth probe for measuring boss mechanics (test instances only, never fair): every active NPC and hostile
         // projectile with centre (tiles), size, velocity (tiles/tick), life and ai slots.
         CommandRouter.Register("dev_npcs", p =>

@@ -4,6 +4,7 @@ namespace LlmPlayer.Core.Nav;
 /// The player's movement constants, in pixels and ticks (16 px per tile, 60 ticks per second).
 /// Defaults are vanilla tModLoader 1.4.4 (Player fields reset each update: jumpSpeed 5.01, jumpHeight 15,
 /// gravity 0.4, maxFallSpeed 10, maxRunSpeed 3, runAcceleration 0.08, runSlowdown 0.2; hitbox 20x42).
+/// <see cref="Flight"/>: wings / rocket boots / run boots (<see cref="FlightStats"/>), null = jumping and running only.
 /// </summary>
 public sealed record PlayerPhysics(
     float JumpSpeed = 5.01f,
@@ -12,7 +13,8 @@ public sealed record PlayerPhysics(
     float MaxFallSpeed = 10f,
     float MaxRunSpeed = 3f,
     float RunAcceleration = 0.08f,
-    float RunSlowdown = 0.2f)
+    float RunSlowdown = 0.2f,
+    FlightStats? Flight = null)
 {
     public const int HitboxWidthPx = 20, HitboxHeightPx = 42, TilePx = 16;
 
