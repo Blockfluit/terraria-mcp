@@ -135,6 +135,19 @@ public static class DevSetupCommands
             foreach (var pr in Main.projectile)
                 if (pr.active && pr.hostile) pr.active = false;
         }
+        // despawn: every NPC of these names, town NPCs included (e.g. the Guides earlier runs spawned for the WoF rule).
+        if (Params.Has(p, "despawn") && p.GetProperty("despawn").ValueKind == JsonValueKind.Array)
+            foreach (var e in p.GetProperty("despawn").EnumerateArray())
+            {
+                if (e.ValueKind != JsonValueKind.String) continue;
+                int type = NpcType(e.GetString()!);
+                foreach (var n in Main.npc)
+                    if (n.active && n.type == type)
+                    {
+                        n.active = false;
+                        cleared++;
+                    }
+            }
         if (Params.Bool(p, "clear_items", false))
             foreach (var it in Main.item)
                 it.active = false;
@@ -292,9 +305,19 @@ public static class DevSetupCommands
                     }
                     n += 4;
                     break;
+                case TileOpKind.Tile when op.Style >= 0 && Main.tileFrameImportant[tileType] && TileObjectSize(tileType) == 1:
+                    // A styled 1x1 object (herbs: ImmatureHerbs / MatureHerbs / BloomingHerbs, style = herb kind,
+                    // 5 = Fireblossom): set the frame directly, vanilla's herb placement is a world-gen/seed rule.
+                    t.ClearTile();
+                    t.HasTile = true;
+                    t.TileType = (ushort)tileType;
+                    t.TileFrameX = (short)(op.Style * 18);
+                    t.TileFrameY = 0;
+                    n++;
+                    break;
                 default:
                     if (t.HasTile && t.TileType != tileType) WorldGen.KillTile(x, y, noItem: true);
-                    if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
+                    if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true, style: Math.Max(0, op.Style));
                     if (!Main.tile[x, y].HasTile && (stacked || (Main.tileSolid[tileType] && !Main.tileFrameImportant[tileType])))
                     {
                         // Grass (JungleGrass for a jungle biome, ...) can't be "placed", only grown on dirt/mud: set it.
@@ -319,6 +342,13 @@ public static class DevSetupCommands
                 t.Slope = (Terraria.ID.SlopeType)(byte)op.Slope;
             }
         return n;
+    }
+
+    /// <summary>1 for 1x1 tiles (herbs), else the object's width x height (TileObjectData).</summary>
+    private static int TileObjectSize(int type)
+    {
+        var d = Terraria.ObjectData.TileObjectData.GetTileData(type, 0);
+        return d == null ? 1 : d.Width * d.Height;
     }
 
     /// <summary>Ammo (arrows, bullets, gel…) into the ammo slots 54-57 when one is free, everything else into 0-49.</summary>

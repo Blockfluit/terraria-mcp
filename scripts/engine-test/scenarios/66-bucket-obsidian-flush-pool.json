@@ -1,0 +1,178 @@
+{
+ "name": "bucket Obsidian twice on the same flush lava pool, mine_area the crust each time (no immunity)",
+ "why": "seen in 64: 'took 64 damage from lava' while mining Obsidian crusts made by Water Buckets on a lava pool flush with the floor. Fixed: the sweep after mining walked after an Obsidian drop lying in the lava (died 1 in 3); drops in lava are now skipped",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -32,
+    "y1": -22,
+    "x2": 32,
+    "y2": 12,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -30,
+    "y1": -20,
+    "x2": 30,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -30,
+    "y1": 1,
+    "x2": 30,
+    "y2": 10,
+    "tile": "Ash"
+   },
+   {
+    "x1": -10,
+    "y1": 1,
+    "x2": -3,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 1,
+    "x2": -3,
+    "y2": 3,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Water Bucket",
+    "count": 4
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": -1,
+    "y": 0
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -3,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -4,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": -10,
+    "y1": -1,
+    "x2": -3,
+    "y2": 3
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -1,
+    "y": 0
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -3,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": -4,
+    "y": 0
+   },
+   "timeout_s": 10,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": -10,
+    "y1": -1,
+    "x2": -3,
+    "y2": 3
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Obsidian": ">=1"
+  }
+ }
+}

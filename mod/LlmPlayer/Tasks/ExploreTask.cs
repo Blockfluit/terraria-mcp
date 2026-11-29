@@ -34,6 +34,12 @@ public enum ExploreDirection { Left, Right, Down, Up }
 /// with the own column's stop and the nearest liquid-free column rejected. Liquid that only came into view down the
 /// shaft (it was dark when chosen): climbs back to the shaft's top (at most <see cref="MaxClimbOuts"/> times, up to
 /// <see cref="MaxClimbOut"/> rows) and chooses again without that column.</item>
+/// <item><b>Sidestep</b> (down, inside a shaft): when every column is out because of liquid and none is walkable,
+/// <see cref="ShaftSite.Sidestep"/> digs a 3-tall tunnel 2..8 columns away from it and the shaft goes on from its end
+/// (a hellevator past a lava pocket).</item>
+/// <item><b>Breakthrough</b> (down): the next row would open a drop longer than a safe fall (the Underworld's roof):
+/// the two tiles under the feet are mined and replaced with platforms one at a time (2 platforms), and the walk goes on
+/// from them (move_to descends with platforms, never digs them out).</item>
 /// <item><b>Light</b>: a dig target that's Unknown because it's dark gets a torch placed near it (<see cref="PlaceTask"/>)
 /// and is planned again; no torch → "too dark: no torches". With <c>torches</c>, also places one whenever the body is
 /// dark underground (or while digging) and no torch is within <see cref="TorchPlanner.SpacingTiles"/>.</item>
@@ -140,6 +146,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         }
 
         if (_torch != null) return TickTorch(ctx);
+        if (_breakStep >= 0) return TickBreakThrough(ctx, here);
         if (_shaftWalk != null) return TickShaftWalk(ctx);
         if (_alignTo != null) return TickAlign(ctx, here);
         if (_mine != null) return TickMine(ctx, here);
@@ -173,6 +180,26 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         bool canDig = _allowDig && power > 0 && !Surface;
 
         if (hasTarget && (!_digNext || !canDig)) return StartLeg(target, Along(here - _origin!.Value));
+        // Below a breakthrough, over the open drop: never dig the platforms out (that is the long fall). Ground in view:
+        // walk there (above); none yet: go down one platform at a time (a leg one row down: move_to places a platform
+        // under the one it stands on and drops through) until the floor comes into view.
+        if (_dir == ExploreDirection.Down && _breakStand != null)
+        {
+            if (SolidUnder(ctx, here)) _breakStand = null;
+            else
+            {
+                if (hasTarget && _stalls < MaxStalls - 1) return StartLeg(target, Along(here - _origin!.Value));
+                if (OpenBelow(ctx, here))
+                {
+                    _descentLegs++;
+                    return StartLeg(new TilePoint(here.X, here.Y + 1), Along(here - _origin!.Value), tolerance: 0);
+                }
+                string under = LiquidUnder(ctx, here) is { } lq
+                    ? $": {lq} a few rows below and no dry ground in view (stand on the platforms; explore left/right or build_platforms toward ground)"
+                    : " but found no way down to visible ground";
+                return Fail($"descended from a breakthrough at {_breakStand} to {here}{under}{LastDigStop}");
+            }
+        }
         // Up: no visible ground above, or walking there made no progress: a walk that digs its way up.
         if (canDig && _dir == ExploreDirection.Up) return StartDigUp(here);
         // Tunnel mode on the surface: before digging a tunnel at this height (through every hill, under trees and
@@ -199,6 +226,17 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             _shaftWalkTo = plan.Stand;
             _shaftWalk = Walk(plan.Stand, allowDig: false, tolerance: 0);
             _mode = $"walking to a shaft column at {plan.Stand}";
+            return GameTaskStatus.Running;
+        }
+        if (plan.HasWork && shaft?.SidestepTo is { } side)
+        {
+            // Liquid beside/under a shaft in rock: dig a short tunnel sideways, walk into it, shaft on from there.
+            if (++_sidesteps > MaxSidesteps) return Fail($"sidestepped {MaxSidesteps} times around liquid without getting clear{LastDigStop}");
+            _digNext = false;
+            _sidestepTo = side;
+            _mineTiles = plan.Tiles.ToList();
+            _mine = new MineTask(_mineTiles, name: "explore");
+            _mode = $"sidestepping to {side} (liquid in the way of the shaft)";
             return GameTaskStatus.Running;
         }
         if (plan.HasWork)
@@ -233,6 +271,10 @@ public sealed class ExploreTask : IGameTask<GameCtx>
             _leftProtected++;
             return StartLeg(outside, Along(here - _origin!.Value));
         }
+        // The shaft reached the ceiling of a deep open space (the Underworld's roof, a big cavern): swap the two tiles
+        // under the feet for platforms, then walk down from them (move_to builds a platform descent, never a long fall).
+        if (_dir == ExploreDirection.Down && stop.Kind == DigStopKind.Drop && _breakStand == null
+            && TryBreakThrough(ctx, here)) return GameTaskStatus.Running;
         _lastDigStop = shaft?.Why ?? stop.Describe(power); // Why names the own column's stop too
         // Liquid came into view down our own shaft (it was dark when the column was chosen) and no other column is
         // reachable from in here: climb back to where this shaft started and choose again without it (seen in a test:
@@ -258,6 +300,107 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     }
 
     private int _leftProtected;
+
+    // ---- breakthrough: replace the floor of the shaft's last stand with platforms over a deep drop -----------------
+
+    /// <summary>-1 = none; 0/2 mine tile 0/1, 1/3 place a platform there.</summary>
+    private int _breakStep = -1;
+    private TilePoint[] _breakTiles = Array.Empty<TilePoint>();
+    private TilePoint? _breakStand;
+    private IGameTask<GameCtx>? _breakTask;
+
+    private int _descentLegs;
+
+    /// <summary>A solid block (not a platform) under either foot.</summary>
+    private static bool SolidUnder(GameCtx ctx, TilePoint here) =>
+        ctx.Grid.Get(here.X, here.Y + 1).Kind == TileKind.Solid || ctx.Grid.Get(here.X + 1, here.Y + 1).Kind == TileKind.Solid;
+
+    /// <summary>The next 3 rows under the floor are known, dry and open for the body: one more platform step down.</summary>
+    private static bool OpenBelow(GameCtx ctx, TilePoint here)
+    {
+        for (int y = here.Y + 2; y <= here.Y + 4; y++)
+            for (int x = here.X; x <= here.X + 1; x++)
+                if (ctx.Grid.Get(x, y).Kind != TileKind.Air) return false;
+        return true;
+    }
+
+    /// <summary>"lava at (x,y)" / "liquid at (x,y)": the first liquid in the 6 rows under the body's columns.</summary>
+    private static string? LiquidUnder(GameCtx ctx, TilePoint here)
+    {
+        for (int y = here.Y + 1; y <= here.Y + 6; y++)
+            for (int x = here.X; x <= here.X + 1; x++)
+            {
+                var k = ctx.Grid.Get(x, y).Kind;
+                if (k == TileKind.Lava) return $"lava at ({x},{y})";
+                if (k is TileKind.Water or TileKind.Honey) return $"liquid at ({x},{y})";
+            }
+        return null;
+    }
+
+    /// <summary>Two platforms in the inventory, both floor tiles solid and diggable: start the swap.</summary>
+    private bool TryBreakThrough(GameCtx ctx, TilePoint here)
+    {
+        if (HeldItemLease.PlatformCount(ctx.Player) < 2) return false;
+        var tiles = new[] { new TilePoint(here.X, here.Y + 1), new TilePoint(here.X + 1, here.Y + 1) };
+        int power = HeldItemLease.PickPower(ctx.Player);
+        foreach (var t in tiles)
+        {
+            var info = ctx.Grid.Get(t);
+            if (info.Kind == TileKind.Platform) continue;
+            if (info.Kind != TileKind.Solid || info.Protected || info.PickPowerRequired > power) return false;
+        }
+        _breakTiles = tiles;
+        _breakStand = here;
+        _breakStep = 0;
+        _breakTask = null;
+        _mode = $"breaking through the floor at {here}: platforms over the drop";
+        return true;
+    }
+
+    private GameTaskStatus TickBreakThrough(GameCtx ctx, TilePoint here)
+    {
+        if (_breakTask == null)
+        {
+            if (_breakStep >= 4) { _breakStep = -1; return GameTaskStatus.Running; }
+            var t = _breakTiles[_breakStep / 2];
+            bool platformThere = ctx.Grid.Get(t).Kind == TileKind.Platform;
+            if (_breakStep % 2 == 0)
+            {
+                if (platformThere) { _breakStep += 2; return GameTaskStatus.Running; }
+                _breakTask = new MineTask(new List<TilePoint> { t }, name: "explore");
+            }
+            else
+            {
+                int slot = -1;
+                for (int i = 0; i < 58 && slot < 0; i++)
+                    if (HeldItemLease.IsPlatform(ctx.Player.inventory[i])) slot = i;
+                if (slot < 0) return Fail($"ran out of platforms while breaking through at {here}");
+                _breakTask = new PlaceTask(ctx.Player, slot, t);
+            }
+        }
+        var st = _breakTask.Tick(ctx);
+        if (st == GameTaskStatus.Running)
+        {
+            KeepCentred(ctx.Player, _breakStand!.Value);
+            return GameTaskStatus.Running;
+        }
+        string? why = _breakTask.Reason;
+        _breakTask = null;
+        ControlState.Pending = default;
+        if (st != GameTaskStatus.Succeeded)
+        {
+            _breakStep = -1;
+            return Fail($"breaking through at {_breakStand}: {(why ?? "step failed")}");
+        }
+        if (_breakStep % 2 == 0) _dug++;
+        else _platformsUsed++;
+        _breakStep++;
+        return GameTaskStatus.Running;
+    }
+    /// <summary>A sidestep tunnel being dug (<see cref="ShaftChoice.SidestepTo"/>): walk to this stand once it's open.</summary>
+    private TilePoint? _sidestepTo;
+    private int _sidesteps;
+    private const int MaxSidesteps = 30;
 
     /// <summary>Failed shaft stands, shared with explore_caves (per world, expiring): a repeated call digs elsewhere.</summary>
     private static ExploreMemory Memory => ExploreCavesTask.Memory;
@@ -355,11 +498,11 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         return GameTaskStatus.Running;
     }
 
-    private GameTaskStatus StartLeg(TilePoint target, int along)
+    private GameTaskStatus StartLeg(TilePoint target, int along, int tolerance = 1)
     {
         _legTarget = target;
         _stallBest = Math.Max(_stallBest, _bestAlong);
-        _leg = Walk(target, allowDig: _allowDig);
+        _leg = Walk(target, allowDig: _allowDig, tolerance: tolerance);
         _mode = "walking";
         return GameTaskStatus.Running;
     }
@@ -426,6 +569,17 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _mine = null;
         _mineTiles = null;
         ControlState.Pending = default;
+        if (_sidestepTo is { } to)
+        {
+            _sidestepTo = null;
+            if (st == GameTaskStatus.Succeeded)
+            {
+                _shaftWalkTo = to;
+                _shaftWalk = Walk(to, allowDig: false, tolerance: 0);
+                _mode = $"walking into the sidestep to {to}";
+                return GameTaskStatus.Running;
+            }
+        }
         if (st == GameTaskStatus.Failed)
         {
             if (++_digFailures >= MaxDigFailures) return Fail($"digging failed: {why}");
@@ -633,6 +787,9 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         CountLeg();
         _mine?.OnCancel(ctx);
         _torch?.OnCancel(ctx);
+        _breakTask?.OnCancel(ctx);
+        _breakTask = null;
+        _breakStep = -1;
         if (_shaftWalk != null)
         {
             _shaftWalk.OnCancel(ctx);

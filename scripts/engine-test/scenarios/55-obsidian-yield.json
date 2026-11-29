@@ -1,6 +1,6 @@
 {
  "name": "mine_area of an Obsidian crust (4 water buckets poured along a lava pool) and the stone beside it",
- "why": "gear plan: Obsidian yield per bucket, and mining next to a lava pool: the miner used to swing mid-jump over the trench and land in the flood (died 3/3); no_spawns: slimes spawning on the test floor pushed the player into the pool while defending (see 57)",
+ "why": "gear plan: Obsidian yield per bucket, and mining next to a lava pool: the miner used to swing mid-jump over the trench and land in the flood (died 3/3); no_spawns: slimes spawning on the test floor pushed the player into the pool while defending (see 57); since the crust rule (never stand on a crust over the pool) the far crust tiles are skipped as lava risk: 3-4 instead of 5",
  "anchor": {
   "dx": 300
  },
@@ -166,7 +166,7 @@
  "expect": {
   "alive": true,
   "inventory": {
-   "Obsidian": ">=4",
+   "Obsidian": ">=3",
    "Empty Bucket": ">=4"
   }
  }

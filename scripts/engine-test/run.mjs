@@ -125,6 +125,8 @@ async function runScenario(b, sc) {
     if (r.error && sc.benchmark && ((await b.call("get_state")).result?.life ?? 1) <= 0) break;
     if (r.error) {
       if (step.expect_error && r.error.code === step.expect_error) continue;
+      // "may_fail": a refusal is part of the scene (e.g. a bucket pour that made no Obsidian: "nothing to mine there").
+      if (step.may_fail) { notes.push(`${step.method}: ${r.error.code}: ${r.error.message}`); continue; }
       return { failures: [`step ${i} ${step.method}: ${r.error.code}: ${r.error.message}`], wallS: (Date.now() - t0) / 1000 };
     }
     if (step.expect_error) return { failures: [`step ${i} ${step.method}: expected error ${step.expect_error}`] };

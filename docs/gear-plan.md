@@ -106,31 +106,132 @@ Water Buckets work in the Underworld too (verified), so the obsidian can be made
 water carried down. Pour each bucket on fresh lava a few tiles from the last (side-by-side pours made 5 from 4 buckets, a
 single pour on open lava 3). Scoop lava there with an Empty Bucket only to pour it into water (never toward your stand: refused).
 
-### C. Down to the Underworld
+### C. Down to the Underworld (verified: scenario 60)
+
+Pack before going down (home, instance 0): 20+ Lesser Healing Potions, Ironskin (and Regeneration / Archery if any),
+the bow + 999 Wooden Arrows + Jester's / Flaming, the Musket + balls, **150+ Wood Platforms** (the descent and bridges
+use them), 100+ Stone/Dirt Blocks, 50+ Torches, **10-12 Water Buckets + 2 Empty Buckets** (filled at a pond:
+`use_item {item: "Empty Bucket", x, y}` on a water tile, queued back to back), 2 Bottled Water + 2 Waterleaf + a Bottle
+(Obsidian Skin brew down there), an Iron Anvil if the Molten pieces should be made on the spot.
 
 ```
-use_bed / get_state                          # spawn at the jungle base (5781,608)
-explore {direction: "down", distance: 400}   # repeat; digs a 2-wide shaft, stops/relocates at lava and water
-get_state                                    # layer "underworld" from y ~2200
+set_reflexes {auto_defend: true, quick_heal_threshold: 0.4, weapon: "Platinum Bow", ammo: "Jester's Arrow"}
+use_item {item: "Ironskin Potion"}
+explore {direction: "down", distance: 500}   # repeat until get_state.layer == "underworld" (the cap is 500 per call)
 ```
 
-Before going down: Ironskin, Regeneration, Archery, Swiftness potions as available, 20+ Lesser Healing Potions,
-`set_reflexes {quick_heal_threshold: 0.4, auto_defend: true, weapon: "Platinum Bow", ammo: "Jester's Arrow"}`,
-Obsidian Skull equipped, torches, 100+ cheap blocks for bridges.
+What `explore down` does on the way (all fair vision, real swings):
+- a 2-wide shaft; lava/water in or beside it: another column within 20 tiles it can walk to; **deep in rock (no
+  column to walk to) it digs a 3-tall sidestep tunnel 1-8 columns away from the liquid and goes on there** (new; it
+  used to stop with "no shaft column within 20 tiles works ... can't walk there" at the first lava pocket);
+- **the Underworld's roof** (the next row would open a drop longer than a safe fall): it swaps the 2 tiles under the
+  feet for platforms (needs 2), then goes down one platform at a time (a platform under the one it stands on, drop
+  through) until ground comes into view, then walks to dry ground. Over a lava lake with no ground in view it stops
+  ~3 rows above the lava: `"descended from a breakthrough at (x,y) to (x,y): lava at (x,y) a few rows below and no dry
+  ground in view (stand on the platforms; explore left/right or build_platforms toward ground)"`. The platform column
+  stays: it is the ladder back up (`move_to` the shaft top).
 
-### D. In the Underworld
+| Scenario 60 (stone column 150 deep, lava pocket beside the shaft at row 40, lava under it at row 95, ash roof, an open cavern 36 deep, lava basin under the shaft) | Before | Now |
+|---|---|---|
+| result | failed at row 33 (lava beside the shaft, "can't walk there") | 4 runs: reached the cavern floor, 186 rows, 0 damage, 26 platforms, ~168 game s |
+| over an all-lava floor (first version of the scene) | - | stopped on its platform column 3 rows above the lava, unhurt |
+
+Time: ~1 game s per row in rock with torches (150 rows of stone + 36 of descent: 168 s). From the jungle base (y 608)
+to y ~2200 that is roughly 25-30 game minutes in 4 calls; Bone Serpents may come through the walls near the bottom.
+
+### D. In the Underworld (verified: scenarios 61-66)
+
+Every coordinate below comes from `find` / `get_map` at that moment.
 
 ```
-get_map / find {category: "ore"}             # Hellstone glyph 'e'
-mine_vein {x, y}                             # lava-safe as above; read result.skippedReasons ("lava risk")
-find {category: "station"}                   # a Hellforge in a ruined house (Obsidian/Hellstone Brick buildings)
-move_to {x: <beside it>, y}
-craft {item: "Hellstone Bar", count: N}      # 3 Hellstone + 1 Obsidian each
-find {category: "plant"} / mine {x, y}       # Fireblossom (blooming) for Obsidian Skin Potions
+find {category: "plant"}                     # "Fireblossom (blooming)" on ash; plain "Fireblossom" = mature
+mine {x, y}                                  # per herb; then pick_up_items {radius: 12}
+find {category: "ore"}                       # Hellstone (glyph 'e')
+find {category: "station"}                   # "Hellforge" once its house is on screen
+find {category: "block", name: "Obsidian Brick"}   # ruined houses: Obsidian Brick walls, Hellstone Brick floors
 ```
 
-Skipped `lava risk` tiles: drink an Obsidian Skin Potion (Bottled Water + Fireblossom + Waterleaf + Obsidian at a
-placed Bottle / Alchemy Table) and run `mine_vein` again on a remaining tile.
+Obsidian (1 per bar, 20 for the Skull): stand on the shore of a lava pool flush with the floor, pour within 3 tiles of
+your body, then mine the crust with `mine_area` over the pool's rectangle (it only mines what is there; crust tiles out
+of reach from the shore are skipped as `lava risk`, never mined from the crust itself):
+
+```
+move_to {x: <shore x>, y: <floor y - 1>}
+use_item {item: "Water Bucket", x: <shore x + 2>, y: <lava top y - 1>}   # x3 at +2, +3, +4: they queue
+wait {seconds: 3}
+mine_area {x1: <pool x1>, y1: <lava top y - 1>, x2: <pool x2>, y2: <lava top y + 2>}
+```
+
+About 1.5 Obsidian per bucket (scenario 64: 10 pours, 14-16 Obsidian). "nothing a pickaxe can mine in that area": that
+pour made none (it happens), pour again a tile further.
+
+Obsidian Skin Potion (`list_recipes`: Bottled Water + Fireblossom + Waterleaf + Obsidian at a **Placed Bottle**). A
+Bottle only stands on a platform or a table, not on a block: place a platform on the floor first.
+
+```
+place {item: "Wood Platform", x: <floor x>, y: <floor y - 1>}
+place {item: "Bottle", x: <same x>, y: <floor y - 2>}
+move_to {x: <within 3 tiles>, y}
+craft {item: "Obsidian Skin Potion"}         # stations count within 4 tiles sideways, 3 up/down
+use_item {item: "Obsidian Skin Potion"}      # 6 min: Hellstone and lava films don't burn, mine_vein uses wet stands too
+mine_vein {x, y, max: 40}                    # Hellstone; result.skippedReasons "lava risk" without the potion
+move_to {x: <inside the ruined house, beside the Hellforge>, y}
+craft {item: "Hellstone Bar", count: N}      # 3 Hellstone + 1 Obsidian at the Hellforge (never broken: protected)
+place {item: "Iron Anvil", x, y}; craft {item: "Molten Helmet"}   # or carry the bars home
+```
+
+| Scenario 64, end to end in a fake Underworld (natural spawns on, 260 life, ~16 defense, Ironskin, bow auto-defend): 3 Fireblossoms, 10 Water Buckets on 2 pools, Obsidian Skin, 36 Hellstone, 10 bars at a ruined house's Hellforge, Molten Helmet | Runs | Molten Helmet | Deaths | Game time | Damage taken |
+|---|---|---|---|---|---|
+| before the lava fixes | 4 | 4 | 0 | 91-98 s | 48-128; lava 2 x 64 in 3 of 4 runs |
+| with the crust / drops-in-lava fixes | 7 | 6 | 0 | 103-128 s | 0-76, no lava hit |
+| final build (+ no building beside lava, merged feat/v1) | 4 | 3 | 1 (Fire Imp spheres, then knocked into the pool's lava, 2 hits of 64 in 2 more runs) | 93-121 s | 0-171 |
+
+Between those builds the walk from the Hellstone vein to the Hellforge across a just-mined pool also stalled 4 times in
+5 ("stuck at BuildPlatform (x,y) (repeatedly)": the game refused the climbing platform while Obsidian Skin was on; not
+understood, see the open items). Read every walk's result; `build_platforms` over the pool or a detour does it.
+
+Fixed on the way (each was a lava hit or death in these runs):
+- the pick-up sweep after `mine_area` / `mine_vein` walked after an Obsidian drop lying in the pool and died in it (1 run
+  in 3, scenario 66): drops in lava are now only taken from a dry stand within grab range;
+- the miner stood on the Obsidian crust over the pool to reach far crust tiles, and was left on its last tile; the next
+  walk stepped into the lava (64: 2 x 64 damage in 3 of 4 runs): a stand whose floor has the lava's way right under it
+  is never used (`LavaRisk`);
+- bridges were laid into the just-mined crust row next to the lava, which then flowed under the platform (66: 72
+  damage): no tile is placed into an empty cell with visible lava beside it;
+- with Obsidian Skin a thin lava film reads as walkable, and a bridge planned into it was refused by the game every
+  time (the walk stalled 20 s, 64): nothing is planned into lava.
+
+Underworld mobs vs the real loadout, auto-defend on (scenario 61, idle 60 s; 62, while `mine_vein` of 21 Hellstone;
+`no_spawns` with the listed enemies, or natural spawns; 2 runs per row; no deaths anywhere except the melee rows):
+
+| Enemies (61, idle 60 s) | Bow + Jester's: damage / hits | Musket: damage / hits | Light's Bane |
+|---|---|---|---|
+| 2 Fire Imps | 0 / 0 | 0 / 0 | |
+| 2 Demons | 53 / 2 (sickles) | 67 / 2 | |
+| 1 Bone Serpent | 39 / 3.5 | 44 / 3 | 185 / 9.5 |
+| 3 Lava Bats | 78 / 2 | 52 / 1.5 | |
+| 3 Hellbats | 0 / 0 | 0 / 0 | |
+| mixed (Imp, Demon, Hellbat, Bone Serpent) | 186 / 7.5, 1 potion | 90 / 5 | **2 of 2 died** |
+| natural spawns | 35 / 2.5 | 0 / 0 | |
+
+| Enemies (62, while mining 21 Hellstone; bow + Jester's) | Damage / hits | Mined |
+|---|---|---|
+| Fire Imps / Demons / Bone Serpent / Lava Bats / Hellbats | 0 / 101 / 23 / 75 / 9 | 21/21 |
+| mixed | 103 / 6 | 21/21 |
+| natural spawns | 30 / 1.5 | 21/21 |
+
+So: auto-defend with a ranged weapon (bow + Jester's, or the Musket: a little less damage taken in the mixed group)
+keeps the trip safe; never a sword down there (Bone Serpents come through blocks, the sword trades hits). Demons' sickles
+go through blocks and armour (25-36 a hit) and are the main damage, Bone Serpents the most hits.
+
+Voodoo Demons (scenario 63, an ash island 13 wide in a lava lake, the Guide alive): attack and auto-defend hold fire on
+one while lava is under it (feat/v1's VoodooGuard). Holding fire on the centre column alone, auto-defend still brought
+the Wall of Flesh in 3 of 5 runs (the player died each time); now the guard also covers 3 columns either side and
+auto-defend never makes such a demon its target: the Wall came in 1 of 5, and 1 more run lost the player to a Demon's
+knockback into the lava. **In instance 0: when a Voodoo Demon is on screen, walk away from lava edges onto
+wide ground (or into a tunnel) before fighting it, and never fight anything on a narrow strip between lava.** With
+`attack target: "all"` the island runs also lost the player to knockback into the lava twice in 7: prefer
+`strategy: "hold"` beside lava.
 
 ### E. Crafting at home (any anvil)
 
@@ -159,15 +260,16 @@ Musket Balls. Needs coins: sell nothing (no sell tool), so coins come from chest
 ## Still to explore (fair: nothing about the real Underworld is known)
 
 - Where the shaft comes out, where Hellstone veins and ruined houses (Hellforge) are: found by exploring in instance 0.
-- Lava lakes in the Underworld are wide; a `build_platforms` bridge is the way across. A WoF hellbridge (~1000 tiles
-  of platforms = 500 Wood) is a separate project after the gear.
-- Combat with Underworld mobs (Bone Serpents, Fire Imps' Burning Spheres, Hellbats, Lava Slimes, Demons and Voodoo
-  Demons) was not benchmarked here: the gear runs used `no_spawns`. A benchmark scenario with them is the next step if
-  the real trip shows deaths.
+- The WoF hellbridge and fight: [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md) (a Stone Block bridge, the doll
+  thrown with `drop_item direction` from its end).
 - 1 run in ~8 of scenario 54 (immune miner in a flooded corridor) stalls on one tile and is cancelled by the watchdog
   after 20 s ("stuck"); the LLM can call `mine_vein` again.
-- Hellstone that falls deep into lava is lost to the non-immune miner (the sweep only uses dry grab stands).
-- Scenario 55 before `no_spawns`: with slimes spawning on the test floor and only a pickaxe, the player twice ended up in
-  the lava pool during the pours/wait (auto-defend near a lava rim over a fresh Obsidian crust); not reproduced with a bow
-  (57). Fight with a ranged weapon beside lava.
-- Fireblossom harvesting, the Obsidian Skin brew and a placed Bottle were not run in the engine.
+- Voodoo Demon kills over lava are not fully prevented (see D): the safe answer is the player's position.
+- Knockback (Fire Imp spheres, Demon sickles, Bone Serpents) is what still puts the player into lava pools it works
+  beside (scenario 64: 1 death in the final 4 runs). Work pools from their shore with the body 2+ tiles from the edge
+  where possible, and clear the mobs (`attack target: "all"`, `strategy: "hold"`) before pouring and mining.
+- The climbing platform refused next to a just-mined pool with Obsidian Skin on (scenario 64, intermediate build): the
+  same placement worked in a clean scene with the buff and in the same spot once the buff was gone. A clean repro
+  scene is the next step.
+- A Guide Voodoo Doll from a demon killed near the player was always pulled into the inventory in the tests (never fell
+  into the lava); the dolls that did summon the wall came from kills further away.

@@ -196,6 +196,8 @@ instances in parallel. A scenario:
   tiles (`terrainBatches`), for scenes too big for one call (a 1500-wide Underworld bridge over a lava sea).
 - `anchor.below_surface: N` puts the anchor N tiles below the surface layer instead (underground biomes; e.g. the
   Underground Jungle, where Queen Bee is not enraged). `JungleGrass` (any grass) can be placed: dev_setup sets it.
+- A step with `"may_fail": true` doesn't fail the scenario when the bridge refuses it (the error is noted and the
+  next step runs): for steps whose refusal is a normal outcome of the scene (a pour that made no Obsidian to mine).
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
@@ -241,6 +243,12 @@ revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.
 world: mined Hellstone leaves lava there) beside lava, without and with Obsidian Skin (`no_spawns`), bucket Obsidian
 (sky and Underworld), mine_area of an Obsidian crust over a lava pool, Hellforge smelting + Molten Helmet + Obsidian
 Skull crafted and equipped.
+`60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
+into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
+weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);
+move_to across a lava pool (65); bucket Obsidian twice on a flush pool (66). dev_setup extras they use: `life_max`,
+`style` on a tile entry (herbs: `{"tile": "BloomingHerbs", "style": 5}` = a blooming Fireblossom; furniture styles),
+`despawn: ["Guide"]` (remove every NPC of those names, town NPCs too).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

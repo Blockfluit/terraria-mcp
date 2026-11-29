@@ -122,7 +122,10 @@ public sealed class PlaceTask : IGameTask<GameCtx>
             if (++_attempts >= MaxAttempts)
                 return Finish(ctx, GameTaskStatus.Failed,
                     $"{_itemName} wasn't placed at {_target} after {MaxAttempts} attempts (the game refused: blocks need an " +
-                    "adjacent block or wall, furniture needs solid floor and room, nothing may stand in the way, no lava)");
+                    "adjacent block or wall, furniture needs solid floor and room, nothing may stand in the way, no lava)"
+                    + (_createTile == TileID.Bottles
+                        ? $"; a Bottle only stands on a platform or a table/work bench, not on a plain block: place a platform on the floor at ({_target.X},{_target.Y + 1}) first"
+                        : ""));
             return Hold(aimOnly: true);
         }
         _attemptTick++;

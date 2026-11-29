@@ -118,6 +118,7 @@ public static class CombatKit
         bool danger = false;
         float flyer = float.PositiveInfinity;
         var nearby = new List<NPC>();
+        GameTileGrid? grid = null;
         foreach (var n in Main.npc)
         {
             if (!n.active || !TargetRules.IsAttackable(Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
@@ -126,6 +127,10 @@ public static class CombatKit
             if (d <= DodgeTiles) nearby.Add(n);
             if (n.noGravity && d < flyer) flyer = d;
             if (d <= ThreatRules.DangerTiles) danger = true;
+            // A Voodoo Demon over lava is dodged but never made the target: holding fire on a chosen target still let
+            // auto-defend kill it over the lava (engine scenario 63-voodoo-demon-island-defend: the Wall of Flesh came in
+            // 3 of 5 runs; excluded from targeting, 0 of 3), so it is shot only once it is over solid ground.
+            if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
             int sinceContact = TicksSinceContact(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact)) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
