@@ -1,3 +1,4 @@
+using LlmPlayer.Core.Combat;
 using LlmPlayer.Control;
 using LlmPlayer.Core.Build;
 using LlmPlayer.Core.Gather;
@@ -44,8 +45,14 @@ namespace LlmPlayer.Tasks;
 /// call <see cref="OnCancel"/> if the parent is cancelled or abandons it. It finishes cleanly on its own
 /// (keys released, item restored) when it returns Succeeded/Failed.
 /// </summary>
-public sealed class MoveToTask : IGameTask<GameCtx>
+public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 {
+    /// <summary>false (move_to defend: false): auto-defend never pauses this walk to fight (a breakout through a crowd:
+    /// in the Goblin Army engine scenario move_to with auto-defend on stalled 20+ s at the door, fighting each goblin).
+    /// Quick-heal still works.</summary>
+    public bool Defend { get; init; } = true;
+    public bool Uninterruptible => !Defend;
+
     public const int MaxConsecutiveFailures = 5, MaxLearnedReplans = 15;
     private int _learnedReplans;
     private const int UnknownReplanTicks = 120, EntityReplanTicks = 60, RetryDelayTicks = 20, DoorRetryTicks = 10;

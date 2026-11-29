@@ -1,3 +1,4 @@
+using LlmPlayer.Core.Control;
 using System.Text.Json;
 using LlmPlayer.Bridge;
 using LlmPlayer.Config;
@@ -157,8 +158,29 @@ public static class CombatCommands
                 threshold = t;
             }
 
+            // on_respawn: [{method, params}] run by the mod right after a respawn (RespawnPlan); [] clears it.
+            List<PlanStep>? plan = null;
+            if (Params.Has(p, "on_respawn"))
+            {
+                var v = p.GetProperty("on_respawn");
+                if (v.ValueKind != JsonValueKind.Array)
+                    throw new CommandError(ErrorCodes.BadParams, "on_respawn must be an array of {method, params} ([] = none)");
+                plan = new List<PlanStep>();
+                foreach (var e in v.EnumerateArray())
+                {
+                    if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("method", out var m) || m.ValueKind != JsonValueKind.String)
+                        throw new CommandError(ErrorCodes.BadParams, $"on_respawn: {e} is not {{method, params}}");
+                    string ps = e.TryGetProperty("params", out var pv) ? pv.GetRawText() : "{}";
+                    if (m.GetString() == "set_reflexes" && pv.ValueKind == JsonValueKind.Object && pv.TryGetProperty("on_respawn", out _))
+                        throw new CommandError(ErrorCodes.BadParams, "on_respawn: a step may not set on_respawn");
+                    plan.Add(new PlanStep(m.GetString()!, ps));
+                }
+                if (RespawnPlan.Validate(plan) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
+            }
+
             // In memory only (the mod config file keeps the user's own defaults).
             var cfg = LlmConfig.Current;
+            if (plan != null) RespawnRunner.Plan.Set(plan);
             if (autoDefend is { } a) cfg.AutoDefend = a;
             if (threshold is { } th) cfg.QuickHealThreshold = th;
             if (pause is { } pw) cfg.PauseWhenIdle = pw;
@@ -177,6 +199,7 @@ public static class CombatCommands
                 PauseWhenIdle = cfg.PauseWhenIdle,
                 PlatformReserve = MoveToTask.DefaultPlatformReserve,
                 TrashWhenFull = InventorySpace.TrashWhenFull,
+                OnRespawn = RespawnRunner.Plan.Steps.Select(x => x.Method).ToArray(),
                 Note = cfg.PauseWhenIdle && !sp ? "pause_when_idle only works in singleplayer" : null,
             };
         }, isAction: true);

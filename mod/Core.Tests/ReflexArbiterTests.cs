@@ -389,6 +389,17 @@ public class ThreatRulesTests
     }
 
     [Fact]
+    public void Priority_Caster_BeatsAMeleeGoblinAtTheWall()
+    {
+        // A Goblin Sorcerer that teleported in 18 tiles away vs a Thief pushing at the wall 2 tiles away: the Sorcerer.
+        float thief = ThreatRules.Priority(2f, ThreatRules.ClosingSpeed(2f, 0f, -0.1f, 0f));
+        float sorcerer = ThreatRules.Priority(18f, 0f, shooter: true, caster: true);
+        Assert.True(sorcerer < thief);
+        // A plain shooter that far does not.
+        Assert.True(ThreatRules.Priority(18f, 0f, shooter: true) > thief);
+    }
+
+    [Fact]
     public void Priority_MovingAway_CountsAsStill()
     {
         Assert.Equal(10f, ThreatRules.Priority(10f, ThreatRules.ClosingSpeed(10f, 0f, 0.3f, 0f)));

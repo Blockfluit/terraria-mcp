@@ -1,0 +1,1041 @@
+{
+ "name": "Goblin Army camping a spawn bed in a protected house (respawn with 175/300 life among ~14 goblins)",
+ "why": "instance 0: an army camped the spawn bed inside a town house (protected: no building within 20 tiles of the bed) and killed the bot on every respawn, mostly with Archer arrows and Chaos Balls. The scene: a valid house (bed spawn set with use_bed) on a 600-wide stone floor in the sky over the world spawn, the army already arrived (dev_setup invasion), 6 Thieves + 2 Peons + a Warrior at the door (east), 4 Archers + a Sorcerer west (two inside the house), the real kit (Platinum Bow + Jester's/Flaming/Wooden Arrows, Musket, Light's Bane, 4 Healing Potions, Stone, 18 defense, Hermes Boots). The run starts as on a respawn: 175 life at the bed. Variants = whole strategies; ~4 game minutes each. A death ends the run (counted).",
+ "anchor": {
+  "dx": 0
+ },
+ "terrain": [
+  {
+   "x1": -160,
+   "y1": -60,
+   "x2": 460,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -150,
+   "y1": 1,
+   "x2": 450,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "bench_items": [
+  "Tattered Cloth"
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 149,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 300
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Healing Potion",
+    "count": 4
+   },
+   {
+    "name": "Stone Block",
+    "count": 3000
+   },
+   {
+    "name": "Water Bucket",
+    "count": 10
+   },
+   {
+    "name": "Bomb",
+    "count": 84
+   },
+   {
+    "name": "Sticky Bomb",
+    "count": 5
+   },
+   {
+    "name": "Rope",
+    "count": 665
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   },
+   {
+    "name": "Grappling Hook"
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "time": "8:00",
+  "hardmode": false,
+  "god": false,
+  "invasion": "none",
+  "place_tiles": [
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 141,
+    "y2": 0,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 156,
+    "y1": -6,
+    "x2": 156,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 156,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 142,
+    "y1": -5,
+    "x2": 155,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 156,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 144,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": 147,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": 143,
+    "y1": -4,
+    "tile": "Torches"
+   },
+   {
+    "x1": 151,
+    "y1": 0,
+    "tile": "Beds"
+   }
+  ]
+ },
+ "settle_s": 1,
+ "pre_steps": [
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 152,
+    "y": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "invasion": "goblin army",
+    "life": 175,
+    "spawn": [
+     {
+      "npc": "Goblin Thief",
+      "x": 157,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 158,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 159,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 161,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 163,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 165,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Peon",
+      "x": 160,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Peon",
+      "x": 162,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Warrior",
+      "x": 158,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 143,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 145,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Sorcerer",
+      "x": 146,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 130,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 128,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false
+  }
+ ],
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Platinum Bow",
+    "ammo": "Jester's Arrow"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 200
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "stay at the bed, auto-defend bow + Jester's"
+   },
+   {
+    "label": "escape east 24 + shelter box + Light's Bane",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Light's Bane"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 174,
+       "y": 0
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "shelter",
+      "params": {
+       "mode": "box"
+      },
+      "timeout_s": 20,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "defend off, escape east 24 + shelter box, then Light's Bane",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false,
+       "quick_heal_threshold": 0.5
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 174,
+       "y": 0
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "shelter",
+      "params": {
+       "mode": "box"
+      },
+      "timeout_s": 20,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Light's Bane"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "defend off, escape east 24 + shelter hole, then Light's Bane",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false,
+       "quick_heal_threshold": 0.5
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 174,
+       "y": 0
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "shelter",
+      "params": {
+       "mode": "hole"
+      },
+      "timeout_s": 20,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Light's Bane"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "pre-built slit box at x+24, bow + Jester's",
+    "steps": [
+     {
+      "method": "dev_setup",
+      "params": {
+       "x": 174,
+       "y": 0,
+       "place_tiles": [
+        {
+         "x1": 173,
+         "y1": -3,
+         "x2": 176,
+         "y2": -3,
+         "tile": "Stone"
+        },
+        {
+         "x1": 173,
+         "y1": -2,
+         "x2": 173,
+         "y2": 0,
+         "tile": "Stone"
+        },
+        {
+         "x1": 176,
+         "y1": -2,
+         "x2": 176,
+         "y2": 0,
+         "tile": "Stone"
+        },
+        {
+         "x1": 173,
+         "y1": -1,
+         "x2": 173,
+         "y2": -1,
+         "clear": true
+        },
+        {
+         "x1": 176,
+         "y1": -1,
+         "x2": 176,
+         "y2": -1,
+         "clear": true
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "pre-built closed box at x+24, Light's Bane",
+    "steps": [
+     {
+      "method": "dev_setup",
+      "params": {
+       "x": 174,
+       "y": 0,
+       "place_tiles": [
+        {
+         "x1": 173,
+         "y1": -3,
+         "x2": 176,
+         "y2": -3,
+         "tile": "Stone"
+        },
+        {
+         "x1": 173,
+         "y1": -2,
+         "x2": 173,
+         "y2": 0,
+         "tile": "Stone"
+        },
+        {
+         "x1": 176,
+         "y1": -2,
+         "x2": 176,
+         "y2": 0,
+         "tile": "Stone"
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Light's Bane"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "pre-built pillar 22 up at x+24, bow + Jester's",
+    "steps": [
+     {
+      "method": "dev_setup",
+      "params": {
+       "x": 174,
+       "y": -23,
+       "place_tiles": [
+        {
+         "x1": 174,
+         "y1": -22,
+         "x2": 174,
+         "y2": 0,
+         "tile": "Stone"
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "pre-built pillar 12 up at x+24, bow + Jester's",
+    "steps": [
+     {
+      "method": "dev_setup",
+      "params": {
+       "x": 174,
+       "y": -13,
+       "place_tiles": [
+        {
+         "x1": 174,
+         "y1": -12,
+         "x2": 174,
+         "y2": 0,
+         "tile": "Stone"
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "defend off, walk out east 24 (move_to defend:false), then bow + Jester's",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false,
+       "quick_heal_threshold": 0.5
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 174,
+       "y": 0,
+       "defend": false
+      },
+      "timeout_s": 30,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "bow + Jester's, walk out east 24 with auto-defend on",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 174,
+       "y": 0
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 60
+      },
+      "timeout_s": 200
+     }
+    ]
+   },
+   {
+    "label": "pre-built pillar 22 up, attack all hold bow + Jester's",
+    "steps": [
+     {
+      "method": "dev_setup",
+      "params": {
+       "x": 174,
+       "y": -23,
+       "place_tiles": [
+        {
+         "x1": 174,
+         "y1": -22,
+         "x2": 174,
+         "y2": 0,
+         "tile": "Stone"
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow",
+       "strategy": "hold",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow",
+       "strategy": "hold",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow",
+       "strategy": "hold",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     }
+    ]
+   },
+   {
+    "label": "pre-built pillar 16 up, attack all hold bow + Jester's",
+    "steps": [
+     {
+      "method": "dev_setup",
+      "params": {
+       "x": 174,
+       "y": -17,
+       "place_tiles": [
+        {
+         "x1": 174,
+         "y1": -16,
+         "x2": 174,
+         "y2": 0,
+         "tile": "Stone"
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow",
+       "strategy": "hold",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow",
+       "strategy": "hold",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "weapon": "Platinum Bow",
+       "ammo": "Jester's Arrow",
+       "strategy": "hold",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "may_fail": true
+     }
+    ]
+   },
+   {
+    "label": "attack all with Light's Bane",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Light's Bane"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "weapon": "Light's Bane",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0
+      },
+      "run_s": 240,
+      "stop_when_done": true,
+      "may_fail": true
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -87,7 +87,8 @@ public sealed class TaskHost : ModSystem
     private static void OnTick()
     {
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
-        if (ControlState.Driver != Driver.Ai) return;
+        if (ControlState.Driver != Driver.Ai) { RespawnRunner.Plan.Abort(); return; }
+        RespawnRunner.Tick(p);
         bool reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
         if (!reflexOwnsControls && !Runner.IsIdle) Runner.Tick(GameCtx.ForLocalPlayer());
         if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
