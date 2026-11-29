@@ -9,9 +9,10 @@ public enum TileOpKind { Clear, Tile, Liquid, Wall }
 
 /// <summary>One <c>place_tiles</c> entry of dev_setup, normalized (X1 ≤ X2, Y1 ≤ Y2). <see cref="Name"/>: the tile
 /// name (Tile) or water/lava/honey (Liquid). <see cref="Slope"/> / <see cref="Half"/>: the block's shape (Tile only;
-/// Slope as vanilla SlopeType, 0 = none).</summary>
+/// Slope as vanilla SlopeType, 0 = none). <see cref="Style"/>: the placement style (Tile only; -1 = default), e.g. the
+/// herb kind of <c>BloomingHerbs</c> (5 = Fireblossom) or a furniture style.</summary>
 public sealed record TileOp(TileOpKind Kind, int X1, int Y1, int X2, int Y2, string? Name, TileSlope Slope = TileSlope.None,
-    bool Half = false)
+    bool Half = false, int Style = -1)
 {
     public long Count => (long)(X2 - X1 + 1) * (Y2 - Y1 + 1);
 }
@@ -43,9 +44,9 @@ public sealed record BossSummon(string Display, SummonKind Kind, IReadOnlyList<s
 /// <code>
 /// {"x":..,"y":..,                      teleport (feet-left standing tile, like get_state)
 ///  "clear_inventory":true, "items":[{"name":"Wooden Bow","count":1}],
-///  "life":100, "time":"noon"|"dusk"|"midnight"|"dawn"|"HH:MM", "clear_hostiles":true, "clear_items":true,
+///  "life":100, "life_max":260, "time":"noon"|"dusk"|"midnight"|"dawn"|"HH:MM", "clear_hostiles":true, "clear_items":true,
 ///  "forget_map":true,                   forget the revealed map, explore memory and travel trails
-///  "place_tiles":[{"x1":..,"y1":..,"x2":..,"y2":..,"clear":true} | {..,"tile":"Stone","shape":"q"} | {..,"liquid":"water"}],
+///  "place_tiles":[{"x1":..,"y1":..,"x2":..,"y2":..,"clear":true} | {..,"tile":"Stone","shape":"q"} | {..,"tile":"BloomingHerbs","style":5} | {..,"liquid":"water"}],
 ///  "spawn":[{"npc":"King Slime","x":..,"y":..}],
 ///  "boss":"Eater of Worlds" | ["The Twins", ...],   summoned the way the game does (<see cref="Summons"/>)
 ///  "god":true|false,                                 life (and breath) refilled every tick, death prevented; hits counted
@@ -96,7 +97,9 @@ public static class DevSetup
                 bool half = false;
                 if (Params.Has(e, "shape") && !TryShape(Params.String(e, "shape"), out slope, out half))
                     throw Bad($"place_tiles[{i}].shape must be half, down-left, down-right, up-left, up-right (or _ \\ / r q)");
-                op = new TileOp(TileOpKind.Tile, x1, y1, x2, y2, tile.Trim(), slope, half);
+                int style = Params.Int(e, "style", -1);
+                if (style < -1 || style > 1000) throw Bad($"place_tiles[{i}].style must be 0..1000");
+                op = new TileOp(TileOpKind.Tile, x1, y1, x2, y2, tile.Trim(), slope, half, style);
             }
             else
             {

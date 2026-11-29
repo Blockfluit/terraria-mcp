@@ -130,6 +130,16 @@ public static class DevSetupCommands
                 pl.inventory[i].TurnToAir();
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
 
+        if (Params.Has(p, "life_max"))
+        {
+            // Max life as if from Life Crystals (+20, up to 15) and Life Fruit (+5, up to 20): the game recomputes
+            // statLifeMax from these counts every update.
+            int want = Math.Clamp(Params.Int(p, "life_max"), 100, 500);
+            pl.ConsumedLifeCrystals = Math.Min(Player.LifeCrystalMax, (want - 100) / 20);
+            pl.ConsumedLifeFruit = Math.Min(Player.LifeFruitMax, (want - 100 - pl.ConsumedLifeCrystals * 20) / 5);
+            pl.statLifeMax = 100 + pl.ConsumedLifeCrystals * 20 + pl.ConsumedLifeFruit * 5;
+            pl.statLifeMax2 = Math.Max(pl.statLifeMax2, pl.statLifeMax);
+        }
         if (Params.Has(p, "life"))
             pl.statLife = Math.Clamp(Params.Int(p, "life"), 1, pl.statLifeMax2);
         if (Params.Bool(p, "clear_buffs", false))
@@ -258,9 +268,19 @@ public static class DevSetupCommands
                     }
                     n += 4;
                     break;
+                case TileOpKind.Tile when op.Style >= 0 && Main.tileFrameImportant[tileType] && TileObjectSize(tileType) == 1:
+                    // A styled 1x1 object (herbs: ImmatureHerbs / MatureHerbs / BloomingHerbs, style = herb kind,
+                    // 5 = Fireblossom): set the frame directly, vanilla's herb placement is a world-gen/seed rule.
+                    t.ClearTile();
+                    t.HasTile = true;
+                    t.TileType = (ushort)tileType;
+                    t.TileFrameX = (short)(op.Style * 18);
+                    t.TileFrameY = 0;
+                    n++;
+                    break;
                 default:
                     if (t.HasTile && t.TileType != tileType) WorldGen.KillTile(x, y, noItem: true);
-                    if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
+                    if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true, style: Math.Max(0, op.Style));
                     if (!Main.tile[x, y].HasTile && (stacked || (Main.tileSolid[tileType] && !Main.tileFrameImportant[tileType])))
                     {
                         // Grass (JungleGrass for a jungle biome, ...) can't be "placed", only grown on dirt/mud: set it.
@@ -285,6 +305,13 @@ public static class DevSetupCommands
                 t.Slope = (Terraria.ID.SlopeType)(byte)op.Slope;
             }
         return n;
+    }
+
+    /// <summary>1 for 1x1 tiles (herbs), else the object's width x height (TileObjectData).</summary>
+    private static int TileObjectSize(int type)
+    {
+        var d = Terraria.ObjectData.TileObjectData.GetTileData(type, 0);
+        return d == null ? 1 : d.Width * d.Height;
     }
 
     /// <summary>Ammo (arrows, bullets, gel…) into the ammo slots 54-57 when one is free, everything else into 0-49.</summary>
