@@ -48,6 +48,10 @@ next step when the current one is done. Fix or add tools when play shows a real 
   instance N" and then only calls the bridge on that port (reads and actions), never starts/stops/reloads anything.
   Reasons: every client costs ~1-2 GB RAM and a GPU context, starting one can race another for ports and log files,
   and `instance.sh build` writes the shared ModSources/LlmPlayer folder, so builds must be serialized by one owner.
+- Never leave unbounded waits: every background wait loop must be wrapped in `timeout N` (e.g. `timeout 1800 bash -c
+  'until grep -q done log; do sleep 15; done'`); engine tests via `timeout … scripts/engine-test.sh`. Agents get this rule
+  in their prompt. `scripts/stuck-check.sh [--max-min N] [--kill]` finds/kills leftovers (check-all reports them; the main
+  session also runs it periodically). Seen: two agent wait loops polled a dead log for 9+ hours.
 - Play helpers for the main session: `scripts/play/` (see its README); every loop sources `guard.sh` (bridge down ->
   one auto reload, else exit; 30 min cap; stops when not moving) so a crash never leaves a loop spinning unnoticed. Every loop and bridge call must be bounded
   (call.mjs has a hard deadline) and background launches fully detached, so nothing can hang a session.

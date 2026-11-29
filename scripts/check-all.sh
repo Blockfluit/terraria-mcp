@@ -24,4 +24,7 @@ node --test scripts/engine-test/lib.test.mjs >/dev/null 2>&1 || fail "engine-tes
 bash scripts/test-instance.sh >/dev/null 2>&1 || fail "test-instance.sh"
 bash scripts/test-dev-reload.sh >/dev/null 2>&1 || fail "test-dev-reload.sh"
 scripts/check-mod.sh "${1:-main}" 2>&1 | grep -q "compile OK" || fail "mod compile"
+# Leftover background work (unbounded wait loops, old engine tests): reported, not a failure, so it is seen at
+# every commit (seen: two agent wait loops polled a dead log for 9+ hours unnoticed).
+scripts/stuck-check.sh --max-min 120 | sed 's/^/stuck-check: /' | grep -v "nothing running" >&2 || true
 echo "check-all: OK"
