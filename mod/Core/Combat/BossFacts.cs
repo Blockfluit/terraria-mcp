@@ -238,15 +238,19 @@ public static class BossFacts
             + "{x, y, action: \"open\"} unlocks it (the key is used up). Any time of day",
         NaturalSpawn: "never",
         Leaves: "when every player is dead or far away",
-        Stats: "Body 15000 life, defense 26, contact 72: can't be hurt while its head is on; it hops around the room. "
-            + "Head 25000, defense 20, contact 64: Fireballs (18) and eye lasers; once it is down it flies free (can't be "
-            + "hurt) and the body can be hurt. Two Fists 10000 each, defense 28, contact 59: punch out at you on chains "
-            + "(measured in the engine). ENRAGES while you are outside the Underground Jungle (jumps faster; Eye Beams faster): Lihzahrd Brick counts as jungle, so the altar room is fine",
+        Stats: "Body 15000 life, defense 26, contact 72: can't be hurt while its head is on; it hops at you (up to ~20 tiles "
+            + "high, through blocks when it can't see you). Head 25000, defense 20, contact 64: bouncing Fireballs (36, 48 below "
+            + "half; may set you on fire), Eye Beams through blocks (56) from half life; once it is down it flies free (16000, "
+            + "can't be hurt, Eye Beams) and the body can be hurt. Two Fists 10000 each, defense 28, contact 59: punch straight "
+            + "at you from across the room (~1-1.5 tiles/tick, 30-47 tiles out), through blocks. ENRAGES outside the Underground "
+            + "Jungle (jumps faster, Eye Beams faster): the temple counts as jungle (engine: the Lihzahrd room reads biome jungle)",
         Tips: new[]
         {
-            "Temple: walks never step on pressure plates (they fire the darts, flames, spears and spiky balls) and never break Lihzahrd Bricks (pick power 210: only after Golem). Unseen plates in the dark are a risk: light the corridor or drink a Dangersense Potion (plates and traps show in the dark).",
-            "attack target \"boss\": it shoots the head while the body can't be hurt, then the body; hands_first shoots a fist first. See docs/bosses/golem.md for the measured strategy and arena.",
-            "Drops: Picksaw (pick power 210: Lihzahrd Bricks) or a weapon (Stynger, Possessed Hatchet, Sun Stone, Eye of the Golem, Heat Ray, Staff of Earth, Golem Fist), Beetle Husks, Greater Healing Potions; Martian Madness and the Lunatic Cultist come after.",
+            "Temple: walks never step on pressure plates (they fire the darts, flames, spears and spiky balls) and never break Lihzahrd Bricks (pick power 210: only after Golem). explore lights dark corridors with torches; a Dangersense Potion shows plates and traps in the dark (engine: both walked a trapped corridor without a hit).",
+            "Arena (engine-benchmarked): a full-width platform row ~28 tiles above the altar room's floor (Golem can't jump that high) and a ladder of platforms beside the altar (3 wide, every 4 rows) built BEFORE the summon. On the floor every fight was lost (0 of 33, 0 of 6 with the best kit); from the row 6 of 7, end to end 2 of 3.",
+            "Flow: drink the buffs, collect {x, y, allow_boss_summon: true} on the altar, set_reflexes auto_defend false, move_to the row (up the ladder), set_reflexes auto_defend true, then attack target \"boss\", weapon Venus Magnum (or Megashark), ammo Chlorophyte Bullet, strategy auto, target_part hands_first, heal_below 0.6, retreat_below 0, arena = the room's columns. ~1.5-2 minutes.",
+            "Kit: Chlorophyte (ranged) armour, wings + Lightning Boots, 500 life, Ranger Emblem, Cross Necklace, Philosopher's Stone, Greater Healing Potions, Ironskin/Regeneration/Endurance/Swiftness/Wrath/Rage/Lifeforce, Heart Lantern + Campfire. See docs/bosses/golem.md.",
+            "Drops: Picksaw (pick power 210: Lihzahrd Bricks) or a weapon (Stynger, Possessed Hatchet, Sun Stone, Eye of the Golem, Heat Ray, Staff of Earth, Golem Fist), Beetle Husks, Greater Healing Potions.",
         });
 
     public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera, Golem };
