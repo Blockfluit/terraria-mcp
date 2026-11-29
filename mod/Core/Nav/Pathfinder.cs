@@ -1224,6 +1224,7 @@ public static class Pathfinder
                 // Mid-air (e.g. the start while jumping): the only thing that can happen is falling. A start hanging on a
                 // rope (a ride that was interrupted) may also ride on.
                 if (ni == 0) Climb(ni, x, y, builds, hanging: true);
+                if (ni == 0) RopeExtend(ni, x, y, builds);
                 if (FallScan(x, y, out int ly, out bool lq) && (lq || FallOk(ly - y)))
                     Add(ni, x, ly, builds, false, FallCost(ly - y), MoveKind.Fall);
                 return;
@@ -1275,6 +1276,40 @@ public static class Pathfinder
                 }
                 if (!ok) continue;
                 Add(ni, tx, ly, builds, false, RopeBase + RopePerRow * d, MoveKind.RopeDown, wx: col, wy: ly, hasWork: true);
+            }
+        }
+
+        /// <summary>
+        /// The start hangs on a rope that ends over a drop (a ride that stopped there; seen in play: a rope ending 25+ rows
+        /// over the floor was a dead end): with rope in the inventory, hang it on below the rope's end down to the known
+        /// dry floor under the hanging body and slide down (a RopeDown step the follower starts from the hang). Every
+        /// cell on the way known plain air; one rope per row from the rope's end to the landing's feet row.
+        /// </summary>
+        private void RopeExtend(int ni, int x, int y, int builds)
+        {
+            if (_p.RopeCount <= 0 || !_o.AllowBuild) return;
+            for (int col = x; col <= x + 1; col++)
+            {
+                int probe = int.MinValue;
+                for (int r = y - 3; r <= y - 2 && probe == int.MinValue; r++)
+                    if (RopeCell(col, r)) probe = r;
+                if (probe == int.MinValue) continue;
+                int rb = probe;
+                while (rb - probe < MaxClimbRun && RopeCell(col, rb + 1)) rb++;
+                int ly = int.MinValue;
+                for (int f = y + 1; f - y <= MaxClimbRun; f++)
+                {
+                    if (!RideCell(x, f)) break;
+                    if (HasSupport(x, f)) { ly = f; break; }
+                }
+                if (ly == int.MinValue || ly <= rb) continue; // no known floor / the rope reaches it (Climb rides it)
+                if (ly - rb > _p.RopeCount) continue;
+                bool free = true;
+                for (int r = rb + 1; r <= ly && free; r++)
+                    free = (_t.F(col, r) & (TileCache.Plat | TileCache.Occupied)) == 0;
+                if (!free) continue;
+                Add(ni, x, ly, builds, false, RopeBase + RopePerRow * (ly - y), MoveKind.RopeDown, wx: col, wy: ly, hasWork: true);
+                return;
             }
         }
 

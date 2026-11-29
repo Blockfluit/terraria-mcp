@@ -1076,6 +1076,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string? reason)
     {
         Reason = status == GameTaskStatus.Failed && ExplainFailure != null ? ExplainFailure(reason) : reason;
+        // Failed while hanging on a rope: say where and what works from there (seen in play: taken for a dead end).
+        if (status == GameTaskStatus.Failed && !ctx.Player.dead && ctx.Player.velocity.Y == 0f)
+        {
+            var hp = ctx.Player;
+            if (RopeHang.Look(ctx.Grid, NavMath.FromPixels(hp.position.X, hp.position.Y, hp.velocity.X, hp.velocity.Y, hp.height)) is { } hv)
+                Reason = $"{Reason} | {RopeHang.Note(hv, HeldItemLease.RopeCount(hp))}";
+        }
         Cleanup(ctx);
         return status;
     }

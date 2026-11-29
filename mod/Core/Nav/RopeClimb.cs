@@ -113,8 +113,19 @@ public sealed class RopeClimb
         return r;
     }
 
+    /// <summary>The body already hangs on the rope in the column (a ride that stopped, a rope that ends over a drop):
+    /// no rigging, no grab; the rope is hung on below its end from the hang and slid down (rigTop = the grab row).
+    /// Seen in play: hanging on a rope that ended 25+ rows over the floor, nothing could go on down.</summary>
+    public bool StartHanging { get; init; }
+    private bool _started;
+
     public RopeStatus Tick(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
     {
+        if (StartHanging && !_started)
+        {
+            _started = true;
+            _phase = 3;
+        }
         intent = default;
         WantsPickaxe = false;
         WantsPlatform = false;

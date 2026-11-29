@@ -659,8 +659,11 @@ public sealed class PathFollower
         if (_rope == null)
         {
             int dir = Math.Sign(step.Pos.X - s.X);
-            _rope = new RopeClimb(w.X, s.Y, s.Y - 2, Math.Min(s.Y + 3, w.Y), w.Y, w.Y - s.Y + 2,
-                dir > 0 ? w.X + 0.15f : w.X - 0.4f, grabWithUp: false, _ropeReach);
+            // Already hanging on the rope (the walk started on it): hang it on below its end from here.
+            _rope = RopeRide.Hanging(k, grid) && RopeClimb.CentreColumn(k) == w.X
+                ? new RopeClimb(w.X, s.Y, RopeClimb.GrabRow(k), s.Y, w.Y, w.Y - s.Y + 2, k.X, grabWithUp: true, _ropeReach) { StartHanging = true }
+                : new RopeClimb(w.X, s.Y, s.Y - 2, Math.Min(s.Y + 3, w.Y), w.Y, w.Y - s.Y + 2,
+                    dir > 0 ? w.X + 0.15f : w.X - 0.4f, grabWithUp: false, _ropeReach);
         }
         var st = _rope.Tick(k, grid, ref intent);
         _ropeWorking = _rope.Working;

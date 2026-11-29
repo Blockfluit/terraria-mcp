@@ -227,6 +227,13 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
 
     private GameTaskStatus Decide(GameCtx ctx, TilePoint here)
     {
+        // Hanging on a rope (the walk here ended on it, or it ends over a drop): a valid start, never a stand to dig from.
+        if (_dir == ExploreDirection.Down && FromHang(ctx, here) is { } hung) return hung;
+        if (_dir == ExploreDirection.Down && _hangFloor is { } hf)
+        {
+            if (SolidUnder(ctx, here) || here.Y >= hf.Y || ++_hangLegs > MaxHangLegs) _hangFloor = null;
+            else return StartLeg(hf, Along(here - _origin!.Value));
+        }
         bool hasTarget = PickTarget(ctx, here, out var target);
         int power = HeldItemLease.PickPower(ctx.Player);
         bool canDig = _allowDig && power > 0 && !Surface;
@@ -613,6 +620,50 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
         _shaftTop = _shaftStand = null;
         _mode = $"hanging a rope at {here} over the drop";
         return true;
+    }
+
+    private int _hangTries, _hangLegs;
+    private TilePoint? _hangFloor;
+    private const int MaxHangTries = 3, MaxHangLegs = 8;
+
+    /// <summary>
+    /// The player hangs still on a rope (<see cref="RopeHang"/>): go on down from the hang. The rope reaches a floor or
+    /// ends within a safe fall of one: a leg rides it. Else, with rope in the inventory: hang it on below the rope's end
+    /// and slide down (<see cref="RopeClimb.StartHanging"/>). Else, with a known floor and platforms/blocks: a leg builds
+    /// down. Else fail with the way out. Seen in play: "no shaft column within 20 tiles works (… would drop 25 tiles)"
+    /// from a hang over a cave, for explore down and dig_shaft alike. Null: not hanging (or tried enough).
+    /// </summary>
+    private GameTaskStatus? FromHang(GameCtx ctx, TilePoint here)
+    {
+        var p = ctx.Player;
+        if (_hangTries >= MaxHangTries || p.velocity.Y != 0f) return null;
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        if (RopeHang.Look(ctx.Grid, k) is not { } v) return null;
+        _hangTries++;
+        var profile = ProfileBuilder.From(p);
+        int ropes = HeldItemLease.RopeCount(p);
+        switch (RopeHang.Choose(v, profile.SafeFallTiles, profile.NoFallDamage, ropes, HeldItemLease.BuildItemCount(p)))
+        {
+            case HangWay.Extend:
+                int slot = HeldItemLease.RopeSlot(p);
+                _rope = new RopeClimb(v.Col, here.Y, RopeClimb.GrabRow(k), here.Y, null, v.RopeBottom - here.Y + ropes, k.X, grabWithUp: true,
+                    ToolReach.Of(p, slot) ?? ReachSpec.Vanilla(0)) { StartHanging = true, PlatformsOk = HeldItemLease.PlatformCount(p) >= 2 };
+                _ropeFrom = here;
+                _ropePlatforms = HeldItemLease.PlatformCount(p);
+                _shaftTop = _shaftStand = null;
+                _mode = $"hanging on the rope at {here}: hanging more rope below its end (y={v.RopeBottom})";
+                RecentEvents.Add($"explore: started hanging on a rope that ends at y={v.RopeBottom}"
+                    + (v.Drop is int d ? $", {d} rows over the floor" : " over a drop") + ": hanging more rope below it");
+                return GameTaskStatus.Running;
+            case HangWay.Ride:
+            case HangWay.Build:
+                // A leg cut short (a torch placed on the way) leaves the body on its platforms over the drop: the next
+                // legs go on to the same floor (Decide), never dig the platforms out.
+                _hangFloor = new TilePoint(v.Hang, v.FloorFeet!.Value);
+                return StartLeg(new TilePoint(v.Hang, v.FloorFeet!.Value), Along(here - _origin!.Value));
+            default:
+                return Fail(RopeHang.StuckReason(v));
+        }
     }
 
     /// <summary>The row under the body's floor is known open air in both columns (a 1-tile floor over a cave).</summary>
