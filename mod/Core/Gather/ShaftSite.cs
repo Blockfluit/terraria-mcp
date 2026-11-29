@@ -13,7 +13,13 @@ public sealed record ShaftRejection(TilePoint Stand, string Why, bool Liquid);
 /// step or two away and lining the hitbox up does it). Without work, Plan.Stop is the stop under the player's own
 /// column (Dark: light it and choose again) and <see cref="Why"/> explains, when set, why no other column was taken.
 /// </summary>
-public sealed record ShaftChoice(DigPlan Plan, bool Walk, string? Why, IReadOnlyList<ShaftRejection> Rejected);
+public sealed record ShaftChoice(DigPlan Plan, bool Walk, string? Why, IReadOnlyList<ShaftRejection> Rejected)
+{
+    /// <summary>A sidestep (<see cref="ShaftSite.Sidestep"/>): <see cref="Plan"/>'s tiles are a short tunnel at the
+    /// body's height, dug from where the player stands; then walk into it to this stand and choose again (its shaft
+    /// was checked clean).</summary>
+    public TilePoint? SidestepTo { get; init; }
+}
 
 /// <summary>
 /// Where to dig a shaft down. Seen in game (surface jungle): explore down failed at once with "liquid below at
@@ -111,12 +117,83 @@ public static class ShaftSite
             }
         }
 
+        // Inside a shaft (no walkable column beside it) with liquid in the way: dig a few columns to the side first.
+        if (Sidestep(g, here, chunkRows, lookRows, pickPower, safeFall, noFallDamage, blocked, rejected) is { } side) return side;
         if (fallback is { } fb) return new ShaftChoice(fb.Chunk, NeedsWalk(g, here, fb.Stand), null, rejected);
         // Nothing to dig: the own column's stop when it had no work itself (protected, too hard, dark…: the caller may
         // handle those), else what its deeper look found (null when memory or a wet stand ruled it out); Why says more.
         var stop = own is { HasWork: false } ? own.Stop : ownLook;
         var none = new DigPlan(here, Array.Empty<TilePoint>(), stop);
         return new ShaftChoice(none, false, Explain(rejected, reach), rejected);
+    }
+
+    /// <summary>Columns a sidestep tunnel may dig (2..this).</summary>
+    public const int SidestepMax = 8;
+
+    /// <summary>
+    /// A hellevator meets a lava (or water) pocket beside or under the shaft deep in rock: no column is walkable, so
+    /// <see cref="Choose"/>'s walk candidates are all out. A player digs a few tiles sideways, away from it, and goes on
+    /// down there. Only when some rejection was for liquid: the nearest stand <c>d</c> = 2..<see cref="SidestepMax"/>
+    /// columns over (left first per distance) whose 3-tall tunnel from here (<see cref="DigPlanner.Tunnel"/>: every
+    /// tile known, diggable, no liquid above, below or ahead) has no stop, whose stand is dry and whose shaft, looked
+    /// <c>lookRows</c> deep, is clean (no liquid, no unseen tile touching liquid, has work). The plan's tiles are the
+    /// tunnel; <see cref="ShaftChoice.SidestepTo"/> the stand.
+    /// </summary>
+    public static ShaftChoice? Sidestep(ITileGrid g, TilePoint here, int chunkRows, int lookRows, int pickPower, int safeFall,
+        bool noFallDamage, Func<TilePoint, bool>? blocked, List<ShaftRejection> rejected)
+    {
+        if (!rejected.Any(r => r.Liquid)) return null;
+        if (!Pathfinder.CanStand(g, here)) return null;
+        for (int d = 2; d <= SidestepMax; d++)
+            foreach (int sign in new[] { -1, 1 })
+            {
+                var s = new TilePoint(here.X + sign * d, here.Y);
+                if (blocked?.Invoke(s) == true) continue;
+                var tunnel = DigPlanner.Tunnel(g, here, sign, d, d, pickPower);
+                if (tunnel.Stop != null || !tunnel.HasWork) continue;
+                // The tunnel must reach s's body columns: d columns from the body's edge.
+                int far = sign < 0 ? s.X : s.X + 1;
+                if (!tunnel.Tiles.Any(t => t.X == far) && g.Get(far, here.Y).BlocksBody) continue;
+                if (!g.Get(s.X, s.Y + 1).IsStandable && !g.Get(s.X + 1, s.Y + 1).IsStandable) continue;
+                if (WetStand(g, s) != null) continue;
+                var look = DigPlanner.ShaftDown(g, s, lookRows, pickPower, safeFall, noFallDamage);
+                if (look.Stop is { Kind: DigStopKind.Liquid or DigStopKind.Lava }) continue;
+                if (look.Stop is { Kind: DigStopKind.Dark } dark && LiquidBeside(g, dark.At) != null) continue;
+                if (look.Stop is { } other && other.Kind != DigStopKind.Dark) continue;
+                if (!DigPlanner.ShaftDown(g, s, chunkRows, pickPower, safeFall, noFallDamage).HasWork) continue;
+                return new ShaftChoice(tunnel, false, null, rejected) { SidestepTo = s };
+            }
+        // Rock further out is unseen (dark): dig the known part of the tunnel away from the liquid and look again
+        // from its end (a torch there lights the next stretch).
+        if (NearestLiquidX(g, here, lookRows) is not { } lx) return null;
+        int away = lx >= here.X + 1 ? -1 : 1; // liquid under/right of the body's centre: go left
+        var part = DigPlanner.Tunnel(g, here, away, SidestepMax, SidestepMax, pickPower);
+        if (part.Stop is not { Kind: DigStopKind.Dark } || part.Tiles.Count == 0) return null;
+        int edge = away < 0 ? part.Tiles.Min(t => t.X) : part.Tiles.Max(t => t.X);
+        var end = new TilePoint(away < 0 ? edge : edge - 1, here.Y);
+        if (end.X == here.X || blocked?.Invoke(end) == true || WetStand(g, end) != null) return null;
+        // Only whole columns the body fits in: every tile of the end's body columns is in the plan or already open.
+        for (int x = end.X; x <= end.X + 1; x++)
+            for (int y = here.Y - 2; y <= here.Y; y++)
+                if (g.Get(x, y).BlocksBody && !part.Tiles.Contains(new TilePoint(x, y))) return null;
+        if (!g.Get(end.X, end.Y + 1).IsStandable && !g.Get(end.X + 1, end.Y + 1).IsStandable) return null;
+        return new ShaftChoice(part, false, null, rejected) { SidestepTo = end };
+    }
+
+    /// <summary>X of the known liquid tile nearest the body (columns ±<see cref="SidestepMax"/>+2, rows from the feet
+    /// to <paramref name="lookRows"/>+2 below).</summary>
+    private static int? NearestLiquidX(ITileGrid g, TilePoint here, int lookRows)
+    {
+        int? best = null;
+        int bestD = int.MaxValue;
+        for (int y = here.Y - 2; y <= here.Y + lookRows + 2; y++)
+            for (int x = here.X - SidestepMax - 2; x <= here.X + SidestepMax + 3; x++)
+                if (g.Get(x, y).Kind is TileKind.Water or TileKind.Honey or TileKind.Lava)
+                {
+                    int d = Math.Abs(2 * x - (2 * here.X + 1)) + 2 * Math.Abs(y - here.Y);
+                    if (d < bestD) { bestD = d; best = x; }
+                }
+        return best;
     }
 
     /// <summary>"no shaft column within N tiles works: …": the own column's problem and the nearest dry column

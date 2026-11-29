@@ -14,7 +14,7 @@ for i in $(seq 1 ${LEGS:-15}); do
     h=$($C find "{\"category\":\"block\",\"name\":\"$n\",\"radius\":120}" | head -1 | grep -o '"x":[0-9]*,"y":[0-9]*' | head -1)
     [ -n "$h" ] && { echo "FOUND $n at $h"; exit 0; }
   done
-  out=$($C explore_caves "{\"radius\":150,\"max_seconds\":120,\"stop_on\":[\"life_crystal\",\"life_fruit\"]${STEER:+,$STEER}}" 260 | grep -E "DONE|TIMEOUT|code")
+  out=$($C explore_caves "{\"radius\":150,\"max_seconds\":${CAVE_S:-120},\"stop_on\":[\"life_crystal\",\"life_fruit\",\"larva\"]${STEER:+,$STEER}}" 260 | grep -E "DONE|TIMEOUT|code")
   s=$(st); echo "leg $i: $(echo "$out" | grep -o '"reason":"[^"]*"' | head -1 | cut -c1-120) $(echo "$s" | grep -o '"x":[0-9]*,"y":[0-9]*\|"layer":"[^"]*"\|"biome":"[^"]*"\|"life":[0-9]*\|"timeOfDay":"[^"]*"' | head -5 | tr '\n' ' ')"
   echo "$out" | grep -q 'found a Life' && { xy=$(echo "$out" | grep -o '"stoppedAt":{[^}]*}' | grep -o '"x":[0-9]*,"y":[0-9]*'); echo "  LIFE item $xy"; x=$(echo "$xy" | grep -o '"x":[0-9]*' | cut -d: -f2); y=$(echo "$xy" | grep -o '"y":[0-9]*' | cut -d: -f2); $C mine "{\"x\":$x,\"y\":$y}" 200 | grep DONE | grep -o '"status":"[a-z]*"' | sed 's/^/  collect: /'; }
   if echo "$out" | grep -q "couldn't get underground"; then

@@ -239,7 +239,9 @@ public class VoodooGuardTests
     {
         var g = new GridBuilder(10, 30).Fill(0, 20, 4, 29, 'L').Fill(5, 20, 9, 29, '#').Parse().Grid;
         Assert.True(VoodooGuard.LavaBelow(g, 2, 5));
-        Assert.False(VoodooGuard.LavaBelow(g, 7, 5));
+        Assert.False(VoodooGuard.LavaBelow(g, 8, 5, drift: 3)); // columns 5..11: ground (past the grid's edge too)
+        Assert.True(VoodooGuard.LavaBelow(g, 7, 5));             // column 4 (lava) is within the drift
+        Assert.False(VoodooGuard.LavaBelow(g, 7, 5, drift: 0));
         Assert.True(VoodooGuard.HoldFire(true, guideAlive: true, lavaBelow: true));
         Assert.False(VoodooGuard.HoldFire(true, guideAlive: false, lavaBelow: true)); // no Guide: no summon
         Assert.False(VoodooGuard.HoldFire(false, guideAlive: true, lavaBelow: true));

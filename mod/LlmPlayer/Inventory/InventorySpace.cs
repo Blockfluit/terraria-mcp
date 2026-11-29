@@ -61,12 +61,14 @@ public static class InventorySpace
     {
         if (++_ticks < ScanTicks) return;
         _ticks = 0;
+        // Keep two slots free: digging refills a single freed slot with new Mud/Dirt before a valuable drop gets it
+        // (seen: an Emerald left behind right after the junk rule had trashed a stack).
+        if (FreeSlots(p) < 2 && KeepSlotFree(p)) return;
         if (FreeSlots(p) > 0) return; // a free slot takes anything
         // Keep a slot free: with the inventory full, one listed junk stack goes to the trash right away, so whatever
         // drops next (a Life Crystal, Stingers, a key) fits. Seen in game: explore_caves left a mined Life Crystal and
         // Stingers on the ground while 700 listed Mud Blocks filled a slot (the per-item rule below only fires for
         // items it rates valuable, at most MaxTrashesPerTask per task).
-        if (KeepSlotFree(p)) return;
         var (px, py) = StateReader.StandingTile(p);
         long r2 = (long)NearRadius * NearRadius;
         for (int i = 0; i < Main.maxItems; i++)

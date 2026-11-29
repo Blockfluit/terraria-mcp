@@ -63,11 +63,14 @@ public static class DevSetupCommands
                 {
                     pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.damage,
                 }).ToList(),
-                // The player's own shots (arrows, bullets): where they fly and whether they hit (aim debugging).
-                OwnShots = Main.projectile.Where(pr => pr.active && pr.friendly && pr.owner == Main.myPlayer && !pr.minion).Select(pr => new
+                // The player's own projectiles (where a Daedalus Stormbow volley starts, how arrows fly and whether they
+                // reach the target: aim debugging); minions and sentries are flagged.
+                Own = Main.projectile.Where(pr => pr.active && pr.friendly && pr.owner == pl.whoAmI).Select(pr => new
                 {
-                    pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.timeLeft,
+                    pr.type, pr.identity, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.timeLeft,
+                    Minion = pr.minion || pr.sentry,
                 }).ToList(),
+                Cursor = new { X = (Main.mouseX + Main.screenPosition.X) / 16f, Y = (Main.mouseY + Main.screenPosition.Y) / 16f },
             };
         }, isAction: false);
     }
@@ -85,6 +88,8 @@ public static class DevSetupCommands
         var bosses = DevSetup.ParseBosses(p);
         bool? god = Params.Has(p, "god") ? Params.Bool(p, "god", false) : null;
         bool? noSpawns = Params.Has(p, "no_spawns") ? Params.Bool(p, "no_spawns", false) : null;
+        // hardmode: Main.hardMode in this throwaway world (hardmode spawns and boss behaviour; no V-stripe conversion).
+        bool? hardmode = Params.Has(p, "hardmode") ? Params.Bool(p, "hardmode", false) : null;
         var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
         var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
@@ -96,6 +101,14 @@ public static class DevSetupCommands
             day = d;
         }
         var itemTypes = items.Select(i => (Spec: i, Type: ItemType(i.Name))).ToList();
+        // wear: armour pieces and accessories put straight into the equipment slots (the old ones are removed).
+        var wearTypes = new List<int>();
+        if (Params.Has(p, "wear"))
+        {
+            var arr = p.GetProperty("wear");
+            if (arr.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, "wear must be an array of item names");
+            foreach (var e in arr.EnumerateArray()) wearTypes.Add(ItemType(e.GetString() ?? ""));
+        }
         var npcTypes = spawns.Select(s => (Spec: s, Type: NpcType(s.Npc))).ToList();
         var tileTypes = tiles.Select(t => t.Kind == TileOpKind.Tile ? TileType(t.Name!) : t.Kind == TileOpKind.Wall ? WallType(t.Name!) : -1).ToList();
         bool teleport = Params.Has(p, "x") || Params.Has(p, "y");
@@ -140,6 +153,19 @@ public static class DevSetupCommands
             foreach (var pr in Main.projectile)
                 if (pr.active && pr.hostile) pr.active = false;
         }
+        // despawn: every NPC of these names, town NPCs included (e.g. the Guides earlier runs spawned for the WoF rule).
+        if (Params.Has(p, "despawn") && p.GetProperty("despawn").ValueKind == JsonValueKind.Array)
+            foreach (var e in p.GetProperty("despawn").EnumerateArray())
+            {
+                if (e.ValueKind != JsonValueKind.String) continue;
+                int type = NpcType(e.GetString()!);
+                foreach (var n in Main.npc)
+                    if (n.active && n.type == type)
+                    {
+                        n.active = false;
+                        cleared++;
+                    }
+            }
         if (Params.Bool(p, "clear_items", false))
             foreach (var it in Main.item)
                 it.active = false;
@@ -157,6 +183,7 @@ public static class DevSetupCommands
             for (int i = 0; i < 58; i++)
                 pl.inventory[i].TurnToAir();
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
+        var worn = wearTypes.Count > 0 || Params.Has(p, "wear") ? Wear(pl, wearTypes) : null;
 
         // life_max: the character's base max life (Life Crystals/Fruit), e.g. the real character's 200.
         if (Params.Has(p, "life_max"))
@@ -183,6 +210,7 @@ public static class DevSetupCommands
         foreach (var (spec, type) in buffTypes) pl.AddBuff(type, spec.Seconds * 60);
         if (god is { } gd) DevGodPlayer.Set(gd);
         if (noSpawns is { } ns) DevSpawnControl.NoSpawns = ns;
+        if (hardmode is { } hm) Main.hardMode = hm;
 
         var spawned = new List<object>();
         foreach (var (spec, type) in npcTypes)
@@ -202,10 +230,12 @@ public static class DevSetupCommands
             TilesFailed = failed.Count == 0 ? null : failed.Take(10).ToList(),
             HostilesCleared = cleared,
             Items = given,
+            Worn = worn,
             Spawned = spawned,
             Bosses = summoned,
             Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
             God = DevGodPlayer.On,
+            Main.hardMode,
             Position = new { X = sx, Y = sy },
             Life = pl.statLife,
         };
@@ -241,6 +271,23 @@ public static class DevSetupCommands
             .ToList();
         if (spawned.Count == 0 && note == null) note = "nothing spawned (the game's own conditions refused it)";
         return new { Boss = summon.Display, Spawned = spawned, Note = note };
+    }
+
+    /// <summary>Armour into slots 0-2 (by the piece it is), accessories into 3-9 in order; the rest are emptied.</summary>
+    private static object Wear(Player pl, List<int> types)
+    {
+        for (int i = 0; i < 10; i++) pl.armor[i].TurnToAir();
+        int acc = 3;
+        var names = new List<string>();
+        foreach (int t in types)
+        {
+            var it = new Item(t);
+            int slot = it.headSlot >= 0 ? 0 : it.bodySlot >= 0 ? 1 : it.legSlot >= 0 ? 2 : it.accessory ? acc++ : -1;
+            if (slot < 0 || slot > 9) throw new CommandError(ErrorCodes.BadParams, $"wear: {it.Name} is not armour or an accessory (or too many accessories)");
+            pl.armor[slot] = it;
+            names.Add(it.Name);
+        }
+        return names;
     }
 
     private static int BuffType(string name)
@@ -297,9 +344,19 @@ public static class DevSetupCommands
                     }
                     n += 4;
                     break;
+                case TileOpKind.Tile when op.Style >= 0 && Main.tileFrameImportant[tileType] && TileObjectSize(tileType) == 1:
+                    // A styled 1x1 object (herbs: ImmatureHerbs / MatureHerbs / BloomingHerbs, style = herb kind,
+                    // 5 = Fireblossom): set the frame directly, vanilla's herb placement is a world-gen/seed rule.
+                    t.ClearTile();
+                    t.HasTile = true;
+                    t.TileType = (ushort)tileType;
+                    t.TileFrameX = (short)(op.Style * 18);
+                    t.TileFrameY = 0;
+                    n++;
+                    break;
                 default:
                     if (t.HasTile && t.TileType != tileType) WorldGen.KillTile(x, y, noItem: true);
-                    if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
+                    if (!t.HasTile) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true, style: Math.Max(0, op.Style));
                     if (!Main.tile[x, y].HasTile && (stacked || (Main.tileSolid[tileType] && !Main.tileFrameImportant[tileType])))
                     {
                         // Grass (JungleGrass for a jungle biome, ...) can't be "placed", only grown on dirt/mud: set it.
@@ -324,6 +381,13 @@ public static class DevSetupCommands
                 t.Slope = (Terraria.ID.SlopeType)(byte)op.Slope;
             }
         return n;
+    }
+
+    /// <summary>1 for 1x1 tiles (herbs), else the object's width x height (TileObjectData).</summary>
+    private static int TileObjectSize(int type)
+    {
+        var d = Terraria.ObjectData.TileObjectData.GetTileData(type, 0);
+        return d == null ? 1 : d.Width * d.Height;
     }
 
     /// <summary>Ammo (arrows, bullets, gel…) into the ammo slots 54-57 when one is free, everything else into 0-49.</summary>

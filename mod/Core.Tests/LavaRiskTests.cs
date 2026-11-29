@@ -143,4 +143,28 @@ public class LavaSourcePathTests
         var r = Pathfinder.FindPath(g, m['S'], m['G'], new(PickPower: 65), new());
         Assert.False(r.Success && r.Steps.Any(s => s.Kind == MoveKind.Dig && s.WorkTile is { X: 6 }));
     }
+
+    [Fact]
+    public void ObsidianCrustOverAPool_IsNeverAStand_TheShoreIs()
+    {
+        // Ash shore (x 0..7), a 1-row crust (x 8..15, row 6) over lava (rows 7..8), shore again from x 16.
+        var (g, _) = ArrayTileGrid.Parse(new[]
+        {
+            "..........................",
+            "..........................",
+            "..........................",
+            "..........................",
+            "..........................",
+            "..........................",
+            "##########################",
+            "########LLLLLLLL##########",
+            "########LLLLLLLL##########",
+            "##########################",
+        });
+        var target = new TilePoint(12, 6); // a crust tile: lava under it
+        var region = LavaRisk.FlowRegion(g, target, releases: false);
+        Assert.True(LavaRisk.Endangers(region, target, new TilePoint(9, 5)));  // on the crust beside it
+        Assert.True(LavaRisk.Endangers(region, target, new TilePoint(14, 5))); // on the crust the other side
+        Assert.False(LavaRisk.Endangers(region, target, new TilePoint(5, 5))); // on the shore
+    }
 }
