@@ -109,6 +109,8 @@ public static class CombatCommands
             var defWeapon = hasWeapon ? ResolveWeapon(pl, p) : Reflexes.DefendWeapon;
             var defAmmo = hasAmmo ? ResolveAmmo(pl, p, defWeapon) : Reflexes.DefendAmmo;
             if (!hasAmmo && defAmmo != null && defWeapon != null && defWeapon.useAmmo != defAmmo.ammo) defAmmo = null; // new weapon, old ammo doesn't fit
+            bool hasFallback = Params.Has(p, "fallback_weapon");
+            var defFallback = hasFallback ? ResolveFallbackWeapon(pl, p) : Reflexes.DefendFallback;
             bool? autoDefend = Params.Has(p, "auto_defend") ? Params.Bool(p, "auto_defend") : null;
             bool? pause = Params.Has(p, "pause_when_idle") ? Params.Bool(p, "pause_when_idle") : null;
             int? reserve = Params.Has(p, "platform_reserve") ? Params.Int(p, "platform_reserve") : null;
@@ -188,7 +190,7 @@ public static class CombatCommands
             if (reserve is { } pr) MoveToTask.DefaultPlatformReserve = pr;
             if (trash != null) InventorySpace.TrashWhenFull = trash;
             if (autoPickup != null) AutoPickup.Settings = autoPickup;
-            if (hasWeapon || hasAmmo) Reflexes.SetDefendLoadout(pl, defWeapon, defAmmo);
+            if (hasWeapon || hasAmmo || hasFallback) Reflexes.SetDefendLoadout(pl, defWeapon, defAmmo, defFallback);
             if (reserveAmmo != null) AmmoReserve.Set(reserveAmmo);
             bool sp = Main.netMode == NetmodeID.SinglePlayer;
             return new
@@ -196,6 +198,7 @@ public static class CombatCommands
                 AutoDefend = cfg.AutoDefend,
                 Weapon = Reflexes.DefendWeapon?.Name ?? "auto",
                 Ammo = Reflexes.DefendAmmo?.Name ?? "auto",
+                FallbackWeapon = Reflexes.DefendFallback?.Name ?? "auto",
                 ReserveAmmo = AmmoReserve.Names,
                 QuickHealThreshold = cfg.QuickHealThreshold,
                 PauseWhenIdle = cfg.PauseWhenIdle,
@@ -277,6 +280,18 @@ public static class CombatCommands
             if (pl.ChooseAmmo(it) is { } next && CombatKit.IsExplosive(next.shoot))
                 throw new CommandError(ErrorCodes.BadParams, $"{it.Name} would fire explosive {next.Name} (can break your tiles); not allowed");
         }
+        return it;
+    }
+
+    /// <summary>set_reflexes <c>fallback_weapon</c>: any weapon the AI may use (it needn't be usable right now: it is used
+    /// only while usable); "auto" = null (the best melee weapon).</summary>
+    private static Item? ResolveFallbackWeapon(Player pl, JsonElement p)
+    {
+        if (ItemParam(p, "fallback_weapon") is not { } q) return null;
+        var it = pl.inventory[ItemLookup.FindSlot(pl, q)];
+        if (!CombatKit.IsWeapon(it))
+            throw new CommandError(ErrorCodes.BadParams,
+                $"fallback_weapon: {it.Name} is not a weapon the AI may use (tools, ammo, placeables, potions, summon staves, sentries and explosives don't count)");
         return it;
     }
 

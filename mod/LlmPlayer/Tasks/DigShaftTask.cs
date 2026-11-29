@@ -1,4 +1,5 @@
 using LlmPlayer.Control;
+using LlmPlayer.Inventory;
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
@@ -24,11 +25,19 @@ public sealed record DigShaftResult(int X, int Top, int Bottom, int RopeColumn, 
 /// down to the feet, platforms placed from below, real placement with vanilla reach).</item>
 /// <item>Extending a shaft: stand at its bottom (move_to there rides the rope) and call it again without x; the rope
 /// goes on from the existing one in the same column.</item>
+/// <item>Full inventory (<see cref="IFullInventoryPolicy"/>): set_reflexes trash_when_full keeps a slot free as for
+/// every task; with <c>ignore_junk</c> (default on) the shaft's own Dirt/Mud/Sand/Silt/Ash/Stone/Cobweb… that doesn't fit
+/// is left lying without a note; a valuable drop (ore, gems, …) that still doesn't fit pauses the shaft (the rope is
+/// finished down to the feet first) with the cheapest stacks in the reason: the LLM frees a slot and calls it again.</item>
 /// <item>Fair: nothing is remembered; the result reports x / top / bottom for the LLM's notes.</item>
 /// </list>
 /// </summary>
-public sealed class DigShaftTask : IGameTask<GameCtx>
+public sealed class DigShaftTask : IGameTask<GameCtx>, IFullInventoryPolicy
 {
+    public bool IgnoreJunk { get; }
+    public bool PauseWhenFull => true;
+    public string TaskName => "dig_shaft";
+
     public const int DefaultAboveUnderworld = 20, MaxLiningFailures = 12;
 
     private readonly int? _x, _y;
@@ -50,8 +59,9 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
 
-    public DigShaftTask(int? x, int? y, int? toY, bool rope, int platformsEvery, bool torches)
+    public DigShaftTask(int? x, int? y, int? toY, bool rope, int platformsEvery, bool torches, bool ignoreJunk = true)
     {
+        IgnoreJunk = ignoreJunk;
         _x = x;
         _y = y;
         _toY = toY;
@@ -107,6 +117,21 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
             return GameTaskStatus.Running;
         }
         if (_finishing) return Finish(ctx, here);
+        // A valuable drop doesn't fit (InventorySpace): stop digging, finish the rope to here, report (the LLM decides).
+        if (InventorySpace.PauseReason is { } full && p.velocity.Y == 0f)
+        {
+            if (_explore != null)
+            {
+                _explore.OnCancel(ctx);
+                var (d, t) = ExploreUsed();
+                _dug += d;
+                _torchesPlaced += t;
+                _explore = null;
+                ControlState.Pending = default;
+            }
+            _stopped = full;
+            return Finish(ctx, here);
+        }
         if (_explore == null)
         {
             // The top first (rope rows above the start, from the surface), then dig.
@@ -142,6 +167,8 @@ public sealed class DigShaftTask : IGameTask<GameCtx>
         if (Line(ctx, here)) return GameTaskStatus.Running;
         _reached = here.Y >= _targetY - 1;
         StopPlacing(ctx.Player);
+        if (_stopped != null && InventorySpace.PauseReason == _stopped)
+            return Fail($"paused at {here}, {here.Y - _start!.Value.Y} rows down: {_stopped}");
         if (_reached || _stopped == null)
         {
             Reason = null;

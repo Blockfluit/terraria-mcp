@@ -55,7 +55,7 @@ public static class TaskCommands
             int distance = Params.Int(p, "distance", 50);
             if (distance < 1 || distance > 500) throw new CommandError(ErrorCodes.BadParams, "distance must be 1..500");
             var task = new ExploreTask(dir, distance, Params.Bool(p, "allow_dig", true), Params.Bool(p, "torches", true),
-                Params.Bool(p, "surface", false));
+                Params.Bool(p, "surface", false)) { IgnoreJunk = Params.Bool(p, "ignore_junk", false) };
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);
@@ -70,7 +70,8 @@ public static class TaskCommands
             if (toY is int ty && (ty < 10 || ty >= Main.maxTilesY - 10)) throw new CommandError(ErrorCodes.BadParams, $"to_y {ty} is outside the world");
             int every = Params.Int(p, "platforms_every", 0);
             if (every != 0 && (every < 10 || every > 200)) throw new CommandError(ErrorCodes.BadParams, "platforms_every must be 0 (none) or 10..200");
-            var task = new DigShaftTask(x, y, toY, Params.Bool(p, "rope", true), every, Params.Bool(p, "torches", true));
+            var task = new DigShaftTask(x, y, toY, Params.Bool(p, "rope", true), every, Params.Bool(p, "torches", true),
+                Params.Bool(p, "ignore_junk", true));
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);

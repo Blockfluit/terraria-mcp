@@ -1,0 +1,318 @@
+{
+ "name": "dig_shaft, full inventory, Iron Ore in the shaft's way: pauses (rope finished) naming the ore and the cheapest stacks",
+ "why": "a valuable drop that doesn't fit must not be dug past and lost: the LLM decides what to free",
+ "anchor": {
+  "dx": -2200,
+  "y": 120
+ },
+ "terrain": [
+  {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 122,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -12,
+   "y1": -12,
+   "x2": 12,
+   "y2": 120,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 12,
+   "y2": 30,
+   "tile": "Mud"
+  },
+  {
+   "x1": -12,
+   "y1": 31,
+   "x2": 12,
+   "y2": 60,
+   "tile": "Sand"
+  },
+  {
+   "x1": -12,
+   "y1": 61,
+   "x2": 12,
+   "y2": 90,
+   "tile": "Silt"
+  },
+  {
+   "x1": -12,
+   "y1": 91,
+   "x2": 12,
+   "y2": 120,
+   "tile": "Stone"
+  },
+  {
+   "x1": -3,
+   "y1": 40,
+   "x2": 3,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -3,
+   "y1": 40,
+   "x2": 3,
+   "y2": 45,
+   "tile": "Cobweb"
+  },
+  {
+   "x1": -3,
+   "y1": 15,
+   "x2": 4,
+   "y2": 16,
+   "tile": "Iron"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 400
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   },
+   {
+    "name": "Dirt Block",
+    "count": 3
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     },
+     {
+      "name": "Dirt Block",
+      "count": 3
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "dig_shaft",
+   "params": {
+    "to_y": 110
+   },
+   "timeout_s": 600
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "alive": true,
+  "reason_contains": "rows down: inventory full: Iron Ore",
+  "near": {
+   "x": 0,
+   "y": 14,
+   "tol": 3
+  }
+ },
+ "report": true
+}
