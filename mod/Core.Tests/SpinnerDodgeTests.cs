@@ -162,5 +162,13 @@ public class PartFocusTests
     }
 
     [Fact]
+    public void ParsesSpazmatismFirst()
+    {
+        Assert.True(TargetParts.TryParse("spazmatism_first", out var p));
+        Assert.Equal(TargetPart.SpazmatismFirst, p);
+        Assert.Equal("spazmatism_first", TargetParts.Name(p));
+    }
+
+    [Fact]
     public void RejectsUnknownTargetPart() => Assert.False(TargetParts.TryParse("legs", out _));
 }

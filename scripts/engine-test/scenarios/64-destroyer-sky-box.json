@@ -1,0 +1,326 @@
+{
+ "name": "The Destroyer from a sky box (shelter box on a stone row)",
+ "why": "benchmark: the wiki's sky box, built with the real tool: on a short Stone Block row in the sky the player runs shelter {mode: box} (stone around its 2x3 body) and shoots the Daedalus Stormbow from inside (its arrows come down from above the target, no line of sight needed); the blocks stop the Death Lasers and the Probes' lasers. Mortal, 400 life. Results: docs/bosses/destroyer.md",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -250
+ },
+ "terrain": [
+  {
+   "x1": -30,
+   "y1": -80,
+   "x2": 390,
+   "y2": 12,
+   "clear": true
+  },
+  {
+   "x1": 170,
+   "y1": 0,
+   "x2": 190,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 180,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Daedalus Stormbow"
+   },
+   {
+    "name": "Cobalt Repeater"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Holy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   },
+   {
+    "name": "Stone Block",
+    "count": 50
+   }
+  ],
+  "life_max": 400,
+  "wear": [
+   "Cobalt Mask",
+   "Cobalt Breastplate",
+   "Cobalt Leggings"
+  ],
+  "life": 400,
+  "clear_buffs": true,
+  "time": "20:00",
+  "hardmode": true,
+  "god": false,
+  "boss": "The Destroyer"
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "shelter",
+   "params": {
+    "mode": "box",
+    "item": "Stone Block"
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "timeout_s": 5
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Daedalus Stormbow",
+    "ammo": "Unholy Arrow",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 170,
+     "x2": 190
+    },
+    "strategy": "hold"
+   },
+   "run_s": 300,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "box cobalt stormbow unholy kill_minions",
+    "params": {
+     "kill_minions": true
+    },
+    "setup": {
+     "wear": [
+      "Cobalt Mask",
+      "Cobalt Breastplate",
+      "Cobalt Leggings"
+     ]
+    }
+   },
+   {
+    "label": "box cobalt stormbow unholy kill_minions + buffs, greater heals",
+    "params": {
+     "kill_minions": true
+    },
+    "setup": {
+     "wear": [
+      "Cobalt Mask",
+      "Cobalt Breastplate",
+      "Cobalt Leggings"
+     ],
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 240
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ],
+     "items": [
+      {
+       "name": "Daedalus Stormbow"
+      },
+      {
+       "name": "Cobalt Repeater"
+      },
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 999
+      },
+      {
+       "name": "Holy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      },
+      {
+       "name": "Ironskin Potion",
+       "count": 3
+      },
+      {
+       "name": "Stone Block",
+       "count": 50
+      }
+     ]
+    }
+   },
+   {
+    "label": "box titanium stormbow unholy kill_minions",
+    "params": {
+     "kill_minions": true
+    },
+    "setup": {
+     "wear": [
+      "Titanium Mask",
+      "Titanium Breastplate",
+      "Titanium Leggings"
+     ]
+    }
+   },
+   {
+    "label": "box cobalt stormbow unholy",
+    "params": {},
+    "setup": {
+     "wear": [
+      "Cobalt Mask",
+      "Cobalt Breastplate",
+      "Cobalt Leggings"
+     ]
+    }
+   },
+   {
+    "label": "box cobalt stormbow jester kill_minions",
+    "params": {
+     "kill_minions": true,
+     "ammo": "Jester's Arrow"
+    },
+    "setup": {
+     "wear": [
+      "Cobalt Mask",
+      "Cobalt Breastplate",
+      "Cobalt Leggings"
+     ]
+    }
+   },
+   {
+    "label": "box adamantite stormbow unholy kill_minions",
+    "params": {
+     "kill_minions": true
+    },
+    "setup": {
+     "wear": [
+      "Adamantite Mask",
+      "Adamantite Breastplate",
+      "Adamantite Leggings"
+     ]
+    }
+   },
+   {
+    "label": "box molten stormbow unholy kill_minions + buffs, greater heals",
+    "params": {
+     "kill_minions": true
+    },
+    "setup": {
+     "wear": [
+      "Molten Helmet",
+      "Molten Breastplate",
+      "Molten Greaves"
+     ],
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Endurance",
+       "seconds": 240
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ],
+     "items": [
+      {
+       "name": "Daedalus Stormbow"
+      },
+      {
+       "name": "Cobalt Repeater"
+      },
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 999
+      },
+      {
+       "name": "Holy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      },
+      {
+       "name": "Ironskin Potion",
+       "count": 3
+      },
+      {
+       "name": "Stone Block",
+       "count": 50
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -155,6 +155,10 @@ client anyway, which is what a test instance with `render off` is.
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
+- `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
+  conversion). The runner switches it off after a scenario that set it.
+- `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
+  slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
 - `life_max: 200`: the character's base max life (sets the consumed Life Crystals/Fruit, 100..500), e.g. the real
   character's, before `life`.
 - `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
@@ -213,7 +217,9 @@ instances in parallel. A scenario:
   that ended in a death waits for the respawn before the next scene. Boss benchmarks: `40-wall-of-flesh-stone-bridge.json`, `41-wall-of-flesh-platform-bridge.json` (results in
   [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md)), `1[0-7]-queen-bee-*.json`
   (results in [bosses/queen-bee.md](bosses/queen-bee.md)); the summon itself: `41-queen-bee-craft-abeemination.json` (pass/fail: the recipe chain with real buckets, mining and crafting), `42`-`45` (benchmarks: Abeemination in 90x24 / 90x12 rooms, the Larva route), `20-skeletron-flat.json`, `21-skeletron-platforms.json`
-  (results in [bosses/skeletron.md](bosses/skeletron.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
+  (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
+  probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
+  `65-twins-flat-rows.json` ([bosses/twins.md](bosses/twins.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
@@ -270,7 +276,7 @@ They are regression tests: some may fail until the behaviour they describe is fi
 | `dev_timescale {factor}` | test instance | `dev_status.fastDev` |
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
-| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's centre, velocity, life, Horrified / The Tongue |
+| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own projectiles (`own`) and the cursor, the player's centre, velocity, life, Horrified / The Tongue |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 
 Launch options (test instances; ignored with a log line elsewhere): `-llmrender off|minimal|full`,
