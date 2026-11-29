@@ -307,7 +307,13 @@ public static class Pathfinder
         private readonly bool _trackBreath, _swim;
         private readonly int _waterRise, _honeyRise;
         private readonly float _surfaceTicks, _ticksPerTile;
-        private int _surfaceCut, _breathCut, _lavaCut;
+        private int _surfaceCut, _breathCut, _lavaCut, _sealCut;
+
+        /// <summary>A block placed at (x, y) would close a water/honey surface: it goes into the liquid's top cell or right
+        /// on top of it (no liquid above it, liquid in it or below it). A block deeper down (a pillar under water) doesn't.</summary>
+        private bool SealsLiquid(int x, int y) => !Wet(x, y - 1) && (Wet(x, y) || Wet(x, y + 1));
+
+        private bool Wet(int x, int y) => (_t.F(x, y) & TileCache.Liquid) != 0 || _t.Thin(x, y);
 
         private Node[] _nodes = new Node[1024];
         private int _count;
@@ -454,10 +460,13 @@ public static class Pathfinder
                 : "";
             if (_lavaCut > 0)
                 why += "; moves into, over or beside lava were dropped (no lava immunity): bring platforms or blocks to bridge it, or Obsidian Skin";
+            if (_sealCut > 0)
+                why += "; out of platforms: blocks right above water/honey were not placed (they would seal its surface; bring platforms, or seal_liquid: true)";
             return new PathResult(false, Array.Empty<PathStep>(), $"unreachable: searched {expanded} nodes{why}", expanded)
             {
                 SawUnknown = (_t.Seen & TileCache.Unknown) != 0,
                 BreathCuts = _breathCut,
+                SealCuts = _sealCut,
             };
         }
 
@@ -717,6 +726,13 @@ public static class Pathfinder
             bool withDigs = false, int wx = 0, int wy = 0, bool hasWork = false, bool door = false, int rise = Sinking)
         {
             if (built || !Afloat(x, y)) rise = 0;
+            // A block (platforms ran out) right above water/honey seals the surface (MovementProfile.SealLiquid).
+            if (hasWork && kind is MoveKind.BuildPlatform or MoveKind.BuildDown && !_p.SealLiquid && !_p.BuildIsPlatform(builds)
+                && SealsLiquid(wx, wy))
+            {
+                _sealCut++;
+                return;
+            }
             // A stand whose feet sink into a lava row (a half block / slope's low side beside lava) is never planned: the
             // hitbox touches the lava there (a platform placed under the feet holds it at the row's top instead).
             if (!built && SinksIntoLava(x, y))

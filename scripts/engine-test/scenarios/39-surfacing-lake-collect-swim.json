@@ -1,0 +1,176 @@
+{
+ "anchor": {
+  "dx": -900
+ },
+ "terrain": [
+  {
+   "x1": -5,
+   "y1": 15,
+   "x2": 100,
+   "y2": 80,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 64,
+   "x2": 96,
+   "y2": 78,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 40,
+   "x2": 4,
+   "y2": 63,
+   "tile": "Stone"
+  },
+  {
+   "x1": 81,
+   "y1": 40,
+   "x2": 86,
+   "y2": 63,
+   "tile": "Stone"
+  },
+  {
+   "x1": 89,
+   "y1": 40,
+   "x2": 96,
+   "y2": 63,
+   "tile": "Stone"
+  },
+  {
+   "x1": 66,
+   "y1": 64,
+   "x2": 88,
+   "y2": 66,
+   "clear": true
+  },
+  {
+   "x1": 38,
+   "y1": 53,
+   "x2": 46,
+   "y2": 53,
+   "tile": "Stone"
+  },
+  {
+   "x1": 47,
+   "y1": 53,
+   "x2": 80,
+   "y2": 53,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 42,
+   "y1": 61,
+   "x2": 43,
+   "y2": 63,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 48,
+   "y1": 63,
+   "tile": "LargePiles"
+  },
+  {
+   "x1": 33,
+   "y1": 63,
+   "tile": "LargePiles"
+  },
+  {
+   "x1": 39,
+   "y1": 63,
+   "tile": "Heart"
+  },
+  {
+   "x1": 57,
+   "y1": 63,
+   "tile": "Heart"
+  },
+  {
+   "x1": 5,
+   "y1": 54,
+   "x2": 80,
+   "y2": 63,
+   "liquid": "water"
+  },
+  {
+   "x1": 66,
+   "y1": 64,
+   "x2": 88,
+   "y2": 66,
+   "liquid": "water"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "no_spawns": true,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Platinum Broadsword"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 500
+   },
+   {
+    "name": "Wood Platform",
+    "count": 30
+   },
+   {
+    "name": "Stone Block",
+    "count": 60
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "life": 200,
+  "clear_buffs": true,
+  "x": 40,
+  "y": 52
+ },
+ "settle_s": 3,
+ "name": "collect a Life Crystal on a lake's floor from the built row above: never drowns",
+ "why": "fixture drown_lake_floor (instance 0): a lake 10 deep under a built row (Stone x38-46, platforms x47-80), rubble piles and a platform column on the floor that hold water; collect from the stone strip over the lake",
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "collect",
+   "params": {
+    "x": 39,
+    "y": 63
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Life Crystal": ">=1"
+  },
+  "breath_full": true
+ }
+}

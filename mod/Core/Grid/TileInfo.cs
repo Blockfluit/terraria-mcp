@@ -32,7 +32,10 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// until it tears (0.33-1.67 s, wiki: Cobweb), but any swung tool or weapon breaks it at once, so walks clear the webs on
 /// their way (<see cref="Nav.PathFollower"/>) instead of wading through them.
 /// ThinLiquid: water or honey under half full (Kind stays Air: it doesn't hold or slow the body like a pool), e.g. a
-/// pool's top cell or water streaming down a freshly opened hole. Vanilla's drown check
+/// pool's top cell or water streaming down a freshly opened hole; also any water/honey inside a passable tile that keeps
+/// its own Kind (a platform, a rubble pile, a pot, a Life Crystal: Platform or Air). Seen in play (fixture
+/// drown_lake_floor): rubble piles and platforms on a lake's floor read as dry, the surfacing reflex took them for an
+/// air pocket and swam back and forth between two of them until the player drowned. Vanilla's drown check
 /// (<c>Collision.DrownCollision</c>) counts any liquid in the head's row, so the pathfinder counts a head in it as under
 /// water (<see cref="Nav.Pathfinder"/>, breath).
 /// </summary>

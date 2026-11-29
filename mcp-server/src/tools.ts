@@ -596,7 +596,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "build_platforms",
     description:
-      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); uses real placement (needs something to attach to: an adjacent block/platform or a wall). A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported. Stops when the item runs out. clear_above N tunnels a flat corridor (Wall of Flesh hellbridge). A single row that can't attach (nothing to attach to from its first tile, or cut off after a gap: knocked off the bridge?) FAILS with the reason. Over lava or a deadly drop it never stands on the bridge's newest tile: one finished tile always stays between you and the tile being placed (knockback at the tip threw the player into the lava). With set_reflexes auto_defend on, it pauses to shoot what comes in reach and to dodge incoming projectiles (Demon sickles), backing off the tip first; knocked off over lava with a grappling hook equipped, a reflex hooks the bridge and climbs back (the task resumes); in lava with lava immunity it wades out where a shore is in reach (blocks can't be placed into lava). report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?, tipRetreats?}." +
+      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); uses real placement (needs something to attach to: an adjacent block/platform or a wall). A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported; so are solid blocks right above water/honey unless seal_liquid is true (they would seal the surface; the walks never bridge with blocks right on a water surface either: out of platforms there, they fail). Stops when the item runs out. clear_above N tunnels a flat corridor (Wall of Flesh hellbridge). A single row that can't attach (nothing to attach to from its first tile, or cut off after a gap: knocked off the bridge?) FAILS with the reason. Over lava or a deadly drop it never stands on the bridge's newest tile: one finished tile always stays between you and the tile being placed (knockback at the tip threw the player into the lava). With set_reflexes auto_defend on, it pauses to shoot what comes in reach and to dodge incoming projectiles (Demon sickles), backing off the tip first; knocked off over lava with a grappling hook equipped, a reflex hooks the bridge and climbs back (the task resumes); in lava with lava immunity it wades out where a shore is in reach (blocks can't be placed into lava). report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?, tipRetreats?}." +
       COORDS +
       STARTS_TASK,
     shape: {
@@ -615,6 +615,10 @@ const TOOLS: ToolDef[] = [
         .boolean()
         .optional()
         .describe("Single row of blocks over lava/a deadly drop: keep one block on the row above the newest tile (moved along as the bridge grows) so a knockback toward the open end stops against it; slower. Remove the last one (mine) before throwing anything off the end. Default false"),
+      seal_liquid: z
+        .boolean()
+        .optional()
+        .describe("Allow solid blocks on tiles right above water or honey, by this row and by its walks (default false: those tiles are skipped with reason 'over liquid', since a block row closes the surface and nobody under it can swim up through it; platforms can be swum through). Set true only to seal a pool on purpose"),
     },
   },
 
@@ -1005,6 +1009,11 @@ const TOOLS: ToolDef[] = [
       x_max: tileX().optional().describe("Bound: explore only at x <= this"),
       y_min: tileY().optional().describe("Bound: explore only at y >= this (y grows downward)"),
       y_max: tileY().optional().describe("Bound: explore only at y <= this"),
+      ignore: z
+        .array(z.object({ x: tileX(), y: tileY() }))
+        .max(50)
+        .optional()
+        .describe("Valuables (within 2 tiles of these) that never stop the call, e.g. a known Life Crystal you can't safely reach (under deep water); still listed in found"),
     },
   },
   // Bosses

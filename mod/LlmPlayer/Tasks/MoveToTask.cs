@@ -127,6 +127,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// beats none.</summary>
     public bool EscapeBreath { get; init; }
 
+    /// <summary>The walk may place blocks right above water/honey (<see cref="Core.Nav.MovementProfile.SealLiquid"/>;
+    /// build_platforms seal_liquid). Off: when only blocks are left there, the route fails ("out of platforms").</summary>
+    public bool SealLiquid { get; init; }
+
     /// <summary>Node budget of an <see cref="EscapeBreath"/> plan.</summary>
     public const int EscapeMaxNodes = 60000;
 
@@ -667,6 +671,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
             BuildOnly != null ? (OnlyCount(p), BuildOnlyPlatforms) : null);
         if (EscapeBreath) profile = profile with { MaxSubmergedSteps = BreathMath.MaxSteps };
+        // Never a block right on a water/honey surface unless asked (or getting out of the water: survival first).
+        if (SealLiquid || EscapeBreath) profile = profile with { SealLiquid = true };
         if (_allowBuild && BuildOnly == null && (Budget != null || BlocksFirst))
         {
             // Platforms the plan may place: none while blocks go first, at most what the call's budget has left.

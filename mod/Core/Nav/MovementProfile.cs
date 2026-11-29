@@ -46,6 +46,10 @@ namespace LlmPlayer.Core.Nav;
 /// stand the planner may cut a cactus. Null = the weakest tools' (<see cref="ReachSpec.WeakTool"/>, tileBoost -1).</param>
 /// <param name="RopeCount">Rope items (Rope, Vine/Silk/Web Rope: one tile each) the plan may hang: RopeDown steps down
 /// drops longer than a safe fall (<see cref="RopeClimb"/>). 0 = none.</param>
+/// <param name="SealLiquid">Blocks (not platforms) may be placed right above water/honey (a tile with liquid directly
+/// below it and none in it): off by default, since such a block closes the surface and nobody under it can swim up
+/// through it (platforms can be swum through). Seen in play: platforms ran out over a lake, the row was finished with
+/// Stone Block and the player drowned under it. Lava is not guarded (hellbridges are built with blocks over it).</param>
 /// <param name="ExtraJump">An extra jump is ready (Cloud / Blizzard / Sandstorm in a Bottle, Fart in a Jar …): pressed just
 /// before landing it resets the fall (measured: a 41-row fall took 158 damage, the same fall with a Cloud jump ~6 rows
 /// above the floor none). The profile then already carries a long <see cref="SafeFallTiles"/>; the fall-break reflex
@@ -74,7 +78,8 @@ public sealed record MovementProfile(
     int MaxHoneyJumpUp = JumpModel.VanillaHoneyJumpUp,
     int RopeCount = 0,
     bool ExtraJump = false,
-    int BreathUsedSteps = 0)
+    int BreathUsedSteps = 0,
+    bool SealLiquid = false)
 {
     /// <summary><see cref="CutReach"/>, or the weakest tools' reach.</summary>
     public ReachSpec CutReachOrWeakest => CutReach ?? ReachSpec.WeakTool;

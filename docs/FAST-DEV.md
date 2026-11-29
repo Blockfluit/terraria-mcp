@@ -245,7 +245,8 @@ instances in parallel. A scenario:
   `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen. `{"await": "time", "timeout_s": 20}` just lets the game run that long (a step before it with
-  `"wait": false` keeps running; with ENGINE_TRACE its path is traced).
+  `"wait": false` keeps running; with ENGINE_TRACE its path is traced; with no task the reflexes keep running, e.g.
+  surfacing that holds the controls longer than a `wait` task would allow).
 - `"bench_items": ["Soul of Flight", "Feather"]` (benchmarks): each BENCH line adds how many of each the run gained
   (inventory after minus before) and the table a mean `items gained / run` column. A scenario whose setup starts an
   `invasion` adds `invasion N% left` per run and `invasions beaten` / `invasion left %` columns.
