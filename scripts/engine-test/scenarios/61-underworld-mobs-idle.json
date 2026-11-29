@@ -428,6 +428,53 @@
      "spawn": [],
      "no_spawns": false
     }
+   },
+   {
+    "label": "bone-serpent lights-bane",
+    "params": {
+     "weapon": "Light's Bane"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Bone Serpent Head",
+       "x": -20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
+   },
+   {
+    "label": "mixed lights-bane",
+    "params": {
+     "weapon": "Light's Bane"
+    },
+    "setup": {
+     "spawn": [
+      {
+       "npc": "Fire Imp",
+       "x": -22,
+       "y": -1
+      },
+      {
+       "npc": "Demon",
+       "x": 25,
+       "y": -14
+      },
+      {
+       "npc": "Hellbat",
+       "x": -20,
+       "y": -10
+      },
+      {
+       "npc": "Bone Serpent Head",
+       "x": 20,
+       "y": 6
+      }
+     ],
+     "no_spawns": true
+    }
    }
   ]
  },

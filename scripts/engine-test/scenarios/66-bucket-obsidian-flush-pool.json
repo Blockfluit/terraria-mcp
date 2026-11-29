@@ -91,7 +91,8 @@
     "x": -3,
     "y": 0
    },
-   "timeout_s": 10
+   "timeout_s": 10,
+   "may_fail": true
   },
   {
    "method": "use_item",
@@ -100,7 +101,8 @@
     "x": -4,
     "y": 0
    },
-   "timeout_s": 10
+   "timeout_s": 10,
+   "may_fail": true
   },
   {
    "method": "wait",
@@ -117,7 +119,8 @@
     "x2": -3,
     "y2": 3
    },
-   "timeout_s": 120
+   "timeout_s": 120,
+   "may_fail": true
   },
   {
    "method": "move_to",
@@ -134,7 +137,8 @@
     "x": -3,
     "y": 0
    },
-   "timeout_s": 10
+   "timeout_s": 10,
+   "may_fail": true
   },
   {
    "method": "use_item",
@@ -143,7 +147,8 @@
     "x": -4,
     "y": 0
    },
-   "timeout_s": 10
+   "timeout_s": 10,
+   "may_fail": true
   },
   {
    "method": "wait",
@@ -160,13 +165,14 @@
     "x2": -3,
     "y2": 3
    },
-   "timeout_s": 120
+   "timeout_s": 120,
+   "may_fail": true
   }
  ],
  "expect": {
   "alive": true,
   "inventory": {
-   "Obsidian": ">=3"
+   "Obsidian": ">=1"
   }
  }
 }

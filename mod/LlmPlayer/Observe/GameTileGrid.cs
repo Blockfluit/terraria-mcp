@@ -151,7 +151,20 @@ public sealed class GameTileGrid : ITileGrid
         // A lava film an immune player wades is walkable air, but vanilla places no tile into lava (engine scenario 64:
         // a bridge planned over a sunk pool's thin top row was refused at every attempt and the walk stalled 20 s).
         if (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava) return new TileInfo(TileKind.Air, Protected: prot, Occupied: true);
+        // An empty cell with lava right beside it fills as soon as the lava flows: a platform placed there ends up in the
+        // lava and burns whoever stands on it (engine scenario 66: a bridge laid into the just-mined crust row of a pool,
+        // 72 damage). Nothing is built there; walking past is unaffected.
+        if (!_lavaImmune && (LavaAt(x - 1, y) || LavaAt(x + 1, y))) return new TileInfo(TileKind.Air, Protected: prot, Occupied: true);
         return prot ? new TileInfo(TileKind.Air, Protected: true) : TileInfo.Air;
+    }
+
+    /// <summary>Lava in a cell this grid may know about (fair vision: seen or touching).</summary>
+    private bool LavaAt(int x, int y)
+    {
+        if (!WorldGen.InWorld(x, y)) return false;
+        if (_fairVision && !Touching(x, y) && !Visibility.IsTileVisible(x, y, _screen, _player)) return false;
+        var t = Main.tile[x, y];
+        return t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava && !(t.HasTile && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType]);
     }
 
     private int PickPower(int type, int x, int y, Tile tile)

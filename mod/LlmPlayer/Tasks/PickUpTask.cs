@@ -104,8 +104,12 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         }
         _waitTicks = 0;
 
+        // An item lying in lava (an Obsidian drop that fell into the pool beside a mined crust): never walk after it
+        // (seen in an engine test: the walk followed it into the lava); only a dry stand within grab range will do.
+        bool inLava = !p.lavaImmune && InLava(EntityReader.TileOf(item).X, EntityReader.TileOf(item).Y);
+        if (inLava) _viaStands.Add(_target);
         _move ??= _viaStands.Contains(_target)
-            ? GrabStands(p, item)
+            ? GrabStands(p, item, submergedOk: !inLava)
             : new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
         var s = _move.Tick(ctx);
         if (s == GameTaskStatus.Running) return GameTaskStatus.Running;
@@ -125,13 +129,13 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     /// walks back out afterwards: <see cref="ReturnThenFinish"/>). Seen in the engine test "collect a Life Crystal ...
     /// in water": the crystal dropped onto the pool floor beside a pressure plate, and the walk to the item itself was
     /// goal_not_standable (head under water), so collect ended with nothing picked up.</summary>
-    private MoveToTask GrabStands(Player p, Item it)
+    private MoveToTask GrabStands(Player p, Item it, bool submergedOk = true)
     {
         var stands = GrabMath.Stands((int)it.position.X, (int)it.position.Y, it.width, it.height, p.GetItemGrabRange(it));
         var (x, y) = EntityReader.TileOf(it);
         return new MoveToTask(new TilePoint(x, y), allowDig: false, allowBuild: true, tolerance: 0, name: Name)
         {
-            GoalSet = stands, EndSubmergedOk = true,
+            GoalSet = stands, EndSubmergedOk = submergedOk,
         };
     }
 
@@ -185,7 +189,6 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             long dx = x - c.X, dy = y - c.Y;
             if (dx * dx + dy * dy > r2) continue;
             if (!Visibility.IsEntityVisible(it, screen, p)) continue;
-            if (!p.lavaImmune && InLava(x, y)) continue; // an item lying in a lava pool: the walk to it ends in the lava
             if (takes) list.Add(i);
             else if (InventorySpace.Blocked(p, i)) blocked.Add(i);
         }
