@@ -59,4 +59,14 @@ public sealed record PathResult(
     /// <summary>The search classified Unknown tiles (a failure there may have a route through unseen ground:
     /// <see cref="Pathfinder.ShouldDigUnknown"/>).</summary>
     public bool SawUnknown { get; init; }
+
+    /// <summary>Moves the search dropped because they would stay under water/honey longer than breath allows.</summary>
+    public int BreathCuts { get; init; }
+
+    /// <summary>Success: the most path steps in a row with the head under water/honey (honey counts twice).</summary>
+    public int MaxSubmergedRun { get; init; }
+
+    /// <summary>Failure: the shortest dive (submerged steps in a row) a route would have needed, 0 = none found or
+    /// not about breath (<see cref="Pathfinder.FindPath"/>).</summary>
+    public int Underwater { get; init; }
 }

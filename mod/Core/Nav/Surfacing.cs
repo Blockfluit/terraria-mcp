@@ -63,17 +63,27 @@ public static class SurfaceDirection
         return unknown;
     }
 
+    /// <summary>Some body cell holds honey: a jump off the bottom there rises only honeyJumpUp tiles.</summary>
+    private static bool InHoney(ITileGrid g, TilePoint p)
+    {
+        for (int y = p.Y - 2; y <= p.Y; y++)
+            for (int x = p.X; x <= p.X + 1; x++)
+                if (g.Get(x, y).Kind == TileKind.Honey) return true;
+        return false;
+    }
+
     private static bool Supported(ITileGrid g, TilePoint p) =>
         g.Get(p.X, p.Y + 1).IsStandable || g.Get(p.X + 1, p.Y + 1).IsStandable;
 
     /// <param name="canSwim">The player can swim up anywhere (<see cref="MovementProfile.CanSwim"/>); otherwise only
     /// the bottom and water jumps from it are used.</param>
     /// <param name="waterJumpUp">Tiles one jump off the bottom rises (<see cref="MovementProfile.MaxWaterJumpUp"/>).</param>
+    /// <param name="honeyJumpUp">The same in honey (<see cref="MovementProfile.MaxHoneyJumpUp"/>).</param>
     public static SurfaceChoice Choose(ITileGrid g, TilePoint body, int maxRadius = MaxRadius, bool canSwim = false,
-        int waterJumpUp = JumpModel.VanillaWaterJumpUp)
+        int waterJumpUp = JumpModel.VanillaWaterJumpUp, int honeyJumpUp = JumpModel.VanillaHoneyJumpUp)
     {
         if (Breathable(g, body)) return new SurfaceChoice(body, Array.Empty<TilePoint>(), 0, false);
-        if (!canSwim) return ChooseWading(g, body, maxRadius, waterJumpUp);
+        if (!canSwim) return ChooseWading(g, body, maxRadius, waterJumpUp, Math.Min(honeyJumpUp, waterJumpUp));
 
         var dist = new Dictionary<TilePoint, int> { [body] = 0 };
         var parent = new Dictionary<TilePoint, TilePoint>();
@@ -123,7 +133,7 @@ public static class SurfaceDirection
     /// <summary>Non-swimmer search over (position, water-jump state): 0 = on ground, 1..waterJumpUp = tiles risen
     /// in a jump from ground, <see cref="Sinking"/>. Up is set only when the very next step rises (jump now: a jump
     /// started early drifts into whatever is above the bottom on the way).</summary>
-    private static SurfaceChoice ChooseWading(ITileGrid g, TilePoint body, int maxRadius, int waterJumpUp)
+    private static SurfaceChoice ChooseWading(ITileGrid g, TilePoint body, int maxRadius, int waterJumpUp, int honeyJumpUp)
     {
         var startKey = (body, Supported(g, body) ? 0 : Sinking);
         var dist = new Dictionary<(TilePoint P, int R), int> { [startKey] = 0 };
@@ -155,7 +165,7 @@ public static class SurfaceDirection
                     int nr = Sinking;
                     if (dy < 0)
                     {
-                        if (r < 0 || r >= waterJumpUp) continue;
+                        if (r < 0 || r >= (InHoney(g, p) ? honeyJumpUp : waterJumpUp)) continue;
                         nr = r + 1;
                     }
                     var t = new TilePoint(p.X + dx, p.Y + dy);

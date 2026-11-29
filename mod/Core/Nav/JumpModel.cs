@@ -35,26 +35,47 @@ public static class JumpModel
     /// <summary><see cref="WaterJumpUp"/> for vanilla (8: ~131 px).</summary>
     public const int VanillaWaterJumpUp = 8;
 
+    /// <summary>Vanilla in honey: the land jump (jumpSpeed 5.01 held for jumpHeight 15 ticks: honey doesn't get water's
+    /// stronger jump), gravity 0.1, max fall 3, and the position moves by only a quarter of the velocity each tick
+    /// (Player.HoneyCollision), so a jump off the bottom rises about 3 tiles where water's rises 8. Checked in the engine
+    /// (instance 2, no Flippers, a 4-wide pool with a dry rim at its surface): out of a 4-deep honey pool with one jump
+    /// (the last tile above the surface, at full speed), stuck at the bottom of a 5-deep one; water: out of an 8-deep
+    /// one. Seen in play: "Bot tried to drink a lake." at the bottom of an Underground Jungle honey pool (the planner
+    /// took honey for water and planned 8-tile jumps out of it).</summary>
+    public const float HoneyJumpSpeed = 5.01f, HoneyGravity = 0.1f, HoneyMaxFall = 3f, HoneyMoveFactor = 0.25f;
+    public const int HoneyJumpHeight = 15;
+
+    /// <summary><see cref="HoneyJumpUp"/> for vanilla (3).</summary>
+    public const int VanillaHoneyJumpUp = 3;
+
     /// <summary>Whole tiles the feet rise in one held jump off the bottom of water (no Flippers: the only way up),
     /// while the body is still in the water the whole time.</summary>
     public static int WaterJumpUp() => (int)MathF.Floor(WaterJumpRisePx() / PlayerPhysics.TilePx);
 
+    /// <summary><see cref="WaterJumpUp"/> in honey.</summary>
+    public static int HoneyJumpUp() => (int)MathF.Floor(HoneyJumpRisePx() / PlayerPhysics.TilePx);
+
     /// <summary>Apex height in pixels of a held jump off the bottom of water (vanilla update order: jump, gravity,
     /// half-speed move).</summary>
-    public static float WaterJumpRisePx()
+    public static float WaterJumpRisePx() => LiquidJumpRisePx(WaterJumpSpeed, WaterJumpHeight, WaterGravity, WaterMaxFall, WaterMoveFactor);
+
+    /// <summary>Apex height in pixels of a held jump off the bottom of honey (quarter-speed move).</summary>
+    public static float HoneyJumpRisePx() => LiquidJumpRisePx(HoneyJumpSpeed, HoneyJumpHeight, HoneyGravity, HoneyMaxFall, HoneyMoveFactor);
+
+    private static float LiquidJumpRisePx(float speed, int height, float gravity, float maxFall, float moveFactor)
     {
-        float vy = -WaterJumpSpeed, rise = 0;
-        int jump = WaterJumpHeight;
+        float vy = -speed, rise = 0;
+        int jump = height;
         for (int tick = 0; tick < MaxTicks; tick++)
         {
             if (tick > 0 && jump > 0)
             {
-                vy = -WaterJumpSpeed;
+                vy = -speed;
                 jump--;
             }
-            vy = Math.Min(vy + WaterGravity, WaterMaxFall);
+            vy = Math.Min(vy + gravity, maxFall);
             if (vy >= 0) break;
-            rise -= vy * WaterMoveFactor;
+            rise -= vy * moveFactor;
         }
         return rise;
     }

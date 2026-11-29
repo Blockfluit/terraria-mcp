@@ -244,7 +244,13 @@ with Eaters of Souls; variants god, mortal (Wooden Sword, 100 life) and mortal-b
 fall shows as a worst hit of hundreds, deaths prevented in god mode).
 `38-drown-*`: no drowning — idle at the bottom of a deep steep-walled pond without flippers, explore down at the
 bottom of a flooded 2-wide shaft, explore down over a dark water pocket found only on the way (`forget_map`), idle in
-a water tunnel under a dirt ceiling (the surfacing reflex walks out: builds up or digs up through the ceiling).
+a water tunnel under a dirt ceiling (the surfacing reflex walks out: builds up or digs up through the ceiling);
+honey (the instance-0 death "Bot tried to drink a lake." in an Underground Jungle honey pool, fixture
+`jungle_honey_drown`): idle at the bottom of a deep honey pool (honey jumps ~3 tiles, water 8), move_to across a deep
+dark honey pool without building (unseen cells under liquid count as liquid, not as a floor), move_to onto a shelf over a
+deep honey pool with bees, mine_vein of Honey Blocks at the bottom of a water pool beside a hive with bees (reach or
+refuse, never drown), and a move_to whose only route is a long flooded tunnel (refused with "route needs N tiles
+underwater > breath").
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.

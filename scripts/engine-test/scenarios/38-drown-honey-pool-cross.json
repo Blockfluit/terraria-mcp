@@ -1,0 +1,148 @@
+{
+ "name": "move_to across a deep dark honey pool (no building) never drowns",
+ "why": "the instance-0 death (fixture jungle_honey_drown): only the honey pool's top rows were in view; the dig-through-unseen search took the unseen rows under them for a floor and waded across 'the bottom' of a pool that was much deeper. Unseen cells under liquid are liquid now, and honey jumps 3 tiles, not water's 8",
+ "anchor": {
+  "dx": 300,
+  "below_surface": 60
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -46,
+   "x2": 106,
+   "y2": 38,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": -44,
+   "x2": 104,
+   "y2": 36,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -11,
+   "y1": -41,
+   "x2": 101,
+   "y2": 33,
+   "tile": "Mud"
+  },
+  {
+   "x1": -11,
+   "y1": -41,
+   "x2": 101,
+   "y2": 33,
+   "wall": "MudUnsafe"
+  },
+  {
+   "x1": -6,
+   "y1": -14,
+   "x2": 96,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 11,
+   "y1": 0,
+   "x2": 40,
+   "y2": 16,
+   "clear": true
+  },
+  {
+   "x1": 11,
+   "y1": 0,
+   "x2": 40,
+   "y2": 16,
+   "liquid": "honey"
+  },
+  {
+   "x1": -6,
+   "y1": -14,
+   "x2": 96,
+   "y2": 16,
+   "wall": "MudUnsafe"
+  },
+  {
+   "x1": 2,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 9,
+   "y1": -1,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "x": 4,
+  "y": -1,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Mud Block",
+    "count": 50
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 300
+   },
+   {
+    "name": "Healing Potion",
+    "count": 3
+   }
+  ],
+  "wear": [
+   "Gold Helmet",
+   "Gold Chainmail",
+   "Gold Greaves"
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 50,
+    "y": -1,
+    "allow_build": false
+   },
+   "timeout_s": 60,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 25
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ },
+ "print_result": true
+}

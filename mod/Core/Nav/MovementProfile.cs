@@ -19,6 +19,7 @@ namespace LlmPlayer.Core.Nav;
 /// with a water jump from it (<paramref name="MaxWaterJumpUp"/>) and sinks everywhere else.</param>
 /// <param name="MaxWaterJumpUp">How many tiles the feet rise in one jump off the bottom of liquid
 /// (<see cref="JumpModel.WaterJumpUp"/>; vanilla 8).</param>
+/// <param name="MaxHoneyJumpUp">The same in honey (<see cref="JumpModel.HoneyJumpUp"/>; vanilla 3).</param>
 /// <param name="WaterWalk">Water Walking (Water Walking Potion buff, Water Walking Boots and their upgrades: vanilla
 /// <c>waterWalk</c> / <c>waterWalk2</c>): the top cell of water or honey holds the player like a platform (vanilla
 /// Collision.WaterCollision, only while Down isn't held), so lakes can be walked over (<see cref="LiquidWalk"/>).</param>
@@ -60,7 +61,8 @@ public sealed record MovementProfile(
     IReadOnlyList<float>? ArcU = null,
     IReadOnlyList<float>? ArcRise = null,
     bool CanChopCactus = false,
-    ReachSpec? CutReach = null)
+    ReachSpec? CutReach = null,
+    int MaxHoneyJumpUp = JumpModel.VanillaHoneyJumpUp)
 {
     /// <summary><see cref="CutReach"/>, or the weakest tools' reach.</summary>
     public ReachSpec CutReachOrWeakest => CutReach ?? ReachSpec.WeakTool;

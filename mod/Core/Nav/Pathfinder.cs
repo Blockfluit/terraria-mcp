@@ -191,9 +191,36 @@ public static class Pathfinder
     {
         start = NormalizeStart(grid, start);
         if (start == goal) return new PathResult(true, Array.Empty<PathStep>(), null, 0, goal);
+        var r = Run(grid, start, goal, profile, options);
+        return r.Success || r.BreathCuts == 0 || options.BestEffort ? r : ExplainBreath(grid, start, goal, profile, options, r);
+    }
+
+    private static PathResult Run(ITileGrid grid, TilePoint start, TilePoint goal, MovementProfile profile, PathOptions options)
+    {
         var s = new Search(grid, start, goal, profile, options);
         try { return s.Run(); }
         finally { s.Dispose(); }
+    }
+
+    /// <summary>Submerged steps in a row the probe of <see cref="ExplainBreath"/> allows.</summary>
+    public const int BreathProbeSteps = 4 * BreathMath.MaxSteps;
+
+    /// <summary>
+    /// No route, and the search dropped routes that stay under water/honey longer than breath allows: say so, and how
+    /// long the shortest such dive would be (the same search once more with <see cref="BreathProbeSteps"/>), so the
+    /// caller learns why instead of a bare "unreachable" (the route isn't taken: the dive would drown the player). Seen
+    /// in play: a mine_vein walk toward Honey Blocks at the bottom of a jungle water pool.
+    /// </summary>
+    private static PathResult ExplainBreath(ITileGrid grid, TilePoint start, TilePoint goal, MovementProfile profile,
+        PathOptions options, PathResult failed)
+    {
+        int allowed = Math.Max(0, profile.MaxSubmergedSteps);
+        if (allowed >= BreathProbeSteps) return failed;
+        var probe = Run(grid, start, goal, profile with { MaxSubmergedSteps = BreathProbeSteps }, options);
+        string why = probe.Success
+            ? $"route needs {probe.MaxSubmergedRun} tiles underwater > breath ({allowed} tiles; Flippers or Gills would help, or a dry way in)"
+            : $"routes under water/honey longer than breath allows ({allowed} tiles) were dropped, and none within {BreathProbeSteps} tiles either";
+        return failed with { FailureReason = $"{failed.FailureReason}: {why}", Underwater = probe.Success ? probe.MaxSubmergedRun : 0 };
     }
 
     /// <summary>
@@ -259,9 +286,9 @@ public static class Pathfinder
         private readonly bool _canDig, _canBuild, _canChop;
         private readonly int _buildCap, _maxFallScan, _maxSub;
         private readonly bool _trackBreath, _swim;
-        private readonly int _waterRise;
+        private readonly int _waterRise, _honeyRise;
         private readonly float _surfaceTicks, _ticksPerTile;
-        private int _surfaceCut;
+        private int _surfaceCut, _breathCut;
 
         private Node[] _nodes = new Node[1024];
         private int _count;
@@ -307,6 +334,7 @@ public static class Pathfinder
             _maxSub = Math.Max(0, p.MaxSubmergedSteps);
             _swim = p.CanSwim;
             _waterRise = Math.Clamp(p.MaxWaterJumpUp, 0, 64);
+            _honeyRise = Math.Clamp(Math.Min(p.MaxHoneyJumpUp, p.MaxWaterJumpUp), 0, 64);
             _hw = o.DigUnknown && _canDig ? DigUnknownHeuristicWeight : 1f;
         }
 
@@ -404,6 +432,7 @@ public static class Pathfinder
             return new PathResult(false, Array.Empty<PathStep>(), $"unreachable: searched {expanded} nodes{why}", expanded)
             {
                 SawUnknown = (_t.Seen & TileCache.Unknown) != 0,
+                BreathCuts = _breathCut,
             };
         }
 
@@ -472,7 +501,9 @@ public static class Pathfinder
                     n.HasWork ? new TilePoint(n.WX, n.WY) : null));
             }
             if (_o.CloseDoorsBehind) AddDoorCloses(steps);
-            return new PathResult(true, steps, null, expanded, _goal);
+            int maxSub = 0;
+            foreach (int i in chain) maxSub = Math.Max(maxSub, _nodes[i].Sub);
+            return new PathResult(true, steps, null, expanded, _goal) { MaxSubmergedRun = maxSub };
         }
 
         /// <summary>
@@ -661,8 +692,14 @@ public static class Pathfinder
             int sub = 0;
             if (_trackBreath && HeadWet(x, y))
             {
-                sub = _nodes[parent].Sub + 1;
-                if (sub > _maxSub) return; // out of breath
+                // Honey: half water's speed (a quarter of the velocity moves the body), so a step there takes as long as
+                // two in water and counts twice against the breath.
+                sub = _nodes[parent].Sub + (_t.Honey(x, y - 2) || _t.Honey(x + 1, y - 2) ? 2 : 1);
+                if (sub > _maxSub)
+                {
+                    _breathCut++;
+                    return; // out of breath
+                }
                 g += SubmergedPenalty;
             }
             ref int slot = ref Slot(x, y, sub, rise);
@@ -817,6 +854,14 @@ public static class Pathfinder
         private bool Passable(int x, int y) =>
             InSource(x, y) || (_t.F(x, y) & (TileCache.Block | TileCache.Deadly)) == 0;
 
+        /// <summary>Some body cell holds honey (a water jump there rises <see cref="MovementProfile.MaxHoneyJumpUp"/>).</summary>
+        private bool BodyInHoney(int x, int y)
+        {
+            for (int r = y - 2; r <= y; r++)
+                if (_t.Honey(x, r) || _t.Honey(x + 1, r)) return true;
+            return false;
+        }
+
         /// <summary>The head (top body row, either column) is in water/honey: the player can't breathe.</summary>
         private bool HeadWet(int x, int y) => ((_t.F(x, y - 2) | _t.F(x + 1, y - 2)) & TileCache.Liquid) != 0;
 
@@ -916,8 +961,10 @@ public static class Pathfinder
                     // the reliable way on (seen in the fuzz: a water jump planned 8 tiles diagonally off such a platform
                     // fell short and sank into lava).
                     if (!built) Wade(ni, x, y, builds, n.Rise, supported);
-                    // Jumping needs the bottom under the feet (vanilla: velocity.Y == 0).
-                    if (supported) Jumps(ni, x, y, builds);
+                    // Jumping needs the bottom under the feet (vanilla: velocity.Y == 0). Not in honey: a jump there gets
+                    // honey's physics (JumpModel.HoneyJumpUp, ~3 tiles), which Wade models; a land jump of 5 rows planned
+                    // out of a 5-deep honey pit never made it.
+                    if (supported && !BodyInHoney(x, y)) Jumps(ni, x, y, builds);
                 }
                 // Standing on the bottom of shallow liquid (e.g. one body column in a pool's edge): the feet have real
                 // ground, so every land move works as well. Without this a wet start whose only way on is walking off
@@ -1759,7 +1806,7 @@ public static class Pathfinder
                     int nr = Sinking;
                     if (dy < 0)
                     {
-                        if (rise < 0 || rise >= _waterRise) continue;
+                        if (rise < 0 || rise >= (BodyInHoney(x, y) ? _honeyRise : _waterRise)) continue;
                         nr = rise + 1;
                     }
                     int tx = x + dx, ty = y + dy;
@@ -1969,6 +2016,43 @@ public static class Pathfinder
 
         private static bool IsLiquidKind(TileKind k) => k is TileKind.Water or TileKind.Honey or TileKind.Lava;
 
+        /// <summary>The cell is honey, or an unseen cell taken for honey (<see cref="LiquidOverUnknown"/>).</summary>
+        public bool Honey(int x, int y)
+        {
+            if ((F(x, y) & Liquid) == 0) return false;
+            var k = _g.Get(x, y).Kind;
+            return k == TileKind.Honey || (k == TileKind.Unknown && LiquidOverUnknown(x, y) == TileKind.Honey);
+        }
+
+        /// <summary>Rows <see cref="LiquidOverUnknown"/> looks up through unseen cells for known liquid: deeper than a
+        /// vanilla breath's worth of sinking (<see cref="BreathMath.VanillaMaxSubmergedSteps"/>), so an unseen pool under
+        /// a visible surface is already too deep to cross; further down unseen stays unseen (a whole dark cavern under a
+        /// pond taken for water left fog-of-war climbs without a way, CrystalClimbTests).</summary>
+        public const int UnknownLiquidScan = BreathMath.VanillaMaxSubmergedSteps + 1;
+
+
+        /// <summary>The liquid an unseen cell at (x, y) has to be taken for: the first known cell straight above it, or
+        /// to its left or right in its row (through unseen ones, up to <see cref="UnknownLiquidScan"/> tiles), is water /
+        /// honey / lava. Unknown when none is: no liquid to assume.</summary>
+        private TileKind LiquidOverUnknown(int x, int y)
+        {
+            for (int dx = -1; dx <= 1; dx += 2)
+                for (int xx = x + dx; Math.Abs(xx - x) <= UnknownLiquidScan; xx += dx)
+                {
+                    var k = _g.Get(xx, y).Kind;
+                    if (k == TileKind.Unknown) continue;
+                    if (IsLiquidKind(k)) return k;
+                    break;
+                }
+            for (int yy = y - 1; yy >= y - UnknownLiquidScan; yy--)
+            {
+                var k = _g.Get(x, yy).Kind;
+                if (k == TileKind.Unknown) continue;
+                return IsLiquidKind(k) ? k : TileKind.Unknown;
+            }
+            return TileKind.Unknown;
+        }
+
         private bool HazardBeside(int x, int y) =>
             _g.Get(x - 1, y).Kind == TileKind.Hazard || _g.Get(x + 1, y).Kind == TileKind.Hazard
             || _g.Get(x, y - 1).Kind == TileKind.Hazard || _g.Get(x, y + 1).Kind == TileKind.Hazard;
@@ -2002,9 +2086,17 @@ public static class Pathfinder
                     break;
                 case TileKind.Unknown:
                     b |= Unknown;
+                    // Under (or beside) known liquid an unseen cell is liquid as far as planning goes: liquid flows down
+                    // and sideways into open cells, so only liquid or rock can be there, and taking it for rock (a pool
+                    // floor) or air (a dry pocket to breathe in) is what drowned a walk: "Bot tried to drink a lake."
+                    // in a jungle honey pool whose visible top rows hid a deep pool below (fixture jungle_honey_drown;
+                    // the DigUnknown search had planned to wade along an assumed floor 2 rows down). Lava: deadly.
+                    var below = LiquidOverUnknown(x, y);
+                    if (below == TileKind.Lava) b |= Deadly;
+                    else if (below != TileKind.Unknown) b |= Liquid;
                     // PathOptions.DigUnknown: rock the pickaxe digs (the worst case for cost; still Unknown for the
                     // penalty). Never next to known liquid, like real rock.
-                    if (_unknownAsRock)
+                    else if (_unknownAsRock)
                     {
                         b |= Block | Stand;
                         if (!NoWork(x, y) && !LiquidBeside(x, y)) b |= Diggable;

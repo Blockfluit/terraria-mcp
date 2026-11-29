@@ -141,13 +141,15 @@ public sealed class PathFollower
         _grid = grid;
         _prev ??= Pathfinder.NormalizeStart(grid, NavMath.StandingTile(k, grid));
 
-        if (PathInvalidated(grid)) return Finish(FollowerStatus.NeedsReplan);
-
+        // Steps already done count first: a replan when tiles ahead came into view then keeps the progress made (a
+        // platform bridge over a pool in an unlit cave replanned at the end of every platform and, the finished step not
+        // counted, gave up as "no progress": CrystalClimbTests in the dark).
         for (int guard = 0; _index < _steps.Count && guard < MaxLookahead; guard++)
         {
             if (!Satisfied(_steps[_index], k, grid)) break;
             Advance();
         }
+        if (PathInvalidated(grid)) return Finish(FollowerStatus.NeedsReplan);
         Resync(k, grid);
         if (_index >= _steps.Count) return Finish(FollowerStatus.Arrived);
 

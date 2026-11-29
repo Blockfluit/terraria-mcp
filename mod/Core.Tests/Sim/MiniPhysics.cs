@@ -106,9 +106,13 @@ public sealed class MiniPhysics
         if (WaterWalkTicks != int.MaxValue && WaterWalkTicks > 0 && --WaterWalkTicks == 0) WaterWalk = LavaWalk = false;
         bool grounded = VY == 0f;
         _wet = Overlaps(X, Y, k => k is TileKind.Water or TileKind.Honey);
-        float g = _wet ? WetGravity : Gravity, maxFall = _wet ? WetMaxFall : MaxFall;
-        float js = _wet ? WetJumpSpeed : JumpSpeed;
-        int jh = _wet ? WetJumpHeight : JumpHeight;
+        // Honey (Player.HoneyCollision): gravity 0.1, max fall 3, the land jump, a quarter of the velocity moves.
+        bool honey = _wet && Overlaps(X, Y, k => k == TileKind.Honey);
+        float g = honey ? JumpModel.HoneyGravity : _wet ? WetGravity : Gravity;
+        float maxFall = honey ? JumpModel.HoneyMaxFall : _wet ? WetMaxFall : MaxFall;
+        float js = honey ? JumpModel.HoneyJumpSpeed : _wet ? WetJumpSpeed : JumpSpeed;
+        int jh = honey ? JumpModel.HoneyJumpHeight : _wet ? WetJumpHeight : JumpHeight;
+        float liquidMove = honey ? JumpModel.HoneyMoveFactor : 0.5f;
 
         Horizontal(c);
 
@@ -149,11 +153,11 @@ public sealed class MiniPhysics
         VY = vy;
         // Player.WaterCollision: half the velocity, except a component the tile collision changed moves in full (else a
         // landing in water never reaches velocity.Y == 0: each tick covers only half the gap to the floor).
-        float dx = _wet && VX == vxIn ? VX * 0.5f : VX;
+        float dx = _wet && VX == vxIn ? VX * liquidMove : VX;
         if (_wet)
         {
             X += dx;
-            Y += VY == vyIn ? VY * 0.5f : VY;
+            Y += VY == vyIn ? VY * liquidMove : VY;
         }
         else
         {
