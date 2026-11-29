@@ -389,6 +389,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             ContactPredictor.FloorBelow(ctx.Grid, k), safeL, safeR, Others: OthersNear(p, aimAt.whoAmI),
             Space: BodySpace.Scan(ctx.Grid, k)));
         if (dodge.Started) _stats.AddDodge();
+        PlayMetricsHost.NoteEvasion(dodge.Started, dodge.Evading);
 
         Progress = $"{_targetName} {npc.life}/{npc.lifeMax} life, {dist:0} tiles, {_loadout.Label(p)}, {Strategies.Name(strategy)}"
             + (wormSegs != null ? $", shooting a {SegmentName(aimAt)} ({wormSegs.Count} segments in sight)" : "")
@@ -645,6 +646,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
+        PlayMetricsHost.NoteEvasion(d.DodgeStarted, d.Evading);
 
         ControlIntent intent = default;
         intent.Left = d.Dir < 0;

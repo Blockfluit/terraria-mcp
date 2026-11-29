@@ -55,7 +55,7 @@ describe("registerTools", () => {
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
-        "build_house", "check_housing", "shelter", "check_biome", "plant",
+        "build_house", "check_housing", "shelter", "check_biome", "plant", "get_metrics",
       ].sort(),
     );
   });
@@ -740,6 +740,22 @@ describe("registerTools", () => {
       expect(conn.calls).toEqual([
         { method: "check_biome", params: { x1: 10, x2: 99, y: 700 } },
         { method: "check_biome", params: {} },
+      ]);
+    });
+
+    it("get_metrics is read-only and forwards window/reset", async () => {
+      const conn = new FakeConn(() => ({ window: "10m", flags: ["move_to: 22% of path ticks below half speed on flat ground"] }));
+      const client = await setup(conn);
+      const tool = (await client.listTools()).tools.find((t) => t.name === "get_metrics")!;
+      expect(tool.annotations?.readOnlyHint).toBe(true);
+      for (const word of ["flags", "uptimePct", "slowPct", "routeSwitches", "deadSwings", "10m", "reset"]) expect(tool.description).toContain(word);
+      const res = await call(client, "get_metrics", { window: "10m", reset: true });
+      expect(JSON.parse(res.content[0].text).flags[0]).toContain("half speed");
+      await call(client, "get_metrics", {});
+      expect((await call(client, "get_metrics", { window: "1h" })).isError).toBe(true);
+      expect(conn.calls).toEqual([
+        { method: "get_metrics", params: { window: "10m", reset: true } },
+        { method: "get_metrics", params: {} },
       ]);
     });
 

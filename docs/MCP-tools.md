@@ -161,6 +161,17 @@ Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently E
 |---|---|---|---|---|---|
 | `boss` | `string` | no | non-empty |  | "Eye of Cthulhu", "eoc", "King Slime", "Skeletron", "Queen Bee", ...; omit for all |
 
+### get_metrics
+
+Kind: **read-only** · annotations: readOnlyHint=true
+
+How efficiently YOU have been playing, measured by the mod from your own character only (its body, controls and the tiles touching it; enemies only when visible), so check it now and then and fix what it flags instead of waiting for the user to point it out. Returns {window, gameSeconds, wallSeconds, flags, total, kinds, deaths}. flags: the worst anomalies, worst first, each with an example position and how long ago, e.g. "move_to: 22% of path ticks below half speed on flat ground (412 of 1870) (e.g. at (4210,301), 40s ago)", "attack: attack uptime 41% (hittable 3100 ticks, weapon used 1270)", "auto-defend: 63% of dodge ticks without attacking a hittable enemy", "craft: 2 crafted result(s) dropped (inventory full)". kinds: per task kind (move_to, explore, attack, mine, dig_shaft, … plus auto-defend / auto-pickup / surfacing while a reflex owns the controls, and idle = you hold control but no task runs) the non-zero counters: ticks, seconds, wallS, runs/succeeded/failed/cancelled, stuckCancels; movement while following a path: pathTicks, slowTicks/slowPct (below half the top running speed on flat ground), stops (full stops mid-path, planned waits excluded), webTicks, replans, routeSwitches (a new route that leaves the one still ahead), oscillations (A→B→A), walked/straight/route tiles and walkPerRoute; combat: hittableTicks (a visible enemy in your weapon's reach / range with line of sight), attackTicks, uptimePct, dodges, dodgeTicks, dodgeNoAttackPct, dodgeHits (a hit within 0.75 s of a dodge's start), ceilingJumps, hits (contact/projectile/other), damage, kills, shaftHits; work: toolSwings, deadSwings/deadSwingPct (no damage to the tile), placeableSwings (a block in hand at a solid tile), stillTicks/stillPct (a task with no input and no motion); items: droppedFull, leftBehind, craftDropped; deaths. window: "session" (default: since the last reset) or "10m" (the last 10 minutes of play). reset: true clears the counters after reading (start a fresh measurement).
+
+| Parameter | Type | Required | Range | Default | Description |
+|---|---|---|---|---|---|
+| `window` | `"10m" \| "session"` | no |  |  | "session" (default) or "10m" |
+| `reset` | `boolean` | no |  |  | Clear the counters after this read |
+
 ## Tasks
 
 ### get_task

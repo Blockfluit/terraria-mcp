@@ -192,6 +192,45 @@ export function validate(sc) {
   return p;
 }
 
+/**
+ * Failures of `expect.metrics` / `expect.no_flags` against get_metrics (window session, reset when the steps began):
+ * metrics keys are "kind.field" ("move_to.slowPct", "attack.uptimePct", "total.deadSwings"); a counter missing from the
+ * reply is 0 (zero counters are left out). no_flags: substrings no flag may contain ("cobwebs", "half speed").
+ */
+export function checkMetrics(expect = {}, play) {
+  const f = [];
+  if (!expect.metrics && !expect.no_flags) return f;
+  if (!play) return ["get_metrics: no reply (an older mod build?)"];
+  for (const [key, spec] of Object.entries(expect.metrics ?? {})) {
+    const dot = key.indexOf(".");
+    const kind = key.slice(0, dot), field = key.slice(dot + 1);
+    const src = kind === "total" ? play.total : play.kinds?.[kind];
+    const v = src?.[field] ?? 0;
+    if (!compare(spec, v)) f.push(`metrics ${key} = ${v}, expected ${spec}`);
+  }
+  for (const s of [].concat(expect.no_flags ?? [])) {
+    const hit = (play.flags ?? []).find((x) => x.includes(s));
+    if (hit) f.push(`metrics flag: ${hit}`);
+  }
+  return f;
+}
+
+/** One line of play metrics for a run: the flags, then per kind the headline numbers. */
+export function formatPlay(play) {
+  if (!play) return "";
+  const parts = [];
+  for (const [k, v] of Object.entries(play.kinds ?? {})) {
+    const bits = [`${v.seconds ?? 0}s`];
+    for (const [f, label] of [["slowPct", "slow%"], ["stops", "stops"], ["webTicks", "web"], ["replans", "replans"], ["routeSwitches", "switches"],
+      ["walkPerRoute", "walk/route"], ["uptimePct", "uptime%"], ["dodgeNoAttackPct", "dodgeNoAtk%"], ["dodges", "dodges"], ["hits", "hits"],
+      ["deadSwings", "deadSwings"], ["stillPct", "still%"]])
+      if (v[f] !== undefined && v[f] !== 0) bits.push(`${label} ${v[f]}`);
+    parts.push(`${k} ${bits.join(" ")}`);
+  }
+  return `${parts.join("; ")}${play.flags?.length ? `
+  flags: ${play.flags.join(" | ")}` : ""}`;
+}
+
 /** Benchmark numbers of a "report" scenario: dev_status.god counters and get_state's bosses (life left of each). */
 export function metricsOf(god, bosses) {
   const m = {};

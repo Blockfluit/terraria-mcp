@@ -87,10 +87,16 @@ public sealed class TaskHost : ModSystem
         var notes = new[]
         {
             LlmPlayer.Inventory.InventorySpace.FinishNote(),
-            LlmPlayer.Inventory.Drops.LeftBehindNote(),
+            LeftBehind(LlmPlayer.Inventory.Drops.LeftBehindNote()),
             AutoPickup.FinishNote(),
         }.Where(n => !string.IsNullOrEmpty(n)).ToList();
         return notes.Count == 0 ? null : string.Join("; ", notes);
+    }
+
+    private static string? LeftBehind(string? note)
+    {
+        if (note != null) PlayMetricsHost.M.NoteLeftBehind();
+        return note;
     }
 
     /// <summary>
@@ -102,6 +108,7 @@ public sealed class TaskHost : ModSystem
     {
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
         if (ControlState.Driver != Driver.Ai) { RespawnRunner.Plan.Abort(); return; }
+        PlayMetricsHost.Sample(p, Runner.CurrentTask, _reflexOwned); // what the last update did (get_metrics)
         RespawnRunner.Tick(p);
         bool reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
         // Auto-pickup detours (set_reflexes auto_pickup) pause the task like auto-defend; any other reflex ends one.
@@ -109,6 +116,7 @@ public sealed class TaskHost : ModSystem
         if (!reflexOwnsControls && !Runner.IsIdle) Runner.Tick(GameCtx.ForLocalPlayer());
         if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
         CheckStalled(p, reflexOwnsControls);
+        _reflexOwned = reflexOwnsControls;
         if (Runner.IsIdle && !reflexOwnsControls)
         {
             ControlState.Pending = default;
@@ -117,6 +125,7 @@ public sealed class TaskHost : ModSystem
     }
 
     private static readonly StallWatchdog Watchdog = new();
+    private static bool _reflexOwned;
 
     /// <summary>
     /// Stop a task that has made no progress for 20 s (<see cref="StallWatchdog"/>): no new progress message, no new
@@ -133,6 +142,7 @@ public sealed class TaskHost : ModSystem
         if (!Watchdog.Tick(task, task.Progress, x, y, InventorySignature(p), paused)) return;
         string at = task.Progress is { } pr ? $" (at \"{pr}\")" : "";
         LlmPlayerMod.Log($"watchdog: {task.Name} stuck{at}");
+        PlayMetricsHost.M.NoteStuck();
         Cancel($"stuck: no progress for {Watchdog.IdleSeconds} s{at}; try another approach or target");
         Watchdog.Reset();
     }
@@ -157,7 +167,11 @@ public sealed class TaskHost : ModSystem
         AutoPickup.Reset();
     }
 
-    private static void OnFinished(TaskReport report) => BridgeSystem.Emit("task_finished", report);
+    private static void OnFinished(TaskReport report)
+    {
+        PlayMetricsHost.NoteFinished(report);
+        BridgeSystem.Emit("task_finished", report);
+    }
 
     private static string? Label() =>
         Runner.Current is { } c ? (c.Progress is { } p ? $"{c.Name} ({p})" : c.Name) : null;
@@ -168,7 +182,15 @@ public static class PathOverlayState
 {
     public static Core.Nav.PathFollower? Follower { get; private set; }
 
-    public static void Set(Core.Nav.PathFollower? follower) => Follower = follower;
+    public static void Set(Core.Nav.PathFollower? follower)
+    {
+        if (follower != null && !ReferenceEquals(follower, Follower)) PlayMetricsHost.NotePlan(follower, Follower); // route switches
+        Follower = follower;
+    }
 
-    public static void Clear() => Follower = null;
+    public static void Clear()
+    {
+        if (Follower != null) PlayMetricsHost.NoteDropped(Follower);
+        Follower = null;
+    }
 }

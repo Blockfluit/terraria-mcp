@@ -65,7 +65,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-53 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+54 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -89,6 +89,7 @@ The index below is generated; do not edit between the markers.
 | [`check_housing`](MCP-tools.md#check_housing) | read-only | Vanilla housing query for a room, plus residents, homeless NPCs and who could move in. |
 | [`check_biome`](MCP-tools.md#check_biome) | read-only | The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check). |
 | [`get_boss_info`](MCP-tools.md#get_boss_info) | read-only | Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated). |
+| [`get_metrics`](MCP-tools.md#get_metrics) | read-only | Your own play efficiency per task kind (slowdowns, stops, route switches, attack uptime, dodges, dead swings, drops left) with flags for the worst. |
 
 **Tasks**
 

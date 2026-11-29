@@ -689,6 +689,7 @@ public static class Reflexes
             Others: others, LeftOk: RimGuard.DodgeAllowed(-1, rim.Left, rim.Right), RightOk: RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
             Space: BodySpace.Scan(grid, k)));
         if (dodge.Started) Dodges++;
+        Observe.PlayMetricsHost.NoteEvasion(dodge.Started, dodge.Evading);
         if (!dodge.Evading)
         {
             _lastJump = false;

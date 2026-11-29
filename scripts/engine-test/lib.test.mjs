@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -185,4 +185,16 @@ test("invasion benchmarks: points left from worldEvents, beaten when gone", () =
   const [s] = summarize([a, b]);
   assert.deepEqual({ left: s.invasionLeftPct, beaten: s.invasionsBeaten }, { left: 20, beaten: 1 });
   assert.match(summaryTable([s]), /invasions beaten \| invasion left % \|[\s\S]*\| 1 \| 20 \|$/);
+});
+
+test("checkMetrics: kind.field comparisons (missing counters are 0) and flags that must not fire", () => {
+  const play = { flags: ["move_to: 22% of path ticks below half speed on flat ground (412 of 1870)"], total: { deadSwings: 3 },
+    kinds: { move_to: { slowPct: 22, seconds: 31 } } };
+  assert.deepEqual(checkMetrics({}, play), []);
+  assert.deepEqual(checkMetrics({ metrics: { "move_to.slowPct": "<30", "move_to.webTicks": 0, "total.deadSwings": "<=3" } }, play), []);
+  assert.deepEqual(checkMetrics({ metrics: { "move_to.slowPct": "<10" } }, play), ["metrics move_to.slowPct = 22, expected <10"]);
+  assert.equal(checkMetrics({ no_flags: ["half speed"] }, play).length, 1);
+  assert.deepEqual(checkMetrics({ no_flags: "cobwebs" }, play), []);
+  assert.deepEqual(checkMetrics({ metrics: { "move_to.slowPct": "<10" } }, undefined), ["get_metrics: no reply (an older mod build?)"]);
+  assert.equal(formatPlay(play), "move_to 31s slow% 22\n  flags: move_to: 22% of path ticks below half speed on flat ground (412 of 1870)");
 });

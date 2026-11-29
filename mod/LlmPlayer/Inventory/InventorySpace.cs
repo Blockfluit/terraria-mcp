@@ -91,6 +91,7 @@ public static class InventorySpace
         if (trashed) return true;
         if (Noticed.TryGetValue(i, out int type) && type == it.type) return false;
         Noticed[i] = it.type;
+        PlayMetricsHost.M.NoteDroppedFull();
         var (x, y) = EntityReader.TileOf(it);
         string? hint = Suggest(p);
         BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = x, Y = y, FreeSlots = FreeSlots(p), Suggestion = hint });

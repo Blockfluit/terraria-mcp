@@ -384,6 +384,38 @@ rule); placed over grass plants, on a platform and beside a chair (find sees all
 outside and inside the house succeeds while mining the grass there names the bed-spawn rule.
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
+## Play metrics (get_metrics) in engine scenarios
+
+`get_metrics` (MCP tool and bridge command, every instance: it measures only the bot's own play, so it is fair in
+instance 0 too; Core `PlayMetrics`, glue `Observe/PlayMetricsHost`) counts per task kind how the bot plays: path
+ticks below half the top speed on flat ground, full stops mid-path, cobweb ticks, replans / route switches / A→B→A
+oscillations, walked vs route length, attack uptime (a visible enemy in weapon reach or range with line of sight vs
+a weapon used), dodges (without attacking, ending in a hit anyway, jumps under a low ceiling), hits by source and in a
+shaft, tool swings that did nothing, swings with a placeable, still ticks, items left (full inventory, notable drops,
+crafted results), deaths, idle control time. `flags` lists the worst over fixed thresholds (`PlayMetrics.*Flag`) with an
+example position. The client log gets a `[metrics] 10m: …` line every 5 minutes of wall time;
+`scripts/play/metrics.sh [port] [10m|session] [--reset]` prints the flags and a table.
+
+The runner resets the metrics right before a scenario's steps and reads them (window `session`) after:
+
+- `"expect": {"metrics": {"move_to.slowPct": "<12", "move_to.webTicks": "<=20", "total.deadSwings": "<=2"}}`: keys
+  `kind.field` (or `total.field`) of the reply, compared like `expect.result`; a counter missing from the reply is 0.
+- `"expect": {"no_flags": ["cobwebs", "half speed"]}`: no flag may contain these texts.
+- `"print_metrics": true` (implied by `report`, `expect.metrics`, `expect.no_flags`) prints a `play:` line (headline
+  numbers per kind) and the flags under the scenario's PASS/FAIL or BENCH line. A benchmark only shows them.
+- `87-metrics-cobweb-cut` (pass/fail): scenario 86's cobweb corridor with a pickaxe must stay below every movement
+  flag; `87-metrics-cobweb-wade-control`: the same without a tool must count ≥ 60 web ticks (the flag fires).
+  `87-metrics-ledge-run`: scenario 86's ledge course (no natural spawns): at most 1 full stop, slowPct < 5,
+  walk/route < 1.3, no movement flag. Checked against the walk from before the edgejump fix (feat/v1 with 1101b9a
+  reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
+  ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
+
+Use it as a regression check for "obvious" inefficiencies: when a fix lands, add `expect.metrics`/`no_flags` to its
+scenario so a later change that brings the slowdown back fails. Measured on instance 3 (feat/v1 + metrics): ledge run
+(86) plain slowPct 0, 1 stop, walk/route 1.15-1.2; cobweb corridor with a pickaxe 5 web ticks, without a tool 1025 (flagged);
+King Slime (05) attack uptime 86%, 24 dodges; Goblin Army defend (79, Musket) auto-defend uptime 94%, dodges without
+attacking 1.7%; explore down 40 (86-dig-walkers) 73 tool swings, 4-5 without damage.
+
 ## 4. Other speed-ups
 
 - **Reuse running instances.** Scenarios rebuild their own terrain, so `engine-test.sh` runs on instances that are
