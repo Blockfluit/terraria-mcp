@@ -148,7 +148,7 @@ client anyway, which is what a test instance with `render off` is.
 - `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
-  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire}` (reset by any `god` value; the counters also
+  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire, placeableBreakSwings}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
   `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
 
@@ -337,6 +337,23 @@ healed, Potion Sickness kept; result shows tier, happiness and the price), `nurs
 ends the sleep 25 tiles away), `sleep-refused-boss`, `teleport-guard-queen-bee` (Magic Mirror / Recall refused, `force`
 uses it), `teleport-guard-horrified` (a Wall of Flesh in an Underworld box: vanilla drops the Horrified buff at once
 without a Wall, so dev_setup buffs can't fake it).
+`86-dig-walkers-bench` / `86-dig-walkers-tunnel-bench` (benchmarks, user report "enemies walk into the hole the bot is
+digging"): explore down 40 from a 340-wide surface at dusk (torches every 10 tiles) / from a dark stone tunnel, with 6
+Zombies / Skeletons / Blue Slimes spawned 75-150 tiles away (off screen) walking in while the shaft is dug; read hits per
+descent and the time. The shaft lid (`ShaftGuard`, explore down): a visible walker / hopper / flyer predicted to reach the
+open shaft above the head within 5 s gets two cheap blocks placed over the head (never platforms: a probe with zombies
+walking over a 2-wide pit took 24 hits with a platform lid, 0 with a stone lid; fighters drop through platforms toward a
+player below). `87-held-tool-pillar-then-dig` (pass/fail, user report "the bot tries to break blocks using an item
+instead of a pickaxe"): move_to up a 2-wide Lihzahrd Brick shaft capped by Dirt with only Dirt Blocks, kept in the main inventory:
+pillar up, then dig the plug; `dev_status.god.placeableBreakSwings` (new swings with a placeable item in hand at a solid block) must
+stay 0.
+`88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
+30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
+Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.
+Measured (5 runs each): platforms 8.8 hits, 1 death, ~81 s (the breakthrough's ~16-platform column down through the
+open cavern is the exposure); rope 4.0 hits, 0 deaths, ~45 s. Tried and dropped (no gain within the noise): holding
+at the shaft's mouth until the flyers are cleared (7.6 hits, 1 death, and the 20 s stall watchdog cancelled 4 of 5
+runs), swinging the sword at Demons inside the rock (9.4 hits, 0 deaths, ~90 s).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

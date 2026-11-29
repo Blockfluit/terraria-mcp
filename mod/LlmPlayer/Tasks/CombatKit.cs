@@ -194,6 +194,25 @@ public static class CombatKit
         return new DefendView(best, danger, nearby, flyer);
     }
 
+    /// <summary>Every visible hostile that hurts on contact, as <see cref="ShaftGuard"/> sees it (fair vision: on screen
+    /// and lit, or Hunter): walkers, hoppers (slime AI) and flyers (noGravity), flagged when they pass through tiles.</summary>
+    public static List<ShaftIntruder> ShaftIntruders(Player p)
+    {
+        var screen = Visibility.Screen;
+        var list = new List<ShaftIntruder>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.damage <= 0 || n.friendly || n.townNPC || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var traits = Traits(n);
+            if (!TargetRules.IsAttackable(traits) && !TargetRules.IsUntouchableHazard(traits, n.damage)) continue;
+            var move = n.noGravity ? IntruderMove.Flyer
+                : n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? IntruderMove.Hopper : IntruderMove.Walker;
+            list.Add(new ShaftIntruder(n.Center.X / 16f, (n.position.Y + n.height) / 16f, n.velocity.X / 16f, move,
+                (int)MathF.Ceiling(n.height / 16f), n.noTileCollide, n.GivenOrTypeName));
+        }
+        return list;
+    }
+
     /// <summary>The target's hitbox and motion for <see cref="ContactPredictor"/>, in tiles. Slimes and King Slime
     /// lose 20% of their horizontal speed per tick on the ground (vanilla slime AI), so a landing doesn't slide on.
     /// A worm's body/tail segment (linked to its head by realLife) reports no velocity of its own: its motion is the one
