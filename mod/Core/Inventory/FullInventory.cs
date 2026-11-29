@@ -7,8 +7,9 @@ namespace LlmPlayer.Core.Inventory;
 public readonly record struct ItemWorth(string Name, bool Coin = false, bool Potion = false, int Rarity = 0, bool Special = false);
 
 /// <summary>One main-inventory slot (0-49) for choosing what to trash or suggest dropping.</summary>
+/// <param name="Value">Sell value of the whole stack in copper (0 = worthless to a merchant).</param>
 public readonly record struct InvSlot(int Slot, string Name, int Stack, bool Favorited = false, bool Valuable = false,
-    bool Placeable = false, bool InUse = false);
+    bool Placeable = false, bool InUse = false, long Value = 0);
 
 /// <summary>A dropped item the player couldn't take because the inventory is full.</summary>
 public readonly record struct LeftItem(string Name, int Stack, int X, int Y);
@@ -81,6 +82,13 @@ public static class FullInventory
     }
 
     public const int MaxListed = 4;
+
+    /// <summary>The cheapest stacks to free a slot with (for the LLM to choose from): never favorited or in-use slots,
+    /// non-valuable first, then by sell value, then the biggest stack (junk blocks). "Dirt Block 250 (0 c, slot 12)".</summary>
+    public static List<string> Cheapest(IReadOnlyList<InvSlot> slots, int n = 4) =>
+        slots.Where(s => s.Slot is >= 0 and < MainSlots && !s.Favorited && !s.InUse && s.Stack > 0)
+            .OrderBy(s => s.Valuable).ThenBy(s => s.Value).ThenByDescending(s => s.Stack).Take(n)
+            .Select(s => $"{s.Name} {s.Stack} ({DropRules.Coins(s.Value)}, slot {s.Slot})").ToList();
 
     /// <summary>
     /// "inventory full: Life Crystal not picked up at (x,y) — drop/trash something (e.g. Ebonstone Block 250) and

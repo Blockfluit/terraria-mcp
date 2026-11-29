@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LlmPlayer.Bridge;
 using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Gather;
@@ -110,16 +111,69 @@ public static class GatherCommands
 
         CommandRouter.Register("pick_up_items", p =>
         {
-            int radius = Params.Int(p, "radius", 10);
+            // items: chosen drops, by name (any part, ignoring case) or by entity id from get_state nearbyDrops /
+            // get_entities (1000 + item index). With items, max_detour_s or trash the task is "targeted": a full
+            // inventory fails it with the cheapest stacks to free, and only the named trash stacks are ever trashed.
+            var names = new List<string>();
+            var ids = new HashSet<int>();
+            if (Params.Has(p, "items"))
+            {
+                var v = p.GetProperty("items");
+                if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() == 0)
+                    throw new CommandError(ErrorCodes.BadParams, "items must be a non-empty array of item names or entity ids");
+                foreach (var e in v.EnumerateArray())
+                {
+                    if (e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out int id))
+                    {
+                        if (id < EntityReader.ItemIdOffset || id >= EntityReader.ItemIdOffset + Main.maxItems)
+                            throw new CommandError(ErrorCodes.BadParams, $"items: {id} is not a dropped item's entity id (1000-{EntityReader.ItemIdOffset + Main.maxItems - 1})");
+                        ids.Add(id - EntityReader.ItemIdOffset);
+                    }
+                    else if (e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString())) names.Add(e.GetString()!.Trim());
+                    else throw new CommandError(ErrorCodes.BadParams, $"items: {e} is not an item name or entity id");
+                }
+            }
+            var trash = new List<string>();
+            if (Params.Has(p, "trash"))
+            {
+                var v = p.GetProperty("trash");
+                if (v.ValueKind != JsonValueKind.Array)
+                    throw new CommandError(ErrorCodes.BadParams, "trash must be an array of item names");
+                foreach (var e in v.EnumerateArray())
+                {
+                    if (e.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(e.GetString()))
+                        throw new CommandError(ErrorCodes.BadParams, $"trash: {e} is not an item name");
+                    trash.Add(e.GetString()!.Trim());
+                }
+            }
+            double? maxDetour = null;
+            if (Params.Has(p, "max_detour_s"))
+            {
+                double d = Params.Float(p, "max_detour_s");
+                if (!double.IsFinite(d) || d <= 0 || d > 120) throw new CommandError(ErrorCodes.BadParams, "max_detour_s must be > 0 and <= 120");
+                maxDetour = d;
+            }
+            bool targeted = names.Count > 0 || ids.Count > 0 || maxDetour != null || trash.Count > 0;
+            int radius = Params.Int(p, "radius", targeted ? 20 : 10);
             if (radius < 1 || radius > MaxPickupRadius)
                 throw new CommandError(ErrorCodes.BadParams, $"radius must be 1..{MaxPickupRadius}");
             // name: only items whose name matches (any part, like find's name filter), e.g. "Fallen Star" on a star night.
             string? only = Params.Has(p, "name") ? Params.String(p, "name") : null;
             if (only != null && string.IsNullOrWhiteSpace(only)) throw new CommandError(ErrorCodes.BadParams, "name must not be empty");
-            Func<int, bool>? filter = only == null ? null : i => Core.Observe.NameMatch.Matches(only, Main.item[i].Name);
-            var task = new PickUpTask(radius, filter: filter);
+            if (only != null) names.Add(only);
+            var idTypes = ids.Where(i => Main.item[i].active).ToDictionary(i => i, i => Main.item[i].type);
+            if (ids.Count > 0 && idTypes.Count == 0 && names.Count == 0)
+                throw new CommandError(ErrorCodes.BadParams, "none of the item ids is lying there any more (picked up, merged or despawned): get_state nearbyDrops again");
+            Func<int, bool>? filter = names.Count == 0 && ids.Count == 0 ? null
+                : i => (idTypes.TryGetValue(i, out int t) && Main.item[i].type == t)
+                       || names.Any(n => Core.Observe.NameMatch.Matches(n, Main.item[i].Name));
+            var task = new PickUpTask(radius, filter: filter)
+            {
+                Targeted = targeted, MaxDetourSeconds = maxDetour, Trash = trash,
+            };
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Name = only };
+            return new { Started = true, Task = task.Name, Name = only, Items = names.Count > 0 || ids.Count > 0 ? names.Concat(idTypes.Keys.Select(i => (EntityReader.ItemIdOffset + i).ToString())).ToList() : null,
+                MaxDetourS = maxDetour, Trash = trash.Count > 0 ? trash : null, Radius = radius };
         }, isAction: true);
     }
 }

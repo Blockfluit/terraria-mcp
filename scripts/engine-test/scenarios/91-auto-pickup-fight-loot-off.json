@@ -1,0 +1,83 @@
+{
+ "name": "auto-pickup: loot of a fight auto-defend won (off: control)",
+ "why": "user report: enemy loot after a fight was left lying; auto_pickup {always: [Gel, coins]} fetches it once the fight is over (no hostile within 15 tiles, 3 s after the last hit) and walks back to where the paused task left off",
+ "anchor": {
+  "dx": 1520
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -30,
+    "x2": 40,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 38,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 200
+   },
+   {
+    "name": "Iron Pickaxe"
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "spawn": [
+   {
+    "npc": "Blue Slime",
+    "x": 18,
+    "y": -2
+   }
+  ]
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "auto_pickup": {
+     "enabled": false,
+     "always": []
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "inventory": {
+   "Gel": 0
+  }
+ }
+}

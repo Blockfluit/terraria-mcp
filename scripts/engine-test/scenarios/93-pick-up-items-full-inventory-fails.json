@@ -1,0 +1,283 @@
+{
+ "name": "pick_up_items {items} with a full inventory fails listing the cheapest stacks",
+ "why": "the LLM weighs the drop against its cheapest stacks and frees a slot itself; the mod trashes nothing",
+ "anchor": {
+  "dx": 1620
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -30,
+    "x2": 30,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 28,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "drop_items": [
+   {
+    "name": "Lens",
+    "x": 10,
+    "y": -2
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "items": [
+     "Lens"
+    ]
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "alive": true,
+  "inventory": {
+   "Lens": 0,
+   "Dirt Block": 480
+  },
+  "reason_contains": "cheapest stacks: Dirt Block 10 (0 c, slot"
+ }
+}
