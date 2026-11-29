@@ -433,7 +433,12 @@ public sealed record AttackResult(int Killed, string[] Kills, int DamageTaken, f
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ammo = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Strategy = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Switches = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TravelledTiles = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TravelledTiles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KillSpot[]? DropsAt = null);
+
+/// <summary>Where a kill's loot fell: the tile where the player saw it die (a worm's loot drops at its head, which can
+/// be 30-50 tiles from the segment that was shot: a Wyvern's Souls of Flight).</summary>
+public sealed record KillSpot(string Name, int X, int Y);
 
 /// <summary>Running totals for one attack task: life lost (decreases only; healing doesn't offset it), kills, dodges,
 /// potions, and the boss's last seen life.</summary>
@@ -477,6 +482,18 @@ public sealed class AttackStats
     }
 
     public void AddKill(string name) => _kills.Add(name);
+
+    private readonly List<KillSpot> _spots = new();
+    /// <summary>At most this many recent death spots are reported.</summary>
+    public const int MaxSpots = 5;
+
+    /// <summary>A kill whose death the player saw at tile (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    public void AddKill(string name, int x, int y)
+    {
+        _kills.Add(name);
+        _spots.Add(new KillSpot(name, x, y));
+        if (_spots.Count > MaxSpots) _spots.RemoveAt(0);
+    }
     public void AddDodge() => Dodges++;
 
     /// <summary>Wall of Flesh: how far (tiles) the player got from where the fight started (the bridge it used).</summary>
@@ -495,7 +512,8 @@ public sealed class AttackStats
     public AttackResult Result(uint nowTick) =>
         new(_kills.Count, _kills.ToArray(), DamageTaken, MathF.Round((nowTick - _startTick) / 60f, 1), Dodges, Retreated,
             PotionsUsed, Boss, Boss == null ? null : BossKilled, Boss == null || BossKilled ? null : BossLifeLeftPct, AmmoLeft,
-            Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null, TravelledTiles);
+            Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null, TravelledTiles,
+            _spots.Count > 0 ? _spots.ToArray() : null);
 }
 
 /// <summary>

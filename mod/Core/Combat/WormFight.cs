@@ -191,3 +191,44 @@ public sealed class ProbeFocus
         return _id;
     }
 }
+
+/// <summary>
+/// Segmented enemies that share one life pool (vanilla's <c>realLife</c>: the Destroyer, Wyverns, Bone Serpents,
+/// Diggers, Giant Worms, Tomb Crawlers, Dune Splicers; also the Wall of Flesh's eyes, which point at its mouth): every
+/// segment takes the damage, the pool and the loot are the head's (a Wyvern's Souls of Flight drop at its head). The
+/// head is the fight's target; a segment's own <c>life</c> is meaningless.
+/// </summary>
+public static class SegmentLinks
+{
+    /// <summary>The NPC whose life a hit on <paramref name="id"/> takes: <paramref name="realLife"/> when it points at
+    /// another NPC, else the NPC itself.</summary>
+    public static int HeadOf(int id, int realLife) => realLife >= 0 && realLife != id ? realLife : id;
+
+    /// <summary><paramref name="id"/> is <paramref name="headId"/> itself or one of its linked segments.</summary>
+    public static bool IsPartOf(int id, int realLife, int headId) => id == headId || (realLife == headId && realLife >= 0);
+
+    /// <summary>Body/tail segments of a worm are moved along behind the head by the game and report no velocity of
+    /// their own (the Destroyer's: 0 while travelling 20+ tiles/s). A linked segment whose reported velocity is ~0 takes
+    /// the velocity seen from its positions (<see cref="SegmentTracker"/>); anything else keeps its own.</summary>
+    public static (float VX, float VY) Velocity(bool linkedSegment, float reportedVX, float reportedVY, float seenVX, float seenVY) =>
+        linkedSegment && MathF.Abs(reportedVX) < 1e-4f && MathF.Abs(reportedVY) < 1e-4f ? (seenVX, seenVY) : (reportedVX, reportedVY);
+}
+
+/// <summary>
+/// What a fight outside a boss arena keeps clear of besides its target: the nearest other visible hostiles (a Wyvern's
+/// other 14 segments, a Harpy flock, a Goblin Army's crowd) and the hostile projectiles about to pass close
+/// (<see cref="ProjectileThreats"/>: Harpy feathers, Goblin Archers' arrows, Chaos Balls). Before, a plain attack's
+/// evasion forecast only its one target, while auto-defend's already covered every hostile nearby.
+/// </summary>
+public static class NearbyThreats
+{
+    /// <summary>Hostiles farther than this (tiles) aren't forecast (auto-defend's <c>DodgeTiles</c>).</summary>
+    public const float Tiles = 16f;
+
+    /// <summary>At most this many others (the nearest), so a worm's many segments can't crowd out what is closest.</summary>
+    public const int Max = 8;
+
+    /// <summary>The nearest <see cref="Max"/> of <paramref name="near"/> within <see cref="Tiles"/>, nearest first.</summary>
+    public static List<EnemyMotion> Nearest(IEnumerable<(float Dist, EnemyMotion Motion)> near, float tiles = Tiles, int max = Max) =>
+        near.Where(t => t.Dist <= tiles).OrderBy(t => t.Dist).Take(max).Select(t => t.Motion).ToList();
+}

@@ -1,0 +1,90 @@
+{
+ "name": "Sky tower: build_platforms climbs ~340 tiles from a surface-height floor to the bottom of the space layer and lays a 100-wide sky floor",
+ "why": "pass/fail: the Wyvern/Harpy farm needs a floor at sky height (y < 0.35 x worldSurface, ~227 on the large world; ~210-225 keeps normal gravity) and the character has no wings yet. build_platforms rows with spacing 45 gives each upper row a support column from the row below (max 50), so two calls climb 360 tiles; a third lays the arena. Absolute anchor y 575 (surface height), cleared column box, no natural spawns.",
+ "anchor": {
+  "dx": -1500,
+  "y": 575
+ },
+ "terrain": [
+  {
+   "x1": -20,
+   "y1": -380,
+   "x2": 130,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": 1,
+   "x2": 130,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "no_spawns": true,
+  "items": [
+   {
+    "name": "Wood Platform",
+    "count": 999
+   },
+   {
+    "name": "Dirt Block",
+    "count": 200
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 0,
+    "x2": 5,
+    "y": -45,
+    "rows": 4,
+    "spacing": 45
+   },
+   "timeout_s": 200,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 0,
+    "x2": 5,
+    "y": -225,
+    "rows": 4,
+    "spacing": 45
+   },
+   "timeout_s": 200,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 0,
+    "x2": 100,
+    "y": -360
+   },
+   "timeout_s": 200
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "near": {
+   "x": 100,
+   "y": -361,
+   "tol": 8
+  }
+ }
+}

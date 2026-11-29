@@ -1,0 +1,356 @@
+{
+ "name": "Soul farm: idle in a lit cavern-layer tunnel of Pearlstone (Hallow) / Ebonstone (Corruption), natural hardmode spawns",
+ "why": "benchmark: Souls of Light (Hallow) and Night (Corruption) drop 1 in 5 from most enemies killed in the cavern layer while the player is in that biome (hardmode). How fast do they come to a character that waits in a 140x14 lit tunnel with auto-defend (Adamantite kit, Unholy Arrows), 5 game minutes, then pick_up_items? Built 220 tiles under the surface layer (cavern layer on the large world) inside a box of the biome's stone, so the biome counts (get_state biome). Results: docs/hardmode-plan.md (Wings)",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": 220
+ },
+ "report": true,
+ "bench_items": [
+  "Soul of Light",
+  "Soul of Night",
+  "Crystal Shard",
+  "Pixie Dust",
+  "Cursed Flame"
+ ],
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -40,
+    "x2": 160,
+    "y2": 20,
+    "tile": "Pearlstone"
+   },
+   {
+    "x1": 0,
+    "y1": -14,
+    "x2": 140,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": -14,
+    "x2": 140,
+    "y2": -1,
+    "wall": "PearlstoneBrick"
+   },
+   {
+    "x1": 4,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 28,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 36,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 52,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 60,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 68,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 76,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 84,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 92,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 100,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 108,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 116,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 124,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 132,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 70,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Adamantite Repeater"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 20
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "wear": [
+   "Adamantite Mask",
+   "Adamantite Breastplate",
+   "Adamantite Leggings",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 400
+   },
+   {
+    "name": "Regeneration",
+    "seconds": 400
+   },
+   {
+    "name": "Endurance",
+    "seconds": 400
+   }
+  ],
+  "time": "noon",
+  "hardmode": true,
+  "god": false
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.6,
+    "weapon": "Adamantite Repeater",
+    "ammo": "Unholy Arrow"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "get_state",
+   "params": {},
+   "timeout_s": 5
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 40
+   },
+   "timeout_s": 40,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "step": 0,
+  "variants": [
+   {
+    "label": "hallow (Pearlstone)"
+   },
+   {
+    "label": "corruption (Ebonstone)",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -20,
+       "y1": -40,
+       "x2": 160,
+       "y2": 20,
+       "tile": "Ebonstone"
+      },
+      {
+       "x1": 0,
+       "y1": -14,
+       "x2": 140,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -14,
+       "x2": 140,
+       "y2": -1,
+       "wall": "EbonstoneUnsafe"
+      },
+      {
+       "x1": 4,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 28,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 52,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 68,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 76,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 84,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 92,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 100,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 108,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 116,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 124,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 132,
+       "y1": -1,
+       "tile": "Torches"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

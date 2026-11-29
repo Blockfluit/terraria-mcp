@@ -98,12 +98,17 @@ public static class StateReader
                 InvasionID.PirateInvasion => "pirate invasion",
                 InvasionID.MartianMadness => "martian madness",
                 _ => "invasion",
-            });
+            } + InvasionLeft());
         }
         if (Terraria.GameContent.Events.Sandstorm.Happening) list.Add("sandstorm");
         if (Main.raining) list.Add("rain");
         return list;
     }
+
+    /// <summary>" (N% left)": the invasion's progress bar (vanilla shows it while the player is near the army),
+    /// from the points still to kill; "" before it started.</summary>
+    private static string InvasionLeft() =>
+        Main.invasionSizeStart > 0 ? $" ({Math.Clamp((int)Math.Ceiling(100.0 * Main.invasionSize / Main.invasionSizeStart), 0, 100)}% left)" : "";
 
     /// <summary>The most specific biome the player is in.</summary>
     public static string Biome(Player p)

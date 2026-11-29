@@ -99,6 +99,12 @@ public static class DevSetupCommands
         bool? noSpawns = Params.Has(p, "no_spawns") ? Params.Bool(p, "no_spawns", false) : null;
         // hardmode: Main.hardMode in this throwaway world (hardmode spawns and boss behaviour; no V-stripe conversion).
         bool? hardmode = Params.Has(p, "hardmode") ? Params.Bool(p, "hardmode", false) : null;
+        // invasion: "goblin army" (or "none"): start one that has already arrived at the world spawn (no march from the
+        // world's edge), optionally with invasion_size points; "none" ends any. Benchmarks of fighting an army.
+        string? invasion = Params.Has(p, "invasion") ? Params.String(p, "invasion").Trim().ToLowerInvariant() : null;
+        if (invasion is not (null or "none" or "goblin army" or "goblins"))
+            throw new CommandError(ErrorCodes.BadParams, "invasion must be \"goblin army\" or \"none\"");
+        int? invasionSize = Params.Has(p, "invasion_size") ? Math.Clamp(Params.Int(p, "invasion_size"), 1, 2000) : null;
         var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
         var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
@@ -222,6 +228,21 @@ public static class DevSetupCommands
         if (god is { } gd) DevGodPlayer.Set(gd);
         if (noSpawns is { } ns) DevSpawnControl.NoSpawns = ns;
         if (hardmode is { } hm) Main.hardMode = hm;
+        if (invasion == "none")
+        {
+            Main.invasionType = 0;
+            Main.invasionSize = 0;
+            Main.invasionDelay = 0;
+        }
+        else if (invasion != null)
+        {
+            Main.invasionType = 0;
+            Main.invasionSize = 0;
+            Main.StartInvasion(Terraria.ID.InvasionID.GoblinArmy);
+            if (invasionSize is { } isz) Main.invasionSize = Main.invasionSizeStart = Main.invasionProgressMax = isz;
+            Main.invasionDelay = 0;
+            Main.invasionX = Main.spawnTileX;
+        }
 
         var spawned = new List<object>();
         foreach (var (spec, type) in npcTypes)
@@ -262,6 +283,7 @@ public static class DevSetupCommands
             Buffs = buffTypes.Select(b => new { Name = Lang.GetBuffName(b.Type), b.Spec.Seconds }).ToList(),
             God = DevGodPlayer.On,
             Main.hardMode,
+            Invasion = Main.invasionType > 0 ? new { Main.invasionType, Main.invasionSize, Main.invasionSizeStart, Main.invasionX } : null,
             Position = new { X = sx, Y = sy },
             Life = pl.statLife,
         };

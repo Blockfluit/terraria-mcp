@@ -157,6 +157,10 @@ client anyway, which is what a test instance with `render off` is.
 - `falling_stars: [{"x": 10, "y": -30, "vx": 1}]`: a falling star at that tile (vanilla's star-fall projectile, 12 px/tick
   down, `vx` px/tick sideways): it falls visibly and lands as a Fallen Star item (scenario 74, the star-night routine).
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
+- `invasion: "goblin army" | "none"` (`invasion_size: N` points, default the game's: 120 on this world): starts a Goblin
+  Army that has already reached the world spawn (`Main.StartInvasion`, then `invasionX = spawnTileX`, no delay), or ends
+  any invasion; the reply's `invasion` shows type, size and x. The runner ends it after a scenario that set it.
+  get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
@@ -206,6 +210,9 @@ instances in parallel. A scenario:
   next step runs): for steps whose refusal is a normal outcome of the scene (a pour that made no Obsidian to mine).
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
   spawn off screen.
+- `"bench_items": ["Soul of Flight", "Feather"]` (benchmarks): each BENCH line adds how many of each the run gained
+  (inventory after minus before) and the table a mean `items gained / run` column. A scenario whose setup starts an
+  `invasion` adds `invasion N% left` per run and `invasions beaten` / `invasion left %` columns.
 - `"report": true` makes a scenario a benchmark: after the steps the runner prints `metrics:` (dev_status.god's
   counters, the last task's outcome, the bosses left) and switches god mode off. Scenario 08 (Eater of Worlds, 60 s,
   god mode) is one: it passes unless a step errors; read the numbers.
@@ -228,7 +235,12 @@ instances in parallel. A scenario:
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
   `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)
   ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `73-plantera-jungle-tunnel.json` / `76-plantera-end-to-end.json` (benchmarks: Plantera in a 160-wide Underground Jungle room 14/22/30 tall; the bulb broken with collect, then the fight) with `74-plantera-bulb-collect.json` / `75-plantera-arena-dig.json` (pass/fail: the bulb refused without allow_boss_summon, broken with it; mine_area 9x22 slices out of jungle mud) ([bosses/plantera.md](bosses/plantera.md)), `68-destroyer-god-probe-alternatives.json` /
-  `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Hardmode chain (pass/fail):
+  `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Wings and boots route ([hardmode-plan.md](hardmode-plan.md),
+  "Wings, boots, Hallowed and Chlorophyte gear"): `77-wyvern-sky-fight.json` (a spawned Wyvern on a sky floor at y 215:
+  armour, buffs, arrows, strategies), `78-sky-farm-idle.json` (5 min idle there with natural Harpy/Wyvern spawns, noon vs
+  night: Feathers and Souls of Flight per run), `79-goblin-army.json` (a Goblin Army on a 600-wide floor over the world
+  spawn: pre-hardmode and post-WoF kits, floor vs platform perch), `80-soul-farm-cavern.json` (5 min idle in a lit
+  cavern-layer Pearlstone / Ebonstone tunnel: Souls of Light / Night). Hardmode chain (pass/fail):
   `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
   Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus

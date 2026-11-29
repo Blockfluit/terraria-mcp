@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -150,4 +150,15 @@ test("bench_items: gains per run, mean column in the table", () => {
   assert.match(summaryTable([s]), /items gained \/ run \|[\s\S]*Soul of Flight 3\.5 \|/);
   assert.doesNotMatch(summaryTable(summarize([benchRow("x", { report: { result: {} }, deathsBefore: 0, deathsAfter: 0 })])), /items gained/);
   assert.deepEqual(validate({ name: "n", setup: {}, steps: [{ method: "wait" }], expect: {}, bench_items: [1] }), ["bench_items must be a list of item names"]);
+});
+
+test("invasion benchmarks: points left from worldEvents, beaten when gone", () => {
+  assert.equal(invasionLeft(["rain", "goblin army (62% left)"]), 62);
+  assert.equal(invasionLeft(["goblin army"]), 100);
+  assert.equal(invasionLeft(["rain"]), 0);
+  const a = benchRow("g", { report: { result: {} }, state: { worldEvents: ["goblin army (40% left)"] }, deathsBefore: 0, deathsAfter: 0, invasion: true });
+  const b = benchRow("g", { report: { result: {} }, state: { worldEvents: [] }, deathsBefore: 0, deathsAfter: 0, invasion: true });
+  const [s] = summarize([a, b]);
+  assert.deepEqual({ left: s.invasionLeftPct, beaten: s.invasionsBeaten }, { left: 20, beaten: 1 });
+  assert.match(summaryTable([s]), /invasions beaten \| invasion left % \|[\s\S]*\| 1 \| 20 \|$/);
 });
