@@ -29,7 +29,7 @@ public static class GatherCommands
             // ruin's Hellforge: the Adamantite Forge recipe consumes one).
             bool allowStation = Params.Bool(p, "allow_station", false);
             var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _, allowBed, allowStation: allowStation);
-            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true), allowBed: allowBed, allowStation: allowStation);
+            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true), allowBed: allowBed, allowStation: allowStation, dryStands: true);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);
@@ -59,7 +59,7 @@ public static class GatherCommands
             var tiles = MineTask.Validate(player, ordered, area: true, out var skipped);
             if (tiles.Count == 0)
                 throw new CommandError(ErrorCodes.BadParams, $"nothing in that vein can be mined (skipped: {skipped.Summary()})");
-            var task = new MineTask(tiles, "mine_vein", skipped, Params.Bool(p, "torches", true));
+            var task = new MineTask(tiles, "mine_vein", skipped, Params.Bool(p, "torches", true), dryStands: true);
             TaskHost.Start(task);
             return new
             {
@@ -82,7 +82,7 @@ public static class GatherCommands
             if (tiles.Count == 0)
                 throw new CommandError(ErrorCodes.BadParams, $"nothing a pickaxe can mine in that area (skipped: {skipped.Summary()})");
             // Tiles not visible yet are retried as the digging reveals them (MineTask).
-            var task = new MineTask(tiles, "mine_area", skipped, Params.Bool(p, "torches", true), notVisible: notVisible);
+            var task = new MineTask(tiles, "mine_area", skipped, Params.Bool(p, "torches", true), notVisible: notVisible, dryStands: true);
             TaskHost.Start(task);
             return new
             {

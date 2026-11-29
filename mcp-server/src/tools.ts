@@ -289,7 +289,10 @@ const TOOLS: ToolDef[] = [
       "again as the digging reveals them and mined once in view, so one call cuts a whole 8x24 slice of a room out of " +
       "solid rock beside a lit cave (skipped then counts only what stayed out of view); a first hit on grass or moss only " +
       "turns it into soil, which is mined too. The reply (and the finished task's report.result) has skipped, " +
-      "skippedReasons {reason: count}, skippedTiles [{x,y,reason}] (first 10, air omitted) and torchesPlaced (walks are lit like move_to's)." +
+      "skippedReasons {reason: count}, skippedTiles [{x,y,reason}] (first 10, air omitted) and torchesPlaced (walks are lit like move_to's). " +
+      "Lava (without lava immunity), as mine_vein: tiles whose only stands are in lava's way or over lava (e.g. an Obsidian crust's far tiles " +
+      "once the near ones are gone) are skipped as \"lava risk\"; after a tile lets lava loose it waits for it to settle, and it never ends " +
+      "standing over lava (it steps back to a dry stand first)." +
       COORDS +
       STARTS_TASK,
     shape: { x1: tileX(), y1: tileY(), x2: tileX(), y2: tileY(),
@@ -299,7 +302,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "mine_vein",
     description:
-      "Mine one connected deposit: give any visible tile of it. Ore: the whole vein (every visible tile of the same ore connected to it, 8-neighbourhood, up to 200) by default. Any other block (Stone, Sand, Clay, Mud…): `max` tiles of it (default 20), nearest to the given tile first — e.g. 20 Stone for a furnace. Only that block type is mined, not what surrounds it. Tiles it can't reach or break are skipped and reported (report.result.skippedReasons; also torchesPlaced: walks are lit like move_to's). Lava: Hellstone mined in the Underworld leaves half a tile of lava, and breaking a tile that touches lava lets it in; unless you are lava-immune (Obsidian Skin Potion) it only stands where that lava can't reach you (usually above or beside the hole; it mines downward from the rim) and skips tiles with no such stand (reason \"lava risk\"); with immunity it still prefers dry stands and wades thin lava. Ends by picking up its own drops still lying within 12 tiles (result.sweptUp), e.g. ore that fell into the pit. find category=ore / category=block gives a tile." +
+      "Mine one connected deposit: give any visible tile of it. Ore: the whole vein (every visible tile of the same ore connected to it, 8-neighbourhood, up to 200) by default. Any other block (Stone, Sand, Clay, Mud…): `max` tiles of it (default 20), nearest to the given tile first — e.g. 20 Stone for a furnace. Only that block type is mined, not what surrounds it. Tiles it can't reach or break are skipped and reported (report.result.skippedReasons; also torchesPlaced: walks are lit like move_to's). Lava: Hellstone mined in the Underworld leaves half a tile of lava, and breaking a tile that touches lava lets it in; unless you are lava-immune (Obsidian Skin Potion) it only stands where that lava can't reach you (usually above or beside the hole; it mines downward from the rim) and skips tiles with no such stand (reason \"lava risk\"); it never works from or walks to a stand over lava (a platform over a pool, the edge of a pit with lava under it), waits for lava a mined tile let loose to settle before walking on, and steps back to a dry stand rather than end over lava; with immunity it still prefers dry stands and wades thin lava. Ends by picking up its own drops still lying within 12 tiles (result.sweptUp), e.g. ore that fell into the pit. find category=ore / category=block gives a tile." +
       COORDS +
       STARTS_TASK,
     shape: {

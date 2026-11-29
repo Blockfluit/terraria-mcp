@@ -1,3 +1,4 @@
+using LlmPlayer.Control;
 using LlmPlayer.Bridge;
 using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Gather;
@@ -68,11 +69,15 @@ public sealed class MineTask : IGameTask<GameCtx>
     /// <param name="skips">Area mode: tiles skipped by <see cref="Validate"/>; tiles that become protected are added.</param>
     /// <param name="torches">Light the walks between tiles with torches (<see cref="MoveToTask.Torches"/>).</param>
     /// <param name="notVisible">Area mode: tiles <see cref="Validate"/> skipped as not visible (retried later).</param>
-    private readonly bool _allowBed, _allowStation;
+    /// <param name="dryStands">The LLM's mine / mine_vein / mine_area: never work from a stand over lava
+    /// (<see cref="TileWorker.DryStands"/>) and never end over lava (steps back to a dry stand first). Off for the
+    /// sub-mines of other tasks (a bridge built over lava clears its way standing on the bridge).</param>
+    private readonly bool _allowBed, _allowStation, _dryStands;
 
     public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false,
-        bool allowBed = false, IReadOnlyList<TilePoint>? notVisible = null, bool allowStation = false)
+        bool allowBed = false, IReadOnlyList<TilePoint>? notVisible = null, bool allowStation = false, bool dryStands = false)
     {
+        _dryStands = dryStands;
         _skips = skips;
         _allowBed = allowBed;
         _allowStation = allowStation;
@@ -82,7 +87,7 @@ public sealed class MineTask : IGameTask<GameCtx>
         foreach (var t in tiles)
             if (WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
         Name = name;
-        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true };
+        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true, DryStands = dryStands };
         Progress = $"mined 0/{tiles.Count}";
         if (skips != null)
             for (int i = 0; i < Main.maxItems; i++)
@@ -95,6 +100,8 @@ public sealed class MineTask : IGameTask<GameCtx>
 
     public GameTaskStatus Tick(GameCtx ctx)
     {
+        if (_retreat != null) return TickRetreat(ctx);
+        if (_settle != null) return TickSettle(ctx);
         if (_sweep != null) return TickSweep(ctx);
         if (_index < 0) Next(ctx);
         while (_index < _tiles.Count)
@@ -139,7 +146,23 @@ public sealed class MineTask : IGameTask<GameCtx>
                 continue;
             }
             _failsInARow = 0;
+            var region = _worker.LastLavaRegion;
             Next(ctx); // succeeded: tile gone; move on in the same tick
+            // (Not after the last tile: its drops would sink into the lava meanwhile, and the sweep's and the step back's
+            // walks plan against the live lava anyway; engine scenario 51 lost its only Obsidian that way.)
+            if (_dryStands && !ctx.Player.lavaImmune && region is { Count: > 1 } && _index < _tiles.Count
+                && LavaRisk.FloodsAFloor(ctx.Grid, region))
+            {
+                // Lava got loose: let it come to rest before the next walk is planned. A walk planned right away saw
+                // the hole still dry and stepped into it as the lava flowed in (engine scenario 86: the shore's floor
+                // tiles beside a pool, one 72-damage touch in 4 of 10 runs).
+                _settle = region;
+                _settleTicks = _settleStill = 0;
+                _settleSum = -1;
+                Progress = $"mined {_index}/{_tiles.Count}, waiting for the lava to settle";
+                ControlState.Pending = default;
+                return GameTaskStatus.Running;
+            }
         }
         if (TakeNowVisible(ctx.Player) > 0)
         {
@@ -188,6 +211,8 @@ public sealed class MineTask : IGameTask<GameCtx>
 
     public void OnCancel(GameCtx ctx)
     {
+        _retreat?.OnCancel(ctx);
+        _retreat = null;
         _sweep?.OnCancel(ctx);
         _sweep = null;
         Cleanup(ctx);
@@ -241,9 +266,70 @@ public sealed class MineTask : IGameTask<GameCtx>
 
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string? reason)
     {
+        // Never end over lava: a mine (or the sweep after it) that left the player on a platform over a pool or at the
+        // edge of a pit with lava in it steps back to the nearest dry stand first (seen in the engine test "Underworld
+        // end to end": the task ended on a platform's edge over the just-mined crust and the player dropped into the
+        // pool before the next command came).
+        if (!_retreated && StartRetreat(ctx, status, reason)) return GameTaskStatus.Running;
         Reason = reason;
         Cleanup(ctx);
         return status;
+    }
+
+    private IReadOnlySet<TilePoint>? _settle;
+    private int _settleTicks, _settleStill;
+    private long _settleSum;
+    /// <summary>Lava counts as settled after this many ticks with no change in its flow region (capped by
+    /// <see cref="SettleMaxTicks"/>).</summary>
+    private const int SettleStillTicks = 30, SettleMaxTicks = 5 * 60;
+
+    /// <summary>Stand still until the liquid in the last tile's flow region stops changing.</summary>
+    private GameTaskStatus TickSettle(GameCtx ctx)
+    {
+        ControlState.Pending = default;
+        long sum = 0;
+        foreach (var c in _settle!)
+            if (WorldGen.InWorld(c.X, c.Y)) sum += Main.tile[c.X, c.Y].LiquidAmount;
+        _settleStill = sum == _settleSum ? _settleStill + 1 : 0;
+        _settleSum = sum;
+        if (++_settleTicks >= SettleMaxTicks || _settleStill >= SettleStillTicks) _settle = null;
+        return GameTaskStatus.Running;
+    }
+
+    private MoveToTask? _retreat;
+    private bool _retreated;
+    private GameTaskStatus _retreatStatus;
+    private string? _retreatFor;
+    /// <summary>Time limit of the step back from lava (ticks).</summary>
+    private const int RetreatTicks = 8 * 60;
+    private int _retreatTicks;
+
+    private bool StartRetreat(GameCtx ctx, GameTaskStatus status, string? reason)
+    {
+        _retreated = true;
+        var p = ctx.Player;
+        if (!_dryStands || p.lavaImmune || p.dead) return false;
+        var grid = ctx.Grid;
+        var k = Core.Nav.NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var here = Core.Nav.NavMath.StandingTile(k, grid);
+        if (!LavaRisk.UnsafeStand(grid, here)) return false;
+        if (LavaRisk.NearestSafeStand(grid, here) is not { } safe) return false;
+        _worker.Cancel(ctx);
+        _retreatStatus = status;
+        _retreatFor = reason;
+        _retreatTicks = 0;
+        _retreat = new MoveToTask(safe, allowDig: false, allowBuild: false, tolerance: 0, name: Name);
+        Progress = $"mined {_mined}/{_tiles.Count}, stepping back from lava to {safe}";
+        return true;
+    }
+
+    private GameTaskStatus TickRetreat(GameCtx ctx)
+    {
+        var s = ++_retreatTicks > RetreatTicks ? GameTaskStatus.Failed : _retreat!.Tick(ctx);
+        if (s == GameTaskStatus.Running) return s;
+        if (s == GameTaskStatus.Failed) _retreat!.OnCancel(ctx);
+        _retreat = null;
+        return Finish(ctx, _retreatStatus, _retreatFor);
     }
 
     private void Cleanup(GameCtx ctx)

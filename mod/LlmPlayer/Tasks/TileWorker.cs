@@ -59,6 +59,11 @@ internal sealed class TileWorker
     /// in reach fails with a reason starting "lava risk".</summary>
     public bool LavaGuard { get; init; }
 
+    /// <summary>With <see cref="LavaGuard"/> and no lava immunity: never work from or walk to a stand that is itself over
+    /// lava (<see cref="LavaRisk.UnsafeStand"/>: a platform over a pool, the edge of a pit with lava in it), whatever the
+    /// tile; a tile with only such stands fails with a "lava risk" reason. For the LLM's own mining commands.</summary>
+    public bool DryStands { get; init; }
+
     /// <summary>Reason prefix of a tile given up because every stand in reach is in lava's way.</summary>
     public const string LavaRiskReason = "lava risk";
 
@@ -89,7 +94,12 @@ internal sealed class TileWorker
         _swings.Reset();
         _working = false;
         Reason = null;
+        LastLavaRegion = null;
     }
+
+    /// <summary>Where lava from the current tile may go once it breaks (<see cref="LavaRisk.FlowRegion"/>, computed
+    /// before the first swing from the stand), or null when the tile lets no lava loose.</summary>
+    public IReadOnlySet<TilePoint>? LastLavaRegion { get; private set; }
 
     /// <summary>Running until <paramref name="done"/> is true (Succeeded) or it gives up (Failed, see <see cref="Reason"/>).</summary>
     public GameTaskStatus Tick(GameCtx ctx, bool done)
@@ -122,13 +132,22 @@ internal sealed class TileWorker
         if (LavaGuard && (!inReach || !_working))
         {
             bool releases = ReleasesLava(_target);
+            LastLavaRegion = null;
             if (LavaRisk.IsSource(ctx.Grid, _target, releases))
             {
                 var region = LavaRisk.FlowRegion(ctx.Grid, _target, releases);
+                LastLavaRegion = region;
                 var t0 = _target;
-                lavaAvoid = s => LavaRisk.Endangers(region, t0, s);
+                var grid = ctx.Grid;
+                lavaAvoid = s => LavaRisk.Endangers(region, t0, s, grid);
             }
         }
+        // Whatever the tile: never work from a stand that is itself over lava (a platform laid over a pool, the edge
+        // of a pit with lava in it) when a dry one is in reach, and never walk to one (LavaRisk.UnsafeStand).
+        Func<TilePoint, bool>? standAvoid = LavaGuard && DryStands && !immune ? s => LavaRisk.UnsafeStand(ctx.Grid, s) : null;
+        Func<TilePoint, bool>? avoid = lavaAvoid == null ? standAvoid
+            : standAvoid == null ? lavaAvoid
+            : s => lavaAvoid!(s) || standAvoid!(s);
         var kNow = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var here = NavMath.StandingTile(kNow, ctx.Grid);
         // Only judged standing on the ground: a walk that jumps over the pit came into reach mid-air, swung from a "safe"
@@ -137,6 +156,9 @@ internal sealed class TileWorker
         // (Lava-immune: no grounded rule; floating in a flooded pit it never stands still and would never swing.)
         if (inReach && lavaAvoid != null && ((!grounded && !immune) || (lavaAvoid(here) && (!immune || FindStand(lavaAvoid) != null))))
             inReach = false; // in reach, but airborne or in the lava's way: go to (or land on) a dry stand
+        // Standing over lava (checked before the first swing from a stand): move to a dry stand if one is in reach.
+        if (inReach && !_working && standAvoid != null && grounded && standAvoid(here) && FindStand(avoid) != null)
+            inReach = false;
 
         if (inReach)
         {
@@ -179,14 +201,17 @@ internal sealed class TileWorker
         if (_move == null)
         {
             if (++_approaches > MaxApproaches) return Fail(ctx, $"couldn't get within reach of {_target}");
-            var stand = FindStand(lavaAvoid);
+            var stand = FindStand(avoid);
             if (stand == null && lavaAvoid != null)
             {
                 // Digging toward the tile itself would walk into the lava's way.
                 if (!immune)
-                    return Fail(ctx, $"{LavaRiskReason}: lava from {_target} would reach every stand in reach (drink an Obsidian Skin Potion for lava immunity, or mine it from above)");
+                    return Fail(ctx, $"{LavaRiskReason}: lava from {_target} would reach every stand in reach, or the stand is over lava (mine it from above or beside with a block between, or drink an Obsidian Skin Potion for lava immunity)");
                 stand = FindStand(null);
             }
+            else if (stand == null && standAvoid != null && FindStand(null) != null)
+                // Stands exist, but each is over lava (a platform over a pool, a pit's edge): no walking out there.
+                return Fail(ctx, $"{LavaRiskReason}: every stand in reach of {_target} is over lava (mine it from solid ground beside or above it, or drink an Obsidian Skin Potion for lava immunity)");
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
             // A stand spot is exact: it can sit at the very edge of reach, and stopping a tile short (tolerance 1)
             // left the tile out of reach while every re-approach "arrived" instantly at the same spot (seen in game:
