@@ -183,6 +183,8 @@ public static class Reflexes
             StopFire();
             return Surface(p, task, d.SurfaceStarted);
         }
+        // Falling to death / into lava, or in lava, with a grappling hook equipped: hook the nearest bridge tile in reach.
+        if (GrappleTick(p, task)) return true;
         // In a lava sea with lava immunity (knocked off the hellbridge): walk out (pillar up) onto dry ground.
         if (phase != TaskPhase.Busy && LavaEscapeTick(p, task)) return true;
         if (cfg.AutoDefend && phase != TaskPhase.Busy) CombatKit.ObserveOwnShots(p, DefendShots);
@@ -816,6 +818,64 @@ public static class Reflexes
             $"reflex: no way to swim up from ({body.X},{body.Y}): building/digging out toward ({goal.X},{goal.Y})");
     }
 
+    // ---- grapple rescue ----------------------------------------------------------------------------------------
+
+    private static readonly GrappleRescue Rescue = new();
+    /// <summary>Hooks fired / rescues that ended standing on ground since the game started.</summary>
+    public static int GrappleShots => Rescue.Fired;
+    public static int GrappleRescues { get; private set; }
+    /// <summary>A Grappling Hook reaches 18.75 tiles (300 px); a little less to be sure.</summary>
+    public const float HookReachTiles = 17.5f;
+
+    private static bool HasHook(Player p) =>
+        p.miscEquips[4] is { IsAir: false } h && h.shoot > 0 && h.shoot < Main.projHook.Length && Main.projHook[h.shoot];
+
+    /// <summary>The fall under way ends fatally or in lava whatever the steering (RimGuard's flight model).</summary>
+    private static bool FatalFall(Player p)
+    {
+        if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
+        var grid = new Observe.GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var phys = ProfileBuilderPhysics(p);
+        float fallStartRow = p.fallStart + p.height / 16f - 1f;
+        int safe = SafeFall(p);
+        return RimGuard.Fly(grid, k, phys, 0, safe, fallStartRow) == null && RimGuard.Fly(grid, k, phys, -1, safe, fallStartRow) == null
+            && RimGuard.Fly(grid, k, phys, 1, safe, fallStartRow) == null;
+    }
+
+    /// <summary>Knocked off the bridge (a fall that ends in lava or fatally) or already in lava, with a grappling hook
+    /// equipped (<see cref="GrappleRescue"/>): hook the nearest bridge tile in reach, get pulled up, jump onto it. Runs
+    /// over every task (the fight too). True while it owns the controls.</summary>
+    private static bool GrappleTick(Player p, IGameTask<GameCtx>? task)
+    {
+        if (!HasHook(p) || p.mount.Active)
+        {
+            if (Rescue.State != GrappleRescue.Phase.Idle) Rescue.Reset();
+            return false;
+        }
+        bool inLava = p.lavaWet;
+        bool need = Rescue.State != GrappleRescue.Phase.Idle || inLava || FatalFall(p);
+        if (!need) return false;
+        var (fx, fy) = StateReader.StandingTile(p);
+        bool attached = p.grappling[0] >= 0;
+        var before = Rescue.State;
+        var st = Rescue.Tick(new Observe.GameTileGrid(p), p.Center.X / 16f, p.Center.Y / 16f, fx, fy, p.velocity.Y == 0f,
+            inLava, attached, need, HookReachTiles);
+        if (before == GrappleRescue.Phase.Idle && st.Active && st.Hook)
+            Report(new { Kind = "grapple", Target = new { st.Aim!.Value.X, st.Aim.Value.Y }, InLava = inLava, Paused = task?.Name },
+                $"reflex: grappling the bridge at ({st.Aim.Value.X},{st.Aim.Value.Y}) " + (inLava ? "out of the lava" : "while falling off it"));
+        if (st.Done)
+        {
+            GrappleRescues++;
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "grapple_end", Ok = true, X = fx, Y = fy });
+            ControlState.Pending = default;
+            return false;
+        }
+        if (!st.Active) return false;
+        ControlState.Pending = new ControlIntent { Hook = st.Hook, CursorTile = st.Aim, Jump = st.Jump, Left = st.Dir < 0, Right = st.Dir > 0 };
+        return true;
+    }
+
     // ---- lava escape -------------------------------------------------------------------------------------------
 
     private static MoveToTask? _lavaEscape;
@@ -894,6 +954,7 @@ public static class Reflexes
     {
         Arbiter.Reset();
         CancelEscape();
+        Rescue.Reset();
         if (_lavaEscape != null && Main.LocalPlayer is { active: true }) _lavaEscape.OnCancel(GameCtx.ForLocalPlayer());
         _lavaEscape = null;
         _lavaEscapeRetry = 0;

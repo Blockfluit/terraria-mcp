@@ -11,9 +11,10 @@ public readonly record struct PlayerKinematics(float X, float Y, float VelX, flo
 
 /// <summary>Controls to apply for one tick. CursorTile, when set, is where to aim the cursor. Up is only used to
 /// step up onto platforms (vanilla's Collision.StepUp needs it held for those). Interact, when set, asks the game
-/// glue to interact with that tile the way a right-click does (open/close a door); it is not a key press.</summary>
+/// glue to interact with that tile the way a right-click does (open/close a door); it is not a key press. Hook presses
+/// the grapple key (vanilla QuickGrapple: the equipped hook is thrown toward the cursor, so set CursorTile too).</summary>
 public record struct ControlIntent(bool Left, bool Right, bool Jump, bool Down, bool UseItem, TilePoint? CursorTile, bool Up = false,
-    TilePoint? Interact = null);
+    TilePoint? Interact = null, bool Hook = false);
 
 public enum FollowerStatus { Running, Arrived, Stuck, NeedsReplan }
 

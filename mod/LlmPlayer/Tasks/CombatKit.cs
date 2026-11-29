@@ -160,12 +160,17 @@ public static class CombatKit
         GameTileGrid? grid = null;
         foreach (var n in Main.npc)
         {
-            if (!n.active || !TargetRules.IsAttackable(Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            if (!n.active || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var traits = Traits(n);
+            bool attackable = TargetRules.IsAttackable(traits);
+            // Can't be hurt but hurts on contact (a Tortured Soul): dodged and kept off a rim, never shot at.
+            if (!attackable && !TargetRules.IsUntouchableHazard(traits, n.damage)) continue;
             var off = Offset(p, n);
             float d = off.Length();
             if (d <= DodgeTiles) nearby.Add(n);
             if (n.noGravity && d < flyer) flyer = d;
             if (d <= ThreatRules.DangerTiles) danger = true;
+            if (!attackable) continue;
             // A Voodoo Demon over lava is dodged but never made the target: holding fire on a chosen target still let
             // auto-defend kill it over the lava (engine scenario 63-voodoo-demon-island-defend: the Wall of Flesh came in
             // 3 of 5 runs; excluded from targeting, 0 of 3), so it is shot only once it is over solid ground.
