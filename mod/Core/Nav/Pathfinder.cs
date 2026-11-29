@@ -1236,13 +1236,15 @@ public static class Pathfinder
         // ---- grappling hook ------------------------------------------------------------------------------------------
 
         /// <summary>
-        /// Cost of a hook move: aiming and the throw, per tile of distance the flight and the pull (11.5 and 11 px/tick
-        /// against 3 px/tick walking: measured, see <see cref="HookSim"/>), and the jump off the hook onto a stand. A
-        /// 10-tile pull up to a ledge costs about 16 (measured ~70 ticks; a walked tile is ~5.3): dearer than one jump
-        /// (2 + its width), far cheaper than a platform pillar (<see cref="BuildCost"/> 4 a row) or dug steps (9 a
-        /// column), so hooks are planned where jumps don't reach.
+        /// Cost of a hook move, from its measured time (a walked tile, cost 1, is ~5.3 ticks): stopping centred for the
+        /// throw (~15 ticks), per tile the flight and the pull (11.5 and 11 px/tick: ~2.9 ticks a tile), waiting for the
+        /// pull to come to rest (~15: the jump off needs exact rest) and the jump off onto the stand (~30). Engine: a
+        /// 17-tile hook across a gap took ~110 ticks (cost 24 here). So a hook never undercuts running and jumping the
+        /// same way (seen in the engine with a lower base: a hook over four 2-row stairs, slower than running them), and
+        /// wins against a platform pillar (<see cref="BuildCost"/> 4 a row; engine: 20-row cliff 5.8 s vs 12.1 s) or
+        /// dug steps (9 a column). A hang (no stop, no rest, no jump) is cheaper.
         /// </summary>
-        private const float HookBase = 7f, HookHangBase = 5f, HookPerTile = 0.55f, HookOffCost = 3f;
+        private const float HookBase = 11f, HookHangBase = 5f, HookPerTile = 0.6f, HookOffCost = 3f;
         /// <summary>Hook shots simulated per search at most (each a flight, a pull and maybe a jump: ~10 µs), and per node.</summary>
         private const int MaxHookSims = 2500, MaxHookTries = 8, MaxHookMoves = 4;
         /// <summary>A hook move must bring the body at least this much closer to the goal (estimate): hooks to ledges

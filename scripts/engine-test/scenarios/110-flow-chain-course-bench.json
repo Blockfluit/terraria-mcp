@@ -146,7 +146,8 @@
     "x": 36,
     "y": -9,
     "allow_dig": false,
-    "allow_build": false
+    "allow_build": false,
+    "allow_hook": false
    },
    "timeout_s": 120
   },
@@ -156,7 +157,8 @@
     "x": 66,
     "y": -9,
     "allow_dig": false,
-    "allow_build": false
+    "allow_build": false,
+    "allow_hook": false
    },
    "timeout_s": 120
   },
@@ -166,7 +168,8 @@
     "x": 98,
     "y": -4,
     "allow_dig": false,
-    "allow_build": false
+    "allow_build": false,
+    "allow_hook": false
    },
    "timeout_s": 120
   },
@@ -176,7 +179,8 @@
     "x": 105,
     "y": -10,
     "allow_dig": false,
-    "allow_build": false
+    "allow_build": false,
+    "allow_hook": false
    },
    "timeout_s": 120
   }
