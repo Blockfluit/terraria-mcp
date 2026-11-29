@@ -48,6 +48,16 @@ public class PillarTests
     }
 
     [Fact]
+    public void Reflectors_InTheLineOfFireBlockTheShot()
+    {
+        Assert.True(PillarRules.InLineOfFire(0, 0, 20, 0, 10, 1.5f));
+        Assert.False(PillarRules.InLineOfFire(0, 0, 20, 0, 10, 5f));
+        Assert.False(PillarRules.InLineOfFire(0, 0, 20, 0, 30, 0)); // behind the target
+        var e = new[] { new PillarRules.Enemy(1, 5f, true, 100, Blocked: true), new PillarRules.Enemy(2, 9f, true, 100) };
+        Assert.Equal(2, PillarRules.PickEnemy(e, 50f));
+    }
+
+    [Fact]
     public void Status_Text()
     {
         Assert.Contains("37 kills left", PillarRules.Status(Pillar.Solar, 37, 20000, 20000));

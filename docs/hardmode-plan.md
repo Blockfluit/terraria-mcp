@@ -393,10 +393,10 @@ Wrath/Lifeforce/Rage, Heart Lantern + Campfire) it won 3 of 3 in ~115 s; the Meg
 The Cultist's death raises four pillars ([bosses/lunar-pillars.md](bosses/lunar-pillars.md)); `get_state.lunar` lists
 them (map icons) with each shield's kills left. `attack target "pillar"` takes the nearest: it kites around it, shoots
 its enemies (shooters first) until 100 have died in its zone, then the pillar. In god mode it destroys each pillar in
-8-10 min. **Mortal, every run died first (0 of 68)**: a life is worth ~5-35 shield kills (the Vortex Pillar's Storm Divers end a
-life in ~30-60 s); the Moon Lord's defensive kit lived longest (one Solar run broke the shield and got the pillar to
-47%). The shield count survives deaths, so a pillar can be cleared over several lives. Order: Solar, Stardust,
-Nebula, Vortex.
+8-10 min. **Mortal, no pillar fell in one life** (0 of 100+ lives); a life is worth ~5-100 shield kills. The shield
+count survives a death (the pillar stays): the **Solar Pillar** fell over two lives. Fight it grounded (no wings),
+with Venus Magnum + Crystal Bullets, never through a Selenian. That broke the shield in 2 of 12 lives (median ~64
+kills). With the shield down, the next life destroyed it in 2 of 3 (~50 s). Order: Solar, Nebula, Vortex, Stardust.
 
 ## The end: Moon Lord
 

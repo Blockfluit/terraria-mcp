@@ -435,7 +435,8 @@ public sealed record AttackResult(int Killed, string[] Kills, int DamageTaken, f
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Switches = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TravelledTiles = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? EnragedS = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KillSpot[]? DropsAt = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KillSpot[]? DropsAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ShieldKillsLeft = null);
 
 /// <summary>Where a kill's loot fell: the tile where the player saw it die (a worm's loot drops at its head, which can
 /// be 30-50 tiles from the segment that was shot: a Wyvern's Souls of Flight).</summary>
@@ -511,6 +512,9 @@ public sealed class AttackStats
     /// <see cref="AttackResult.EnragedS"/> when above 0.</summary>
     public int EnragedTicks { get; set; }
 
+    /// <summary>target "pillar": its shield's kills left at the last tick (null: no pillar).</summary>
+    public int? ShieldKillsLeft { get; set; }
+
     /// <summary>Boss life left in percent (rounded up, so a sliver of life never reads 0), null if no boss.</summary>
     public int? BossLifeLeftPct => Boss == null ? null : (int)Math.Ceiling(100.0 * _bossLife / _bossLifeMax);
 
@@ -519,7 +523,7 @@ public sealed class AttackStats
             PotionsUsed, Boss, Boss == null ? null : BossKilled, Boss == null || BossKilled ? null : BossLifeLeftPct, AmmoLeft,
             Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null, TravelledTiles,
             EnragedTicks > 0 ? MathF.Round(EnragedTicks / 60f, 1) : null,
-            _spots.Count > 0 ? _spots.ToArray() : null);
+            _spots.Count > 0 ? _spots.ToArray() : null, ShieldKillsLeft);
 }
 
 /// <summary>

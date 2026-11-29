@@ -79,7 +79,8 @@
    "skeletron": true,
    "golem": true,
    "plantera": true,
-   "cultist": true
+   "cultist": true,
+   "moonlord": false
   },
   "no_spawns": false,
   "god": false,

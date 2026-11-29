@@ -1,0 +1,469 @@
+{
+ "name": "Solar Pillar with retreats out of its zone to heal (full shield): shield (100 kills) then the pillar",
+ "why": "benchmark: docs/bosses/lunar-pillars.md",
+ "anchor": {
+  "dx": -1500
+ },
+ "report": true,
+ "terrain": [
+  {
+   "x1": -620,
+   "y1": -90,
+   "x2": 210,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -620,
+   "y1": 0,
+   "x2": 210,
+   "y2": 2,
+   "tile": "Stone"
+  },
+  {
+   "x1": -620,
+   "y1": -40,
+   "x2": -620,
+   "y2": -1,
+   "tile": "Stone"
+  },
+  {
+   "x1": 210,
+   "y1": -40,
+   "x2": 210,
+   "y2": -1,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "lunar_event": false,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Venus Magnum"
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 30
+   },
+   {
+    "name": "Nano Bullet",
+    "count": 999
+   },
+   {
+    "name": "Nano Bullet",
+    "count": 999
+   },
+   {
+    "name": "Nano Bullet",
+    "count": 999
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed": {
+   "skeletron": true,
+   "golem": true,
+   "plantera": true,
+   "cultist": true,
+   "moonlord": false
+  },
+  "no_spawns": false,
+  "god": false,
+  "wear": [
+   "Beetle Helmet",
+   "Beetle Shell",
+   "Beetle Leggings",
+   "Lightning Boots",
+   "Frozen Turtle Shell",
+   "Cross Necklace",
+   "Charm of Myths",
+   "Ranger Emblem"
+  ],
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 900
+   },
+   {
+    "name": "Regeneration",
+    "seconds": 900
+   },
+   {
+    "name": "Endurance",
+    "seconds": 900
+   },
+   {
+    "name": "Swiftness",
+    "seconds": 900
+   },
+   {
+    "name": "Wrath",
+    "seconds": 900
+   },
+   {
+    "name": "Heart Lamp",
+    "seconds": 1800
+   },
+   {
+    "name": "Cozy Fire",
+    "seconds": 1800
+   },
+   {
+    "name": "Lifeforce",
+    "seconds": 900
+   },
+   {
+    "name": "Rage",
+    "seconds": 900
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "LunarTowerSolar",
+    "x": 70,
+    "y": -1
+   }
+  ],
+  "pillar_shields": {
+   "solar": 100
+  }
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "attack",
+   "params": {
+    "target": "pillar",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "Chlorophyte Bullet",
+    "strategy": "kite",
+    "keep_distance": 20,
+    "heal_below": 0.6,
+    "retreat_below": 0.35,
+    "arena": {
+     "x1": -190,
+     "x2": 190
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true,
+   "may_fail": true,
+   "stop_if_succeeded": true
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "pillar",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "Chlorophyte Bullet",
+    "strategy": "kite",
+    "keep_distance": 20,
+    "heal_below": 0.6,
+    "retreat_below": 0.35,
+    "arena": {
+     "x1": -190,
+     "x2": 190
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true,
+   "may_fail": true,
+   "stop_if_succeeded": true
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "pillar",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "Chlorophyte Bullet",
+    "strategy": "kite",
+    "keep_distance": 20,
+    "heal_below": 0.6,
+    "retreat_below": 0.35,
+    "arena": {
+     "x1": -190,
+     "x2": 190
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true,
+   "may_fail": true,
+   "stop_if_succeeded": true
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "pillar",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "Chlorophyte Bullet",
+    "strategy": "kite",
+    "keep_distance": 20,
+    "heal_below": 0.6,
+    "retreat_below": 0.35,
+    "arena": {
+     "x1": -190,
+     "x2": 190
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true,
+   "may_fail": true,
+   "stop_if_succeeded": true
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "pillar",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "Chlorophyte Bullet",
+    "strategy": "kite",
+    "keep_distance": 20,
+    "heal_below": 0.6,
+    "retreat_below": 0.35,
+    "arena": {
+     "x1": -190,
+     "x2": 190
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true,
+   "may_fail": true,
+   "stop_if_succeeded": true
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "explore",
+   "params": {
+    "direction": "right",
+    "distance": 330,
+    "allow_dig": false
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "pillar",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "Chlorophyte Bullet",
+    "strategy": "kite",
+    "keep_distance": 20,
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": -190,
+     "x2": 190
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true,
+   "stop_if_succeeded": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "step": 0,
+  "variants": [
+   {
+    "label": "solar grounded (no wings) Megashark+Chloro kite 20, retreat-heal-return x5"
+   }
+  ]
+ },
+ "bench_from_attack": true
+}

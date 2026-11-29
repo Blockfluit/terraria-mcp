@@ -293,7 +293,7 @@ public static class BossFacts
             + "its enemies; Nebula has no attack of its own. Its enemies come thick and fast near it",
         Tips: new[]
         {
-            "attack target \"pillar\" (the nearest one): it kites around the pillar and shoots its enemies (shooters first) until the shield is down, then the pillar; progress shows the shield's kills left. Engine: with the Cultist's kit every life ended after ~5-35 shield kills; the count survives deaths. See docs/bosses/lunar-pillars.md.",
+            "attack target \"pillar\" (the nearest one): it kites around the pillar and shoots its enemies (shooters first) until the shield is down, then the pillar; progress shows the shield's kills left. Engine: no pillar fell in one life; the shield count survives deaths, and the Solar Pillar fell over two lives (no wings, Venus Magnum + Crystal Bullets, never shooting through a Selenian). See docs/bosses/lunar-pillars.md. See docs/bosses/lunar-pillars.md.",
             "Solar: Selenians reflect most projectiles; Crawltipedes hit flying players. Vortex: Storm Divers' shotguns, Alien Queens' Distorted debuff. Nebula: Brain Sucklers blind, Predictors and Floaters shoot fast. Stardust: Stargazers' lasers, Flow Invaders.",
             "Each pillar drops its fragments (the Moon Lord's Celestial Sigil and lunar gear). After the fourth, Moon Lord comes 60 s later.",
         });

@@ -183,6 +183,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             {
                 _stats.AddKill(name);
                 _stats.BossKilled = true;
+                _stats.ShieldKillsLeft = 0;
             }
             return Finish(ctx, killed ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, killed ? $"destroyed the {name}" : $"the {name} is gone");
         }
@@ -193,6 +194,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             SetTarget(pn);
         }
         var kind = PillarRules.PillarOf(pl.Type)!.Value;
+        _stats.ShieldKillsLeft = PillarShield(kind);
         bool down = PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar;
         if (down && !_pillarDownNoted)
         {
@@ -204,6 +206,24 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private bool _pillarDownNoted;
 
+    /// <summary>Visible Selenians (they send most projectiles back: bullets, grenades, rockets).</summary>
+    private static List<NPC> Reflectors(Player p, LlmPlayer.Core.Observe.ScreenRect screen) =>
+        Main.npc.Where(n => n.active && n.life > 0 && n.type == NPCID.SolarSolenian && Visibility.IsEntityVisible(n, screen, p)).ToList();
+
+    /// <summary>A Selenian other than <paramref name="target"/> near the line of fire to it.</summary>
+    private static bool ReflectorInLine(Player p, NPC target, List<NPC> reflectors)
+    {
+        float px = p.Center.X / 16f, py = p.Center.Y / 16f, tx = target.Center.X / 16f, ty = target.Center.Y / 16f;
+        foreach (var r in reflectors)
+        {
+            if (r.whoAmI == target.whoAmI) continue;
+            float rx = r.Center.X / 16f, ry = r.Center.Y / 16f;
+            float lx = rx + r.velocity.X / 16f * PillarRules.ReflectorLeadTicks, ly = ry + r.velocity.Y / 16f * PillarRules.ReflectorLeadTicks;
+            if (PillarRules.InLineOfFire(px, py, tx, ty, rx, ry) || PillarRules.InLineOfFire(px, py, tx, ty, lx, ly)) return true;
+        }
+        return false;
+    }
+
     /// <summary>Celestial enemies that hurt from afar (shot first while a pillar's shield holds).</summary>
     private static bool IsCelestialShooter(int type) => type is NPCID.VortexRifleman or NPCID.VortexSoldier or NPCID.NebulaBrain
         or NPCID.NebulaSoldier or NPCID.NebulaBeast or NPCID.StardustSoldier or NPCID.SolarDrakomire or NPCID.SolarDrakomireRider;
@@ -213,13 +233,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
     {
         var screen = Visibility.Screen;
         var list = new List<PillarRules.Enemy>();
+        var reflectors = Reflectors(p, screen);
         foreach (var n in Main.npc)
         {
             if (!n.active || n.life <= 0 || n.whoAmI == _id || !TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
             if (!Visibility.IsEntityVisible(n, screen, p)) continue;
             var o = CombatKit.Offset(p, n);
             list.Add(new PillarRules.Enemy(n.whoAmI, o.Length(), CombatKit.LineOfSight(p, n), n.life, IsCelestialShooter(n.type),
-                n.type == NPCID.SolarSolenian && n.velocity.Length() / 16f > PillarRules.SelenianRollSpeed));
+                n.type == NPCID.SolarSolenian, ReflectorInLine(p, n, reflectors)));
         }
         return PillarRules.PickEnemy(list, range) is { } id ? Main.npc[id] : null;
     }
@@ -461,6 +482,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         _stats.ObserveBoss(_targetName, npc.life, npc.lifeMax);
         bool visible = _isWall ? Visibility.IsWallOfFleshVisible(npc, Visibility.Screen) : Visibility.IsEntityVisible(npc);
+        // A Celestial Pillar's place is on the map (its icon) and it never moves: movement always goes by where it is
+        // (out of sight it used to be "carried along its last motion" and the kite ran 200 tiles the wrong way).
+        bool pillarKnown = PillarRules.PillarOf(npc.type) != null;
         // The Destroyer: every visible segment (its motion from where it was seen) for aim and evasion.
         var segs = _isWorm ? ScanSegments(p, npc) : null;
         EnemyMotion? nearestSeg = null;
@@ -483,7 +507,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             _bossSeen = ns0;
         }
         // Fair vision: out of sight, use where it was last seen (carried along its velocity), never its real position.
-        var bossMotion = visible ? WormMotion(npc)
+        var bossMotion = visible || pillarKnown ? WormMotion(npc)
             : nearestSeg is { } ns1 ? ns1
             : _bossSeen is not { } seenMotion ? Motion(npc)
             : LastSeen.Extrapolate(seenMotion, Main.GameUpdateCount - _lastSeen, _isWall ? int.MaxValue : LastSeen.MaxCarryTicks);
@@ -620,6 +644,23 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 if (_minion?.Id != pe.whoAmI) _minion = (pe.whoAmI, pe.type, Main.GameUpdateCount);
             }
             else fire = false;
+        }
+        else if (_pillar != null && _boss && PillarRules.PillarOf(npc.type) != null)
+        {
+            // Shield down: the pillar (a huge target: out to the long range); with a Selenian in the line of fire the
+            // shot would come back, so an enemy instead meanwhile.
+            float range = Math.Max(LongFireTiles, BossMovement.BossFireTiles(strategy, _keep));
+            if (npc.type == NPCID.LunarTowerSolar && ReflectorInLine(p, npc, Reflectors(p, Visibility.Screen)))
+            {
+                if (PickPillarEnemy(p, range) is { } pe2)
+                {
+                    aimAt = pe2;
+                    fire = true;
+                    if (_minion?.Id != pe2.whoAmI) _minion = (pe2.whoAmI, pe2.type, Main.GameUpdateCount);
+                }
+                else fire = false;
+            }
+            else fire = visible && los && d.DistTiles <= range;
         }
         else if (_isMoonLord)
         {

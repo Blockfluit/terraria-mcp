@@ -1,0 +1,215 @@
+{
+ "name": "Stardust Pillar: arena around the pillar (full shield, then the pillar)",
+ "why": "benchmark: docs/bosses/lunar-pillars.md",
+ "anchor": {
+  "dx": -1500
+ },
+ "report": true,
+ "terrain": [
+  {
+   "x1": -200,
+   "y1": -90,
+   "x2": 200,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 0,
+   "x2": 200,
+   "y2": 2,
+   "tile": "Stone"
+  },
+  {
+   "x1": -200,
+   "y1": -40,
+   "x2": -200,
+   "y2": -1,
+   "tile": "Stone"
+  },
+  {
+   "x1": 200,
+   "y1": -40,
+   "x2": 200,
+   "y2": -1,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "lunar_event": false,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Venus Magnum"
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Crystal Bullet",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 30
+   },
+   {
+    "name": "Grenade Launcher"
+   },
+   {
+    "name": "Rocket I",
+    "count": 999
+   },
+   {
+    "name": "Rocket I",
+    "count": 999
+   },
+   {
+    "name": "Nano Bullet",
+    "count": 999
+   },
+   {
+    "name": "Nano Bullet",
+    "count": 999
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed": {
+   "skeletron": true,
+   "golem": true,
+   "plantera": true,
+   "cultist": true,
+   "moonlord": false
+  },
+  "no_spawns": false,
+  "god": false,
+  "wear": [
+   "Shroomite Helmet",
+   "Shroomite Breastplate",
+   "Shroomite Leggings",
+   "Angel Wings",
+   "Lightning Boots",
+   "Ranger Emblem",
+   "Cross Necklace",
+   "Philosopher's Stone"
+  ],
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 900
+   },
+   {
+    "name": "Regeneration",
+    "seconds": 900
+   },
+   {
+    "name": "Endurance",
+    "seconds": 900
+   },
+   {
+    "name": "Swiftness",
+    "seconds": 900
+   },
+   {
+    "name": "Wrath",
+    "seconds": 900
+   },
+   {
+    "name": "Heart Lamp",
+    "seconds": 1800
+   },
+   {
+    "name": "Cozy Fire",
+    "seconds": 1800
+   },
+   {
+    "name": "Lifeforce",
+    "seconds": 900
+   },
+   {
+    "name": "Rage",
+    "seconds": 900
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "LunarTowerStardust",
+    "x": 70,
+    "y": -1
+   }
+  ],
+  "pillar_shields": {
+   "stardust": 100
+  }
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "attack",
+   "params": {
+    "target": "pillar",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "Crystal Bullet",
+    "strategy": "kite",
+    "keep_distance": 20,
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 25,
+     "x2": 115
+    }
+   },
+   "run_s": 1200,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "stardust tank2 Nano Bullets fly_kite 24, arena pillar +-45",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Angel Wings",
+      "Lightning Boots",
+      "Frozen Turtle Shell",
+      "Cross Necklace",
+      "Charm of Myths"
+     ]
+    },
+    "params": {
+     "ammo": "Nano Bullet",
+     "strategy": "fly_kite",
+     "keep_distance": 24
+    }
+   }
+  ]
+ }
+}
