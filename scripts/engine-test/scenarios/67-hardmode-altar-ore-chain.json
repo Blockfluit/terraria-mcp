@@ -1,0 +1,60 @@
+{
+ "name": "hardmode: smash an altar with the Pwnhammer, take a Hellforge, mine Cobalt -> Mythril -> Adamantite and craft up to an Adamantite Mask",
+ "why": "hardmode plan steps 2-7 with the real tools: collect allow_altar (Pwnhammer, Hardmode), mine allow_station (an Underworld ruin's Hellforge, consumed by the Adamantite Forge), find ore, mine_vein with each tier's pick power, Furnace bars, Mythril Anvil, Adamantite Forge, ranged mask. Ore veins built in the sky (the world's real ore is never looked at). Results: docs/hardmode-plan.md",
+ "anchor": {"dx": -1500, "below_surface": -250},
+ "terrain": [
+  {"x1": -10, "y1": -40, "x2": 130, "y2": 10, "clear": true},
+  {"x1": -10, "y1": 0, "x2": 130, "y2": 3, "tile": "Stone"},
+  {"x1": 8, "y1": -1, "tile": "DemonAltar"},
+  {"x1": 20, "y1": -1, "tile": "Hellforge"},
+  {"x1": 30, "y1": -6, "x2": 38, "y2": -1, "tile": "Cobalt"},
+  {"x1": 45, "y1": -10, "x2": 55, "y2": -1, "tile": "Mythril"},
+  {"x1": 65, "y1": -7, "x2": 77, "y2": -1, "tile": "Adamantite"}
+ ],
+ "print_result": true,
+ "setup": {
+  "clear_hostiles": true, "clear_items": true,
+  "x": 0, "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {"name": "Pwnhammer"}, {"name": "Molten Pickaxe"}, {"name": "Furnace"}, {"name": "Iron Anvil"},
+   {"name": "Musket"}, {"name": "Musket Ball", "count": 300}, {"name": "Torch", "count": 50}
+  ],
+  "life_max": 400, "life": 400, "clear_buffs": true, "time": "noon",
+  "hardmode": true, "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {"method": "find", "params": {"category": "valuable", "name": "Altar"}},
+  {"method": "mine", "params": {"x": 8, "y": -1}, "may_fail": true},
+  {"method": "collect", "params": {"x": 8, "y": -1, "allow_altar": true}, "timeout_s": 60},
+  {"method": "mine", "params": {"x": 20, "y": -1}, "may_fail": true},
+  {"method": "mine", "params": {"x": 20, "y": -1, "allow_station": true}, "timeout_s": 30},
+  {"method": "pick_up_items", "params": {"radius": 10}, "timeout_s": 20},
+  {"method": "place", "params": {"item": "Furnace", "x": 13, "y": -1}, "timeout_s": 15},
+  {"method": "place", "params": {"item": "Iron Anvil", "x": 16, "y": -1}, "timeout_s": 15},
+  {"method": "find", "params": {"category": "ore"}},
+  {"method": "mine_vein", "params": {"x": 45, "y": -1}, "may_fail": true},
+  {"method": "mine_vein", "params": {"x": 30, "y": -1}, "timeout_s": 180},
+  {"method": "move_to", "params": {"x": 14, "y": -1}, "timeout_s": 30},
+  {"method": "craft", "params": {"item": "Cobalt Bar", "count": 15}},
+  {"method": "craft", "params": {"item": "Cobalt Pickaxe"}},
+  {"method": "mine_vein", "params": {"x": 45, "y": -1}, "timeout_s": 300},
+  {"method": "move_to", "params": {"x": 14, "y": -1}, "timeout_s": 40},
+  {"method": "craft", "params": {"item": "Mythril Bar", "count": 25}},
+  {"method": "craft", "params": {"item": "Mythril Anvil"}},
+  {"method": "place", "params": {"item": "Mythril Anvil", "x": 18, "y": -1}, "timeout_s": 15},
+  {"method": "craft", "params": {"item": "Mythril Pickaxe"}},
+  {"method": "mine_vein", "params": {"x": 65, "y": -1}, "timeout_s": 300},
+  {"method": "move_to", "params": {"x": 16, "y": -1}, "timeout_s": 50},
+  {"method": "craft", "params": {"item": "Adamantite Forge"}},
+  {"method": "place", "params": {"item": "Adamantite Forge", "x": 23, "y": -1}, "timeout_s": 15},
+  {"method": "craft", "params": {"item": "Adamantite Bar", "count": 12}},
+  {"method": "craft", "params": {"item": "Adamantite Mask"}},
+  {"method": "equip", "params": {"item": "Adamantite Mask"}}
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {"Cobalt Pickaxe": ">=1", "Mythril Pickaxe": ">=1", "Hellforge": "0"}
+ }
+}

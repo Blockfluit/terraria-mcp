@@ -123,7 +123,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "find",
     description:
-      "Nearest visible things of a category (max 10, nearest first): ores, trees, chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, e.g. 'Stone Block', 'Sand Block', 'Clay Block', 'Pink Brick', 'Gold Ore', or the tile name as inspect shows it, e.g. 'PinkDungeonBrick'; 'Dungeon Brick' / 'dungeon' = all three Dungeon brick colours; get_map shows every solid tile as '#'; a block result has name = the item name and tile = the tile name when they differ), or valuable: cave loot and landmarks — 'Life Crystal' (collect it: +20 max life), 'Life Fruit', 'Pot' (collect: coins, potions, torches), chests by their in-game name ('Gold Chest', 'Locked Gold Chest' = dungeon, opens with a Golden Key in the inventory), 'Enchanted Sword (in stone)' / 'Sword in Stone (maybe a decoy)' (collect), 'Demon Altar' / 'Crimson Altar' (crafting station for boss summons, e.g. Suspicious Looking Eye; can't be broken), 'Shadow Orb (don't break)' / 'Crimson Heart (don't break)' (breaking one has world effects; the third summons a boss — never broken by the AI) and 'Fallen Star' items on the ground; or plant: harvestable herbs and mushrooms ('Daybloom', 'Moonglow', 'Blinkroot', 'Deathweed', 'Waterleaf', 'Fireblossom', 'Shiverthorn', '… (blooming)' = also drops seeds, 'Mushroom', 'Vile Mushroom' (Vile Powder → Worm Food), 'Vicious Mushroom', 'Glowing Mushroom'): harvest one with mine at its x,y; or liquid: visible pools by liquid name ('Water', 'Honey', 'Lava', 'Shimmer'; one result per visible pool, named with its size, e.g. 'Honey (52 tiles)', at its tile nearest you): where to fill an Empty Bucket (use_item at it) or to stand for 'Near honey' / 'Near water' recipes such as Bottled Honey (within 4 tiles beside / 3 above or below). 'Larva (breaking it summons Queen Bee)' is a valuable too (collect with allow_boss_summon). Objects report their top-left tile. Only searches tiles the player has seen; explore / explore_caves to reveal more." +
+      "Nearest visible things of a category (max 10, nearest first): ores, trees, chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, e.g. 'Stone Block', 'Sand Block', 'Clay Block', 'Pink Brick', 'Gold Ore', or the tile name as inspect shows it, e.g. 'PinkDungeonBrick'; 'Dungeon Brick' / 'dungeon' = all three Dungeon brick colours; get_map shows every solid tile as '#'; a block result has name = the item name and tile = the tile name when they differ), or valuable: cave loot and landmarks — 'Life Crystal' (collect it: +20 max life), 'Life Fruit', 'Pot' (collect: coins, potions, torches), chests by their in-game name ('Gold Chest', 'Locked Gold Chest' = dungeon, opens with a Golden Key in the inventory), 'Enchanted Sword (in stone)' / 'Sword in Stone (maybe a decoy)' (collect), 'Demon Altar' / 'Crimson Altar' (crafting station for boss summons, e.g. Suspicious Looking Eye; in Hardmode smash it with collect allow_altar and the Pwnhammer for new ore), 'Shadow Orb (don't break)' / 'Crimson Heart (don't break)' (breaking one has world effects; the third summons a boss — never broken by the AI) and 'Fallen Star' items on the ground; or plant: harvestable herbs and mushrooms ('Daybloom', 'Moonglow', 'Blinkroot', 'Deathweed', 'Waterleaf', 'Fireblossom', 'Shiverthorn', '… (blooming)' = also drops seeds, 'Mushroom', 'Vile Mushroom' (Vile Powder → Worm Food), 'Vicious Mushroom', 'Glowing Mushroom'): harvest one with mine at its x,y; or liquid: visible pools by liquid name ('Water', 'Honey', 'Lava', 'Shimmer'; one result per visible pool, named with its size, e.g. 'Honey (52 tiles)', at its tile nearest you): where to fill an Empty Bucket (use_item at it) or to stand for 'Near honey' / 'Near water' recipes such as Bottled Honey (within 4 tiles beside / 3 above or below). 'Larva (breaking it summons Queen Bee)' is a valuable too (collect with allow_boss_summon). Objects report their top-left tile. Only searches tiles the player has seen; explore / explore_caves to reveal more." +
       COORDS,
     shape: {
       category: z.enum(["ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant", "liquid"]),
@@ -214,7 +214,6 @@ const TOOLS: ToolDef[] = [
       allow_dig: z.boolean().optional().describe("May mine through blocks on the way, default true"),
       allow_build: z.boolean().optional().describe("May place platforms/blocks to climb, bridge, or build down a drop too deep to fall safely (a platform below the feet, then drop onto it), default true"),
       torches: z.boolean().optional().describe("Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true"),
-      allow_bed: z.boolean().optional().describe("Allow breaking a Bed (furniture is protected otherwise), e.g. your own spawn bed when enemies camp it: with the bed gone you respawn at the world spawn. Default false"),
       platform_reserve: int().min(0).max(9999).optional().describe("Platforms to keep for this walk unless no route fits without them (default: set_reflexes platform_reserve, 20)"),
     },
     check: (a) =>
@@ -248,12 +247,14 @@ const TOOLS: ToolDef[] = [
   {
     name: "mine",
     description:
-      "Mine one tile: walks within reach, picks the best pickaxe and digs it. Fails on protected tiles or if the pickaxe is too weak. To break a pot or life crystal and also pick up what drops, use collect. " +
+      "Mine one tile: walks within reach, picks the best pickaxe and digs it. Fails on protected tiles (unless allow_bed / allow_station for a bed / station; an altar is smashed with collect allow_altar) or if the pickaxe is too weak. To break a pot or life crystal and also pick up what drops, use collect. " +
       "Inventory full: the reason ends with \"inventory full: … not picked up\" for drops that didn't fit." +
       COORDS +
       STARTS_TASK,
     shape: { x: tileX(), y: tileY(),
       torches: z.boolean().optional().describe("Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true"),
+      allow_bed: z.boolean().optional().describe("Allow breaking a Bed (furniture is protected otherwise), e.g. your own spawn bed when enemies camp it: with the bed gone you respawn at the world spawn. Default false"),
+      allow_station: z.boolean().optional().describe("Allow breaking a crafting station (protected otherwise) outside NPC houses and the spawn area, to take it along: e.g. a Hellforge in an Underworld ruin (pick power 65 there), which the Adamantite / Titanium Forge recipe consumes. Chests and doors never; pick the drop up with pick_up_items. Default false"),
     },
   },
   {
@@ -626,7 +627,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "collect",
     description:
-      "Break one piece of natural cave loot with your best pickaxe and pick up what drops: a Pot (one hit; coins, potions, torches…), a Life Crystal (+20 max life when used: use_item 'Life Crystal'), Life Fruit, or the sword in stone of an Enchanted Sword shrine. Give any tile of it (find category=valuable). Walks within reach like mine. Refused for chests (use loot_chest), Shadow Orbs / Crimson Hearts (world effects; only with allow_orb), a Bee Larva (one hit summons Queen Bee right there; only with allow_boss_summon), altars, and anything inside an NPC house or near spawn. Walks there lighting dark tunnels like move_to (torches). When the task succeeds, report.result is {broke, x, y, pickedUp: [{name, count}], torchesPlaced}. " +
+      "Break one piece of natural cave loot with your best pickaxe and pick up what drops: a Pot (one hit; coins, potions, torches…), a Life Crystal (+20 max life when used: use_item 'Life Crystal'), Life Fruit, or the sword in stone of an Enchanted Sword shrine. Give any tile of it (find category=valuable). Walks within reach like mine. Refused for chests (use loot_chest), Shadow Orbs / Crimson Hearts (world effects; only with allow_orb), a Bee Larva (one hit summons Queen Bee right there; only with allow_boss_summon), Demon / Crimson Altars (only in Hardmode with allow_altar and a hammer of power 80+, the Pwnhammer: each smash adds one tier of hardmode ore to the world in turn — Cobalt/Palladium, then Mythril/Orichalcum, then Adamantite/Titanium, then again with less — and may spawn Wraiths; report.reason and report.result.blessing name the ore), and anything inside an NPC house or near spawn. Walks there lighting dark tunnels like move_to (torches). When the task succeeds, report.result is {broke, x, y, pickedUp: [{name, count}], torchesPlaced}. " +
       FULL_INVENTORY +
       COORDS +
       STARTS_TASK,
@@ -635,6 +636,7 @@ const TOOLS: ToolDef[] = [
       y: tileY(),
       allow_orb: z.boolean().optional().describe("Break a Shadow Orb / Crimson Heart with your best hammer (first one drops a Musket + 100 Musket Balls; meteorite/goblin effects follow)"),
       allow_boss_summon: z.boolean().optional().describe("Also allow breaking the 3rd orb, which summons the Eater of Worlds / Brain of Cthulhu, or a Bee Larva, which summons Queen Bee at once"),
+      allow_altar: z.boolean().optional().describe("Smash a Demon / Crimson Altar with your best hammer (Hardmode and hammer power 80+ only, e.g. the Pwnhammer; refused otherwise, since a weaker hit hurts you): adds hardmode ore to the world, may spawn Wraiths"),
       torches: z.boolean().optional().describe("Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true"),
     },
   },
