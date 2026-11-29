@@ -114,9 +114,12 @@ internal sealed class TileWorker
         bool inReach = Reach.InRange(p.position.X / 16f, p.position.Y / 16f, p.width / 16f, p.height / 16f, _target, reach, margin);
 
         // Lava: the stand we're on must stay out of the lava's way once the tile breaks. Checked before the first swing
-        // from a stand (the region is recomputed then; once swinging from a safe stand it stays safe).
+        // from a stand (the region is recomputed then; once swinging from a safe stand it stays safe). Lava-immune
+        // (Obsidian Skin) still prefers a dry stand, since move_to never walks through lava and a flooded pit leaves
+        // nowhere to stand (engine scenario 54), but works from a wet one when no dry stand is left.
+        bool immune = p.lavaImmune;
         Func<TilePoint, bool>? lavaAvoid = null;
-        if (LavaGuard && !p.lavaImmune && (!inReach || !_working))
+        if (LavaGuard && (!inReach || !_working))
         {
             bool releases = ReleasesLava(_target);
             if (LavaRisk.IsSource(ctx.Grid, _target, releases))
@@ -126,11 +129,10 @@ internal sealed class TileWorker
                 lavaAvoid = s => LavaRisk.Endangers(region, t0, s);
             }
         }
-        if (inReach && lavaAvoid != null)
-        {
-            var kh = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
-            if (lavaAvoid(NavMath.StandingTile(kh, ctx.Grid))) inReach = false; // in reach, but in the lava's way
-        }
+        var kNow = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var here = NavMath.StandingTile(kNow, ctx.Grid);
+        if (inReach && lavaAvoid != null && lavaAvoid(here) && (!immune || FindStand(lavaAvoid) != null))
+            inReach = false; // in reach, but in the lava's way: go to a dry stand
 
         if (inReach)
         {
@@ -171,26 +173,14 @@ internal sealed class TileWorker
         if (_move == null)
         {
             if (++_approaches > MaxApproaches) return Fail(ctx, $"couldn't get within reach of {_target}");
-            var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
-            var here = NavMath.StandingTile(k, ctx.Grid);
-            // Prefer a spot with reach to spare; fall back to the exact edge of reach before giving up on stands.
-            // A non-swimmer can't use a spot with the head under water (move_to refuses it: it would drown).
-            bool headUnderOk = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
-            bool canBuild = HeldItemLease.BuildItemCount(p) > 0;
-            float approach = _approachMargin + _closer;
-            var avoid = lavaAvoid;
-            var stand = StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, headUnderOk: headUnderOk, avoid: avoid)
-                        ?? (approach > 1f ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, Math.Max(1f, _closer), headUnderOk: headUnderOk, avoid: avoid) : null)
-                        ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: _closer, headUnderOk: headUnderOk, avoid: avoid)
-                        // Nowhere to stand (e.g. ore beside a 2-wide shaft, loot at the bottom of a pool): a spot whose
-                        // floor move_to can build, with reach to spare if there is one.
-                        ?? (canBuild
-                            ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, buildSupport: true, headUnderOk: headUnderOk, avoid: avoid)
-                              ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: _closer, buildSupport: true, headUnderOk: headUnderOk, avoid: avoid)
-                            : null);
-            // Digging toward the tile itself would walk into the lava's way.
-            if (stand == null && avoid != null)
-                return Fail(ctx, $"{LavaRiskReason}: lava from {_target} would reach every stand in reach (drink an Obsidian Skin Potion for lava immunity, or mine it from above)");
+            var stand = FindStand(lavaAvoid);
+            if (stand == null && lavaAvoid != null)
+            {
+                // Digging toward the tile itself would walk into the lava's way.
+                if (!immune)
+                    return Fail(ctx, $"{LavaRiskReason}: lava from {_target} would reach every stand in reach (drink an Obsidian Skin Potion for lava immunity, or mine it from above)");
+                stand = FindStand(null);
+            }
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
             // A stand spot is exact: it can sit at the very edge of reach, and stopping a tile short (tolerance 1)
             // left the tile out of reach while every re-approach "arrived" instantly at the same spot (seen in game:
@@ -211,6 +201,24 @@ internal sealed class TileWorker
         if (status == GameTaskStatus.Failed) return Fail(ctx, $"can't reach {_target}: {why}");
         _settleWait = SettleTicks;
         return GameTaskStatus.Running; // arrived: re-check reach once settled
+
+        // Prefer a spot with reach to spare; fall back to the exact edge of reach before giving up on stands.
+        // A non-swimmer can't use a spot with the head under water (move_to refuses it: it would drown).
+        TilePoint? FindStand(Func<TilePoint, bool>? avoid)
+        {
+            bool headUnderOk = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
+            bool canBuild = HeldItemLease.BuildItemCount(p) > 0;
+            float approach = _approachMargin + _closer;
+            return StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, headUnderOk: headUnderOk, avoid: avoid)
+                   ?? (approach > 1f ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, Math.Max(1f, _closer), headUnderOk: headUnderOk, avoid: avoid) : null)
+                   ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: _closer, headUnderOk: headUnderOk, avoid: avoid)
+                   // Nowhere to stand (e.g. ore beside a 2-wide shaft, loot at the bottom of a pool): a spot whose
+                   // floor move_to can build, with reach to spare if there is one.
+                   ?? (canBuild
+                       ? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, buildSupport: true, headUnderOk: headUnderOk, avoid: avoid)
+                         ?? StandFinder.Best(ctx.Grid, here, _target, reach, _pending, margin: _closer, buildSupport: true, headUnderOk: headUnderOk, avoid: avoid)
+                       : null);
+        }
     }
 
     /// <summary>Hellstone mined in the Underworld leaves half a tile of lava (wiki "Hellstone"; engine scenario 50).

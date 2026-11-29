@@ -33,6 +33,7 @@ public sealed class GameTileGrid : ITileGrid
     private readonly Player _player;
     private readonly ScreenRect _screen;
     private readonly PickContext _pick;
+    private readonly bool _lavaImmune;
 
     /// <param name="player">Whose eyes (buffs) to use; defaults to the local player.</param>
     /// <param name="fairVision">False only for safety checks that must see the real world (never for the LLM's view).</param>
@@ -43,6 +44,7 @@ public sealed class GameTileGrid : ITileGrid
         _fairVision = fairVision;
         _screen = Visibility.Screen; // snapshot: one grid is used within one frame
         _pick = new PickContext(Main.worldSurface, Main.UnderworldLayer, Main.maxTilesX);
+        _lavaImmune = _player.lavaImmune;
     }
 
     /// <summary>
@@ -132,7 +134,9 @@ public sealed class GameTileGrid : ITileGrid
 
         // Lava burns at any depth: a thin layer left by a mined Hellstone tile (half a tile spreading out) still sets the
         // player on fire when the feet touch it, so any lava counts. Other liquids from half full (swimming, drowning).
-        if (tile.LiquidAmount >= 128 || (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava))
+        // A lava-immune player (Obsidian Skin) wades through such a film (engine scenario 54: released lava covered the
+        // whole corridor floor and left the immune miner nowhere to walk); deep lava stays deadly for everybody.
+        if (tile.LiquidAmount >= 128 || (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava && !_lavaImmune))
         {
             return tile.LiquidType switch
             {

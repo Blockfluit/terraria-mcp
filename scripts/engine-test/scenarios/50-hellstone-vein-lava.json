@@ -118,7 +118,7 @@
   "task": "succeeded",
   "alive": true,
   "inventory": {
-   "Hellstone": ">=12"
+   "Hellstone": ">=14"
   }
  },
  "report": true,
