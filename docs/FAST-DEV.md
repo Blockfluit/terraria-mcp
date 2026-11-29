@@ -193,6 +193,9 @@ client anyway, which is what a test instance with `render off` is.
 - `reveal_map: {x1, y1, x2, y2}`: reveal that rectangle of the map, as if the player had seen it in an earlier session
   (the game keeps the map across reloads; the travel trail is memory only). E.g. a main shaft built by the terrain whose
   rope move_to should ride (scenarios 86-*). Applied after `forget_map`.
+- `unreveal_map: {x1, y1, x2, y2}`: take that rectangle off the vanilla map again (after `reveal_map`); what the session
+  remembers having seen (`SeenTiles`: get_map, find, inspect, explore_caves reports) stays. For "seen before, not in view"
+  targets that never got onto the map (scenarios `112`, `113-loot-chest-seen-before-walled-in`).
 - It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
   position, life}`.
 
@@ -296,6 +299,14 @@ instances in parallel. A scenario:
   status:method; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
   during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
+- Plan polish (scenarios `109`-`117`, from a real session's notes): `109-move-to-cave-crowd-uptime` (benchmark: move_to
+  through 8 melee enemies in a cave corridor, uptime / hits), `110-plan-on-fail-skip` / `-pause` (a refused step skipped
+  with its reason / pausing the plan), `111-plan-hostile-near-walled-off` / `-free` / `111-plan-damage-above`
+  (hostile_near counts only hostiles that can get at the player; damage_above), `112-mine-seen-before-not-in-view` and
+  `113-loot-chest-seen-before-walled-in` (a remembered target is walked into sight first; never-seen tiles stay refused),
+  `113-move-to-chest-walled-in` / `114-loot-chest-walled-in-dig-stand` (a chest with nowhere to stand at it: a stand within
+  interaction reach, else a dug one), `115-encumbering-stone-pickups`, `116-plan-*-auto-defend-restored` (a plan that
+  switched auto-defend off and ended early), `117-get-task-instant-action-life-crystal-cap`.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
 The scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake

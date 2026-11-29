@@ -54,6 +54,8 @@ public static class StateReader
         // Visible drops (most valuable first; fits, route there and back): the LLM decides what's worth pick_up_items.
         using (Perf.Measure("state.drops"))
             if (LlmPlayer.Inventory.Drops.StateView(p) is { } drops) state["NearbyDrops"] = drops;
+        // An Encumbering Stone in the inventory: vanilla picks up nothing (seen: 10 minutes lost to "pickedUp: []").
+        if (LlmPlayer.Inventory.PickupBlock.Active(p)) state["PickupsBlocked"] = LlmPlayer.Inventory.PickupBlock.Why;
         List<BossStatus> bosses;
         using (Perf.Measure("state.bosses")) bosses = Bosses(p, x, y);
         if (bosses.Count > 0) state["Boss"] = bosses;

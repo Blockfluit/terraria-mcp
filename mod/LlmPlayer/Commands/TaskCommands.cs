@@ -11,6 +11,29 @@ namespace LlmPlayer.Commands;
 [CommandGroup]
 public static class TaskCommands
 {
+    /// <summary>
+    /// move_to aimed at a visible chest (any container) with nowhere to stand at it (a chest walled into rock, a pocket
+    /// too low for the body): the goal becomes any stand within vanilla's interaction range of it
+    /// (<see cref="Core.Interact.InteractStands"/>), or with allow_dig the walk digs the body a place at the chest; null
+    /// for every other goal (the plain walk). Seen in the real game: "goal_not_standable: no standable position within
+    /// 3 tiles" for a Gold Chest, from move_to and loot_chest alike.
+    /// </summary>
+    private static (TilePoint Goal, int Tolerance, IReadOnlySet<TilePoint>? Stands, Func<string?, string?> Explain)? ChestWalk(int x, int y, bool dig, bool build)
+    {
+        if (!Visibility.IsTileVisible(x, y) || LlmPlayer.Interact.ChestAccess.Resolve(x, y) is not { } c) return null;
+        var pl = Main.LocalPlayer;
+        var grid = new GameTileGrid(pl);
+        var floor = new TilePoint(c.X, c.Y + c.Height - 1);
+        if (Core.Interact.InteractStands.PlainGoalStandable(grid, floor) || Core.Interact.InteractStands.PlainGoalStandable(grid, new TilePoint(x, y)))
+            return null;
+        int rows = c.Kind == LlmPlayer.Interact.ContainerKind.Dresser ? 1 : c.Height;
+        var stands = Core.Interact.InteractStands.Find(grid, c.X, c.Y, c.Width, rows, Player.tileRangeX, Player.tileRangeY);
+        string label = $"the {LlmPlayer.Interact.ChestAccess.NameOf(c)} at ({c.X},{c.Y})";
+        string? Explain(string? why) => Core.Interact.InteractStands.ExplainWalkFailure(why, label, Player.tileRangeX, Player.tileRangeY)
+                                        + (dig ? "" : " (allow_dig is off)");
+        return (floor, 0, stands.Count > 0 ? stands : null, Explain);
+    }
+
     public static void Register()
     {
         CommandRouter.Register("move_to", p =>
@@ -36,7 +59,13 @@ public static class TaskCommands
                 int x = Params.Int(p, "x"), y = Params.Int(p, "y");
                 if (!WorldGen.InWorld(x, y, 10))
                     throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
-                task = new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing };
+                task = ChestWalk(x, y, dig, build) is { } chest
+                    ? new MoveToTask(chest.Goal, dig, build, chest.Tolerance)
+                    {
+                        Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing,
+                        GoalSet = chest.Stands, DigToGoal = chest.Stands == null && dig, ExplainFailure = chest.Explain,
+                    }
+                    : new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing };
             }
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
@@ -141,6 +170,8 @@ public static class TaskCommands
         {
             Current = TaskHost.CurrentReport,
             LastFinished = TaskHost.LastFinished,
+            // An instant action (no task) came after lastFinished: that report is an EARLIER task's, not the action's.
+            InstantActionSince = TaskHost.CurrentReport == null ? TaskHost.InstantSinceFinished : null,
         }, isAction: false);
     }
 }

@@ -67,7 +67,7 @@ public sealed class OpenChestTask : IGameTask<GameCtx>
         {
             if (_walks >= MaxWalks) return Finish(ctx, GameTaskStatus.Failed, $"still out of reach of {_label} after {_walks} walks");
             _walks++;
-            _move = new MoveToTask(new TilePoint(_c.X, _c.Y + _c.Height - 1), tolerance: 2, name: Name);
+            _move = Walk(ctx, _c, Name, allowDig: true, out _viaStands, firstTry: !_standsFailed);
         }
         var s = _move.Tick(ctx);
         Progress = $"walking to {_label}" + (_move.Progress is { } mp ? $": {mp}" : "");
@@ -75,8 +75,44 @@ public sealed class OpenChestTask : IGameTask<GameCtx>
         var why = _move.Reason;
         _move = null;
         ControlState.Pending = default;
-        if (s != GameTaskStatus.Succeeded) return Finish(ctx, GameTaskStatus.Failed, $"couldn't reach {_label}: {why}");
+        if (s != GameTaskStatus.Succeeded)
+        {
+            // No way to the stands in reach: once more, digging a stand at the chest itself.
+            if (_viaStands && !_standsFailed && _walks < MaxWalks)
+            {
+                _standsFailed = true;
+                return GameTaskStatus.Running;
+            }
+            return Finish(ctx, GameTaskStatus.Failed,
+                $"couldn't reach {_label}: {InteractStands.ExplainWalkFailure(why, "it", Player.tileRangeX, Player.tileRangeY)}");
+        }
         return GameTaskStatus.Running; // arrived: the reach check runs next tick
+    }
+
+    private bool _viaStands, _standsFailed;
+
+    /// <summary>
+    /// The walk to a container: to its floor (tolerance 2) while the body can stand there or within the pathfinder's goal
+    /// search radius; else to any known stand within vanilla's interaction range of it (<see cref="InteractStands"/>: a
+    /// chest in a pocket too low to stand in is opened from the next cave over); else, digging allowed, the walk digs
+    /// the body a place at the container (<see cref="MoveToTask.DigToGoal"/>). Seen in the real game: a Gold Chest
+    /// walled into rock, move_to and loot_chest both "goal_not_standable: no standable position within 3 tiles".
+    /// </summary>
+    public static MoveToTask Walk(GameCtx ctx, ContainerRef c, string name, bool allowDig, out bool viaStands, bool firstTry = true,
+        bool allowBuild = true)
+    {
+        var floor = new TilePoint(c.X, c.Y + c.Height - 1);
+        viaStands = false;
+        if (InteractStands.PlainGoalStandable(ctx.Grid, floor))
+            return new MoveToTask(floor, allowDig, allowBuild, tolerance: 2, name: name);
+        int rows = c.Kind == ContainerKind.Dresser ? 1 : c.Height;
+        var stands = firstTry ? InteractStands.Find(ctx.Grid, c.X, c.Y, c.Width, rows, Player.tileRangeX, Player.tileRangeY) : null;
+        if (stands is { Count: > 0 })
+        {
+            viaStands = true;
+            return new MoveToTask(floor, allowDig, allowBuild, tolerance: 0, name: name) { GoalSet = stands };
+        }
+        return new MoveToTask(floor, allowDig, allowBuild, tolerance: 0, name: name) { DigToGoal = allowDig };
     }
 
     private GameTaskStatus Opened(Player p)

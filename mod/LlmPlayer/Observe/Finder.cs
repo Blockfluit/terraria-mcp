@@ -94,7 +94,9 @@ public static class Finder
             if (!match || !Visibility.IsTileVisible(x, y, screen, p)) continue;
             int rx = x, ry = y;
             if (cat is "chest" or "station" or "bed") (rx, ry) = TileClass.ObjectOrigin(x, y, tile);
+            SeenTiles.Note(x, y); // every tile of the object: the LLM may name any of them later
             if (!seen.Add((rx, ry))) continue;
+            SeenTiles.Note(rx, ry);
             list.Add(cat switch
             {
                 "plant" => new FindCandidate(PlantName(tile)!, rx, ry),

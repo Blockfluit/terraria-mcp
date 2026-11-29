@@ -226,4 +226,12 @@ public class DropRulesTests
         Assert.Equal(1.1, DetourMath.Seconds(new TilePoint(0, 0), steps));
         Assert.Equal(0, DetourMath.Seconds(new TilePoint(0, 0), Array.Empty<PathStep>()));
     }
+
+    [Fact]
+    public void BlockedByTheEncumberingStone_DoesNotFit_AndIsNotNotable()
+    {
+        var d = Drop("Life Crystal", 15000, fit: DropFit.Blocked);
+        Assert.False(d.Fits);
+        Assert.Empty(DropRules.Notable(new[] { d }));
+    }
 }

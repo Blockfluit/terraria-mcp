@@ -1,0 +1,156 @@
+{
+ "name": "Encumbering Stone: get_state and pick_up_items say pickups are blocked; once dropped it is not grabbed again while walking over it",
+ "why": "real player lost ~10 minutes: drops showed 'needs a free slot' with free slots, pick_up_items returned pickedUp [] with no reason, and the stone was grabbed again 3 times after drop_item.",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   },
+   {
+    "name": "Encumbering Stone"
+   }
+  ],
+  "no_spawns": true,
+  "drop_items": [
+   {
+    "name": "Lens",
+    "count": 2,
+    "x": 14,
+    "y": -2
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 6,
+    "y": -1
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "get_state",
+   "wait": false,
+   "print_reply": false,
+   "expect_reply": {
+    "nearbyDrops.0.fits": "blocked: Encumbering Stone in inventory stops all item pickups",
+    "nearbyDrops.0.name": "Lens"
+   }
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 15
+   },
+   "wait": false,
+   "expect_error": "pickups_blocked",
+   "expect_error_contains": [
+    "Encumbering Stone in inventory",
+    "blocks ALL item pickups"
+   ]
+  },
+  {
+   "method": "drop_item",
+   "params": {
+    "item": "Encumbering Stone",
+    "direction": "right"
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 15
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 3,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 11,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Lens": ">=2",
+   "Encumbering Stone": "<1"
+  }
+ }
+}

@@ -55,6 +55,7 @@ public sealed class LootChestTask : IGameTask<GameCtx>
         Reason = before.Count == 0 ? $"{name} was empty"
             : after.Count > 0 ? $"looted {name}; {after.Count} stacks didn't fit and stayed in it"
             : $"looted {name}";
+        if (LlmPlayer.Inventory.PickupBlock.TookNote(looted.Select(d => d.Name)) is { } stone) Reason += $". {stone}";
         return GameTaskStatus.Succeeded;
     }
 

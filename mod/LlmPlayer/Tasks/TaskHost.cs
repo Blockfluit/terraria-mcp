@@ -74,9 +74,28 @@ public sealed class TaskHost : ModSystem
     /// <summary>What runs now: the running plan (its progress shows the step's task), else the task.</summary>
     public static TaskReport? CurrentReport => PlanRunner.Report ?? Runner.Current;
 
+    /// <summary>The last action call that started no task (sell, craft, equip, drop_item, set_reflexes, …), while it is
+    /// newer than <see cref="LastFinished"/>; null otherwise. Seen in the real game: "wait_for_task after an instant
+    /// action returned the previous task's stale report" as if it were that action's. get_task reports it and
+    /// wait_for_task then answers "no task running" with the earlier report marked as such.</summary>
+    public static string? InstantSinceFinished { get; private set; }
+
+    private static readonly HashSet<string> PlanCalls = new(StringComparer.Ordinal) { "run_plan", "resume_plan", "edit_plan", "cancel_plan", "cancel_task" };
+
+    /// <summary>An action command returned (CommandRouter). <paramref name="before"/>: the task running before it.</summary>
+    internal static void NoteAction(string method, object? before)
+    {
+        if (PlanRunner.Dispatching || PlanCalls.Contains(method)) return; // plan steps and plan calls report through the plan
+        var now = Runner.CurrentTask;
+        bool started = now != null && !ReferenceEquals(now, before);
+        if (started || now != null) InstantSinceFinished = null; // a task runs: its report comes next
+        else InstantSinceFinished = method;
+    }
+
     /// <summary>A plan ended or paused: its report is the last finished one and the task_finished event.</summary>
     internal static void NotePlanFinished(TaskReport report)
     {
+        InstantSinceFinished = null;
         LastFinished = report;
         BridgeSystem.Emit("task_finished", report);
     }
@@ -211,6 +230,7 @@ public sealed class TaskHost : ModSystem
     private static void OnFinished(TaskReport report)
     {
         PlayMetricsHost.NoteFinished(report);
+        InstantSinceFinished = null;
         LastFinished = report;
         if (!PlanRunner.OnTaskFinished(report)) BridgeSystem.Emit("task_finished", report); // plan steps: plan_step events
     }

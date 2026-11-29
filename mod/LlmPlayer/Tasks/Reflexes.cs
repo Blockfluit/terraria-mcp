@@ -91,11 +91,14 @@ public static class Reflexes
     private static WeaponLoadout NewLoadout(Item? weapon, Item? ammo) =>
         new(weapon, ammo, fallback: true, AttackStrategy.Hold, who: "auto-defend", defend: true, fallbackWeapon: _defendFallback);
 
-    /// <summary>get_state's autoDefend: only while auto-defend's chosen ammo is low or gone ({ammo, left, low|out,
-    /// using}); null otherwise.</summary>
+    /// <summary>get_state's autoDefend: {off, note} while auto-defend is switched off (seen in the real game: a plan
+    /// left it off and nobody noticed for ten minutes of contact hits), {ammo, left, low|out, using} while its chosen
+    /// ammo is low or gone; null otherwise.</summary>
     public static object? StatusView()
     {
-        if (!LlmConfig.Current.AutoDefend || _loadout.Watch is not { } w || !(w.Low || w.Out)) return null;
+        if (!LlmConfig.Current.AutoDefend)
+            return new { Off = true, Note = "auto-defend is OFF: nothing fights back or dodges while you walk or work (set_reflexes {auto_defend: true} turns it on)" };
+        if (_loadout.Watch is not { } w || !(w.Low || w.Out)) return null;
         return new
         {
             Ammo = _loadout.AmmoName,

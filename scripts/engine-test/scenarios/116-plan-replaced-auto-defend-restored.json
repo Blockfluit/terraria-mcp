@@ -1,0 +1,135 @@
+{
+ "name": "a plan that switched auto-defend off and is replaced before its own switch back on: auto-defend is restored",
+ "why": "real game: on_respawn [set_reflexes auto_defend:false, move_to, set_reflexes auto_defend:true] was replaced by the player's run_plan 2 s after the respawn; the 5-minute corpse run took 42 contact hits with 'move_to: attack uptime 0%' because auto-defend stayed off.",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true
+   },
+   "expect_reply": {
+    "autoDefend": true
+   }
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "name": "respawn run",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 30
+      }
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true
+      }
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "plan_step",
+   "step": 2,
+   "timeout_s": 10
+  },
+  {
+   "method": "get_state",
+   "wait": false,
+   "expect_reply": {
+    "autoDefend.off": true
+   }
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "name": "corpse run",
+    "steps": [
+     {
+      "method": "move_to",
+      "params": {
+       "x": 12,
+       "y": -1
+      }
+     }
+    ]
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "set_reflexes",
+   "params": {},
+   "expect_reply": {
+    "autoDefend": true
+   }
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "recent_contains": "auto-defend switched back ON",
+  "near": {
+   "x": 12,
+   "y": -1,
+   "tol": 1
+  }
+ }
+}

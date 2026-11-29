@@ -96,7 +96,160 @@ public class CommandPlanTests
         Assert.Null(CommandPlan.ParseSteps(JsonDocument.Parse("[{\"method\":\"wait\",\"on_guard_fail\":\"maybe\"}]").RootElement, "x", out err));
     }
 
+    [Fact]
+    public void OnFailSkip_ARefusedInstantStepIsSkippedWithItsReason_AndThePlanGoesOn()
+    {
+        // The real case: a 12-step sell list where one item is "worth nothing" failed the whole plan.
+        var sell = new PlanStep("sell", "{\"item\":\"Dirt Block\"}", OnFail: StepFail.Skip);
+        var p = Plan(sell, sell with { ParamsJson = "{\"item\":\"Gel\"}" }, D);
+        p.Next(0);
+        p.Refused("nothing_to_sell", "Dirt Block is worth nothing", 0);
+        Assert.Equal(PlanState.Running, p.State);
+        Assert.NotNull(p.Next(0));
+        p.Instant(new { sold = 3 }, 0);
+        Assert.Equal(D, p.Next(0));
+        p.StartedTask(0);
+        p.TaskEnded(GameTaskStatus.Succeeded, null, null, 60);
+        Assert.Null(p.Next(61));
+        Assert.Equal(PlanState.Succeeded, p.State);
+        Assert.Equal(new[] { "skipped:sell", "done:sell", "done:wait" }, Statuses(p));
+        Assert.Equal("refused: nothing_to_sell: Dirt Block is worth nothing", p.Outcomes[0].Reason);
+        Assert.Equal("2 of 3 steps done, 1 skipped (step 1 sell: refused: nothing_to_sell: Dirt Block is worth nothing)", p.Reason);
+        var view = p.View();
+        Assert.Null(view.FailedStep);
+        Assert.Equal(new SkippedStep(1, "sell", "refused: nothing_to_sell: Dirt Block is worth nothing"), Assert.Single(view.Skipped!));
+        Assert.Equal("skip", view.Steps[0].OnFail);
+        Assert.Null(view.Steps[2].OnFail);
+        Assert.Contains("\"skipped\":[{\"step\":1", WireProtocol.Serialize(view));
+    }
+
+    [Fact]
+    public void OnFailSkip_AFailedTaskIsSkipped_ACancelledOneStillEndsThePlan()
+    {
+        var walk = B with { OnFail = StepFail.Skip };
+        var p = Plan(walk, C);
+        p.Next(0);
+        p.StartedTask(0);
+        p.TaskEnded(GameTaskStatus.Failed, "unreachable", null, 30);
+        Assert.Equal("skipped:move_to", Statuses(p)[0]);
+        Assert.Equal("failed: unreachable", p.Outcomes[0].Reason);
+        Assert.Equal(C, p.Next(31));
+
+        var q = Plan(walk, C);
+        q.Next(0);
+        q.StartedTask(0);
+        q.TaskEnded(GameTaskStatus.Cancelled, "player_died", null, 30);
+        Assert.Equal(PlanState.Failed, q.State);
+        Assert.Equal(new[] { "failed:move_to", "not_run:mine" }, Statuses(q));
+    }
+
+    [Fact]
+    public void OnFailPause_PausesAtTheStep_ResumeRunsItAgain()
+    {
+        var p = Plan(A, C with { OnFail = StepFail.Pause }, D);
+        p.Next(0); p.Instant(null, 0);
+        p.Next(0);
+        p.Refused("not_visible", "tile (5,5) is not on screen", 0);
+        Assert.Equal(PlanState.Paused, p.State);
+        Assert.Contains("step 2/3 mine refused: not_visible", p.PausedBy);
+        Assert.Equal(new[] { "done:set_reflexes", "pending:mine", "pending:wait" }, Statuses(p));
+        Assert.True(p.Resume(new PlanSignals(), 10));
+        Assert.Equal("mine", p.Next(10)!.Method);
+        p.StartedTask(10);
+        p.TaskEnded(GameTaskStatus.Failed, "no pickaxe", null, 20);
+        Assert.Equal(PlanState.Paused, p.State);
+        Assert.Equal(2, p.PauseCount);
+        Assert.Contains("step 2/3 mine failed: no pickaxe", p.PausedBy);
+    }
+
+    [Fact]
+    public void OnFail_DefaultStop_AndParse()
+    {
+        var steps = CommandPlan.ParseSteps(JsonDocument.Parse(
+            "[{\"method\":\"sell\",\"on_fail\":\"skip\"},{\"method\":\"wait\"},{\"method\":\"craft\",\"on_fail\":\"pause\"},{\"method\":\"mine\",\"on_fail\":\"stop\"}]").RootElement,
+            "run_plan", out var err);
+        Assert.Null(err);
+        Assert.Equal(new[] { StepFail.Skip, StepFail.Stop, StepFail.Pause, StepFail.Stop }, steps!.Select(s => s.OnFail));
+        // The plan-level default applies to steps without their own.
+        steps = CommandPlan.ParseSteps(JsonDocument.Parse("[{\"method\":\"sell\"},{\"method\":\"sell\",\"on_fail\":\"stop\"}]").RootElement,
+            "run_plan", out _, defaultOnFail: StepFail.Skip);
+        Assert.Equal(new[] { StepFail.Skip, StepFail.Stop }, steps!.Select(s => s.OnFail));
+        Assert.Null(CommandPlan.ParseSteps(JsonDocument.Parse("[{\"method\":\"sell\",\"on_fail\":\"ignore\"}]").RootElement, "run_plan", out err));
+        Assert.Contains("on_fail must be", err);
+    }
+
+    [Fact]
+    public void ManySkippedSteps_TheReasonListsTheFirstFew()
+    {
+        var sell = new PlanStep("sell", "{}", OnFail: StepFail.Skip);
+        var p = Plan(Enumerable.Repeat(sell, 6).ToArray());
+        for (int i = 0; i < 6; i++) { p.Next(0); p.Refused("missing_item", "none", 0); }
+        Assert.Null(p.Next(0));
+        Assert.Equal(PlanState.Succeeded, p.State);
+        Assert.StartsWith("0 of 6 steps done, 6 skipped (step 1 sell: refused: missing_item: none; ", p.Reason);
+        Assert.EndsWith("; +2 more)", p.Reason);
+        Assert.Equal(6, p.View().Skipped!.Count);
+    }
+
+    [Fact]
+    public void LeftAutoDefendOff_WhenThePlanEndsBeforeItsOwnSwitchBackOn()
+    {
+        // The real case: on_respawn [auto_defend off, move_to, auto_defend on] replaced by a new plan after step 1.
+        var off = new PlanStep("set_reflexes", "{\"auto_defend\":false}");
+        var on = new PlanStep("set_reflexes", "{\"auto_defend\":true,\"weapon\":\"Musket\"}");
+        var p = Plan(off, B, on);
+        Assert.False(p.LeftAutoDefendOff()); // nothing ran yet
+        p.Next(0); p.Instant(null, 0);
+        p.Next(0); p.StartedTask(0);
+        Assert.True(p.LeftAutoDefendOff());
+        p.Stop("replaced by a new run_plan", 10);
+        Assert.True(p.LeftAutoDefendOff());
+
+        var done = Plan(off, on);
+        done.Next(0); done.Instant(null, 0);
+        done.Next(0); done.Instant(null, 0);
+        Assert.False(done.LeftAutoDefendOff()); // switched back on by itself
+
+        var failed = Plan(off, B); // the walk fails: the plan ended abnormally with the defence off
+        failed.Next(0); failed.Instant(null, 0);
+        failed.Next(0); failed.StartedTask(0);
+        failed.TaskEnded(GameTaskStatus.Failed, "unreachable", null, 5);
+        Assert.Equal(PlanState.Failed, failed.State);
+        Assert.True(failed.LeftAutoDefendOff());
+
+        var other = Plan(new PlanStep("set_reflexes", "{\"quick_heal_threshold\":0.5}"), B, on);
+        other.Next(0); other.Instant(null, 0);
+        other.Stop("cancel_plan", 5);
+        Assert.False(other.LeftAutoDefendOff()); // it never switched it off
+    }
+
+    [Fact]
+    public void DamageAboveAndHitsAbove_CountFromTheStartOrResume()
+    {
+        var p = Plan(new[] { B, C }, null, new[] { "damage_above:50", "hits_above:3" });
+        p.Begin(new PlanSignals(Hits: 10, Damage: 400), 0);
+        p.Next(0);
+        p.StartedTask(0);
+        Assert.Null(p.CheckConditions(new PlanSignals(Hits: 13, Damage: 450))); // 3 hits, 50 damage: not above
+        var hits = p.CheckConditions(new PlanSignals(Hits: 14, Damage: 420, LastHit: "5 damage from Blue Slime"));
+        Assert.Equal("hits_above", hits?.Kind);
+        Assert.Contains("4 hits taken (> 3)", hits?.Reason);
+        var dmg = p.CheckConditions(new PlanSignals(Hits: 11, Damage: 451));
+        Assert.Equal("damage_above", dmg?.Kind);
+        Assert.Contains("51 damage taken (> 50)", dmg?.Reason);
+        Assert.True(dmg?.Pause);
+        p.Pause(dmg!.Value.Reason, 10);
+        p.Resume(new PlanSignals(Hits: 11, Damage: 451), 20);
+        Assert.Null(p.CheckConditions(new PlanSignals(Hits: 12, Damage: 480))); // counts again from the resume
+        Assert.Equal(new[] { "damage_above:50", "hits_above:3" }, p.View().PauseOn);
+    }
+
     [Theory]
+    [InlineData("damage_above:80", true)]
+    [InlineData("hits_above:5", true)]
+    [InlineData("damage_above", false)]
+    [InlineData("damage_above:0", false)]
+    [InlineData("hits_above:x", false)]
     [InlineData("hit", true)]
     [InlineData("life_below:0.5", true)]
     [InlineData("hostile_near:12", true)]

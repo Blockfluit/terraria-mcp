@@ -1,0 +1,255 @@
+{
+ "name": "mine a tile seen before (Spelunker ore in dark rock) from 170 tiles away: walks within sight first; a never-seen tile is still refused",
+ "why": "real game: 'plan crystal7 failed: step 1/4 mine refused: not_visible: (5164,1020) is not visible (unexplored or dark)' for a target the player had been shown; every plan needed a move_to in front of mine / loot_chest. A cave corridor already on the map; the target sits in the rock above it near x 10-20, shown by a Spelunker Potion and reported by find; after walking 150 tiles away it is taken off the vanilla map again (unreveal_map), as a target that was seen but never got onto the map.",
+ "anchor": {
+  "dx": -2300
+ },
+ "terrain": [
+  {
+   "x1": -35,
+   "y1": -28,
+   "x2": 205,
+   "y2": 8,
+   "clear": true
+  },
+  {
+   "x1": -30,
+   "y1": -22,
+   "x2": 200,
+   "y2": 6,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 195,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 195,
+   "y2": -1,
+   "wall": "Stone"
+  },
+  {
+   "x1": 40,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 50,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 60,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 70,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 80,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 90,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 100,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 110,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 120,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 130,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 140,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 150,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 160,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 170,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 180,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 190,
+   "y1": -3,
+   "tile": "Torches"
+  },
+  {
+   "x1": 10,
+   "y1": -6,
+   "x2": 11,
+   "y2": -5,
+   "tile": "Gold"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "x": 32,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   },
+   {
+    "name": "Wood Platform",
+    "count": 80
+   }
+  ],
+  "wear": [],
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Spelunker",
+    "seconds": 900
+   }
+  ],
+  "forget_map": true,
+  "life_max": 400,
+  "life": 400,
+  "reveal_map": {
+   "x1": 0,
+   "y1": -4,
+   "x2": 196,
+   "y2": 0
+  }
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "find",
+   "params": {
+    "category": "ore",
+    "radius": 40
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "results.0.x": ">=0"
+   }
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 180,
+    "y": -1
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "unreveal_map": {
+     "x1": 8,
+     "y1": -8,
+     "x2": 13,
+     "y2": -5
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 100,
+    "y": -12
+   },
+   "wait": false,
+   "expect_error": "not_visible"
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 10,
+    "y": -5
+   },
+   "timeout_s": 240,
+   "expect_reply": {
+    "sightFirst": true
+   }
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "mine",
+      "params": {
+       "x": 11,
+       "y": -5
+      }
+     },
+     {
+      "method": "mine",
+      "params": {
+       "x": 10,
+       "y": -6
+      }
+     }
+    ]
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Gold Ore": ">=1"
+  },
+  "plan_steps": [
+   "done:mine",
+   "done:mine"
+  ]
+ }
+}
