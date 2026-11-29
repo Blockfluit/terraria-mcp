@@ -1,5 +1,6 @@
 using LlmPlayer.Control;
 using LlmPlayer.Core.Gather;
+using LlmPlayer.Core.Inventory;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Inventory;
@@ -48,8 +49,10 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     private bool _returned;
     private TilePoint? _centre;
     private MoveToTask? _move;
-    private int _target = -1, _targetType, _elapsed, _waitTicks, _pickedUp;
+    private int _target = -1, _targetType, _elapsed, _waitTicks, _pickedUp, _targetStack;
+    private string _targetName = "";
     private bool _targetWasClose;
+    private string? _lastWalkReason;
 
     public string Name { get; }
     public string? Reason { get; private set; }
@@ -64,6 +67,27 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         Name = name;
     }
 
+    /// <summary>pick_up_items' targeted mode (items / max_detour_s / trash given): only the chosen items, each only with a
+    /// safe route there and back within <see cref="MaxDetourSeconds"/> (<see cref="Drops.Route"/>), and a full inventory
+    /// FAILS the task listing the cheapest stacks instead of leaving it to the trash_when_full reflex; stacks named in
+    /// <see cref="Trash"/> (and only those) are trashed to make room.</summary>
+    public bool Targeted { get; init; }
+
+    /// <summary>Skip an item whose there-and-back route is estimated longer than this (seconds); null = no limit.</summary>
+    public double? MaxDetourSeconds { get; init; }
+
+    /// <summary>Item names the LLM allows trashing to make room for a chosen item (largest stack first).</summary>
+    public IReadOnlyList<string> Trash { get; init; } = Array.Empty<string>();
+
+    private readonly List<string> _picked = new(), _trashed = new();
+    private readonly List<object> _skips = new();
+    private readonly Dictionary<int, int> _routeChecked = new();
+    private List<int> _blockedNow = new();
+
+    public object? Result => Targeted
+        ? new { PickedUp = _picked, Skipped = _skips.Count > 0 ? _skips : null, Trashed = _trashed.Count > 0 ? _trashed : null }
+        : null;
+
     public GameTaskStatus Tick(GameCtx ctx)
     {
         var p = ctx.Player;
@@ -72,15 +96,22 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         // Did the current target get collected (or otherwise vanish)?
         if (_target >= 0 && !(Main.item[_target].active && Main.item[_target].type == _targetType))
         {
-            if (_targetWasClose) _pickedUp++; // it was flying in or touching us: picked up (not despawned/merged)
+            if (_targetWasClose)
+            {
+                _pickedUp++; // it was flying in or touching us: picked up (not despawned/merged)
+                _picked.Add(_targetStack > 1 ? $"{_targetName} x{_targetStack}" : _targetName);
+            }
             DropTarget(ctx);
         }
 
         var candidates = Candidates(p, out var blocked);
+        _blockedNow = blocked;
         bool madeRoom = false;
-        foreach (int b in blocked) madeRoom |= InventorySpace.Notice(p, b);
+        if (Targeted) foreach (int b in blocked) madeRoom |= TrashNamed(p, b);
+        else foreach (int b in blocked) madeRoom |= InventorySpace.Notice(p, b);
         Progress = $"picked up {_pickedUp}, {candidates.Count} left in range" + (blocked.Count > 0 ? $", {blocked.Count} don't fit (inventory full)" : "");
         if (madeRoom) return GameTaskStatus.Running; // a junk stack was trashed: the item fits now
+        if (Targeted && MaxDetourSeconds is { } maxS) candidates = candidates.Where(i => RouteOk(p, i, maxS)).ToList();
         if (candidates.Count == 0) return ReturnThenFinish(ctx, null);
         if (++_elapsed > _timeoutTicks)
             return ReturnThenFinish(ctx, $"time limit ({_timeoutTicks / 60} s) reached with {candidates.Count} items left");
@@ -90,6 +121,8 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             DropTarget(ctx);
             _target = candidates.MinBy(i => Dist2(p, Main.item[i]));
             _targetType = Main.item[_target].type;
+            _targetName = Main.item[_target].Name;
+            _targetStack = Main.item[_target].stack;
         }
 
         var item = Main.item[_target];
@@ -113,6 +146,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             : new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
         var s = _move.Tick(ctx);
         if (s == GameTaskStatus.Running) return GameTaskStatus.Running;
+        _lastWalkReason = _move.Reason;
         _move = null;
         ControlState.Pending = default;
         // Reached it but it didn't come in, or couldn't reach it: one more try through any spot within grab range (it
@@ -148,7 +182,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         {
             bool stuckUnder = Collision.DrownCollision(p.position, p.width, p.height, p.gravDir)
                               && !Nav.ProfileBuilder.CanSwim(p) && !Reflexes.CanBreatheInLiquid(p);
-            if (!stuckUnder) return Finish(ctx, GameTaskStatus.Succeeded, reason);
+            if (!stuckUnder) return Done(ctx, reason);
             StopMove(ctx);
             _return = new MoveToTask(_centre!.Value, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
         }
@@ -160,6 +194,14 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             _returned = true;
             ControlState.Pending = default;
         }
+        return Done(ctx, reason);
+    }
+
+    /// <summary>Succeeded, or (targeted) Failed when chosen items didn't fit.</summary>
+    private GameTaskStatus Done(GameCtx ctx, string? reason)
+    {
+        if (FullReason(ctx.Player) is { } full)
+            return Finish(ctx, GameTaskStatus.Failed, string.IsNullOrEmpty(reason) ? full : $"{reason}; {full}");
         return Finish(ctx, GameTaskStatus.Succeeded, reason);
     }
 
@@ -224,8 +266,87 @@ public sealed class PickUpTask : IGameTask<GameCtx>
 
     private void SkipTarget(GameCtx ctx)
     {
-        if (_target >= 0) _skipped.Add(_target);
+        if (_target >= 0)
+        {
+            _skipped.Add(_target);
+            var it = Main.item[_target];
+            if (it.active && it.type == _targetType)
+            {
+                var (x, y) = EntityReader.TileOf(it);
+                AddSkip(it, x, y, _lastWalkReason ?? "did not come in");
+            }
+        }
+        _lastWalkReason = null;
         DropTarget(ctx);
+    }
+
+    private void AddSkip(Item it, int x, int y, string why)
+    {
+        if (_skips.Count < 10) _skips.Add(new { Name = it.Name, it.stack, X = x, Y = y, Why = why });
+    }
+
+    /// <summary>Targeted mode: a safe route there and back within <paramref name="maxS"/> (checked once per item);
+    /// items without one are skipped with the reason.</summary>
+    private bool RouteOk(Player p, int i, double maxS)
+    {
+        if (_routeChecked.TryGetValue(i, out int type) && type == Main.item[i].type) return true;
+        var r = Drops.Route(p, i);
+        string? why = !r.Safe ? r.Why ?? "no safe route" : r.Seconds > maxS ? $"detour ~{r.Seconds:0.#} s > max_detour_s {maxS:0.#}" : null;
+        if (why == null)
+        {
+            _routeChecked[i] = Main.item[i].type;
+            return true;
+        }
+        var it = Main.item[i];
+        var (x, y) = EntityReader.TileOf(it);
+        AddSkip(it, x, y, why);
+        _skipped.Add(i);
+        return false;
+    }
+
+    /// <summary>Targeted mode with a full inventory: trash the largest stack of an item the LLM named in
+    /// <see cref="Trash"/> (never favorited, never the held item mid-use), at most one per blocked item. True if one
+    /// went to the trash slot.</summary>
+    private bool TrashNamed(Player p, int blockedItem)
+    {
+        if (Trash.Count == 0 || _trashed.Count >= 10) return false;
+        var incoming = Main.item[blockedItem];
+        if (Trash.Any(n => string.Equals(n, incoming.Name, StringComparison.OrdinalIgnoreCase))) return false;
+        int best = -1;
+        bool busy = p.itemAnimation > 0 || p.itemTime > 0;
+        for (int i = 0; i < FullInventory.MainSlots; i++)
+        {
+            var it = p.inventory[i];
+            if (it == null || it.IsAir || it.favorited || (busy && i == p.selectedItem)) continue;
+            if (!Trash.Any(n => string.Equals(n, it.Name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (best < 0 || it.stack > p.inventory[best].stack) best = i;
+        }
+        if (best < 0) return false;
+        var junk = p.inventory[best];
+        string what = $"{junk.Name} x{junk.stack}";
+        p.trashItem = junk.Clone();
+        junk.TurnToAir();
+        _trashed.Add(what);
+        Bridge.BridgeSystem.Emit(Bridge.EventNames.Reflex, new { Kind = "pickup_trash", Trashed = what, For = incoming.Name });
+        RecentEvents.Add($"pick_up_items: trashed {what} to make room for {incoming.Name}");
+        return true;
+    }
+
+    /// <summary>Targeted mode: chosen items that don't fit fail the task, naming the cheapest stacks to free.</summary>
+    private string? FullReason(Player p)
+    {
+        if (!Targeted || _blockedNow.Count == 0) return null;
+        var names = _blockedNow.Where(i => Main.item[i].active).Select(i =>
+        {
+            var it = Main.item[i];
+            var (x, y) = EntityReader.TileOf(it);
+            return (it.stack > 1 ? $"{it.Name} x{it.stack}" : it.Name) + $" ({DropRules.Coins(Drops.Value(it))}) at ({x},{y})";
+        }).Take(4).ToList();
+        if (names.Count == 0) return null;
+        var cheapest = FullInventory.Cheapest(InventorySpace.SlotsOf(p));
+        string trashNote = Trash.Count > 0 ? $" (none of trash [{string.Join(", ", Trash)}] left to trash)" : "";
+        return $"inventory full: {string.Join(", ", names)} not picked up{trashNote}; cheapest stacks: {string.Join(", ", cheapest)}"
+               + " — if the item is worth more to you, drop_item {item, trash: true} one of them (or pass trash: [names]) and pick_up_items again";
     }
 
     private void DropTarget(GameCtx ctx)

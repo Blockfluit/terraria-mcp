@@ -52,6 +52,7 @@ export const PROMPTS: PromptDef[] = [
         "- " + LOOP,
         "- Plan only the next step toward the goal; plan the one after that once it is done.",
         "- You decide weapon, ammo and strategy (attack weapon/ammo/strategy, set_reflexes); the mod only does sub-second control.",
+        "- Drops: the mod never fetches loot on its own. get_state nearbyDrops (value, fits, safe route) and a task's \"left behind: …\" note show what lies around; fetch what is worth it for your goals with pick_up_items {items: [ids]}; with a full inventory weigh the drop against the cheapest stacks it lists and trash one (drop_item trash: true, or pick_up_items trash: [names]). For things always worth a short detour (coins, hearts) set_reflexes auto_pickup {enabled: true, always: [\"coins\", \"hearts\"]}.",
         "- Safety: carry healing potions, set_reflexes quick_heal_threshold, keep torches, platforms and ~20 dirt/stone blocks; at low life head for shelter.",
         "- Night: before night in the wild, use shelter (mode auto picks box, hole or a partial pillbox) or go home instead of waiting in the open (Eaters of Souls, Demon Eyes and zombies keep coming); inside it set_reflexes weapon to a sword (arrows can't leave the shelter, a sword hits Devourers digging through the blocks), then wait until morning and leave as its result says. Never idle at night on a bridge or next to a Corruption.",
         "- After a death (player_died event, or a new lastDeaths entry), handle it like the after_death prompt before continuing.",
