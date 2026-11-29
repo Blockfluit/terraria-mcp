@@ -52,6 +52,7 @@ public static class BossCommands
         "the_destroyer" => NPC.downedMechBoss1,
         "the_twins" => NPC.downedMechBoss2,
         "skeletron_prime" => NPC.downedMechBoss3,
+        "plantera" => NPC.downedPlantBoss,
         _ => null,
     };
 }

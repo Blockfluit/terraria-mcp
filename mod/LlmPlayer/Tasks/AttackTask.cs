@@ -374,9 +374,17 @@ public sealed class AttackTask : IGameTask<GameCtx>
         foreach (var n in Main.npc)
         {
             if (!n.active || n.whoAmI == _id) continue;
-            if (!TargetRules.IsAttackable(CombatKit.Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var traits = CombatKit.Traits(n);
+            bool attackable = TargetRules.IsAttackable(traits);
+            // Can't be hurt but hurts on contact (Plantera's hooks): dodged like any hostile, never shot at.
+            if ((!attackable && !TargetRules.IsUntouchableHazard(traits, n.damage)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
             var o = CombatKit.Offset(p, n);
             float od = o.Length();
+            if (!attackable)
+            {
+                if (od <= MinionFocus.KeepRange) near.Add((od, Motion(n)));
+                continue;
+            }
             // Another boss on screen (the other Twin) is watched from any distance: its dashes cover 16 tiles in a blink.
             bool otherBoss = n.boss;
             if (od > MinionFocus.KeepRange && !otherBoss) continue;
@@ -511,6 +519,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
                : aimAt != npc && !_isWall ? $", shooting {aimAt.GivenOrTypeName} first" : "")
             + (_isWall ? WallProgress(p, aimAt != npc && aimAt.type == NPCID.WallofFleshEye) : "")
             + (spinning == true ? $", it SPINS (running from it)" : "")
+            + (_type == NPCID.Plantera && PlanteraRules.Enraged(p.ZoneJungle, StateReader.StandingTile(p).Y, Main.worldSurface, Main.UnderworldLayer)
+                ? PlanteraRules.EnragedNote : "")
             + (strategy == AttackStrategy.FlyKite && flight is { } fl ? (k.OnGround ? ", on the ground (taking off)"
                 : $", flying ({fl.WingLeft + (fl.RocketArmed ? fl.RocketLeft : 0):0} ticks of flight left{(_bossMove.Fly.Dropping ? ", dropping to refill" : "")})")
                : strategy == AttackStrategy.FlyKite ? ", NO WINGS: fly_kite runs as kite" : "")

@@ -1,0 +1,152 @@
+{
+ "name": "Plantera's Bulb: protected, refused without allow_boss_summon, collect with it summons Plantera",
+ "why": "pass/fail: find/collect support for the bulb (docs/bosses/plantera.md). A plain collect must refuse (the bulb is a boss summon, protected by type like the Bee Larva); collect allow_boss_summon walks over and breaks it with the pickaxe (reason 'broke Plantera's Bulb'), and Plantera comes",
+ "anchor": {
+  "dx": -1400,
+  "below_surface": 200
+ },
+ "terrain": [
+  {
+   "x1": -40,
+   "y1": -40,
+   "x2": 80,
+   "y2": 20,
+   "tile": "Mud"
+  },
+  {
+   "x1": -40,
+   "y1": -40,
+   "x2": 80,
+   "y2": 20,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -12,
+   "x2": 40,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -12,
+   "x2": 40,
+   "y2": -1,
+   "wall": "JungleUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 40,
+   "y2": 0,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 0,
+   "y1": -13,
+   "x2": 40,
+   "y2": -13,
+   "tile": "JungleGrass"
+  },
+  {
+   "x1": 2,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 8,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 14,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 20,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 26,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 32,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 38,
+   "y1": -1,
+   "tile": "Torches"
+  },
+  {
+   "x1": 30,
+   "y1": -1,
+   "tile": "PlanteraBulb"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 5,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Pickaxe Axe"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "hardmode": true,
+  "god": true,
+  "no_spawns": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "collect",
+   "params": {
+    "x": 30,
+    "y": -1
+   },
+   "timeout_s": 10,
+   "expect_error": "bad_params"
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 29,
+    "y": -2
+   },
+   "timeout_s": 10,
+   "expect_error": "protected_tile"
+  },
+  {
+   "method": "collect",
+   "params": {
+    "x": 29,
+    "y": -2,
+    "allow_boss_summon": true
+   },
+   "timeout_s": 30
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "reason_contains": "broke Plantera's Bulb",
+  "alive": true
+ }
+}

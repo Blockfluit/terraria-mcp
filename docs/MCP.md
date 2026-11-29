@@ -87,7 +87,7 @@ The index below is generated; do not edit between the markers.
 | [`get_inventory`](MCP-tools.md#get_inventory) | read-only | Hotbar, inventory, armor, accessories, ammo and coins, with weapon/tool/consumable tags. |
 | [`list_recipes`](MCP-tools.md#list_recipes) | read-only | Recipes craftable now, or every recipe for a named item. |
 | [`check_housing`](MCP-tools.md#check_housing) | read-only | Vanilla housing query for a room, plus residents, homeless NPCs and who could move in. |
-| [`get_boss_info`](MCP-tools.md#get_boss_info) | read-only | Static prep facts for the bosses up to the mechanical ones (summon, recipe, stats, tips, defeated). |
+| [`get_boss_info`](MCP-tools.md#get_boss_info) | read-only | Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated). |
 
 **Tasks**
 

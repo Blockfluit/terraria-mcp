@@ -1,7 +1,7 @@
 namespace LlmPlayer.Core.Observe;
 
 /// <summary>Things worth finding in caves (find category "valuable", explore_caves stop_on).</summary>
-public enum ValuableKind { LifeCrystal, LifeFruit, Pot, Chest, EnchantedSword, Altar, Orb, Ore, FallenStar, Larva }
+public enum ValuableKind { LifeCrystal, LifeFruit, Pot, Chest, EnchantedSword, Altar, Orb, Ore, FallenStar, Larva, PlanteraBulb }
 
 /// <summary>
 /// Pure rules about natural loot tiles (vanilla 1.4.4 tile ids and frames, 18 px per sub-tile):
@@ -11,7 +11,7 @@ public enum ValuableKind { LifeCrystal, LifeFruit, Pot, Chest, EnchantedSword, A
 /// crystals, life fruit and the sword in stone of an Enchanted Sword shrine.</item>
 /// <item>Never loot: Shadow Orbs / Crimson Hearts (breaking one has world effects: meteorite, goblin army, and the
 /// third summons the Eater of Worlds / Brain of Cthulhu), the Bee Larva (summons Queen Bee; collect breaks it only with
-/// allow_boss_summon) and Demon / Crimson Altars (need a hammer and Hardmode;
+/// allow_boss_summon), Plantera's Bulb (summons Plantera; likewise only with allow_boss_summon) and Demon / Crimson Altars (need a hammer and Hardmode;
 /// they're a crafting station for boss summons). Chests, doors and stations stay protected too.</item>
 /// </list>
 /// </summary>
@@ -21,6 +21,9 @@ public static class Valuables
     public const int Heart = 12, DemonAltar = 26, Pots = 28, ShadowOrbs = 31, LargePiles2 = 187, LifeFruit = 236;
     /// <summary>Bee Larva (3x3, in Bee Hives): breaking it summons Queen Bee at once.</summary>
     public const int Larva = 231;
+    /// <summary>Plantera's Bulb (2x2, on Jungle Grass underground, Hardmode after all three mechanical bosses):
+    /// breaking it summons Plantera when the player is within the 50-tile rhombus around it.</summary>
+    public const int PlanteraBulb = 238;
     public const int Stalactite = 165, SmallPiles = 185, LargePiles = 186, DyePlants = 227;
 
     /// <summary>
@@ -46,7 +49,7 @@ public static class Valuables
     /// Crimson Hearts. Seen in game: with no 2x2 size known for orbs, each orb tile was its own object and
     /// <c>blast</c> counted one orb as two ("1 orbs were already broken: breaking 2 more summons the Eater of
     /// Worlds").</summary>
-    public static bool IsFixed2x2(int type) => type is Pots or Heart or LifeFruit or ShadowOrbs;
+    public static bool IsFixed2x2(int type) => type is Pots or Heart or LifeFruit or ShadowOrbs or PlanteraBulb;
 
     /// <summary>Top-left tile of the w x h object containing (x, y), from the tile's frame (18 px per sub-tile; style
     /// offsets are whole multiples of the object's size, so the remainder is the sub-tile).</summary>
@@ -77,6 +80,7 @@ public static class Valuables
             Pots => ValuableKind.Pot,
             ShadowOrbs => ValuableKind.Orb,
             Larva => ValuableKind.Larva,
+            PlanteraBulb => ValuableKind.PlanteraBulb,
             DemonAltar => ValuableKind.Altar,
             LargePiles2 when IsSwordInStone(type, frameX) => ValuableKind.EnchantedSword,
             _ => null,
@@ -96,10 +100,18 @@ public static class Valuables
             : "Sword in Stone (maybe a decoy)",
         ValuableKind.FallenStar => "Fallen Star",
         ValuableKind.Larva => "Larva (breaking it summons Queen Bee)",
+        ValuableKind.PlanteraBulb => "Plantera's Bulb (breaking it summons Plantera)",
         ValuableKind.Chest => "Chest",
         ValuableKind.Ore => "Ore",
         _ => kind.ToString(),
     };
+
+    /// <summary>Tiles whose breaking summons a boss at once (Bee Larva, Plantera's Bulb): protected by type everywhere,
+    /// broken only by collect with allow_boss_summon.</summary>
+    public static bool IsBossSummon(ValuableKind kind) => kind is ValuableKind.Larva or ValuableKind.PlanteraBulb;
+
+    /// <summary>Type-only <see cref="IsBossSummon"/>.</summary>
+    public static bool IsBossSummonType(int type) => type is Larva or PlanteraBulb;
 
     /// <summary>Kinds the AI can break and pick up (collect).</summary>
     public static bool IsCollectible(ValuableKind kind) =>
@@ -110,7 +122,7 @@ public static class Valuables
         (ValuableKind.LifeCrystal, "life_crystal"), (ValuableKind.LifeFruit, "life_fruit"), (ValuableKind.Pot, "pot"),
         (ValuableKind.Chest, "chest"), (ValuableKind.EnchantedSword, "enchanted_sword"), (ValuableKind.Altar, "altar"),
         (ValuableKind.Orb, "orb"), (ValuableKind.Ore, "ore"), (ValuableKind.FallenStar, "fallen_star"),
-        (ValuableKind.Larva, "larva"),
+        (ValuableKind.Larva, "larva"), (ValuableKind.PlanteraBulb, "plantera_bulb"),
     };
 
     /// <summary>All wire keys ("life_crystal", "pot", …), in enum order.</summary>
