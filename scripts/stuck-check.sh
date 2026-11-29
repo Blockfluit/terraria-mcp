@@ -26,6 +26,19 @@ while read -r pid etimes; do
   esac
   case "$cmd" in *stuck-check.sh*) continue ;; esac
   (( etimes > limit )) || continue
+  # Bounded by a `timeout N` parent that hasn't run out yet: not stuck (seen: an agent's inner `until` loop under
+  # `timeout 3300` was flagged and killed).
+  bounded=0; a=$pid
+  if [[ "$cmd" =~ ^timeout\ (-[^ ]+\ )*([0-9]+)s?\  ]] && (( etimes < BASH_REMATCH[2] )); then continue; fi
+  for _ in 1 2 3 4 5 6; do
+    a=$(ps -o ppid= -p "$a" 2>/dev/null | tr -d ' '); [[ -n "$a" && "$a" != 1 && "$a" != 0 ]] || break
+    acmd=$(tr '\0' ' ' < "/proc/$a/cmdline" 2>/dev/null)
+    if [[ "$acmd" =~ ^timeout\ (-[^ ]+\ )*([0-9]+)s?\  ]]; then
+      aet=$(ps -o etimes= -p "$a" | tr -d ' ')
+      (( aet < BASH_REMATCH[2] )) && bounded=1; break
+    fi
+  done
+  (( bounded )) && continue
   found=1
   what=$(echo "$cmd" | grep -o 'until .\{0,160\}\|while .\{0,160\}\|engine-test[^ ]* [^<]\{0,120\}\|scripts/play/[^ ]*\|call.mjs [^ ]* [^ ]*\|[^ ]*\.sh' | head -1)
   echo "STUCK pid $pid, running $((etimes / 60)) min: ${what:-$(echo "$cmd" | cut -c1-160)}"
