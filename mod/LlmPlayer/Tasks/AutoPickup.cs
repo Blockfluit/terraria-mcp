@@ -80,7 +80,8 @@ public static class AutoPickup
         var ctx = new DetourContext(task.Name, TaskPhases.Of(task) == TaskPhase.Busy, AnyBoss(), Reflexes.Defending || Reflexes.Surfacing,
             HostileNear(p), CombatKit.TicksSinceHurt, p.statLifeMax2 > 0 ? (double)p.statLife / p.statLifeMax2 : 0,
             Standing(p), _secondsUsed);
-        if (DropRules.MayDetour(Settings, ctx) != null) return false;
+        var gate = DropRules.MayDetour(Settings, ctx);
+        if (gate != null) return false;
 
         var drops = Drops.Visible(p, Settings.Radius)
             .Where(d => !(SkipMemory.TryGetValue(d.Index, out int t) && t == Main.item[d.Index].type))
@@ -125,7 +126,7 @@ public static class AutoPickup
             GoalSet = Drops.GrabStands(p, it),
         };
         ControlState.Pending = default;
-        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_pickup_start", Item = f.Name, f.Stack, f.X, f.Y, Estimate = route.Seconds, Paused = TaskHost.Runner.Current?.Name });
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_pickup_start", Item = f.Name, f.Stack, f.X, f.Y, Estimate = Math.Round(route.Seconds, 1), Paused = TaskHost.Runner.Current?.Name });
     }
 
     private static bool Continue(Player p)

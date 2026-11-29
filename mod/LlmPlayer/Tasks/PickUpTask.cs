@@ -201,7 +201,10 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     private GameTaskStatus Done(GameCtx ctx, string? reason)
     {
         if (FullReason(ctx.Player) is { } full)
+        {
+            InventorySpace.BeginTask(); // this reason says it all: no second "inventory full" note
             return Finish(ctx, GameTaskStatus.Failed, string.IsNullOrEmpty(reason) ? full : $"{reason}; {full}");
+        }
         return Finish(ctx, GameTaskStatus.Succeeded, reason);
     }
 

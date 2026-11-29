@@ -156,6 +156,11 @@ client anyway, which is what a test instance with `render off` is.
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
 - `falling_stars: [{"x": 10, "y": -30, "vx": 1}]`: a falling star at that tile (vanilla's star-fall projectile, 12 px/tick
   down, `vx` px/tick sideways): it falls visibly and lands as a Fallen Star item (scenario 74, the star-night routine).
+- `drop_items: [{"name": "Lens", "count": 2, "x": 10, "y": -2}]`: a dropped item lying at that tile (it falls onto the
+  floor below), as a kill or a mined block leaves one; the reply's `dropped` lists their entity ids. For pickup tests
+  (scenarios `90`-`95`: the opt-in auto_pickup reflex along a move_to route — two safe pickups, one down a pit with no way
+  back, one in lava and one beyond it skipped; the `-off` files are the timing controls — fight loot after auto-defend,
+  a full inventory (nothing trashed unless named), targeted `pick_up_items {items, max_detour_s, trash}`).
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
 - `invasion: "goblin army" | "none"` (`invasion_size: N` points, default the game's: 120 on this world): starts a Goblin
   Army that has already reached the world spawn (`Main.StartInvasion`, then `invasionX = spawnTileX`, no delay), or ends

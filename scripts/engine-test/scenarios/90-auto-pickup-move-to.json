@@ -1,0 +1,153 @@
+{
+ "name": "auto-pickup along a move_to route (on)",
+ "why": "user report: the bot ignores useful drops; auto_pickup (opt-in standing order) fetches listed drops 5-15 tiles off the route when a safe there-and-back walk exists (behind the start, a 4-deep dip) and skips unsafe ones (down a 12-deep pit with no way back, in lava, beyond a lava moat); the walk still arrives. The 'off' file is the timing control.",
+ "anchor": {
+  "dx": 1400
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -30,
+    "x2": 72,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 70,
+    "y2": 14,
+    "tile": "Stone"
+   },
+   {
+    "x1": 12,
+    "y1": 0,
+    "x2": 15,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 24,
+    "y1": 0,
+    "x2": 26,
+    "y2": 9,
+    "clear": true
+   },
+   {
+    "x1": 51,
+    "y1": 0,
+    "x2": 56,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 51,
+    "y1": 0,
+    "x2": 56,
+    "y2": 4,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "drop_items": [
+   {
+    "name": "Lens",
+    "x": -9,
+    "y": -2
+   },
+   {
+    "name": "Lens",
+    "count": 2,
+    "x": 13,
+    "y": 2
+   },
+   {
+    "name": "Gold Coin",
+    "count": 3,
+    "x": 25,
+    "y": 8
+   },
+   {
+    "name": "Obsidian",
+    "count": 4,
+    "x": 53,
+    "y": 3
+   },
+   {
+    "name": "Silver Coin",
+    "count": 5,
+    "x": 58,
+    "y": -2
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "auto_pickup": {
+     "enabled": true,
+     "always": [
+      "coins",
+      "Lens",
+      "Obsidian"
+     ],
+     "never": [],
+     "radius": 12,
+     "max_detour_s": 5
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 48,
+    "y": -1
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 48,
+   "y": -1,
+   "tol": 1
+  },
+  "alive": true,
+  "inventory": {
+   "Lens": 3,
+   "Gold Coin": 0,
+   "Silver Coin": 0,
+   "Obsidian": 0
+  },
+  "reason_contains": "left behind: Silver Coin x5 (5 s)",
+  "recent_contains": [
+   "auto-pickup: picked up Lens",
+   "auto-pickup skipped Gold Coin",
+   "auto-pickup skipped Obsidian"
+  ]
+ }
+}

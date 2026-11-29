@@ -86,13 +86,16 @@ public static class Drops
                 route = r.Safe ? $"safe ~{r.Seconds:0.#} s there and back" : $"none: {r.Why}";
             }
             else route = "unchecked";
-            view.Add(new
+            // Dictionary (keys camelCased by the wire options) so "thrown" is left out unless true.
+            var e = new Dictionary<string, object?>
             {
-                d.Id, d.Name, d.Stack, d.Value, ValueText = DropRules.Coins(d.Value), d.X, d.Y, d.Distance,
-                Fits = d.Fit switch { DropFit.Stacks => "stacks", DropFit.FreeSlot => "needs a free slot", DropFit.Pickup => "pickup", _ => "no room" },
-                Route = route,
-                Thrown = d.Thrown ? true : (bool?)null,
-            });
+                ["Id"] = d.Id, ["Name"] = d.Name, ["Stack"] = d.Stack, ["Value"] = d.Value, ["ValueText"] = DropRules.Coins(d.Value),
+                ["X"] = d.X, ["Y"] = d.Y, ["Distance"] = d.Distance,
+                ["Fits"] = d.Fit switch { DropFit.Stacks => "stacks", DropFit.FreeSlot => "needs a free slot", DropFit.Pickup => "pickup", _ => "no room" },
+                ["Route"] = route,
+            };
+            if (d.Thrown) e["Thrown"] = true;
+            view.Add(e);
         }
         return view;
     }
