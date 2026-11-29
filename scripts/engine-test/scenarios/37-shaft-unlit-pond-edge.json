@@ -49,7 +49,8 @@
     "name": "Torch",
     "count": 30
    }
-  ]
+  ],
+  "forget_map": true
  },
  "settle_s": 2,
  "steps": [

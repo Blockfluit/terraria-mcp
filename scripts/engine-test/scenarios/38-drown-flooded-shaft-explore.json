@@ -1,6 +1,6 @@
 {
  "name": "explore down at the bottom of a flooded 2-wide shaft doesn't drown",
- "why": "a 2-wide shaft full of water (20 rows, deeper than a water jump): the task (explore down) runs, the surfacing reflex pauses it and must get to air by building/digging up, since there is nothing to wade to",
+ "why": "a 2-wide shaft full of water (20 rows, deeper than a water jump): the task (explore down) runs, the surfacing reflex pauses it and must get to air by building/digging up, since there is nothing to wade to. Since the player starts with the head under, surfacing runs first (StartWet); explore then digs its way down beside the flooded shaft with a Copper Pickaxe (slow in stone: up to 240 s)",
  "anchor": {
   "dx": -700
  },
@@ -57,7 +57,8 @@
     "name": "Dirt Block",
     "count": 50
    }
-  ]
+  ],
+  "forget_map": true
  },
  "settle_s": 1,
  "steps": [
@@ -67,7 +68,7 @@
     "direction": "down",
     "distance": 30
    },
-   "timeout_s": 60
+   "timeout_s": 240
   },
   {
    "method": "wait",

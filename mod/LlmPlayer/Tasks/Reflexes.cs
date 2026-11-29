@@ -765,7 +765,10 @@ public static class Reflexes
             _escapeDig = null;
             _escapeRetry = ds == GameTaskStatus.Succeeded ? 0 : AirEscape.RetryTicks;
         }
-        if (_escape == null && _escapeRetry <= 0 && AirEscape.Wanted(Surfacer.Choice?.Found == true, p.breath, p.breathMax,
+        // Not while still sinking (just dropped in, or surfacing started at once on a new task): a walk planned
+        // mid-fall from a body in liquid failed "stuck at Swim" for its whole 20 s (engine 38-drown-deep-honey-pool-idle).
+        bool settled = p.velocity.Y == 0f || p.breath < AirEscape.EscapeBelow * p.breathMax;
+        if (_escape == null && _escapeRetry <= 0 && settled && AirEscape.Wanted(Surfacer.Choice?.Found == true, p.breath, p.breathMax,
                 Surfacer.Choice?.Standing ?? true))
             StartEscape(p, grid, NavMath.StandingTile(k, grid), task);
         if (_escape != null)
