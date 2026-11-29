@@ -63,10 +63,12 @@ public static class DevSetupCommands
                 {
                     pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.damage,
                 }).ToList(),
-                // The player's own projectiles (where a Daedalus Stormbow volley starts, how arrows fly).
+                // The player's own projectiles (where a Daedalus Stormbow volley starts, how arrows fly and whether they
+                // reach the target: aim debugging); minions and sentries are flagged.
                 Own = Main.projectile.Where(pr => pr.active && pr.friendly && pr.owner == pl.whoAmI).Select(pr => new
                 {
                     pr.type, pr.identity, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.timeLeft,
+                    Minion = pr.minion || pr.sentry,
                 }).ToList(),
                 Cursor = new { X = (Main.mouseX + Main.screenPosition.X) / 16f, Y = (Main.mouseY + Main.screenPosition.Y) / 16f },
             };
