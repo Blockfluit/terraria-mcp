@@ -28,6 +28,9 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// player to death. The pathfinder charges every position touching one (<see cref="Nav.Pathfinder.HotTouchPenalty"/>).
 /// Rope: a climbable rope tile (vanilla <c>Main.tileRope</c>: Rope, Vine/Silk/Web Rope, Chain); Kind stays Air (the body
 /// passes through it). The player holding Up/Down grabs it and climbs (<see cref="Nav.RopeClimb"/>).
+/// Web: a cobweb (vanilla TileID.Cobweb); Kind stays Air. Touching one clamps the player's speed to about 1 px/tick
+/// until it tears (0.33-1.67 s, wiki: Cobweb), but any swung tool or weapon breaks it at once, so walks clear the webs on
+/// their way (<see cref="Nav.PathFollower"/>) instead of wading through them.
 /// </summary>
 public readonly record struct TileInfo(
     TileKind Kind,
@@ -43,7 +46,8 @@ public readonly record struct TileInfo(
     bool Cactus = false,
     bool LavaSource = false,
     bool Hot = false,
-    bool Rope = false)
+    bool Rope = false,
+    bool Web = false)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);

@@ -78,6 +78,10 @@ public static class Pathfinder
     /// over tall cacti instead of cutting one (and boxed in by cacti in a desert thicket, explore failed with
     /// "unreachable: searched 6 nodes" before cutting existed).</summary>
     public const float CactusChopCost = 12f;
+    /// <summary>Per cobweb the body enters: the follower breaks it with a swing on the way (a tool's use time, about a
+    /// walked tile and a half), far cheaper than wading through it (about 1 px/tick until it tears) but still a reason to
+    /// prefer a clear way of the same length.</summary>
+    public const float WebCost = 1.5f;
     /// <summary>Extra cost of a position whose body touches a hot block (<see cref="TileInfo.Hot"/>: Hellstone or
     /// Meteorite without fire-block immunity), under the feet or beside the body. Touching one sets the player on fire
     /// (Burning: ~27 life a second and half speed, while in contact and a moment after; measured in the engine: ~5 life
@@ -750,6 +754,11 @@ public static class Pathfinder
                     g += FatalLedgeLandingPenalty;
                 if (idx >= 0 && g >= _nodes[idx].G) return;
             }
+            if (_t.AnyWeb && WebsEntered(parent, x, y) is > 0 and var webs)
+            {
+                g += WebCost * webs;
+                if (idx >= 0 && g >= _nodes[idx].G) return;
+            }
             if (HotTouch(x, y))
             {
                 g += HotTouchPenalty;
@@ -801,6 +810,18 @@ public static class Pathfinder
                     || (BodyOpen(x + 1, y) && FatalAt(x + 2, y)));
             if (memo >= 0) _edgeMemo[memo] |= (ushort)((fatal ? 2 : 1) << 2);
             return fatal;
+        }
+
+        /// <summary>Cobwebs in the body at (x, y) that the parent's body didn't already hold (each one is cleared with a
+        /// swing on the way: <see cref="WebCost"/>).</summary>
+        private int WebsEntered(int parent, int x, int y)
+        {
+            ref var pp = ref _nodes[parent];
+            int n = 0;
+            for (int r = y - 2; r <= y; r++)
+                for (int c = x; c <= x + 1; c++)
+                    if (_t.Web(c, r) && !(c >= pp.X && c <= pp.X + 1 && r >= pp.Y - 2 && r <= pp.Y)) n++;
+            return n;
         }
 
         /// <summary>A body at (x, y) touches a hot block (<see cref="TileInfo.Hot"/>): one of the two floor tiles under the
@@ -2096,7 +2117,10 @@ public static class Pathfinder
         private readonly int _x0, _y0, _w, _h, _pick;
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
-        private readonly bool[] _hot;
+        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb.</summary>
+        private readonly byte[] _extra;
+        /// <summary>A cobweb was classified (<see cref="Web"/> can only be true then).</summary>
+        public bool AnyWeb { get; private set; }
         private readonly IReadOnlySet<TilePoint>? _noWork;
         private readonly bool _unknownAsRock;
 
@@ -2111,11 +2135,19 @@ public static class Pathfinder
         /// <summary>The tile's kind, read through (only the lava rules ask, for cells already known to be Deadly).</summary>
         public TileKind Kind(int x, int y) => _g.Get(x, y).Kind;
 
+        /// <summary>Is the tile a cobweb (<see cref="TileInfo.Web"/>)? Cached like <see cref="Hot"/>.</summary>
+        public bool Web(int x, int y)
+        {
+            if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Web;
+            if (_f[i] == 0) F(x, y);
+            return (_extra[i] & 2) != 0;
+        }
+
         public bool Hot(int x, int y)
         {
             if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Hot;
             if (_f[i] == 0) F(x, y);
-            return _hot[i];
+            return (_extra[i] & 1) != 0;
         }
 
         public TileCache(ITileGrid g, TilePoint start, TilePoint goal, int pickPower, bool waterWalk = false, bool lavaWalk = false,
@@ -2137,8 +2169,8 @@ public static class Pathfinder
             _y0 = cy - _h / 2;
             _f = ArrayPool<ushort>.Shared.Rent(Size);
             Array.Clear(_f, 0, Size);
-            _hot = ArrayPool<bool>.Shared.Rent(Size);
-            Array.Clear(_hot, 0, Size);
+            _extra = ArrayPool<byte>.Shared.Rent(Size);
+            Array.Clear(_extra, 0, Size);
             _blocks = (_h + 63) / 64;
             _cols = ArrayPool<ColMask>.Shared.Rent(_w * _blocks);
             Array.Clear(_cols, 0, _w * _blocks);
@@ -2153,7 +2185,7 @@ public static class Pathfinder
         public void Dispose()
         {
             ArrayPool<ushort>.Shared.Return(_f);
-            ArrayPool<bool>.Shared.Return(_hot);
+            ArrayPool<byte>.Shared.Return(_extra);
             ArrayPool<ColMask>.Shared.Return(_cols);
         }
 
@@ -2235,7 +2267,8 @@ public static class Pathfinder
             {
                 var t = _g.Get(x, y);
                 _f[i] = b = Classify(t, x, y);
-                _hot[i] = t.Hot;
+                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0));
+                if (t.Web) AnyWeb = true;
             }
             return b;
         }

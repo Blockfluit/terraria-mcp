@@ -46,6 +46,8 @@ public enum SimTool { None, Pickaxe, Platform, Block, Axe }
 /// The tick a held jump's sustain ends already flies. Held while falling with wings and no time left: a third of
 /// gravity and of the fall speed (glide). Flight time refills on the ground. Horizontal: past 3 px/tick, holding the
 /// direction adds the sprint acceleration up to the boots' speed on the ground, or the air speed with wings.</item>
+/// <item>Cobwebs (<see cref="Sticky"/>): slow the body to about 1 px/tick until they tear; a pickaxe / axe swing breaks
+/// one at once (one per <see cref="SwingUseTime"/>).</item>
 /// <item>Water walking (<see cref="WaterWalk"/>, <see cref="LavaWalk"/>; Collision.WaterCollision): the top of a liquid
 /// cell with no liquid above it stops a falling hitbox like a platform (the grid has no liquid levels: the cell top),
 /// ignored while Down is held. <see cref="WaterWalkTicks"/> counts down; at 0 the buff is gone.</item>
@@ -182,6 +184,7 @@ public sealed class MiniPhysics
         if (glide) VY = Math.Min(VY + g / 3f, maxFall / 3f);
         else if (!flew) VY = Math.Min(VY + g, maxFall);
 
+        Sticky();
         if (VY >= g && !c.Down) StepUp(c.Up);
 
         bool fallThrough = c.Down;
@@ -497,9 +500,52 @@ public sealed class MiniPhysics
         if (_jump > 0 || wet) _fallStart = row;
     }
 
+    /// <summary>Cobwebs (Player.StickyMovement, approximately): while the hitbox touches one, the jump ends and the
+    /// velocity is clamped to ±1 px/tick sideways (then ×0.85) and -5..1 vertically (falling ×0.3); a web touched for
+    /// <see cref="WebTearTicks"/> ticks while moving tears (vanilla: a random 20-100 ticks).</summary>
+    private void Sticky()
+    {
+        TilePoint? web = null;
+        int c0 = (int)MathF.Floor((X + 0.01f) / 16f), c1 = (int)MathF.Floor((X + W - 0.01f) / 16f);
+        int r0 = (int)MathF.Floor((Y + 0.01f) / 16f), r1 = (int)MathF.Floor((Y + H - 0.01f) / 16f);
+        for (int cx = c0; cx <= c1 && web == null; cx++)
+            for (int r = r0; r <= r1; r++)
+                if (_g.Get(cx, r).Web) { web = new TilePoint(cx, r); break; }
+        if (web is not { } wt) return;
+        WebTicks++;
+        _jump = 0;
+        VX = Math.Clamp(VX, -1f, 1f) * 0.85f;
+        VY = Math.Clamp(VY, -5f, 1f);
+        if (VY > 0) VY *= 0.3f;
+        if ((VX != 0 || VY != 0) && ++_stuck >= WebTearTicks)
+        {
+            _stuck = 0;
+            _g.Set(wt.X, wt.Y, TileInfo.Air);
+        }
+    }
+
+    public const int WebTearTicks = 50;
+    private int _stuck, _swingTime;
+    /// <summary>Ticks the hitbox touched a cobweb, and webs broken by a swing.</summary>
+    public int WebTicks { get; private set; }
+    public int WebsCut { get; private set; }
+    /// <summary>A swung tool's use time (a web breaks on the swing's first tick).</summary>
+    public int SwingUseTime = 15;
+
     private void UseItem(ControlIntent c, SimTool tool)
     {
         if (_itemTime > 0) _itemTime--;
+        if (_swingTime > 0) _swingTime--;
+        if (c.UseItem && c.CursorTile is { } wt && tool is SimTool.Pickaxe or SimTool.Axe && _g.Get(wt).Web)
+        {
+            if (_swingTime == 0 && InReach(wt))
+            {
+                _g.Set(wt.X, wt.Y, TileInfo.Air);
+                WebsCut++;
+                _swingTime = SwingUseTime;
+            }
+            return;
+        }
         if (!c.UseItem || c.CursorTile is not { } t || !InReach(t, tool is SimTool.Platform or SimTool.Block ? PlatformTileBoost : TileBoost)) return;
         var info = _g.Get(t);
         switch (tool)

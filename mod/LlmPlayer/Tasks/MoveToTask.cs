@@ -316,7 +316,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         }
 
         var intent = o.Intent;
-        if (!HoldToolFor(p, o.Current)) intent.UseItem = false; // wait for the right item before swinging
+        if (!HoldToolFor(p, o.Current, intent.ClearWeb)) intent.UseItem = false; // wait for the right item before swinging
         if (SwingsDoNothing(p, o.Current, intent))
         {
             // Swinging at a tile that takes no damage (seen in game: a cactus out of the axe's real reach, swung at
@@ -477,7 +477,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             return;
         }
         var intent = o.Intent;
-        if (!HoldToolFor(ctx.Player, o.Current)) intent.UseItem = false;
+        if (!HoldToolFor(ctx.Player, o.Current, intent.ClearWeb)) intent.UseItem = false;
         UseDoor(ctx.Player, intent, o.Current);
         ControlState.Pending = intent;
     }
@@ -569,9 +569,11 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         return _swings.Observe(w, p.itemAnimation, ToolReach.TileDamage(p, w.X, w.Y), ToolReach.TileKey(w.X, w.Y));
     }
 
-    private bool HoldToolFor(Player p, PathStep? step)
+    /// <param name="clearWeb">The swing is at a cobweb on the way (<see cref="ControlIntent.ClearWeb"/>): any swung tool
+    /// breaks it (wiki: Cobweb), the pickaxe (else the axe) does; without either the walk wades through.</param>
+    private bool HoldToolFor(Player p, PathStep? step, bool clearWeb = false)
     {
-        int slot = step?.Kind switch
+        int slot = clearWeb ? (HeldItemLease.BestPickaxe(p) is >= 0 and var pk ? pk : ChopTreeTask.BestAxe(p)) : step?.Kind switch
         {
             // A cactus is cut with an axe (vanilla Main.tileAxe), everything else mined with the pickaxe.
             MoveKind.Dig => step.Value.WorkTile is { } w && ChopTreeTask.IsCactusTile(w.X, w.Y) ? ChopTreeTask.BestAxe(p) : HeldItemLease.BestPickaxe(p),
