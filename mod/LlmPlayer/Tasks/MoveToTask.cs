@@ -489,7 +489,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>
         var options = onTrail
             ? new PathOptions(_allowDig, _allowBuild, GoalTolerance: TrailTravel.ReachedRadius)
             : new PathOptions(_allowDig, _allowBuild, GoalTolerance: _tolerance, DigToGoal: DigToGoal && _allowDig, GoalSet: _goalSet,
-                EndSubmergedOk: EndSubmergedOk && _goalSet != null);
+                EndSubmergedOk: EndSubmergedOk && _goalSet != null,
+                // The walk out of water: unseen tiles are rock to dig (likely: a pit's walls), never open water or air to
+                // sink through toward a stand below (seen in a test: the route swam down through the unseen floor).
+                DigUnknown: EscapeBreath && _allowDig);
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         _job = new PlanJob(here, target, profile, options, hint);

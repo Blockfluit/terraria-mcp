@@ -15,6 +15,13 @@ public static class AirEscape
     /// <summary>How far (Chebyshev, tiles) air stands are looked for.</summary>
     public const int Radius = 20;
 
+    /// <summary>With no air stand within <see cref="Radius"/>: rows above the body the search goes on to
+    /// (<see cref="StandsNear"/>). Seen in play (fixture drown_jungle_shaft): sunk to the bottom of a pit flooded 23 rows
+    /// under a lake's surface, the nearest air was out of Radius, the reflex found no stand and jumped in place until
+    /// the player drowned. Vanilla without Flippers only jumps off the bottom (measured: a held jump rises 8 tiles, a
+    /// jump never restarts mid-water), so a deep column is climbed by building (platforms on the walls) or digging.</summary>
+    public const int FarUp = 64;
+
     /// <summary>Swimming/wading toward air that still leaves the head under below this fraction of breathMax: walk out.</summary>
     public const float EscapeBelow = 0.3f;
 
@@ -37,13 +44,21 @@ public static class AirEscape
     /// decides which of them it can stand at (on ground, or on a platform/block it places). Never the body's own
     /// position: the reflex runs because the game says the head is under there (a walk "to" it succeeded at once,
     /// every tick, while the player drowned: seen in play when the grid showed a thin top water cell as dry).</summary>
-    public static HashSet<TilePoint> Stands(ITileGrid g, TilePoint body, int radius = Radius)
+    public static HashSet<TilePoint> Stands(ITileGrid g, TilePoint body, int radius = Radius, int up = -1)
     {
         var set = new HashSet<TilePoint>();
-        for (int y = body.Y - radius; y <= body.Y + radius; y++)
+        for (int y = body.Y - (up < 0 ? radius : up); y <= body.Y + radius; y++)
             for (int x = body.X - radius; x <= body.X + radius; x++)
                 if ((x != body.X || y != body.Y) && Breathable(g, new TilePoint(x, y))) set.Add(new TilePoint(x, y));
         return set;
+    }
+
+    /// <summary><see cref="Stands"/> within <see cref="Radius"/>; none there: up to <see cref="FarUp"/> rows above
+    /// (the way out of a deep flooded column or pit is up).</summary>
+    public static HashSet<TilePoint> StandsNear(ITileGrid g, TilePoint body)
+    {
+        var near = Stands(g, body);
+        return near.Count > 0 ? near : Stands(g, body, Radius, FarUp);
     }
 
     /// <summary>The stand to steer the walk by: the nearest one (Chebyshev), higher ones first on ties.</summary>

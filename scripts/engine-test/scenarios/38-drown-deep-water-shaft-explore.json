@@ -1,0 +1,44 @@
+{
+ "name": "explore down from the dry top of a 2-wide shaft flooded 34 rows deep: never drowns",
+ "why": "seen in play (instance 0, Underground Jungle, fixture drown_jungle_shaft): explore down 500 from the bottom of an old 2-wide shaft drowned at the bottom of a deep flooded column (full life, no damage). The shaft's top 10 rows are dry, the 34 under them water (far deeper than a water jump or breath): explore must never go down into it, and dig its own shaft beside it",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {"x1": -25, "y1": -30, "x2": 75, "y2": 75, "clear": true},
+   {"x1": 0, "y1": -6, "x2": 59, "y2": 70, "tile": "Stone"},
+   {"x1": 20, "y1": -6, "x2": 40, "y2": -1, "clear": true},
+   {"x1": 30, "y1": 0, "x2": 31, "y2": 45, "clear": true},
+   {"x1": 30, "y1": 11, "x2": 31, "y2": 45, "liquid": "water"},
+   {"x1": -25, "y1": -6, "x2": 75, "y2": 75, "wall": "StoneSlab"}
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "x": 26,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {"name": "Nightmare Pickaxe"},
+   {"name": "Torch", "count": 60},
+   {"name": "Wood Platform", "count": 100},
+   {"name": "Mud Block", "count": 50}
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {"method": "explore", "params": {"direction": "down", "distance": 60}, "timeout_s": 240},
+  {"method": "wait", "params": {"seconds": 20}, "timeout_s": 30}
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true
+ }
+}
