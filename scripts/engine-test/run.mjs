@@ -188,9 +188,10 @@ async function runScenario(b, sc) {
   }
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
-  // no_spawns and hardmode are per-scenario settings: never let them leak into the next scenario.
+  // no_spawns, hardmode and the downed flags are per-scenario settings: never let them leak into the next scenario.
   await b.call("dev_setup", { clear_hostiles: true, ...(sc.setup?.no_spawns ? { no_spawns: false } : {}),
-    ...(sc.setup?.hardmode ? { hardmode: false } : {}) });
+    ...(sc.setup?.hardmode ? { hardmode: false } : {}), ...(sc.setup?.downed_plantera ? { downed_plantera: false } : {}),
+    ...(sc.setup?.downed_golem ? { downed_golem: false } : {}) });
   return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics,
     bench: sc.benchmark ? { ...benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS, god: endStatus.god,
       items: sc.bench_items ? itemGains(sc.bench_items, invBefore, inventory) : undefined }), notes } : undefined };

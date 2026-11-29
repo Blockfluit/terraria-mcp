@@ -228,7 +228,28 @@ public static class BossFacts
             "Drops: Temple Key (Jungle Temple, Golem), a weapon (Grenade Launcher on the first kill), 5-15 Greater Healing Potions; after her Chlorophyte and the biome chests (biome keys) open up.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera };
+    public static readonly BossFact Golem = new(
+        Key: "golem",
+        Name: "Golem",
+        Summon: "a Lihzahrd Power Cell used on the Lihzahrd Altar (in the Jungle Temple's altar room): stand by the altar, "
+            + "collect {x, y, allow_boss_summon: true} on it (one cell is used up); Golem appears right over the altar",
+        Recipe: "none: Lihzahrd Power Cells drop from temple enemies (Lihzahrds, Flying Snakes) and lie in Lihzahrd Chests",
+        SummonWhen: "Hardmode, after Plantera; the temple's door opens only with the Temple Key (Plantera's drop): door "
+            + "{x, y, action: \"open\"} unlocks it (the key is used up). Any time of day",
+        NaturalSpawn: "never",
+        Leaves: "when every player is dead or far away",
+        Stats: "Body 15000 life, defense 26, contact 72: can't be hurt while its head is on; it hops around the room. "
+            + "Head 25000, defense 20, contact 64: Fireballs (18) and eye lasers; once it is down it flies free (can't be "
+            + "hurt) and the body can be hurt. Two Fists 10000 each, defense 28, contact 59: punch out at you on chains "
+            + "(measured in the engine). ENRAGES while you are not in front of a Lihzahrd Brick Wall (outside the temple)",
+        Tips: new[]
+        {
+            "Temple: walks never step on pressure plates (they fire the darts, flames, spears and spiky balls) and never break Lihzahrd Bricks (pick power 210: only after Golem). Unseen plates in the dark are a risk: light the corridor or drink a Dangersense Potion (plates and traps show in the dark).",
+            "attack target \"boss\": it shoots the head while the body can't be hurt, then the body; hands_first shoots a fist first. See docs/bosses/golem.md for the measured strategy and arena.",
+            "Drops: Picksaw (pick power 210: Lihzahrd Bricks) or a weapon (Stynger, Possessed Hatchet, Sun Stone, Eye of the Golem, Heat Ray, Staff of Earth, Golem Fist), Beetle Husks, Greater Healing Potions; Martian Madness and the Lunatic Cultist come after.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera, Golem };
 
     /// <summary>
     /// Queen Bee's enrage, from what the player knows about where it stands (get_state's biome and layer): vanilla
@@ -256,6 +277,7 @@ public static class BossFacts
         if (q is "twins" or "mechanicaleye" or "retinazer" or "spazmatism") return Twins;
         if (q is "prime" or "skeletronprime" or "mechanicalskull") return SkeletronPrime;
         if (q is "plantera" or "planterasbulb" or "planterabulb" or "bulb") return Plantera;
+        if (q is "golem" or "lihzahrdaltar" or "altar" or "lihzahrdpowercell" or "powercell" or "temple") return Golem;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

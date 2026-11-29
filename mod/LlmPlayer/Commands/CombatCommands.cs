@@ -258,7 +258,9 @@ public static class CombatCommands
         float bestD = float.MaxValue;
         foreach (var n in Main.npc)
         {
-            if (!n.active || n.life <= 0 || !EntityReader.IsBoss(n) || !TargetRules.IsAttackable(CombatKit.Traits(n))) continue;
+            if (!n.active || n.life <= 0 || !EntityReader.IsBoss(n)) continue;
+            // Golem's body can't be hurt while its head is on, but it is the boss (attack shoots the head first).
+            if (!TargetRules.IsAttackable(CombatKit.Traits(n)) && n.type != NPCID.Golem) continue;
             // fair vision: only a boss the player can see (the Wall of Flesh: its screen-tall flesh on screen)
             if (!Visibility.IsEntityVisible(n) && !(n.type == NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(n, Visibility.Screen))
                 && !(n.type == NPCID.TheDestroyer && AnySegmentVisible(n))) continue;
@@ -318,7 +320,7 @@ public static class CombatCommands
             throw new CommandError(ErrorCodes.BadParams, $"no NPC {id} (ids come from get_entities; items can't be attacked)");
         var npc = Main.npc[id];
         string name = npc.GivenOrTypeName;
-        switch (TargetRules.Check(CombatKit.Traits(npc)))
+        switch (npc.type == NPCID.Golem ? TargetVerdict.Ok : TargetRules.Check(CombatKit.Traits(npc))) // Golem: its head first
         {
             case TargetVerdict.TownNpc: throw new CommandError(ErrorCodes.BadParams, $"{name} is a town NPC; attacking town NPCs is not allowed");
             case TargetVerdict.Critter: throw new CommandError(ErrorCodes.BadParams, $"{name} is a critter; attacking critters is not allowed");
