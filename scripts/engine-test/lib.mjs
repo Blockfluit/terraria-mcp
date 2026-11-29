@@ -166,6 +166,7 @@ export function validate(sc) {
     });
   if (!sc.expect || typeof sc.expect !== "object") p.push("expect missing");
   if (sc.terrain !== undefined && !Array.isArray(sc.terrain)) p.push("terrain must be a list of place_tiles entries");
+  if (sc.bench_items !== undefined && !(Array.isArray(sc.bench_items) && sc.bench_items.every((n) => typeof n === "string"))) p.push("bench_items must be a list of item names");
   const st = sc.benchmark?.step;
   if (st !== undefined && !(Number.isInteger(st) && st >= 0 && st < (sc.steps?.length ?? 0))) p.push("benchmark.step out of range");
   return p;
@@ -246,7 +247,16 @@ export function benchRow(label, seen) {
     travelled: r.travelledTiles ?? null,
     ammoLeft: r.ammoLeft ?? null,
     reason: seen.report?.reason ?? "",
+    ...(seen.items ? { items: seen.items } : {}),
   };
+}
+
+/** `bench_items` (a benchmark scenario's list of item names): how many of each the run gained (inventory after minus
+ * before; e.g. Soul of Flight from a Wyvern farm). */
+export function itemGains(names, before, after) {
+  const out = {};
+  for (const n of names ?? []) out[n] = countItem(after, n) - countItem(before, n);
+  return out;
 }
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -269,13 +279,19 @@ export function summarize(rows) {
     hits: mean(rs.filter((r) => r.hits != null).map((r) => r.hits)),
     enemyKills: mean(rs.filter((r) => r.kills != null).map((r) => r.kills)),
     bossLeftPct: mean(rs.filter((r) => r.bossLeftPct != null).map((r) => r.bossLeftPct)),
+    ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
+      .map((n) => [n, mean(rs.map((r) => r.items?.[n] ?? 0))])) } : {}),
   }));
 }
 
 /** The summary as a Markdown table. */
 export function summaryTable(sum) {
   const f = (v, d = 0) => (v == null ? "-" : v.toFixed(d));
-  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % |", "|---|---|---|---|---|---|---|---|---|---|"];
-  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} |`);
+  // bench_items: one more column, the mean gain of each listed item per run.
+  const items = sum.some((s) => s.items);
+  const lines = ["| variant | runs | kills | deaths | kill time s | damage taken | hits | potions | enemies killed | boss life left % |" + (items ? " items gained / run |" : ""),
+    "|---|---|---|---|---|---|---|---|---|---|" + (items ? "---|" : "")];
+  for (const s of sum) lines.push(`| ${s.label} | ${s.runs} | ${s.kills} | ${s.deaths} | ${f(s.killTimeS, 1)} | ${f(s.damage)} | ${f(s.hits, 1)} | ${f(s.potions, 1)} | ${f(s.enemyKills, 1)} | ${f(s.bossLeftPct)} |`
+    + (items ? ` ${Object.entries(s.items ?? {}).map(([n, v]) => `${n} ${f(v, 1)}`).join(", ") || "-"} |` : ""));
   return lines.join("\n");
 }

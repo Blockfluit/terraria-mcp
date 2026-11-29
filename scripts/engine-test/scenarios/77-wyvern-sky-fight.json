@@ -1,0 +1,57 @@
+{
+ "name": "Wyvern fight on a sky floor at the bottom of the space layer (early-hardmode ranged kit, no wings)",
+ "why": "benchmark: can the character kill Wyverns (Soul of Flight, 5-10 each, the only source; needed for any wings) with the realistic early-hardmode loadout? A 15-segment worm (4000 life shared, head contact 80, body 40) that flies through blocks, plus the natural Harpy spawns of the sky. y 215 on the large world (worldSurface 649) is still sky height (< 0.35 x worldSurface = 227) but below the low-gravity band, so physics is normal. Results: docs/hardmode-plan.md (Wings)",
+ "anchor": {
+  "dx": -1500,
+  "y": 215
+ },
+ "terrain": [
+  {"x1": -30, "y1": -80, "x2": 330, "y2": 10, "clear": true},
+  {"x1": -10, "y1": 1, "x2": 310, "y2": 3, "tile": "Stone"}
+ ],
+ "report": true,
+ "bench_items": ["Soul of Flight", "Feather"],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 150,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {"name": "Adamantite Repeater"},
+   {"name": "Unholy Arrow", "count": 999},
+   {"name": "Jester's Arrow", "count": 999},
+   {"name": "Wooden Arrow", "count": 999},
+   {"name": "Healing Potion", "count": 20}
+  ],
+  "life_max": 400,
+  "life": 400,
+  "wear": ["Adamantite Mask", "Adamantite Breastplate", "Adamantite Leggings", "Hermes Boots"],
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "god": false,
+  "spawn": [{"npc": "WyvernHead", "x": 190, "y": -25}]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "attack",
+   "params": {"target": "all", "radius": 40, "weapon": "Adamantite Repeater", "ammo": "Unholy Arrow", "heal_below": 0.5, "retreat_below": 0},
+   "run_s": 180,
+   "stop_when_done": true
+  },
+  {"method": "pick_up_items", "params": {"radius": 40}, "timeout_s": 30, "may_fail": true}
+ ],
+ "expect": {"alive": true},
+ "benchmark": {
+  "repeat": 3,
+  "step": 0,
+  "variants": [
+   {"label": "auto, Unholy", "params": {}},
+   {"label": "kite 15, Unholy", "params": {"strategy": "kite", "keep_distance": 15}},
+   {"label": "auto, Jester's", "params": {"ammo": "Jester's Arrow"}},
+   {"label": "auto, Wooden", "params": {"ammo": "Wooden Arrow"}}
+  ]
+ }
+}
