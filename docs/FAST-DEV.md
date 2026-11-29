@@ -148,9 +148,9 @@ client anyway, which is what a test instance with `render off` is.
 - `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
-  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy}` (reset by any `god` value; the counters also
+  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
-  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player). For combat benchmarks.
+  `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
 
   bossDamageDealt, seconds, lastHits: [{damage, source, x, y}]}` (the last 10 hits with the death text they would have
   given, e.g. "forgot their happy thought" = a fall; `dev_status.path` lists the running walk's next steps) (reset by `god: true`; off again on entering a world). For combat benchmarks.
@@ -237,6 +237,10 @@ a water tunnel under a dirt ceiling (the surfacing reflex walks out: builds up o
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.
+`58-jungle-spike-*` (benchmarks): a Spiked Jungle Slime in a dark Underground Jungle tunnel (variants floor 12 tiles
+away, on a ledge above, behind a wall with a 1-tile gap, in a water pool) shooting Jungle Spikes at a player with the
+real loadout (260 life, gold armour, Platinum Bow, auto-defend, quick heal 0.6), idle `wait` 60 s / `explore_caves`
+right 90 s: the instance-0 deaths "impaled by Jungle Spike" (it never saw the slime). Read deaths, damage, kills.
 `5[0-6]-*` (gear plan, [gear-plan.md](gear-plan.md)): Hellstone veins at Underworld depth (`anchor.y` 2290 on the large
 world: mined Hellstone leaves lava there) beside lava, without and with Obsidian Skin (`no_spawns`), bucket Obsidian
 (sky and Underworld), mine_area of an Obsidian crust over a lava pool, Hellforge smelting + Molten Helmet + Obsidian
@@ -262,7 +266,7 @@ They are regression tests: some may fail until the behaviour they describe is fi
 | `dev_timescale {factor}` | test instance | `dev_status.fastDev` |
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
-| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's centre, velocity, life, Horrified / The Tongue |
+| `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own shots (`ownShots`: type, centre, velocity, timeLeft), the player's centre, velocity, life, Horrified / The Tongue |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 
 Launch options (test instances; ignored with a log line elsewhere): `-llmrender off|minimal|full`,

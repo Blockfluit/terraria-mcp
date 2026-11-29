@@ -8,7 +8,8 @@ namespace LlmPlayer.Core.Combat;
 /// or it passes through blocks), +∞ if none: Eaters of Souls bobbing against a shelter roof come and go by 2 tiles
 /// every second without ever getting in, so they must not count.</param>
 /// <param name="HitLanded">The player hit an NPC this tick (any weapon, any projectile).</param>
-/// <param name="Hurt">The player took a hit this tick.</param>
+/// <param name="Hurt">The player took a contact hit this tick. Projectile hits don't count: a shooter the defence can't
+/// hit kept it standing in the line of fire; <see cref="UnderFire"/> answers those.</param>
 public readonly record struct StallInputs(bool Engaged, bool TaskPaused, float Nearest, bool HitLanded, bool Hurt);
 
 /// <param name="Suppress">Don't let auto-defend take (or keep) the controls this tick: the task runs.</param>

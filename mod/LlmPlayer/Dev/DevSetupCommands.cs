@@ -63,6 +63,11 @@ public static class DevSetupCommands
                 {
                     pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.damage,
                 }).ToList(),
+                // The player's own shots (arrows, bullets): where they fly and whether they hit (aim debugging).
+                OwnShots = Main.projectile.Where(pr => pr.active && pr.friendly && pr.owner == Main.myPlayer && !pr.minion).Select(pr => new
+                {
+                    pr.type, X = pr.Center.X / 16f, Y = pr.Center.Y / 16f, VX = pr.velocity.X / 16f, VY = pr.velocity.Y / 16f, pr.timeLeft,
+                }).ToList(),
             };
         }, isAction: false);
     }

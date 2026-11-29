@@ -1,0 +1,453 @@
+{
+ "name": "jungle spike: Spiked Jungle Slime in the dark, explore_caves right (bias 0.7) 90 s with auto-defend",
+ "why": "instance-0 deaths in the Underground Jungle: a Spiked Jungle Slime in the dark shot Jungle Spikes (10 hits of 16-22 over ~20 game minutes) while the player stood there with auto-defend (Platinum Bow) on: it never saw the slime, never hit back and never moved out of its line of fire",
+ "anchor": {
+  "dx": 300,
+  "below_surface": 60
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -26,
+    "x2": 94,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 92,
+    "y2": 12,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -9,
+    "y1": -21,
+    "x2": 89,
+    "y2": 9,
+    "tile": "Mud"
+   },
+   {
+    "x1": -6,
+    "y1": -6,
+    "x2": 86,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -6,
+    "y1": 0,
+    "x2": 86,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": -9,
+    "y1": -21,
+    "x2": 89,
+    "y2": 9,
+    "wall": "MudUnsafe"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 500
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 150
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 150
+   },
+   {
+    "name": "Gold Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Healing Potion",
+    "count": 3
+   },
+   {
+    "name": "Gold Helmet"
+   },
+   {
+    "name": "Gold Chainmail"
+   },
+   {
+    "name": "Gold Greaves"
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "time": "midnight",
+  "god": false,
+  "forget_map": true,
+  "spawn": [
+   {
+    "npc": "Spiked Jungle Slime",
+    "x": 14,
+    "y": -1
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Gold Helmet"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Gold Chainmail"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Gold Greaves"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Platinum Bow",
+    "quick_heal_threshold": 0.6
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "explore_caves",
+   "params": {
+    "direction": "right",
+    "bias": 0.7,
+    "max_seconds": 90,
+    "stop_on": []
+   },
+   "timeout_s": 110
+  }
+ ],
+ "benchmark": {
+  "repeat": 2,
+  "variants": [
+   {
+    "label": "floor",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -14,
+       "y1": -26,
+       "x2": 94,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -12,
+       "y1": -24,
+       "x2": 92,
+       "y2": 12,
+       "tile": "LihzahrdBrick"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "tile": "Mud"
+      },
+      {
+       "x1": -6,
+       "y1": -6,
+       "x2": 86,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": -6,
+       "y1": 0,
+       "x2": 86,
+       "y2": 0,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "wall": "MudUnsafe"
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "Spiked Jungle Slime",
+       "x": 14,
+       "y": -1
+      }
+     ]
+    }
+   },
+   {
+    "label": "ledge",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -14,
+       "y1": -26,
+       "x2": 94,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -12,
+       "y1": -24,
+       "x2": 92,
+       "y2": 12,
+       "tile": "LihzahrdBrick"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "tile": "Mud"
+      },
+      {
+       "x1": -6,
+       "y1": -6,
+       "x2": 86,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": -6,
+       "y1": 0,
+       "x2": 86,
+       "y2": 0,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "wall": "MudUnsafe"
+      },
+      {
+       "x1": 6,
+       "y1": -14,
+       "x2": 22,
+       "y2": -7,
+       "clear": true
+      },
+      {
+       "x1": 6,
+       "y1": -14,
+       "x2": 22,
+       "y2": -7,
+       "wall": "MudUnsafe"
+      },
+      {
+       "x1": 12,
+       "y1": -8,
+       "x2": 18,
+       "y2": -8,
+       "tile": "JungleGrass"
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "Spiked Jungle Slime",
+       "x": 15,
+       "y": -9
+      }
+     ]
+    }
+   },
+   {
+    "label": "wallgap",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -14,
+       "y1": -26,
+       "x2": 94,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -12,
+       "y1": -24,
+       "x2": 92,
+       "y2": 12,
+       "tile": "LihzahrdBrick"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "tile": "Mud"
+      },
+      {
+       "x1": -6,
+       "y1": -6,
+       "x2": 86,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": -6,
+       "y1": 0,
+       "x2": 86,
+       "y2": 0,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "wall": "MudUnsafe"
+      },
+      {
+       "x1": 9,
+       "y1": -6,
+       "x2": 9,
+       "y2": -4,
+       "tile": "Mud"
+      },
+      {
+       "x1": 9,
+       "y1": -2,
+       "x2": 9,
+       "y2": -1,
+       "tile": "Mud"
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "Spiked Jungle Slime",
+       "x": 13,
+       "y": -1
+      }
+     ]
+    }
+   },
+   {
+    "label": "water",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -14,
+       "y1": -26,
+       "x2": 94,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -12,
+       "y1": -24,
+       "x2": 92,
+       "y2": 12,
+       "tile": "LihzahrdBrick"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "tile": "Mud"
+      },
+      {
+       "x1": -6,
+       "y1": -6,
+       "x2": 86,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": -6,
+       "y1": 0,
+       "x2": 86,
+       "y2": 0,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": -9,
+       "y1": -21,
+       "x2": 89,
+       "y2": 9,
+       "wall": "MudUnsafe"
+      },
+      {
+       "x1": 11,
+       "y1": 0,
+       "x2": 17,
+       "y2": 1,
+       "clear": true
+      },
+      {
+       "x1": 11,
+       "y1": 2,
+       "x2": 17,
+       "y2": 2,
+       "tile": "Mud"
+      },
+      {
+       "x1": 11,
+       "y1": 0,
+       "x2": 17,
+       "y2": 1,
+       "wall": "MudUnsafe"
+      },
+      {
+       "x1": 11,
+       "y1": -1,
+       "x2": 17,
+       "y2": 1,
+       "liquid": "water"
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "Spiked Jungle Slime",
+       "x": 14,
+       "y": 1
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "expect": {
+  "alive": true
+ }
+}
