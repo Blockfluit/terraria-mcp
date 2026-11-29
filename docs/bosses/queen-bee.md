@@ -6,6 +6,24 @@ real character's loadout; the scenario files are `scripts/engine-test/scenarios/
 
 ## TL;DR
 
+- **The instance-0 loss (300 life, ~15 defense, Platinum Bow + Wooden Arrows, Ironskin; dead after 67 s with her at
+  82%) was most likely her ENRAGE, not the arrows.** Engine (scenario 75, same character and loadout): a 90x24 room
+  dug in plain mud with a platform floor over water reads `get_state.biome` **caverns** (mining turns jungle grass
+  into mud), and so does nothing else make her enraged: there 3/3 died within 80-108 s with ~73% of her life left, and
+  a jungle room reaching above the surface layer line 3/3 died too (82-260 s); the same room with jungle grass floor
+  and ceiling won. **Before summoning, `get_state` must say biome `jungle` and layer underground/caverns at the fight
+  spot** (keep jungle grass around: leave the grass ceiling/walls, or place Jungle Grass Seeds on mud).
+  attack's progress now starts with `ENRAGED` (and a recent event says why) when she is.
+- **Loadout (real character, jungle room, scenario 73, 3 runs each, all hold unless noted):** every bow arrow and the
+  Musket won 3/3 with `hold`; Wooden Arrows only slowly (~250 s, ~420 damage, 2.7 potions; 1 death in 3 more control
+  runs). **Cheapest that wins comfortably: Flaming Arrows** (10 Wooden Arrows + 1 Torch, no Fallen Stars; ~170 s,
+  ~220 damage, 0 potions, ~290 arrows) or **Musket + Musket Balls** (buyable; fastest, ~107 s, ~160 damage, ~150
+  balls). Unholy (~120 s, 66 damage) and Jester's (~125-140 s) are best but cost Worm Teeth / Fallen Stars.
+  Regeneration + Archery helped little (Jester's 153 -> 90 damage). `kite 12` was always slower and took more damage
+  than `hold` (Wooden kite: 0/3 kills in 300 s). Light's Bane (melee): 0/3, she kept 82%.
+- Keep boss ammo away from auto-defend: it now fires the cheapest arrows first by default, and
+  `set_reflexes reserve_ammo ["Jester's Arrow", "Unholy Arrow"]` keeps those for `attack ... ammo`.
+
 - **Summon chain verified** (engine): Honey Blocks only from honey meeting water (1-2 per bucket; pour honey then water into
   a 2x3 pit in dry floor), Hive from mining Hive blocks (~2 in 3 drop, they release honey), Bottled Honey crafted near
   honey, Abeemination by hand, used in the jungle. Exact tool calls: [The plan for instance 0](#the-plan-for-instance-0).
@@ -15,7 +33,7 @@ real character's loadout; the scenario files are `scripts/engine-test/scenarios/
 - **Room at least ~90 tiles wide**, 24+ tall, lit by torches every ~6 tiles, flat floor without holes. Width is what
   matters: 60-wide rooms (24 or 45 tall) gave 18 deaths in 24 fights; 90-wide rooms (24 tall up to 58 tall) none in ~50.
   Two extra platform rows (5 and 10 above the floor) lowered the damage taken a little more.
-- **attack**: `target "boss"`, Platinum Bow + Jester's Arrow, `strategy "hold"`, `heal_below 0.5`,
+- **attack**: `target "boss"`, Platinum Bow + Jester's Arrow (or Flaming Arrows / Musket + Musket Balls, see above), `strategy "hold"`, `heal_below 0.5`,
   `retreat_below 0`, `arena` = the room's columns; `dodge_projectiles` on (default), `kill_minions` off (default).
   ~2-2.5 min, ~90-155 damage taken, usually no potion needed (Ironskin + Regeneration + Archery active).
 
@@ -107,6 +125,49 @@ Reading it:
 - The QueenBeeSim (Core.Tests/Sim/QueenBeeSimTests) agrees on the mechanics: standing still takes all 13 charges and
   20 of 48 stingers in a minute (830 damage); the boss movement takes 0-1 charges and, with stinger dodging, no
   stingers (without it: 5).
+
+## The real character's loadouts (scenarios 73 and 75)
+
+Scenario 73: room 90 x 24 in the Underground Jungle (jungle grass floor and ceiling, torches every 6 tiles on the
+floor only), natural spawns on, Abeemination summon, the real character: 300 life, Wood Helmet + Ancient Shadow
+Scalemail + Greaves, Shackle, Hermes Boots, 14 Lesser Healing Potions, 999 of the ammo; `attack target boss,
+heal_below 0.5, retreat_below 0, arena 1..89`, up to 300 game s. I = Ironskin only, IRA = Ironskin + Regeneration +
+Archery. Ammo used = 999 minus ammo left (mean).
+
+| Variant | Kills | Deaths | Kill time (s) | Damage | Potions | Ammo used |
+|---|---|---|---|---|---|---|
+| hold bow Wooden, I (the instance-0 loadout) | 3/3 | 0 | 248 | 416 | 2.7 | ~400 |
+| kite 12 bow Wooden, I | 0/3 (300 s, 21% left) | 0 | - | 382 | 0.7 | ~420 |
+| hold bow Wooden, IRA | 3/3 | 0 | 220 | 367 | 0 | ~360 |
+| hold bow Wooden, I, platform floor over water | 3/3 | 0 | 208 | 249 | 0.7 | ~350 |
+| hold bow Wooden, I, torches also at 12 and 20 tiles up | 3/3 | 0 | 227 | 268 | 0 | ~370 |
+| **hold bow Flaming, I** | 3/3 | 0 | 168 | 217 | 0 | ~290 |
+| hold bow Flaming, IRA | 3/3 | 0 | 165 | 232 | 0 | ~270 |
+| kite 12 bow Flaming, I | 2/3 (1 at 3% left) | 0 | 254 | 257 | 0.3 | ~360 |
+| hold bow Unholy, I | 3/3 | 0 | 120 | 66 | 0 | ~190 |
+| hold bow Jester's, I | 3/3 | 0 | 138 | 153 | 0 | ~230 |
+| kite 12 bow Jester's, I | 3/3 | 0 | 239 | 298 | 1 | ~330 |
+| hold bow Jester's, IRA | 3/3 | 0 | 126 | 90 | 0 | ~210 |
+| **hold Musket + Musket Ball, I** | 3/3 | 0 | 107 | 160 | 0.3 | ~150 |
+| kite 12 Musket, I | 3/3 | 0 | 196 | 224 | 0.7 | ~210 |
+| auto Light's Bane, I | 0/3 (82% left) | 0 | - | 427 | 1.7 | - |
+
+Scenario 75: the same character, bow + Wooden Arrows, hold, Ironskin, boss spawned by dev_setup (an Abeemination
+can't be used outside the jungle biome):
+
+| Room | Kills | Deaths | Died after (s) | Boss life left | Damage |
+|---|---|---|---|---|---|
+| jungle grass floor and ceiling (control) | 2/3 | 1 | 218 | 17% (the death) | 349 |
+| plain mud, platform floor over water (`biome` caverns) | 0/3 | 3 | 81-108 | 72-75% | 415 |
+| jungle room straddling the surface layer line | 0/3 | 3 | 82-260 | 32-80% | 540 |
+
+Reading it:
+
+- Wooden Arrows are enough in a real Underground Jungle room, but only just: half the damage per arrow of Flaming,
+  so the fight lasts ~4 min and takes 2-3 potions (Lesser Healing has a 60 s potion sickness: at most ~1 per minute).
+- The instance-0 death (67 s, 82% left, 279 damage) matches the enraged rows, not any jungle row: no jungle run
+  died before 200 s. The lighting (torches on the floor only) made no difference (lit high: same kill time).
+- Bees did most of the damage in every jungle run (~70-80% of the hits); stingers dominate when enraged.
 
 ## The summon, verified in the engine
 

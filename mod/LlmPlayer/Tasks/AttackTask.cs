@@ -60,6 +60,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private int _id, _type;
     private string _targetName = "";
+    private bool _enrageNoted;
     private uint _targetSince, _lastSeen;
     private MoveToTask? _move;
     private int _moveFailures;
@@ -494,7 +495,16 @@ public sealed class AttackTask : IGameTask<GameCtx>
         int? ammo = CombatKit.AmmoCount(p, w.Item);
         _stats.AmmoLeft = ammo;
         bool sick = p.HasBuff(BuffID.PotionSickness);
-        Progress = $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax}), {d.DistTiles:0} tiles"
+        // Queen Bee enrages outside the Underground Jungle (the player's own biome and layer, which get_state shows).
+        string? enrage = npc.type == NPCID.QueenBee
+            ? BossFacts.QueenBeeEnrage(p.ZoneJungle, p.position.Y < Main.worldSurface * 16.0, Observe.StateReader.Biome(p)) : null;
+        if (enrage != null && !_enrageNoted)
+        {
+            _enrageNoted = true;
+            RecentEvents.Add("attack: " + enrage);
+        }
+        Progress = (enrage != null ? "ENRAGED (not in the Underground Jungle)! " : "")
+            + $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax}), {d.DistTiles:0} tiles"
             + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)")
             + $", {_loadout.Label(p)}" + (ammo is { } a ? $" ({a} ammo)" : "") + $", {Strategies.Name(strategy)}"
             + (_isWorm && aimAt.realLife == npc.whoAmI ? $", shooting a {SegmentName(aimAt)} ({segs?.Count ?? 0} segments in sight)"

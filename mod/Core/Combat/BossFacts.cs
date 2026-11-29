@@ -99,9 +99,9 @@ public static class BossFacts
             + "stingers and more aggressive movement.",
         Tips: new[]
         {
-            "Fight in the UNDERGROUND Jungle (below the surface layer, jungle blocks around you). In engine tests the same 160-life character died every time within ~25-50 s on the surface (sky or surface jungle: enraged) and won every time underground.",
+            "Fight in the UNDERGROUND Jungle (below the surface layer, jungle blocks around you: get_state biome must say jungle at the fight spot; a room dug in plain mud reads caverns and enrages her, attack progress then says ENRAGED). In engine tests the same 160-life character died every time within ~25-50 s on the surface (sky or surface jungle: enraged) and won every time underground.",
             "Arena: a room at least ~90 tiles WIDE (60-wide rooms: 18 deaths in 24 fights; 90-wide: no deaths in ~50), 24+ tall, lit by torches every ~6 tiles (fair vision sees nothing in the dark), a flat floor without holes; 2 extra platform rows 5 apart cut the damage taken a bit more.",
-            "attack: target \"boss\", weapon Platinum Bow (or any bow), ammo Jester's Arrow (Unholy is as good), strategy hold, heal_below 0.5, retreat_below 0, arena = the room's columns; killed her in ~2-2.5 min taking ~90-155 damage. kite keep_distance 12 is as safe, a bit slower. Leave kill_minions off (it only slowed the kill) and dodge_projectiles on (off: ~2x the damage).",
+            "attack: target \"boss\", weapon Platinum Bow (or any bow), ammo Jester's Arrow (Unholy is as good; Flaming Arrows or a Musket with Musket Balls also won 3/3 for a 300-life character, Wooden Arrows only slowly), strategy hold, heal_below 0.5, retreat_below 0, arena = the room's columns; killed her in ~2-2.5 min taking ~90-155 damage. kite keep_distance 12 is as safe, a bit slower. Leave kill_minions off (it only slowed the kill) and dodge_projectiles on (off: ~2x the damage).",
             "Summon flow (engine-tested): explore_caves stop_on [\"larva\"] / find valuable 'Larva' and find liquid 'Honey' at the hive; craft the Abeemination (Recipe), then dig the room beside the hive with mine_area slices of 8x24 (one call each; tiles behind the lit face are mined as they come into view), place torches every ~6 tiles, use_item Abeemination standing in the room. Or, if a Larva touches the dug room, drink the potions, break it with collect allow_boss_summon, then move_to the room's middle before attack (fighting from the end wall cost a death). A 12-tall room lost every fight (no kills in 6, 1 death): dig the full 24.",
             "Drink Ironskin, Regeneration and Archery potions right before summoning; bring 10+ Lesser Healing Potions (tests rarely needed one underground).",
             "Her charges run level with you, far faster than you run: the dodge is vertical (a jump or a drop through a platform), which attack does itself; keep headroom above you.",
@@ -204,6 +204,19 @@ public static class BossFacts
         });
 
     public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime };
+
+    /// <summary>
+    /// Queen Bee's enrage, from what the player knows about where it stands (get_state's biome and layer): vanilla
+    /// enrages her while the player is not in the jungle biome or is above the surface layer line. A warning for
+    /// attack's progress / a recent event, or null when she isn't enraged. Engine (scenario 75, 300 life): a room dug
+    /// in plain mud (biome "caverns": mining turns jungle grass into mud) or one reaching above the surface line lost
+    /// 6 of 6 fights, dead within 80-110 s with ~73% of her life left; the same room with jungle grass won.
+    /// </summary>
+    public static string? QueenBeeEnrage(bool inJungle, bool aboveSurface, string biome) =>
+        inJungle && !aboveSurface ? null
+            : "Queen Bee is ENRAGED: " + (inJungle ? "you are above the surface layer" : $"biome is {biome}, not jungle")
+              + " (she enrages outside the Underground Jungle). Get below the surface layer with jungle grass / hive "
+              + "blocks around you (get_state biome must say jungle), or expect to lose";
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
