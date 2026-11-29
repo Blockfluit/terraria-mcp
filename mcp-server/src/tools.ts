@@ -213,6 +213,7 @@ const TOOLS: ToolDef[] = [
       allow_dig: z.boolean().optional().describe("May mine through blocks on the way, default true"),
       allow_build: z.boolean().optional().describe("May place platforms/blocks to climb, bridge, or build down a drop too deep to fall safely (a platform below the feet, then drop onto it), default true"),
       torches: z.boolean().optional().describe("Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true"),
+      allow_bed: z.boolean().optional().describe("Allow breaking a Bed (furniture is protected otherwise), e.g. your own spawn bed when enemies camp it: with the bed gone you respawn at the world spawn. Default false"),
       platform_reserve: int().min(0).max(9999).optional().describe("Platforms to keep for this walk unless no route fits without them (default: set_reflexes platform_reserve, 20)"),
     },
     check: (a) =>

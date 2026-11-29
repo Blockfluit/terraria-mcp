@@ -6,6 +6,7 @@ using LlmPlayer.Core.Tasks;
 using LlmPlayer.Observe;
 using LlmPlayer.Safety;
 using Terraria;
+using Terraria.ID;
 
 namespace LlmPlayer.Tasks;
 
@@ -53,9 +54,12 @@ public sealed class MineTask : IGameTask<GameCtx>
 
     /// <param name="skips">Area mode: tiles skipped by <see cref="Validate"/>; tiles that become protected are added.</param>
     /// <param name="torches">Light the walks between tiles with torches (<see cref="MoveToTask.Torches"/>).</param>
-    public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false)
+    private readonly bool _allowBed;
+
+    public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false, bool allowBed = false)
     {
         _skips = skips;
+        _allowBed = allowBed;
         _tiles = tiles;
         _pending = new HashSet<TilePoint>(tiles);
         foreach (var t in tiles)
@@ -75,7 +79,7 @@ public sealed class MineTask : IGameTask<GameCtx>
             // platform in its place (seen in game mining a vein beside a shaft: it then tried to mine its own platform).
             bool gone = !HasMinableTile(t.X, t.Y)
                         || (_typeAtStart.TryGetValue(t, out var type0) && Main.tile[t.X, t.Y].TileType != type0);
-            if (!gone && Protection.IsProtected(t.X, t.Y))
+            if (!gone && Protection.IsProtected(t.X, t.Y) && !(_allowBed && Main.tile[t.X, t.Y].TileType == Terraria.ID.TileID.Beds))
             {
                 if (_skips == null) return Finish(ctx, GameTaskStatus.Failed, $"{t} became protected; stopped");
                 _skips.Add(t, "protected");
@@ -155,7 +159,7 @@ public sealed class MineTask : IGameTask<GameCtx>
     /// "not visible", "protected", "locked" (holds up an object), "tree" / "hammer-only", "too hard (needs pick power N)").
     /// Outside the world and having no pickaxe at all still throw. Returns the tiles to mine, in the given order.
     /// </summary>
-    public static List<TilePoint> Validate(Player p, IEnumerable<TilePoint> tiles, bool area, out SkipReport skipped)
+    public static List<TilePoint> Validate(Player p, IEnumerable<TilePoint> tiles, bool area, out SkipReport skipped, bool allowBed = false)
     {
         skipped = new SkipReport("air");
         var result = new List<TilePoint>();
@@ -179,7 +183,7 @@ public sealed class MineTask : IGameTask<GameCtx>
                 throw new CommandError(ErrorCodes.BadParams, $"nothing to mine at {t} (air)");
             }
             string name = TileClass.Name(tile.TileType);
-            if (Protection.IsProtected(t.X, t.Y))
+            if (Protection.IsProtected(t.X, t.Y) && !(allowBed && tile.TileType == TileID.Beds))
             {
                 if (area) { skipped.Add(t, "protected"); continue; }
                 throw new CommandError(ErrorCodes.ProtectedTile, $"{t} ({name}) is protected (furniture, station, door, NPC house or near spawn)");

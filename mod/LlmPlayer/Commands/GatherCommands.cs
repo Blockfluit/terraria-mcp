@@ -21,8 +21,11 @@ public static class GatherCommands
         CommandRouter.Register("mine", p =>
         {
             var t = new TilePoint(Params.Int(p, "x"), Params.Int(p, "y"));
-            var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _);
-            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true));
+            // allow_bed: break your own Bed (protected furniture otherwise), e.g. to drop a spawn point that enemies
+            // camp (seen: a Goblin Army killed the bot at its jungle bed on every respawn).
+            bool allowBed = Params.Bool(p, "allow_bed", false);
+            var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _, allowBed);
+            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true), allowBed: allowBed);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);

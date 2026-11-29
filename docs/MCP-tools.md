@@ -203,6 +203,7 @@ Walk to a tile or an entity with smart pathfinding (jumps, drops, platforms; dig
 | `allow_dig` | `boolean` | no |  |  | May mine through blocks on the way, default true |
 | `allow_build` | `boolean` | no |  |  | May place platforms/blocks to climb, bridge, or build down a drop too deep to fall safely (a platform below the feet, then drop onto it), default true |
 | `torches` | `boolean` | no |  |  | Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true |
+| `allow_bed` | `boolean` | no |  |  | Allow breaking a Bed (furniture is protected otherwise), e.g. your own spawn bed when enemies camp it: with the bed gone you respawn at the world spawn. Default false |
 | `platform_reserve` | `integer` | no | ≥ 0, ≤ 9999 |  | Platforms to keep for this walk unless no route fits without them (default: set_reflexes platform_reserve, 20) |
 
 ### explore
