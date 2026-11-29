@@ -141,8 +141,12 @@ explore {direction: "down", distance: 500}   # repeat until get_state.layer == "
 
 What `explore down` does on the way (all fair vision, real swings):
 - a 2-wide shaft; lava/water in or beside it: another column within 20 tiles it can walk to; **deep in rock (no
-  column to walk to) it digs a 3-tall sidestep tunnel 1-8 columns away from the liquid and goes on there** (new; it
-  used to stop with "no shaft column within 20 tiles works ... can't walk there" at the first lava pocket);
+  column to walk to) it digs a 3-tall sidestep tunnel 2-10 columns through dry rock and goes on there** (it used to
+  stop with "no shaft column within 20 tiles works ... can't walk there" at the first lava pocket); with cheap blocks
+  in the inventory (Stone from the shaft itself is enough) it **walls water off**: blocks placed from the dry stand into
+  the water tiles beside the shaft or the stand (max 60 per call; never into the shaft's own columns: a block only hides
+  water, mining it lets it out again; never lava); in a pocket with water deep under its own column only it digs the
+  safe rows first and sidesteps from lower down (engine `37-shaft-wet-cavern-*`: caverns full of small pools);
 - **the Underworld's roof** (the next row would open a drop longer than a safe fall): it swaps the 2 tiles under the
   feet for platforms (needs 2), then goes down one platform at a time (a platform under the one it stands on, drop
   through) until ground comes into view, then walks to dry ground. Over a lava lake with no ground in view it stops
