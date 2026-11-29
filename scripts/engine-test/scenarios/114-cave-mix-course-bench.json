@@ -1,0 +1,208 @@
+{
+ "name": "cave mix course: dark corridor with plugs to dig, pits to bridge, torches, a rope ride, fog replans (stops per minute)",
+ "why": "instance 0's [metrics] lines show 49-58 full stops per minute of walking in caves (move_to) while the engine scenes showed 0-2 per run: the real walks dig through plugs, bridge pits, place torches, ride ropes and replan as dark tiles come into view. This course mixes those in an unlit, walled corridor (unknown until lit): 6 two-thick plugs, two 8-wide pits, a 30-row rope, the goal above. Benchmark: stops per minute and their causes (get_metrics stopCauses)",
+ "anchor": {
+  "dx": -2100,
+  "below_surface": 90
+ },
+ "terrain": [
+  {
+   "x1": -8,
+   "y1": -44,
+   "x2": 150,
+   "y2": 14,
+   "tile": "Stone"
+  },
+  {
+   "x1": -8,
+   "y1": -44,
+   "x2": 150,
+   "y2": 14,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 100,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 100,
+   "y2": -1,
+   "wall": "Stone"
+  },
+  {
+   "x1": 20,
+   "y1": 0,
+   "x2": 27,
+   "y2": 9,
+   "clear": true
+  },
+  {
+   "x1": 20,
+   "y1": 0,
+   "x2": 27,
+   "y2": 9,
+   "wall": "Stone"
+  },
+  {
+   "x1": 60,
+   "y1": 0,
+   "x2": 67,
+   "y2": 9,
+   "clear": true
+  },
+  {
+   "x1": 60,
+   "y1": 0,
+   "x2": 67,
+   "y2": 9,
+   "wall": "Stone"
+  },
+  {
+   "x1": 99,
+   "y1": -34,
+   "x2": 100,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 99,
+   "y1": -34,
+   "x2": 100,
+   "y2": -1,
+   "wall": "Stone"
+  },
+  {
+   "x1": 99,
+   "y1": -34,
+   "x2": 140,
+   "y2": -32,
+   "clear": true
+  },
+  {
+   "x1": 99,
+   "y1": -34,
+   "x2": 140,
+   "y2": -32,
+   "wall": "Stone"
+  },
+  {
+   "x1": 12,
+   "y1": -3,
+   "x2": 13,
+   "y2": -1,
+   "tile": "Stone"
+  },
+  {
+   "x1": 34,
+   "y1": -3,
+   "x2": 35,
+   "y2": -1,
+   "tile": "Stone"
+  },
+  {
+   "x1": 48,
+   "y1": -3,
+   "x2": 49,
+   "y2": -1,
+   "tile": "Stone"
+  },
+  {
+   "x1": 80,
+   "y1": -3,
+   "x2": 81,
+   "y2": -1,
+   "tile": "Stone"
+  },
+  {
+   "x1": 112,
+   "y1": -34,
+   "x2": 113,
+   "y2": -32,
+   "tile": "Stone"
+  },
+  {
+   "x1": 126,
+   "y1": -34,
+   "x2": 127,
+   "y2": -32,
+   "tile": "Stone"
+  },
+  {
+   "x1": 99,
+   "y1": -31,
+   "x2": 99,
+   "y2": -3,
+   "tile": "Rope"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "midnight",
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Wood Platform",
+    "count": 80
+   }
+  ],
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "reveal_map": {
+   "x1": -8,
+   "y1": -44,
+   "x2": 150,
+   "y2": 14
+  }
+ },
+ "settle_s": 2,
+ "report": true,
+ "print_metrics": true,
+ "print_result": true,
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "cave mix"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 96,
+    "y": -1
+   },
+   "timeout_s": 300
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 136,
+    "y": -32
+   },
+   "timeout_s": 300
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

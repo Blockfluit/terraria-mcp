@@ -89,6 +89,10 @@ public static class PlayMetricsHost
         }
     }
 
+    private static PathFollower? _follower;
+    private static int _sincePlan, _sinceReflex = 100000, _sinceWork = 100000;
+    private static PathStep? _stepWas;
+
     private static void SampleCore(Player p, IGameTask<GameCtx>? task, bool reflexOwned)
     {
         double ms = Clock.Elapsed.TotalMilliseconds;
@@ -107,6 +111,22 @@ public static class PlayMetricsHost
 
         var follower = PathOverlayState.Follower;
         bool onPath = !reflexOwned && task != null && follower != null && follower.RemainingSteps > 0;
+        // For the stop metric's causes: how long the path has been followed, how long since a reflex had the controls.
+        if (!ReferenceEquals(follower, _follower))
+        {
+            _follower = follower;
+            _sincePlan = 0;
+        }
+        else if (_sincePlan < 100000) _sincePlan++;
+        _sinceReflex = reflexOwned ? 0 : Math.Min(100000, _sinceReflex + 1);
+        string? stopCause = onPath
+            ? StopCause.Of(_sincePlan, _sinceReflex, task!.Progress?.StartsWith("placing a torch", StringComparison.Ordinal) == true, follower!.Remaining)
+            : null;
+        // A step that worked a tile, a door, a rope or a hook just ended (the landing on a platform just placed ...).
+        var stepNow = onPath ? follower!.CurrentStep : null;
+        if (_stepWas is { } was && stepNow?.Pos != was.Pos && PlannedStop.IsWork(was.Kind)) _sinceWork = 0;
+        else if (_sinceWork < 100000) _sinceWork++;
+        _stepWas = stepNow;
         bool plannedWait = false;
         if (onPath)
         {
@@ -114,7 +134,9 @@ public static class PlayMetricsHost
             plannedWait = p.itemAnimation > 0
                 || step is { } st && (st.Kind is not (MoveKind.Walk or MoveKind.Jump or MoveKind.StepUp or MoveKind.Fall or MoveKind.DropThrough)
                                       || st.Pos.X == tx && st.Pos.Y != ty) // straight up / down
-                || follower.FinalPos is { } end && Math.Max(Math.Abs(end.X - tx), Math.Abs(end.Y - ty)) <= 3;
+                || follower.FinalPos is { } end && Math.Max(Math.Abs(end.X - tx), Math.Abs(end.Y - ty)) <= 3
+                || PlannedStop.BeforeWork(follower.Remaining, tx, ty)
+                || _sinceWork <= PlannedStop.AfterWorkTicks;
         }
         var held = p.HeldItem;
         bool weaponUse = p.itemAnimation > 0 && held != null && !held.IsAir && CombatKit.IsWeapon(held);
@@ -137,6 +159,7 @@ public static class PlayMetricsHost
             RunAccel = Math.Max(p.runAcceleration, 0.01f),
             OnPath = onPath,
             PlannedWait = plannedWait,
+            StopCause = stopCause,
             Flat = !p.wet && FlatUnder(tx, ty),
             InWeb = InWeb(p),
             Hittable = Hittable(p),

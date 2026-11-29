@@ -133,6 +133,19 @@ public sealed class MoveToSim
         _log = log;
     }
 
+    public static int StopsAll, PathTicksAll;
+    public static readonly Dictionary<string, int> StopCausesAll = new();
+    private bool _wasRunning, _stopped, _armed;
+    private int _stillRun;
+    private const int LlmStopDwell = 1;
+    private bool _prevAir;
+    private int _sinceWork = 100000;
+    private MoveKind? _stepKindWas;
+    private TilePoint? _stepPosWas;
+    private string _dbgPrev = "-", _dbgCur = "-";
+    private TilePoint _dbgCurPos;
+    private float _prevSpeed;
+
     public MoveOutcome Run(int maxTicks)
     {
         Failures.NewGoal();
@@ -208,7 +221,53 @@ public sealed class MoveToSim
             if (_follower == null) return null;
         }
 
+        _follower.Hook = _sim.HookState;
         var o = _follower.Tick(k, _view);
+        // The play metric's "full stop mid-path" (PlayMetrics): from running or airborne to standing still within a tick,
+        // on the ground, in a walk / jump / fall step.
+        {
+            float sp = MathF.Abs(k.VelX) * 16f;
+            bool walkStep = o.Status == FollowerStatus.Running && o.Current is { Kind: MoveKind.Walk or MoveKind.Jump or MoveKind.StepUp or MoveKind.Fall or MoveKind.DropThrough };
+            if (_stepPosWas is { } wp && o.Current?.Pos != wp && _stepKindWas is { } wk && LlmPlayer.Core.Observe.PlannedStop.IsWork(wk)) _sinceWork = 0; else _sinceWork++;
+            _stepKindWas = o.Current?.Kind;
+            _stepPosWas = o.Current?.Pos;
+            bool planned = o.Current is { } cs && cs.Pos.X == here.X && cs.Pos.Y != here.Y
+                           || _follower.FinalPos is { } fin && Chebyshev(here, fin) <= 3
+                           || LlmPlayer.Core.Observe.PlannedStop.BeforeWork(_follower.Remaining, here.X, here.Y)
+                           || _sinceWork <= LlmPlayer.Core.Observe.PlannedStop.AfterWorkTicks;
+
+            if (walkStep && k.OnGround && !planned)
+            {
+                Interlocked.Increment(ref PathTicksAll);
+                if (sp < 0.05f)
+                {
+                    if (_wasRunning && !_stopped) _stillRun = 0;
+                    if ((_wasRunning && !_stopped) || _stillRun > 0 || _armed) { _armed = true; _stillRun++; }
+                    if (_armed && _stillRun == LlmStopDwell)
+                    {
+                        Interlocked.Increment(ref StopsAll);
+                        lock (StopCausesAll)
+                        {
+                            string c = LlmPlayer.Core.Observe.StopCause.Of(_ticksSincePlan, 100000, false, _follower.Remaining);
+                            if (Environment.GetEnvironmentVariable("STOP_DEBUG") != null)
+                            {
+                                var rem = _follower.Remaining.Take(3).ToList();
+                                var src0 = _follower.StepFrom ?? here;
+                                c = $"prev={_dbgPrev} | {rem[0].Kind}(d{rem[0].Pos.X - src0.X},{rem[0].Pos.Y - src0.Y}) {(here == src0 ? "atSrc" : "")}";
+                            }
+                            StopCausesAll[c] = StopCausesAll.GetValueOrDefault(c) + 1;
+                        }
+                    }
+                    _stopped = true;
+                }
+                else { _stopped = false; _armed = false; _stillRun = 0; }
+            }
+            else { _stopped = false; _armed = false; _stillRun = 0; }
+            _wasRunning = sp >= 1f || !k.OnGround;
+            if (o.Current is { } dc && _follower.StepFrom is { } df && (dc.Pos != _dbgCurPos)) { _dbgPrev = _dbgCur; _dbgCur = $"{dc.Kind}(d{Math.Sign(dc.Pos.X - df.X)},{Math.Clamp(dc.Pos.Y - df.Y, -3, 3)})"; _dbgCurPos = dc.Pos; }
+            _prevAir = !k.OnGround;
+            _prevSpeed = sp;
+        }
         Remember($"{_sim} | {o.Status} {o.Current?.Kind}{o.Current?.Pos}");
         switch (o.Status)
         {
@@ -293,8 +352,11 @@ public sealed class MoveToSim
         bool onTrail = Leg.Target != null;
         var hint = _route.BeforePlan(here, target);
         if (!Commit) hint = null;
+        // Like MoveToTask: hanging on the hook, the plan starts from the hang.
+        var opts = _sim.HookState.Tile is { } latched
+            ? _options with { StartHook = latched, StartLeftPx = _sim.X, StartTopPx = _sim.Y } : _options;
         var job = new PlanJob(here, target, profile,
-            _options with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet,
+            opts with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet,
                 AvoidMoves = Keep ? _failedMoves.Penalties() : null, AvoidStands = Keep ? _failedMoves.StandPenalties() : null }, hint);
         Plans++;
         while (!job.Step(_view)) Thread.Yield();
@@ -361,7 +423,7 @@ public sealed class MoveToSim
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         PlanLog.Add((job.Start, job.PlannedGoal, _partial));
         _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(_view, job.Start),
-            waterWalk: profile.WaterWalk, lavaWalk: profile.LavaWalk);
+            waterWalk: profile.WaterWalk, lavaWalk: profile.LavaWalk, hook: profile.Hook);
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(_view, r.Steps);
         _ticksSincePlan = 0;

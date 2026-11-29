@@ -1,0 +1,191 @@
+{
+ "name": "flow course: move_to over landings followed by another jump, a step-up, a drop and a turn",
+ "why": "user report: 'when it jumps it knows where it is going to land and it stops at that block for a fraction of a second; instead of stopping it should continue walking'. A course of landings that are NOT followed by a plain walk the same way: stairs up (2 rows / 4 tiles), 3-wide gaps between 4-wide islands, stairs down (3 rows / 4 tiles), a ledge followed by a step-up, two ledges on alternating sides (a landing, then a turn). Benchmark: time, full stops and half-speed ticks (play metrics). Measured (instance 3, 3 runs each): see docs/FAST-DEV.md 'Flow and hook'",
+ "anchor": {
+  "dx": -1300
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "clear_inventory": true,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -40,
+    "x2": 135,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 132,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 16,
+    "y1": -2,
+    "x2": 19,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 20,
+    "y1": -4,
+    "x2": 23,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 24,
+    "y1": -6,
+    "x2": 27,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 28,
+    "y1": -8,
+    "x2": 40,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 44,
+    "y1": -8,
+    "x2": 47,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 51,
+    "y1": -8,
+    "x2": 54,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 58,
+    "y1": -8,
+    "x2": 70,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 71,
+    "y1": -5,
+    "x2": 74,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 75,
+    "y1": -2,
+    "x2": 78,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 90,
+    "y1": -2,
+    "x2": 100,
+    "y2": -1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 93,
+    "y1": -3,
+    "x2": 100,
+    "y2": -3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 112,
+    "y1": -4,
+    "x2": 118,
+    "y2": -4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 104,
+    "y1": -9,
+    "x2": 110,
+    "y2": -9,
+    "tile": "Stone"
+   }
+  ],
+  "x": 2,
+  "y": -1,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   }
+  ]
+ },
+ "settle_s": 2,
+ "report": true,
+ "print_metrics": true,
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "flow"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 36,
+    "y": -9,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 66,
+    "y": -9,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 98,
+    "y": -4,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 105,
+    "y": -10,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

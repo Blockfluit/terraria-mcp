@@ -136,6 +136,7 @@ client anyway, which is what a test instance with `render off` is.
 - Tiles: TileID names (`Stone`, `Dirt`, `Platforms`, `Heart` = Life Crystal at its bottom-left tile,
   `PressurePlates`, `Torches`, `WoodBlock`); `clear` removes tile, wall and liquid; liquids `water|lava|honey|shimmer`.
   Max 40 000 tiles per call.
+- `clear_inventory` also empties the grappling-hook equipment slot (a hook equipped by an earlier scenario changes walks: hook moves, the grapple rescue).
 - Items by display or internal name; ammo goes into ammo slots. Time: `dawn|noon|dusk|midnight|H:MM`.
 - `shape` on a tile entry: `half`, `down-left`, `down-right`, `up-left`, `up-right`, or the map glyphs `_ \ / r q`
   (so a fixture crop converts 1:1; scenario 06 is one).
@@ -509,6 +510,26 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   reverted): ledge course 4 full stops (20/min, flagged), slowPct 6, walk/route 1.46, 18.4 s (now 0-1, 0, 1.15,
   ~11.7 s); cobweb corridor with a pickaxe 1073 web ticks (flagged; now 5): both 87 scenarios fail on that build.
 
+- Full stops, causes and planned stops (flowhook): a "full stop mid-path" is a tick standing still (< 0.05 px/tick) on
+  flat ground right after running or being in the air, in a walk / jump / fall step: mostly a landing with no sideways
+  speed, after which the walk needs ~12 ticks to get going again (the user's "it stops at that block for a fraction of a
+  second"). `get_metrics` now returns `stopCauses` (cause → count) and the stop flag names the top two ("…; mostly
+  Walk→Fall 31, replan 12"): `replan` (a new path took over within 30 ticks), `after reflex` (a reflex had the controls
+  within 45 ticks), `torch` (pausing to place one), `before Dig` / `before BuildPlatform` / … (work within the next 3
+  steps), `Walk→Jump` (the step it stopped in → the next move of another kind), `path end`, else the step's kind
+  (`StopCause.Of`). Not counted (planned, `PlannedStop`): standing at the stand the next step works from, and the 12
+  ticks after a work step ended (the landing on a platform a climb just placed); with the old rules a third of all
+  "stops" were those. Reproduced without the game: the real-terrain fuzz (640 walks over terrain crops) counts the same
+  metric: 45.4 stops per minute of walking with the old rules (instance 0: 49-58), 43.0 with the planned-stop rules on
+  feat/v1 e6f3992, 34.4 after the flowhook change (1499 → 1022 stops, path ticks 125 k → 107 k); `STOP_DEBUG=1` lists
+  the stops by the step that just ended and the one that follows. What is left: landings in vertical jump chains
+  (zigzag climbs: no sideways speed to keep), turns, drops whose landing has no room to run on.
+  `114-cave-mix-course-bench` (dark corridor with plugs, pits, torches and a rope underground) does not reproduce it
+  (0-4 stops a run): a flat corridor has no landings.
+- Flow and hook scenarios: `110-flow-chain-course(-bench)` (landings followed by another jump, a step-up, a drop, a
+  turn; `allow_hook: false`): move_to 13.7-13.8 s on feat/v1 e6f3992 → 12.1-12.2 s (3 runs each).
+  `111-hook-cliff20`, `112-hook-gap12`, `113-hook-shaft60` (+ `-bench` with the `allow_hook false` variant): see
+  [hook.md](hook.md).
 - `98-goblin-town-fight-move` (benchmark): a sky town (two wooden houses with doors 3 tiles apart, a low wall) and 12
   goblins; Musket with auto-defend. Variants: move_to `defend:false` across the town, move_to with auto-defend pausing,
   attack all kite then pick_up_items, and attack all kite over 3 waves then pick_up_items (3 runs each). Before
@@ -592,7 +613,7 @@ explore_caves' own rows: `caves.survey_step` (copying tiles for a decision, 2000
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
 | `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own projectiles (`own`: type, identity, centre, velocity, timeLeft, minion) and the cursor, the player's centre, velocity, life, Horrified / The Tongue |
-| `dev_controls {segments: [{ticks, left?, right?, jump?, down?, up?, use?}]}` | test instance | starts a task that holds those keys for `ticks` each (max 3600 in all) and records the player's motion every tick; `get_task` → result `{stats: {wingTimeMax, rocketTimeMax, accRunSpeed, ...}, rows: [[t, x, y, vx, vy, wingTime, rocketTime, jump, grounded]]}` (px, px/tick). How the flight model was measured ([flight.md](flight.md)) |
+| `dev_controls {segments: [{ticks, left?, right?, jump?, down?, up?, use?, hook?, aim_x?, aim_y?}]}` | test instance | starts a task that holds those keys for `ticks` each (max 3600 in all) and records the player's motion every tick; `hook` presses the grapple key with the cursor on tile (`aim_x`, `aim_y`); `get_task` → result `{stats: {wingTimeMax, rocketTimeMax, accRunSpeed, ..., hook: {name, type, shoot, shootSpeed}}, rows: [[t, x, y, vx, vy, wingTime, rocketTime, jump, grounded, hook, hookX, hookY, fallStart]]}` (px, px/tick; hook: -1 none, 0 flying, 1 coming back, 2 latched). How the flight model ([flight.md](flight.md)) and the grappling hook ([hook.md](hook.md)) were measured |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 
 Launch options (test instances; ignored with a log line elsewhere): `-llmrender off|minimal|full`,

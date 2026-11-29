@@ -105,7 +105,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return new MoveToResult(TorchesPlaced, Math.Max(0, _startPlatforms - platforms), Math.Max(0, _startBlocks - blocks),
                 platforms, _reserveReleased,
                 _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null,
-                RopeRides > 0 ? RopeRides : null, ShaftFalls > 0 ? ShaftFalls : null);
+                RopeRides > 0 ? RopeRides : null, ShaftFalls > 0 ? ShaftFalls : null, HooksUsed > 0 ? HooksUsed : null);
         }
     }
 
@@ -276,6 +276,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         int dist = Chebyshev(here, _goal);
         Progress = $"{dist} tiles remaining" + (_trail?.Active == true ? " (following a known trail)" : "")
             + (_ropeWay is { } rw ? $" (heading for the rope shaft at {rw})" : "")
+            + (_follower?.HookPhase is { } hp ? $" ({hp})" : "")
             + (_passNote != null ? $", {_passNote}" : "");
         _passNote = null;
         if ((dist <= _tolerance || InGoalSet(here)) && k.OnGround && _express == null && !RopeRide.Hanging(k, ctx.Grid))
@@ -307,7 +308,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
         _ticksSincePlan++;
         // Never while on a rope: a plan from mid-rope sees only the unsafe fall (it would fail and drop the follower).
-        bool onRope = _follower.Remaining.FirstOrDefault().Kind is MoveKind.RopeDown or MoveKind.Climb;
+        bool onRope = _follower.Remaining.FirstOrDefault().Kind is MoveKind.RopeDown or MoveKind.Climb or MoveKind.Hook or MoveKind.HookHang;
         if (!onRope && ((_pathCrossesUnknown && _ticksSincePlan >= UnknownReplanTicks)
             || (_entityId != null && _ticksSincePlan >= EntityReplanTicks && _goal != _goalAtPlan)))
         {
@@ -332,6 +333,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         }
 
         FollowerOutput o;
+        _follower.Hook = HookGear.State(p);
         using (Observe.Perf.Measure("move.follower")) o = _follower.Tick(k, ctx.Grid);
         switch (o.Status)
         {
@@ -380,7 +382,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                     NoteNoWork(far);
                     what = $"{far} out of tool reach";
                 }
-                _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}" + (_follower.RideFailure is { } ride ? $" ({ride})" : "");
+                _lastFailure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}" + (_follower.RideFailure is { } ride ? $" ({ride})" : "")
+                    + (_follower.HookFailure is { } hf ? $" ({hf})" : "");
                 var failedMove = FailedMoves.Of(_follower.StepFrom, _follower.Remaining);
                 if (_follower.RopeFailure is { } rf)
                 {
@@ -612,11 +615,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _resolvedGoal = r.ResolvedGoal;
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         // The search started from the normalized start (FindPath): the follower's first "previous position" must match.
+        _hooksDone += _follower?.HookThrows ?? 0;
         _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(ctx.Grid, job.Start), physics: ProfileBuilder.Physics(ctx.Player),
             canSwim: ProfileBuilder.CanSwim(ctx.Player), waterWalk: job.Profile.WaterWalk, lavaWalk: job.Profile.LavaWalk,
             digReach: ToolReach.Of(ctx.Player, HeldItemLease.BestPickaxe(ctx.Player)),
             cutReach: ToolReach.Of(ctx.Player, ChopTreeTask.BestAxe(ctx.Player)),
-            ropeReach: ToolReach.Of(ctx.Player, HeldItemLease.RopeSlot(ctx.Player)))
+            ropeReach: ToolReach.Of(ctx.Player, HeldItemLease.RopeSlot(ctx.Player)), hook: job.Profile.Hook)
         {
             SafeFall = job.Profile.NoFallDamage ? null : job.Profile.SafeFallTiles,
         };
@@ -637,7 +641,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         {
             _breathTicks = 0;
             var here = NavMath.StandingTile(k, ctx.Grid);
-            if (_follower!.Remaining.FirstOrDefault().Kind is not (MoveKind.RopeDown or MoveKind.Climb)
+            if (_follower!.Remaining.FirstOrDefault().Kind is not (MoveKind.RopeDown or MoveKind.Climb or MoveKind.Hook or MoveKind.HookHang)
                 && BreathShort(ctx.Player, ctx.Grid, here, _follower.Remaining) is { } bs)
             {
                 _lastFailure = bs.Describe();
@@ -652,6 +656,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             }
         }
         FollowerOutput o;
+        _follower!.Hook = HookGear.State(ctx.Player);
         using (Observe.Perf.Measure("move.follower")) o = _follower!.Tick(k, ctx.Grid);
         if (o.Status != FollowerStatus.Running)
         {
@@ -707,7 +712,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
-        options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties() };
+        options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook };
+        // Hanging on the hook (a hook move that latched somewhere else than planned): the plan goes on from the hang.
+        if (HookGear.State(p).Tile is { } latched)
+            options = options with { StartHook = latched, StartLeftPx = p.position.X, StartTopPx = p.position.Y };
         _job = new PlanJob(here, target, profile, options, hint);
     }
 
@@ -789,6 +797,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     /// <summary>Rope rides taken by this walk (the shaft express), for the result.</summary>
     public int RopeRides { get; private set; }
+
+    /// <summary>May plan grappling-hook moves (an equipped single hook: pulls up ledges, across gaps, up shafts).</summary>
+    public bool AllowHook { get; init; } = true;
+    /// <summary>Hooks thrown by this walk's hook moves.</summary>
+    public int HooksUsed => _hooksDone + (_follower?.HookThrows ?? 0);
+    private int _hooksDone;
 
     /// <summary>Not following anything: the goal is far above / below and a rope here leads much closer to it (a main
     /// shaft): ride it in one go instead of planning window by window (<see cref="RopeExpress"/>). Once per stand.</summary>
@@ -926,6 +940,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     private void DropFollower()
     {
+        _hooksDone += _follower?.HookThrows ?? 0;
         _follower = null;
         PathOverlayState.Clear();
     }

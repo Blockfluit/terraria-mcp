@@ -1188,6 +1188,12 @@ public static class Reflexes
             return false;
         }
         bool inLava = p.lavaWet;
+        // A hook already latched or on its way (a walk's hook move: the pull toward a tile below the centre reads as
+        // falling, and thrown from a hang the body does fall until the new hook latches): a rescue throw would call it
+        // back. Seen in the engine: the rescue hooked the near plateau the moment a hook move pulled the body off its edge.
+        // (Read from the hook projectile: p.grappling[] reads empty at this point of the tick.)
+        var hookNow = LlmPlayer.Nav.HookGear.State(p);
+        if (Rescue.State == GrappleRescue.Phase.Idle && !inLava && (hookNow.Latched || hookNow.Flying)) return false;
         bool need = Rescue.State != GrappleRescue.Phase.Idle || inLava || FatalFall(p);
         if (!need) return false;
         var (fx, fy) = StateReader.StandingTile(p);

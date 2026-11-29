@@ -35,6 +35,14 @@ public readonly record struct FollowerOutput(ControlIntent Intent, FollowerStatu
 /// once high enough), a drop is run off at speed, and in the air the key stays held while the predicted landing is on
 /// the path ahead (same row, room to stop). Only when no such arc is clean (touches nothing, lands on full blocks) the
 /// careful way below is used.</item>
+/// <item>Landings flow into the next move (user report: "it knows where it is going to land and it stops at that block
+/// for a fraction of a second"): a carried arc may land on any stand of the path ahead, on the approach of the next
+/// jump or short of its stand on the same floor, and chains of drops and jumps are run through
+/// (<see cref="LandsOnRun"/>, <see cref="FlowsOn"/>); a careful landing comes down anywhere on the stands the path walks
+/// on from (<see cref="Window"/>) and settles on the side the next step leaves by (<see cref="LandingAim"/>); a drop
+/// with such a landing zone is run off at speed (<see cref="DropHasRoom"/>); a stand run past on its own row counts
+/// as done.</item>
+/// <item>Hook / HookHang: the grappling hook (<see cref="HookRide"/>, <see cref="HookSim"/>).</item>
 /// <item>Jump (|dx| ≥ 2): run to the support edge (or a wall) and take off there, hold jump to the apex, steer and
 /// brake in the air. |dx| ≤ 1: take off near the source. Landing back on the source retries (3 attempts); landing
 /// anywhere else reports NeedsReplan.</item>
@@ -120,6 +128,21 @@ public sealed class PathFollower
     private RopeClimb? _rope;
     private bool _ropeWorking;
 
+    private readonly HookStats? _hookStats;
+    /// <summary>The running Hook / HookHang step's controller (null otherwise) and whether it ended where planned.</summary>
+    private HookRide? _hookRide;
+    private bool _hookDone;
+    private int _rideThrows;
+
+    /// <summary>The player's grappling hook as the game reports it; set before every <see cref="Tick"/> (default: none).</summary>
+    public HookState Hook { get; set; }
+
+    /// <summary>Set with Stuck when a Hook / HookHang step gave up (the hook didn't latch …).</summary>
+    public string? HookFailure { get; private set; }
+    /// <summary>The running hook step's phase ("pulled by the hook" …), for progress; hooks thrown so far.</summary>
+    public string? HookPhase => _hookRide?.PhaseName;
+    public int HookThrows { get; private set; }
+
     /// <summary>Set when a RopeDown step gave up (lava / water below, rope gone, too dark …), with Stuck.</summary>
     public string? RopeFailure { get; private set; }
 
@@ -141,12 +164,15 @@ public sealed class PathFollower
     /// <param name="lavaWalk">The lava surface holds the player (<see cref="MovementProfile.LavaWalk"/>).</param>
     /// <param name="digReach">The pickaxe's reach (null: not checked, every Dig step swings).</param>
     /// <param name="cutReach">The axe's reach, for Dig steps at a cactus (null: not checked).</param>
+    /// <param name="hook">The equipped grappling hook (Hook / HookHang steps; the caller reports its state every tick
+    /// in <see cref="Hook"/>).</param>
     /// <param name="clearWebs">Swing at cobwebs on the way (<see cref="WebAhead"/>; the caller holds a tool for
     /// <see cref="ControlIntent.ClearWeb"/>).</param>
     public PathFollower(IReadOnlyList<PathStep> steps, int stuckTicks = 90, TilePoint? start = null, PlayerPhysics? physics = null,
         bool canSwim = false, bool waterWalk = false, bool lavaWalk = false, ReachSpec? digReach = null, ReachSpec? cutReach = null,
-        ReachSpec? ropeReach = null, bool clearWebs = true)
+        ReachSpec? ropeReach = null, bool clearWebs = true, HookStats? hook = null)
     {
+        _hookStats = hook;
         _clearWebs = clearWebs;
         _ropeReach = ropeReach ?? ReachSpec.Vanilla(0);
         _digReach = digReach;
@@ -272,6 +298,10 @@ public sealed class PathFollower
         _carryJump = null;
         _ride = null;
         _rideDone = false;
+        _winStep = -1;
+        _hookRide = null;
+        _hookDone = false;
+        _rideThrows = 0;
     }
 
     private static float Tx(TilePoint p) => p.X + PlayerPhysics.CenterOffset;
@@ -304,29 +334,38 @@ public sealed class PathFollower
         MoveKind.Swim => SwimReached(s.Pos, k),
         // Hanging still on the rope reads as "on the ground" (velocity 0): only the ride itself says it got off.
         MoveKind.Climb => _rideDone || (_ride == null && StandingAt(s.Pos, k) && RopeRide.Floored(k, grid)),
+        MoveKind.Hook or MoveKind.HookHang => _hookDone,
         // Falling/jumping into water: the player sinks (no swimming without Flippers), so anywhere at or below
         // the planned entry point counts; the Swim steps that follow lift it back up.
         _ when BodyInLiquid(grid, s.Pos) => Math.Abs(k.X - Tx(s.Pos)) <= ArriveTolerance && k.Y >= s.Pos.Y - ArriveTolerance,
         MoveKind.Jump or MoveKind.Fall when _airborne && Overshot(s, k) => true,
+        // A stand run past on its own row (a carried landing beyond it, on the approach of the jump that follows).
+        MoveKind.Walk or MoveKind.StepUp when Overshot(s, k) => true,
         _ => StandingAt(s.Pos, k),
     };
 
-    /// <summary>Landed from this jump / drop on its row but carried a little past it (up to 2.5 tiles, the run's way):
-    /// done. (A carried landing a few pixels beyond the arrival window used to be "not arrived" while the walk ran on
-    /// to the next jump's edge and off it.)</summary>
-    private bool Overshot(PathStep s, PlayerKinematics k)
+    /// <summary>Landed from this jump / drop on its row but carried a little past it (up to 2.5 tiles, the run's way;
+    /// before a jump on, as far as its approach goes: <see cref="ApproachExt"/>): done. (A carried
+    /// landing a few pixels beyond the arrival window used to be "not arrived" while the walk ran on to the next jump's
+    /// edge and off it.)</summary>
+    private bool Overshot(PathStep s, PlayerKinematics k) => _prev is { } p && OvershotAt(_index, p, k);
+
+    private bool OvershotAt(int i, TilePoint p, PlayerKinematics k)
     {
-        if (!k.OnGround || _prev is not { } p) return false;
+        var s = _steps[i];
+        if (!k.OnGround) return false;
         int dir = Math.Sign(s.Pos.X - p.X);
         if (dir == 0 || MathF.Abs(k.Y - s.Pos.Y) > 0.05f) return false;
         float past = (k.X - Tx(s.Pos)) * dir;
-        if (past < 0f || past > 2.5f) return false;
+        if (past < 0f) return false;
         // Only when the walk goes on the same way at speed: a short hop or a turn next needs the stand itself.
-        int i = _index + 1;
-        if (i >= _steps.Count) return false;
-        var n = _steps[i];
+        if (i + 1 >= _steps.Count) return false;
+        var n = _steps[i + 1];
         int nd = Math.Sign(n.Pos.X - s.Pos.X);
-        return nd == dir && Flowing(n, s.Pos) && !(n.Kind == MoveKind.Jump && Math.Abs(n.Pos.X - s.Pos.X) <= 1);
+        if (nd != dir || !Flowing(n, s.Pos) || (n.Kind == MoveKind.Jump && Math.Abs(n.Pos.X - s.Pos.X) <= 1)) return false;
+        float lim = 2.5f;
+        if (n.Kind == MoveKind.Jump && _grid != null) lim = Math.Max(lim, ApproachExt(_grid, s.Pos, n.Pos, dir) + ArriveTolerance);
+        return past <= lim;
     }
 
     private static bool BodyInLiquidOrLava(ITileGrid grid, TilePoint p)
@@ -371,6 +410,7 @@ public sealed class PathFollower
     private void Resync(PlayerKinematics k, ITileGrid grid)
     {
         if (_ride != null && !_rideDone) return; // on the rope: "standing" by the velocity only
+        if (Hook.Latched || Hook.Flying || (_hookRide != null && !_hookDone)) return; // on the hook: the same
         if (!RopeRide.Floored(k, grid) && k.OnGround && _index < _steps.Count && _steps[_index].Kind == MoveKind.Climb) return;
         int end = Math.Min(_steps.Count, _index + ResyncWindow);
         for (int j = end - 1; j > _index; j--)
@@ -378,7 +418,7 @@ public sealed class PathFollower
             var s = _steps[j];
             if (IsWork(s.Kind) || s.Kind == MoveKind.CloseDoor) continue;
             bool there = s.Kind == MoveKind.Swim ? Math.Abs(k.X - Tx(s.Pos)) <= ArriveTolerance && Math.Abs(k.Y - s.Pos.Y) <= ArriveTolerance
-                : StandingAt(s.Pos, k);
+                : StandingAt(s.Pos, k) || (s.Kind is MoveKind.Jump or MoveKind.Fall or MoveKind.Walk or MoveKind.StepUp && OvershotAt(j, _steps[j - 1].Pos, k));
             if (!there) continue;
             bool workPending = false;
             for (int i = _index; i < j; i++)
@@ -394,8 +434,18 @@ public sealed class PathFollower
     private FollowerStatus? Control(PathStep step, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
     {
         var prev = _prev!.Value;
+        if (Hook.Latched && step.Kind is not (MoveKind.Hook or MoveKind.HookHang))
+        {
+            // Hanging on the hook and the path goes on without it (a drop the planner found safe): jump lets go.
+            intent.Jump = !_jumpHeld;
+            return null;
+        }
         switch (step.Kind)
         {
+            case MoveKind.Hook:
+            case MoveKind.HookHang:
+                return HookStep(step, prev, k, ref intent);
+
             case MoveKind.Walk:
                 Flow(k, ref intent);
                 intent.Interact = UpcomingDoor(grid);
@@ -418,9 +468,10 @@ public sealed class PathFollower
                 else if (!k.OnGround && step.Pos.Y - prev.Y > 1)
                 {
                     // Ran off the edge at speed: keep running if the arc lands on the path ahead, else land right here.
+                    _airborne = true;
                     int fd = Math.Sign(step.Pos.X - prev.X);
                     if (Carries(k, grid, fd, RunningArc.JumpPlan.None)) Press(fd, ref intent);
-                    else SteerInto(step.Pos, k, ref intent);
+                    else Land(_index, prev, k, grid, ref intent);
                 }
                 else Flow(k, ref intent);
                 return null;
@@ -505,7 +556,7 @@ public sealed class PathFollower
             // (e.g. on a platform above the planned row).
             else if (dir != 0 && (_carryJump != null || _phys.Flight?.CanFly != true)
                      && Carries(k, grid, dir, arc with { Sustain = _sustain, Held = _jumpHeld })) Press(dir, ref intent);
-            else SteerInto(t, k, ref intent);
+            else Land(_index, s, k, grid, ref intent);
             return null;
         }
 
@@ -747,6 +798,28 @@ public sealed class PathFollower
         return null;
     }
 
+    /// <summary>A Hook / HookHang step (<see cref="HookRide"/>).</summary>
+    private FollowerStatus? HookStep(PathStep step, TilePoint from, PlayerKinematics k, ref ControlIntent intent)
+    {
+        if (step.WorkTile is not { } latch || _hookStats == null) return FollowerStatus.NeedsReplan;
+        _hookRide ??= new HookRide(from, latch, step.Pos, step.Kind == MoveKind.Hook, _phys, step.Aim, _hookStats);
+        var st = _hookRide.Tick(k, Hook, _grid!, ref intent);
+        HookThrows += _hookRide.Throws - _rideThrows;
+        _rideThrows = _hookRide.Throws;
+        switch (st)
+        {
+            case HookRideStatus.Done:
+                _hookDone = true;
+                return null;
+            case HookRideStatus.Failed:
+                HookFailure = _hookRide.Failure;
+                return FollowerStatus.Stuck;
+            case HookRideStatus.Elsewhere:
+                return FollowerStatus.NeedsReplan;
+        }
+        return null;
+    }
+
     /// <summary>Set with NeedsReplan when a Climb step gave up (couldn't grab, stalled on the rope ...).</summary>
     public string? RideFailure { get; private set; }
 
@@ -944,38 +1017,302 @@ public sealed class PathFollower
         float dist = (Tx(src) - k.X) * dir;
         if (dist > top * top / (2f * _brake) + 2f) return true;
         if (!k.OnGround || k.VelX * dir < 0.5f / PlayerPhysics.TilePx) return false;
-        return RunsOff(Cached(_grid), k, dir, drop, runEnd);
+        return RunsOff(Cached(_grid), k, dir, drop, runEnd) || DropHasRoom(drop, src, dir, top);
     }
 
-    /// <summary>The landing stands on a step of the run between <paramref name="from"/> (the jump / drop being carried)
-    /// and <paramref name="runEnd"/> (and within the resync window) on the planned landing's own row, with room to brake to
-    /// a stop before the run's end. Never for a planned landing in liquid: the planner may count on the water to break a
-    /// fall that the same drop onto ground beside it would make deadly (seen in the fuzz: carried past a 45-tile drop into
-    /// a pool onto its rim).</summary>
-    private bool LandsOnRun(RunningArc.Landing l, int from, int runEnd, int dir)
+    /// <summary>
+    /// A drop run off at speed without a predicted landing (slopes or half blocks below: <see cref="RunningArc"/>
+    /// declines): the landing window of the drop (<see cref="Window"/>: its stand and the stands the path walks on
+    /// from it, with open air above them up to the edge's height) is long enough for the whole flight at top speed plus
+    /// the room to stop. The body can then come down anywhere in it and is on the path. (The walk used to brake to a
+    /// standstill at the edge of every such 2-3 row drop: in the real-terrain fuzz ~250 of 1700 full stops.)
+    /// </summary>
+    private bool DropHasRoom(int drop, TilePoint src, int dir, float top)
     {
+        var t = _steps[drop].Pos;
+        int rows = t.Y - src.Y;
+        if (rows < 2 || rows > MaxCarryFall || t.X - src.X != dir) return false;
+        var w = Window(drop, src, _grid!, cache: false);
+        if (w.Run != dir) return false;
+        float ticks = MathF.Sqrt(2f * (rows + 1) * PlayerPhysics.TilePx / _gravityPx) + 2f;
+        return w.Hi - w.Lo >= top * ticks + top * top / (2f * _brake) + 0.5f;
+    }
+
+    /// <summary>Carried landings checked ahead of one (a chain of drops / jumps run through without stopping).</summary>
+    private const int ChainDepth = 3;
+    /// <summary>The longest fall (apex to landing, tiles) of a carried arc: far below vanilla's fall damage (25 tiles),
+    /// whatever stands the arc skips.</summary>
+    private const float MaxCarryFall = 12f;
+    private const float LandMargin = ArriveTolerance - 0.15f;
+    /// <summary>Tiles past its stand a body may land on the approach of the jump that follows (<see cref="ApproachExt"/>).</summary>
+    private const int MaxApproach = 6;
+
+    /// <summary>
+    /// The predicted landing is on the path and the walk can go on from it (user report: "it knows where it is going to
+    /// land and it stops at that block for a fraction of a second"; it used to accept only a landing on the planned
+    /// landing's own flat stretch with room to brake to a stop):
+    /// <list type="bullet">
+    /// <item>On the path: at the stand of step <paramref name="from"/> (the jump / drop being carried) or of a later step
+    /// within the resync window, flying only over plain moves the same way (never over a planned landing in liquid: the
+    /// planner may count on the water to break a fall that the same drop onto ground beside it would make deadly, seen
+    /// in the fuzz: carried past a 45-tile drop into a pool onto its rim); on the flat walked on from that stand, or on
+    /// the approach of the jump that follows it (<see cref="Stretch"/>). The arc falls at most
+    /// <see cref="MaxCarryFall"/> tiles.</item>
+    /// <item>Going on (<see cref="ContinuesFrom"/>): there is room to brake to a stop on the flat, or what comes next is
+    /// run through as well: a step up, a drop whose run-off lands on the path again (checked
+    /// <see cref="ChainDepth"/> landings deep), the next jump from its planned stand. Where the chain's depth ends, the
+    /// careful fallback itself is predicted with the follower's own steering (<see cref="BrakeFallLands"/>,
+    /// <see cref="CarefulJumpLands"/>): whatever the next decision finds, there is a way on that touches nothing.</item>
+    /// </list>
+    /// </summary>
+    private bool LandsOnRun(RunningArc.Landing l, int from, int runEnd, int dir) => LandsOnPath(l, from, dir, ChainDepth);
+
+    private bool LandsOnPath(RunningArc.Landing l, int from, int dir, int depth)
+    {
+        if (_grid == null) return false;
+        var g = Cached(_grid);
+        int i = LandingStand(g, l, from, dir);
+        return i >= 0 && ContinuesFrom(g, l.X, l.VelX, i, dir, depth);
+    }
+
+    /// <summary>The step whose stand (or stretch) the landing stands on, -1 when it is off the path.</summary>
+    private int LandingStand(ITileGrid g, RunningArc.Landing l, int from, int dir)
+    {
+        if (dir == 0 || l.FallTiles > MaxCarryFall) return -1;
         var lk = l.Kinematics;
-        var target = _steps[from].Pos;
-        if (_grid != null && BodyInLiquidOrLava(_grid, target)) return false;
-        if (MathF.Abs(lk.Y - target.Y) > 0.01f) return false;
-        int last = Math.Min(runEnd, from + ResyncWindow - 1);
-        float stopX = lk.X + dir * (l.VelX * l.VelX) / (2f * _brake);
-        if ((stopX - Tx(_steps[runEnd].Pos)) * dir > 0.3f) return false;
-        // Sliding on after touchdown must not run into a step or wall (vanilla would lift the body onto it: seen in the
-        // fuzz, a carried landing a third of a tile from a 1-tile step ended one row up, "path changed at Jump").
-        if (_grid != null)
+        int last = Math.Min(_steps.Count - 1, from + ResyncWindow - 1);
+        for (int i = from; i <= last; i++)
         {
-            float a0 = Math.Min(lk.X, stopX) - 0.2f, a1 = Math.Max(lk.X, stopX) + PlayerPhysics.HitboxWidth + 0.2f;
-            if (!RunningArc.StandClear(Cached(_grid), a0, a1, (int)MathF.Round(lk.Y))) return false;
+            var s = _steps[i];
+            if (i > from)
+            {
+                // Stands the arc flies over: only plain moves the same way.
+                if (s.Kind is not (MoveKind.Walk or MoveKind.StepUp or MoveKind.Fall or MoveKind.Jump)) return -1;
+                if ((s.Pos.X - _steps[i - 1].Pos.X) * dir <= 0) return -1;
+            }
+            if (BodyInLiquidOrLava(g, s.Pos)) return -1;
+            if (MathF.Abs(lk.Y - s.Pos.Y) > 0.01f) continue;
+            float along = (lk.X - Tx(s.Pos)) * dir;
+            if (along < -LandMargin)
+            {
+                // Short of the planned landing on its own floor: the rest is walked (as after a jump an obstacle cut short).
+                return i == from && s.Kind is MoveKind.Jump or MoveKind.Fall && along >= -(ShortExt(g, s.Pos, dir) + LandMargin) ? i : -1;
+            }
+            if (along > Stretch(g, i, dir) + LandMargin) continue;
+            return i;
         }
-        // On the stretch of the landing row the run walks from the planned landing on (one tile per step), well inside
-        // its ends: a prediction a few pixels off must still land on it.
-        int end = from;
-        while (end < last && _steps[end + 1].Pos.Y == target.Y && _steps[end + 1].Pos.X - _steps[end].Pos.X == dir
-               && _steps[end + 1].Kind is MoveKind.Walk) end++;
-        float along = (lk.X - Tx(target)) * dir, span = (Tx(_steps[end].Pos) - Tx(target)) * dir;
-        const float margin = ArriveTolerance - 0.15f;
-        return along >= -margin && along <= span + margin;
+        return -1;
+    }
+
+    /// <summary>
+    /// The landing keeps the run's speed over what comes next (a quality, not a safety check: <see cref="LandsOnRun"/>
+    /// already holds): the next jump has a running takeoff from where the body lands (or simply runs off its edge), the
+    /// next drop is run off. A landing a tile from the next ledge's wall is safe but loses all speed against it (the
+    /// careful jump there starts from a standstill), so among the takeoffs that work <see cref="RunningTakeoff"/>
+    /// prefers one that lands where the next one works too.
+    /// </summary>
+    private bool FlowsOn(ITileGrid g, RunningArc.Landing l, int from, int dir)
+    {
+        int i = LandingStand(g, l, from, dir);
+        if (i < 0) return false;
+        float x = l.X, v = l.VelX;
+        for (int guard = 0; guard < MaxLookahead; guard++)
+        {
+            int feet = _steps[i].Pos.Y;
+            int n = i + 1;
+            while (n < _steps.Count && n < i + MaxLookahead && IsFlatWalk(n, dir)) n++;
+            if (n >= _steps.Count) return true;
+            var next = _steps[n];
+            var src = _steps[n - 1].Pos;
+            int dx = next.Pos.X - src.X, dy = next.Pos.Y - src.Y;
+            if (Math.Sign(dx) != dir) return true; // a turn, a stop: nothing to keep
+            // Far enough before it that the takeoff is looked for on the way, at full speed.
+            if ((Tx(src) - x) * dir > 4f) return true;
+            switch (next.Kind)
+            {
+                case MoveKind.Jump when Math.Abs(dx) >= 2:
+                {
+                    var k = new PlayerKinematics(x, feet, v, 0f, true);
+                    if (dy >= 0 && RunningArc.Predict(g, k, dir, _phys, RunningArc.JumpPlan.None) is { } off
+                        && LandsOnPath(off, n, dir, 0)) return true;
+                    return FindTakeoff(g, k, n, src, dir, 0, false, out _, out _);
+                }
+                case MoveKind.Fall when dy > 1:
+                    return RunOffLands(g, x, v, feet, n, dir, 0);
+                case MoveKind.StepUp when Math.Abs(dx) == 1 && dy == -1:
+                case MoveKind.Fall when Math.Abs(dx) == 1 && dy == 1:
+                    x = Tx(next.Pos) - dir * ArriveTolerance;
+                    i = n;
+                    continue;
+                default:
+                    return true;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>How far past the stand of step <paramref name="i"/> (tiles, the run's way) a landing still stands on the
+    /// path: up to the next stand of a walk on the same row, or along the approach of the jump that follows.</summary>
+    private float Stretch(ITileGrid g, int i, int dir)
+    {
+        if (i + 1 >= _steps.Count) return 0f;
+        var s = _steps[i].Pos;
+        var n = _steps[i + 1];
+        int dx = n.Pos.X - s.X;
+        if (Math.Sign(dx) != dir) return 0f;
+        if (n.Kind == MoveKind.Walk && n.Pos.Y == s.Y && Math.Abs(dx) == 1) return 1f;
+        if (n.Kind == MoveKind.Jump && Math.Abs(dx) >= 2) return ApproachExt(g, s, n.Pos, dir);
+        return 0f;
+    }
+
+    /// <summary>Whole tiles past the jump source <paramref name="s"/> toward its target <paramref name="t"/> the body
+    /// can stand on the source's row (clear body; a full block or platform under the leading column, or under the
+    /// trailing one at the floor's end), short of the target's stand: the jump's approach (the follower runs it anyway: it takes off at the support's edge).</summary>
+    private int ApproachExt(ITileGrid g, TilePoint s, TilePoint t, int dir)
+    {
+        int max = Math.Min(MaxApproach, Math.Abs(t.X - s.X) - 1), a = 0;
+        for (; a < max; a++)
+        {
+            int lead = dir > 0 ? s.X + a + 2 : s.X - a - 1;
+            for (int r = s.Y - 2; r <= s.Y; r++)
+            {
+                var b = g.Get(lead, r);
+                if (b.Kind is not (TileKind.Air or TileKind.Platform) || b.Web) return a;
+            }
+            var f = g.Get(lead, s.Y + 1);
+            // Past the floor's end the body still stands with its trailing column on the last tile.
+            if (!f.IsStandable || f.IsLowTop) return a + 1;
+        }
+        return a;
+    }
+
+    /// <summary>Whole tiles short of the landing stand <paramref name="t"/> (coming from -dir) the body can stand on
+    /// its row with clear body and a full block or platform under its trailing column: at most 2, what the Jump step
+    /// walks after a short landing.</summary>
+    private static int ShortExt(ITileGrid g, TilePoint t, int dir)
+    {
+        int a = 0;
+        for (; a < 2; a++)
+        {
+            int trail = dir > 0 ? t.X - a - 1 : t.X + a + 2;
+            for (int r = t.Y - 2; r <= t.Y; r++)
+            {
+                var b = g.Get(trail, r);
+                if (b.Kind is not (TileKind.Air or TileKind.Platform) || b.Web) return a;
+            }
+            var f = g.Get(trail, t.Y + 1);
+            if (!f.IsStandable || f.IsLowTop) return a;
+        }
+        return a;
+    }
+
+    /// <summary>Step n walks on the same way from the stand before it: a walk on the level or a row up / down (a slope,
+    /// a half block), or a step up. Every such stand is on the path, so a careful landing may come down on any of them
+    /// (<see cref="Window"/>).</summary>
+    private bool WalksOn(int n, int dir) =>
+        _steps[n].Kind is MoveKind.Walk or MoveKind.StepUp && _steps[n].Pos.X - _steps[n - 1].Pos.X == dir
+        && Math.Abs(_steps[n].Pos.Y - _steps[n - 1].Pos.Y) <= 1 && (_grid == null || !BodyInLiquidOrLava(_grid, _steps[n].Pos));
+
+    private bool IsFlatWalk(int n, int dir) =>
+        _steps[n].Kind == MoveKind.Walk && _steps[n].Pos.Y == _steps[n - 1].Pos.Y && _steps[n].Pos.X - _steps[n - 1].Pos.X == dir;
+
+    /// <summary>Standing at hitbox x (tiles) on the row of step <paramref name="i"/>'s stand, moving at v (tiles/tick):
+    /// the walk can go on (see <see cref="LandsOnRun"/>).</summary>
+    private bool ContinuesFrom(ITileGrid g, float x, float v, int i, int dir, int depth)
+    {
+        for (int guard = 0; guard < MaxLookahead; guard++)
+        {
+            int feet = _steps[i].Pos.Y;
+            float limit = Tx(_steps[i].Pos);
+            int n = i + 1;
+            while (n < _steps.Count && n < i + MaxLookahead && IsFlatWalk(n, dir)) limit = Tx(_steps[n++].Pos);
+            float stopX = x + dir * (v * v) / (2f * _brake);
+            // Sliding on after touchdown must not run into a step or wall (vanilla would lift the body onto it: seen in
+            // the fuzz, a carried landing a third of a tile from a 1-tile step ended one row up, "path changed at Jump").
+            if (v * dir <= 0f || (stopX - limit) * dir <= 0.3f)
+                return RunningArc.StandClear(g, Math.Min(x, stopX) - 0.2f, Math.Max(x, stopX) + PlayerPhysics.HitboxWidth + 0.2f, feet);
+            // No room to stop on the flat: what comes next must be run through.
+            if (n >= _steps.Count) return false;
+            var next = _steps[n];
+            var src = _steps[n - 1].Pos;
+            int dx = next.Pos.X - src.X, dy = next.Pos.Y - src.Y;
+            if (Math.Sign(dx) != dir || BodyInLiquidOrLava(g, next.Pos)) return false;
+            float far = (limit - x) * dir > 0f ? limit : x;
+            if (!RunningArc.StandClear(g, Math.Min(x, far), Math.Max(x, far) + PlayerPhysics.HitboxWidth, feet)) return false;
+            switch (next.Kind)
+            {
+                case MoveKind.Jump when Math.Abs(dx) >= 2:
+                    // From its planned stand the next jump takes off as ever (running, or the careful way at the edge).
+                    if ((x - Tx(src)) * dir <= ArriveTolerance) return true;
+                    // From farther along its approach: only when running off the edge lands on the path again, or the
+                    // careful jump from right here does.
+                    if (dy >= 0 && depth > 0 && RunOffLands(g, x, v, feet, n, dir, depth - 1)) return true;
+                    return CarefulJumpLands(g, x, v, feet, src, next.Pos, n, dir);
+                case MoveKind.Fall when dy > 1:
+                    if (depth > 0 && RunOffLands(g, x, v, feet, n, dir, depth - 1)) return true;
+                    return BrakeFallLands(g, x, v, feet, src, next.Pos, n, dir);
+                case MoveKind.StepUp when Math.Abs(dx) == 1 && dy == -1:
+                case MoveKind.Fall when Math.Abs(dx) == 1 && dy == 1:
+                {
+                    // A step up / a row down in the run: onto its stand at the same speed, and on from there. The
+                    // landing itself must be well clear of a step's wall (falling against it lifts the body at once).
+                    float wall = dir > 0 ? next.Pos.X + 1 - PlayerPhysics.HitboxWidth : next.Pos.X + 1;
+                    if (next.Kind == MoveKind.StepUp && (wall - x) * dir < 0.4f) return false;
+                    x = Tx(next.Pos) - dir * ArriveTolerance;
+                    i = n;
+                    continue;
+                }
+                default:
+                    return false;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Running on from hitbox x on feet row <paramref name="feet"/> at v without jumping leaves the ground and
+    /// lands on the path again (from step <paramref name="n"/>, the drop / jump down run off).</summary>
+    private bool RunOffLands(ITileGrid g, float x, float v, int feet, int n, int dir, int depth) =>
+        RunningArc.Predict(g, new PlayerKinematics(x, feet, v, 0f, true), dir, _phys, RunningArc.JumpPlan.None) is { } l
+        && LandsOnPath(l, n, dir, depth);
+
+    /// <summary>A predicted careful landing (<see cref="BrakeFallLands"/>, <see cref="CarefulJumpLands"/>) stands in t's
+    /// landing window (<see cref="Window"/>), slow enough to stop before its far side.</summary>
+    private bool LandsAt(ITileGrid g, RunningArc.Landing? landing, TilePoint t, LandWindow win)
+    {
+        if (landing is not { } l || l.FallTiles > MaxCarryFall || BodyInLiquidOrLava(g, t)) return false;
+        if (MathF.Abs(l.Y - t.Y) > 0.01f || l.X < win.Lo - 0.03f || l.X > win.Hi + 0.03f) return false;
+        float stopX = l.X + Math.Sign(l.VelX) * l.VelX * l.VelX / (2f * _brake);
+        if (stopX < win.Lo - 0.3f || stopX > win.Hi + 0.3f) return false;
+        return RunningArc.StandClear(g, Math.Min(l.X, stopX) - 0.2f, Math.Max(l.X, stopX) + PlayerPhysics.HitboxWidth + 0.2f, t.Y);
+    }
+
+    /// <summary>What the follower does at a drop it can't run through, predicted with its own steering: brake on the
+    /// ground (toward the drop's source stand, then toward the landing column), slide off the edge, steer into the planned
+    /// landing in the air. True when that touches nothing and stands at the planned landing.</summary>
+    private bool BrakeFallLands(ITileGrid g, float x, float v, int feet, TilePoint src, TilePoint t, int n, int dir)
+    {
+        float brake = _brake, srcX = Tx(src);
+        var win = Window(n, src, g, cache: false);
+        int Key(float px, float pv, bool ground) =>
+            !ground ? WindowKey(win, px, pv, brake)
+            : SteerKey((px - srcX) * dir < ArriveTolerance ? srcX : Tx(t), px, pv, brake);
+        return LandsAt(g, RunningArc.Predict(g, new PlayerKinematics(x, feet, v, 0f, true), dir, _phys, RunningArc.JumpPlan.None,
+            RunningArc.MaxTicks, Key), t, win);
+    }
+
+    /// <summary>The careful jump (pressed now, held to the apex or the platform ceiling, steered into the target in the
+    /// air) from hitbox x on the jump's approach, predicted with the follower's own steering: touches nothing and stands
+    /// at the target.</summary>
+    private bool CarefulJumpLands(ITileGrid g, float x, float v, int feet, TilePoint src, TilePoint t, int n, int dir)
+    {
+        if (_phys.Flight?.CanFly == true || ShaftLaunch(g, src, t, dir) != 0) return false;
+        int ceiling = Pathfinder.JumpPlatformCeiling(g, src, t, 30);
+        float rel = ceiling == int.MaxValue ? float.MaxValue : ceiling * PlayerPhysics.TilePx - 2f;
+        float brake = _brake;
+        var win = Window(n, src, g, cache: false);
+        int Key(float px, float pv, bool ground) => ground ? dir : WindowKey(win, px, pv, brake);
+        return LandsAt(g, RunningArc.Predict(g, new PlayerKinematics(x, feet, v, 0f, true), dir, _phys,
+            new RunningArc.JumpPlan(0, rel, (src.Y + 1) * PlayerPhysics.TilePx), RunningArc.MaxTicks, Key), t, win);
     }
 
     /// <summary>In mid-air (or about to leave the ground) on step _index: holding the key toward dir lands on the run.</summary>
@@ -1045,20 +1382,60 @@ public sealed class PathFollower
             _tkTick = int.MaxValue;
             return Takeoff.Wait;
         }
-        int ceiling = Pathfinder.JumpPlatformCeiling(grid, s, t, 30);
+        if (FindTakeoff(cg, k, j, s, dir, ChainDepth, true, out var best, out int delay, ticksToEdge))
+        {
+            _tkStep = j;
+            _tkNone = false;
+            _tkPlan = best;
+            _tkTick = _tick + delay;
+            return _tick >= _tkTick ? Takeoff.Now : Takeoff.Wait;
+        }
+        _tkStep = j;
+        _tkNone = true;
+        _tkRetry = _tick + 6;
+        return Takeoff.Fallback;
+    }
+
+    /// <summary>
+    /// The running jump for Jump step <paramref name="j"/> from <paramref name="k"/> (on the ground, moving toward it):
+    /// for a few release heights (lowest first) the first window of at least <see cref="MinWindow"/> takeoff ticks
+    /// whose arcs land on the path (<see cref="LandsOnPath"/>, chain depth <paramref name="depth"/>); the takeoff is the
+    /// window's middle. With <paramref name="preferFlow"/> the first such window whose landing also keeps the speed over
+    /// what follows (<see cref="FlowsOn"/>) wins; without one, the first window.
+    /// </summary>
+    private bool FindTakeoff(ITileGrid cg, PlayerKinematics k, int j, TilePoint s, int dir, int depth, bool preferFlow,
+        out RunningArc.JumpPlan best, out int delay, float ticksToEdge = -1f)
+    {
+        best = default;
+        delay = 0;
+        var t = _steps[j].Pos;
+        float speed = k.VelX * dir * PlayerPhysics.TilePx;
+        if (speed < 1f) return false;
+        if (ticksToEdge < 0f) ticksToEdge = ((Tx(s) - k.X) * dir + 1f) * PlayerPhysics.TilePx / speed;
+        int ceiling = Pathfinder.JumpPlatformCeiling(cg, s, t, 30);
         float ceilPx = ceiling == int.MaxValue ? float.MaxValue : ceiling * PlayerPhysics.TilePx - 2f;
-        float need = NeedRisePx(grid, s, t, dir);
-        int horizon = Math.Min(TakeoffHorizon, (int)MathF.Ceiling(ticksToEdge) + 2);
+        float need = NeedRisePx(cg, s, t, dir);
+        int horizon = Math.Clamp((int)MathF.Ceiling(ticksToEdge) + 2, 2, TakeoffHorizon);
         float refBottom = (s.Y + 1) * PlayerPhysics.TilePx;
+        bool found = false;
+        Span<RunningArc.Landing> lands = stackalloc RunningArc.Landing[TakeoffHorizon + 2];
+        float lastRel = float.NaN;
         foreach (float extra in new[] { 4f, 8f, 12f, 18f, 26f, 40f, float.MaxValue })
         {
             float rel = extra == float.MaxValue ? ceilPx : Math.Min(ceilPx, need + extra);
+            if (rel == lastRel) continue;
+            lastRel = rel;
             var plan = new RunningArc.JumpPlan(0, rel, refBottom);
             int bestLo = -1, bestLen = 0, lo = -1;
             for (int d = 0; d <= horizon + 1; d++)
             {
-                bool ok = d <= horizon && RunningArc.Predict(cg, k, dir, _phys, plan with { Delay = d }, RunningArc.MaxTicks + d) is
-                    { Jumped: true } l && LandsOnRun(l, j, runEnd, dir);
+                bool ok = false;
+                if (d <= horizon && RunningArc.Predict(cg, k, dir, _phys, plan with { Delay = d }, RunningArc.MaxTicks + d) is
+                        { Jumped: true } l && LandsOnPath(l, j, dir, depth))
+                {
+                    ok = true;
+                    lands[d] = l;
+                }
                 if (ok && lo < 0) lo = d;
                 if (!ok && lo >= 0)
                 {
@@ -1068,16 +1445,22 @@ public sealed class PathFollower
                 }
             }
             if (bestLen < MinWindow) continue;
-            _tkStep = j;
-            _tkNone = false;
-            _tkPlan = plan;
-            _tkTick = _tick + bestLo + (bestLen - 1) / 2;
-            return _tick >= _tkTick ? Takeoff.Now : Takeoff.Wait;
+            int mid = bestLo + (bestLen - 1) / 2;
+            if (!found)
+            {
+                found = true;
+                best = plan;
+                delay = mid;
+            }
+            if (!preferFlow) return true;
+            if (FlowsOn(cg, lands[mid], j, dir))
+            {
+                best = plan;
+                delay = mid;
+                return true;
+            }
         }
-        _tkStep = j;
-        _tkNone = true;
-        _tkRetry = _tick + 6;
-        return Takeoff.Fallback;
+        return found;
     }
 
     /// <summary>Running on without jumping (a little slower or faster than now too) lands on the run.</summary>
@@ -1140,22 +1523,105 @@ public sealed class PathFollower
     /// <summary>
     /// In the air, landing matters more than stopping precisely: get the whole hitbox over the target body's two
     /// columns ([t.X, t.X + 0.75] for the left edge; a neighbouring bump would otherwise catch it) as fast as
-    /// still allows stopping before the window's far side (planned with the conservative RunSlowdown), then centre.
+    /// still allows stopping before the window's far side (planned with the conservative RunSlowdown), then settle at
+    /// <paramref name="aim"/> (the centred stance, or <see cref="LandingAim"/>).
     /// </summary>
-    private void SteerInto(TilePoint t, PlayerKinematics k, ref ControlIntent intent)
+    private void SteerInto(TilePoint t, PlayerKinematics k, ref ControlIntent intent, float? aim = null) =>
+        Press(SteerIntoKey(t, k.X, k.VelX, _brake, aim ?? Tx(t)), ref intent);
+
+    internal static int SteerIntoKey(TilePoint t, float x, float vx, float brake, float aim) =>
+        WindowKey(new LandWindow(t.X, t.X + 2f - PlayerPhysics.HitboxWidth, aim, 0), x, vx, brake);
+
+    /// <summary>Where a careful landing may touch down (hitbox left edge between Lo and Hi) and where it settles (Aim);
+    /// Run != 0: the window goes on that way over the flat the path walks next (<see cref="Window"/>), so the landing
+    /// only has to be able to stop before its far side.</summary>
+    internal readonly record struct LandWindow(float Lo, float Hi, float Aim, int Run);
+
+    /// <summary>The move key of a careful landing into <paramref name="w"/>: -1 left, +1 right, 0 none.</summary>
+    internal static int WindowKey(in LandWindow w, float x, float vx, float brake)
     {
+        bool inside = x >= w.Lo && x <= w.Hi;
+        if (inside && w.Run == 0) return SteerKey(w.Aim, x, vx, brake);
+        int dir = inside ? w.Run : x < w.Lo ? 1 : -1;
+        float room = dir > 0 ? w.Hi - x : x - w.Lo; // distance to the far side of the window
+        float allowed = MathF.Sqrt(2f * brake * Math.Max(0f, room - 0.15f));
+        return vx * dir < allowed ? dir : -dir;
+    }
+
+    /// <summary>Most flat tiles a landing window is extended over.</summary>
+    private const int MaxLandRun = 12;
+    private LandWindow _win;
+    private int _winStep = -1;
+
+    /// <summary>
+    /// The landing window of step <paramref name="i"/> (reached from <paramref name="from"/>). When the path walks on
+    /// the same way over walkable ground (Walk steps on the level or a row up / down, step-ups) the window goes on over those stands, as far
+    /// as the air above them is open up to the highest a jump from here gets: landing anywhere on that flat is on the
+    /// path (every stand there was planned), nothing can catch the body on the way down, and the speed limit of
+    /// <see cref="WindowKey"/> leaves room to stop before the flat's end. So a careful landing no longer brakes to a
+    /// stop on its exact tile when the walk goes on (user report: "it knows where it is going to land and it stops at that
+    /// block for a fraction of a second"); this is what keeps the speed where <see cref="RunningArc"/> declines to
+    /// predict (slopes and half blocks under the landing: most natural terrain).
+    /// </summary>
+    private LandWindow Window(int i, TilePoint from, ITileGrid grid, bool cache = true)
+    {
+        if (cache && _winStep == i) return _win;
+        var t = _steps[i].Pos;
         float lo = t.X, hi = t.X + 2f - PlayerPhysics.HitboxWidth;
-        if (k.X >= lo && k.X <= hi)
+        int dir = Math.Sign(t.X - from.X), n = 0;
+        if (dir != 0 && !BodyInLiquidOrLava(grid, t))
         {
-            Steer(Tx(t), k, ref intent);
-            return;
+            int top = Math.Min(from.Y, t.Y) - 10;
+            while (n < MaxLandRun && i + n + 1 < _steps.Count && WalksOn(i + n + 1, dir))
+            {
+                int col = dir > 0 ? t.X + n + 2 : t.X - n - 1; // the column the window grows into
+                bool clear = true;
+                for (int r = top; r <= _steps[i + n + 1].Pos.Y && clear; r++) clear = grid.Get(col, r) is { Kind: TileKind.Air, Web: false };
+                if (!clear) break;
+                n++;
+            }
         }
-        int dir = k.X < lo ? 1 : -1;
-        float room = dir > 0 ? hi - k.X : k.X - lo; // distance to the far side of the window
-        float allowed = MathF.Sqrt(2f * _brake * Math.Max(0f, room - 0.15f));
-        float toward = k.VelX * dir;
-        intent.Right = toward < allowed ? dir > 0 : dir < 0;
-        intent.Left = toward < allowed ? dir < 0 : dir > 0;
+        if (dir > 0) hi += n;
+        else lo -= n;
+        // No flat to go on over, but the path goes on the same way with a move that is run into (a step up, a walk down
+        // a slope, the next jump's run-up): no braking to a standstill inside the stand's own two columns either, only
+        // slow enough to stop before their far side. (Natural terrain is mostly this: in the real-terrain fuzz the walk
+        // came to a full stop on landing ~45 times per minute of walking, as in instance 0's play metrics.)
+        bool on = n == 0 && dir != 0 && i + 1 < _steps.Count && Math.Sign(_steps[i + 1].Pos.X - t.X) == dir
+                  && Flowing(_steps[i + 1], t) && !(_steps[i + 1].Kind == MoveKind.Jump && Math.Abs(_steps[i + 1].Pos.X - t.X) <= 1)
+                  && !BodyInLiquidOrLava(grid, t) && ShaftLaunch(grid, t, _steps[i + 1].Pos, dir) == 0;
+        var w = new LandWindow(lo, hi, n > 0 || on ? Tx(t) : LandingAim(i, grid), n > 0 || on ? dir : 0);
+        if (cache)
+        {
+            _win = w;
+            _winStep = i;
+        }
+        return w;
+    }
+
+    /// <summary>Steer a careful landing of step <paramref name="i"/> into its <see cref="Window"/>.</summary>
+    private void Land(int i, TilePoint from, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent) =>
+        Press(WindowKey(Window(i, from, grid), k.X, k.VelX, _brake), ref intent);
+
+    /// <summary>
+    /// Where in the landing window of step <paramref name="i"/> a careful landing settles: the side the next step leaves
+    /// by, when that is a jump taking off there or a turn back (the body used to settle in the middle, stand still, then
+    /// walk to the edge: user report "it stops at that block for a fraction of a second"). Only when the floor under that
+    /// side of the body holds it; otherwise the centred stance.
+    /// </summary>
+    private float LandingAim(int i, ITileGrid grid)
+    {
+        var t = _steps[i].Pos;
+        float centre = Tx(t);
+        if (i + 1 >= _steps.Count) return centre;
+        var n = _steps[i + 1];
+        int nd = Math.Sign(n.Pos.X - t.X);
+        if (nd == 0 || n.Kind is not (MoveKind.Jump or MoveKind.Walk or MoveKind.StepUp or MoveKind.Fall)) return centre;
+        var floor = grid.Get(nd > 0 ? t.X + 1 : t.X, t.Y + 1);
+        if (!floor.IsStandable || floor.IsLowTop || grid.Get(nd > 0 ? t.X : t.X + 1, t.Y + 1).IsLowTop) return centre;
+        if (n.Kind == MoveKind.Jump && ShaftLaunch(grid, t, n.Pos, nd) != 0) return EdgeX(t, nd);
+        // (A jump of 2+ tiles takes off 0.375 past the centred stance: JumpModel's takeoff point.)
+        return centre + nd * (n.Kind == MoveKind.Jump && Math.Abs(n.Pos.X - t.X) >= 2 ? 0.36f : 0.25f);
     }
 
     /// <summary>
@@ -1163,24 +1629,21 @@ public sealed class PathFollower
     /// sqrt(2·a·d), with a = RunSlowdown (pressing the opposite key brakes harder, 0.28 px/tick², so this stops short
     /// rather than past). Settles within <see cref="SettleDistance"/>.
     /// </summary>
-    private void Steer(float target, PlayerKinematics k, ref ControlIntent intent)
+    private void Steer(float target, PlayerKinematics k, ref ControlIntent intent) =>
+        Press(SteerKey(target, k.X, k.VelX, _brake), ref intent);
+
+    /// <summary><see cref="Steer"/>'s key: -1 left, +1 right, 0 none.</summary>
+    internal static int SteerKey(float target, float x, float vx, float brake)
     {
-        float d = target - k.X;
-        if (Math.Abs(d) <= SettleDistance && Math.Abs(k.VelX) <= StillSpeed) return;
-        int dir = d > 0 ? 1 : d < 0 ? -1 : -Math.Sign(k.VelX);
-        float toward = k.VelX * dir;
-        float allowed = MathF.Sqrt(2f * _brake * Math.Max(0f, Math.Abs(d) - 0.04f));
+        float d = target - x;
+        if (Math.Abs(d) <= SettleDistance && Math.Abs(vx) <= StillSpeed) return 0;
+        int dir = d > 0 ? 1 : d < 0 ? -1 : -Math.Sign(vx);
+        float toward = vx * dir;
+        float allowed = MathF.Sqrt(2f * brake * Math.Max(0f, Math.Abs(d) - 0.04f));
         const float band = 0.004f;
-        if (toward > allowed + band)
-        {
-            intent.Right = dir < 0;
-            intent.Left = dir > 0;
-        }
-        else if (toward < allowed - band)
-        {
-            intent.Right = dir > 0;
-            intent.Left = dir < 0;
-        }
+        if (toward > allowed + band) return -dir;
+        if (toward < allowed - band) return dir;
+        return 0;
     }
 
     // ---- stuck / invalidation ----------------------------------------------------------------------------------
@@ -1197,6 +1660,11 @@ public sealed class PathFollower
         if (s.Kind == MoveKind.Climb && _ride != null)
         {
             _noProgress = 0; // RopeRide has its own stall limits
+            return false;
+        }
+        if (s.Kind is MoveKind.Hook or MoveKind.HookHang && _hookRide != null)
+        {
+            _noProgress = 0; // HookRide has its own limits
             return false;
         }
         if (_ropeWorking && s.Kind == MoveKind.RopeDown)
@@ -1244,6 +1712,7 @@ public sealed class PathFollower
                         return true;
                 }
 
+            if (s.Kind == MoveKind.HookHang) continue; // hangs on its hook: nothing under it by design
             bool inLiquid = false, supported = false;
             for (int bx = p.X; bx <= p.X + 1; bx++)
             {

@@ -1,0 +1,105 @@
+{
+ "name": "hook: move_to up a 60-row shaft with hookable walls (zigzag hangs vs a platform pillar)",
+ "why": "a 6-wide, 60-row shaft from a cave floor to a passage at its top, known from the map (reveal_map: the way down was seen earlier), a Grappling Hook and 200 Wood Platforms: with hook moves the walk zigzags up the walls (a hang every ~13 rows: thrown from a hang the old latch lets go, so the body falls while the new hook flies) and jumps onto the passage floor; with allow_hook false it builds a platform every 3 rows. Benchmark: time, platformsUsed / hooksUsed",
+ "anchor": {
+  "dx": -1900
+ },
+ "terrain": [
+  {
+   "x1": -4,
+   "y1": -76,
+   "x2": 44,
+   "y2": 6,
+   "tile": "Stone"
+  },
+  {
+   "x1": 4,
+   "y1": -3,
+   "x2": 22,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 17,
+   "y1": -66,
+   "x2": 22,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 17,
+   "y1": -66,
+   "x2": 34,
+   "y2": -61,
+   "clear": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "clear_inventory": true,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "items": [
+   {
+    "name": "Grappling Hook"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   }
+  ],
+  "x": 6,
+  "y": -1,
+  "forget_map": true,
+  "reveal_map": {
+   "x1": -4,
+   "y1": -76,
+   "x2": 44,
+   "y2": 6
+  }
+ },
+ "settle_s": 2,
+ "report": true,
+ "print_result": true,
+ "print_metrics": true,
+ "benchmark": {
+  "repeat": 3,
+  "step": 1,
+  "variants": [
+   {
+    "label": "hook moves"
+   },
+   {
+    "label": "allow_hook false",
+    "params": {
+     "allow_hook": false
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Grappling Hook"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 30,
+    "y": -61,
+    "allow_dig": false
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}
