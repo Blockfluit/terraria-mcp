@@ -1,6 +1,7 @@
 using LlmPlayer.Core.Combat;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
+using LlmPlayer.Core.Observe;
 using LlmPlayer.Observe;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -105,6 +106,30 @@ public static class CombatKit
     /// fatal drop a flyer can reach the player mid-jump over it (<see cref="RimGuard.FlyerAlertTiles"/>).</param>
     public readonly record struct DefendView(NPC? Target, bool Danger, List<NPC> Nearby, float NearestFlyer = float.PositiveInfinity);
 
+    /// <summary>Every visible hostile projectile that does damage, as <see cref="EnemyMotion"/> (tiles), with its fall
+    /// estimated from last tick's vertical speed (<paramref name="seen"/>: the caller's per-projectile memory, sized
+    /// Main.maxProjectiles + 1; stingers drop after a few ticks). Fair: only projectiles on screen and lit.</summary>
+    public static List<EnemyMotion> HostileShots(Player p, (uint Tick, int Type, int Identity, float VY)[] seen, ScreenRect screen)
+    {
+        var shots = new List<EnemyMotion>();
+        foreach (var pr in Main.projectile)
+        {
+            if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
+            var last = seen[pr.whoAmI];
+            float vy = pr.velocity.Y / 16f;
+            float g = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity
+                ? ProjectileThreats.EstimateGravity(vy, last.VY) : 0f;
+            seen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vy);
+            shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
+                pr.velocity.X / 16f, vy, g, MaxFall: 1f, GroundFriction: 0f));
+        }
+        return shots;
+    }
+
+    /// <summary>Hostiles that hurt from afar with projectiles (<see cref="ThreatRules.RangedShooterDefendTiles"/>): the
+    /// Underworld's Demons and Voodoo Demons (sickles through blocks) and Fire Imps (burning spheres).</summary>
+    public static bool IsShooter(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp;
+
     /// <summary>Hostiles this close (tiles) are forecast by auto-defend's evasion.</summary>
     public const float DodgeTiles = 16f;
 
@@ -127,9 +152,10 @@ public static class CombatKit
             if (n.noGravity && d < flyer) flyer = d;
             if (d <= ThreatRules.DangerTiles) danger = true;
             int sinceContact = TicksSinceContact(n);
-            if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact)) continue;
+            bool shooter = IsShooter(n);
+            if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact, shooter)) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
-            float score = ThreatRules.Priority(d, closing);
+            float score = ThreatRules.Priority(d, closing, shooter);
             if (score >= bestScore) continue;
             if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
             best = n;

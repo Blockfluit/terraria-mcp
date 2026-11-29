@@ -43,6 +43,7 @@ class Bridge {
           if (!line.trim()) continue;
           const m = JSON.parse(line);
           if (m.id !== undefined) { this.pending.get(m.id)?.(m); this.pending.delete(m.id); }
+          else if (m.event && this.trace) this.trace.push({ wall: Date.now(), ...m });
         }
       });
     });
@@ -90,6 +91,7 @@ async function runScenario(b, sc) {
   if (!status.world) throw new Error(`port ${b.port}: not in a world`);
   const a = anchorFor(status.world, sc.anchor);
   const T = (v) => translate(v, a.x, a.y);
+  if (process.env.ENGINE_TRACE) b.trace = [];
   const ctl = await b.ok("request_control");
   if (ctl.driver !== "ai") throw new Error(`request_control refused: ${JSON.stringify(ctl)}`);
   await b.call("cancel_task");
@@ -159,6 +161,15 @@ async function runScenario(b, sc) {
   // Benchmarks ("report": true): what god mode counted and the bosses' life left (docs/FAST-DEV.md).
   const metrics = sc.report ? { ...metricsOf(endStatus.god, state.boss), task: report ? `${report.name} ${report.status}${report.reason ? `: ${report.reason}` : ""}` : undefined,
     used: itemsBefore ? ((after) => ({ platforms: itemsBefore.platforms - after.platforms, blocks: itemsBefore.blocks - after.blocks }))(buildItemsOf(inventory)) : undefined } : undefined;
+  // ENGINE_TRACE=<dir>: every bridge event of the run plus the death and the last hits, one JSON file per run (debugging).
+  if (b.trace) {
+    const dir = process.env.ENGINE_TRACE;
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `${(sc.label ?? sc.name).replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}-${Date.now()}.json`;
+    fs.writeFileSync(path.join(dir, name), JSON.stringify({ name: sc.name, label: sc.label, deathsAfter, at: { x: state.x - a.x, y: state.y - a.y },
+      lastDeaths: state.lastDeaths, god: endStatus.god, report, anchor: a, events: b.trace }, null, 1));
+    b.trace = [];
+  }
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
   // no_spawns is a per-scenario setting: never let it leak into the next scenario.

@@ -87,9 +87,12 @@ public static class PlatformPlan
     /// <see cref="Coverage"/> (capped at <paramref name="coverageCap"/> so a far spot isn't preferred for a
     /// marginal gain), then the smallest Manhattan distance from <paramref name="player"/>, then the leftmost/topmost.
     /// Null if no spot qualifies (e.g. a bridge whose start hangs over a chasm: walk there with building allowed).
+    /// <paramref name="minGap"/> &gt; 0 (the target hangs over lava or a deadly drop, <see cref="BridgeTip"/>): only spots
+    /// with at least that many tiles between the body and the target's column (<see cref="BridgeTip.Gap"/>), so the
+    /// player never stands on the bridge's newest tile.
     /// </summary>
     public static TilePoint? BestStand(ITileGrid grid, TilePoint player, IReadOnlyList<TilePoint> upcoming, ReachSpec reach,
-        bool solid, float margin = 1f, int searchRadius = 8, int coverageCap = 6)
+        bool solid, float margin = 1f, int searchRadius = 8, int coverageCap = 6, int minGap = 0)
     {
         if (upcoming.Count == 0) return null;
         var target = upcoming[0];
@@ -101,6 +104,7 @@ public static class PlatformPlan
             {
                 var s = new TilePoint(x, y);
                 if (solid && InBody(s, target)) continue;
+                if (minGap > 0 && BridgeTip.Gap(s, target) < minGap) continue;
                 if (!Reach.FromStand(s, target, reach, margin) || !Pathfinder.CanStand(grid, s)) continue;
                 bool above = y < target.Y;
                 int cover = Math.Min(coverageCap, Coverage(s, upcoming, reach, solid, margin));

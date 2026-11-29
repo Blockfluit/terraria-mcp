@@ -347,19 +347,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         int? minionId = _focus.Tick(contenders);
         // Visible hostile projectiles coming at the player (stingers): evasion keeps clear of them too.
-        var shots = new List<EnemyMotion>();
-        foreach (var pr in Main.projectile)
-        {
-            if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
-            // Its fall from last tick's vertical speed (stingers drop after a few ticks); only seen projectiles.
-            var seen = _shotSeen[pr.whoAmI];
-            float vy = pr.velocity.Y / 16f;
-            float g = seen.Tick == Main.GameUpdateCount - 1 && seen.Type == pr.type && seen.Identity == pr.identity
-                ? ProjectileThreats.EstimateGravity(vy, seen.VY) : 0f;
-            _shotSeen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vy);
-            shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
-                pr.velocity.X / 16f, vy, g, MaxFall: 1f, GroundFriction: 0f));
-        }
+        var shots = CombatKit.HostileShots(p, _shotSeen, screen);
         if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f));
 
         bool los = CombatKit.LineOfSight(p, npc);
