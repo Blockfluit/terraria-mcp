@@ -93,7 +93,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private MineTask? _unguard;
     private int _guardsPlaced;
 
-    /// <summary>seal_liquid: solid blocks may go on tiles right above water, honey or lava (default: skipped).</summary>
+    /// <summary>seal_liquid: solid blocks may go on tiles right above water or honey (default: skipped).</summary>
     private readonly bool _sealLiquid;
 
     /// <summary>Skip reason for a solid block on (x, y) right above liquid the player can see: it would close the
@@ -106,7 +106,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     {
         if (!WorldGen.InWorld(x, y + 1, 10)) return false;
         var t = new Observe.GameTileGrid(p).Get(x, y + 1);
-        return t.Kind is Core.Grid.TileKind.Water or Core.Grid.TileKind.Honey or Core.Grid.TileKind.Lava || t.ThinLiquid;
+        // Water/honey only: a hellbridge of blocks over lava is wanted (nobody swims up through lava).
+        return t.Kind is Core.Grid.TileKind.Water or Core.Grid.TileKind.Honey || t.ThinLiquid;
     }
 
     private bool Seals(Player p, TilePoint t) =>
@@ -494,7 +495,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         // The walk builds with the requested item only, so where it bridges along the row the row is that item.
         bool platforms = _anyPlatform || TileID.Sets.Platforms[Math.Max(0, new Item(_itemType).createTile)];
         _move = new MoveToTask(goal, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name)
-            { BuildOnly = Qualifies, BuildOnlyPlatforms = platforms };
+            { BuildOnly = Qualifies, BuildOnlyPlatforms = platforms, SealLiquid = _sealLiquid };
         ControlState.Pending = default;
     }
 

@@ -2,7 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace LlmPlayer.Core.Tasks;
 
-public enum GameTaskStatus { Running, Succeeded, Failed, Cancelled }
+/// <summary>Paused: only a run_plan paused by pause_on or a step guard (resume_plan continues it); no task pauses.</summary>
+public enum GameTaskStatus { Running, Succeeded, Failed, Cancelled, Paused }
 
 /// <param name="Result">Optional structured outcome of the task (e.g. talk_to_npc's chat and shop), serialized as
 /// <c>result</c> only when set. Reaches the LLM via get_task / wait_for_task and the <c>task_finished</c> event.</param>
@@ -57,6 +58,34 @@ public sealed class TaskRunner<TCtx>
     {
         Cancel("replaced", ctx);
         _task = task;
+        _deathsAtStart = Deaths;
+    }
+
+    /// <summary>The reason every task ends with when the player dies (the respawn plan starts its own tasks after).</summary>
+    public const string DiedReason = "player_died";
+
+    /// <summary>Deaths seen so far (<see cref="NoteDeath"/>). A task belongs to the life it was started in.</summary>
+    public int Deaths { get; private set; }
+    private int _deathsAtStart;
+
+    /// <summary>The player died: the running task (whatever it is, sub-walks included) ends, cancelled with
+    /// <see cref="DiedReason"/>.</summary>
+    public void NoteDeath(TCtx ctx)
+    {
+        Deaths++;
+        Cancel(DiedReason, ctx);
+    }
+
+    /// <summary>
+    /// Every tick before the task ticks: a task never runs while the player is dead, nor into a later life (a death
+    /// that <see cref="NoteDeath"/> missed, or a task started while dead: seen in game, a place sent while dead walked
+    /// the respawned bot back toward its target). Cancels with <see cref="DiedReason"/>; returns whether it did.
+    /// </summary>
+    public bool EndIfDead(bool dead, TCtx ctx)
+    {
+        if (_task == null || (!dead && Deaths == _deathsAtStart)) return false;
+        Cancel(DiedReason, ctx);
+        return true;
     }
 
     public void Tick(TCtx ctx)

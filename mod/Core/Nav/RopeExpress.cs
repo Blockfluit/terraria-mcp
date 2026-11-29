@@ -62,11 +62,20 @@ public static class RopeExpress
             int rt = probe, rb = probe;
             while (here.Y - rt < MaxRows && g.Get(col, rt - 1).Rope) rt--;
             while (rb - here.Y < MaxRows && g.Get(col, rb + 1).Rope) rb++;
+            int c0 = col;
+            if (dir > 0) rb = RopeRide.BottomAcrossGaps(r => g.Get(c0, r).Rope, rb, MaxRows); // short gaps slid across
             for (int h = col - 1; h <= col; h++)
             {
                 if (Math.Abs(h - here.X) > 2 || !BodyOpen(g, h, here.Y)) continue;
                 if (h - here.X == 2 * Math.Sign(h - here.X) && !BodyOpen(g, here.X + Math.Sign(h - here.X), here.Y)) continue;
                 if (h == col && g.Get(col + 1, probe).Rope) continue; // RopeRide.RopeColumn would read col + 1
+                // No floor under the hanging body and a miss is fatal: the centre must reach the rope's column before the
+                // body leaves the edge (a little steering in the air allowed).
+                if (!Supported(g, h, here.Y) && RopeRide.DropRows(g, h, here.Y, safeFall) > safeFall)
+                {
+                    int y1 = here.Y + 1;
+                    if (!RopeRide.CentreReachesRopeBeforeEdge(c => g.Get(c, y1).IsStandable, here.X + 0.15f, RopeRide.HangLeft(col, h), col)) continue;
+                }
                 var r = Scan(g, here, goal, dir, col, h, rt, rb, safeFall);
                 if (r != null && (best == null || Math.Abs(r.Exit.Y - goal.Y) < Math.Abs(best.Exit.Y - goal.Y))) best = r;
             }

@@ -168,6 +168,8 @@ client anyway, which is what a test instance with `render off` is.
   get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
+- `hook: "none" | "Grappling Hook"`: empties (or fills) the grappling hook slot, e.g. a fall test without the grapple
+  rescue reflex.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
   slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
 - `downed_plantera` / `downed_golem: true|false`: the world's defeated flags (the Lihzahrd Altar and Door need Plantera
@@ -208,6 +210,8 @@ instances in parallel. A scenario:
             "buff": "Water Walking", "inventory": {"Life Crystal": ">=1"}, "reason_contains": "..."}}
 ```
 
+- `expect.recent_contains` / `expect.recent_excludes`: text the final get_state's recent events must / must not
+  include (a string or a list; e.g. a reflex that must not have fired).
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
   `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
   `expect.min_breath_pct: ">=40"`: the lowest breath the runner saw while the steps ran (it polls get_state on every
@@ -240,8 +244,9 @@ instances in parallel. A scenario:
   `check_biome` between actions; it fails the scenario (a benchmark only notes it on the BENCH line).
   `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons
-  spawn off screen. `{"await": "time", "timeout_s": 60}` just lets 60 game seconds pass with no task (the reflexes
-  keep running: e.g. surfacing that holds the controls longer than a `wait` task would allow).
+  spawn off screen. `{"await": "time", "timeout_s": 20}` just lets the game run that long (a step before it with
+  `"wait": false` keeps running; with ENGINE_TRACE its path is traced; with no task the reflexes keep running, e.g.
+  surfacing that holds the controls longer than a `wait` task would allow).
 - `"bench_items": ["Soul of Flight", "Feather"]` (benchmarks): each BENCH line adds how many of each the run gained
   (inventory after minus before) and the table a mean `items gained / run` column. A scenario whose setup starts an
   `invasion` adds `invasion N% left` per run and `invasions beaten` / `invasion left %` columns.
@@ -280,8 +285,16 @@ instances in parallel. A scenario:
   platform bridge by a surface Corruption, waves of Eaters of Souls, Devourers, zombies, demon eyes every 20 s, plus
   natural spawns) and `31-night-shelter.json` (the same night after `shelter` box / hole / box on the bridge). Running without files runs every scenario, benchmarks
   included (hours): pass the files or a `--filter` for the pass/fail set (01-08).
-- The bridge serves ONE client: any other connection to the same port (call.mjs, `instance.sh status`) drops the
-  runner's; the runner then fails that scenario and reconnects for the next. Don't poke an instance mid-run. Polls
+- The bridge has ONE controlling client ([MCP.md, Bridge clients](MCP.md#bridge-clients)): a read-only call (call.mjs
+  `get_*`, `find`, `check_*`, or `--read`, which say `hello {role: "read"}`) runs next to the runner without disturbing
+  it, but any connection that sends an action (call.mjs actions, `instance.sh status --probe`) takes over and drops the
+  runner's; the runner then fails that scenario and reconnects for the next. Don't act on an instance mid-run.
+- Plans (scenarios `100`-`108`): a step `"think_s": 3` waits that many game seconds before its call (an LLM thinking;
+  `100-plan-six-steps-separate-think3` vs `100-plan-six-steps` measures what `run_plan` saves); runner-side waits
+  `{"await": "plan_step", "step": 2}` (until that plan step runs), `{"await": "plan_paused"}` and `{"await": "task_done"}`
+  (the report is then the plan's); `expect.plan_steps: ["done:move_to", "skipped:mine", ...]` checks each step's
+  status:method; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
+  during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
@@ -339,6 +352,17 @@ Skull crafted and equipped.
 (RopeDown step); the same drop with a Cloud in a Bottle and no rope (the fall-break jump), and a control with nothing
 (refused). `84-hellevator-rope`: scenario 60 with 300 Rope and only 20 platforms (rope through the roof, platforms
 from the rope over the lava basin).
+`86-hellevator-fall-rope` (pass/fail, user request "a continuous shaft and maybe rope at the end", wiki
+Guide:Hellevator): move_to from 3 columns beside the mouth of a dug, map-known 300-row 2-wide column with 13 rows of rope
+at its bottom must fall it in one go (`ShaftFall`, result `shaftFalls` ≥ 1) and grab the rope: 0 damage (life 400),
+~10 game s. The composed hellevator flow (docs/playbooks/hellevator.md) is benchmarked by
+`node scripts/engine-test/flows/hellevator.mjs --port P [--old] [--runs N] [--descent-only]` on
+`flows/hellevator-column.json` (500 rows under an obsidian shell: a 13-row cave, a 6-tile and a 55-tile water pocket in
+the column with a lit cave below-left, a lake beside the column, a 41-row cave across it, lava 2 columns away and lava
+touching it, sand): it calls dig_column and, on each stop, what the playbook says (drain / wall_liquid / drops:"rope" /
+lava_margin / drain lava), then moves the player beside the mouth (dev teleport) and times move_to to the bottom. BENCH
+line: columns the body used outside the column (sampled every 250 ms; drain walks listed apart), calls, game seconds
+digging / draining / descending, damage, items used; `--old` runs dig_shaft (rope all the way) instead.
 `60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
 into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
 weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);
@@ -371,6 +395,27 @@ Platinum Bow, attack all 90 s vs auto-defend; read kills, dealt, uptime, damage,
 Bane had 16-25 % uptime and died 2 of 3 times in the dodge case; after, 93-94 % and no deaths (bow 39 → 93 % in the
 crowd). `89-boss-eye-king-slime-weapon-layer` (benchmark): Eye of Cthulhu at night / King Slime by day on a lit floor,
 90 s, bow and sword: the regression check for boss fights.
+`99-reach-*` (pass/fail, user report "auto defense triggers even though the enemy can't physically reach me since
+there is a wall in between"): zombies behind 1-wide walls (wait with Light's Bane / Wooden Bow, move_to), outside a
+closed room with a closed door (wait, move_to), across a 12-wide 10-deep chasm (wait, move_to with a bow: passing fire
+may shoot) and in a lit cave under a 1-thick floor: `auto-defend.ticks` must stay 0 (metrics), no recent event may
+contain "auto-defend vs" / "can't reach them" / "paused" (`expect.recent_excludes`), and with melee no hittable ticks;
+the `-control` files (a 3-tall opening at the wall's foot, the doorway open, a 3-wide hole they jump) must engage
+(`auto-defend.ticks >= 60`). Before the fix (feat/v1 3d49279) all 8 non-control scenarios failed (auto-defend
+211-568 ticks); after, 0. Core: `Reachability` (bounded search, `CombatKit.CanReach`, cached 12 ticks per NPC).
+`99-pickup-under-attack-{sword,bow}` (pass/fail) / `-bench` (instance 0, user watching: pick_up_items went on
+collecting with "attack uptime 0% (hittable 1091 ticks, weapon used 0)"): 8 drops on a sky floor, 4 zombies + 2
+Goblin Archers arriving; auto-defend must take over (`auto-defend.ticks >= 60`) and the pickups finish. The game's
+cause was DefendStall: a defence whose hits didn't land for 4 s released its task, and projectile hits never counted
+as useful, so archers kept it released; now a target in reach or a contact hit within 2 s
+(`ThreatRules.ReachContactTicks`) never stalls. Bench (3 runs, god counters reset): damage sword 6 → 10, bow 24 → 23
+(this layout fights on both builds); `89-goblin-*` auto-defend variants unchanged within noise (uptime 89-93 %).
+`99-rim-edge-attackers-bench` (instance 0: a Nymph and a Giant Shelly at a lake edge, "rim_back_off edgeLeft 3" over
+and over alternating with the defence, 28 engagements, death): a cliff with 3 tiles of floor to a fatal drop, Giant
+Shelly + Nymph + 2 zombies, wait 30 s with Light's Bane. `RimBackOffGate`: one back-off per episode, stopped by a hit,
+the attacker close on that side, safe floor or 90 ticks; none restarts for 240 ticks. Before (3d49279) → after, 3 runs:
+damage 156 → 35-56, hits 7.7 → 1.3-2.7, auto_defend engagements 18-30 → 3-8. `33-bench-chasm-eaters-rim` (5 runs,
+mortal): sword 2 → 3 deaths (damage 82 → 109; feat/v1 already loses 2 of 5 there), bow 0 → 0.
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.
@@ -378,6 +423,17 @@ Measured (5 runs each): platforms 8.8 hits, 1 death, ~81 s (the breakthrough's ~
 open cavern is the exposure); rope 4.0 hits, 0 deaths, ~45 s. Tried and dropped (no gain within the noise): holding
 at the shaft's mouth until the flyers are cleared (7.6 hits, 1 death, and the 20 s stall watchdog cancelled 4 of 5
 runs), swinging the sword at Demons inside the rock (9.4 hits, 0 deaths, ~90 s).
+`100-underworld-waves-{open,roof}-{idle,mine,place}` (benchmark, the instance-0 deaths at the Underworld roof: Musket
+auto-defend, place/mine tasks, Demon Sickles / Burning Spheres / Hellbats over 15-30 min): 300 life, gold armour (18
+defense), Lesser Healing Potions, a wave every 60 s for 5 game minutes (Hellbat + Demon, Fire Imps, a Voodoo Demon),
+Musket / Platinum Bow + Wooden Arrows / Light's Bane, natural spawns off, 3 runs; "open" = on the cavern floor,
+"roof" = at the bottom of a roped shaft whose floor is the cavern's roof (roof-idle also: `window` = shelter box with
+window down first, `descend` = explore down through the roof, then fight below). Numbers: docs/playbooks/underworld-arrival.md.
+`101-underworld-roof-*` (pass/fail, the instance-0 stall "drop 25" / "lava below" at the roof): explore down and
+dig_shaft from 30 rows above a 4-row ash roof over a shallow cavern with lava under the shaft, or a 28-deep cavern over
+a lava sea: rope through the roof, stand on 2 platforms 3 rows above the lava, unhurt (before: a 33-column sidestep
+tunnel through the rock, or climbing back out). Their shell is Lihzahrd Brick: an Obsidian shell was dug through into
+the world copy's own Underworld once.
 `96-craft-full-inventory*` / `97-place-*` (pass/fail, instance 0 during a Goblin Army: craft with 0 free slots put 99
 Torches and a Work Bench on the ground while reporting them produced; place Work Bench on the grass floor row and on
 sunflowers was refused as "holds a protected object"): craft with all 50 slots full is refused before anything is used

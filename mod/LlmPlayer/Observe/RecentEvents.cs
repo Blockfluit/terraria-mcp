@@ -16,6 +16,11 @@ public static class RecentEvents
 
     public static void Add(string message, bool sticky = false) => Log.Add(message, sticky);
 
+    /// <summary>Hits the local player took this session, and the last one ("12 damage from Zombie"): run_plan's
+    /// stop_on "hit" compares the counter with its value when the plan started.</summary>
+    public static int HitCount { get; internal set; }
+    public static string? LastHit { get; internal set; }
+
     public static List<DeathView> DeathsView() => Deaths.View(Main.GameUpdateCount);
 }
 
@@ -66,6 +71,8 @@ public sealed class RecentEventsPlayer : ModPlayer
         Hits.Enqueue($"{info.Damage} from {source} ({Player.statLife}/{Player.statLifeMax2}) at ({hx},{hy}) {GameClock.Format(Main.dayTime, Main.time)}");
         while (Hits.Count > HitsKept) Hits.Dequeue();
         PlayMetricsHost.NoteHit(Player, info);
+        RecentEvents.HitCount++;
+        RecentEvents.LastHit = $"{info.Damage} damage from {source} ({Player.statLife}/{Player.statLifeMax2} life)";
         BridgeSystem.Emit(EventNames.TookDamage,
             new { Amount = info.Damage, Source = source, Life = Player.statLife, LifeMax = Player.statLifeMax2 });
     }

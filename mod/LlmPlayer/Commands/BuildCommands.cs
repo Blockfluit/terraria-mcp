@@ -52,7 +52,7 @@ public static class BuildCommands
                 throw new CommandError(ErrorCodes.BadParams, $"clear_above must be 0..{BridgeCorridor.MaxRows}");
             if (clearAbove > 0 && rows > 1) throw new CommandError(ErrorCodes.BadParams, "clear_above works on a single row (rows 1)");
             bool sealLiquid = Params.Bool(p, "seal_liquid", false);
-            // A solid block right above water/lava closes the surface (a swimmer can't come up through it; platforms
+            // A solid block right above water/honey closes the surface (a swimmer can't come up through it; platforms
             // it can): skipped unless asked for (the task skips them too, as it gets there).
             int overLiquid = 0;
             if (!sealLiquid && !anyPlatform && type > 0 && new Item(type).createTile is int ct && ct >= 0 && Main.tileSolid[ct] && !Main.tileSolidTop[ct])

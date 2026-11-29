@@ -1,0 +1,125 @@
+{
+ "name": "explore down to the Underworld roof over a shallow cavern with lava under the shaft (rope)",
+ "why": "instance-0: at the roof the own column read 'lava below' / 'drop 25' and explore never went in; a rope from the roof goes down and stops above the lava",
+ "anchor": {
+  "above_bottom": 185
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -34,
+    "y1": -12,
+    "x2": 34,
+    "y2": 62,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -32,
+    "y1": -10,
+    "x2": 32,
+    "y2": 60,
+    "clear": true
+   },
+   {
+    "x1": -32,
+    "y1": 0,
+    "x2": 32,
+    "y2": 26,
+    "tile": "Stone"
+   },
+   {
+    "x1": -32,
+    "y1": 27,
+    "x2": 32,
+    "y2": 30,
+    "tile": "Ash"
+   },
+   {
+    "x1": -32,
+    "y1": 47,
+    "x2": 32,
+    "y2": 60,
+    "tile": "Ash"
+   },
+   {
+    "x1": -6,
+    "y1": 44,
+    "x2": 8,
+    "y2": 47,
+    "clear": true
+   },
+   {
+    "x1": -6,
+    "y1": 44,
+    "x2": 8,
+    "y2": 47,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Wood Platform",
+    "count": 30
+   },
+   {
+    "name": "Stone Block",
+    "count": 150
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Rope",
+    "count": 300
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 60
+   },
+   "timeout_s": 300
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "near": {
+   "x": 1,
+   "y": 44,
+   "tol": 14
+  }
+ }
+}

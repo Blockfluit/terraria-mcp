@@ -34,6 +34,7 @@ public sealed class PauseWhenIdle : ModSystem
         && ControlState.Driver == Driver.Ai
         && Main.LocalPlayer is { active: true, dead: false }
         && TaskHost.Runner.IsIdle
+        && !PlanRunner.Running // between two plan steps the runner is idle for a tick
         && !Reflexes.Defending
         && !Reflexes.Surfacing;
 

@@ -72,6 +72,10 @@ public sealed record PathResult(
     /// <summary>Moves the search dropped because they would stay under water/honey longer than breath allows.</summary>
     public int BreathCuts { get; init; }
 
+    /// <summary>Block placements the search dropped because they would seal a water/honey surface
+    /// (<see cref="MovementProfile.SealLiquid"/>).</summary>
+    public int SealCuts { get; init; }
+
     /// <summary>Success: the most path steps in a row with the head under water/honey (honey counts twice).</summary>
     public int MaxSubmergedRun { get; init; }
 

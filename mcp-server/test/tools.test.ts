@@ -56,6 +56,8 @@ describe("registerTools", () => {
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
         "build_house", "check_housing", "shelter", "check_biome", "plant", "get_metrics",
+        "dig_column", "drain", "get_playbook",
+        "run_plan", "edit_plan", "cancel_plan", "resume_plan", "get_plan",
       ].sort(),
     );
   });
@@ -179,6 +181,33 @@ describe("registerTools", () => {
     expect(res.content[0].text).toContain("Insert");
   });
 
+  it("get_playbook lists the playbooks and returns one's Markdown, without calling the mod", async () => {
+    const conn = new FakeConn();
+    const client = await setup(conn);
+    const list = JSON.parse((await call(client, "get_playbook")).content[0].text);
+    expect(list.playbooks).toContainEqual({ name: "hellevator", title: expect.stringContaining("hellevator") });
+    const pb = JSON.parse((await call(client, "get_playbook", { name: "Hellevator" })).content[0].text);
+    expect(pb.name).toBe("hellevator");
+    for (const w of ["dig_column", "drain", "Recall Potion", "wall_liquid", "rope_bottom"]) expect(pb.text).toContain(w);
+    const bad = await call(client, "get_playbook", { name: "nope" });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain("hellevator");
+    expect(conn.calls).toHaveLength(0);
+  });
+
+  it("dig_column and drain point to the playbook and forward their params", async () => {
+    const conn = new FakeConn(() => ({ started: true }));
+    const client = await setup(conn);
+    const tools = (await client.listTools()).tools;
+    for (const n of ["dig_column", "drain"]) expect(tools.find((t) => t.name === n)!.description).toContain("get_playbook");
+    await call(client, "dig_column", { x: 100, to_y: 900, width: 3, drops: "rope" });
+    expect(conn.calls.at(-1)).toEqual({ method: "dig_column", params: { x: 100, to_y: 900, width: 3, drops: "rope" } });
+    const half = await call(client, "drain", { x: 1, y: 2, dump_x: 5 });
+    expect(half.isError).toBe(true);
+    await call(client, "drain", { x: 1, y: 2, method: "channel", column_x: 100 });
+    expect(conn.calls.at(-1)).toEqual({ method: "drain", params: { x: 1, y: 2, method: "channel", column_x: 100 } });
+  });
+
   it("wait_for_task polls until succeeded", async () => {
     let polls = 0;
     const conn = new FakeConn((method) => {
@@ -196,6 +225,50 @@ describe("registerTools", () => {
     const body = JSON.parse(res.content[0].text);
     expect(body.timed_out).toBe(false);
     expect(body.report).toMatchObject({ name: "move_to", status: "succeeded" });
+  });
+
+  it("run_plan forwards steps, guards and conditions; refuses unknown methods without calling the mod", async () => {
+    const conn = new FakeConn(() => ({ started: true, task: "run_plan", steps: 2, version: 1 }));
+    const client = await setup(conn);
+    const steps = [
+      { method: "move_to", params: { x: 10, y: 20 } },
+      { method: "mine_vein", params: { x: 11, y: 22 }, when: { life_above: 0.5, max_age_s: 60 }, on_guard_fail: "skip" },
+    ];
+    const res = await call(client, "run_plan", { steps, stop_on: ["life_below:0.4"], pause_on: ["hit"], name: "iron" });
+    expect(res.isError).toBeFalsy();
+    expect(conn.calls[0]).toEqual({ method: "run_plan", params: { steps, stop_on: ["life_below:0.4"], pause_on: ["hit"], name: "iron" } });
+    const bad = await call(client, "run_plan", { steps: [{ method: "dev_setup" }] });
+    expect(bad.isError).toBe(true);
+    expect(conn.calls.length).toBe(1);
+  });
+
+  it("run_plan and the prompts tell the LLM to batch obvious sequences", async () => {
+    const client = await setup(new FakeConn());
+    const tools = (await client.listTools()).tools;
+    const d = tools.find((t) => t.name === "run_plan")!.description!;
+    expect(d).toContain("NO round trip");
+    expect(d).toContain("dig_shaft");
+    expect(d).toContain("pause_on");
+    expect(tools.find((t) => t.name === "get_plan")!.annotations?.readOnlyHint).toBe(true);
+    expect(SERVER_INSTRUCTIONS).toContain("run_plan");
+  });
+
+  it("edit_plan needs steps with replace_from/insert_at and forwards if_version", async () => {
+    const conn = new FakeConn(() => ({ edited: true, version: 2 }));
+    const client = await setup(conn);
+    expect((await call(client, "edit_plan", { if_version: 1, replace_from: 3 })).isError).toBe(true);
+    expect((await call(client, "edit_plan", { if_version: 1, replace_from: 3, insert_at: 3, steps: [] })).isError).toBe(true);
+    expect(conn.calls.length).toBe(0);
+    const ok = await call(client, "edit_plan", { if_version: 1, replace_from: 3, steps: [{ method: "wait", params: { seconds: 2 } }] });
+    expect(ok.isError).toBeFalsy();
+    expect(conn.calls[0].params).toMatchObject({ if_version: 1, replace_from: 3 });
+  });
+
+  it("wait_for_task returns a paused plan's report", async () => {
+    const conn = new FakeConn(() => ({ current: null, lastFinished: { name: "run_plan", status: "paused", reason: "paused: hit" } }));
+    const client = await setup(conn);
+    const body = JSON.parse((await call(client, "wait_for_task", { timeout_s: 1 })).content[0].text);
+    expect(body.report).toMatchObject({ name: "run_plan", status: "paused" });
   });
 
   it("wait_for_task returns running report on timeout", async () => {

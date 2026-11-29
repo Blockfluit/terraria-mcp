@@ -307,7 +307,13 @@ public static class Pathfinder
         private readonly bool _trackBreath, _swim;
         private readonly int _waterRise, _honeyRise;
         private readonly float _surfaceTicks, _ticksPerTile;
-        private int _surfaceCut, _breathCut, _lavaCut;
+        private int _surfaceCut, _breathCut, _lavaCut, _sealCut;
+
+        /// <summary>A block placed at (x, y) would close a water/honey surface: it goes into the liquid's top cell or right
+        /// on top of it (no liquid above it, liquid in it or below it). A block deeper down (a pillar under water) doesn't.</summary>
+        private bool SealsLiquid(int x, int y) => !Wet(x, y - 1) && (Wet(x, y) || Wet(x, y + 1));
+
+        private bool Wet(int x, int y) => (_t.F(x, y) & TileCache.Liquid) != 0 || _t.Thin(x, y);
 
         private Node[] _nodes = new Node[1024];
         private int _count;
@@ -454,10 +460,13 @@ public static class Pathfinder
                 : "";
             if (_lavaCut > 0)
                 why += "; moves into, over or beside lava were dropped (no lava immunity): bring platforms or blocks to bridge it, or Obsidian Skin";
+            if (_sealCut > 0)
+                why += "; out of platforms: blocks right above water/honey were not placed (they would seal its surface; bring platforms, or seal_liquid: true)";
             return new PathResult(false, Array.Empty<PathStep>(), $"unreachable: searched {expanded} nodes{why}", expanded)
             {
                 SawUnknown = (_t.Seen & TileCache.Unknown) != 0,
                 BreathCuts = _breathCut,
+                SealCuts = _sealCut,
             };
         }
 
@@ -717,6 +726,13 @@ public static class Pathfinder
             bool withDigs = false, int wx = 0, int wy = 0, bool hasWork = false, bool door = false, int rise = Sinking)
         {
             if (built || !Afloat(x, y)) rise = 0;
+            // A block (platforms ran out) right above water/honey seals the surface (MovementProfile.SealLiquid).
+            if (hasWork && kind is MoveKind.BuildPlatform or MoveKind.BuildDown && !_p.SealLiquid && !_p.BuildIsPlatform(builds)
+                && SealsLiquid(wx, wy))
+            {
+                _sealCut++;
+                return;
+            }
             // A stand whose feet sink into a lava row (a half block / slope's low side beside lava) is never planned: the
             // hitbox touches the lava there (a platform placed under the feet holds it at the row's top instead).
             if (!built && SinksIntoLava(x, y))
@@ -1221,7 +1237,7 @@ public static class Pathfinder
             BuildUp(ni, x, y, builds);
             BuildDown(ni, x, y, builds, built);
             if (!built) RopeDown(ni, x, y, builds);
-            Climb(ni, x, y, builds, hanging: false);
+            Climb(ni, x, y, builds, hanging: false, built);
         }
 
         /// <summary>Base cost of a rope descent (rigging, grabbing) and per row: a 60-row drop costs ~12, a BuildDown
@@ -1292,7 +1308,7 @@ public static class Pathfinder
         /// rope's bottom within a safe fall. One edge per exit, however long the rope: a straight rope column is a single
         /// step for the search. Fair: only known rope and known open cells (see <see cref="RopeRide"/> for the physics).
         /// </summary>
-        private void Climb(int ni, int x, int y, int builds, bool hanging)
+        private void Climb(int ni, int x, int y, int builds, bool hanging, bool built = false)
         {
             for (int col = x - 1; col <= x + 2; col++)
             {
@@ -1303,18 +1319,21 @@ public static class Pathfinder
                 int rt = probe, rb = probe;
                 while (rb - rt < MaxClimbRun && RopeCell(col, rt - 1)) rt--;
                 while (rb - rt < MaxClimbRun && RopeCell(col, rb + 1)) rb++;
+                // Down an old, broken rope: short gaps are slid across (RopeRide keeps Down held, it catches again).
+                int c0 = col;
+                rb = RopeRide.BottomAcrossGaps(r => RopeCell(c0, r), rb, MaxClimbRun);
                 for (int h = col - 1; h <= col; h++)
                 {
                     if (hanging ? h != x : Math.Abs(h - x) > 2) continue;
                     // The follower reads the rope's column back from the hanging body (RopeRide.RopeColumn): rope in the
                     // column right of the body means the body leans left onto it, so a body leaning right needs none there.
                     if (h == col && (RopeCell(col + 1, probe) || RopeCell(col + 1, probe - 1) || RopeCell(col + 1, probe + 1))) continue;
-                    ClimbFrom(ni, x, y, builds, col, h, rt, rb);
+                    ClimbFrom(ni, x, y, builds, col, h, rt, rb, built);
                 }
             }
         }
 
-        private void ClimbFrom(int ni, int x, int y, int builds, int col, int h, int rt, int rb)
+        private void ClimbFrom(int ni, int x, int y, int builds, int col, int h, int rt, int rb, bool built)
         {
             // Walk over to the hanging spot at this height.
             int sd = Math.Sign(h - x);
@@ -1325,6 +1344,19 @@ public static class Pathfinder
             for (int f = y + 1; f <= enter; f++)
                 if (!RideCell(h, f) || HasSupport(h, f - 1) && f - 1 > y) return;
             if (enter > y && HasSupport(h, y)) return; // standing there: nothing to fall from
+            // On a platform this path placed (the grid doesn't show it): the same, a rope out of the grab row's reach.
+            // Seen in the engine: platforms built across a shaft's mouth, then "couldn't grab the rope" standing on them.
+            if (enter > y && built) return;
+            // A grab that needs a fall (the rope's top is below the grab row) can be missed (the centre must be over the
+            // rope's column while falling): only where a miss still lands within a safe fall. Instance 0: a walk off a
+            // shaft's rim onto such a rope missed it and fell to death at full life.
+            if (!HasSupport(h, y) && !SafeLanding(h, y))
+            {
+                // No floor under the hanging body and a miss is fatal: its centre must be over the rope's column before
+                // the body leaves the edge (vanilla grabs only there; a little steering in the air allowed).
+                int y1 = y + 1;
+                if (!RopeRide.CentreReachesRopeBeforeEdge(c => Holds(c, y1), x + 0.15f, RopeRide.HangLeft(col, h), col)) return;
+            }
             int top = rt + 2, bot = rb + 3;
             int lo = enter, hi = enter;
             while (lo - 1 >= top && enter - lo < MaxClimbRun && RideCell(h, lo - 1)) lo--;

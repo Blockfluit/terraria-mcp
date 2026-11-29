@@ -49,6 +49,12 @@ test("check moved and recent_contains", () => {
   assert.equal(check({ moved: { x: 12, y: 5, min: 4 }, recent_contains: ["can't reach", "dig"] }, seen).length, 2);
 });
 
+test("check recent_excludes", () => {
+  const seen = { report: null, state: { x: 0, y: 0, life: 80, recentEvents: ["reflex: auto-defend vs Zombie"] }, inventory: {}, deathsBefore: 0, deathsAfter: 0 };
+  assert.deepEqual(check({ recent_excludes: "can't reach" }, seen), []);
+  assert.equal(check({ recent_excludes: ["auto-defend", "can't reach"] }, seen).length, 1);
+});
+
 test("every scenario file is valid", () => {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "scenarios");
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));

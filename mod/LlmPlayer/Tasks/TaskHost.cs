@@ -1,5 +1,6 @@
 using LlmPlayer.Bridge;
 using LlmPlayer.Control;
+using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Control;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Observe;
@@ -26,8 +27,11 @@ public sealed class GameCtx
 /// <list type="bullet">
 /// <item>Ticks once per game update (BridgeSystem.Tick) and only while the AI drives.</item>
 /// <item>Resets <see cref="ControlState.Pending"/> whenever no task runs, so a finished task never leaves keys held.</item>
-/// <item>Cancels the task when the driver changes (reason = the change's reason, e.g. "user_input",
-/// "player_died", "left_world") and on world unload.</item>
+/// <item>Cancels the task when the driver changes (reason = the change's reason, e.g. "user_input", "left_world") and
+/// on world unload.</item>
+/// <item>Death ends every task (reason "player_died"): the Kill hook (<see cref="NoteDeath"/>), and each tick a task
+/// that runs while dead or was started in an earlier life is cancelled (<see cref="TaskRunner{TCtx}.EndIfDead"/>);
+/// <see cref="Start"/> refuses while dead (player_dead).</item>
 /// <item>Emits <c>task_finished</c> with the report; the indicator shows "&lt;name&gt; (&lt;progress&gt;)".</item>
 /// </list>
 /// Tasks write <see cref="ControlState.Pending"/> themselves; a task can run another as a sub-task by calling its
@@ -39,12 +43,21 @@ public sealed class TaskHost : ModSystem
 
     /// <summary>Start a task, cancelling the running one with reason "replaced". Main thread only. Any other task than
     /// open_chest closes an open chest first (vanilla would close it anyway once the player walks out of reach).</summary>
+    /// <exception cref="CommandError">player_dead: the player is dead (a task started now would run on into the next
+    /// life and walk the respawned body back; the on_respawn plan starts its steps after the respawn).</exception>
     public static void Start(IGameTask<GameCtx> task)
     {
+        if (Main.LocalPlayer is { dead: true })
+            throw new CommandError(ErrorCodes.PlayerDead, "the player is dead: wait for the respawn (get_state life > 0), then decide again " +
+                "from where the player respawned (set_reflexes on_respawn runs steps right after a respawn)");
         if (task is not OpenChestTask && Main.LocalPlayer is { } p) Interact.ChestAccess.Close(p);
+        PlanRunner.OnNewTask(task.Name); // a client's task call ends a running plan (a plan's own steps don't)
         Runner.Start(task, GameCtx.ForLocalPlayer()); // finishes the old task first (its full-inventory note included)
         LlmPlayer.Inventory.InventorySpace.BeginTask();
     }
+
+    /// <summary>The local player died: whatever task runs (sub-walks included) ends, cancelled with "player_died".</summary>
+    public static void NoteDeath() => Runner.NoteDeath(GameCtx.ForLocalPlayer());
 
     /// <summary>Cancel the running task (no-op when idle). Returns the cancelled task's name, or null.</summary>
     public static string? Cancel(string reason)
@@ -53,6 +66,19 @@ public sealed class TaskHost : ModSystem
         if (name != null) Runner.Cancel(reason, GameCtx.ForLocalPlayer());
         ControlState.Pending = default;
         return name;
+    }
+
+    /// <summary>The last finished task or plan (get_task lastFinished): a plan's report once it ends or pauses.</summary>
+    public static TaskReport? LastFinished { get; private set; }
+
+    /// <summary>What runs now: the running plan (its progress shows the step's task), else the task.</summary>
+    public static TaskReport? CurrentReport => PlanRunner.Report ?? Runner.Current;
+
+    /// <summary>A plan ended or paused: its report is the last finished one and the task_finished event.</summary>
+    internal static void NotePlanFinished(TaskReport report)
+    {
+        LastFinished = report;
+        BridgeSystem.Emit("task_finished", report);
     }
 
     public override void Load()
@@ -69,11 +95,15 @@ public sealed class TaskHost : ModSystem
     public override void Unload()
     {
         Runner = new TaskRunner<GameCtx>();
+        PlanRunner.Reset();
+        LastFinished = null;
         PathOverlayState.Clear();
     }
 
     public override void OnWorldUnload()
     {
+        if (Main.LocalPlayer != null) PlanRunner.Stop("left_world");
+        PlanRunner.Reset();
         if (!Runner.IsIdle && Main.LocalPlayer != null) Cancel("left_world");
         Reflexes.Reset(null);
         AutoPickup.Reset();
@@ -107,9 +137,11 @@ public sealed class TaskHost : ModSystem
     private static void OnTick()
     {
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
-        if (ControlState.Driver != Driver.Ai) { RespawnRunner.Plan.Abort(); return; }
+        if (ControlState.Driver != Driver.Ai) { PlanRunner.Stop("user_input"); return; }
         using (Perf.Measure("host.play_metrics")) PlayMetricsHost.Sample(p, Runner.CurrentTask, _reflexOwned); // what the last update did (get_metrics)
-        using (Perf.Measure("host.respawn")) RespawnRunner.Tick(p);
+        // Structural: no task outlives its life (a death the Kill hook missed, a task started while dead).
+        if (Runner.EndIfDead(p.dead, GameCtx.ForLocalPlayer())) ControlState.Pending = default;
+        using (Perf.Measure("host.plan")) PlanRunner.Tick(p); // run_plan / on_respawn: conditions, next steps
         bool reflexOwnsControls;
         using (Perf.Measure("host.reflexes")) reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
         // Auto-pickup detours (set_reflexes auto_pickup) pause the task like auto-defend; any other reflex ends one.
@@ -169,6 +201,7 @@ public sealed class TaskHost : ModSystem
     private static void OnDriverChanged(Driver d, string reason)
     {
         if (d != Driver.User) return;
+        PlanRunner.Stop(reason);
         Cancel(reason);
         if (Main.LocalPlayer is { active: true } pl) Interact.ChestAccess.Close(pl); // hand back with no chest left open
         Reflexes.Reset(Main.LocalPlayer is { active: true } p ? p : null);
@@ -178,11 +211,12 @@ public sealed class TaskHost : ModSystem
     private static void OnFinished(TaskReport report)
     {
         PlayMetricsHost.NoteFinished(report);
-        BridgeSystem.Emit("task_finished", report);
+        LastFinished = report;
+        if (!PlanRunner.OnTaskFinished(report)) BridgeSystem.Emit("task_finished", report); // plan steps: plan_step events
     }
 
     private static string? Label() =>
-        Runner.Current is { } c ? (c.Progress is { } p ? $"{c.Name} ({p})" : c.Name) : null;
+        CurrentReport is { } c ? (c.Progress is { } p ? $"{c.Name} ({p})" : c.Name) : null;
 }
 
 /// <summary>The path the overlay draws (main thread only; set by the movement task that owns the follower).</summary>

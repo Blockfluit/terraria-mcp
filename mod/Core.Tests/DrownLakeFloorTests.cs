@@ -153,4 +153,42 @@ public class DrownLakeFloorTests(ITestOutputHelper output)
         Assert.True(t < 900, $"still under after {t} ticks at {W(sim.StandingTile)}");
         Assert.True(s.Switches <= 3, $"{s.Switches} target switches");
     }
+
+    /// <summary>A walk over a pond with only blocks left never puts one into the water's top row or right on it (that
+    /// row would seal it: seen in play, a Stone row over a lake drowned the player under it), unless SealLiquid: it
+    /// bridges a row higher, leaving air over the water; platforms still bridge right on it.</summary>
+    [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(0, true, true)]
+    [InlineData(20, false, true)]
+    public void BlocksNeverSealAWaterSurface(int platforms, bool seal, bool mayTouchWater)
+    {
+        // Ground row 8 at x 0..9 and 30..39, a pond x 10..29 rows 8..12 (surface row 8, air above), rock below.
+        var b = new GridBuilder(40, 16).Fill(0, 8, 39, 15, '#').Fill(10, 8, 29, 12, '~');
+        var g = b.Parse().Grid;
+        var profile = JumpModel.Apply(new MovementProfile(BuildItemCount: 30, BuildPlatformCount: platforms, SealLiquid: seal),
+            PlayerPhysics.Vanilla);
+        var r = Pathfinder.FindPath(g, new TilePoint(3, 7), new TilePoint(35, 7), profile, new PathOptions(GoalTolerance: 0));
+        output.WriteLine($"{r.Success} {r.FailureReason}: " + string.Join(" ", r.Steps.Select(st => $"{st.Kind}{st.Pos}{st.WorkTile}")));
+        Assert.True(r.Success, r.FailureReason);
+        bool Wet(int x, int y) => g.Get(x, y).Kind == TileKind.Water;
+        bool touches = r.Steps.Any(st => st.Kind == MoveKind.BuildPlatform && st.WorkTile is { } w
+                                         && !Wet(w.X, w.Y - 1) && (Wet(w.X, w.Y) || Wet(w.X, w.Y + 1)));
+        if (!mayTouchWater) Assert.False(touches, "a block on the water's surface");
+        else Assert.True(touches, "the cheap bridge right on the water");
+    }
+
+    [Fact]
+    public void BlocksOnly_NoRoomAboveTheWater_FailsOutOfPlatforms()
+    {
+        // As above, but rock down to row 6 over the pond: the only bridge is in the water's top row.
+        var b = new GridBuilder(40, 16).Fill(0, 8, 39, 15, '#').Fill(10, 8, 29, 12, '~').Fill(8, 0, 31, 4, '#');
+        var g = b.Parse().Grid;
+        var profile = JumpModel.Apply(new MovementProfile(BuildItemCount: 30, BuildPlatformCount: 0), PlayerPhysics.Vanilla);
+        var r = Pathfinder.FindPath(g, new TilePoint(3, 7), new TilePoint(35, 7), profile, new PathOptions(GoalTolerance: 0));
+        output.WriteLine($"{r.Success} {r.FailureReason}: " + string.Join(" ", r.Steps.Select(st => $"{st.Kind}{st.Pos}{st.WorkTile}")));
+        if (r.Success)
+            Assert.DoesNotContain(r.Steps, st => st.Kind == MoveKind.BuildPlatform && st.WorkTile is { } w && w.Y >= 7);
+        else Assert.Contains("out of platforms", r.FailureReason);
+    }
 }

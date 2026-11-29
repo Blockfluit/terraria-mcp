@@ -1,0 +1,198 @@
+{
+ "name": "hellevator column: 500 rows with a shallow cave, water pockets (6 and 55 tiles), a lake beside, a 41-row cave, lava 2 away and touching, sand",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -42,
+   "y1": -16,
+   "x2": 42,
+   "y2": 512,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -40,
+   "y1": -14,
+   "x2": 40,
+   "y2": 510,
+   "clear": true
+  },
+  {
+   "x1": -40,
+   "y1": 0,
+   "x2": 40,
+   "y2": 508,
+   "tile": "Stone"
+  },
+  {
+   "x1": -15,
+   "y1": 80,
+   "x2": 15,
+   "y2": 92,
+   "clear": true
+  },
+  {
+   "x1": -1,
+   "y1": 140,
+   "x2": 1,
+   "y2": 141,
+   "clear": true
+  },
+  {
+   "x1": -1,
+   "y1": 140,
+   "x2": 1,
+   "y2": 141,
+   "liquid": "water"
+  },
+  {
+   "x1": -8,
+   "y1": 190,
+   "x2": 2,
+   "y2": 194,
+   "clear": true
+  },
+  {
+   "x1": -8,
+   "y1": 190,
+   "x2": 2,
+   "y2": 194,
+   "liquid": "water"
+  },
+  {
+   "x1": -32,
+   "y1": 200,
+   "x2": -12,
+   "y2": 214,
+   "clear": true
+  },
+  {
+   "x1": -30,
+   "y1": 214,
+   "x2": -30,
+   "y2": 214,
+   "tile": "Torches"
+  },
+  {
+   "x1": -22,
+   "y1": 214,
+   "x2": -22,
+   "y2": 214,
+   "tile": "Torches"
+  },
+  {
+   "x1": -14,
+   "y1": 214,
+   "x2": -14,
+   "y2": 214,
+   "tile": "Torches"
+  },
+  {
+   "x1": -14,
+   "y1": 260,
+   "x2": -1,
+   "y2": 272,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": 260,
+   "x2": -1,
+   "y2": 272,
+   "liquid": "water"
+  },
+  {
+   "x1": -20,
+   "y1": 300,
+   "x2": 20,
+   "y2": 340,
+   "clear": true
+  },
+  {
+   "x1": 3,
+   "y1": 380,
+   "x2": 5,
+   "y2": 383,
+   "clear": true
+  },
+  {
+   "x1": 3,
+   "y1": 380,
+   "x2": 5,
+   "y2": 383,
+   "liquid": "lava"
+  },
+  {
+   "x1": 2,
+   "y1": 420,
+   "x2": 4,
+   "y2": 422,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": 420,
+   "x2": 4,
+   "y2": 422,
+   "liquid": "lava"
+  },
+  {
+   "x1": -40,
+   "y1": 450,
+   "x2": 40,
+   "y2": 462,
+   "tile": "Sand"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 400
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 20
+   },
+   {
+    "name": "Recall Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "column": {
+  "x": 0,
+  "width": 2,
+  "top": -1,
+  "to_y": 500
+ }
+}

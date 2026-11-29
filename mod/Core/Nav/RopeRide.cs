@@ -66,6 +66,89 @@ public sealed class RopeRide
     public TilePoint Exit => _exit;
     public int Column => _col;
 
+    /// <summary>Rows the player falls without damage (null: not checked). With it, the ride never lets the body drop
+    /// further than that: it doesn't step off a stand onto a rope whose top is below the grab row when a miss would be a
+    /// longer fall, and it stops sliding down before a rope's end (or a gap in it) above a longer drop. Instance 0: a walk
+    /// near old tangled shafts missed a rope from a shaft's rim and fell to death at full life.</summary>
+    public int? SafeFall { get; init; }
+
+    /// <summary>
+    /// Walking the hitbox's left edge from <paramref name="fromLeft"/> to <paramref name="toLeft"/> (tiles) along feet row
+    /// <paramref name="feet"/>, does the hitbox centre reach column <paramref name="col"/> before the body loses its floor?
+    /// Vanilla grabs a rope only under the centre's column, so a body that leaves the edge with its centre elsewhere falls
+    /// past the rope (seen in the engine: crossing a 4-wide shaft's mouth toward its rope, the body fell in a column
+    /// beside it). <paramref name="holds"/>: the cell (x, feet + 1) holds a body.
+    /// </summary>
+    public static bool CentreReachesRopeBeforeEdge(Func<int, bool> holds, float fromLeft, float toLeft, int col)
+    {
+        float step = toLeft >= fromLeft ? 0.05f : -0.05f;
+        int n = (int)MathF.Ceiling(Math.Abs(toLeft - fromLeft) / 0.05f);
+        float air = 0f;
+        for (int i = 0; i <= n; i++)
+        {
+            float left = i == n ? toLeft : fromLeft + step * i;
+            int c = (int)MathF.Floor(left + PlayerPhysics.HitboxWidth / 2f);
+            if (c == col) return true;
+            int x0 = (int)MathF.Floor(left), x1 = (int)MathF.Floor(left + PlayerPhysics.HitboxWidth - 0.01f);
+            bool held = false;
+            for (int x = x0; x <= x1 && !held; x++) held = holds(x);
+            // Off the edge: steering still moves the centre a little before the grab row passes the rope's top.
+            if (!held && (air += Math.Abs(step)) > AirSlack + 0.001f) return false;
+        }
+        return false;
+    }
+
+    /// <summary>Tiles the centre may still move sideways after leaving the edge (steered in the first row of the fall).</summary>
+    public const float AirSlack = 0.4f;
+
+    /// <summary>Most missing rope rows a slide down crosses (an old, broken rope): holding Down, the body falls past the
+    /// gap and the grab row catches the rope again below it.</summary>
+    public const int MaxGap = 2;
+
+    /// <summary>The bottom of the rope through <paramref name="rb"/> (its contiguous bottom) for a ride DOWN: gaps of at
+    /// most <see cref="MaxGap"/> rows followed by more rope are crossed. Up a rope a gap ends the climb.</summary>
+    public static int BottomAcrossGaps(Func<int, bool> ropeAt, int rb, int maxRows = 4096)
+    {
+        int start = rb;
+        for (;;)
+        {
+            int gap = 1; // offset of the next rope tile: gap - 1 rows missing
+            while (gap <= MaxGap + 1 && !ropeAt(rb + gap)) gap++;
+            if (gap > MaxGap + 1 || gap == 1 || rb - start > maxRows) return rb;
+            rb += gap;
+            while (ropeAt(rb + 1) && rb - start <= maxRows) rb++;
+        }
+    }
+
+    /// <summary>Rope in column <paramref name="col"/> within <see cref="MaxGap"/> + 1 rows below <paramref name="row"/>.</summary>
+    private static bool RopeResumes(ITileGrid g, int col, int row)
+    {
+        for (int r = row + 1; r <= row + MaxGap + 1; r++)
+            if (g.Get(col, r).Rope) return true;
+        return false;
+    }
+
+    /// <summary>Rows a body with feet-left column <paramref name="x"/> falls from feet row <paramref name="feet"/> before
+    /// something holds it (a block, platform or liquid under either column), capped at <paramref name="cap"/> + 1.
+    /// Unknown cells count as open (a fall into the unseen is not safe).</summary>
+    public static int DropRows(ITileGrid g, int x, int feet, int cap)
+    {
+        for (int d = 0; d <= cap; d++)
+        {
+            int r = feet + d + 1;
+            for (int c = x; c <= x + 1; c++)
+            {
+                var t = g.Get(c, r);
+                if (t.IsStandable || t.Kind is TileKind.Water or TileKind.Honey) return d;
+            }
+        }
+        return cap + 1;
+    }
+
+    /// <summary>A drop from feet row <paramref name="feet"/> under the hanging body that would hurt.</summary>
+    private bool LethalBelow(ITileGrid g, int feet) =>
+        SafeFall is int sf && DropRows(g, _hang, feet, sf) > sf;
+
     /// <summary>Hitbox left edge on the rope (the lean decides which body columns it covers).</summary>
     public static float HangLeft(int col, int hang) => hang == col ? col + 0.25f : col - 0.5f;
 
@@ -155,16 +238,23 @@ public sealed class RopeRide
         }
         if (++_stall > GrabTicks) return Fail($"couldn't grab the rope in column {_col}");
         bool centred = RopeClimb.CentreColumn(k) == _col;
+        bool ropeAtGrab = g.Get(_col, RopeClimb.GrabRow(k)).Rope;
+        // Never step off where missing the rope is a fatal fall: the body must be over the rope's column (centre) by the
+        // time it leaves the floor, else it falls past (stay on the stand, the walk replans).
+        int feetRow = (int)MathF.Round(k.Y);
+        if (floored && !centred && LethalBelow(g, feetRow)
+            && !CentreReachesRopeBeforeEdge(x => g.Get(x, feetRow + 1).IsStandable, k.X, HangLeft(_col, _hang), _col))
+            return Fail($"couldn't grab the rope in column {_col}: the body would leave the edge beside it, a fatal fall");
         // Walk until the centre is over the rope, then grab: Up when the rope is at the grab row (standing beside it or
         // under it), else Down (walking off an edge onto a rope that starts lower; never Down on a platform: it drops).
+        // With the rope at the grab row the key is held on the way too: vanilla grabs the moment the centre reaches the
+        // rope's column, before the body leaves the stand's edge (seen in the engine: walking over a shaft's rim, the
+        // centre crossed the rope column while still on the rim and the body fell in a column past it).
         if (!centred) Steer(HangLeft(_col, _hang), k, ref intent);
-        bool ropeAtGrab = g.Get(_col, RopeClimb.GrabRow(k)).Rope;
-        if (centred || !floored)
-        {
-            bool goDown = _hangFeet > k.Y + 0.3f || (SlideDown(g) && _exit.Y > k.Y + 0.3f);
-            if (ropeAtGrab) intent.Up = !(intent.Down = goDown && !(floored && OnPlatform(k, g)));
-            else intent.Down = !(floored && OnPlatform(k, g));
-        }
+        bool onPlatform = floored && OnPlatform(k, g);
+        bool goDown = _hangFeet > k.Y + 0.3f || (SlideDown(g) && _exit.Y > k.Y + 0.3f);
+        if (ropeAtGrab) intent.Up = !(intent.Down = goDown && !onPlatform);
+        else if (centred || !floored) intent.Down = !onPlatform;
         return RideStatus.Running;
     }
 
@@ -199,6 +289,14 @@ public sealed class RopeRide
     private RideStatus Ride(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
     {
         Lean(ref intent);
+        if (!k.OnGround && !OnRopeColumn(k, g) && k.VelY > 0.05f && GoingDown(k, g) && RopeClimb.CentreColumn(k) == _col
+            && RopeResumes(g, _col, RopeClimb.GrabRow(k)))
+        {
+            // A gap in an old rope: keep Down held, the grab row catches the rope again just below.
+            intent.Down = true;
+            Progress(Math.Abs((SlideDown(g) ? _exit.Y : _hangFeet) - k.Y));
+            return Stalled(k) ? Fail($"stopped riding the rope down at row {(int)k.Y}") : RideStatus.Running;
+        }
         if (!k.OnGround && !OnRopeColumn(k, g) && k.VelY > 0.05f)
         {
             // Off the rope's bottom (or it is gone): falling. Steer onto the exit and land.
@@ -207,7 +305,7 @@ public sealed class RopeRide
         }
         if (SlideDown(g))
         {
-            intent.Down = true;
+            intent.Down = !RopeEndsAhead(k, g);
             Progress(Math.Abs(_exit.Y - k.Y));
             return Stalled(k) ? Fail($"stopped riding the rope down at row {(int)k.Y}") : RideStatus.Running;
         }
@@ -223,7 +321,7 @@ public sealed class RopeRide
         }
         else if (dy > 0.08f)
         {
-            if (v < 0.01f || stop < dy - 0.06f) intent.Down = true;
+            if ((v < 0.01f || stop < dy - 0.06f) && !RopeEndsAhead(k, g)) intent.Down = true;
         }
         Progress(Math.Abs(dy));
         bool still = Math.Abs(v) < 0.02f;
@@ -237,6 +335,25 @@ public sealed class RopeRide
         }
         return Stalled(k) ? Fail($"stopped riding the rope at row {(int)k.Y} (wanted {_hangFeet})") : RideStatus.Running;
     }
+
+    /// <summary>Sliding on would run off the rope's end (or into a gap in it) within the stopping distance, above a drop
+    /// longer than a safe fall: let go of Down (the body hangs still) instead. A planned exit off the bottom is within a
+    /// safe fall, so it slides on.</summary>
+    private bool RopeEndsAhead(PlayerKinematics k, ITileGrid g)
+    {
+        if (SafeFall == null) return false;
+        float ahead = Math.Max(k.VelY, 0f) * (1f / (1f - Decay)) / PlayerPhysics.TilePx + 0.6f;
+        for (float dy = 0f; dy <= ahead + 0.01f; dy += 0.25f)
+        {
+            var at = k with { Y = k.Y + dy };
+            int row = RopeClimb.GrabRow(at);
+            if (g.Get(_col, row).Rope || RopeResumes(g, _col, row - 1)) continue; // rope, or a short gap in it
+            return LethalBelow(g, (int)MathF.Floor(at.Y));
+        }
+        return false;
+    }
+
+    private bool GoingDown(PlayerKinematics k, ITileGrid g) => SlideDown(g) ? _exit.Y > k.Y + 0.3f : _hangFeet > k.Y + 0.3f;
 
     private bool OnRopeColumn(PlayerKinematics k, ITileGrid g) =>
         RopeClimb.CentreColumn(k) == _col && g.Get(_col, RopeClimb.GrabRow(k)).Rope;

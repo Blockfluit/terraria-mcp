@@ -86,7 +86,7 @@ public static class ShaftSite
 
     public static ShaftChoice Choose(ITileGrid g, TilePoint here, int chunkRows, int lookRows, int pickPower, int safeFall,
         bool noFallDamage, Func<TilePoint, bool>? blocked = null, int reach = Reach, SealSpec? seal = null,
-        Func<TilePoint, bool>? softBlocked = null)
+        Func<TilePoint, bool>? softBlocked = null, int lavaRoofFromY = int.MaxValue)
     {
         lookRows = Math.Max(chunkRows, lookRows);
         int far = Math.Max(reach, Math.Min(FarReach, 2 * reach));
@@ -130,7 +130,7 @@ public static class ShaftSite
                     rejected.Add(new ShaftRejection(s, "a shaft there failed before", false));
                     continue;
                 }
-                var c = Check(g, s, chunkRows, lookRows, pickPower, safeFall, noFallDamage, seal);
+                var c = Check(g, s, chunkRows, lookRows, pickPower, safeFall, noFallDamage, seal, lavaRoofFromY);
                 if (d == 0) { ownLook = c.LookStop; ownCheck = c; }
                 if (softBlocked?.Invoke(s) == true && !(c.Kind == ColumnKind.Clean && (c.SealCost > 0 || c.LookStop == null)))
                 {
@@ -205,10 +205,11 @@ public static class ShaftSite
     /// <summary>Judge the column at stand <paramref name="s"/>: as it is, and when only liquid is in the way and
     /// <paramref name="seal"/> allows it, as it would be with the water beside it walled off.</summary>
     private static ColumnCheck Check(ITileGrid g, TilePoint s, int chunkRows, int lookRows, int pickPower, int safeFall,
-        bool noFallDamage, SealSpec? seal)
+        bool noFallDamage, SealSpec? seal, int lavaRoofFromY = int.MaxValue)
     {
         // With blocks in hand an unseen wall tile next to water is no reason to give up: it gets walled off once seen.
-        var dry = CheckAsIs(g, s, chunkRows, lookRows, pickPower, safeFall, noFallDamage, darkWallsOk: seal is { Blocks: > 0 });
+        var dry = CheckAsIs(g, s, chunkRows, lookRows, pickPower, safeFall, noFallDamage, darkWallsOk: seal is { Blocks: > 0 },
+            lavaRoofFromY: lavaRoofFromY);
         if (!dry.Liquid || seal is not { Blocks: > 0 } spec) return dry;
         if (SealPlan(g, s, chunkRows, lookRows, spec) is not { } all) return dry;
         var view = new SealedGrid(g, all);
@@ -233,13 +234,21 @@ public static class ShaftSite
     /// <paramref name="darkWallsOk"/> (the sealed view): an unseen tile in a wall column next to liquid doesn't rule the
     /// column out (if it is water it gets walled off too once it's seen; the planner never digs an unseen tile).
     private static ColumnCheck CheckAsIs(ITileGrid g, TilePoint s, int chunkRows, int lookRows, int pickPower, int safeFall,
-        bool noFallDamage, bool darkWallsOk = false)
+        bool noFallDamage, bool darkWallsOk = false, int lavaRoofFromY = int.MaxValue)
     {
         var empty = new DigPlan(s, Array.Empty<TilePoint>(), null);
         if (WetStand(g, s) is { } wet)
             return new ColumnCheck(ColumnKind.Rejected, empty, $"liquid at {wet} next to the stand", true, null);
         var look = DigPlanner.ShaftDown(g, s, lookRows, pickPower, safeFall, noFallDamage);
         var chunk = DigPlanner.ShaftDown(g, s, chunkRows, pickPower, safeFall, noFallDamage);
+        // The Underworld's roof (from lavaRoofFromY down): lava at the bottom of the open cavern under the shaft's last
+        // floor is no liquid "in the shaft": the shaft digs down to the roof and a rope goes down from there
+        // (DigPlanner.RoofOverDrop). Seen in play / engine 101-underworld-roof-lava-below-dig-shaft: the column was
+        // rejected for "lava below" 8 rows above the roof and the shaft sidestepped 33 columns through the rock.
+        if (look.Stop is { Kind: DigStopKind.Lava } roofLava && s.Y >= lavaRoofFromY && LavaUnderRoof(g, s, look, pickPower, safeFall, noFallDamage))
+            return chunk.HasWork
+                ? new ColumnCheck(ColumnKind.Clean, chunk, null, false, roofLava)
+                : new ColumnCheck(ColumnKind.NoWork, chunk, chunk.Stop?.Describe(pickPower) ?? "already open below", false, roofLava);
         if (look.Stop is { Kind: DigStopKind.Liquid or DigStopKind.Lava } ls)
             return new ColumnCheck(ColumnKind.Rejected, chunk, ls.Describe(pickPower), true, look.Stop);
         if (look.Stop is { Kind: DigStopKind.Dark } dark && LiquidBeside(g, dark.At) is { } wetBy
@@ -251,6 +260,14 @@ public static class ShaftSite
         if (look.Stop is null or { Kind: DigStopKind.Dark })
             return new ColumnCheck(ColumnKind.Clean, chunk, null, false, look.Stop);
         return new ColumnCheck(ColumnKind.Fallback, chunk, look.Stop.Describe(pickPower), false, look.Stop);
+    }
+
+    /// <summary>The look's lava stop lies under a roof: the look dug down to a thin floor (its last stand) whose removal
+    /// opens a drop with lava at its bottom (<see cref="DigPlanner.RoofOverDrop"/>).</summary>
+    private static bool LavaUnderRoof(ITileGrid g, TilePoint s, DigPlan look, int pickPower, int safeFall, bool noFallDamage)
+    {
+        int lastRow = look.Tiles.Count > 0 ? look.Tiles.Max(t => t.Y) : s.Y;
+        return DigPlanner.RoofOverDrop(g, new TilePoint(s.X, lastRow), pickPower, safeFall, noFallDamage) is { Kind: DigStopKind.Lava };
     }
 
     /// <summary>

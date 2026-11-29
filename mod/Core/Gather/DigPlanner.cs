@@ -99,6 +99,36 @@ public static class DigPlanner
         return first;
     }
 
+    /// <summary>Known open rows under a thin floor that make it a cave's roof (<see cref="RoofOverDrop"/>).</summary>
+    public const int RoofOpenRows = 3;
+
+    /// <summary>
+    /// The floor under <paramref name="stand"/> is a roof over an open space a shaft can't drop into: the row under the
+    /// feet is diggable (or platforms) in both body columns, the <see cref="RoofOpenRows"/> rows under it are known air
+    /// in both, and digging the floor out would not land safely: the drop is longer than <paramref name="safeFall"/>,
+    /// its bottom is out of sight, or lava / water lies at its bottom. The Underworld's roof is the common case (seen in
+    /// play: dig_shaft and explore down stopped there at every spot, the lava under the cavern turning the own column
+    /// into "lava below" and sending explore back up). A rope goes down such a drop (it stops above lava).
+    /// Returns the stop the floor's removal meets (Drop / Dark / Lava / Liquid), null when it isn't such a roof.
+    /// </summary>
+    public static DigStop? RoofOverDrop(ITileGrid g, TilePoint stand, int pickPower, int safeFall, bool noFallDamage)
+    {
+        for (int c = stand.X; c <= stand.X + 1; c++)
+        {
+            var f = g.Get(c, stand.Y + 1);
+            if (f.Kind == TileKind.Platform) continue;
+            if (f.Kind != TileKind.Solid || f.Protected || f.PickPowerRequired > pickPower) return null;
+        }
+        for (int y = stand.Y + 2; y <= stand.Y + 1 + RoofOpenRows; y++)
+            for (int c = stand.X; c <= stand.X + 1; c++)
+                if (g.Get(c, y).Kind != TileKind.Air) return null;
+        var plan = ShaftDown(g, stand, 1, pickPower, safeFall, noFallDamage);
+        // Drop is reported at the floor row; the others must lie below it (not beside the floor: lava next to the hole).
+        return !plan.HasWork && plan.Stop is { } s
+            && (s.Kind == DigStopKind.Drop || s.Kind is DigStopKind.Dark or DigStopKind.Lava or DigStopKind.Liquid && s.At.Y >= stand.Y + 2)
+            ? s : null;
+    }
+
     /// <summary>
     /// Up to <paramref name="maxRows"/> rows of the two body columns below <paramref name="stand"/>, top row first
     /// (within a row: left, right). Each dug row lets the player drop onto the next one.
