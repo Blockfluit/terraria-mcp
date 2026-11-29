@@ -37,8 +37,9 @@ public sealed class ExploreMemory
     private readonly List<(TunnelDir Dir, TilePoint Start, long Expires)> _tunnels = new();
     private List<TilePoint>? _blockedFrontiers; // cache: centres of frontier areas with enough strikes
     private readonly List<(string Kind, TilePoint At, long Expires)> _reported = new();
-    private readonly List<(TilePoint Stand, long Expires)> _shafts = new();
+    private readonly List<(TilePoint Stand, long Expires, bool Liquid)> _shafts = new();
     private readonly HashSet<TilePoint> _openedChests = new();
+    private readonly HashSet<TilePoint> _sealed = new();
 
     public ExploreMemory(long ttlTicks = DefaultTtlTicks) => _ttl = ttlTicks;
 
@@ -54,7 +55,15 @@ public sealed class ExploreMemory
         Clear();
     }
 
+    /// <summary>Forget everything (a new world, a reload, dev_setup forget_map).</summary>
     public void Clear()
+    {
+        ClearTimed();
+        _sealed.Clear();
+    }
+
+    /// <summary>Everything but the sealed blocks (they hold water whatever the clock says).</summary>
+    private void ClearTimed()
     {
         _walks.Clear();
         _tunnels.Clear();
@@ -108,23 +117,53 @@ public sealed class ExploreMemory
         return false;
     }
 
-    /// <summary>A shaft down from <paramref name="stand"/> couldn't be walked to or dug.</summary>
-    public void ShaftFailed(TilePoint stand, long now)
+    /// <summary>A shaft down from <paramref name="stand"/> couldn't be walked to or dug. <paramref name="liquid"/>: it
+    /// stopped for water/honey in or beside it (with no blocks to wall it off): <see cref="ShaftBlocked"/> still counts it,
+    /// <see cref="ShaftBlockedHard"/> doesn't, so a later call that can wall the water off (or finds it gone) may try
+    /// the column again (seen in game: "a shaft there failed before" kept explore down from a column that blocks
+    /// would have made safe). A hard failure at the same spot wins over a liquid one.</summary>
+    public void ShaftFailed(TilePoint stand, long now, bool liquid = false)
     {
         Tick(now);
-        if (ShaftBlocked(stand, now)) return;
-        _shafts.Add((stand, now + Math.Min(_ttl, ShaftTtlTicks)));
+        if (ShaftBlockedHard(stand, now)) return;
+        if (liquid && ShaftBlocked(stand, now)) return;
+        _shafts.Add((stand, now + Math.Min(_ttl, ShaftTtlTicks), liquid));
         if (_shafts.Count > MaxEntries) _shafts.RemoveAt(0);
     }
 
-    /// <summary>A shaft from <paramref name="stand"/> would overlap one that failed (|dx| ≤ 1, |dy| ≤ <see cref="ShaftRows"/>).</summary>
-    public bool ShaftBlocked(TilePoint stand, long now)
+    /// <summary>A shaft from <paramref name="stand"/> would overlap one that failed (|dx| ≤ 1, |dy| ≤ <see cref="ShaftRows"/>),
+    /// for any reason.</summary>
+    public bool ShaftBlocked(TilePoint stand, long now) => ShaftMatch(stand, now, hardOnly: false);
+
+    /// <summary><see cref="ShaftBlocked"/> counting only failures that weren't about liquid (a walk there failed, too
+    /// hard, protected, …).</summary>
+    public bool ShaftBlockedHard(TilePoint stand, long now) => ShaftMatch(stand, now, hardOnly: true);
+
+    private bool ShaftMatch(TilePoint stand, long now, bool hardOnly)
     {
         Tick(now);
         foreach (var f in _shafts)
-            if (Math.Abs(f.Stand.X - stand.X) <= 1 && Math.Abs(f.Stand.Y - stand.Y) <= ShaftRows) return true;
+            if ((!hardOnly || !f.Liquid) && Math.Abs(f.Stand.X - stand.X) <= 1 && Math.Abs(f.Stand.Y - stand.Y) <= ShaftRows) return true;
         return false;
     }
+
+    /// <summary>
+    /// The player placed a block into a water/honey tile here (explore down walling water off). Checked in the engine: the
+    /// water stays inside the block, hidden, and comes back out when the block is mined, so the planners must never dig
+    /// it (GameTileGrid marks it protected while it still holds liquid). Fair: the player knows where it put them. No
+    /// expiry; at most <see cref="MaxSealed"/> (the oldest are dropped).
+    /// </summary>
+    public void Sealed(TilePoint t)
+    {
+        if (_sealed.Count >= MaxSealed) _sealed.Remove(_sealed.First());
+        _sealed.Add(t);
+    }
+
+    public const int MaxSealed = 5000;
+
+    public bool IsSealed(TilePoint t) => _sealed.Count > 0 && _sealed.Contains(t);
+
+    public int SealedBlocks => _sealed.Count;
 
     /// <summary>This valuable (kind + object origin) ended an explore_caves call.</summary>
     public void StopReported(string kind, TilePoint at, long now)
@@ -169,7 +208,7 @@ public sealed class ExploreMemory
     /// <summary>Drop expired entries; a clock that went backwards (world reloaded) forgets everything.</summary>
     private void Tick(long now)
     {
-        if (now < _lastNow) Clear();
+        if (now < _lastNow) ClearTimed();
         _lastNow = now;
         if (_walks.RemoveAll(w => w.Expires <= now) > 0) _blockedFrontiers = null;
         _tunnels.RemoveAll(t => t.Expires <= now);

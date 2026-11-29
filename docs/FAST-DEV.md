@@ -272,6 +272,15 @@ it as air, vanilla drowns in it; failed on the old build with a no-op walk-out e
 `38-drown-thin-water-move-to` (wading such a basin: surfacing first, then the reflex takes over the route at 45 %). Every 37/38 scenario sets `forget_map`: several share one anchor, and the map revealed by an earlier one (its dug
 shafts and tunnels) misled the next one's planner (38-drown-deep-honey-pool-idle drowned after 38-drown-flooded-shaft-explore,
 also on the old build).
+`37-shaft-wet-cavern-*` (instance 0: explore down 500 gave up 6 times in caverns full of small pools, "liquid below …
+would flood the hole", "liquid … next to the stand", "a shaft there failed before"): explore down 60 must succeed
+without drowning from a platform over a 10-wide pool with small pools all around (`-platform-pool`), from a narrow pocket
+over a pool (tunnel into dry rock, `-pocket-tunnel`), through rock full of 2x2 water pockets every 4 columns (no dry
+4-column strip anywhere: wall the pockets off with blocks, `-pocket-field`, expects blocksUsed ≥ 4), through staggered
+pocket layers (sidestep between layers, walling a pocket over the tunnel off first, `-shifted-field`) and past a chest in
+a pocket under the player (`-chest-below`). Engine probe behind the walling rule: a Stone Block placed into a water tile
+keeps the water inside (inspect still shows it) and mining the block lets it out again, so only tiles the shaft never
+digs are sealed, and the planners never dig such a block (`ExploreMemory.Sealed`).
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.

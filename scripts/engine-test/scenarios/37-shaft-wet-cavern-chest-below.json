@@ -1,0 +1,225 @@
+{
+ "name": "explore down 60 over a chest in a pocket right under the player, water pockets beside the other columns: never drowns",
+ "why": "instance 0: explore down also stopped at a protected tile in the shaft; here a chest sits in a small cave right under the player's column (never broken) and the columns beside it have water pockets: pick another column, walling water off if needed",
+ "anchor": {
+  "dx": -1500
+ },
+ "terrain": [
+  {
+   "x1": -45,
+   "y1": -28,
+   "x2": 65,
+   "y2": 90,
+   "clear": true
+  },
+  {
+   "x1": -40,
+   "y1": -24,
+   "x2": 60,
+   "y2": 86,
+   "tile": "Stone"
+  },
+  {
+   "x1": -40,
+   "y1": -24,
+   "x2": 60,
+   "y2": 86,
+   "wall": "Stone"
+  },
+  {
+   "x1": -12,
+   "y1": -5,
+   "x2": 20,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": -5,
+   "x2": 20,
+   "y2": 0,
+   "wall": "Stone"
+  },
+  {
+   "x1": 4,
+   "y1": 3,
+   "x2": 5,
+   "y2": 7,
+   "clear": true
+  },
+  {
+   "x1": 4,
+   "y1": 3,
+   "x2": 5,
+   "y2": 7,
+   "wall": "Stone"
+  },
+  {
+   "x1": 4,
+   "y1": 3,
+   "x2": 5,
+   "y2": 7,
+   "liquid": "water"
+  },
+  {
+   "x1": 11,
+   "y1": 3,
+   "x2": 12,
+   "y2": 7,
+   "clear": true
+  },
+  {
+   "x1": 11,
+   "y1": 3,
+   "x2": 12,
+   "y2": 7,
+   "wall": "Stone"
+  },
+  {
+   "x1": 11,
+   "y1": 3,
+   "x2": 12,
+   "y2": 7,
+   "liquid": "water"
+  },
+  {
+   "x1": -2,
+   "y1": 4,
+   "x2": -1,
+   "y2": 9,
+   "clear": true
+  },
+  {
+   "x1": -2,
+   "y1": 4,
+   "x2": -1,
+   "y2": 9,
+   "wall": "Stone"
+  },
+  {
+   "x1": -2,
+   "y1": 4,
+   "x2": -1,
+   "y2": 9,
+   "liquid": "water"
+  },
+  {
+   "x1": 14,
+   "y1": 6,
+   "x2": 15,
+   "y2": 9,
+   "clear": true
+  },
+  {
+   "x1": 14,
+   "y1": 6,
+   "x2": 15,
+   "y2": 9,
+   "wall": "Stone"
+  },
+  {
+   "x1": 14,
+   "y1": 6,
+   "x2": 15,
+   "y2": 9,
+   "liquid": "water"
+  },
+  {
+   "x1": 6,
+   "y1": 12,
+   "x2": 13,
+   "y2": 15,
+   "clear": true
+  },
+  {
+   "x1": 6,
+   "y1": 12,
+   "x2": 13,
+   "y2": 15,
+   "wall": "Stone"
+  },
+  {
+   "x1": 6,
+   "y1": 12,
+   "x2": 13,
+   "y2": 15,
+   "liquid": "water"
+  },
+  {
+   "x1": 7,
+   "y1": 3,
+   "x2": 9,
+   "y2": 5,
+   "clear": true
+  },
+  {
+   "x1": 7,
+   "y1": 3,
+   "x2": 9,
+   "y2": 5,
+   "wall": "Stone"
+  },
+  {
+   "x1": 7,
+   "y1": 5,
+   "x2": 7,
+   "y2": 5,
+   "tile": "Containers"
+  }
+ ],
+ "setup": {
+  "x": 7,
+  "y": 0,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Gold Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Stone Block",
+    "count": 500
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 300
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 60
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "breath_full": true
+ },
+ "print_result": true
+}
