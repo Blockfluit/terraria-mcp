@@ -141,4 +141,36 @@ public class ReachabilityTests
         Assert.False(Reachability.Threatens(false, false, false, false, false, Walk));
         Assert.True(asked);
     }
+
+    [Fact]
+    public void ChasmEdge_PlayerAtTheRim_ZombiesInAndAcrossAreOut()
+    {
+        // Engine scenario 99-reach-gap-*: a 12-wide chasm 10 deep (columns 18-29), the player at its right rim.
+        var g = Grid((x, y) => x >= 18 && x <= 29 && y >= 20 && y < 29 ? '.' : null);
+        var rim = new CellRect(31, 17, 32, 19);
+        var r = new Reachability();
+        for (int x = 18; x <= 28; x++) Assert.False(r.CanReach(g, ReachMove.Walker, Zombie(x, 28), rim, false), $"pit {x}");
+        for (int x = 2; x <= 16; x++) Assert.False(r.CanReach(g, ReachMove.Walker, Zombie(x), rim, false), $"left {x}");
+    }
+
+    [Fact]
+    public void AJump_NeverReachesThroughAWall()
+    {
+        // The player right behind the wall at 28 (columns 29-30), the zombie pressed against its other side.
+        var g = Grid((x, y) => x == 28 && y >= 5 ? '#' : null);
+        Assert.False(new Reachability().CanReach(g, ReachMove.Walker, Zombie(26), new CellRect(29, 17, 30, 19), false));
+    }
+
+    [Fact]
+    public void PlayerInTheAirAbove_IsReachedByAJump()
+    {
+        // The player 4 rows up (dodging in the air), a goblin right below it on the floor.
+        var air = new CellRect(30, 13, 31, 15);
+        Assert.True(new Reachability().CanReach(Grid(), ReachMove.Walker, Zombie(29), air, false));
+        // Not through a ceiling over the goblin's whole floor; a slab it can walk around and jump onto, yes.
+        var closed = Grid((x, y) => y == 16 ? '#' : null);
+        Assert.False(new Reachability().CanReach(closed, ReachMove.Walker, new CellRect(29, 17, 30, 19), new CellRect(30, 12, 31, 14), false));
+        var slab = Grid((x, y) => y == 16 && x >= 26 && x <= 34 ? '#' : null);
+        Assert.True(new Reachability().CanReach(slab, ReachMove.Walker, new CellRect(29, 17, 30, 19), new CellRect(30, 12, 31, 14), false));
+    }
 }

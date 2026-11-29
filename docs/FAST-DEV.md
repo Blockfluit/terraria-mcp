@@ -377,6 +377,13 @@ contain "auto-defend vs" / "can't reach them" / "paused" (`expect.recent_exclude
 the `-control` files (a 3-tall opening at the wall's foot, the doorway open, a 3-wide hole they jump) must engage
 (`auto-defend.ticks >= 60`). Before the fix (feat/v1 3d49279) all 8 non-control scenarios failed (auto-defend
 211-568 ticks); after, 0. Core: `Reachability` (bounded search, `CombatKit.CanReach`, cached 12 ticks per NPC).
+`99-pickup-under-attack-{sword,bow}` (pass/fail) / `-bench` (instance 0, user watching: pick_up_items went on
+collecting with "attack uptime 0% (hittable 1091 ticks, weapon used 0)"): 8 drops on a sky floor, 4 zombies + 2
+Goblin Archers arriving; auto-defend must take over (`auto-defend.ticks >= 60`) and the pickups finish. The game's
+cause was DefendStall: a defence whose hits didn't land for 4 s released its task, and projectile hits never counted
+as useful, so archers kept it released; now a target in reach or a contact hit within 2 s
+(`ThreatRules.ReachContactTicks`) never stalls. Bench (3 runs, god counters reset): damage sword 6 → 10, bow 24 → 23
+(this layout fights on both builds); `89-goblin-*` auto-defend variants unchanged within noise (uptime 89-93 %).
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.

@@ -53,6 +53,7 @@
   "life_max": 300,
   "clear_buffs": true,
   "time": "21:00",
+  "god": false,
   "drop_items": [
    {
     "name": "Gel",

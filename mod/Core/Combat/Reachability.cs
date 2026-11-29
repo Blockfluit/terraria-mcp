@@ -117,10 +117,27 @@ public sealed class Reachability
         {
             var (x, y, d) = _queue.Dequeue();
             if (new CellRect(x, y - h + 1, x + w - 1, y).Touches(player)) return true;
+            if (move != ReachMove.Flyer && JumpTouches(x, y, w, h, up, player, opensDoors)) return true;
             if (++LastNodes > MaxNodes) return true; // unsure: a threat
             if (d >= MaxSteps) continue;
             if (move == ReachMove.Flyer) ExpandFlyer(g, x, y, d, w, h, opensDoors);
             else ExpandWalker(g, x, y, d, w, h, opensDoors, move == ReachMove.Hopper);
+        }
+        return false;
+    }
+
+    /// <summary>A jump from this stand reaches the player: straight up (headroom clear) up to
+    /// <paramref name="up"/> rows, the body a column either side of its stand (seen: goblins under a player dodging in
+    /// the air were judged unable to reach it, so auto-defend stopped swinging at them).</summary>
+    private bool JumpTouches(int x, int y, int w, int h, int up, CellRect player, bool doors)
+    {
+        if (!HasFloor(_g, x, y, w)) return false;
+        for (int k = 1; k <= up; k++)
+        {
+            if (!Clear(_g, x, y - k, w, h, doors)) return false;
+            for (int dx = -1; dx <= 1; dx++)
+                if (new CellRect(x + dx, y - k - h + 1, x + dx + w - 1, y - k).Touches(player) && Clear(_g, x + dx, y - k, w, h, doors))
+                    return true;
         }
         return false;
     }
@@ -172,7 +189,13 @@ public sealed class Reachability
                     }
                 }
             }
-            // Jumping straight up onto a ledge overhead and walking off there is covered by the step up above.
+            // A ledge overhead (a floating floor, the top of a slab): jump up and land on it.
+            for (int up = 1; up <= stepUp; up++)
+            {
+                if (!Clear(g, x, y - up, w, h, doors)) break;
+                if (Clear(g, nx, y - up, w, h, doors) && HasFloor(g, nx, y - up, w) && !HasFloor(g, x, y - up, w))
+                    Push(nx, y - up, d + up);
+            }
         }
         // Through a platform it stands on, toward a player below.
         if (OnPlatformOnly(g, x, y, w)) Push(x, Fall(g, x, y + 1, w, h, doors), d + 1);
