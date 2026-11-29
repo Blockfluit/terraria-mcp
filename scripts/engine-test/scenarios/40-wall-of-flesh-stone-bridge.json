@@ -167,40 +167,52 @@
     "repeat": 3,
     "variants": [
       {
-        "label": "musket k36",
+        "label": "musket auto k36",
         "params": {
           "weapon": "Musket",
           "ammo": "Musket Ball"
         }
       },
       {
-        "label": "bow jester k36",
+        "label": "musket kite k36",
         "params": {
-          "weapon": "Platinum Bow",
-          "ammo": "Jester's Arrow"
+          "weapon": "Musket",
+          "ammo": "Musket Ball",
+          "strategy": "kite"
         }
       },
       {
-        "label": "bow wooden k36",
+        "label": "musket kite k44",
+        "params": {
+          "weapon": "Musket",
+          "ammo": "Musket Ball",
+          "strategy": "kite",
+          "keep_distance": 44
+        }
+      },
+      {
+        "label": "musket auto k44 heal 0.75",
+        "params": {
+          "weapon": "Musket",
+          "ammo": "Musket Ball",
+          "keep_distance": 44,
+          "heal_below": 0.75
+        }
+      },
+      {
+        "label": "bow wooden auto k36",
         "params": {
           "weapon": "Platinum Bow",
           "ammo": "Wooden Arrow"
         }
       },
       {
-        "label": "musket k28",
+        "label": "bow jester kite k40",
         "params": {
-          "weapon": "Musket",
-          "ammo": "Musket Ball",
-          "keep_distance": 28
-        }
-      },
-      {
-        "label": "musket k44",
-        "params": {
-          "weapon": "Musket",
-          "ammo": "Musket Ball",
-          "keep_distance": 44
+          "weapon": "Platinum Bow",
+          "ammo": "Jester's Arrow",
+          "strategy": "kite",
+          "keep_distance": 40
         }
       }
     ]

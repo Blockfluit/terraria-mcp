@@ -369,7 +369,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "build_platforms",
     description:
-      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); uses real placement (needs something to attach to: an adjacent block/platform or a wall). A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported. Stops when the item runs out. report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced}." +
+      "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). Walks along and stands on what it builds, placing every tile in reach before moving on; the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); uses real placement (needs something to attach to: an adjacent block/platform or a wall). A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. Tiles already occupied, in NPC houses, with nothing to attach to, or unreachable are skipped and reported. Stops when the item runs out. clear_above N tunnels a flat corridor (Wall of Flesh hellbridge). report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?}." +
       COORDS +
       STARTS_TASK,
     shape: {
@@ -379,6 +379,11 @@ const TOOLS: ToolDef[] = [
       item: z.string().min(1).optional().describe("Block or platform item name; default: any platform, else a cheap block"),
       rows: int().min(1).max(20).optional().describe("Number of rows, default 1"),
       spacing: int().min(1).max(50).optional().describe("Tiles between rows (upward), default 8"),
+      clear_above: int()
+        .min(0)
+        .max(4)
+        .optional()
+        .describe("Single row only: tunnel through terrain standing on the row: mine the known blocks in this many rows above it (3 = room for the body) before building each column, and replace hot row tiles (hellstone) with the item; for a Wall of Flesh hellbridge you can run along without stopping. Default 0"),
     },
   },
 
