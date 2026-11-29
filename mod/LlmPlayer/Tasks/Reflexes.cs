@@ -131,6 +131,7 @@ public static class Reflexes
         CombatKit.DefendView view = default;
         if (cfg.AutoDefend && phase != TaskPhase.Busy)
         {
+            using var scan = Observe.Perf.Measure("reflex.defend_scan");
             _weapon = _loadout.Tick(p, 0, applyAmmo: false);
             if (_weapon != null)
             {
@@ -144,12 +145,14 @@ public static class Reflexes
         List<EnemyMotion>? incoming = null;
         if (cfg.AutoDefend && phase != TaskPhase.Busy && _weapon != null)
         {
+            using var shots = Observe.Perf.Measure("reflex.hostile_shots");
             incoming = ProjectileThreats.Select(CombatKit.HostileShots(p, _shotSeen, Observe.Visibility.Screen), p.Center.X / 16f, p.Center.Y / 16f);
             if (incoming.Count == 0) incoming = null;
         }
 
         // Rim safety (RimGuard): near a fatal drop with a hostile about, back off from the edge before fighting.
-        var rim = RimScan(p, view.Nearby, view.NearestFlyer, incoming != null);
+        RimView rim;
+        using (Observe.Perf.Measure("reflex.rim_scan")) rim = RimScan(p, view.Nearby, view.NearestFlyer, incoming != null);
         bool rimAlert = rim.Alert && cfg.AutoDefend && phase != TaskPhase.Busy;
 
         // A defence that can't do anything (no line of sight, out of reach, nothing closing in: Eaters of Souls over a
@@ -166,7 +169,8 @@ public static class Reflexes
         float healAt = HealThreshold;
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
         bool headWet = HeadInLiquid(p);
-        bool trapped = headWet && Trapped(p);
+        bool trapped;
+        using (Observe.Perf.Measure("reflex.trapped")) trapped = headWet && Trapped(p);
         // A task that starts (or no task) with the head under: get to air first (StartWet).
         bool newTask = task != null && !ReferenceEquals(task, _lastTask);
         _lastTask = task;
@@ -186,20 +190,25 @@ public static class Reflexes
         if (d.Surface)
         {
             StopFire();
+            using var surf = Observe.Perf.Measure("reflex.surface");
             return Surface(p, task, d.SurfaceStarted);
         }
         // Falling to death / into lava, or in lava, with a grappling hook equipped: hook the nearest bridge tile in reach.
-        if (GrappleTick(p, task)) return true;
+        using (Observe.Perf.Measure("reflex.grapple"))
+            if (GrappleTick(p, task)) return true;
         // In a lava sea with lava immunity (knocked off the hellbridge): walk out (pillar up) onto dry ground.
-        if (phase != TaskPhase.Busy && LavaEscapeTick(p, task)) return true;
+        using (Observe.Perf.Measure("reflex.lava_escape"))
+            if (phase != TaskPhase.Busy && LavaEscapeTick(p, task)) return true;
         if (cfg.AutoDefend && phase != TaskPhase.Busy) CombatKit.ObserveOwnShots(p, DefendShots);
         // Under fire from a shooter it can't hit (UnderFire): light toward it, then back off out of its reach.
         // Not near a fatal drop: there the rim back-off and the defence come first. Seen in engine benchmark 46 (hellbridge
         // build): blind fire at Demons behind took the controls right at the bridge's tip, the back-off never ran, and the
         // next sickles knocked the player off into the lava (both knock-offs of a round followed an under_fire "shoot").
         bool nearRim = RimGuard.NearRim(rim.Left, rim.Right);
-        if (FireTick(p, task, threat, view, cfg.AutoDefend && phase != TaskPhase.Busy && !nearRim)) return true;
-        int? recover = AirRecovery(p, task);
+        using (Observe.Perf.Measure("reflex.under_fire"))
+            if (FireTick(p, task, threat, view, cfg.AutoDefend && phase != TaskPhase.Busy && !nearRim)) return true;
+        int? recover;
+        using (Observe.Perf.Measure("reflex.air_recovery")) recover = AirRecovery(p, task);
         if (!d.Defend)
         {
             if (recover is not { } rd) return false;
@@ -216,7 +225,8 @@ public static class Reflexes
 
         // Hold the ground unless a contact is coming (Evasion against every hostile nearby: step / jump out of the
         // way, never into an unsafe column, never dropping through the floor); aim and use the weapon at the target.
-        ControlIntent intent = Dodge(p, threat, view.Nearby, rim, incoming);
+        ControlIntent intent;
+        using (Observe.Perf.Measure("reflex.dodge")) intent = Dodge(p, threat, view.Nearby, rim, incoming);
         // Off the rim first: walking away from the edge beats any dodge there (a dodge hop on the rim is what the next
         // hit's knockback throws over it).
         if (rim.BackOff != 0 && recover == null)
@@ -234,6 +244,7 @@ public static class Reflexes
         if (recover is { } r) intent = intent with { Left = r < 0, Right = r > 0, Jump = false };
         if (threat != null && _weapon is { } w)
         {
+            using var aim = Observe.Perf.Measure("reflex.aim");
             _loadout.ApplyAmmo(p);
             bool held = _lease.Hold(p, w.Slot);
             // A Voodoo Demon over lava keeps its doll out of the lava (it would summon the Wall of Flesh): aim, don't fire.

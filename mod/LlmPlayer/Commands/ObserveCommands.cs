@@ -22,6 +22,11 @@ public static class ObserveCommands
     {
         CommandRouter.Register("get_state", _ => StateReader.Read(), isAction: false);
 
+        // Main-thread budget watchdog (Observe/Perf): per-name count/avg/max/slow of the mod's own work (commands, task and
+        // reflex ticks, get_state's parts), worst first. Bridge only (dev tooling, fine in instance 0: no world info).
+        CommandRouter.Register("get_perf", p => Perf.View(Params.Bool(p, "reset", false), Params.Int(p, "top", 60)),
+            isAction: false, requiresWorld: false);
+
         // Jungle biome check (Queen Bee enrages outside the Underground Jungle): the game's count here, seen-tile counts
         // along an optional arena row x1..x2 at y (default the player's row).
         CommandRouter.Register("check_biome", p =>

@@ -130,8 +130,14 @@ public sealed class PlanJob
     private bool _digUnknown;
     private PathResult? _knownFailure;
 
-    /// <summary>Advance the job; true once <see cref="Result"/> is set. Call on the thread that owns `source`.</summary>
-    public bool Step(ITileGrid source)
+    /// <summary>Main-thread time one <see cref="Step"/> may spend copying live tiles (a fair-vision tile read costs
+    /// ~0.3-3 µs in game, so <see cref="TilesPerTick"/> alone could take ~18 ms).</summary>
+    public const double CopyMsPerTick = 4.0;
+
+    /// <summary>Advance the job; true once <see cref="Result"/> is set. Call on the thread that owns `source`.
+    /// Copies at most <see cref="TilesPerTick"/> tiles and stops early after <paramref name="maxCopyMs"/> (checked every
+    /// 512 tiles, so every call makes progress).</summary>
+    public bool Step(ITileGrid source, double maxCopyMs = CopyMsPerTick)
     {
         if (Result != null) return true;
         if (_cancelled)
@@ -144,13 +150,18 @@ public sealed class PlanJob
         if (_copied < total)
         {
             CopyTicks++;
-            int end = Math.Min(total, _copied + TilesPerTick);
-            for (int i = _copied; i < end; i++)
+            int end = Math.Min(total, _copied + TilesPerTick), start = _copied;
+            long deadline = double.IsFinite(maxCopyMs)
+                ? System.Diagnostics.Stopwatch.GetTimestamp() + (long)(maxCopyMs * System.Diagnostics.Stopwatch.Frequency / 1000)
+                : long.MaxValue;
+            int i = start;
+            for (; i < end; i++)
             {
+                if (((i - start) & 511) == 511 && System.Diagnostics.Stopwatch.GetTimestamp() > deadline) break;
                 int lx = i % _w, ly = i / _w;
                 _tiles[lx, ly] = source.Get(_x0 + lx, _y0 + ly);
             }
-            _copied = end;
+            _copied = i;
             if (_copied < total) return false;
         }
 

@@ -102,13 +102,20 @@ public sealed class TaskHost : ModSystem
     {
         if (Main.gameMenu || Main.LocalPlayer is not { active: true } p) return;
         if (ControlState.Driver != Driver.Ai) { RespawnRunner.Plan.Abort(); return; }
-        RespawnRunner.Tick(p);
-        bool reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
+        using (Perf.Measure("host.respawn")) RespawnRunner.Tick(p);
+        bool reflexOwnsControls;
+        using (Perf.Measure("host.reflexes")) reflexOwnsControls = Reflexes.Tick(p, Runner.CurrentTask);
         // Auto-pickup detours (set_reflexes auto_pickup) pause the task like auto-defend; any other reflex ends one.
-        if (AutoPickup.Tick(p, Runner.CurrentTask, reflexOwnsControls)) reflexOwnsControls = true;
-        if (!reflexOwnsControls && !Runner.IsIdle) Runner.Tick(GameCtx.ForLocalPlayer());
-        if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
-        CheckStalled(p, reflexOwnsControls);
+        using (Perf.Measure("host.auto_pickup"))
+            if (AutoPickup.Tick(p, Runner.CurrentTask, reflexOwnsControls)) reflexOwnsControls = true;
+        if (!reflexOwnsControls && !Runner.IsIdle)
+        {
+            using var s = Perf.Measure(Perf.Name("task:", Runner.CurrentTask?.Name ?? "?"));
+            Runner.Tick(GameCtx.ForLocalPlayer());
+        }
+        using (Perf.Measure("host.inventory_space"))
+            if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
+        using (Perf.Measure("host.stall_check")) CheckStalled(p, reflexOwnsControls);
         if (Runner.IsIdle && !reflexOwnsControls)
         {
             ControlState.Pending = default;

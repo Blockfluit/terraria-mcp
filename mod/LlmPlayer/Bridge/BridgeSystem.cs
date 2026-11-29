@@ -34,7 +34,7 @@ public sealed class BridgeSystem : ModSystem
         // Single player skips most of Main.DoUpdate while the window is unfocused (unless the AI drives), so
         // PostUpdateInput never runs: drain here too, so requests are answered while the user plays in another window.
         Terraria.On_Main.DoUpdate += DrainThenUpdate;
-        _log = msg => Mod.Logger.Info(msg);
+        _log = LlmPlayerMod.Log; // queued: written off the game thread
         CommandRouter.RegisterAll(_log);
         EnsureServer();
     }
@@ -146,8 +146,16 @@ public sealed class BridgeSystem : ModSystem
 
     private static void DrainThenUpdate(Terraria.On_Main.orig_DoUpdate orig, Terraria.Main self, ref Microsoft.Xna.Framework.GameTime gameTime)
     {
-        Drain();
-        orig(self, ref gameTime);
+        Observe.Perf.BeginUpdate();
+        try
+        {
+            Drain();
+            orig(self, ref gameTime);
+        }
+        finally
+        {
+            Observe.Perf.EndUpdate();
+        }
     }
 
     private static void Drain()
@@ -155,22 +163,42 @@ public sealed class BridgeSystem : ModSystem
         var server = _server;
         if (server == null) return;
         for (var i = 0; i < MaxRequestsPerFrame && server.Inbound.TryDequeue(out var req); i++)
-            server.SendLine(CommandRouter.Handle(req.Id, req.Method, req.Params));
+        {
+            var mark = Observe.Perf.Open();
+            var line = CommandRouter.Handle(req.Id, req.Method, req.Params);
+            Observe.Perf.Close(mark, Observe.Perf.Name("cmd:", req.Method), () => $"params {Raw(req.Params)}, reply {line.Length} chars");
+            server.SendLine(line);
+        }
     }
+
+    private static string Raw(System.Text.Json.JsonElement p)
+    {
+        try { return p.ValueKind == System.Text.Json.JsonValueKind.Undefined ? "{}" : p.GetRawText(); }
+        catch (Exception) { return "?"; }
+    }
+
+    private static Action? _tickCached;
+    private static (Action Run, string Name)[] _tickList = Array.Empty<(Action, string)>();
 
     private static void RunTicks()
     {
         var tick = Tick;
         if (tick == null) return;
-        foreach (var d in tick.GetInvocationList())
+        if (!ReferenceEquals(tick, _tickCached))
+        {
+            _tickCached = tick;
+            _tickList = tick.GetInvocationList().Select(d => ((Action)d, $"tick:{d.Method.DeclaringType?.Name}.{d.Method.Name}")).ToArray();
+        }
+        foreach (var (a, name) in _tickList)
         {
             try
             {
-                ((Action)d)();
+                using var _ = Observe.Perf.Measure(name);
+                a();
             }
             catch (Exception e)
             {
-                _log($"[bridge] tick hook {d.Method.DeclaringType?.Name}.{d.Method.Name} failed: {e}");
+                _log($"[bridge] {name} failed: {e}");
             }
         }
     }

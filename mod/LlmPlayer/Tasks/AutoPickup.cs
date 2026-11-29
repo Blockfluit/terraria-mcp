@@ -91,11 +91,18 @@ public static class AutoPickup
             if (!f.Fits && DropRules.Wanted(Settings, f)) Skip(i, f, "inventory full (free a slot with drop_item trash, or pick_up_items with trash)");
         var byId = drops.ToDictionary(d => d.Facts.Id, d => d.Index);
         int checks = 0;
+        bool waiting = false;
         foreach (var f in DropRules.Candidates(Settings, drops.Select(d => d.Facts)))
         {
             if (checks++ >= MaxRouteChecks) break;
             int i = byId[f.Id];
-            var route = Drops.Route(p, i);
+            // Checked off the game thread (Drops.TryRoute): queue every candidate's check, decide in order once known.
+            if (Drops.TryRoute(p, i) is not { } route)
+            {
+                waiting = true;
+                continue;
+            }
+            if (waiting) continue; // a better candidate is still being checked
             if (DropRules.RouteVerdict(Settings, route) is { } why)
             {
                 Skip(i, f, why);
@@ -104,6 +111,7 @@ public static class AutoPickup
             Start(p, i, f, route);
             return Continue(p);
         }
+        if (waiting) _checkIn = 2;
         return false;
     }
 

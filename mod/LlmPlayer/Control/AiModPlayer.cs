@@ -117,6 +117,7 @@ public sealed class AiModPlayer : ModPlayer
     public override void SetControls()
     {
         if (!IsLocal || ControlState.Driver != Driver.Ai) return;
+        using var perf = Observe.Perf.Measure("player.set_controls");
 
         var p = Player;
         p.controlLeft = p.controlRight = p.controlUp = p.controlDown = p.controlJump = false;

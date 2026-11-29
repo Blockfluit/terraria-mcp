@@ -46,20 +46,25 @@ public static class StateReader
         if (JungleCheck.GameCount > 0) state["JungleTiles"] = $"{JungleCheck.GameCount}/{JungleCheck.Threshold}";
         // Vanilla shows the breath bubbles only while breath is below max: same here.
         if (p.breath < p.breathMax) state["Breath"] = new { Now = Math.Max(0, p.breath), Max = p.breathMax };
+        var threatScope = Perf.Measure("state.threats");
         var threats = Threats.Summarize(EntityReader.ReadAll(p, Threats.Radius)
             .Where(e => e.Kind == EntityKind.Hostile).Select(e => e.Distance));
+        threatScope.Dispose();
         if (threats != null) state["NearbyHostiles"] = threats;
         // Visible drops (most valuable first; fits, route there and back): the LLM decides what's worth pick_up_items.
-        if (LlmPlayer.Inventory.Drops.StateView(p) is { } drops) state["NearbyDrops"] = drops;
-        var bosses = Bosses(p, x, y);
+        using (Perf.Measure("state.drops"))
+            if (LlmPlayer.Inventory.Drops.StateView(p) is { } drops) state["NearbyDrops"] = drops;
+        List<BossStatus> bosses;
+        using (Perf.Measure("state.bosses")) bosses = Bosses(p, x, y);
         if (bosses.Count > 0) state["Boss"] = bosses;
         if (Lunar() is { } lunar) state["Lunar"] = lunar;
         if (LlmPlayer.Interact.ChestAccess.OpenInfo(p) is { } chest) state["OpenChest"] = chest;
         var events = WorldEvents();
         if (events.Count > 0) state["WorldEvents"] = events;
-        if (LlmPlayer.Interact.Housing.StateSummary() is { } housing) state["Housing"] = housing;
+        using (Perf.Measure("state.housing"))
+            if (LlmPlayer.Interact.Housing.StateSummary() is { } housing) state["Housing"] = housing;
         state["Driver"] = LlmPlayer.Control.ControlState.Driver.WireName();
-        state["Task"] = LlmPlayer.Tasks.TaskHost.Runner.Current;
+        using (Perf.Measure("state.task")) state["Task"] = LlmPlayer.Tasks.TaskHost.Runner.Current;
         state["RecentEvents"] = RecentEvents.Log.Drain();
         var deaths = RecentEvents.DeathsView();
         if (deaths.Count > 0) state["LastDeaths"] = deaths;
