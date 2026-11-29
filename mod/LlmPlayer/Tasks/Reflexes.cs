@@ -187,7 +187,11 @@ public static class Reflexes
         if (phase != TaskPhase.Busy && LavaEscapeTick(p, task)) return true;
         if (cfg.AutoDefend && phase != TaskPhase.Busy) CombatKit.ObserveOwnShots(p, DefendShots);
         // Under fire from a shooter it can't hit (UnderFire): light toward it, then back off out of its reach.
-        if (FireTick(p, task, threat, view, cfg.AutoDefend && phase != TaskPhase.Busy)) return true;
+        // Not near a fatal drop: there the rim back-off and the defence come first. Seen in engine benchmark 46 (hellbridge
+        // build): blind fire at Demons behind took the controls right at the bridge's tip, the back-off never ran, and the
+        // next sickles knocked the player off into the lava (both knock-offs of a round followed an under_fire "shoot").
+        bool nearRim = RimGuard.NearRim(rim.Left, rim.Right);
+        if (FireTick(p, task, threat, view, cfg.AutoDefend && phase != TaskPhase.Busy && !nearRim)) return true;
         int? recover = AirRecovery(p, task);
         if (!d.Defend)
         {

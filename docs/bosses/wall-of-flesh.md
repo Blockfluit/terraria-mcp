@@ -23,11 +23,12 @@ Underworld was looked at.
   Hellfire Arrows** won 3/3 in **94 s using ~680 tiles** of bridge; Musket + Meteor Shot 3/3 in 132 s. With the
   Hellstone trip done, take the Molten Fury + Hellfire Arrows and build ~1000 tiles.
 - **End to end** (engine: build 1400 tiles in 7 pieces from the middle side toward the edge over a lava sea, summon at
-  the end, fight): **with a Calming Potion each piece 11 of 14 won** (6 of 6 before the feat/v1 merge, 5 of 8 after;
+  the end, fight): **with a Calming Potion each piece 17 of 22 won** (6 of 6 before the feat/v1 merge, 5 of 8 after,
+  4 of 8 and **6 of 8** in the knock-off rounds below, the last with the current code;
   build ~770-840 s, 360-810 damage, 1-8 potions; fight ~154 s, ~117 damage, ~1150 tiles). The 3 losses: **knocked
   off the bridge's tip into the lava** by Demon sickles hitting several times in a row (Obsidian Skin kept the player
-  alive, but it stayed at the bottom of the lava sea; the rest of the bridge then had nothing to attach to and the doll
-  was thrown from the lava, no wall came). Without Calm 3 of 6 (all 3 deaths during the build; every finished bridge
+  alive, but it stayed at the bottom of the lava sea; build_platforms now fails "the row is cut off ... knocked off the
+  bridge?" and the doll is never thrown). The last two knock-offs were Tortured Souls' contact knockback. Without Calm 3 of 6 (all 3 deaths during the build; every finished bridge
   was a kill). ~600 Musket Balls for build + fight (auto-defend shoots a lot: carry 1000+).
 - **Building**: build from the shaft (middle side) toward the edge so you end at the summon spot (walking 1400 tiles
   back died to Bone Serpents). Over lava the build never stands on the newest tile; auto-defend shoots Demons first and
@@ -206,6 +207,20 @@ Then the same with a **Calming Potion** drunk before every piece (`plan + Calmin
 **6 kills, 0 deaths**. After the merge (same scenario, 8 runs): **5 kills**; the other 3 were knocked off the tip into
 the lava mid-build (alive with Obsidian Skin, stuck at the sea's bottom), so 11 of 14 overall.
 
+Knock-off rounds (8 runs each, plan + Calming; a run stops before the doll unless every piece and the walk to the
+bridge's end succeeded):
+
+| Code | Kills | Knocked off | Died | Notes |
+|---|---|---|---|---|
+| unattachable rows fail, UnderFire retreat never toward a rim, lava-escape walk | 4 | 3 | 1 | 2 of the 3 knock-offs right after UnderFire's blind fire took the controls at the tip |
+| + `tip_guard` (a block above the newest tile) | 1 of 3 | 2 of 3 | 0 | stopped after 3: the build took ~2.3x as long (1750 s, ~1260 damage, 11-14 potions) and the knockback still carried over the 1-tile guard |
+| **+ no UnderFire near a fatal drop** (rim back-off first) | **6** | 2 | **0** | both knock-offs by Tortured Souls (contact hits from an NPC that can't be hurt, through blocks) in piece 2 |
+
+So with the current code **6 of 8**; overall 17 of 22 (11 of 14 before this round). Climbing back out was tried and
+can't work in a lava sea: **vanilla never places a block into lava** (checked: "the game refused"), so no pillar; the
+lava-escape reflex only wades along the bottom and jumps out where a shore or ledge is in reach. A 2-high wall at the
+tip would stop the knockback but would make the build ~3x slower (more time under fire): not tried.
+
 | Run | Build damage | Heals | Fight |
 |---|---|---|---|
 | 1 | 660 | 7 | killed, 147 s, 1084 tiles, 123 damage |
@@ -282,7 +297,9 @@ build_platforms {"x1": X-199, "x2": X, "y": ROW, "item": "Stone Block", "clear_a
    is low and potion sickness is on, wait it out on the bridge (`wait`) before the next piece rather than starting it.
    Seven pieces for 1400. If a lava pocket is opened while tunnelling, stop, let it settle, and build over it.
 7. **Fight**: you are at the edge-side end. Drink Ironskin (and Regeneration, Swiftness). `move_to` the last stone
-   (tolerance 0), facing the lava beyond the end, then:
+   (tolerance 0), facing the lava beyond the end. **Only throw the doll if every piece succeeded and the move_to did**
+   (get_state: standing on the bridge's last tile, not in lava); thrown from anywhere else it lands on the bridge or
+   nothing comes. Then:
 
 ```json
 drop_item {"item": "Guide Voodoo Doll", "direction": "left"}
@@ -308,6 +325,10 @@ wait_for_task {"timeout_s": 300}
   where the mouth will sit relative to the bridge, and so how far the Hungry reach, can only be seen in the real fight.
   Over ash ground instead of a lava sea a knockback off the bridge isn't fatal: real terrain is likely kinder than the
   test's 1500-tile lava sea.
+- **Knock-offs at the tip** remain the main loss (2 of 8 with the current code, Tortured Souls). Getting out of a lava
+  sea is impossible (no blocks into lava): check `get_state` after every piece; if a piece failed with "row is cut off",
+  you are in the lava: the attempt is over (Obsidian Skin buys time, nothing more). Real terrain with ash ground under
+  parts of the bridge is kinder.
 - **The build is the risk** without Calm: ~1 death in 8 per 200-tile piece over a lava sea (damage, not lava: the
   tip margin ended the knock-offs seen before); 3 of 6 end-to-end runs died building. With Calm 0 of 6 (42 pieces).
   Only Calm was benchmarked end to end; Molten armour / Regeneration only per piece.
