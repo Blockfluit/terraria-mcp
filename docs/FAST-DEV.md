@@ -161,6 +161,11 @@ client anyway, which is what a test instance with `render off` is.
   conversion). The runner switches it off after a scenario that set it.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
   slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
+- `downed_plantera` / `downed_golem: true|false`: the world's defeated flags (the Lihzahrd Altar and Door need Plantera
+  dead; the runner resets them after a scenario that set them). place_tiles: `wire: true` (red wire on the entry's cells,
+  or alone: only wire), `Traps` with `style` 0-4 (dart, super dart, flame, spiky ball, spear) and `dir: left|right`,
+  `PressurePlates` with `style` (6 = Lihzahrd), `ClosedDoor` with `style` at its middle tile (11 = the locked Lihzahrd
+  Door). `expect.life_below: N`: the player must end hurt (control scenarios).
 - `life_max: 200`: the character's base max life (sets the consumed Life Crystals/Fruit, 100..500), e.g. the real
   character's, before `life`.
 - `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
@@ -231,7 +236,7 @@ instances in parallel. A scenario:
   (results in [bosses/skeletron.md](bosses/skeletron.md)), `6[0-4]-destroyer-*.json` (open platform arena, 60 s god-mode
   probes, a sky box built with `shelter`; results in [bosses/destroyer.md](bosses/destroyer.md)),
   `65-twins-flat-rows.json`, `70-twins-fly-kite.json` (with wings), `72-twins-wide-fly-kite.json` (600 wide)
-  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `73-plantera-jungle-tunnel.json` / `76-plantera-end-to-end.json` (benchmarks: Plantera in a 160-wide Underground Jungle room 14/22/30 tall; the bulb broken with collect, then the fight) with `74-plantera-bulb-collect.json` / `75-plantera-arena-dig.json` (pass/fail: the bulb refused without allow_boss_summon, broken with it; mine_area 9x22 slices out of jungle mud) ([bosses/plantera.md](bosses/plantera.md)), `68-destroyer-god-probe-alternatives.json` /
+  ([bosses/twins.md](bosses/twins.md)), `71-skeletron-prime.json` ([bosses/skeletron-prime.md](bosses/skeletron-prime.md)), `73-plantera-jungle-tunnel.json` / `76-plantera-end-to-end.json` (benchmarks: Plantera in a 160-wide Underground Jungle room 14/22/30 tall; the bulb broken with collect, then the fight) with `74-plantera-bulb-collect.json` / `75-plantera-arena-dig.json` (pass/fail: the bulb refused without allow_boss_summon, broken with it; mine_area 9x22 slices out of jungle mud) ([bosses/plantera.md](bosses/plantera.md)), `78-temple-*.json` (pass/fail: a Lihzahrd Brick corridor with Lihzahrd pressure plates wired to dart traps and a wooden spike pit: move_to lit, explore dark, explore with Dangersense, a held-right control that must get hurt, and a locked Lihzahrd Door unlocked with the Temple Key), `79-golem-*.json` (benchmarks: Golem summoned at the Lihzahrd Altar with collect, floor vs a platform row 28 up, weapons, hands_first, end to end with a ladder climb; [bosses/golem.md](bosses/golem.md)), `68-destroyer-god-probe-alternatives.json` /
   `69-destroyer-no-stormbow.json` (weapons without a Stormbow: 60 s probes and whole fights). Hardmode chain (pass/fail):
   `67-hardmode-altar-ore-chain.json` (collect allow_altar with the Pwnhammer, mine allow_station on a Hellforge, Cobalt →
   Mythril → Adamantite with each pick, Furnace, Mythril Anvil, Adamantite Forge, Adamantite Mask; [hardmode-plan.md](hardmode-plan.md)). Night survival: `30-night-corruption-idle.json` (idle `wait` 120 s on a

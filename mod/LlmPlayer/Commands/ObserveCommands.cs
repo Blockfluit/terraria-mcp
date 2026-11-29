@@ -44,13 +44,22 @@ public static class ObserveCommands
                 throw new CommandError(ErrorCodes.BadParams, $"no door at ({x},{y}) (inspect shows what is there)");
             if (!LlmPlayer.Interact.DoorActions.InReach(player, x, y))
                 throw new CommandError(ErrorCodes.BadParams, $"door at ({x},{y}) is out of reach: move_to next to it first");
+            // A locked door (the Lihzahrd Door): "open" unlocks it first with a Temple Key, as a right-click does.
+            bool unlocked = false;
+            if (action == "open" && LlmPlayer.Interact.DoorActions.IsLocked(x, y))
+            {
+                if (LlmPlayer.Interact.DoorActions.UnlockRefusal(player) is { } lockWhy)
+                    throw new CommandError(ErrorCodes.MissingItem, $"door at ({x},{y}): {lockWhy}");
+                unlocked = LlmPlayer.Interact.DoorActions.TryUnlock(player, x, y);
+                if (!unlocked) throw new CommandError(ErrorCodes.BadParams, $"door at ({x},{y}) didn't unlock (the game refused)");
+            }
             bool ok = action switch
             {
                 "open" => LlmPlayer.Interact.DoorActions.TryOpen(player, x, y),
                 "close" => LlmPlayer.Interact.DoorActions.TryClose(player, x, y),
                 _ => throw new CommandError(ErrorCodes.BadParams, "action must be open or close"),
             };
-            return new { Door = new { X = x, Y = y }, Action = action, Done = ok,
+            return new { Door = new { X = x, Y = y }, Action = action, Done = ok, Unlocked = unlocked ? true : (bool?)null,
                 Note = ok ? null : (action == "close" ? "it didn't close (already closed, or something stands in the doorway)" : "it didn't open (already open, locked or blocked)") };
         }, isAction: true);
 

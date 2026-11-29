@@ -22,6 +22,13 @@ public static class CaveCommands
     {
         CommandRouter.Register("collect", p =>
         {
+            // The Lihzahrd Altar: not broken but right-clicked with a Lihzahrd Power Cell (summons Golem).
+            if (LihzahrdAltarTarget(p) is { } altar)
+            {
+                var at = new LihzahrdAltarTask(altar);
+                TaskHost.Start(at);
+                return new { Started = true, Task = at.Name, Target = new { altar.X, altar.Y, Name = "Lihzahrd Altar (summons Golem)" } };
+            }
             var target = CollectTask.Resolve(Main.LocalPlayer, Params.Int(p, "x"), Params.Int(p, "y"),
                 allowOrb: Params.Has(p, "allow_orb") && Params.Bool(p, "allow_orb"),
                 allowBossSummon: Params.Has(p, "allow_boss_summon") && Params.Bool(p, "allow_boss_summon"),
@@ -127,5 +134,21 @@ public static class CaveCommands
             if (!list.Contains(k)) list.Add(k);
         }
         return list;
+    }
+
+    /// <summary>collect on a Lihzahrd Altar: its top-left tile when allowed (allow_boss_summon, the game's own
+    /// conditions met), null when (x, y) isn't an altar; throws with why not otherwise.</summary>
+    private static Core.Grid.TilePoint? LihzahrdAltarTarget(System.Text.Json.JsonElement p)
+    {
+        int x = Params.Int(p, "x"), y = Params.Int(p, "y");
+        if (!Interact.AltarAccess.IsLihzahrdAltar(x, y)) return null;
+        if (!Observe.Visibility.IsTileVisible(x, y)) throw new CommandError(ErrorCodes.NotVisible, $"({x},{y}) is not visible (unexplored or dark)");
+        if (!(Params.Has(p, "allow_boss_summon") && Params.Bool(p, "allow_boss_summon")))
+            throw new CommandError(ErrorCodes.BadParams,
+                $"({x},{y}) is the Lihzahrd Altar: using a Lihzahrd Power Cell on it summons Golem at once (pass allow_boss_summon to do it on purpose, buffs drunk; see get_boss_info golem)");
+        if (Interact.AltarAccess.Refusal(Main.LocalPlayer) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
+        var (ox, oy) = Observe.TileClass.ObjectOrigin(x, y, Main.tile[x, y]);
+        if (!Interact.AltarAccess.IsLihzahrdAltar(ox, oy)) (ox, oy) = (x, y);
+        return new Core.Grid.TilePoint(ox, oy);
     }
 }

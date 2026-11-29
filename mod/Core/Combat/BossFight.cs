@@ -258,13 +258,14 @@ public sealed class MinionFocus
 /// it, never step toward it). <see cref="Flight"/>: the flight left (wings / rocket boots, with
 /// <see cref="PlayerPhysics.Flight"/>): evasion then dodges with flight maneuvers, and fly_kite flies.
 /// <see cref="Dashers"/>: bosses that dash at the player (the Twins): fly_kite anticipates their dashes
-/// (<see cref="DashThreat"/>).</summary>
+/// (<see cref="DashThreat"/>). <see cref="Punchers"/>: parts that punch straight at the player from afar (Golem's
+/// fists): anticipated the same way with the punch's speed and reach (<see cref="DashThreat.Punch"/>).</summary>
 public readonly record struct BossMoveInputs(
     PlayerKinematics Me, ITileGrid Grid, ArenaBounds? Arena, EnemyMotion Boss, IReadOnlyList<EnemyMotion>? Others,
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
-    IReadOnlyList<EnemyMotion>? Dashers = null);
+    IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null);
 
 /// <param name="Drop">Hold Down this tick to drop through the platform underfoot.</param>
 /// <param name="Fire">Worth shooting/swinging at the boss now.</param>
@@ -444,7 +445,7 @@ public sealed class BossMovement
                 hold = bo.Climb;
             }
             var fd = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
-                safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers), leftOk, rightOk, f2));
+                safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers, i.Punchers), leftOk, rightOk, f2));
             return Finish(i, me, fd.Dir, fd.Jump, fd.Evading && fd.Drop, fd.Evading, fd.Evading && fd.Started, fire, dist, cornered,
                 crossing, flying: true, hover: fd.Hover);
         }
@@ -470,10 +471,12 @@ public sealed class BossMovement
 
     /// <summary>The listed dashers' hypothetical dashes added to <paramref name="others"/> (<see cref="DashThreat"/>).</summary>
     private static IReadOnlyList<EnemyMotion>? WithDashes(in PlayerKinematics me, IReadOnlyList<EnemyMotion>? others,
-        IReadOnlyList<EnemyMotion>? dashers)
+        IReadOnlyList<EnemyMotion>? dashers, IReadOnlyList<EnemyMotion>? punchers = null)
     {
-        if (dashers is not { Count: > 0 }) return others;
-        var virt = DashThreat.Virtual(me, dashers);
+        if (dashers is not { Count: > 0 } && punchers is not { Count: > 0 }) return others;
+        var virt = dashers is { Count: > 0 } ? DashThreat.Virtual(me, dashers) : new List<EnemyMotion>();
+        if (punchers is { Count: > 0 })
+            virt.AddRange(DashThreat.Virtual(me, punchers, DashThreat.PunchSpeed, DashThreat.PunchTicks, DashThreat.PunchRange));
         return virt.Count == 0 ? others : (others ?? Array.Empty<EnemyMotion>()).Concat(virt).ToList();
     }
 
@@ -502,7 +505,7 @@ public sealed class BossMovement
         }
         bool fire = i.CanSeeBoss && i.LineOfSight && dist <= BossFireTiles(i.Strategy, i.KeepTiles);
         bool cornered = Cornered(i.Arena, pcx, b);
-        var others = WithDashes(me, i.Others, i.Dashers);
+        var others = WithDashes(me, i.Others, i.Dashers, i.Punchers);
         var d = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold || hover, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
             safeL, safeR, DropThrough.FloorBelow(i.Grid, me), others, leftOk, rightOk, fl, hover));
         return Finish(i, me, d.Dir, d.Jump, d.Evading && d.Drop, d.Evading, d.Evading && d.Started, fire, dist, cornered, false,

@@ -99,6 +99,9 @@ public static class DevSetupCommands
         bool? noSpawns = Params.Has(p, "no_spawns") ? Params.Bool(p, "no_spawns", false) : null;
         // hardmode: Main.hardMode in this throwaway world (hardmode spawns and boss behaviour; no V-stripe conversion).
         bool? hardmode = Params.Has(p, "hardmode") ? Params.Bool(p, "hardmode", false) : null;
+        // downed_plantera / downed_golem: the world's defeated flags (the Lihzahrd Altar and Door need Plantera dead).
+        bool? downedPlant = Params.Has(p, "downed_plantera") ? Params.Bool(p, "downed_plantera", false) : null;
+        bool? downedGolem = Params.Has(p, "downed_golem") ? Params.Bool(p, "downed_golem", false) : null;
         var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
         var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
@@ -222,6 +225,8 @@ public static class DevSetupCommands
         if (god is { } gd) DevGodPlayer.Set(gd);
         if (noSpawns is { } ns) DevSpawnControl.NoSpawns = ns;
         if (hardmode is { } hm) Main.hardMode = hm;
+        if (downedPlant is { } dp) NPC.downedPlantBoss = dp;
+        if (downedGolem is { } dg) NPC.downedGolemBoss = dg;
 
         var spawned = new List<object>();
         foreach (var (spec, type) in npcTypes)
@@ -370,6 +375,34 @@ public static class DevSetupCommands
                     }
                     n += 4;
                     break;
+                case TileOpKind.Wire:
+                    t.RedWire = true;
+                    n++;
+                    break;
+                case TileOpKind.Tile when tileType == TileID.ClosedDoor && op.Style >= 0:
+                    // A closed door (1x3, (x,y) = its middle tile) set by frame: style 11 is the locked Lihzahrd Door,
+                    // which vanilla's placement refuses (no item places it locked).
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        var d = Main.tile[x, y + dy];
+                        d.ClearTile();
+                        d.HasTile = true;
+                        d.TileType = TileID.ClosedDoor;
+                        d.TileFrameX = 0;
+                        d.TileFrameY = (short)(op.Style * 54 + (dy + 1) * 18);
+                    }
+                    n += 3;
+                    break;
+                case TileOpKind.Tile when tileType is TileID.Traps or TileID.PressurePlates:
+                    // Traps (dart, super dart, flame, spiky ball, spear) and pressure plates keep their kind in frameY
+                    // (style * 18); a trap's frameX 0 faces left, 18 right.
+                    t.ClearTile();
+                    t.HasTile = true;
+                    t.TileType = (ushort)tileType;
+                    t.TileFrameY = (short)(Math.Max(0, op.Style) * 18);
+                    t.TileFrameX = (short)(tileType == TileID.Traps && op.Dir > 0 ? 18 : 0);
+                    n++;
+                    break;
                 case TileOpKind.Tile when op.Style >= 0 && Main.tileFrameImportant[tileType] && TileObjectSize(tileType) == 1:
                     // A styled 1x1 object (herbs: ImmatureHerbs / MatureHerbs / BloomingHerbs, style = herb kind,
                     // 5 = Fireblossom): set the frame directly, vanilla's herb placement is a world-gen/seed rule.
@@ -395,6 +428,14 @@ public static class DevSetupCommands
                     break;
             }
         }
+        if (op.Wire && op.Kind != TileOpKind.Wire)
+            for (int x = op.X1; x <= op.X2; x++)
+            for (int y = op.Y1; y <= op.Y2; y++)
+            {
+                var wt = Main.tile[x, y];
+                wt.RedWire = true;
+            }
+        if (op.Kind == TileOpKind.Wire) return n;
         WorldGen.RangeFrame(op.X1 - 1, op.Y1 - 1, op.X2 + 1, op.Y2 + 1);
         // Shapes after framing (framing doesn't reshape blocks, but set them last anyway).
         if (op.Kind == TileOpKind.Tile && (op.Slope != Core.Grid.TileSlope.None || op.Half))
