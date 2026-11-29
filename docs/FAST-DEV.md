@@ -145,6 +145,7 @@ client anyway, which is what a test instance with `render off` is.
   `NPC.SpawnSkeletron` (the Old Man's curse: night only) and `NPC.SpawnWOF` (underworld only). Known names and aliases:
   `DevSetup.Summons` (EoC, King Slime, EoW, BoC, Queen Bee, Skeletron, Deerclops, WoF, Queen Slime, The Twins, The
   Destroyer, Skeletron Prime, Plantera, Golem, Duke Fishron, Empress of Light). The reply lists what spawned or why not.
+- `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
   bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy}` (reset by any `god` value; the counters also
@@ -229,6 +230,10 @@ a water tunnel under a dirt ceiling (the surfacing reflex walks out: builds up o
 `39-explore-caves-platforms-seed*` (benchmarks, `print_result`): explore_caves 120 s in a carved cave box under an
 obsidian shell (generated: worm caves with pits and ledges; god mode, 200 platforms, no blocks at the start); read
 revealedTiles, legs, platformsUsed and built {bridge, climb, descent}.
+`5[0-6]-*` (gear plan, [gear-plan.md](gear-plan.md)): Hellstone veins at Underworld depth (`anchor.y` 2290 on the large
+world: mined Hellstone leaves lava there) beside lava, without and with Obsidian Skin (`no_spawns`), bucket Obsidian
+(sky and Underworld), mine_area of an Obsidian crust over a lava pool, Hellforge smelting + Molten Helmet + Obsidian
+Skull crafted and equipped.
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## 4. Other speed-ups

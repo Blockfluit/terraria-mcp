@@ -1980,7 +1980,7 @@ public static class Pathfinder
             {
                 case TileKind.Solid:
                     b |= Block | Stand;
-                    if (_pick > 0 && !t.Protected && t.PickPowerRequired <= _pick && !NoWork(x, y) && !LiquidBeside(x, y)) b |= Diggable;
+                    if (_pick > 0 && !t.Protected && !t.LavaSource && t.PickPowerRequired <= _pick && !NoWork(x, y) && !LiquidBeside(x, y)) b |= Diggable;
                     if (t.Door) b |= Door;
                     if (t.IsLowTop) b |= LowTop;
                     if (t.Slope == TileSlope.DownRight) b |= RisesRight;

@@ -20,7 +20,7 @@ namespace LlmPlayer.Observe;
 /// <item>Solid blocks carry their shape (<see cref="TileInfo.Slope"/>, <see cref="TileInfo.HalfBlock"/>).</item>
 /// <item>Hazard: tiles that hurt on touch (<c>TileID.Sets.TouchDamageImmediate</c> &gt; 0: spikes, wooden spikes,
 /// thorns, cactus…). Hot tiles (hellstone, meteorite) aren't hazards; they only hurt without fire immunity.</item>
-/// <item>Liquid at least half full in a non-solid cell → Water / Lava / Honey. Shimmer → Hazard (it drops you
+/// <item>Liquid at least half full in a non-solid cell → Water / Honey; lava at any amount → Lava. Shimmer → Hazard (it drops you
 /// through blocks).</item>
 /// <item>PickPowerRequired: vanilla <see cref="PickPowerTable"/>, modded <c>ModTile.MinPick</c>; hammer-only
 /// tiles → int.MaxValue. Protected: <see cref="Protection.IsProtected"/>, or locked right now
@@ -33,6 +33,7 @@ public sealed class GameTileGrid : ITileGrid
     private readonly Player _player;
     private readonly ScreenRect _screen;
     private readonly PickContext _pick;
+    private readonly bool _lavaImmune;
 
     /// <param name="player">Whose eyes (buffs) to use; defaults to the local player.</param>
     /// <param name="fairVision">False only for safety checks that must see the real world (never for the LLM's view).</param>
@@ -43,6 +44,7 @@ public sealed class GameTileGrid : ITileGrid
         _fairVision = fairVision;
         _screen = Visibility.Screen; // snapshot: one grid is used within one frame
         _pick = new PickContext(Main.worldSurface, Main.UnderworldLayer, Main.maxTilesX);
+        _lavaImmune = _player.lavaImmune;
     }
 
     /// <summary>
@@ -122,15 +124,21 @@ public sealed class GameTileGrid : ITileGrid
                 // Shape (vanilla Tile.Slope / IsHalfBlock): world gen slopes most hill and cave edges.
                 var slope = (TileSlope)(byte)tile.Slope;
                 bool half = tile.IsHalfBlock;
+                // Hellstone in the Underworld leaves half a tile of lava when mined (Tasks.TileWorker.ReleasesLava).
+                bool lavaSource = type == TileID.Hellstone && !_lavaImmune && y >= Main.UnderworldLayer - 10;
                 return TileClass.IsOre(type)
                     ? new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, OreGlyphs.For(type), TileClass.Name(type),
-                        Slope: slope, HalfBlock: half)
-                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half);
+                        Slope: slope, HalfBlock: half, LavaSource: lavaSource)
+                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource);
             }
             // Non-solid decoration (plants, torches, vines): passable; falls through to the liquid check.
         }
 
-        if (tile.LiquidAmount >= 128)
+        // Lava burns at any depth: a thin layer left by a mined Hellstone tile (half a tile spreading out) still sets the
+        // player on fire when the feet touch it, so any lava counts. Other liquids from half full (swimming, drowning).
+        // A lava-immune player (Obsidian Skin) wades through such a film (engine scenario 54: released lava covered the
+        // whole corridor floor and left the immune miner nowhere to walk); deep lava stays deadly for everybody.
+        if (tile.LiquidAmount >= 128 || (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava && !_lavaImmune))
         {
             return tile.LiquidType switch
             {

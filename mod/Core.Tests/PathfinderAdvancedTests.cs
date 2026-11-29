@@ -502,7 +502,9 @@ public class PathfinderAdvancedTests(ITestOutputHelper output)
         Assert.False(r.Success);
         Assert.Equal(20000, r.NodesExpanded);
         // A few ms in Release; generous bound so Debug/CI runs don't flake.
-        Assert.True(ms < 250, $"took {ms:F2} ms"); // ~85 ms idle; the game running alongside pushed it past 150
+        // ~85 ms idle; the game running alongside pushed it past 150, and 4 games + agents past 300: the bound only
+        // has to catch a large regression (several times slower).
+        Assert.True(ms < 600, $"took {ms:F2} ms");
     }
 
     [Fact]

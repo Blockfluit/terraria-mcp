@@ -1,0 +1,138 @@
+{
+ "name": "mine a Hellstone vein beside lava in the Underworld (no lava immunity)",
+ "why": "gear plan: Molten armour needs 135 Hellstone; in the Underworld every mined Hellstone tile releases half a tile of lava, and touching hellstone burns; the real loadout; no_spawns: natural Underworld spawns (Bone Serpents killed the 160-life miner in 2 of ~8 runs) are a combat question, not this terrain test's",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -25,
+    "x2": 45,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -20,
+    "y1": 0,
+    "x2": 45,
+    "y2": 8,
+    "tile": "Ash"
+   },
+   {
+    "x1": 8,
+    "y1": 0,
+    "x2": 12,
+    "y2": 2,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": 15,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 15,
+    "y1": 0,
+    "x2": 22,
+    "y2": 2,
+    "liquid": "lava"
+   },
+   {
+    "x1": -6,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 4,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Dirt Block",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   },
+   {
+    "name": "Wood Helmet"
+   },
+   {
+    "name": "Ancient Shadow Scalemail"
+   },
+   {
+    "name": "Ancient Shadow Greaves"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   }
+  ],
+  "life": 160,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "no_spawns": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Wood Helmet"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Scalemail"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Ancient Shadow Greaves"
+   }
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 8,
+    "y": 0
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "inventory": {
+   "Hellstone": ">=14"
+  }
+ },
+ "report": true,
+ "print_result": true
+}

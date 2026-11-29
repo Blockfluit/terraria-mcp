@@ -156,7 +156,8 @@ async function runScenario(b, sc) {
     used: itemsBefore ? ((after) => ({ platforms: itemsBefore.platforms - after.platforms, blocks: itemsBefore.blocks - after.blocks }))(buildItemsOf(inventory)) : undefined } : undefined;
   if (sc.report && endStatus.god?.on) await b.call("dev_setup", { god: false });
   await b.call("cancel_task");
-  await b.call("dev_setup", { clear_hostiles: true });
+  // no_spawns is a per-scenario setting: never let it leak into the next scenario.
+  await b.call("dev_setup", { clear_hostiles: true, ...(sc.setup?.no_spawns ? { no_spawns: false } : {}) });
   return { failures, report, wallS: (Date.now() - t0) / 1000, gameS, at: { x: state.x, y: state.y }, metrics,
     bench: sc.benchmark ? { ...benchRow(sc.label, { report, state, deathsBefore: 0, deathsAfter, gameS, god: endStatus.god }), notes } : undefined };
 }

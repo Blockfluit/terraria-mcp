@@ -21,8 +21,11 @@ public static class GatherCommands
         CommandRouter.Register("mine", p =>
         {
             var t = new TilePoint(Params.Int(p, "x"), Params.Int(p, "y"));
-            var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _);
-            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true));
+            // allow_bed: break your own Bed (protected furniture otherwise), e.g. to drop a spawn point that enemies
+            // camp (seen: a Goblin Army killed the bot at its jungle bed on every respawn).
+            bool allowBed = Params.Bool(p, "allow_bed", false);
+            var tiles = MineTask.Validate(Main.LocalPlayer, new[] { t }, area: false, out _, allowBed);
+            var task = new MineTask(tiles, "mine", torches: Params.Bool(p, "torches", true), allowBed: allowBed);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);
@@ -71,11 +74,11 @@ public static class GatherCommands
             var (px, py) = StateReader.StandingTile(player);
             var ordered = MiningOrder.Order(MiningOrder.Rect(x1, y1, x2, y2), new TilePoint(px, py));
             var notVisible = new List<TilePoint>();
-            var tiles = MineTask.Validate(player, ordered, area: true, out var skipped, notVisible);
+            var tiles = MineTask.Validate(player, ordered, area: true, out var skipped, notVisible: notVisible);
             if (tiles.Count == 0)
                 throw new CommandError(ErrorCodes.BadParams, $"nothing a pickaxe can mine in that area (skipped: {skipped.Summary()})");
             // Tiles not visible yet are retried as the digging reveals them (MineTask).
-            var task = new MineTask(tiles, "mine_area", skipped, Params.Bool(p, "torches", true), notVisible);
+            var task = new MineTask(tiles, "mine_area", skipped, Params.Bool(p, "torches", true), notVisible: notVisible);
             TaskHost.Start(task);
             return new
             {
