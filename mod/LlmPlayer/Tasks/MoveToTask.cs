@@ -538,7 +538,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>
             _swings.Reset();
             return false;
         }
-        return _swings.Observe(w, p.itemAnimation, ToolReach.TileDamage(p, w.X, w.Y));
+        return _swings.Observe(w, p.itemAnimation, ToolReach.TileDamage(p, w.X, w.Y), ToolReach.TileKey(w.X, w.Y));
     }
 
     private bool HoldToolFor(Player p, PathStep? step)
