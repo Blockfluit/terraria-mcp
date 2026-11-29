@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -39,7 +40,12 @@ describe("registerPrompts", () => {
     const args = Object.fromEntries(
       prompts.map((p) => [p.name, (p.arguments ?? []).map((a) => `${a.name}${a.required ? "" : "?"}`)]),
     );
-    expect(args).toEqual({ play: ["goal", "time_budget?"], prepare_boss: ["boss"], after_death: [], "playbook-hellevator": [] });
+    // Every docs/playbooks/*.md is served as a playbook-<name> prompt: read the folder, so a new playbook doesn't break this.
+    const playbooks = readdirSync(new URL("../../docs/playbooks/", import.meta.url))
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => [`playbook-${f.slice(0, -3)}`, []]);
+    expect(playbooks.length).toBeGreaterThan(0);
+    expect(args).toEqual({ play: ["goal", "time_budget?"], prepare_boss: ["boss"], after_death: [], ...Object.fromEntries(playbooks) });
     for (const p of prompts) expect(p.description).toBeTruthy();
   });
 
