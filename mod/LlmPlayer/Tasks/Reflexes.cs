@@ -51,7 +51,10 @@ namespace LlmPlayer.Tasks;
 /// within <see cref="RimGuard.AlertTiles"/> (a flyer within <see cref="RimGuard.FlyerAlertTiles"/>), auto-defend
 /// takes over even without a target in reach and walks away from the edge first (<c>rim_back_off</c>); dodges never go
 /// toward an edge closer than <see cref="RimGuard.DodgeRoomTiles"/>. In the air after a hit (or a defence's hop), when
-/// the trajectory would end in a fatal fall, it steers against the knockback (<c>rim_recover</c>), over every task.</item>
+/// the trajectory would end in a fatal fall (after a hit also: on the rim), it steers against the knockback
+/// (<c>rim_recover</c>), over every task. Pinned between the drop and walking attackers (the back-off can't pass them),
+/// it gets to their land side: through them while immune, or a jump over them (<see cref="RimEscape"/>,
+/// <c>rim_escape</c>); right at the edge the back-off's cooldown doesn't hold it.</item>
 /// <item>Under fire (<see cref="UnderFire"/>): repeated projectile hits with nothing hit back (a Spiked Jungle Slime
 /// shooting from the dark): a torch toward the shooter (so fair vision sees it and the defence shoots), then backing
 /// off out of its reach; a sticky recent event tells the LLM. Ranged shots are aimed above far targets by the drop
@@ -271,7 +274,7 @@ public static class Reflexes
         var gate = recover != null ? default : RimGate.Tick(new RimGateInputs(rim.BackOff,
             gateMain == null ? 0 : Math.Sign(gateMain.Center.X - p.Center.X),
             gateMain != null && CombatKit.Offset(p, gateMain).Length() <= RimBackOffGate.BlockTiles,
-            Hurt: CombatKit.TicksSinceHurt <= 1));
+            Hurt: CombatKit.TicksSinceHurt <= 1, Critical: Math.Min(rim.Left, rim.Right) < RimBackOffGate.CriticalTiles));
         if (gate.Started)
         {
             RimBackOffs++;
@@ -280,6 +283,9 @@ public static class Reflexes
         }
         if (gate.Aborted) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "rim_back_off_end", Reason = "fighting here", EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right) });
         if (gate.Dir != 0) intent = BackOff(intent with { Left = false, Right = false, Jump = false }, p, gate.Dir);
+        // Pinned between the drop and the attackers (the back-off can't get past them): through them while immune, or a
+        // jump over them, to the land side, where a hit's knockback goes inland (RimEscape).
+        if (recover == null) intent = RimEscapeTick(intent, p, task, view.Nearby, rim, incoming);
         if (recover is { } r) intent = intent with { Left = r < 0, Right = r > 0, Jump = false };
         if (threat != null && _weapon is { } w)
         {
@@ -734,6 +740,51 @@ public static class Reflexes
         return new RimView(l, r, alert && near, alert && near ? back : 0);
     }
 
+    private static readonly RimEscape Escape = new();
+    private static bool _escapeJump;
+
+    /// <summary>Times the defence broke out from between a fatal drop and its attackers since the game started.</summary>
+    public static int RimEscapes { get; private set; }
+
+    /// <summary><see cref="RimEscape"/> with the game's inputs: when it decides to go, it owns the run and jump keys
+    /// (the aim and the weapon stay with the defence).</summary>
+    private static ControlIntent RimEscapeTick(ControlIntent intent, Player p, IGameTask<GameCtx>? task, List<NPC>? nearby, RimView rim,
+        List<EnemyMotion>? incoming)
+    {
+        if (nearby == null || nearby.Count == 0 || p.mount.Active || p.grappling[0] >= 0 || p.pulley
+            || (rim.Left == int.MaxValue && rim.Right == int.MaxValue && !Escape.Jumping))
+        {
+            Escape.Reset();
+            _escapeJump = false;
+            return intent;
+        }
+        var grid = new Observe.GameTileGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var (sx, sy) = StateReader.StandingTile(p);
+        int inland = rim.Left < rim.Right ? 1 : -1;
+        var enemies = new List<EnemyMotion>(nearby.Count + (incoming?.Count ?? 0));
+        foreach (var n in nearby) enemies.Add(CombatKit.Motion(n));
+        if (incoming != null) enemies.AddRange(incoming);
+        var d = Escape.Tick(new RimEscapeInputs(k, rim.Left, rim.Right, enemies, ContactPredictor.FloorBelow(grid, k),
+            p.immune ? p.immuneTime : 0, StepSafety.IsSafe(grid, new TilePoint(sx, sy), inland), BodySpace.Scan(grid, k).CeilingOrOpen));
+        if (d.Dir == 0)
+        {
+            _escapeJump = false;
+            return intent;
+        }
+        if (d.Started)
+        {
+            RimEscapes++;
+            Report(new { Kind = "rim_escape", How = d.Kind == RimEscapeKind.Over ? "over" : "through", d.Dir, EdgeLeft = Cap(rim.Left), EdgeRight = Cap(rim.Right), Paused = task?.Name },
+                $"reflex: pinned at a fatal drop - getting {(d.Kind == RimEscapeKind.Over ? "over" : "past")} the attackers to the {(d.Dir < 0 ? "left" : "right")}");
+        }
+        return intent with
+        {
+            Left = d.Dir < 0, Right = d.Dir > 0,
+            Jump = JumpPulse.Next(d.Jump, k.OnGround, p.velocity.Y, ref _escapeJump),
+        };
+    }
+
     private static int Shift(int edge, int by) => edge == int.MaxValue ? edge : Math.Max(0, edge + by);
 
     /// <summary>Walk away from a rim: the run key only (no jump: a hop would leave the ground the scan stands on),
@@ -755,9 +806,12 @@ public static class Reflexes
             return null;
         }
         if (!_recovering && CombatKit.TicksSinceHurt > 45 && !Arbiter.Defending) return null;
+        // A jump over the attackers (RimEscape) heads inland on a forecast of its own: only a hit's knockback overrides it.
+        if (!_recovering && Escape.Jumping && CombatKit.TicksSinceHurt > KnockbackTicks) return null;
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         float fallStartRow = p.fallStart + p.height / 16f - 1f;
-        int? dir = RimGuard.Recover(new Observe.GameTileGrid(p), k, ProfileBuilderPhysics(p), SafeFall(p), fallStartRow);
+        int? dir = RimGuard.Recover(new Observe.GameTileGrid(p), k, ProfileBuilderPhysics(p), SafeFall(p), fallStartRow,
+            keepOffRim: CombatKit.TicksSinceHurt <= KnockbackTicks);
         if (dir != null && !_recovering)
         {
             _recovering = true;
@@ -767,6 +821,9 @@ public static class Reflexes
         }
         return _recovering ? dir : null;
     }
+
+    /// <summary>A hit's knockback flight is over by then (about 18 ticks on level ground, longer off a hop).</summary>
+    private const int KnockbackTicks = 45;
 
     private static PlayerPhysics ProfileBuilderPhysics(Player p) => Nav.ProfileBuilder.Physics(p);
 
@@ -1251,6 +1308,8 @@ public static class Reflexes
         _targetId = -1;
         _lastUse = _lastJump = false;
         RimGate.Reset();
+        Escape.Reset();
+        _escapeJump = false;
         _recovering = false;
         _evasion.Reset();
         Stall.Reset();
@@ -1266,6 +1325,8 @@ public static class Reflexes
         _targetId = -1;
         _lastUse = _lastJump = false;
         _evasion.Reset();
+        Escape.Reset();
+        _escapeJump = false;
         ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_end", Resumed = TaskHost.Runner.Current?.Name });
     }

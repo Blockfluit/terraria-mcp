@@ -61,4 +61,22 @@ public class RimBackOffGateTests
         // Knocked back to the rim later: it may back off again at once.
         Assert.True(g.Tick(new RimGateInputs(1, 0, false, false)).Started);
     }
+
+    [Fact]
+    public void RightAtTheEdge_TheCooldownDoesNotHoldIt_ButAHostileInTheWayDoes()
+    {
+        var g = new RimBackOffGate();
+        var want = new RimGateInputs(WantDir: 1, ThreatSide: 1, ThreatClose: false, Hurt: false);
+        Assert.True(g.Tick(want).Started);
+        Assert.True(g.Tick(want with { ThreatClose = true }).Aborted);
+        // Cooldown: nothing, unless the drop is right there and the way is free; that restart is not a new report.
+        Assert.Equal(0, g.Tick(want).Dir);
+        Assert.Equal(0, g.Tick(want with { Critical = true, ThreatClose = true }).Dir);
+        var d = g.Tick(want with { Critical = true });
+        Assert.Equal(1, d.Dir);
+        Assert.False(d.Started);
+        d = g.Tick(want with { Critical = true, ThreatClose = true });
+        Assert.Equal(0, d.Dir);
+        Assert.False(d.Aborted);
+    }
 }

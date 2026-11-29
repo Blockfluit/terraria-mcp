@@ -119,12 +119,17 @@ public static class RimGuard
     /// of this flight) and is fatal when it lands more than <paramref name="safeFall"/> rows lower or not within the
     /// horizon. Among the safe choices, the one that lands farthest from a fatal edge wins (then the one that moves
     /// least), so a knockback toward a chasm is braked rather than ridden out.
+    /// <paramref name="keepOffRim"/> (after a hit): also steer when holding nothing would land alive but closer than
+    /// <see cref="SafeTiles"/> to a fatal edge and another choice lands farther from it. Seen in engine bench
+    /// 99-rim-edge-attackers-bench: the first hit, taken 5 tiles from a cliff, was ridden out (no fatal fall in sight) and
+    /// landed on the rim; the next one threw the player over. Braked, a knockback carries a little over 2 tiles.
     /// </summary>
-    public static int? Recover(ITileGrid g, in PlayerKinematics me, PlayerPhysics phys, int safeFall, float fallStartRow)
+    public static int? Recover(ITileGrid g, in PlayerKinematics me, PlayerPhysics phys, int safeFall, float fallStartRow,
+        bool keepOffRim = false)
     {
         if (me.OnGround) return null;
         int? best = null;
-        int bestEdge = -1;
+        int bestEdge = -1, idleEdge = int.MaxValue;
         float bestMove = float.MaxValue;
         bool anyFatal = false;
         foreach (int dir in new[] { 0, -1, 1 })
@@ -138,6 +143,7 @@ public static class RimGuard
             var (stand, moved) = land.Value;
             var (l, r) = Edges(g, stand, safeFall, SafeTiles);
             int edge = Math.Min(l, r);
+            if (dir == 0) idleEdge = edge;
             if (edge > bestEdge || (edge == bestEdge && moved < bestMove))
             {
                 best = dir;
@@ -145,7 +151,8 @@ public static class RimGuard
                 bestMove = moved;
             }
         }
-        return anyFatal ? best : null;
+        if (anyFatal) return best;
+        return keepOffRim && idleEdge < SafeTiles && bestEdge > idleEdge ? best : null;
     }
 
     /// <summary>Follow the hitbox through the air holding <paramref name="dir"/>: where it lands (the feet-left tile

@@ -145,7 +145,7 @@ client anyway, which is what a test instance with `render off` is.
   `NPC.SpawnSkeletron` (the Old Man's curse: night only) and `NPC.SpawnWOF` (underworld only). Known names and aliases:
   `DevSetup.Summons` (EoC, King Slime, EoW, BoC, Queen Bee, Skeletron, Deerclops, WoF, Queen Slime, The Twins, The
   Destroyer, Skeletron Prime, Plantera, Golem, Duke Fishron, Empress of Light). The reply lists what spawned or why not.
-- `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
+- `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0, and a slime rain is ended; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
   bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire, placeableBreakSwings}` (reset by any `god` value; the counters also
@@ -416,6 +416,25 @@ Shelly + Nymph + 2 zombies, wait 30 s with Light's Bane. `RimBackOffGate`: one b
 the attacker close on that side, safe floor or 90 ticks; none restarts for 240 ticks. Before (3d49279) → after, 3 runs:
 damage 156 → 35-56, hits 7.7 → 1.3-2.7, auto_defend engagements 18-30 → 3-8. `33-bench-chasm-eaters-rim` (5 runs,
 mortal): sword 2 → 3 deaths (damage 82 → 109; feat/v1 already loses 2 of 5 there), bow 0 → 0.
+Re-measured over 27 runs (feat/v1 56b90fe 5/9 deaths, the merge that added the gate 60b2a4b 4/9, its branch tip 4/9):
+the "35-56 damage, no deaths" above was 3 lucky runs. Every death was a fall after two or three Nymph hits: the first
+hit, taken 5 tiles from the edge, was ridden out onto the rim (no fatal fall in sight, so no `rim_recover`), the back-off
+gave up there with the attackers in the way ("fighting here", then 240 ticks of cooldown), and the next hit threw the
+player over. The runs that lived were those where a dodge hop happened to carry it over the attackers, or the Nymph ran
+off the cliff itself. Fix: `RimEscape` (pinned between a fatal drop and walking attackers: a jump over them when the
+forecast of the whole jump is clear, or a run through them during the hit immunity, to the land side, where a hit's
+knockback goes inland; `rim_escape`), `RimGuard.Recover` brakes a knockback that would land on the rim, and right at the
+edge (under 3 tiles) the back-off's cooldown doesn't hold it. After, 36 runs: 0 falls; 2 deaths, both from 13 Nymph hits
+in under 30 s on open ground (300 life, no potions); damage 0-256 a run, mean about 105 (4.6 hits): the Nymph now stays
+alive on the plateau for the whole 30 s and lands a hit every 3-5 s there, where before the run ended in a fall or
+with the Nymph over the cliff. Open issue, not rim-related: a leaping Nymph beats the defence's hop in place, and the
+target flips between hostiles several times a second. `99-rim-edge-attackers-no-fall` (pass/fail, the same scene at 500
+life: only a fall kills) 9/9; `99-rim-fall-hook-rescue` (in the air beside the cliff with a Grappling Hook: the grapple
+rescue still fires). A slime rain dropped slimes into the scene during the measurements: `no_spawns` now ends one.
+Unchanged within noise on the same commit: `33-bench-chasm-eaters-rim` mortal sword 9/10 deaths before, 5/5 after (all
+by Eater hits at 100 life, none a fall; the scene inherits the armour worn before it), bow 0/10 and 0/5;
+`89-goblin-*-uptime` auto-defend damage sword 247/290 → 251/246, bow 75/87 → 117/112; `98-goblin-town-*`, `89-tangle-*`,
+`86-hellevator-fall-rope`, `39-surfacing-*` (4) pass.
 `88-underworld-descent-demons-bench` (benchmark, the instance-0 death entering the Underworld): explore down 67 through
 30 rows of stone into an Underworld cavern 37 deep with 2 Demons and 3 Hellbats spawned in it (gold armour, 260 life,
 Platinum Bow / Musket / Light's Bane, natural spawns off), platforms vs 300 Rope; read deaths, hits and the time.
