@@ -253,6 +253,10 @@ public sealed class MiniPhysics
         RopeTicks++;
         float cx = _ropeCol * 16 + 8 - W / 2f;
         X = cx + (c.Right ? 6f : c.Left ? -6f : 0f);
+        // (Approximation: a snap into a wall beside the rope keeps the hitbox off it, leaning the other way.)
+        if (BoxBlocked(X, Y, X + W, Y + H))
+            foreach (float off in new[] { 6f, -6f })
+                if (!BoxBlocked(cx + off, Y, cx + off + W, Y + H)) { X = cx + off; break; }
         VX = 0f;
         if (c.Up) VY = VY > -3f ? Math.Max(-3f, Math.Min(VY, 0f) - 0.2f) : Math.Max(-8f, VY - 0.02f);
         else if (c.Down) VY = Math.Min(10f, Math.Max(VY, 0f) + (VY < 2f ? 0.2f : 0.1f));

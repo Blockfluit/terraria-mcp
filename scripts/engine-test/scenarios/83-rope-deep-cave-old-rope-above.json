@@ -1,6 +1,6 @@
 {
- "name": "explore down: the shaft's floor over the deep cave is sloped stone (up-left ceiling slopes, as in game): rope down, the sloped floor dug from the rope",
- "why": "instance 0: 'rope descent ... couldn't dig (4090,1560) while hanging on the rope' - that floor tile was Stone 'slope up-right (ceiling)'",
+ "name": "explore down from the floor of a shaft whose column already holds a rope (an earlier visit) over the deep cave: rope on down",
+ "why": "instance 0: 'rope descent ... couldn't dig (4090,1560) while hanging on the rope': holding Up through the dig climbed the older rope above out of the pickaxe's reach (reproduced in RopeDigFloorTests)",
  "anchor": {
   "dx": 900
  },
@@ -42,12 +42,26 @@
     "tile": "Stone"
    },
    {
+    "x1": 0,
+    "y1": 0,
+    "x2": 1,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": -6,
+    "x2": 0,
+    "y2": 8,
+    "tile": "Rope"
+   },
+   {
     "x1": -3,
     "y1": 9,
     "x2": 4,
     "y2": 9,
     "tile": "Stone",
-    "shape": "r"
+    "shape": "q"
    }
   ],
   "clear_hostiles": true,
@@ -56,7 +70,7 @@
   "forget_map": true,
   "time": "noon",
   "x": 0,
-  "y": -1,
+  "y": 8,
   "clear_inventory": true,
   "items": [
    {
@@ -84,7 +98,7 @@
    "method": "explore",
    "params": {
     "direction": "down",
-    "distance": 69
+    "distance": 61
    },
    "timeout_s": 240
   }

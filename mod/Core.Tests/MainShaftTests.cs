@@ -145,3 +145,41 @@ public class MainShaftTests(ITestOutputHelper output)
         Assert.Null(l.Next(g, new TilePoint(12, 26), _ => true, _ => true));
     }
 }
+
+/// <summary>Explore's rope descent from a shaft floor whose column already holds a rope above (a shaft used before).</summary>
+public class RopeDigFloorTests
+{
+    /// <summary>Seen in play: "rope descent ... couldn't dig (x,y) while hanging on the rope": holding Up through the dig
+    /// climbed the older rope above the rig out of the pickaxe's reach. A 2-wide shaft (10..11) to row 20 with a rope in
+    /// column 10 from row 2 (an earlier visit), its floor row 21 (sloped stone, as in game) over a 40-deep cave.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DigsTheFloorFromTheRope_ThoughAnOlderRopeHangsAbove(bool sloped)
+    {
+        var b = new GridBuilder(30, 70).Fill(0, 0, 29, 69, '#').Fill(10, 0, 11, 20, '.').Fill(10, 2, 10, 20, '!')
+            .Fill(2, 22, 27, 62, '.');
+        if (sloped) b.Fill(10, 21, 11, 21, 'q');
+        var (g, _) = b.Parse();
+        var stand = new TilePoint(10, 20);
+        var sim = new MiniPhysics(g, stand) { PickPower = 100 };
+        var floor = new[] { new TilePoint(10, 21), new TilePoint(11, 21) };
+        var Trace = new List<string>();
+        var c = new RopeClimb(10, stand.Y, stand.Y - 3, stand.Y, null, 60, 10.15f, grabWithUp: true, ReachSpec.Vanilla(sim.TileBoost), floor);
+        RopeStatus st = RopeStatus.Running;
+        for (int t = 0; t < 2400 && st == RopeStatus.Running; t++)
+        {
+            var i = default(ControlIntent);
+            st = c.Tick(sim.Kinematics, g, ref i);
+            if (t % 20 == 0 || st != RopeStatus.Running) Trace.Add($"t={t} {c.Phase} {sim} rope={sim.OnRope} i={i}");
+            sim.Step(i, c.WantsPickaxe ? SimTool.Pickaxe : SimTool.None);
+            // The sim has no rope item: hang the next rope tile at once when asked.
+            if (i.UseItem && !c.WantsPickaxe && i.CursorTile is { } rt && g.Get(rt).Kind == TileKind.Air)
+                g.Set(rt.X, rt.Y, new TileInfo(TileKind.Air, Occupied: true, Rope: true));
+        }
+        Assert.True(st == RopeStatus.Landed, (c.Failure ?? st.ToString()) + "\n" + string.Join("\n", Trace.TakeLast(40)));
+        Assert.Contains(floor[0], sim.Mined);
+        Assert.Null(sim.Hurt);
+        Assert.Equal(62, sim.StandingTile.Y);
+    }
+}
