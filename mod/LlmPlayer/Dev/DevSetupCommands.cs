@@ -152,6 +152,8 @@ public static class DevSetupCommands
                 }
             foreach (var pr in Main.projectile)
                 if (pr.active && pr.hostile) pr.active = false;
+            // A cleared Wall of Flesh must not block the next summon (NPC.SpawnWOF refuses while wofNPCIndex is set).
+            if (Main.wofNPCIndex >= 0 && !Main.npc[Main.wofNPCIndex].active) Main.wofNPCIndex = -1;
         }
         // despawn: every NPC of these names, town NPCs included (e.g. the Guides earlier runs spawned for the WoF rule).
         if (Params.Has(p, "despawn") && p.GetProperty("despawn").ValueKind == JsonValueKind.Array)

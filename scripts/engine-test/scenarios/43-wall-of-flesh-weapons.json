@@ -104,7 +104,8 @@
   ],
   "life_max": 200,
   "life": 200,
-  "god": false
+  "god": false,
+  "hardmode": false
  },
  "settle_s": 1,
  "steps": [

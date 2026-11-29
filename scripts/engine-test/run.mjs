@@ -97,6 +97,9 @@ async function runScenario(b, sc) {
   await b.call("cancel_task");
   // A benchmark run may have ended in a death: wait (game time) for the respawn before building the next scene.
   for (let i = 0; i < 60 && (await b.ok("get_state")).life <= 0; i++) await waitGame(b, 1);
+  // Clear the last run's items and hostiles before touching the terrain: a Guide Voodoo Doll left on a bridge the
+  // terrain then removes falls into the lava and summons the Wall of Flesh into the next run (seen in benchmark 46).
+  await b.call("dev_setup", { clear_items: true, clear_hostiles: true });
   // Big terrain first (any size; cut into dev_setup-sized batches), then the scene itself.
   for (const batch of terrainBatches(T(sc.terrain ?? []))) {
     const r = await b.ok("dev_setup", { place_tiles: batch });

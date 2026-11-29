@@ -23,9 +23,8 @@ public static class TargetRules
     public static bool IsAttackable(in NpcTraits n) => Check(n) == TargetVerdict.Ok;
 
     /// <summary>Hostile, can't be hurt, but hurts on contact (<paramref name="contactDamage"/> &gt; 0): never a target,
-    /// but dodged and kept off a rim like any hostile. The Underworld's Tortured Soul (1.4.4: flies through blocks,
-    /// can't be damaged, a few points of contact damage with full knockback): seen in engine benchmark 46, five of its
-    /// touches in a row pushed the player off the hellbridge's tip into the lava while auto-defend ignored it.</summary>
+    /// but dodged and kept off a rim like any hostile (before, such NPCs were left out of the defence's view
+    /// entirely, so nothing dodged them).</summary>
     public static bool IsUntouchableHazard(in NpcTraits n, int contactDamage) =>
         Check(n) == TargetVerdict.Invulnerable && contactDamage > 0;
 

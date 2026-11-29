@@ -109,7 +109,8 @@
         "seconds": 480
       }
     ],
-    "god": false
+    "god": false,
+    "hardmode": false
   },
   "settle_s": 1,
   "steps": [

@@ -110,7 +110,8 @@
    {
     "name": "Grappling Hook"
    }
-  ]
+  ],
+  "hardmode": false
  },
  "settle_s": 1,
  "steps": [
