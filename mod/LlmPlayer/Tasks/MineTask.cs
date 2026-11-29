@@ -27,6 +27,14 @@ public sealed class MineTask : IGameTask<GameCtx>
     private readonly SkipReport? _skips;
     private readonly Dictionary<TilePoint, ushort> _typeAtStart = new();
     private int _index = -1, _mined, _failsInARow;
+    /// <summary>Area mines: dropped items that existed before the task (index → type); anything else is its own drop.</summary>
+    private readonly Dictionary<int, int> _itemsAtStart = new();
+    private PickUpTask? _sweep;
+    private string? _sweepFor;
+    private GameTaskStatus _sweepStatus;
+    private int _sweptUp;
+    /// <summary>Radius and time limit of the final sweep for drops (tiles, ticks).</summary>
+    private const int SweepRadius = 12, SweepTicks = 10 * 60;
     private string? _lastFailure;
     private const int MaxFailsInARow = 5;
 
@@ -47,6 +55,7 @@ public sealed class MineTask : IGameTask<GameCtx>
     {
         Mined = _mined,
         TorchesPlaced = _worker.TorchesPlaced,
+        SweptUp = _sweptUp,
         Skipped = _skips.Count,
         SkippedReasons = _skips.ByReason,
         SkippedTiles = _skips.Examples,
@@ -65,12 +74,20 @@ public sealed class MineTask : IGameTask<GameCtx>
         foreach (var t in tiles)
             if (WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
         Name = name;
-        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches };
+        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true };
         Progress = $"mined 0/{tiles.Count}";
+        if (skips != null)
+            for (int i = 0; i < Main.maxItems; i++)
+                if (Main.item[i].active) _itemsAtStart[i] = Main.item[i].type;
     }
+
+    /// <summary>A dropped item the mining made (not lying there before the task started).</summary>
+    private bool IsOwnDrop(int i) =>
+        Main.item[i].active && !(_itemsAtStart.TryGetValue(i, out int type) && type == Main.item[i].type);
 
     public GameTaskStatus Tick(GameCtx ctx)
     {
+        if (_sweep != null) return TickSweep(ctx);
         if (_index < 0) Next(ctx);
         while (_index < _tiles.Count)
         {
@@ -91,7 +108,7 @@ public sealed class MineTask : IGameTask<GameCtx>
             var s = _worker.Tick(ctx, gone);
             if (s == GameTaskStatus.Running)
             {
-                Progress = _worker.MoveProgress is { } mp ? $"mined {_index}/{_tiles.Count} (walking: {mp})" : $"mined {_index}/{_tiles.Count}";
+                Progress = _worker.MoveProgress is { } mp ? $"mined {_index}/{_tiles.Count}, next {t} (walking: {mp})" : $"mined {_index}/{_tiles.Count}, next {t}";
                 return GameTaskStatus.Running;
             }
             if (s == GameTaskStatus.Failed)
@@ -101,8 +118,10 @@ public sealed class MineTask : IGameTask<GameCtx>
                 if (_skips == null) return Finish(ctx, GameTaskStatus.Failed, _worker.Reason);
                 _skips.Add(t, ShortReason(_worker.Reason));
                 _lastFailure = _worker.Reason;
-                if (++_failsInARow >= MaxFailsInARow)
-                    return Finish(ctx, GameTaskStatus.Failed, $"{MaxFailsInARow} tiles in a row failed; last: {_worker.Reason}");
+                // A lava-risk skip is a decision, not a failure: it doesn't count toward giving up.
+                bool lava = _worker.Reason?.StartsWith(TileWorker.LavaRiskReason) == true;
+                if (!lava && ++_failsInARow >= MaxFailsInARow)
+                    return StartSweep(ctx, GameTaskStatus.Failed, $"{MaxFailsInARow} tiles in a row failed; last: {_worker.Reason}");
                 _mined--; // Next counts the tile as done
                 Next(ctx);
                 continue;
@@ -113,10 +132,48 @@ public sealed class MineTask : IGameTask<GameCtx>
         Progress = $"mined {_mined}/{_tiles.Count}";
         if (_skips != null && _mined == 0 && _lastFailure != null)
             return Finish(ctx, GameTaskStatus.Failed, $"nothing could be mined; last: {_lastFailure}");
-        return Finish(ctx, GameTaskStatus.Succeeded, null);
+        return StartSweep(ctx, GameTaskStatus.Succeeded, null);
     }
 
-    public void OnCancel(GameCtx ctx) => Cleanup(ctx);
+    /// <summary>
+    /// Area mines end by collecting their own drops still lying around (pick_up_items limited to them, 12 tiles,
+    /// 10 s): ore that fell into the pit the vein left wasn't grabbed while mining (engine scenario 50: 2-5 of 15
+    /// Hellstone lay in the lava-filled hole; pick_up_items' grab stands reach them from the dry rim).
+    /// </summary>
+    private GameTaskStatus StartSweep(GameCtx ctx, GameTaskStatus status, string? reason)
+    {
+        if (_skips == null || !Enumerable.Range(0, Main.maxItems).Any(IsOwnDrop)) return Finish(ctx, status, reason);
+        _worker.Cancel(ctx);
+        _sweepStatus = status;
+        _sweepFor = reason;
+        _sweep = new PickUpTask(SweepRadius, SweepTicks, IsOwnDrop, Name);
+        return GameTaskStatus.Running;
+    }
+
+    private GameTaskStatus TickSweep(GameCtx ctx)
+    {
+        var s = _sweep!.Tick(ctx);
+        Progress = $"mined {_mined}/{_tiles.Count}, collecting drops: {_sweep.Progress}";
+        if (s == GameTaskStatus.Running) return s;
+        _sweptUp = SweptCount(_sweep.Progress);
+        _sweep = null;
+        return Finish(ctx, _sweepStatus, _sweepFor);
+    }
+
+    /// <summary>"picked up N, …" → N.</summary>
+    private static int SweptCount(string? progress)
+    {
+        if (progress == null || !progress.StartsWith("picked up ")) return 0;
+        var num = new string(progress.Substring(10).TakeWhile(char.IsDigit).ToArray());
+        return int.TryParse(num, out int n) ? n : 0;
+    }
+
+    public void OnCancel(GameCtx ctx)
+    {
+        _sweep?.OnCancel(ctx);
+        _sweep = null;
+        Cleanup(ctx);
+    }
 
     private void Next(GameCtx ctx)
     {

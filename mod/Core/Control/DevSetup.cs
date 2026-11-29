@@ -49,6 +49,7 @@ public sealed record BossSummon(string Display, SummonKind Kind, IReadOnlyList<s
 ///  "spawn":[{"npc":"King Slime","x":..,"y":..}],
 ///  "boss":"Eater of Worlds" | ["The Twins", ...],   summoned the way the game does (<see cref="Summons"/>)
 ///  "god":true|false,                                 life (and breath) refilled every tick, death prevented; hits counted
+///  "no_spawns":true|false,                           no natural enemy spawns (cleared on entering a world)
 ///  "buffs":[{"name":"Ironskin","seconds":300}]}
 /// </code>
 /// Tile shapes (<c>shape</c>): "half", "down-left", "down-right", "up-left", "up-right", or the map glyphs '_', '\', '/',

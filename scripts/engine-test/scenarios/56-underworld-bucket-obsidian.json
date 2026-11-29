@@ -1,0 +1,117 @@
+{
+ "name": "Underworld: a Water Bucket poured on lava still makes Obsidian",
+ "why": "gear plan: the wiki says water evaporates in the Underworld; if bucket water did, Obsidian for Hellstone Bars would have to be made above it and carried down. Measured: 3 Obsidian per bucket here too",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -20,
+    "x2": 30,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 30,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 2,
+    "y1": 0,
+    "x2": 5,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 2,
+    "y1": 0,
+    "x2": 5,
+    "y2": 2,
+    "liquid": "water"
+   },
+   {
+    "x1": 12,
+    "y1": 0,
+    "x2": 17,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 12,
+    "y1": 0,
+    "x2": 17,
+    "y2": 2,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 2
+   },
+   {
+    "name": "Dirt Block",
+    "count": 30
+   },
+   {
+    "name": "Water Bucket",
+    "count": 1
+   }
+  ],
+  "life": 160,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "no_spawns": true
+ },
+ "settle_s": 2,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Water Bucket",
+    "x": 13,
+    "y": -1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 13,
+    "y": 0,
+    "max": 10
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Obsidian": ">=1"
+  }
+ }
+}

@@ -18,6 +18,11 @@ namespace LlmPlayer.Commands;
 [CommandGroup]
 public static class InventoryCommands
 {
+    /// <summary>Empty / filled buckets (vanilla bucket items, incl. the bottomless ones and the sponges that soak liquid).</summary>
+    private static bool IsBucket(int type) => type is ItemID.EmptyBucket or ItemID.WaterBucket or ItemID.LavaBucket or ItemID.HoneyBucket
+        or ItemID.BottomlessBucket or ItemID.BottomlessLavaBucket or ItemID.BottomlessHoneyBucket or ItemID.BottomlessShimmerBucket
+        or ItemID.SuperAbsorbantSponge or ItemID.LavaAbsorbantSponge or ItemID.HoneyAbsorbantSponge or ItemID.UltraAbsorbantSponge;
+
     public static void Register()
     {
         CommandRouter.Register("select_hotbar", p =>
@@ -124,7 +129,26 @@ public static class InventoryCommands
                         $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body, " +
                         $"{Player.tileRangeY + item.tileBoost - 1} rows below the feet, {Player.tileRangeY + item.tileBoost + 1} rows above them; " +
                         $"tileBoost {item.tileBoost}): move closer first (mine / chop_tree walk into reach themselves)");
+                // Buckets work on the cursor tile within the same reach as a tool (vanilla ItemCheck_UseBuckets).
+                bool bucket = IsBucket(item.type);
+                if (bucket && !LlmPlayer.Tasks.ToolReach.InReach(pl, slot, t.X, t.Y, pl.blockRange))
+                    throw new CommandError(ErrorCodes.OutOfReach,
+                        $"{t} is out of the {item.Name}'s reach from here (about {Player.tileRangeX + item.tileBoost - 1} tiles beside the body): move closer first");
+                // Pouring lava: never where it could run into the player's own stand (LavaRisk, as mining does).
+                if (item.type is ItemID.LavaBucket or ItemID.BottomlessLavaBucket && !pl.lavaImmune)
+                {
+                    var grid = new GameTileGrid(pl);
+                    var region = Core.Gather.LavaRisk.FlowRegion(grid, t, releases: true);
+                    var k = Core.Nav.NavMath.FromPixels(pl.position.X, pl.position.Y, pl.velocity.X, pl.velocity.Y, pl.height);
+                    if (Core.Gather.LavaRisk.Endangers(region, t, Core.Nav.NavMath.StandingTile(k, grid)))
+                        throw new CommandError(ErrorCodes.BadParams,
+                            $"pouring lava at {t} could run into where you stand: pour it lower than your feet or with a wall between (or drink an Obsidian Skin Potion)");
+                }
                 aim = t;
+            }
+            else if (IsBucket(item.type))
+            {
+                throw new CommandError(ErrorCodes.BadParams, $"{item.Name} works on a tile: give x and y (scoop: a liquid tile; pour: an empty tile)");
             }
             else if (item.pick > 0 || item.axe > 0 || item.hammer > 0 || item.createTile >= 0 || item.createWall > 0)
             {

@@ -56,6 +56,7 @@ public static class DevSetupCommands
         var buffs = DevSetup.ParseBuffs(p);
         var bosses = DevSetup.ParseBosses(p);
         bool? god = Params.Has(p, "god") ? Params.Bool(p, "god", false) : null;
+        bool? noSpawns = Params.Has(p, "no_spawns") ? Params.Bool(p, "no_spawns", false) : null;
         var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
         var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
@@ -142,6 +143,7 @@ public static class DevSetupCommands
         }
         foreach (var (spec, type) in buffTypes) pl.AddBuff(type, spec.Seconds * 60);
         if (god is { } gd) DevGodPlayer.Set(gd);
+        if (noSpawns is { } ns) DevSpawnControl.NoSpawns = ns;
 
         var spawned = new List<object>();
         foreach (var (spec, type) in npcTypes)
