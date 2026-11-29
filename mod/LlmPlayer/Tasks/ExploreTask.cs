@@ -604,7 +604,10 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
         bool Wall(int x) => ctx.Grid.Get(x, here.Y).IsSolid && ctx.Grid.Get(x, here.Y - 1).IsSolid;
         int col;
         float hang;
-        if (Wall(here.X - 1)) { col = here.X; hang = here.X + 0.15f; }
+        // A rope already in one of the body's columns (here or in the hole under the floor) is the drop's rope: its
+        // column, never a new one beside it (RopeLookup; seen in play in a 2-wide shaft with the rope on the left).
+        if (RopeLookup.InBody(ctx.Grid, here) is { } old) { col = old.Col; hang = col == here.X ? here.X + 0.15f : here.X + 0.6f; }
+        else if (Wall(here.X - 1)) { col = here.X; hang = here.X + 0.15f; }
         else if (Wall(here.X + 2)) { col = here.X + 1; hang = here.X + 0.6f; }
         else return false;
         for (int y = here.Y - 2; y <= here.Y; y++)

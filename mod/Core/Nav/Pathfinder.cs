@@ -1471,7 +1471,20 @@ public static class Pathfinder
                 if ((af & TileCache.Stand) == 0 || (af & TileCache.Surface) != 0) continue;
                 if (!FallScan(tx, y, out int ly, out bool lq) || lq) continue;
                 int d = ly - y;
-                if (FallOk(d) || d + 3 > _p.RopeCount) continue; // the plain fall covers it / not enough rope
+                if (FallOk(d)) continue; // the plain fall covers it
+                // A rope already hanging in one of the drop's two columns is this drop's rope: hang on to it (above its
+                // top, below its end), never a new one beside it. The far column only when its rope starts near enough
+                // to be rigged up from (each new tile held by the one below).
+                int far = dx > 0 ? tx + 1 : tx;
+                if (!RopeIn(col, y - 2, ly) && RopeTopIn(far, y - 2, ly) is int ft && ft <= y + RigFarRows) col = far;
+                // A rope one column further across the same hole (a 3-wide hole's far column) is the drop's rope too: no
+                // new one here (a Climb rides it).
+                int beyond = dx > 0 ? tx + 2 : tx - 1;
+                if (!RopeIn(col, y - 2, ly) && (_t.F(beyond, y + 1) & TileCache.Block) == 0 && RopeIn(beyond, y - 2, ly)) continue;
+                int need = 0;
+                for (int r = y - 2; r <= ly; r++)
+                    if (!_t.Rope(col, r)) need++;
+                if (need > _p.RopeCount) continue; // not enough rope
                 bool ok = true;
                 for (int r = y - 2; r <= ly && ok; r++)
                 {
@@ -1521,6 +1534,18 @@ public static class Pathfinder
             }
         }
 
+        /// <summary>Rows under the stand a rope in the drop's far column may start at and still be rigged up from.</summary>
+        private const int RigFarRows = 4;
+
+        private bool RopeIn(int col, int from, int to) => RopeTopIn(col, from, to) != null;
+
+        private int? RopeTopIn(int col, int from, int to)
+        {
+            for (int r = from; r <= to; r++)
+                if (_t.Rope(col, r)) return r;
+            return null;
+        }
+
         /// <summary>Cost of a Climb step: grabbing and getting off, per row ridden up / down (vanilla: ~4-7 px/tick up,
         /// 10 px/tick down, against ~3 px/tick walking at cost 1 a tile) and per column of a side exit.</summary>
         private const float ClimbBase = 4f, ClimbUpPerRow = 0.3f, ClimbDownPerRow = 0.15f, ClimbSidePerColumn = 0.5f;
@@ -1539,6 +1564,16 @@ public static class Pathfinder
                     if (InSource(c, r)) continue;
                     if ((_t.F(c, r) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown)) != 0) return false;
                 }
+            return true;
+        }
+
+        /// <summary><see cref="RideCell"/> without the start body's exemption: the cells of a hang column next to the one
+        /// the start was read as (which may be the wall beside the rope).</summary>
+        private bool HangCell(int x, int y)
+        {
+            for (int r = y - 2; r <= y; r++)
+                for (int c = x; c <= x + 1; c++)
+                    if ((_t.F(c, r) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown)) != 0) return false;
             return true;
         }
 
@@ -1570,20 +1605,24 @@ public static class Pathfinder
                 rb = RopeRide.BottomAcrossGaps(r => RopeCell(c0, r), rb, MaxClimbRun);
                 for (int h = col - 1; h <= col; h++)
                 {
-                    if (hanging ? h != x : Math.Abs(h - x) > 2) continue;
+                    // Hanging: the body's column is read from a hitbox that may sit between two columns (centred on the
+                    // rope its left edge is at col - 0.125: it rounds to col or col - 1 by the column's parity), so both
+                    // hang columns are tried; one inside a wall is dropped in ClimbFrom.
+                    if (hanging ? Math.Abs(h - x) > 1 : Math.Abs(h - x) > 2) continue;
                     // The follower reads the rope's column back from the hanging body (RopeRide.RopeColumn): rope in the
                     // column right of the body means the body leans left onto it, so a body leaning right needs none there.
                     if (h == col && (RopeCell(col + 1, probe) || RopeCell(col + 1, probe - 1) || RopeCell(col + 1, probe + 1))) continue;
-                    ClimbFrom(ni, x, y, builds, col, h, rt, rb, built);
+                    ClimbFrom(ni, x, y, builds, col, h, rt, rb, built, hanging);
                 }
             }
         }
 
-        private void ClimbFrom(int ni, int x, int y, int builds, int col, int h, int rt, int rb, bool built)
+        private void ClimbFrom(int ni, int x, int y, int builds, int col, int h, int rt, int rb, bool built, bool hanging = false)
         {
-            // Walk over to the hanging spot at this height.
+            // Walk over to the hanging spot at this height (a hanging start is there already: its own cells must be open).
             int sd = Math.Sign(h - x);
-            for (int xx = x; xx != h; xx += sd)
+            if (hanging && !HangCell(h, y)) return;
+            for (int xx = x; !hanging && xx != h; xx += sd)
                 if (!RideCell(xx + sd, y)) return;
             // The grab: at once (the rope is at the grab row), or after falling until the grab row meets the rope's top.
             int enter = Math.Max(y, rt + 3);
@@ -1596,7 +1635,10 @@ public static class Pathfinder
             // A grab that needs a fall (the rope's top is below the grab row) can be missed (the centre must be over the
             // rope's column while falling): only where a miss still lands within a safe fall. Instance 0: a walk off a
             // shaft's rim onto such a rope missed it and fell to death at full life.
-            if (!HasSupport(h, y) && !SafeLanding(h, y))
+            // (Not for a start that already hangs on the rope: nothing to miss. Seen in the engine and in play: a body
+            // caught on a rope over a fatal drop, leaning a little off the hang spot, had no Climb at all and move_to
+            // sat there "stuck: no progress" - the hang read as a dead end.)
+            if (!hanging && !HasSupport(h, y) && !SafeLanding(h, y))
             {
                 // No floor under the hanging body and a miss is fatal: its centre must be over the rope's column before
                 // the body leaves the edge (vanilla grabs only there; a little steering in the air allowed).

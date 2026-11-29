@@ -105,7 +105,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return new MoveToResult(TorchesPlaced, Math.Max(0, _startPlatforms - platforms), Math.Max(0, _startBlocks - blocks),
                 platforms, _reserveReleased,
                 _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null,
-                RopeRides > 0 ? RopeRides : null, ShaftFalls > 0 ? ShaftFalls : null, HooksUsed > 0 ? HooksUsed : null);
+                RopeRides > 0 ? RopeRides : null, ShaftFalls > 0 ? ShaftFalls : null, HooksUsed > 0 ? HooksUsed : null,
+                Math.Max(0, _startRopes - HeldItemLease.RopeCount(p)));
         }
     }
 
@@ -152,7 +153,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private int _tallyStepFromY;
 
     private bool _reserveReleased;
-    private int _startPlatforms = -1, _startBlocks;
+    private int _startPlatforms = -1, _startBlocks, _startRopes;
     private int EffectiveReserve => _reserveReleased ? 0 : PlatformReserve;
 
     private const int LightSettleTicks = 10;
@@ -268,6 +269,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             Failures.NewGoal();
             _startPlatforms = HeldItemLease.PlatformCount(p);
             _startBlocks = HeldItemLease.BlockCount(p);
+            _startRopes = HeldItemLease.RopeCount(p);
         }
         TallyBuilds(p);
 
@@ -876,6 +878,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     {
         if (_follower != null || _shaftFall != null || _entityId != null || p.velocity.Y != 0f) return false;
         if (_goal.Y - here.Y < ShaftFall.MinGoalRows || !_shaftFallTried.Add(here)) return false;
+        // Hanging on a rope (caught on it, a ride that stopped): the plan rides it. Seen in the engine: caught on the
+        // shaft's rope at its top, the fall was picked again from the hang, over and over ("stuck: no progress").
+        if (RopeRide.Hanging(NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height), new GameTileGrid(p))) return false;
         var profile = ProfileBuilder.From(p);
         if (profile.NoFallDamage) return false; // the planner falls freely then
         if (ShaftFall.Pick(new GameTileGrid(p), here, _goal, profile.SafeFallTiles, out string why) is not { } f)
@@ -903,7 +908,11 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         int grabRow = RopeClimb.GrabRow(k);
         // Caught = hanging still on the catching rope for a few ticks (Up held until then): ending on the first tick the
         // centre crossed a rope cell let the body fall on before vanilla had caught it (fallStart not reset: died).
-        bool onCatch = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol) && grabRow >= f.RopeTop - 1 && grabRow <= f.RopeBottom;
+        // The catching rope may go on above the rows the plan saw (it starts above the hole's mouth): the same rope.
+        // Seen in the engine: caught 2 rows above the planned top, the fall slid down (Down) and climbed back (Up) for good.
+        int catchTop = f.RopeTop;
+        while (catchTop > f.RopeTop - 8 && ctx.Grid.Get(f.RopeCol, catchTop - 1).Rope) catchTop--;
+        bool onCatch = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol) && grabRow >= catchTop - 1 && grabRow <= f.RopeBottom;
         _caughtTicks = onCatch && p.velocity.Y == 0f ? _caughtTicks + 1 : 0;
         bool caught = _caughtTicks >= 5;
         if (_shaftFallen && !onCatch && p.velocity.Y == 0f && RopeRide.Hanging(k, ctx.Grid) && ++_shaftFallTicks < 60 * 60) { ControlState.Pending = new ControlIntent { Down = true }; return GameTaskStatus.Running; } // a higher rope: slide on

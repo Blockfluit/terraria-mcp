@@ -1,0 +1,133 @@
+{
+ "name": "rope reuse: dig_shaft from the floor of a 2-wide shaft with the rope in its right column, a cave below: the rope goes on in the same column",
+ "why": "seen in play: 'if you have a shaft 2 wide and on the left is the rope, the bot still places new ropes': a descent picked its own rope column (beside a wall, the drop's inner column, the body's left column) instead of the rope already there. Rule (RopeLookup): a rope in either column of the body going down is the drop's rope: ride it, hang more only on its own column. 0 new ropes where it reaches",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -14,
+   "x2": 18,
+   "y2": 42,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 40,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 40,
+   "tile": "Stone"
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 40,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 29,
+   "clear": true
+  },
+  {
+   "x1": 1,
+   "y1": -3,
+   "x2": 1,
+   "y2": 29,
+   "tile": "Rope"
+  },
+  {
+   "x1": -8,
+   "y1": 33,
+   "x2": 8,
+   "y2": 62,
+   "clear": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "reveal_map": {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 32
+  },
+  "x": 0,
+  "y": 29,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Rope",
+    "count": 80
+   },
+   {
+    "name": "Wood Platform",
+    "count": 20
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dig_shaft",
+   "params": {
+    "to_y": 70
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 0,
+    "y": 40
+   },
+   "print_reply": true,
+   "wait": false
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 1,
+    "y": 40
+   },
+   "print_reply": true,
+   "wait": false
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 400,
+  "moved": {
+   "x": 0,
+   "y": 29,
+   "min": 30
+  }
+ }
+}

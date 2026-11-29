@@ -702,6 +702,15 @@ public sealed class PathFollower
         else Steer(Tx(step.Pos), k, ref intent); // walk off the edge (slowly: the landing is right below)
     }
 
+    /// <summary>Last row rigged from the stand: 3 under the feet, or down to an existing rope's top a little lower (the
+    /// rig then joins it: rows above a rope are held by it, placed from its top up).</summary>
+    private static int RigBottom(ITileGrid g, int col, int feet)
+    {
+        for (int r = feet + 4; r <= feet + 5; r++)
+            if (g.Get(col, r).Rope) return r - 1;
+        return feet + 3;
+    }
+
     /// <summary>A RopeDown step (<see cref="RopeClimb"/>): rig the rope from the source (rows from the head down to 3 under
     /// the feet), walk off holding Down to grab it, then hang the rest tile by tile while climbing down to the landing.</summary>
     private FollowerStatus? RopeDown(PathStep step, TilePoint s, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
@@ -713,7 +722,7 @@ public sealed class PathFollower
             // Already hanging on the rope (the walk started on it): hang it on below its end from here.
             _rope = RopeRide.Hanging(k, grid) && RopeClimb.CentreColumn(k) == w.X
                 ? new RopeClimb(w.X, s.Y, RopeClimb.GrabRow(k), s.Y, w.Y, w.Y - s.Y + 2, k.X, grabWithUp: true, _ropeReach) { StartHanging = true }
-                : new RopeClimb(w.X, s.Y, s.Y - 2, Math.Min(s.Y + 3, w.Y), w.Y, w.Y - s.Y + 2,
+                : new RopeClimb(w.X, s.Y, s.Y - 2, Math.Min(RigBottom(grid, w.X, s.Y), w.Y), w.Y, w.Y - s.Y + 2,
                     dir > 0 ? w.X + 0.15f : w.X - 0.4f, grabWithUp: false, _ropeReach);
         }
         var st = _rope.Tick(k, grid, ref intent);

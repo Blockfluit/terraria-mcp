@@ -127,3 +127,116 @@ public class RopeHangTests(ITestOutputHelper output)
         Assert.Equal(RopeStatus.Landed, c.Tick(new PlayerKinematics(12.25f, 49, 0, 0, true), g, ref i));
     }
 }
+
+/// <summary>The rope-lookup rule (<see cref="RopeLookup"/>) and the planner's use of it: a rope already in the drop is
+/// ridden or hung on to, never joined by a second one beside it.</summary>
+public class RopeLookupTests(ITestOutputHelper output)
+{
+    private static MovementProfile Real(int ropes = 0) =>
+        JumpModel.Apply(new MovementProfile(RopeCount: ropes, SafeFallTiles: FallBreak.SafeFallRows(0)), PlayerPhysics.Vanilla);
+
+    /// <summary>Ground from row 6, a hole (12..12+width-1) down to row 64, rope in <paramref name="col"/> from
+    /// <paramref name="top"/> to <paramref name="end"/>.</summary>
+    private static ArrayTileGrid Hole(int col, int top = 3, int end = 64, int width = 2)
+    {
+        var b = new GridBuilder(30, 70).Fill(0, 6, 29, 69, '#').Fill(12, 6, 12 + width - 1, 64, '.');
+        if (col >= 0) b.Fill(col, top, col, end, '!');
+        return b.Parse().Grid;
+    }
+
+    private PathResult Down(ArrayTileGrid g, int fromX, int ropes)
+    {
+        var r = Pathfinder.FindPath(g, new TilePoint(fromX, 5), new TilePoint(12, 64), Real(ropes), new());
+        output.WriteLine($"{r.Success} {r.FailureReason}: " + string.Join(" ", r.Steps.Select(st => $"{st.Kind}{st.Pos}{(st.WorkTile is { } w ? "w" + w : "")}")));
+        return r;
+    }
+
+    [Fact]
+    public void InBody_FindsTheRopeInEitherColumn_AlsoUnderTheFloor()
+    {
+        Assert.Equal(new RopeFound(12, 3, 64), RopeLookup.InBody(Hole(12), new TilePoint(12, 5)));
+        Assert.Equal(new RopeFound(13, 3, 64), RopeLookup.InBody(Hole(13), new TilePoint(12, 5)));
+        Assert.Null(RopeLookup.InBody(Hole(-1), new TilePoint(12, 5)));
+        Assert.Null(RopeLookup.InBody(Hole(13), new TilePoint(9, 5)));           // another body: not its columns
+        // A rope that starts in the hole, 6 rows under the feet, still counts; one starting 20 rows down doesn't.
+        Assert.Equal(13, RopeLookup.InBody(Hole(13, top: 11), new TilePoint(12, 5))!.Value.Col);
+        Assert.Null(RopeLookup.InBody(Hole(13, top: 25), new TilePoint(12, 5)));
+        Assert.Equal(13, RopeLookup.Column(Hole(13), new TilePoint(12, 5), fallback: 12));
+        Assert.Equal(12, RopeLookup.Column(Hole(-1), new TilePoint(12, 5), fallback: 12));
+    }
+
+    [Fact]
+    public void InBody_BothColumns_TheDeeperRope()
+    {
+        var g = Hole(12, end: 20);
+        for (int y = 3; y <= 40; y++) g.Set(13, y, new TileInfo(TileKind.Air, Occupied: true, Rope: true));
+        Assert.Equal(13, RopeLookup.InBody(g, new TilePoint(12, 5))!.Value.Col);
+    }
+
+    [Theory]
+    [InlineData(12, 9)]  // rope in the near column, from the left rim
+    [InlineData(13, 9)]  // rope in the far column, from the left rim
+    [InlineData(12, 15)] // far, from the right rim
+    [InlineData(13, 15)] // near, from the right rim
+    public void Plan_WithRopeInTheInventory_UsesTheRopeThere_NeverTheOtherColumn(int ropeCol, int fromX)
+    {
+        var r = Down(Hole(ropeCol), fromX, ropes: 200);
+        Assert.True(r.Success, r.FailureReason);
+        // Whatever step goes down (a Climb, or a RopeDown along the existing rope): its rope column is the old one.
+        var down = r.Steps.First(s => s.Kind is MoveKind.Climb or MoveKind.RopeDown);
+        if (down.Kind == MoveKind.RopeDown) Assert.Equal(ropeCol, down.WorkTile!.Value.X);
+        Assert.DoesNotContain(r.Steps, s => s.Kind == MoveKind.RopeDown && s.WorkTile!.Value.X != ropeCol);
+    }
+
+    [Theory]
+    [InlineData(12)]
+    [InlineData(13)]
+    public void Plan_RopeEndsEarly_HangsOnInItsColumn(int ropeCol)
+    {
+        var r = Down(Hole(ropeCol, end: 30), 9, ropes: 200);
+        Assert.True(r.Success, r.FailureReason);
+        var rope = Assert.Single(r.Steps, s => s.Kind == MoveKind.RopeDown);
+        Assert.Equal(ropeCol, rope.WorkTile!.Value.X);
+    }
+
+    [Fact]
+    public void Plan_RopeEndsEarly_NeedsOnlyTheMissingRows()
+    {
+        // 34 rows are missing (31..64): 40 ropes do, 20 don't (and no second rope is started instead).
+        Assert.Contains(Down(Hole(13, end: 30), 9, ropes: 40).Steps, s => s.Kind == MoveKind.RopeDown);
+        Assert.DoesNotContain(Down(Hole(13, end: 30), 9, ropes: 20).Steps, s => s.Kind == MoveKind.RopeDown);
+    }
+
+    [Fact]
+    public void Plan_ThreeWideHole_RopeInTheFarColumn_NoNewRopeInTheNear()
+    {
+        var r = Down(Hole(14, width: 3), 9, ropes: 200);
+        Assert.DoesNotContain(r.Steps, s => s.Kind == MoveKind.RopeDown && s.WorkTile!.Value.X != 14);
+    }
+
+    [Theory]
+    [InlineData(12)] // an even rope column: the centred hang reads as the rope's own column
+    [InlineData(13)] // an odd one: it reads as the column left of it
+    public void HangingStart_CentredOnTheRope_EitherParity_RidesOn(int ropeCol)
+    {
+        // A 1-wide... the rope's column and the one right of it are open; the wall is on the left of the rope.
+        var b = new GridBuilder(30, 70).Fill(0, 0, 29, 69, '#').Fill(ropeCol, 2, ropeCol + 1, 64, '.').Fill(ropeCol, 2, ropeCol, 64, '!');
+        var g = b.Parse().Grid;
+        var k = new PlayerKinematics(ropeCol - 0.125f, 30, 0, 0, true);
+        var start = NavMath.StandingTile(k, g);
+        var r = Pathfinder.FindPath(g, start, new TilePoint(ropeCol, 64), Real(), new());
+        output.WriteLine($"start {start}: {r.Success} {r.FailureReason}");
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Equal(MoveKind.Climb, r.Steps[0].Kind);
+    }
+
+    [Fact]
+    public void HangingStart_OffTheHangSpot_OverAFatalDrop_StillRides()
+    {
+        // Caught on the far column's rope, leaning left of it (hitbox left at col - 0.5): no floor under, a miss would be fatal.
+        var g = Hole(13);
+        var r = Pathfinder.FindPath(g, new TilePoint(12, 9), new TilePoint(12, 64), Real(), new());
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Equal(MoveKind.Climb, r.Steps[0].Kind);
+    }
+}
