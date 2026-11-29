@@ -129,6 +129,7 @@ public sealed class TaskHost : ModSystem
             ControlState.Pending = default;
             PathOverlayState.Clear();
         }
+        using (Perf.Measure("host.play_metrics_after")) PlayMetricsHost.AfterControls(p); // the cursor tile before the update (get_metrics)
     }
 
     private static readonly StallWatchdog Watchdog = new();

@@ -1,0 +1,138 @@
+{
+ "name": "play metrics: move_to tunnels through a grassy dirt hill on the surface with zombies about (dead tool swings)",
+ "why": "instance 0: 'move_to: 11 of 35 tool swings did no damage' in a surface town; the old judge pinned a swing to the tile under the cursor when its animation started, while vanilla hits every useTime ticks at the cursor of that update",
+ "anchor": {
+  "dx": 2450
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 80,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 78,
+    "y2": 10,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 78,
+    "y2": 1,
+    "tile": "Grass"
+   },
+   {
+    "x1": 10,
+    "y1": -14,
+    "x2": 40,
+    "y2": 0,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 10,
+    "y1": -14,
+    "x2": 40,
+    "y2": -14,
+    "tile": "Grass"
+   },
+   {
+    "x1": -30,
+    "y1": 0,
+    "x2": 9,
+    "y2": 0,
+    "tile": "Plants"
+   },
+   {
+    "x1": 41,
+    "y1": 0,
+    "x2": 70,
+    "y2": 0,
+    "tile": "Plants"
+   },
+   {
+    "x1": 12,
+    "y1": -15,
+    "x2": 38,
+    "y2": -15,
+    "tile": "Plants"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "21:00",
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 70,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -35,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 0,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 55,
+    "y": 0,
+    "allow_dig": true,
+    "allow_build": false
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "metrics": {
+   "total.deadSwings": "<=1"
+  }
+ }
+}

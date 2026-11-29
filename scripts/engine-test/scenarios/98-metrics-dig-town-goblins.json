@@ -1,0 +1,241 @@
+{
+ "name": "play metrics: town surface + goblins arriving while move_to digs down through stone east of the bed",
+ "why": "instance 0 flags in a surface town: 'move_to: 11 of 35 tool swings did no damage', 'auto-defend: 6 of 10 tool swings did no damage' at (4273,549..554), bed (4248,548)",
+ "anchor": {
+  "dx": 2250
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -30,
+    "y1": -30,
+    "x2": 60,
+    "y2": 24,
+    "clear": true
+   },
+   {
+    "x1": -28,
+    "y1": 1,
+    "x2": 58,
+    "y2": 22,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -28,
+    "y1": 1,
+    "x2": 58,
+    "y2": 1,
+    "tile": "Grass"
+   },
+   {
+    "x1": -28,
+    "y1": 3,
+    "x2": 58,
+    "y2": 22,
+    "tile": "Stone"
+   },
+   {
+    "x1": -8,
+    "y1": -6,
+    "x2": -8,
+    "y2": 0,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 7,
+    "y1": -6,
+    "x2": 7,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -8,
+    "y1": -6,
+    "x2": 7,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -8,
+    "y1": 1,
+    "x2": 7,
+    "y2": 1,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -7,
+    "y1": -5,
+    "x2": 6,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 7,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": -5,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": -2,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": -6,
+    "y1": -4,
+    "tile": "Torches"
+   },
+   {
+    "x1": 2,
+    "y1": 0,
+    "tile": "Beds"
+   },
+   {
+    "x1": 9,
+    "y1": 0,
+    "x2": 25,
+    "y2": 0,
+    "tile": "Plants"
+   },
+   {
+    "x1": 34,
+    "y1": 0,
+    "x2": 40,
+    "y2": 0,
+    "tile": "Plants"
+   },
+   {
+    "x1": 27,
+    "y1": 0,
+    "tile": "Sunflower"
+   },
+   {
+    "x1": 31,
+    "y1": 0,
+    "tile": "Sunflower"
+   },
+   {
+    "x1": 22,
+    "y1": 8,
+    "x2": 30,
+    "y2": 10,
+    "clear": true
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 300
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 3,
+    "y": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "invasion": "goblin army",
+    "spawn": [
+     {
+      "npc": "Goblin Peon",
+      "x": 45,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Thief",
+      "x": 50,
+      "y": 0
+     },
+     {
+      "npc": "Goblin Archer",
+      "x": 55,
+      "y": -1
+     },
+     {
+      "npc": "Goblin Warrior",
+      "x": -25,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false,
+   "print_reply": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 26,
+    "y": 10,
+    "allow_dig": true
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "metrics": {
+   "total.deadSwings": "<=1"
+  }
+ }
+}
