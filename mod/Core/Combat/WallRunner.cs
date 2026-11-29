@@ -1,3 +1,5 @@
+using LlmPlayer.Core.Grid;
+
 namespace LlmPlayer.Core.Combat;
 
 /// <summary>
@@ -71,7 +73,11 @@ public sealed class WallRunner
     /// <see cref="Gap"/> (and until it is <see cref="Band"/> wider), else 0 (stand and shoot). 0 too when the step away
     /// isn't allowed (<paramref name="canAway"/>: the end of the bridge or an unsafe step).
     /// </summary>
-    public int Plan(in EnemyMotion wall, float playerCx, bool canAway)
+    /// <param name="keepMoving">kite: instead of standing while the gap is wide, walk back toward the wall until the gap
+    /// is down to the start gap again, so the player is never a standing target (eye lasers fly at where the player
+    /// is when they are fired).</param>
+    /// <param name="canToward">A step toward the wall is allowed (kite only).</param>
+    public int Plan(in EnemyMotion wall, float playerCx, bool canAway, bool keepMoving = false, bool canToward = true)
     {
         int dir = Direction(wall, playerCx);
         if (dir == 0) return 0;
@@ -79,7 +85,8 @@ public sealed class WallRunner
         float start = StartGap(speed);
         if (gap < start || speed >= PlayerRunSpeed * 0.95f) _running = true;
         else if (gap >= start + Band) _running = false;
-        return _running && canAway ? dir : 0;
+        if (_running) return canAway ? dir : 0;
+        return keepMoving && canToward && gap > start + 1f ? -dir : 0;
     }
 
     /// <summary>The gap below which it starts running: <see cref="Gap"/> plus <see cref="LeadTicks"/> of the wall's travel.</summary>
@@ -121,4 +128,30 @@ public static class WallTarget
         }
         return best?.Id;
     }
+}
+
+/// <summary>
+/// A Voodoo Demon carries the Guide Voodoo Doll (100% drop). Killed over lava, the doll falls in and summons the Wall
+/// of Flesh at once (while the Guide lives): without a bridge that is a lost fight. So attack and auto-defend hold
+/// fire on a Voodoo Demon while the first thing below it is lava (as far as the player can see), unless the fight is
+/// wanted. Unknown tiles below count as "maybe lava" only when the scan finds nothing within <see cref="Depth"/>.
+/// </summary>
+public static class VoodooGuard
+{
+    public const int Depth = 80;
+
+    /// <summary>Is the first non-air tile under (x, y..y+depth) lava (or nothing known at all)?</summary>
+    public static bool LavaBelow(ITileGrid g, int x, int y, int depth = Depth)
+    {
+        for (int yy = y; yy <= y + depth; yy++)
+        {
+            var k = g.Get(x, yy).Kind;
+            if (k == TileKind.Air) continue;
+            return k is TileKind.Lava or TileKind.Unknown;
+        }
+        return true;
+    }
+
+    /// <summary>Hold fire at this target? Only a Voodoo Demon over lava while the Guide lives.</summary>
+    public static bool HoldFire(bool voodooDemon, bool guideAlive, bool lavaBelow) => voodooDemon && guideAlive && lavaBelow;
 }

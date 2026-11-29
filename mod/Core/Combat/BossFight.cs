@@ -408,7 +408,8 @@ public sealed class BossMovement
 
     /// <summary>
     /// Wall of Flesh: run ahead of it to keep <see cref="BossMoveInputs.KeepTiles"/> between its front edge and the
-    /// player (hold: never moves), shooting while standing. Evasion only watches the minions (The Hungry, leeches)
+    /// player (hold: never moves), shooting while standing (auto, flee_and_shoot) or while walking back toward it
+    /// (kite: never standing still). Evasion only watches the minions (The Hungry, leeches)
     /// and the lasers (in <see cref="BossMoveInputs.Others"/>): a jump or a step away from the wall, never toward it;
     /// the wall itself fills the screen top to bottom, so there is no dodging it, only staying ahead.
     /// </summary>
@@ -420,7 +421,9 @@ public sealed class BossMovement
         int dir = _wall.Direction(b, pcx);
         bool canL = leftOk && safeL, canR = rightOk && safeR;
         bool canAway = dir < 0 ? canL : dir > 0 ? canR : false;
-        int plan = i.Strategy == AttackStrategy.Hold ? 0 : _wall.Plan(b, pcx, canAway);
+        bool canToward = dir < 0 ? canR : dir > 0 ? canL : false;
+        int plan = i.Strategy == AttackStrategy.Hold ? 0
+            : _wall.Plan(b, pcx, canAway, keepMoving: i.Strategy == AttackStrategy.Kite, canToward);
         bool fire = i.CanSeeBoss && i.LineOfSight && dist <= WallFireTiles;
         bool cornered = _wall.Cornered(i.Arena, b, pcx);
         // Never toward the wall: that side is closed for evasion (even in the air).

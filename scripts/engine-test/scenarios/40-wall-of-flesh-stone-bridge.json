@@ -1,6 +1,6 @@
 {
   "name": "wall of flesh, stone hellbridge 1520 long",
-  "why": "Wall of Flesh benchmark: a 1-tall Stone Block bridge over a lava sea at the bottom of the Underworld, real loadout (200 life, ~15 defense + Ironskin)",
+  "why": "Wall of Flesh benchmark: a 1-tall Stone Block bridge over a lava sea at the bottom of the Underworld (natural Underworld spawns stay on), real loadout (200 life, ~15 defense + Ironskin, 22 Lesser + 4 Healing Potions)",
   "anchor": {
     "dx": 0,
     "above_bottom": 110
@@ -167,40 +167,40 @@
     "repeat": 3,
     "variants": [
       {
-        "label": "musket k28",
+        "label": "musket k36",
         "params": {
           "weapon": "Musket",
           "ammo": "Musket Ball"
         }
       },
       {
-        "label": "bow jester k28",
+        "label": "bow jester k36",
         "params": {
           "weapon": "Platinum Bow",
           "ammo": "Jester's Arrow"
         }
       },
       {
-        "label": "bow wooden k28",
+        "label": "bow wooden k36",
         "params": {
           "weapon": "Platinum Bow",
           "ammo": "Wooden Arrow"
         }
       },
       {
-        "label": "musket k40",
+        "label": "musket k28",
         "params": {
           "weapon": "Musket",
           "ammo": "Musket Ball",
-          "keep_distance": 40
+          "keep_distance": 28
         }
       },
       {
-        "label": "bow jester k40",
+        "label": "musket k44",
         "params": {
-          "weapon": "Platinum Bow",
-          "ammo": "Jester's Arrow",
-          "keep_distance": 40
+          "weapon": "Musket",
+          "ammo": "Musket Ball",
+          "keep_distance": 44
         }
       }
     ]

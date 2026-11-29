@@ -146,6 +146,15 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Kite_keeps_moving_and_still_stays_ahead()
+    {
+        var o = Fight(1500, AttackStrategy.Kite);
+        Assert.True(o.Killed);
+        Assert.Equal(0, o.WallHits);
+        Assert.True(o.MinGap > 0f, $"min gap {o.MinGap}");
+    }
+
+    [Fact]
     public void Holding_still_lets_the_wall_run_over_the_player()
     {
         var o = Fight(1500, AttackStrategy.Hold, maxTicks: 60 * 60);
@@ -182,6 +191,10 @@ public class WallRunnerTests
         Assert.Equal(0, r.Plan(Wall(100f, 0.1f), 140f, true)); // inside the band: keep standing
         Assert.Equal(1, r.Plan(Wall(100f, 0.1f), 137f, true)); // 33.25 < 34: run
         Assert.Equal(1, r.Plan(Wall(100f, 0.19f), 300f, true)); // as fast as the player: always run
+        var k = new WallRunner(28f);
+        Assert.Equal(-1, k.Plan(Wall(100f, 0.1f), 160f, true, keepMoving: true)); // wide gap: walk back toward it
+        Assert.Equal(0, k.Plan(Wall(100f, 0.1f), 160f, true, keepMoving: true, canToward: false));
+        Assert.Equal(1, k.Plan(Wall(100f, 0.1f), 130f, true, keepMoving: true)); // short: run
     }
 
     [Fact]
@@ -216,5 +229,19 @@ public class WallRunnerTests
         Assert.Equal(2, WallTarget.Pick(parts));
         Assert.Equal(1, WallTarget.Pick(parts.Where(p => p.Id != 2)));
         Assert.Null(WallTarget.Pick(new[] { new WallTarget.Part(1, 12, 20f, false, true) }));
+    }
+}
+
+public class VoodooGuardTests
+{
+    [Fact]
+    public void Holds_fire_over_lava_and_unknown_depths_not_over_ground()
+    {
+        var g = new GridBuilder(10, 30).Fill(0, 20, 4, 29, 'L').Fill(5, 20, 9, 29, '#').Parse().Grid;
+        Assert.True(VoodooGuard.LavaBelow(g, 2, 5));
+        Assert.False(VoodooGuard.LavaBelow(g, 7, 5));
+        Assert.True(VoodooGuard.HoldFire(true, guideAlive: true, lavaBelow: true));
+        Assert.False(VoodooGuard.HoldFire(true, guideAlive: false, lavaBelow: true)); // no Guide: no summon
+        Assert.False(VoodooGuard.HoldFire(false, guideAlive: true, lavaBelow: true));
     }
 }

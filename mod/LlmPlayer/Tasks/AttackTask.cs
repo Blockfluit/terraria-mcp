@@ -130,6 +130,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     public GameTaskStatus Tick(GameCtx ctx)
     {
         var p = ctx.Player;
+        CombatKit.ObserveOwnShots(p, Shots);
         if (_healBelow is { } hb) Reflexes.SetHealOverride(this, hb);
         _stats.ObserveLife(p.statLife);
         _stats.PotionsUsed = Reflexes.PotionsUsed - _potionsAtStart;
@@ -249,7 +250,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
 
         bool held = _lease.Hold(p, w.Slot);
-        intent = CombatKit.Aim(intent, p, w, npc, fire && held, ref _lastUse);
+        if (CombatKit.VoodooHold(p, npc, ctx.Grid))
+        {
+            fire = false;
+            Progress += "; HOLDING FIRE: a Voodoo Demon over lava drops its Guide Voodoo Doll into it (that summons the Wall of Flesh) - wait until it is over solid ground";
+        }
+        intent = CombatKit.Aim(intent, p, w, npc, fire && held, ref _lastUse, ballistics: Shots);
         ControlState.Pending = intent;
         return GameTaskStatus.Running;
     }
@@ -319,6 +325,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         UpdateStats(p, w, strategy);
 
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        if (_isWall) _stats.ObserveTravel(StateReader.StandingTile(p).X);
         if (_arena == null && k.OnGround)
         {
             var (sx, sy) = StateReader.StandingTile(p);
@@ -410,8 +417,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         bool held = _lease.Hold(p, w.Slot);
         if (_isWall && (visible || aimAt != npc))
             // The wall moves steadily and its eyes report no motion of their own: lead with the mouth's over the whole flight.
-            intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse, new Vector2(npc.velocity.X, 0f), WallLeadTicks);
-        else if (visible || aimAt != npc) intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse);
+            intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse, new Vector2(npc.velocity.X, 0f), WallLeadTicks, Shots);
+        else if (visible || aimAt != npc) intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse, ballistics: Shots);
         else _lastUse = false;
         ControlState.Pending = intent;
 
@@ -432,6 +439,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+    /// <summary>How the player's own shots fly (learnt from what they do; kept across fights).</summary>
+    private static readonly Ballistics Shots = new();
     /// <summary>Wall of Flesh: the default arena scans this far each way (the bridge), and keep_distance may be this big.</summary>
     public const int WallArenaSpan = 1500;
     public const float WallMaxKeep = 60f, WallLeadTicks = 150f;

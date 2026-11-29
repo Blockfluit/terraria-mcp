@@ -6,7 +6,7 @@ public sealed record BossFact(
     string Stats, string[] Tips);
 
 /// <summary>
-/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron and Queen Bee. Short, factual, normal mode; the
+/// The bosses get_boss_info knows about: Eye of Cthulhu, King Slime, Skeletron, Queen Bee and the Wall of Flesh. Short, factual, normal mode; the
 /// world's defeated flags are added by the game side. Keep entries to what the vanilla game does, not guesses.
 /// </summary>
 public static class BossFacts
@@ -101,7 +101,36 @@ public static class BossFacts
             "Drops one of Bee Gun / Bee Keeper / The Bee's Knees, Bee Wax, Bottled Honey, Beenades, often the Hive Wand or Bee armor.",
         });
 
-    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee };
+    public static readonly BossFact WallOfFlesh = new(
+        Key: "wall_of_flesh",
+        Name: "Wall of Flesh",
+        Summon: "throw a Guide Voodoo Doll into lava in the Underworld while the Guide is alive (drop_item item \"Guide "
+            + "Voodoo Doll\" direction toward the lava, from the end of the bridge); the Guide dies and the wall spawns",
+        Recipe: "none: the Guide Voodoo Doll drops (100%) from Voodoo Demons in the Underworld. Kill one over solid "
+            + "ground: if it dies over lava the doll falls in and summons the wall at once",
+        SummonWhen: "any time, Underworld only, Guide alive (he can't respawn at night or during an event), one at a time",
+        NaturalSpawn: "never",
+        Leaves: "never; if it reaches the world's edge it despawns and kills every Horrified player. Leaving the "
+            + "Underworld or falling 2.5+ tiles behind it means The Tongue: pulled into its mouth (no escape)",
+        Stats: "8000 life shared by the mouth (defense 12) and two eyes (defense 0, 17.5 tiles above and below the mouth). "
+            + "A screen-tall wall that spawns 70+ tiles from you on the side nearer the world's edge (the doll's x vs the "
+            + "world's middle) and sweeps toward the middle at 1.5 px/tick (5.6 tiles/s), faster below 75/50/25/10% life "
+            + "(up to ~3.3 px/tick, faster than you run); touching it: 50 (38 through 23 defense) and knocked ahead. Its "
+            + "mouth stays in the middle of the open space between the Underworld's ceiling and floor. The Hungry (240 life, "
+            + "contact 30/45/60 as the wall loses life) are tethered to it and reach ~24 tiles ahead of its front edge; hurt "
+            + "ones detach (Hungry II, 80 life) and fly at you. Eye lasers 22-30 (more and faster at low life), Leeches "
+            + "(worms) from the mouth.",
+        Tips: new[]
+        {
+            "Hellbridge: one straight row of blocks (Stone Block) over the Underworld, at least ~1300 tiles long from the summon spot toward the world's middle (engine fights used 1100-1200 tiles), 3+ free rows above it, no lava on it. Build it with build_platforms item \"Stone Block\" in 200-tile pieces.",
+            "attack target \"boss\", weapon Musket + Musket Ball (or Platinum Bow + Jester's Arrow), strategy auto, heal_below 0.5, retreat_below 0, arena {x1, x2} = the bridge's ends: it keeps keep_distance (default 36) tiles ahead of the wall's front edge, running when the gap shrinks and standing to shoot the eyes (defense 0) when it is wide again.",
+            "Stand at the bridge's end nearer the world's edge to summon; the wall comes from that side and pushes you along the bridge toward the middle.",
+            "Drink Ironskin (and Regeneration/Archery/Swiftness if you have them); Obsidian Skin makes a fall into lava survivable. Carry 20+ healing potions (potion sickness: one per minute).",
+            "Never fight it without a bridge: ash hills and lava lakes stop you, the wall doesn't stop.",
+            "Drops (Classic): Pwnhammer, one emblem (Warrior/Ranger/Sorcerer/Summoner), one of Breaker Blade / Clockwork Assault Rifle / Laser Rifle / Firecracker, 5-15 Healing Potions; starts Hardmode.",
+        });
+
+    public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh };
 
     /// <summary>Find by key or name, ignoring case, spaces and underscores ("eoc"/"eye" also match the Eye).</summary>
     public static BossFact? Find(string query)
@@ -111,6 +140,7 @@ public static class BossFacts
         if (q is "ks" or "slime") return KingSlime;
         if (q is "skeletronhead" or "oldman" or "dungeon") return Skeletron;
         if (q is "qb" or "bee" or "queen") return QueenBee;
+        if (q is "wof" or "wall" or "wallofflesh" or "flesh" or "guidevoodoodoll") return WallOfFlesh;
         foreach (var b in All)
             if (Norm(b.Key) == q || Norm(b.Name) == q) return b;
         return null;

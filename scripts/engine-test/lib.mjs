@@ -242,6 +242,7 @@ export function benchRow(label, seen) {
     dodges: r.dodges ?? g.defendDodges ?? 0,
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),
     life: seen.state?.life ?? null,
+    travelled: r.travelledTiles ?? null,
     reason: seen.report?.reason ?? "",
   };
 }

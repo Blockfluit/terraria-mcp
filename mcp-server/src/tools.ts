@@ -150,12 +150,13 @@ const TOOLS: ToolDef[] = [
   {
     name: "drop_item",
     description:
-      "Throw items out of the inventory onto the ground at your feet, like the vanilla throw key: {item (name or inventory slot), count? (default the whole stack)}. Use it to free slots when the inventory is full (crafted items otherwise drop at your feet); trash: true deletes junk for good (thrown items get picked back up when walked over). pick_up_items ignores items you threw away. Favorited items are refused." +
+      "Throw items out of the inventory onto the ground at your feet, like the vanilla throw key: {item (name or inventory slot), count? (default the whole stack)}. Use it to free slots when the inventory is full (crafted items otherwise drop at your feet), or with direction to throw something somewhere (a Guide Voodoo Doll into Underworld lava summons the Wall of Flesh); trash: true deletes junk for good (thrown items get picked back up when walked over). pick_up_items ignores items you threw away. Favorited items are refused." +
       INSTANT_ACTION,
     shape: {
       item: z.string().min(1).describe("Item name (case-insensitive) or inventory slot number"),
       count: int().min(1).optional().describe("How many, default the whole stack"),
       trash: z.boolean().optional().describe("Put it in the trash slot instead (gone for good; thrown items get picked up again when you walk over them)"),
+      direction: z.enum(["left", "right"]).optional().describe("Face this way first and throw it that way (lands ~3-5 tiles ahead); e.g. a Guide Voodoo Doll into Underworld lava from the end of a bridge summons the Wall of Flesh"),
     },
   },
   {
@@ -691,7 +692,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "get_boss_info",
     description:
-      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron and Queen Bee: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
+      "Short static facts for preparing a boss fight (Classic mode, 1.4.4), currently Eye of Cthulhu, King Slime, Skeletron, Queen Bee and Wall of Flesh: {bosses: [{key, name, defeated (this world), summon, recipe, summonWhen, naturalSpawn, leaves, stats, tips}], isNight}. Omit boss for all. Use before summoning: craft the summon item (craft with_intermediates), build an arena (build_platforms), then attack target \"boss\".",
     shape: {
       boss: z.string().min(1).optional().describe('"Eye of Cthulhu", "eoc", "King Slime", "Skeletron", "Queen Bee", ...; omit for all'),
     },
