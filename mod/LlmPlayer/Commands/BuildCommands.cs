@@ -51,7 +51,7 @@ public static class BuildCommands
             if (clearAbove < 0 || clearAbove > BridgeCorridor.MaxRows)
                 throw new CommandError(ErrorCodes.BadParams, $"clear_above must be 0..{BridgeCorridor.MaxRows}");
             if (clearAbove > 0 && rows > 1) throw new CommandError(ErrorCodes.BadParams, "clear_above works on a single row (rows 1)");
-            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing, clearAbove);
+            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing, clearAbove, Params.Bool(p, "tip_guard", false));
             TaskHost.Start(task);
             long toPlace = count - visibleBlocked;
             return new

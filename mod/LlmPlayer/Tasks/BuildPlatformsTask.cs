@@ -17,7 +17,8 @@ public sealed record BuildResult(string Item, int Placed, int Remaining, int Ski
     List<SkippedTile> SkippedTiles, int SupportPlaced = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? TunnelMined = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ProtectedAbove = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? TipRetreats = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? TipRetreats = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? GuardsPlaced = null);
 
 /// <summary>
 /// build_platforms: place one or more horizontal rows of platforms (or blocks) — bridges, floors, stairs-free
@@ -84,6 +85,13 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private int _tipRetreats;
     /// <summary>Row tiles left unattachable after the row had started: the bridge is cut off (fails the task).</summary>
     private int _cutOff;
+    /// <summary>tip_guard (<see cref="BridgeTip"/>): a block on the row above the newest tile over danger, moved along
+    /// as the bridge grows, so a knockback toward the open end stops against it.</summary>
+    private readonly bool _tipGuard;
+    private TilePoint? _guard, _guardNext;
+    private bool _targetIsGuard;
+    private MineTask? _unguard;
+    private int _guardsPlaced;
 
     public string Name => "build_platforms";
     public string? Reason { get; private set; }
@@ -91,14 +99,16 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
 
     public object? Result => new BuildResult(_itemName, _placed, Math.Max(0, _total - _placed - _skips.Count), _skips.Count,
         _skips.ByReason, _skips.Examples, _supportPlaced, _clearAbove > 0 ? _cleared : null,
-        _protectedAbove.Count > 0 ? _protectedAbove.Count : null, _tipRetreats > 0 ? _tipRetreats : null);
+        _protectedAbove.Count > 0 ? _protectedAbove.Count : null, _tipRetreats > 0 ? _tipRetreats : null,
+        _guardsPlaced > 0 ? _guardsPlaced : null);
 
     /// <param name="anyPlatform">Use any platform item (the first found) rather than only <paramref name="itemType"/>.</param>
     /// <param name="clearAbove">Tunnel through: mine the known terrain in this many rows above the (single) row before
     /// building each column, and replace hot row tiles (hellstone) (<see cref="BridgeCorridor"/>); 0 = off.</param>
     public BuildPlatformsTask(int itemType, bool anyPlatform, string itemName, int x1, int x2, int y, int rows, int spacing,
-        int clearAbove = 0)
+        int clearAbove = 0, bool tipGuard = false)
     {
+        _tipGuard = tipGuard && rows == 1;
         _clearAbove = rows == 1 ? Math.Clamp(clearAbove, 0, BridgeCorridor.MaxRows) : 0;
         _itemType = itemType;
         _anyPlatform = anyPlatform;
@@ -125,25 +135,53 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         // A few passes per tick: a placement (or skip) moves straight on to the next tile.
         for (int pass = 0; pass < 4; pass++)
         {
+            // tip_guard: mine the guard block the new one replaced before going on (the body steps into its column).
+            if (_unguard != null)
+            {
+                var us = _unguard.Tick(ctx);
+                Progress = $"placed {_placed}/{_total}, moving the tip guard";
+                if (us == GameTaskStatus.Running) return GameTaskStatus.Running;
+                _unguard = null;
+                ControlState.Pending = default;
+            }
+            if (_target == null && _guardNext is { } gn)
+            {
+                _guardNext = null;
+                _target = gn;
+                _targetIsGuard = true;
+                _targetIsSupport = false;
+                _moves = _attempts = _attemptTick = _holdTicks = 0;
+                _attempting = false;
+            }
             if (_target == null && !PickTarget(p))
             {
                 if (_cutOff > 0)
                 {
                     var (fx, fy) = StateReader.StandingTile(p);
-                    return Finish(ctx, GameTaskStatus.Failed,
-                        $"the row is cut off: {_cutOff} tiles left with nothing to attach to (you are at ({fx},{fy}); knocked off the bridge?): " + Summary("stopped"));
+                    return Finish(ctx, GameTaskStatus.Failed, (_placed > 0
+                        ? $"the row is cut off: {_cutOff} tiles left with nothing to attach to"
+                        : $"nothing to attach to: none of the row's {_cutOff} open tiles touches a block, platform or wall")
+                        + $" (you are at ({fx},{fy}); knocked off the bridge?): " + Summary("stopped"));
                 }
                 return Finish(ctx, GameTaskStatus.Succeeded, Summary("done"));
             }
             var t = _target!.Value;
 
-            if (_clearAbove > 0 && !_targetIsSupport && ClearCorridor(ctx, p, t) is { } clearing) return clearing;
+            if (_clearAbove > 0 && !_targetIsSupport && !_targetIsGuard && ClearCorridor(ctx, p, t) is { } clearing) return clearing;
 
             var tile = Main.tile[t.X, t.Y];
             if (tile.HasTile && !Main.tileCut[tile.TileType])
             {
-                if (_targetIsSupport) { if (IsOurTile(tile.TileType)) _supportPlaced++; }
-                else if (PlacedByUs(t, tile.TileType)) _placed++;
+                if (_targetIsGuard)
+                {
+                    if (IsOurTile(tile.TileType) && _attempting) GuardPlaced(ctx, t);
+                }
+                else if (_targetIsSupport) { if (IsOurTile(tile.TileType)) _supportPlaced++; }
+                else if (PlacedByUs(t, tile.TileType))
+                {
+                    _placed++;
+                    if (_tipGuard && !_anyPlatform && TileSolidBlock(_itemType) && TipGap(ctx, p, t) > 0 && SkipReason(t.X, t.Y - 1) == null) _guardNext = new TilePoint(t.X, t.Y - 1);
+                }
                 else _skips.Add(t, "occupied");
                 NextTarget(ctx);
                 continue;
@@ -189,7 +227,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 if (p.itemAnimation > 0) return Aim(t, use: false); // finish the swing before walking
                 if (_moves >= MaxMoves)
                 {
-                    if (AbandonSupport(ctx)) continue;
+                    if (AbandonGuard(ctx) || AbandonSupport(ctx)) continue;
                     _skips.Add(t, "out of reach");
                     if (++_unreachableInARow >= MaxUnreachableInARow)
                         return Finish(ctx, GameTaskStatus.Failed, $"couldn't get within reach of {MaxUnreachableInARow} tiles in a row (last {t}): " + Summary("stopped"));
@@ -217,7 +255,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 _attemptTick = 0;
                 if (++_attempts >= MaxAttempts)
                 {
-                    if (AbandonSupport(ctx)) continue;
+                    if (AbandonGuard(ctx) || AbandonSupport(ctx)) continue;
                     _skips.Add(t, "game refused to place");
                     NextTarget(ctx);
                     continue;
@@ -236,6 +274,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     {
         _clear?.OnCancel(ctx);
         _clear = null;
+        _unguard?.OnCancel(ctx);
+        _unguard = null;
         _move?.OnCancel(ctx);
         _move = null;
         ControlState.Pending = default;
@@ -329,7 +369,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 // A single row that already has tiles of ours but whose rest can't attach: the row is cut off (a tile out
                 // of reach left a gap, e.g. the player was knocked off the bridge). Seen in the engine (46): three later
                 // pieces "succeeded" with 0 placed while the player sat in the lava below.
-                if (_rowYs.Count == 1 && (_placed > 0 || _skips.ByReason.ContainsKey("out of reach"))) _cutOff = _remaining.Count;
+                // A single row with nothing to attach to from its first tile fails too: never "succeeded, 0 placed".
+                if (_rowYs.Count == 1) _cutOff = _remaining.Count;
                 foreach (var t in _remaining) _skips.Add(t, "nothing to attach to");
                 _remaining.Clear();
                 continue;
@@ -380,11 +421,36 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         return true;
     }
 
+    /// <summary>tip_guard: the new guard block is down; the one it replaces (one column back) is mined next.</summary>
+    private void GuardPlaced(GameCtx ctx, TilePoint g)
+    {
+        _guardsPlaced++;
+        var old = _guard;
+        _guard = g;
+        if (old is { } o && o != g && Main.tile[o.X, o.Y].HasTile && IsOurTile(Main.tile[o.X, o.Y].TileType))
+            _unguard = new MineTask(new List<TilePoint> { o }, Name);
+    }
+
+    private static bool TileSolidBlock(int itemType)
+    {
+        int ct = new Item(itemType).createTile;
+        return ct >= 0 && Main.tileSolid[ct] && !Main.tileSolidTop[ct];
+    }
+
+    /// <summary>The guard block can't be placed or reached: go on without it. True when the target was the guard.</summary>
+    private bool AbandonGuard(GameCtx ctx)
+    {
+        if (!_targetIsGuard) return false;
+        NextTarget(ctx);
+        return true;
+    }
+
     private void NextTarget(GameCtx ctx)
     {
         _move?.OnCancel(ctx); // a walk toward the old tile's stand is no use for the next one
         _move = null;
         _target = null;
+        _targetIsGuard = false;
         _attempting = false;
     }
 
@@ -431,7 +497,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     /// <summary><see cref="BridgeTip.Margin"/> when row tile <paramref name="t"/> hangs over lava or a deadly drop
     /// (a support column tile never: it is placed from below), else 0.</summary>
     private int TipGap(GameCtx ctx, Player p, TilePoint t) =>
-        !_targetIsSupport && !p.noFallDmg && BridgeTip.Dangerous(ctx.Grid, t.X, t.Y, Math.Max(0, 20 + p.extraFall)) ? BridgeTip.Margin : 0;
+        !_targetIsSupport && !_targetIsGuard && !p.noFallDmg && BridgeTip.Dangerous(ctx.Grid, t.X, t.Y, Math.Max(0, 20 + p.extraFall)) ? BridgeTip.Margin : 0;
 
     private TilePoint? MarginStand(GameCtx ctx, Player p, TilePoint t, Item item, bool solid, int minGap) =>
         PlatformPlan.BestStand(ctx.Grid, StandingAt(ctx, p), Upcoming(t), Reach(p, item), solid, minGap: minGap);

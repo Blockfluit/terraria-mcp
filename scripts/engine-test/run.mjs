@@ -154,6 +154,13 @@ async function runScenario(b, sc) {
       }
       // A benchmark run whose player died during a step stops there too (the rest would run on the respawned body).
       if (sc.benchmark && r.result?.started && report?.reason === "player_died") break;
+      // "stop_unless_succeeded": a step the rest depends on (a bridge piece, the walk to the summon spot): if its task
+      // didn't succeed the run stops here (noted on the BENCH line), e.g. never throw the doll from the wrong place.
+      if (step.stop_unless_succeeded && r.result?.started && report?.status !== "succeeded") {
+        notes.push(`stopped at step ${i} (${step.method} ${report?.status ?? "?"})`);
+        if (!sc.benchmark) return { failures: [`step ${i} ${step.method}: ${report?.status}: ${report?.reason ?? ""}`], report };
+        break;
+      }
     }
   }
   const state = await b.ok("get_state");

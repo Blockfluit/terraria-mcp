@@ -179,7 +179,8 @@
     "item": "Stone Block",
     "clear_above": 3
    },
-   "timeout_s": 500
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
   },
   {
    "method": "use_item",
@@ -211,7 +212,8 @@
     "item": "Stone Block",
     "clear_above": 3
    },
-   "timeout_s": 500
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
   },
   {
    "method": "use_item",
@@ -243,7 +245,8 @@
     "item": "Stone Block",
     "clear_above": 3
    },
-   "timeout_s": 500
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
   },
   {
    "method": "use_item",
@@ -275,7 +278,8 @@
     "item": "Stone Block",
     "clear_above": 3
    },
-   "timeout_s": 500
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
   },
   {
    "method": "use_item",
@@ -307,7 +311,8 @@
     "item": "Stone Block",
     "clear_above": 3
    },
-   "timeout_s": 500
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
   },
   {
    "method": "use_item",
@@ -339,7 +344,8 @@
     "item": "Stone Block",
     "clear_above": 3
    },
-   "timeout_s": 500
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
   },
   {
    "method": "use_item",
@@ -371,7 +377,8 @@
     "item": "Stone Block",
     "clear_above": 3
    },
-   "timeout_s": 500
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
   },
   {
    "method": "use_item",
@@ -401,7 +408,8 @@
     "y": -1,
     "tolerance": 0
    },
-   "timeout_s": 30
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
   },
   {
    "method": "dev_setup",
