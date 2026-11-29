@@ -256,7 +256,7 @@ const TOOLS: ToolDef[] = [
       direction: z.enum(["left", "right", "down", "up"]),
       distance: int().min(1).optional().describe("Tiles to cover, default 50"),
       allow_dig: z.boolean().optional().describe("Dig when there is no visible ground to walk to, default true"),
-      torches: z.boolean().optional().describe("Place torches from the inventory in the dark, default true"),
+      torches: z.boolean().optional().describe("Place torches from the inventory in the dark, default true; false only stops the routine lighting: a tile it must dig that is too dark to see still gets a torch when you have one (result.darkTorches)"),
       surface: z.boolean().optional().describe("left/right only: follow the visible ground surface up and down hills, never tunnel; default false"),
       ignore_junk: z.boolean().optional().describe("Full inventory: leave dug Dirt/Mud/Sand/Silt/Ash/Stone/Cobweb… lying without a note; default false"),
     },
@@ -279,7 +279,7 @@ const TOOLS: ToolDef[] = [
       to_y: tileY().optional().describe("Row to dig down to (default: 20 rows above the Underworld)"),
       rope: z.boolean().optional().describe("Line the shaft with rope, default true"),
       platforms_every: int().min(0).max(200).optional().describe("A platform stop every N rows (10..200), default 0 = none"),
-      torches: z.boolean().optional().describe("Place torches on the way, default true"),
+      torches: z.boolean().optional().describe("Place torches on the way, default true; false only stops the routine lighting: when the tiles ahead are too dark to dig it still places a torch (said in the note)"),
       ignore_junk: z
         .boolean()
         .optional()
@@ -858,7 +858,7 @@ const TOOLS: ToolDef[] = [
         .optional()
         .describe("Stop when one of these comes into view; default life_crystal, chest, enchanted_sword, life_fruit"),
       collect_pots: z.boolean().optional().describe("Break pots seen on the way (within 12 tiles), default false"),
-      torches: z.boolean().optional().describe("Place torches in the dark, default true"),
+      torches: z.boolean().optional().describe("Place torches in the dark, default true; false only stops the routine lighting: a tile its tunnels must dig that is too dark to see still gets a torch when you have one"),
       max_platforms: int().min(0).max(9999).optional().describe("Most platforms this call may place (bridges, climbs, descents; then blocks only), default 30"),
       direction: z.enum(["left", "right", "up", "down"]).optional().describe("Steer the exploration toward this side (see Steering); default none"),
       bias: z.number().min(0).max(1).optional().describe("How strongly direction steers, 0..1, default 0.7; needs direction"),

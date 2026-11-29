@@ -112,7 +112,12 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
     public string? Progress { get; private set; }
     public object? Result => new ExploreResult(_covered, _dug, _torchesPlaced, _stopped, _platformsUsed + LegUsed().Platforms,
         _blocksUsed + LegUsed().Blocks, HeldItemLease.PlatformCount(Main.LocalPlayer),
-        _ropesAtStart is int r0 && r0 > HeldItemLease.RopeCount(Main.LocalPlayer) ? r0 - HeldItemLease.RopeCount(Main.LocalPlayer) : null);
+        _ropesAtStart is int r0 && r0 > HeldItemLease.RopeCount(Main.LocalPlayer) ? r0 - HeldItemLease.RopeCount(Main.LocalPlayer) : null,
+        _darkTorches > 0 ? _darkTorches : null);
+
+    /// <summary>Torches placed with torches off because a dig target was too dark to see (instance 0: dig_shaft with
+    /// torches:false stopped at once with "too dark"; touch alone doesn't show the row under the next one).</summary>
+    private int _darkTorches;
 
     /// <summary>Build items placed by the legs that finished; the running leg's come from <see cref="LegUsed"/>.</summary>
     private int _platformsUsed, _blocksUsed;
@@ -809,7 +814,8 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
 
     private GameTaskStatus HandleDark(GameCtx ctx, TilePoint here, DigStop stop)
     {
-        if (!_torches) return Fail($"too dark: can't see {stop.At} (torches are off)");
+        // torches:false only turns the routine lighting off: a tile that must be dug or fallen past and can't be seen
+        // still gets a torch (counted in darkTorches), the way a player lights the next bit of a dark shaft.
         int slot = TorchSlot(ctx.Player);
         if (slot < 0) return Fail($"too dark: no torches (can't see {stop.At})");
         if (_darkFixAt == here) return Fail($"too dark: can't see {stop.At} even after placing a torch");
@@ -991,6 +997,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
         if (st == GameTaskStatus.Succeeded)
         {
             _torchesPlaced++;
+            if (_torchForDark && !_torches) _darkTorches++;
             _torchFailures = 0;
             _settle = LightSettleTicks;
             return GameTaskStatus.Running;
@@ -1124,6 +1131,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
         var s = $"{_mode}: {_covered}/{_distance} tiles";
         if (_dug > 0) s += $", dug {_dug}";
         if (_torchesPlaced > 0) s += $", torches {_torchesPlaced}";
+        if (_darkTorches > 0) s += $" ({_darkTorches} only because it was too dark to dig on: torches are off)";
         Progress = s;
     }
 
