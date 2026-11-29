@@ -222,8 +222,18 @@ public static class InventoryCommands
     {
         int slot = ItemLookup.FindSlot(pl, query);
         var item = pl.inventory[slot];
+        // A grappling hook goes to the hook equip slot (vanilla's swap does it: miscEquips[4]); the grapple key throws it.
+        if (item.shoot > 0 && item.shoot < Main.projHook.Length && Main.projHook[item.shoot])
+        {
+            string hookName = item.Name;
+            var old = pl.miscEquips[4];
+            ItemSlot.SwapEquip(pl.inventory, ItemSlot.Context.InventoryItem, slot);
+            if (ReferenceEquals(pl.miscEquips[4], old))
+                throw new CommandError(ErrorCodes.BadParams, $"{hookName} couldn't be equipped as a hook");
+            return new { Equipped = hookName, ArmorSlot = (int?)null, SlotKind = "hook", SwappedOut = pl.inventory[slot].IsAir ? null : pl.inventory[slot].Name };
+        }
         if (item.headSlot < 0 && item.bodySlot < 0 && item.legSlot < 0 && !item.accessory)
-            throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is not armor or an accessory");
+            throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is not armor, an accessory or a grappling hook");
         if (slot == pl.selectedItem && (pl.itemAnimation > 0 || pl.channel))
             throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is being used right now; try again in a moment");
 

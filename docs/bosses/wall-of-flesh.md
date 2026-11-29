@@ -23,8 +23,9 @@ Underworld was looked at.
   Hellfire Arrows** won 3/3 in **94 s using ~680 tiles** of bridge; Musket + Meteor Shot 3/3 in 132 s. With the
   Hellstone trip done, take the Molten Fury + Hellfire Arrows and build ~1000 tiles.
 - **End to end** (engine: build 1400 tiles in 7 pieces from the middle side toward the edge over a lava sea, summon at
-  the end, fight): **with a Calming Potion each piece 17 of 22 won** (6 of 6 before the feat/v1 merge, 5 of 8 after,
-  4 of 8 and **6 of 8** in the knock-off rounds below, the last with the current code;
+  the end, fight): **with a Calming Potion each piece 26 of 38 won** (6 of 6 before the feat/v1 merge, 5 of 8 after,
+  then 4, 6, 4 and **5 of 8** in the knock-off rounds below; with a **Grappling Hook** equipped no run ended in the lava
+  in 16, and in the pre-Hardmode round every build completed, the 3 losses were in the fight;
   build ~770-840 s, 360-810 damage, 1-8 potions; fight ~154 s, ~117 damage, ~1150 tiles). The 3 losses: **knocked
   off the bridge's tip into the lava** by Demon sickles hitting several times in a row (Obsidian Skin kept the player
   alive, but it stayed at the bottom of the lava sea; build_platforms now fails "the row is cut off ... knocked off the
@@ -216,7 +217,16 @@ bridge's end succeeded):
 | + `tip_guard` (a block above the newest tile) | 1 of 3 | 2 of 3 | 0 | stopped after 3: the build took ~2.3x as long (1750 s, ~1260 damage, 11-14 potions) and the knockback still carried over the 1-tile guard |
 | **+ no UnderFire near a fatal drop** (rim back-off first) | **6** | 2 | **0** | both knock-offs by Tortured Souls (contact hits from an NPC that can't be hurt, through blocks) in piece 2 |
 
-So with the current code **6 of 8**; overall 17 of 22 (11 of 14 before this round). Climbing back out was tried and
+| + **Grappling Hook** equipped, grapple-rescue reflex (Hardmode test world, as all rounds above) | 4 | **0** | 3 + 1 | 1 summon failed (no wall after the throw; its doll then summoned the wall into the next run's build: that run died, fixed in the runner); 1 grapple rescue during a build worked; 2 deaths in the fight at 1-3% |
+| same, **pre-Hardmode** world (`hardmode: false`, as the real fight) | 5 | **0** | 3 | every build completed (0 knock-offs, 0 build deaths); 3 deaths in the fight at 4%, 9%, 34% (The Hungry and eye lasers, then the wall) |
+
+**The test world had been in Hardmode** since the first engine kill of the wall (killing it starts Hardmode in that
+throwaway world), so every round above ran with Hardmode spawns: the **Tortured Soul** is a Hardmode-only Underworld
+enemy (wiki: 400 life, 14 contact damage, killable; checked in the engine: attack killed one), the source of the last
+knock-offs. The real fight is pre-Hardmode: the WoF scenarios now set `hardmode: false`.
+
+So with the current code (Grappling Hook, pre-Hardmode) **5 of 8, none of them lost in the build**; overall 26 of 38.
+The fight itself, over every round with Calm: 30 of 35 won (~86%, the original fight benchmark was 11 of 12). Climbing back out was tried and
 can't work in a lava sea: **vanilla never places a block into lava** (checked: "the game refused"), so no pillar; the
 lava-escape reflex only wades along the bottom and jumps out where a shore or ledge is in reach. A 2-high wall at the
 tip would stop the knockback but would make the build ~3x slower (more time under fire): not tried.
@@ -266,7 +276,9 @@ is in the real Underworld.
    Healing Potion**, **Ironskin**, **Obsidian Skin** and a **Calming Potion** (fewer spawns: a third of the build's
    damage; check its recipe with `list_recipes`) for every 200-tile piece (7 of each for 1400 tiles: ~110-150 s a
    piece), **Regeneration** if possible, **Molten armour** first if the Hellstone is there (fewer hits per piece).
-   ~1500 Stone Block (1400 bridge + spare); torches are optional (the Underworld is lit by its lava).
+   ~1500 Stone Block (1400 bridge + spare); torches are optional (the Underworld is lit by its lava). A **Grappling
+   Hook** (Hook + 3 Chain at an Anvil), equipped (`equip {item: "Grappling Hook"}`): the grapple reflex pulls you back
+   onto the bridge when a knockback throws you off it.
 2. **The Guide must be alive**: `check_housing` lists him as a resident. Don't summon at night if he is dead (he only
    respawns by day).
 3. **Get down**: a hellevator near spawn (`explore {direction: "down"}` repeatedly, or mine a shaft), to the
@@ -325,10 +337,11 @@ wait_for_task {"timeout_s": 300}
   where the mouth will sit relative to the bridge, and so how far the Hungry reach, can only be seen in the real fight.
   Over ash ground instead of a lava sea a knockback off the bridge isn't fatal: real terrain is likely kinder than the
   test's 1500-tile lava sea.
-- **Knock-offs at the tip** remain the main loss (2 of 8 with the current code, Tortured Souls). Getting out of a lava
-  sea is impossible (no blocks into lava): check `get_state` after every piece; if a piece failed with "row is cut off",
-  you are in the lava: the attempt is over (Obsidian Skin buys time, nothing more). Real terrain with ash ground under
-  parts of the bridge is kinder.
+- **Knock-offs at the tip**: carry and equip a **Grappling Hook** (Hook + 3 Chain at an Anvil; `equip` puts it in the
+  hook slot): the grapple reflex hooks the nearest bridge tile when a fall would end in lava or fatally (or from the
+  lava if the bridge is within ~18 tiles), gets pulled up and jumps back onto it. With it no run ended in the lava (16
+  runs). Without a hook a knock-off into a lava sea is the end of the attempt: no blocks can be placed into lava, so
+  there is no climbing out; build_platforms then fails "the row is cut off ... knocked off the bridge?".
 - **The build is the risk** without Calm: ~1 death in 8 per 200-tile piece over a lava sea (damage, not lava: the
   tip margin ended the knock-offs seen before); 3 of 6 end-to-end runs died building. With Calm 0 of 6 (42 pieces).
   Only Calm was benchmarked end to end; Molten armour / Regeneration only per piece.

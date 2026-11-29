@@ -120,6 +120,7 @@ public sealed class AiModPlayer : ModPlayer
         p.controlDown = intent.Down;
         p.controlUp = intent.Up;
         p.controlUseItem = intent.UseItem;
+        p.controlHook = intent.Hook;
 
         if (intent.UseItem)
         {
