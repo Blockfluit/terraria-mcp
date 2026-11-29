@@ -218,14 +218,20 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
 
     // ---- running ---------------------------------------------------------------------------------------------------
 
+    /// <summary>Hooks thrown by all the runs so far (FUZZ_HOOK=1).</summary>
+    internal static int HookShots;
+
     public static Result RunCase(Case c, Action<string>? log = null, Queue<string>? trace = null)
     {
         var g = Grid(c.Fixture);
         // FUZZ_BLOCKS=1 (diagnostic, not asserted): build with blocks only (dirt), as a walk does once the platforms
         // left are the reserve (BuildReserve).
         bool blocks = Environment.GetEnvironmentVariable("FUZZ_BLOCKS") == "1";
-        var sim = new MiniPhysics(g, c.Start) { PickPower = 35, Platforms = blocks ? 0 : Platforms, Blocks = blocks ? Platforms : 0 };
-        var move = new MoveToSim(g, sim, c.Goal, Profile(), new PathOptions(), log: log, fog: Fog(g, c.Start, c.Goal))
+        // FUZZ_HOOK=1 (diagnostic, not asserted): a Grappling Hook equipped, so routes may use hook moves.
+        bool hook = Environment.GetEnvironmentVariable("FUZZ_HOOK") == "1";
+        var sim = new MiniPhysics(g, c.Start) { PickPower = 35, Platforms = blocks ? 0 : Platforms, Blocks = blocks ? Platforms : 0,
+            Hook = hook ? HookStats.GrapplingHook : null };
+        var move = new MoveToSim(g, sim, c.Goal, hook ? Profile() with { Hook = HookStats.GrapplingHook } : Profile(), new PathOptions(), log: log, fog: Fog(g, c.Start, c.Goal))
         {
             LogTicks = log != null && Environment.GetEnvironmentVariable("FUZZ_TICKS") == "1",
             Commit = Environment.GetEnvironmentVariable("FUZZ_NOCOMMIT") != "1",
@@ -234,6 +240,7 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
         int dist = Math.Abs(c.Start.X - c.Goal.X) + Math.Abs(c.Start.Y - c.Goal.Y);
         var outcome = move.Run(4000 + 100 * dist);
         if (trace != null) foreach (var l in move.Trace) trace.Enqueue(l);
+        Interlocked.Add(ref HookShots, sim.HookShots);
         var v = outcome switch
         {
             MoveOutcome.Arrived => Verdict.Arrived,
@@ -286,6 +293,7 @@ public class RealTerrainFuzzTests(ITestOutputHelper output)
         sb.AppendLine($"route switches {results.Sum(r => r.Switches)} ({results.Sum(r => r.PeriodicSwitches)} periodic), " +
                       $"{results.Average(r => r.Switches):F2} per move, wasted {results.Sum(r => r.Wasted)} tiles " +
                       $"({results.Average(r => r.Wasted):F1} per move)");
+        if (HookShots > 0) sb.AppendLine($"hooks thrown {HookShots}");
         sb.AppendLine("verdicts: " + string.Join(", ", results.GroupBy(r => r.V).Select(g => $"{g.Key} {g.Count()}")));
         sb.AppendLine("events (Stuck/NeedsReplan/plan failures, by kind):");
         foreach (var e in results.SelectMany(r => r.Events).GroupBy(Kind).OrderByDescending(g => g.Count()))

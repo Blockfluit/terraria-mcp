@@ -183,18 +183,3 @@ public class HookTests(ITestOutputHelper output)
         Assert.DoesNotContain(multi.Steps, s => s.Kind is MoveKind.Hook or MoveKind.HookHang);
     }
 }
-
-public class HookDebugTests(ITestOutputHelper output)
-{
-    [Fact]
-    public void ShaftPlan()
-    {
-        if (Environment.GetEnvironmentVariable("HOOK_DEBUG") == null) return;
-        var (g, m) = HookTests.Course("shaft60").Parse();
-        var profile = JumpModel.Apply(new MovementProfile(PickPower: 0, BuildItemCount: 0, BuildPlatformCount: 0, Hook: HookStats.GrapplingHook), PlayerPhysics.Vanilla);
-        var r = Pathfinder.FindPath(g, m['S'], m['G'], profile, new PathOptions(AllowDig: false));
-        output.WriteLine($"{r.Success} {r.FailureReason} nodes {r.NodesExpanded}: " + string.Join(" ", r.Steps.Where(s => s.Kind != MoveKind.Walk).Select(s => $"{s.Kind}{s.Pos}w{s.WorkTile}a{s.Aim}")));
-        var run = HookTests.Go("shaft60", true, 0, output.WriteLine);
-        output.WriteLine($"{run}");
-    }
-}

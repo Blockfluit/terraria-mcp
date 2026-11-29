@@ -249,14 +249,14 @@ public static class HookSim
             int c0 = (int)MathF.Floor((x + W - 0.01f) / T) + 1, c1 = (int)MathF.Floor((nx + W - 0.01f) / T);
             for (int c = c0; c <= c1; c++)
                 for (int r = r0; r <= r1; r++)
-                    if (g.Get(c, r).BlocksBody) return c * T - W;
+                    if (g.Get(c, r) is { BlocksBody: true } b) return Shaped(b) ? float.NaN : c * T - W;
         }
         else
         {
             int c0 = (int)MathF.Floor((x + 0.01f) / T) - 1, c1 = (int)MathF.Floor((nx + 0.01f) / T);
             for (int c = c0; c >= c1; c--)
                 for (int r = r0; r <= r1; r++)
-                    if (g.Get(c, r).BlocksBody) return (c + 1) * T;
+                    if (g.Get(c, r) is { BlocksBody: true } b) return Shaped(b) ? float.NaN : (c + 1) * T;
         }
         return nx;
     }
@@ -276,7 +276,7 @@ public static class HookSim
                     var t = g.Get(c, r);
                     if (!t.BlocksBody && !(platforms && t.Kind == TileKind.Platform)) continue;
                     hit = true;
-                    return r * T - H;
+                    return Shaped(t) ? float.NaN : r * T - H;
                 }
         }
         else
@@ -284,14 +284,18 @@ public static class HookSim
             int r0 = (int)MathF.Floor((y + 0.01f) / T) - 1, r1 = (int)MathF.Floor((ny + 0.01f) / T);
             for (int r = r0; r >= r1; r--)
                 for (int c = c0; c <= c1; c++)
-                    if (g.Get(c, r).BlocksBody)
+                    if (g.Get(c, r) is { BlocksBody: true } b)
                     {
                         hit = true;
-                        return (r + 1) * T;
+                        return Shaped(b) ? float.NaN : (r + 1) * T;
                     }
         }
         return ny;
     }
+
+    /// <summary>A slope or half block: the body rides or slides on it in ways not modelled here, so a hook move that
+    /// would be stopped by one isn't planned (the moves return NaN and the caller's <see cref="Bad"/> check fails).</summary>
+    private static bool Shaped(TileInfo t) => t.HalfBlock || t.Slope != TileSlope.None;
 
     private static bool CrossesPlatform(ITileGrid g, float x, float y, float ny)
     {
@@ -306,8 +310,11 @@ public static class HookSim
     /// <summary>The hitbox overlaps something a hook move must not touch: liquid, lava, a hazard, a cobweb, an unknown tile.</summary>
     public static bool Bad(ITileGrid g, float x, float y)
     {
-        int c0 = (int)MathF.Floor((x + 0.01f) / T), c1 = (int)MathF.Floor((x + W - 0.01f) / T);
-        int r0 = (int)MathF.Floor((y + 0.01f) / T), r1 = (int)MathF.Floor((y + H - 0.01f) / T);
+        if (float.IsNaN(x) || float.IsNaN(y)) return true;
+        // (A margin around the hitbox: a body a pixel or two off the planned line must still clear it.)
+        const float M = 3f;
+        int c0 = (int)MathF.Floor((x - M) / T), c1 = (int)MathF.Floor((x + W + M) / T);
+        int r0 = (int)MathF.Floor((y - M) / T), r1 = (int)MathF.Floor((y + H + M) / T);
         for (int c = c0; c <= c1; c++)
             for (int r = r0; r <= r1; r++)
             {

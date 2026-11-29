@@ -981,7 +981,8 @@ public static class Reflexes
         // falling, and thrown from a hang the body does fall until the new hook latches): a rescue throw would call it
         // back. Seen in the engine: the rescue hooked the near plateau the moment a hook move pulled the body off its edge.
         // (Read from the hook projectile: p.grappling[] reads empty at this point of the tick.)
-        if (Rescue.State == GrappleRescue.Phase.Idle && !inLava && LlmPlayer.Nav.HookGear.Out(p)) return false;
+        var hookNow = LlmPlayer.Nav.HookGear.State(p);
+        if (Rescue.State == GrappleRescue.Phase.Idle && !inLava && (hookNow.Latched || hookNow.Flying)) return false;
         bool need = Rescue.State != GrappleRescue.Phase.Idle || inLava || FatalFall(p);
         if (!need) return false;
         var (fx, fy) = StateReader.StandingTile(p);

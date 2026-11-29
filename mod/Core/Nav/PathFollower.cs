@@ -764,8 +764,8 @@ public sealed class PathFollower
     private FollowerStatus? HookStep(PathStep step, TilePoint from, PlayerKinematics k, ref ControlIntent intent)
     {
         if (step.WorkTile is not { } latch || _hookStats == null) return FollowerStatus.NeedsReplan;
-        _hookRide ??= new HookRide(from, latch, step.Pos, step.Kind == MoveKind.Hook, _phys, step.Aim);
-        var st = _hookRide.Tick(k, Hook, ref intent);
+        _hookRide ??= new HookRide(from, latch, step.Pos, step.Kind == MoveKind.Hook, _phys, step.Aim, _hookStats);
+        var st = _hookRide.Tick(k, Hook, _grid!, ref intent);
         HookThrows += _hookRide.Throws - _rideThrows;
         _rideThrows = _hookRide.Throws;
         switch (st)

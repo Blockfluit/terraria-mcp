@@ -1255,19 +1255,17 @@ public static class Pathfinder
         private FlagGrid? _flagGrid;
         private readonly List<(float Score, TilePoint Aim)> _hookCands = new();
 
-        /// <summary>The tiles as the search knows them (its cache), for <see cref="HookSim"/>.</summary>
+        /// <summary>The tiles as the search knows them, for <see cref="HookSim"/>: the real tile (its shape matters to
+        /// a body sliding on it), but deadly or unknown wherever the search's cache says so (liquid beside a hazard,
+        /// unseen cells under liquid).</summary>
         private sealed class FlagGrid(TileCache t) : ITileGrid
         {
             public TileInfo Get(int x, int y)
             {
                 ushort f = t.F(x, y);
                 if ((f & TileCache.Unknown) != 0) return new TileInfo(TileKind.Unknown);
-                if ((f & TileCache.Liquid) != 0) return new TileInfo(TileKind.Water);
                 if ((f & TileCache.Deadly) != 0) return new TileInfo(TileKind.Hazard);
-                if ((f & TileCache.Plat) != 0) return new TileInfo(TileKind.Platform);
-                if ((f & TileCache.Block) != 0) return new TileInfo(TileKind.Solid);
-                return t.AnyWeb && t.Web(x, y) ? new TileInfo(TileKind.Air, Web: true)
-                    : t.Thin(x, y) ? new TileInfo(TileKind.Air, ThinLiquid: true) : TileInfo.Air;
+                return t.Raw(x, y);
             }
         }
 
@@ -1304,7 +1302,11 @@ public static class Pathfinder
             float cx = sx + PlayerPhysics.HitboxWidthPx / 2f, cy = sy + PlayerPhysics.HitboxHeightPx / 2f;
             float reach = hook.PlanReachTiles, here = H(x, y);
             // (From a hang every row counts: along the wall it hangs on, a shot gains a row or two.)
-            float minGain = hanging ? 1f : MinHookGain;
+            // A walk that starts hanging (a hook move that ended somewhere else than planned) takes any way off the hook:
+            // also to a stand below or farther from the goal.
+            bool stranded = hanging && ni == 0;
+            float minGain = stranded ? float.NegativeInfinity : hanging ? 1f : MinHookGain;
+            int below = stranded ? (int)reach : 3;
             int r = (int)reach, cxT = (int)MathF.Floor(cx / 16f), cyT = (int)MathF.Floor(cy / 16f);
             _hookCands.Clear();
 
@@ -1316,7 +1318,7 @@ public static class Pathfinder
 
             // Tiles to throw at. Lips: a standable tile with open cells above it and beside it on the body's side (a
             // platform's every tile).
-            for (int ty = cyT - r; ty <= cyT + 3; ty++)
+            for (int ty = cyT - r; ty <= cyT + below; ty++)
                 for (int tx = cxT - r; tx <= cxT + r; tx++)
                 {
                     if (!InReach(tx, ty) || !IsLip(tx, ty, cx, out int side)) continue;
@@ -1324,7 +1326,7 @@ public static class Pathfinder
                     if (gain >= minGain) _hookCands.Add((-gain, new TilePoint(tx, ty)));
                 }
             // Walls: per row, the first block met to either side of the body's column.
-            for (int ty = cyT - r; ty <= cyT - 1; ty++)
+            for (int ty = cyT - r; ty <= (stranded ? cyT + below : cyT - 1); ty++)
                 for (int side = -1; side <= 1; side += 2)
                 {
                     // side: where the body would hang relative to the tile (the wall is on the body's other side).
@@ -2478,6 +2480,9 @@ public static class Pathfinder
 
         /// <summary>The tile's kind, read through (only the lava rules ask, for cells already known to be Deadly).</summary>
         public TileKind Kind(int x, int y) => _g.Get(x, y).Kind;
+
+        /// <summary>The tile itself (uncached).</summary>
+        public TileInfo Raw(int x, int y) => _g.Get(x, y);
 
         /// <summary>Is the tile a cobweb (<see cref="TileInfo.Web"/>)? Cached like <see cref="Hot"/>.</summary>
         public bool Web(int x, int y)

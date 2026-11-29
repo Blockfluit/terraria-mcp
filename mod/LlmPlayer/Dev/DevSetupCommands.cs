@@ -225,8 +225,14 @@ public static class DevSetupCommands
 
         var given = new List<object>();
         if (Params.Bool(p, "clear_inventory", false))
+        {
             for (int i = 0; i < 58; i++)
                 pl.inventory[i].TurnToAir();
+            // The equipped grappling hook too (a scenario that equips one doesn't leave it to the next: with a hook the
+            // walk plans hook moves and the grapple rescue fires; seen: 83-rope-cloud-drop failed after a hook scenario).
+            pl.miscEquips[4].TurnToAir();
+            pl.RemoveAllGrapplingHooks();
+        }
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
         var worn = wearTypes.Count > 0 || Params.Has(p, "wear") ? Wear(pl, wearTypes) : null;
 

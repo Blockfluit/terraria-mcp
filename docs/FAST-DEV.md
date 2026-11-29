@@ -136,6 +136,7 @@ client anyway, which is what a test instance with `render off` is.
 - Tiles: TileID names (`Stone`, `Dirt`, `Platforms`, `Heart` = Life Crystal at its bottom-left tile,
   `PressurePlates`, `Torches`, `WoodBlock`); `clear` removes tile, wall and liquid; liquids `water|lava|honey|shimmer`.
   Max 40 000 tiles per call.
+- `clear_inventory` also empties the grappling-hook equipment slot (a hook equipped by an earlier scenario changes walks: hook moves, the grapple rescue).
 - Items by display or internal name; ammo goes into ammo slots. Time: `dawn|noon|dusk|midnight|H:MM`.
 - `shape` on a tile entry: `half`, `down-left`, `down-right`, `up-left`, `up-right`, or the map glyphs `_ \ / r q`
   (so a fixture crop converts 1:1; scenario 06 is one).
@@ -484,7 +485,7 @@ attacking 1.7%; explore down 40 (86-dig-walkers) 73 tool swings, 4-5 without dam
 | `dev_render {mode}` | test instance | `dev_status.fastDev` |
 | `dev_setup {...}` | test instance, in a world | what was done |
 | `dev_npcs` | test instance | truth probe for measuring boss mechanics (never fair): every active NPC (centre, size, velocity in tiles/tick, life, defense, damage, ai slots) and hostile projectile, the player's own projectiles (`own`: type, identity, centre, velocity, timeLeft, minion) and the cursor, the player's centre, velocity, life, Horrified / The Tongue |
-| `dev_controls {segments: [{ticks, left?, right?, jump?, down?, up?, use?}]}` | test instance | starts a task that holds those keys for `ticks` each (max 3600 in all) and records the player's motion every tick; `get_task` → result `{stats: {wingTimeMax, rocketTimeMax, accRunSpeed, ...}, rows: [[t, x, y, vx, vy, wingTime, rocketTime, jump, grounded]]}` (px, px/tick). How the flight model was measured ([flight.md](flight.md)) |
+| `dev_controls {segments: [{ticks, left?, right?, jump?, down?, up?, use?, hook?, aim_x?, aim_y?}]}` | test instance | starts a task that holds those keys for `ticks` each (max 3600 in all) and records the player's motion every tick; `hook` presses the grapple key with the cursor on tile (`aim_x`, `aim_y`); `get_task` → result `{stats: {wingTimeMax, rocketTimeMax, accRunSpeed, ..., hook: {name, type, shoot, shootSpeed}}, rows: [[t, x, y, vx, vy, wingTime, rocketTime, jump, grounded, hook, hookX, hookY, fallStart]]}` (px, px/tick; hook: -1 none, 0 flying, 1 coming back, 2 latched). How the flight model ([flight.md](flight.md)) and the grappling hook ([hook.md](hook.md)) were measured |
 | `dev_status` | none | adds `fastDev {testInstance, testInstanceReason, timeScale, render, ups, fps, engineFramesPerSecond, gameUpdateCount, extraUpdateEffect, headlessPasses, headlessError, launchNote}` and, in test instances, `world {spawnX, spawnY, maxTilesX, maxTilesY, worldSurface}` |
 
 Launch options (test instances; ignored with a log line elsewhere): `-llmrender off|minimal|full`,
