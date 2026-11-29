@@ -232,6 +232,78 @@ public class PathfinderAdvancedTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void SlopeLowSideBesideLava_NeverStoodOn()
+    {
+        // A block floor, a 1-wide lava gap, then a '/' slope (low at the left, toward the lava): standing with the lava
+        // under one foot and the slope under the other, or on the slope right beside the lava, sinks the hitbox into the
+        // lava row (fixture lava_walk). The walk bridges the gap with a platform instead.
+        var (g, m) = ArrayTileGrid.Parse(
+            "..................",
+            "..................",
+            "..................",
+            "..................",
+            "S................G",
+            "##########L/######",
+            "##########L#######",
+            "##################");
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], new(BuildItemCount: 10), new(AllowDig: false));
+        Assert.True(r.Success, r.FailureReason);
+        Assert.DoesNotContain(r.Steps, s => s.Pos == new TilePoint(10, 4)); // floor (lava, '/')
+        Assert.DoesNotContain(r.Steps, s => s.Pos == new TilePoint(11, 4)); // floor ('/', '#'), lava beside the low side
+        AssertNoBodyOn(g, r, TileKind.Lava);
+        // Without build items no jump crosses it either (one landing short ends on the slope's low side): refused.
+        var noBuild = Pathfinder.FindPath(g, m['S'], m['G'], new(), new(AllowBuild: false, AllowDig: false));
+        Assert.False(noBuild.Success);
+        Assert.Contains("lava", noBuild.FailureReason);
+    }
+
+    [Fact]
+    public void SlopeRisingTowardLava_IsFine()
+    {
+        // '\' is high at the left: with lava on its left the hitbox rests at the row's top over the lava side.
+        var (g, m) = ArrayTileGrid.Parse(
+            "............",
+            "............",
+            "............",
+            "S...........",
+            "#####L\\#####",
+            "############");
+        var r = Pathfinder.FindPath(g, m['S'], new TilePoint(5, 3), new(), new(GoalTolerance: 0, AllowBuild: false, AllowDig: false));
+        Assert.True(r.Success, r.FailureReason);
+        var sim = new Sim.MiniPhysics(g, new TilePoint(5, 3));
+        for (int i = 0; i < 10; i++) sim.Step(default);
+        Assert.Null(sim.Hurt);
+    }
+
+    [Fact]
+    public void LavaPit_NotJumpedOver_EvenWithoutFallDamage()
+    {
+        // A 4-wide lava pit level with the floor: a jump across it is short of a hit or an overshoot from the lava. With
+        // platforms it is bridged; without, it is refused and the reason says lava.
+        var (g, m) = new GridBuilder(24, 10)
+            .Fill(0, 6, 23, 9, '#').Fill(10, 6, 13, 7, 'L')
+            .Put(4, 5, 'S').Put(19, 5, 'G').Parse();
+        var horseshoe = new MovementProfile(NoFallDamage: true, BuildItemCount: 20);
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], horseshoe, new(AllowDig: false));
+        Assert.True(r.Success, r.FailureReason);
+        // No jump from the near side of the pit's middle (columns 11..12: two lava columns a body falls into) to the far
+        // side: a platform bridge over them.
+        var prev = m['S'];
+        foreach (var s in r.Steps)
+        {
+            if (s.Kind == MoveKind.Jump) Assert.False(Math.Min(prev.X, s.Pos.X) <= 10 && Math.Max(prev.X, s.Pos.X) >= 12, $"jump {prev}->{s.Pos}");
+            if (s.Kind != MoveKind.Dig) prev = s.Pos;
+        }
+        Assert.Contains(r.Steps, s => s.Kind == MoveKind.BuildPlatform);
+        var none = Pathfinder.FindPath(g, m['S'], m['G'], horseshoe with { BuildItemCount = 0 }, new(AllowDig: false));
+        Assert.False(none.Success);
+        Assert.Contains("lava", none.FailureReason);
+        // With lava walking (lava immunity) the jump stays.
+        var immune = Pathfinder.FindPath(g, m['S'], m['G'], new MovementProfile(LavaWalk: true), new(AllowDig: false, AllowBuild: false));
+        Assert.True(immune.Success, immune.FailureReason);
+    }
+
+    [Fact]
     public void WaterSwims()
     {
         // wall to the top of the world; the only way across is a water channel under it

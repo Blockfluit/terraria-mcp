@@ -1,0 +1,232 @@
+{
+ "name": "move_to off a block lid over a lava lake, no platforms or blocks: refuse or stay out of the lava",
+ "why": "as 85-lava-lid-slope-move-to without build items: no jump over the gap beside the slope (landing short is a lava touch); the walk refuses with a reason naming lava, or finds a lava-free way, never touching it",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -26,
+    "y1": -22,
+    "x2": 46,
+    "y2": 22,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -24,
+    "y1": -20,
+    "x2": 44,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -24,
+    "y1": 1,
+    "x2": 44,
+    "y2": 20,
+    "tile": "Ash"
+   },
+   {
+    "x1": -20,
+    "y1": 1,
+    "x2": -2,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -20,
+    "y1": 1,
+    "x2": -2,
+    "y2": 14,
+    "liquid": "lava"
+   },
+   {
+    "x1": 1,
+    "y1": 1,
+    "x2": 19,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": 1,
+    "y1": 1,
+    "x2": 19,
+    "y2": 14,
+    "liquid": "lava"
+   },
+   {
+    "x1": 20,
+    "y1": 1,
+    "x2": 20,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 20,
+    "y1": 1,
+    "x2": 20,
+    "y2": 2,
+    "liquid": "lava"
+   },
+   {
+    "x1": 20,
+    "y1": 3,
+    "tile": "Ash",
+    "shape": "/"
+   },
+   {
+    "x1": 1,
+    "y1": 0,
+    "x2": 19,
+    "y2": 0,
+    "tile": "Ash"
+   },
+   {
+    "x1": 2,
+    "y1": -3,
+    "x2": 2,
+    "y2": -1,
+    "tile": "Ash"
+   },
+   {
+    "x1": 23,
+    "y1": 1,
+    "x2": 44,
+    "y2": 1,
+    "clear": true
+   },
+   {
+    "x1": 24,
+    "y1": 2,
+    "x2": 44,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 25,
+    "y1": 3,
+    "x2": 29,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 31,
+    "y1": 3,
+    "x2": 44,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 31,
+    "y1": 4,
+    "x2": 33,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 21,
+    "y1": 1,
+    "tile": "Ash",
+    "shape": "/"
+   },
+   {
+    "x1": 23,
+    "y1": 2,
+    "tile": "Ash",
+    "shape": "\\"
+   },
+   {
+    "x1": 24,
+    "y1": 3,
+    "tile": "Ash",
+    "shape": "\\"
+   },
+   {
+    "x1": 25,
+    "y1": 4,
+    "tile": "Ash",
+    "shape": "\\"
+   },
+   {
+    "x1": 27,
+    "y1": 5,
+    "x2": 33,
+    "y2": 5,
+    "clear": true
+   },
+   {
+    "x1": 27,
+    "y1": 5,
+    "x2": 33,
+    "y2": 5,
+    "liquid": "lava"
+   },
+   {
+    "x1": 28,
+    "y1": 6,
+    "x2": 31,
+    "y2": 6,
+    "clear": true
+   },
+   {
+    "x1": 28,
+    "y1": 6,
+    "x2": 31,
+    "y2": 6,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": -1,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   },
+   {
+    "name": "Grappling Hook"
+   }
+  ],
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Grappling Hook"
+   }
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 30,
+    "y": -1,
+    "tolerance": 3
+   },
+   "timeout_s": 60,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 300,
+  "task": "failed",
+  "reason_contains": "lava"
+ }
+}
