@@ -127,7 +127,11 @@ public sealed class ExploreTask : IGameTask<GameCtx>
     public bool PreferBlocks { get; init; }
 
     private MoveToTask Walk(TilePoint to, bool allowDig, int tolerance = 1) =>
-        new(to, allowDig: allowDig, tolerance: tolerance, name: "explore") { Budget = Budget, PreferBlocks = PreferBlocks };
+        new(to, allowDig: allowDig, tolerance: tolerance, name: "explore") { Budget = Budget, PreferBlocks = PreferBlocks, Failures = _walkFailures };
+
+    /// <summary>Moves that failed in any of this call's walks: later legs avoid them too (seen in game: each leg went back
+    /// to the jump the last one got stuck at, five explore calls in a row).</summary>
+    private readonly Core.Nav.FailedMoves _walkFailures = new();
 
     public ExploreTask(ExploreDirection dir, int distance, bool allowDig = true, bool torches = true, bool surface = false)
     {
@@ -714,7 +718,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>
         _stallBest = Math.Max(_stallBest, _bestAlong);
         _leg = new MoveToTask(goal, allowDig: true, tolerance: ArrivalTolerance, name: "explore")
         {
-            Budget = Budget, PreferBlocks = PreferBlocks, DigToGoal = true,
+            Budget = Budget, PreferBlocks = PreferBlocks, DigToGoal = true, Failures = _walkFailures,
         };
         _mode = "digging up";
         return GameTaskStatus.Running;

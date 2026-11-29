@@ -139,6 +139,10 @@ public sealed class PathFollower
 
     public int RemainingSteps => _steps.Count - _index;
 
+    /// <summary>Where the current step starts (the previous step's stand, or the start): the failing move's source when
+    /// the follower stops Stuck / NeedsReplan (<see cref="FailedMoves.Of"/>).</summary>
+    public TilePoint? StepFrom => _prev;
+
     /// <summary>The steps not yet completed (for overlays).</summary>
     public IEnumerable<PathStep> Remaining
     {

@@ -44,6 +44,20 @@ public sealed class MoveToSim
     public int TrailRoutes => _leg?.Routes ?? 0;
     private readonly ReplanGuard _repeats = new();
     private readonly RouteCommitment _route = new();
+    /// <summary>Failed-move memory (MoveToTask.Failures): pass one to several walks to share it, like explore's legs.</summary>
+    public FailedMoves Failures { get; init; } = new();
+    private FailedMoves _failedMoves => Failures;
+    private TilePoint _planTarget;
+    /// <summary>Periodic replans whose path wasn't taken: the current one still worked and wasn't clearly worse.</summary>
+    public int KeptRoutes { get; private set; }
+    /// <summary>Off: every periodic replan's path is taken and failed moves aren't remembered (the old behaviour, to
+    /// measure what <see cref="ReplanPolicy"/> / <see cref="FailedMoves"/> change).</summary>
+    public bool Keep { get; init; } = true;
+
+    /// <summary>Moves (from, to) the player can't make in this world (what the sim's physics can't show: a jump the real
+    /// game lands short, a ledge it slides off): while the follower is on one the player holds still, so the follower
+    /// reports Stuck like in game. Digging and building on the way still work.</summary>
+    public Func<TilePoint, TilePoint, bool>? Blocked { get; init; }
     private readonly StallWatchdog _watchdog = new();
     private PathFollower? _follower;
     private bool _partial, _pathCrossesUnknown;
@@ -67,6 +81,44 @@ public sealed class MoveToSim
     public readonly List<string> Events = new();
     public readonly Queue<string> Trace = new();
 
+    /// <summary>Plans adopted while the previous one was unfinished (a periodic replan replacing a path that still
+    /// worked, or a replan after Stuck/NeedsReplan): route switches. <see cref="PeriodicSwitches"/>: the first kind.</summary>
+    public int Switches { get; private set; }
+    public int PeriodicSwitches { get; private set; }
+    private bool _abandoned;
+    /// <summary>Standing tiles walked, in order (consecutive duplicates dropped).</summary>
+    private readonly List<TilePoint> _walked = new();
+
+    /// <summary>Tiles walked that aren't on the loop-erased walk (the route as it would have been without the detours
+    /// that came back to a tile already stood on): distance wasted on abandoned routes and back-and-forth.</summary>
+    public int WastedTiles
+    {
+        get
+        {
+            var path = new List<TilePoint>();
+            var at = new Dictionary<TilePoint, int>();
+            foreach (var t in _walked)
+            {
+                if (at.TryGetValue(t, out int i))
+                {
+                    for (int k = i + 1; k < path.Count; k++) at.Remove(path[k]);
+                    path.RemoveRange(i + 1, path.Count - i - 1);
+                    continue;
+                }
+                at[t] = path.Count;
+                path.Add(t);
+            }
+            return Length(_walked) - Length(path);
+        }
+    }
+
+    private static int Length(List<TilePoint> l)
+    {
+        int n = 0;
+        for (int i = 1; i < l.Count; i++) n += Chebyshev(l[i - 1], l[i]);
+        return n;
+    }
+
     public MoveToSim(ArrayTileGrid g, MiniPhysics sim, TilePoint goal, MovementProfile profile, PathOptions options,
         int tolerance = 1, Action<string>? log = null, FogGrid? fog = null)
     {
@@ -83,6 +135,7 @@ public sealed class MoveToSim
 
     public MoveOutcome Run(int maxTicks)
     {
+        Failures.NewGoal();
         int submerged = 0;
         while (_sim.Ticks < maxTicks)
         {
@@ -128,6 +181,7 @@ public sealed class MoveToSim
         var k = _sim.Kinematics;
         var here = NavMath.StandingTile(k, _view);
         _fog?.Reveal(here);
+        if (k.OnGround && (_walked.Count == 0 || _walked[^1] != here)) _walked.Add(here);
         int dist = Chebyshev(here, _goal);
         if (dist <= _tolerance && k.OnGround) return MoveOutcome.Arrived;
         // The host's stall watchdog (no new tile, no new progress text for 20 s); the sim has no inventory to change.
@@ -162,6 +216,7 @@ public sealed class MoveToSim
                 _failures = 0;
                 _follower = null;
                 _route.OnArrived();
+                _failedMoves.Progress(Leg.Distance(here, _goal));
                 Leg.OnArrived(here);
                 if (!_partial && _resolvedGoal is { } rg && Chebyshev(here, rg) <= _tolerance && k.OnGround)
                     return MoveOutcome.Arrived;
@@ -187,9 +242,15 @@ public sealed class MoveToSim
                 string failure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}";
                 Events.Add($"{failure} (player {here})");
                 _log?.Invoke($"t={_sim.Ticks} {failure} from {here}");
+                var failedMove = FailedMoves.Of(_follower.StepFrom, _follower.Remaining);
                 _follower = null;
+                _abandoned = true;
                 Reason = failure;
                 bool learned = o.Status == FollowerStatus.NeedsReplan && _pathCrossesUnknown && ++_learnedReplans <= MaxLearnedReplans;
+                // Like MoveToTask: the failed move is remembered (later plans avoid it); failing again and again without
+                // getting closer ends the walk with what failed, instead of alternating routes until the watchdog.
+                if (Keep && o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, failure, Leg.Distance(here, _goal)))
+                    return Fail($"{failure}: routes keep failing ({_failedMoves.Summary()})");
                 if (!progressed && !learned && ++_failures >= MaxConsecutiveFailures) return Fail(failure);
                 if (!learned && _repeats.Record(here, failure)) return Fail($"{failure} (repeatedly)");
                 if (progressed) _failures = 0;
@@ -197,6 +258,12 @@ public sealed class MoveToSim
                 return Plan(here);
         }
 
+        if (Blocked != null && o.Current is { Kind: not (MoveKind.Dig or MoveKind.BuildPlatform or MoveKind.BuildDown or MoveKind.OpenDoor
+                or MoveKind.CloseDoor) } cur && _follower.StepFrom is { } from && Blocked(from, cur.Pos))
+        {
+            Step(default);
+            return null;
+        }
         var tool = o.Current?.Kind switch
         {
             MoveKind.Dig => o.Current?.WorkTile is { } w && _g.Get(w).IsCactus ? SimTool.Axe : SimTool.Pickaxe,
@@ -227,7 +294,8 @@ public sealed class MoveToSim
         var hint = _route.BeforePlan(here, target);
         if (!Commit) hint = null;
         var job = new PlanJob(here, target, profile,
-            _options with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet }, hint);
+            _options with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet,
+                AvoidMoves = Keep ? _failedMoves.Penalties() : null, AvoidStands = Keep ? _failedMoves.StandPenalties() : null }, hint);
         Plans++;
         while (!job.Step(_view)) Thread.Yield();
         // In game the job copies its window over several ticks (the player holds still), then the result is picked up
@@ -239,6 +307,22 @@ public sealed class MoveToSim
         {
             FirstPlanDone = true;
             FirstPlanFailure = r.Success ? null : r.FailureReason;
+        }
+        bool periodic = _follower != null;
+        if (!r.Success && periodic && Keep)
+        {
+            // Like MoveToTask: a periodic replan that finds nothing leaves the path being followed alone (it still works:
+            // the follower reports NeedsReplan / Stuck when it doesn't).
+            _ticksSincePlan = 0;
+            Events.Add($"periodic plan failed, kept the path: {r.FailureReason} (from {here})");
+            return null;
+        }
+        if (r.Success && periodic && Keep
+            && !ReplanPolicy.Adopt(_view, here, _follower!.Remaining, _planTarget, _partial, r.Steps, job.PlannedGoal, job.IsPartial || onTrail))
+        {
+            KeptRoutes++;
+            _ticksSincePlan = 0;
+            return null;
         }
         if (!r.Success)
         {
@@ -268,7 +352,11 @@ public sealed class MoveToSim
             _retryIn = RetryDelayTicks;
             return null;
         }
+        if (_follower != null) { Switches++; PeriodicSwitches++; }
+        else if (_abandoned) Switches++;
+        _abandoned = false;
         _partial = job.IsPartial || onTrail;
+        _planTarget = job.PlannedGoal;
         _resolvedGoal = r.ResolvedGoal;
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         PlanLog.Add((job.Start, job.PlannedGoal, _partial));
