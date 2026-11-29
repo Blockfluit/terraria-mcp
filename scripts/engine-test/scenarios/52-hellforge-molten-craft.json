@@ -1,30 +1,125 @@
 {
-  "name": "smelt Hellstone at a Hellforge, craft Molten armour and an Obsidian Skull, equip them",
-  "why": "gear plan: the Molten set (45 Hellstone Bars = 135 Hellstone + 45 Obsidian) and the Obsidian Skull (20 Obsidian at a Furnace; the Hellforge is one) are the top pre-WoF upgrades; checks place, craft (station range) and equip end to end",
-  "anchor": { "dx": 300 },
-  "setup": {
-    "place_tiles": [
-      { "x1": -10, "y1": -20, "x2": 30, "y2": 10, "clear": true },
-      { "x1": -10, "y1": 0, "x2": 30, "y2": 4, "tile": "Stone" }
-    ],
-    "clear_hostiles": true, "clear_items": true,
-    "x": 5, "y": -1,
-    "clear_inventory": true,
-    "items": [{ "name": "Nightmare Pickaxe" }, { "name": "Hellforge" }, { "name": "Iron Anvil" },
-              { "name": "Hellstone", "count": 30 }, { "name": "Obsidian", "count": 30 },
-              { "name": "Wood Helmet" }],
-    "life": 160, "clear_buffs": true, "time": "noon", "god": false
-  },
-  "settle_s": 1,
-  "steps": [
-    { "method": "place", "params": { "item": "Hellforge", "x": 8, "y": -1 }, "timeout_s": 15 },
-    { "method": "place", "params": { "item": "Iron Anvil", "x": 2, "y": -1 }, "timeout_s": 15 },
-    { "method": "list_recipes", "params": { "item": "Hellstone Bar" } },
-    { "method": "craft", "params": { "item": "Hellstone Bar", "count": 10 } },
-    { "method": "craft", "params": { "item": "Molten Helmet" } },
-    { "method": "equip", "params": { "item": "Molten Helmet" } },
-    { "method": "craft", "params": { "item": "Obsidian Skull" } },
-    { "method": "equip", "params": { "item": "Obsidian Skull" } }
+ "name": "smelt Hellstone at a Hellforge, craft Molten armour and an Obsidian Skull, equip them",
+ "why": "gear plan: the Molten set (45 Hellstone Bars = 135 Hellstone + 45 Obsidian) and the Obsidian Skull (20 Obsidian at a Furnace; the Hellforge is one) are the top pre-WoF upgrades; checks place, craft (station range) and equip end to end",
+ "anchor": {
+  "dx": 300
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -20,
+    "x2": 30,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 30,
+    "y2": 4,
+    "tile": "Stone"
+   }
   ],
-  "expect": { "alive": true, "inventory": { "Molten Helmet": ">=1", "Obsidian Skull": ">=1", "Hellstone": "0", "Obsidian": "0", "Wood Helmet": ">=1" } }
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 5,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Hellforge"
+   },
+   {
+    "name": "Iron Anvil"
+   },
+   {
+    "name": "Hellstone",
+    "count": 30
+   },
+   {
+    "name": "Obsidian",
+    "count": 30
+   },
+   {
+    "name": "Wood Helmet"
+   }
+  ],
+  "life": 160,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "place",
+   "params": {
+    "item": "Hellforge",
+    "x": 8,
+    "y": -1
+   },
+   "timeout_s": 15
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Iron Anvil",
+    "x": 2,
+    "y": -1
+   },
+   "timeout_s": 15
+  },
+  {
+   "method": "list_recipes",
+   "params": {
+    "name": "Hellstone Bar",
+    "craftable_only": false
+   }
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Hellstone Bar",
+    "count": 10
+   }
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Molten Helmet"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Molten Helmet"
+   }
+  },
+  {
+   "method": "craft",
+   "params": {
+    "item": "Obsidian Skull"
+   }
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Obsidian Skull"
+   }
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Molten Helmet": ">=1",
+   "Obsidian Skull": ">=1",
+   "Hellstone": "0",
+   "Obsidian": "0",
+   "Wood Helmet": ">=1"
+  }
+ }
 }

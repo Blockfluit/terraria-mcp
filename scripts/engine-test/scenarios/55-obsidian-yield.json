@@ -1,6 +1,6 @@
 {
- "name": "Obsidian yield: 4 water buckets poured along a lava pool",
- "why": "gear plan: how many buckets per Obsidian (Hellstone Bars need 1 each, Obsidian Skull 20)",
+ "name": "mine_area of an Obsidian crust (4 water buckets poured along a lava pool) and the stone beside it",
+ "why": "gear plan: Obsidian yield per bucket, and mining next to a lava pool: the miner used to swing mid-jump over the trench and land in the flood (died 3/3); no_spawns: slimes spawning on the test floor pushed the player into the pool while defending (see 57)",
  "anchor": {
   "dx": 300
  },
@@ -66,7 +66,8 @@
   "life": 160,
   "clear_buffs": true,
   "time": "noon",
-  "god": false
+  "god": false,
+  "no_spawns": true
  },
  "settle_s": 2,
  "report": true,
