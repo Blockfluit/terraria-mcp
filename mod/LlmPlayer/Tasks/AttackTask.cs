@@ -867,8 +867,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
             float ox = pr.Center.X / 16f, oy = pr.Center.Y / 16f;
             if (MathF.Sqrt((ox - pcx) * (ox - pcx) + (oy - pcy) * (oy - pcy)) > len + 10f) continue;
             float angle = MathF.Atan2(pr.velocity.Y, pr.velocity.X);
+            // Engine: the Deathray's ai[0] is its sweep (±0.012 rad/tick), localAI[1] its length (up to 2400 px).
             float w = 0f;
-            if (_beams.TryGetValue(pr.identity, out var last) && last.Tick == Main.GameUpdateCount - 1)
+            if (MathF.Abs(pr.ai[0]) is > 0f and < MaxBeamSweep) w = pr.ai[0];
+            else if (_beams.TryGetValue(pr.identity, out var last) && last.Tick == Main.GameUpdateCount - 1)
             {
                 float da = angle - last.Angle;
                 while (da > MathF.PI) da -= 2f * MathF.PI;
@@ -883,7 +885,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return count;
     }
 
-    public const float BeamDefaultTiles = 150f, BeamHalfWidthTiles = 2f;
+    public const float BeamDefaultTiles = 150f, BeamHalfWidthTiles = 2f, MaxBeamSweep = 0.05f;
 
     /// <summary>Ranged shots at the Cultist and Moon Lord's pieces go out to this far (the Cultist hovers 20-40 tiles
     /// above; the 20-tile limit of ordinary fights let a Megashark fire only ~8% of a Cultist fight).</summary>

@@ -312,7 +312,7 @@ public static class BossFacts
             + "(can't be hurt) with its own bolts, spheres and a thinner deathray",
         Tips: new[]
         {
-            "attack target \"boss\" (= its core): it shoots the open head eye first (that stops the Deathray), then a hand eye, then the core once it opens; the Deathray is dodged as a sweeping beam. See docs/bosses/moon-lord.md for the arena (a long sky bridge) and kit.",
+            "attack target \"boss\" (= its core): it shoots the open head eye first (that stops the Deathray), then a hand eye, then the core once it opens; the Deathray is dodged as a sweeping beam. Engine: Beetle armour + Frozen Turtle Shell + Cross Necklace + Charm of Myths, Vortex Beater + Chlorophyte Bullets, kite keep_distance 24, target_part hands_first on a long flat bridge won 3 of 3 (~5 min, ~6 Super Healing Potions); Shroomite died every time. See docs/bosses/moon-lord.md.",
             "Drops Luminite, the Portal Gun and two of ten weapons (S.D.M.G., Celebration Mk2, Terrarian ...).",
         });
 

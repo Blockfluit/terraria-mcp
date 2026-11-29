@@ -141,9 +141,18 @@ Wrath/Lifeforce/Rage, Heart Lantern + Campfire) it won 3 of 3 in ~115 s; the Meg
 The Cultist's death raises four pillars ([bosses/lunar-pillars.md](bosses/lunar-pillars.md)); `get_state.lunar` lists
 them (map icons) with each shield's kills left. `attack target "pillar"` takes the nearest: it kites around it, shoots
 its enemies (shooters first) until 100 have died in its zone, then the pillar. In god mode it destroys each pillar in
-8-10 min. **Mortal, with the Cultist kit, every run died first (0 of 56)**: a life is worth ~5-35 shield kills (the
-Vortex Pillar's Storm Divers end a life in ~30 s). The shield count survives deaths, so a pillar can be cleared over
-several lives; better armour and more potions are the way to fewer. Order: Stardust, Nebula, Solar, Vortex.
+8-10 min. **Mortal, every run died first (0 of 68)**: a life is worth ~5-35 shield kills (the Vortex Pillar's Storm Divers end a
+life in ~30-60 s); the Moon Lord's defensive kit lived longest (one Solar run broke the shield and got the pillar to
+47%). The shield count survives deaths, so a pillar can be cleared over several lives. Order: Solar, Stardust,
+Nebula, Vortex.
+
+## The end: Moon Lord
+
+Moon Lord comes 60 s after the fourth pillar ([bosses/moon-lord.md](bosses/moon-lord.md)). `attack target "boss"`
+(its core) shoots the open eyes (hands first with `hands_first`), then the core, never the True Eyes, and dodges the
+Phantasmal Deathray as a sweeping beam. **Defense won it:** Beetle armour + Frozen Turtle Shell + Cross Necklace +
+Charm of Myths with the Vortex Beater + Chlorophyte Bullets, kite 24, hands_first won 3 of 3 in ~5 min on a 600-wide
+bridge; with Shroomite and the damage accessories every run died (0 of 18).
 
 ## What the mod already covers / gaps
 
@@ -185,5 +194,6 @@ several lives; better armour and more potions are the way to fewer. Order: Stard
 - Lunatic Cultist: `attack target "boss"` (real one only, ritual broken from the far side, long range); progress
   says RITUAL and lists its summons ([bosses/lunatic-cultist.md](bosses/lunatic-cultist.md)).
 - Celestial Pillars: `attack target "pillar"`; `get_state.lunar` ([bosses/lunar-pillars.md](bosses/lunar-pillars.md)).
+- Moon Lord: `attack target "boss"` (eyes, then the core; Deathray as a beam) ([bosses/moon-lord.md](bosses/moon-lord.md)).
 - Dev: `dev_setup {hardmode: true}` (test instances only) turns Main.hardMode on in the throwaway world; `wear: [...]`
   puts armour/accessories straight into the equipment slots.

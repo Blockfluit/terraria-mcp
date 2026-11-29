@@ -9,15 +9,17 @@ real pillars stand is only known in instance 0 from their map icons.
 
 ## TL;DR
 
-- **Not won yet with the post-Cultist kit.** In god mode `attack target "pillar"` clears each shield and destroys
-  each pillar in 450-590 s. Mortal, every run died before the shield was down: **0 of 56 runs** over the four pillars
-  and seven variants. A life lasted 25-125 s and was worth ~5-30 shield kills.
+- **Not won yet in one life.** In god mode `attack target "pillar"` clears each shield and destroys
+  each pillar in 450-590 s. Mortal, every run died before the pillar did: **0 of 68 runs** over the four pillars
+  and eight variants (one Solar run got the shield down and the pillar to 47%). A life lasted 25-150 s (one 589 s) and was worth ~5-35 shield kills.
 - **Why:** the pillars' enemies shoot hard and from all sides: Storm Diver lasers (Vortex, ~80 per hit, a death in
   ~7 hits), Nebula Floater/Predictor lasers and piercers, Star Cells and Milkyway Weavers (Stardust), and at Solar the
   player's **own bullets reflected** by Selenians and Crawltipedes. God mode counted 58-71 hits in 4 minutes at the
   Vortex Pillar.
-- **What changed nothing measurable:** Beetle armour + Paladin's Shield + Frozen Turtle Shell (lived ~2x longer, still
-  died), keep_distance 32, fly_kite, fighting 150-230 tiles from the pillar (still inside its zone: barely fewer hits;
+- **The best lever was defense:** the Moon Lord kit (Beetle armour, Frozen Turtle Shell, Cross Necklace, Charm of
+  Myths: "tank2") lived 1.5-2x longer at Stardust, Nebula and Solar; one Solar run lasted 589 s, broke the shield and
+  got the pillar to 47%. Vortex stayed at ~50 s.
+- **What changed nothing measurable:** keep_distance 32, fly_kite, fighting 150-230 tiles from the pillar (still inside its zone: barely fewer hits;
   300+ tiles is outside it: no enemies and no shield progress), a stone box with the Daedalus Stormbow (Alien Hornets,
   Vortex Lightning and Nebula Floaters reach inside), shooters first.
 - **The game's own mercy:** the shield count and the pillars stay when the player dies. A death costs the walk back,
@@ -89,7 +91,8 @@ God-mode probes (one run each, the player never dies):
 (Before the pillar became the fight's anchor the first probes stalled: the all-mode chase walked off the floor or
 froze next to a Brain Suckler; 3 of 4 were stopped by the 20 s watchdog.)
 
-Mortal runs (3 each):
+Mortal runs (3 each; "tank2" = Beetle Helmet + Shell + Leggings, Angel Wings, Lightning Boots, Frozen Turtle Shell,
+Cross Necklace, Charm of Myths, as for [Moon Lord](moon-lord.md)):
 
 | Pillar | Variant | Deaths | Lived s | Damage | Hits | Kills tracked |
 |---|---|---|---|---|---|---|
@@ -113,6 +116,10 @@ Mortal runs (3 each):
 | Stardust | Megashark + Crystal | 3 | 41-109 | 770 | 15 | 19 |
 | Stardust | Megashark + Chlorophyte | 3 | 61-96 | 836 | 15 | 37 |
 | Stardust | Chlorophyte, shooters first | 3 | 51-78 | 796 | 14 | 16 |
+| Solar | tank2, Chlorophyte | 3 | 129-589 | 2341 | 99 | 21 |
+| Vortex | tank2, Chlorophyte | 3 | 45-61 | 741 | 15 | 3 |
+| Nebula | tank2, Chlorophyte | 3 | 43-149 | 1029 | 25 | 10 |
+| Stardust | tank2, Chlorophyte | 3 | 94-154 | 1157 | 36 | 17 |
 
 "Kills tracked" counts the enemies the attack aimed at and saw die (it undercounts: homing bullets kill others too).
 Vortex god-mode by distance (240 s each): 70 tiles 71 hits / 88 kills, 150-230 tiles 58 / 85, 300+ tiles outside
@@ -131,10 +138,10 @@ the zone 0 / 9.
 Play fair: the pillars' places come from their map icons (`get_state.lunar`). Prepare **before** killing the
 Cultist (the event starts at once).
 
-1. **Gear up past the Cultist kit where possible:** the best armour available (Shroomite for damage; Beetle/Turtle
-   lived twice as long), Warding reforges on accessories, 30+ Greater Healing Potions, every buff of the Cultist kit,
-   **Chlorophyte Bullets** (2000+).
-2. **Order:** Stardust, Nebula, Solar, Vortex (most kills per life first; Vortex last). Fragments from the first
+1. **Gear up for defense:** the Moon Lord kit ("tank2": Beetle armour, Frozen Turtle Shell, Cross Necklace, Charm of
+   Myths, wings + Lightning Boots) lived longest; Warding reforges on accessories, 30+ Greater Healing Potions, every
+   buff of the Cultist kit, **Chlorophyte Bullets** (3000+).
+2. **Order:** Solar (the only shield broken in one life), Stardust, Nebula, Vortex last. Fragments from the first
    pillars make the next easier: Vortex Fragments → Vortex Beater / Phantasm (ranged), Super Healing Potions need all
    four fragment types.
 3. **At a pillar:** get to within ~150 tiles of it on open, flat ground (a floor to kite on), then
