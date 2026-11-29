@@ -148,7 +148,10 @@ public sealed class MineTask : IGameTask<GameCtx>
             _failsInARow = 0;
             var region = _worker.LastLavaRegion;
             Next(ctx); // succeeded: tile gone; move on in the same tick
-            if (_dryStands && !ctx.Player.lavaImmune && region is { Count: > 1 })
+            // (Not after the last tile: its drops would sink into the lava meanwhile, and the sweep's and the step back's
+            // walks plan against the live lava anyway; engine scenario 51 lost its only Obsidian that way.)
+            if (_dryStands && !ctx.Player.lavaImmune && region is { Count: > 1 } && _index < _tiles.Count
+                && LavaRisk.FloodsAFloor(ctx.Grid, region))
             {
                 // Lava got loose: let it come to rest before the next walk is planned. A walk planned right away saw
                 // the hole still dry and stepped into it as the lava flowed in (engine scenario 86: the shore's floor

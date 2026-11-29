@@ -193,9 +193,27 @@ public class LavaStandTests
         var (g, _) = ArrayTileGrid.Parse(MinedCrust);
         Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(8, 5)));  // both feet on the platforms
         Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(7, 5)));  // one foot on the shore, one on a platform
+        Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(9, 5)));  // a platform and open air over the pool
         Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(10, 5))); // a platform still to be built (air over lava)
         Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(6, 5))); // the shore
         Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(1, 5)));
+    }
+
+    [Fact]
+    public void OneWideLavaHoleBesideTheFeet_IsSafe_WiderIsNot()
+    {
+        var (g, _) = ArrayTileGrid.Parse(
+            "..........",
+            "..........",
+            "..........",
+            "###.##..##",
+            "###L##LL##",
+            "##########");
+        Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(2, 2))); // right foot over a 1-wide hole
+        Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(3, 2))); // left foot over it
+        Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(5, 2)));  // a 2-wide hole: the hitbox can slip in
+        Assert.False(LavaRisk.UnsafeStand(g, new TilePoint(5, 2), oneBlockHolds: true));
+        Assert.True(LavaRisk.UnsafeStand(g, new TilePoint(6, 2), oneBlockHolds: true)); // no block under either foot
     }
 
     [Fact]
@@ -239,11 +257,27 @@ public class LavaStandTests
     }
 
     [Fact]
+    public void FloodsAFloor_DryPocketYes_HoleOverThePoolNo()
+    {
+        var (g, _) = ArrayTileGrid.Parse(MinedCrust);
+        Assert.False(LavaRisk.FloodsAFloor(g, LavaRisk.FlowRegion(g, new TilePoint(10, 6), releases: false)));
+        // A shore floor tile beside a pool flush with the floor: mined, the pool runs into the dry pit behind it.
+        var (g2, _) = ArrayTileGrid.Parse(
+            "..........",
+            "..........",
+            "..........",
+            "#..#LLLL##",
+            "####LLLL##",
+            "##########");
+        Assert.True(LavaRisk.FloodsAFloor(g2, LavaRisk.FlowRegion(g2, new TilePoint(3, 3), releases: false)));
+    }
+
+    [Fact]
     public void NearestSafeStand_StepsBackToTheShore()
     {
         var (g, _) = ArrayTileGrid.Parse(MinedCrust);
         var s = LavaRisk.NearestSafeStand(g, new TilePoint(8, 5));
-        Assert.Equal(new TilePoint(6, 5), s);
+        Assert.Equal(new TilePoint(6, 5), s); // both feet on the shore
         Assert.Null(LavaRisk.NearestSafeStand(g, new TilePoint(13, 5), radius: 3));
     }
 
