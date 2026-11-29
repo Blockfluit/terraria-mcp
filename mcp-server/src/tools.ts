@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getPlaybook, listPlaybooks } from "./playbooks.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ModError, type ModEvent } from "./connection.js";
@@ -374,6 +375,51 @@ const TOOLS: ToolDef[] = [
         .optional()
         .describe("Full inventory: leave the shaft's dug Dirt/Mud/Sand/Silt/Ash/Stone/Cobweb… lying without a note, default true"),
     },
+  },
+
+  {
+    name: "dig_column",
+    description:
+      "Dig a strictly straight column (a hellevator: read get_playbook {name: \"hellevator\"} first) at x..x+width-1 from where you stand (with from_y or when you stand elsewhere: first walk to its top) down to to_y, descending inside it (walking/falling only in the column, never sidestepping). " +
+      "It STOPS before anything that needs your decision and then succeeds with result.stopped {kind, x, y, detail, liquidTiles?, liquidOpenEdge?, liquidTop?, liquidBottom?, floorY?, next}: kind liquid (water/honey in the column or flowing into it from a side cell; liquidTiles = the pocket's size as seen), lava (within lava_margin columns, under the drop or released by hellstone), drop (a cave below deeper than a safe fall: floorY), dark (no torches to see what is ahead), protected / too_hard / hazard, inventory_full. " +
+      "Decide (drain it, wall_liquid, drops:\"rope\", lava_margin:1 behind a rock wall, another x), then call again with the same x/width/to_y: it resumes from where you stand. " +
+      "Torches: only where it must see what is ahead (and every torches_every rows), never in the column's left column (the bottom rope's). Hostiles about to fall in get a lid of blocks over your head (reflex). " +
+      "Result {x, width, top, bottom, reached, rowsDug, dug, torchesPlaced, blocksPlaced, ropesPlaced, ropeDescents, bodyMinX, bodyMaxX (columns the body used), maxFallRows, stopped?, note}." +
+      COORDS +
+      STARTS_TASK,
+    shape: {
+      x: tileX().describe("The column's left tile column"),
+      width: int().min(2).max(3).optional().describe("2 (default) or 3 tiles wide"),
+      from_y: tileY().optional().describe("Feet row to start from (default: where you stand, else the topmost known stand in column x)"),
+      to_y: tileY().describe("Feet row to dig down to (the Underworld's roof: about 20 rows above where the Underworld starts)"),
+      torches_every: int().min(0).max(500).optional().describe("A torch at least every N rows (default 0: only where needed to see ahead)"),
+      wall_liquid: z.boolean().optional().describe("Water/honey in a side cell: place a block into it (wall it off) instead of stopping; default false"),
+      drops: z.enum(["stop", "rope"]).optional().describe("A cave deeper than a safe fall: stop (default) or climb down a rope hung in the column's left column"),
+      rope_bottom: int().min(0).max(60).optional().describe("Hang rope in the left column over the last N rows above to_y (catches the fall on later trips; 10-15 is plenty), default 0"),
+      lava_margin: int().min(1).max(4).optional().describe("Stop for lava this many columns beside the column (default 2; 1 = only lava touching it, e.g. behind a 1-tile rock wall)"),
+    },
+  },
+  {
+    name: "drain",
+    description:
+      "Remove the liquid body holding tile (x,y) (as you see it) out of the way, e.g. a pocket dig_column stopped at (get_playbook hellevator). " +
+      "method channel (gravity, fast for big water/honey bodies): digs a 1-wide channel from the body's lowest row, only down or sideways, into a seen open space below it that can hold the volume, never into or beside the column to keep dry (column_x/column_width, default your own 2 columns) or your stand; the cell touching the liquid is opened last, from your stand when in reach; then waits until it stops draining. " +
+      "method bucket (small bodies under ~10 tiles, and lava, which is never channelled): Empty Buckets scoop the body's cells within reach of where you stand, through rock (one tile each; filled buckets stack and are carried, or poured out at dump_x/dump_y if given); never while you stand next to lava; a lava film too thin to scoop gets a Water Bucket poured onto it (Obsidian; scoop the leftover water after). " +
+      "auto (default): lava -> bucket; under 10 tiles with enough buckets -> bucket; else channel; else bucket. Fails with the reason (no channel: why; no buckets) and what would help. " +
+      "Result {method, liquid, tilesBefore, drained, remaining, openEdge, channel? {fromX, fromY, intoX, intoY, length, dug, capacity, capacityOpen}, noChannel? (why no channel), bucketsFilled, poured, obsidianPours, seconds, note}." +
+      COORDS +
+      STARTS_TASK,
+    shape: {
+      x: tileX(),
+      y: tileY(),
+      method: z.enum(["auto", "channel", "bucket"]).optional().describe("auto (default), channel or bucket"),
+      column_x: tileX().optional().describe("Left column of the shaft to keep dry (default: your body's columns)"),
+      column_width: int().min(1).max(6).optional().describe("Width of that shaft, default 2"),
+      max_tiles: int().min(1).max(500).optional().describe("Bucket method: at most this many scoops, default 60"),
+      dump_x: tileX().optional().describe("Bucket method: pour the filled buckets out at this tile afterwards (an empty cell in reach, away from the body and your shaft)"),
+      dump_y: tileY().optional(),
+    },
+    check: (a) => ((a.dump_x === undefined) !== (a.dump_y === undefined) ? "give dump_x and dump_y together" : undefined),
   },
 
   // Gathering
@@ -1049,6 +1095,22 @@ export function registerTools(server: McpServer, conn: ModClient): void {
       },
     );
   }
+
+  server.registerTool(
+    "get_playbook",
+    {
+      description:
+        "How-to playbooks for multi-step jobs you compose from the other tools (e.g. hellevator: dig_column, drain, place, use_item): how real players do it and the decision procedure. Without name: {playbooks: [{name, title}]}; with name: {name, title, text} (Markdown). Read the matching one before such a job.",
+      inputSchema: { name: z.string().min(1).optional().describe('Playbook name, e.g. "hellevator"; omit to list them') },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ name }) => {
+      if (name === undefined) return ok(conn, { playbooks: listPlaybooks().map((p) => ({ name: p.name, title: p.title })) });
+      const p = getPlaybook(name);
+      if (!p) return fail(conn, "bad_params", `no playbook "${name}" (have: ${listPlaybooks().map((x) => x.name).join(", ") || "none"})`);
+      return ok(conn, { name: p.name, title: p.title, text: p.text });
+    },
+  );
 
   server.registerTool(
     "wait_for_task",

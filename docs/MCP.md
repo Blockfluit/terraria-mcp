@@ -9,7 +9,7 @@ schemas, annotations) and the full prompt texts are generated from the code into
 |---|---|
 | Tools | Yes ([index below](#tools), [full reference](MCP-tools.md)) |
 | Server instructions | Yes (`initialize` → `instructions`, text in [MCP-tools.md](MCP-tools.md#server-instructions)) |
-| Prompts | Yes: `play`, `prepare_boss`, `after_death` ([below](#prompts), [full text](MCP-tools.md#prompts)) |
+| Prompts | Yes: `play`, `prepare_boss`, `after_death`, one `playbook-<name>` per playbook ([below](#prompts), [full text](MCP-tools.md#prompts)) |
 | Resources | **No**, deliberately ([why](#why-no-resources)); `resources/list` answers "Method not found" |
 | Sampling, elicitation, logging, completions | No |
 | Notifications to the client | None; game events ride along in tool results (see [Events](#events)) |
@@ -81,7 +81,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-59 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+62 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -105,6 +105,7 @@ The index below is generated; do not edit between the markers.
 | [`check_housing`](MCP-tools.md#check_housing) | read-only | Vanilla housing query for a room, plus residents, homeless NPCs and who could move in. |
 | [`check_biome`](MCP-tools.md#check_biome) | read-only | The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check). |
 | [`get_boss_info`](MCP-tools.md#get_boss_info) | read-only | Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated). |
+| [`get_playbook`](MCP-tools.md#get_playbook) | read-only | Playbooks for multi-step jobs (e.g. hellevator): how players do it and the decision procedure with the tools. |
 | [`get_metrics`](MCP-tools.md#get_metrics) | read-only | Your own play efficiency per task kind (slowdowns, stops, route switches, attack uptime, dodges, dead swings, drops left) with flags for the worst. |
 
 **Tasks**
@@ -128,7 +129,8 @@ The index below is generated; do not edit between the markers.
 | [`move_to`](MCP-tools.md#move_to) | async task | A\* walk to a tile or entity: jumps, drops, swims, digs, builds platforms, opens doors, lights tunnels. |
 | [`explore`](MCP-tools.md#explore) | async task | Travel a distance in a direction, digging a shaft or tunnel when nothing visible is walkable. |
 | [`explore_caves`](MCP-tools.md#explore_caves) | async task | Systematic cave exploration frontier by frontier; stops when loot such as a Life Crystal comes into view; direction/bias and x_min..y_max bounds steer it. |
-| [`dig_shaft`](MCP-tools.md#dig_shaft) | async task | Build or extend a main shaft (hellevator): straight down, lined with rope (climbed both ways by move_to), optional platform stops, torches. |
+| [`dig_shaft`](MCP-tools.md#dig_shaft) | async task | Build or extend a main shaft lined with rope all the way (climbed both ways by move_to), optional platform stops, torches. |
+| [`dig_column`](MCP-tools.md#dig_column) | async task | Dig a strictly straight column (hellevator) down, stopping with a structured reason before liquid, lava, deep caves or darkness. |
 | [`door`](MCP-tools.md#door) | instant action | Open or close a door within reach. |
 
 **Gathering and mining**
@@ -141,6 +143,7 @@ The index below is generated; do not edit between the markers.
 | [`chop_tree`](MCP-tools.md#chop_tree) | async task | Chop a tree (given or nearest allowed) and collect the wood. |
 | [`pick_up_items`](MCP-tools.md#pick_up_items) | async task | Walk over visible dropped items in a radius. |
 | [`collect`](MCP-tools.md#collect) | async task | Break cave loot (pot, Life Crystal, Life Fruit, sword in stone) and pick up the drops. |
+| [`drain`](MCP-tools.md#drain) | async task | Move a liquid body away: a gravity channel into a seen space below, or Empty Buckets (lava, small pockets). |
 | [`blast`](MCP-tools.md#blast) | async task | Blow up a block with a thrown explosive after a full safety check of the blast area. |
 
 **Building**
@@ -200,17 +203,24 @@ Prompts are templates the **user** invokes (in Claude Code as slash commands, e.
 `prompts/get` returns one user message that packages how to use the tools for a recurring situation; a prompt calls
 nothing and holds no game data. They live in `src/prompts.ts`.
 
+**Playbooks** ([docs/playbooks/](playbooks/), the single source): how-tos for multi-step jobs the LLM composes from the
+general tools, e.g. [hellevator.md](playbooks/hellevator.md) (dig_column → on each stop drain / wall_liquid /
+drops:"rope" / lava_margin → bottom rope → Recall; later trips: move_to falls the column and grabs the rope). Each file is
+served as the prompt `playbook-<name>` and by the read-only tool `get_playbook {name?}` (lists them without a name), so a
+playing LLM can read one itself; dig_column and drain point to it. Files are read on every call (no rebuild needed).
+
 <!-- BEGIN GENERATED PROMPT INDEX (npm run docs) -->
 
 Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged":true}}`.
 
-3 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
+4 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
 
 | Prompt | Arguments | Purpose |
 |---|---|---|
 | [`play`](MCP-tools.md#prompt-play) | `goal`, `time_budget` (optional) | Play the character toward a goal with the standard loop, fair-play rules and control etiquette. |
 | [`prepare_boss`](MCP-tools.md#prompt-prepare_boss) | `boss` | Checklist to get ready for a boss (gear, potions, arena, summon) and then fight it with attack. |
 | [`after_death`](MCP-tools.md#prompt-after_death) | none | Read what killed the player, recover dropped coins/items fairly and adjust the plan before retrying. |
+| [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool). |
 
 <!-- END GENERATED PROMPT INDEX -->
 

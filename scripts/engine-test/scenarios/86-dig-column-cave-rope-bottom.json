@@ -1,0 +1,102 @@
+{
+ "name": "dig_column: 140 rows straight through stone and a 13-row cave (fallen through), rope over the last 12 rows",
+ "why": "user request: a continuous straight shaft (no branches) with rope only at the end to catch the fall",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -14,
+   "y1": -14,
+   "x2": 14,
+   "y2": 162,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -12,
+   "y1": -12,
+   "x2": 12,
+   "y2": 160,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 12,
+   "y2": 158,
+   "tile": "Stone"
+  },
+  {
+   "x1": -10,
+   "y1": 40,
+   "x2": 10,
+   "y2": 52,
+   "clear": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 10
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dig_column",
+   "params": {
+    "x": 0,
+    "to_y": 140,
+    "rope_bottom": 12
+   },
+   "timeout_s": 400
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 140,
+   "tol": 2
+  },
+  "result": {
+   "reached": true,
+   "ropesPlaced": ">=12",
+   "maxFallRows": "<=20",
+   "torchesPlaced": "<=20"
+  }
+ }
+}

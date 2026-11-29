@@ -76,6 +76,55 @@ public static class TaskCommands
             return new { Started = true, Task = task.Name };
         }, isAction: true);
 
+        CommandRouter.Register("dig_column", p =>
+        {
+            int x = Params.Int(p, "x");
+            int width = Params.Int(p, "width", 2);
+            if (width is < 2 or > 3) throw new CommandError(ErrorCodes.BadParams, "width must be 2 or 3");
+            int? fromY = Params.Has(p, "from_y") ? Params.Int(p, "from_y") : null;
+            int toY = Params.Int(p, "to_y");
+            if (!WorldGen.InWorld(x, fromY ?? 100, 10)) throw new CommandError(ErrorCodes.BadParams, $"x {x} is outside the world");
+            if (toY < 10 || toY >= Main.maxTilesY - 10) throw new CommandError(ErrorCodes.BadParams, $"to_y {toY} is outside the world");
+            int every = Params.Int(p, "torches_every", 0);
+            if (every < 0 || every > 500) throw new CommandError(ErrorCodes.BadParams, "torches_every must be 0..500");
+            int ropeBottom = Params.Int(p, "rope_bottom", 0);
+            if (ropeBottom < 0 || ropeBottom > 60) throw new CommandError(ErrorCodes.BadParams, "rope_bottom must be 0..60");
+            int margin = Params.Int(p, "lava_margin", 2);
+            if (margin is < 1 or > 4) throw new CommandError(ErrorCodes.BadParams, "lava_margin must be 1..4");
+            string drops = Params.Has(p, "drops") ? Params.String(p, "drops").Trim().ToLowerInvariant() : "stop";
+            if (drops is not ("stop" or "rope")) throw new CommandError(ErrorCodes.BadParams, "drops must be \"stop\" or \"rope\"");
+            var task = new DigColumnTask(x, width, fromY, toY, every, Params.Bool(p, "wall_liquid", false), drops == "rope", ropeBottom, margin);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
+        CommandRouter.Register("drain", p =>
+        {
+            int x = Params.Int(p, "x"), y = Params.Int(p, "y");
+            if (!WorldGen.InWorld(x, y, 10)) throw new CommandError(ErrorCodes.BadParams, $"({x},{y}) is outside the world");
+            var method = (Params.Has(p, "method") ? Params.String(p, "method").Trim().ToLowerInvariant() : "auto") switch
+            {
+                "auto" => DrainMethod.Auto,
+                "channel" => DrainMethod.Channel,
+                "bucket" => DrainMethod.Bucket,
+                var m => throw new CommandError(ErrorCodes.BadParams, $"method must be auto, channel or bucket (got '{m}')"),
+            };
+            int max = Params.Int(p, "max_tiles", 60);
+            if (max < 1 || max > 500) throw new CommandError(ErrorCodes.BadParams, "max_tiles must be 1..500");
+            int? cx = Params.Has(p, "column_x") ? Params.Int(p, "column_x") : null;
+            int? cw = Params.Has(p, "column_width") ? Params.Int(p, "column_width") : null;
+            if (cw is int w && (w < 1 || w > 6)) throw new CommandError(ErrorCodes.BadParams, "column_width must be 1..6");
+            TilePoint? dump = null;
+            if (Params.Has(p, "dump_x") || Params.Has(p, "dump_y"))
+            {
+                if (!Params.Has(p, "dump_x") || !Params.Has(p, "dump_y")) throw new CommandError(ErrorCodes.BadParams, "give dump_x and dump_y together");
+                dump = new TilePoint(Params.Int(p, "dump_x"), Params.Int(p, "dump_y"));
+            }
+            var task = new DrainTask(new TilePoint(x, y), method, max, cx, cw, dump);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
         CommandRouter.Register("cancel_task", _ =>
         {
             // From a client, cancel_task ends a running plan with its step's task (a plan's own cancel_task step doesn't).

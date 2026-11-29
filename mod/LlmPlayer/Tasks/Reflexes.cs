@@ -957,6 +957,9 @@ public static class Reflexes
     {
         if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
         if (GrabbingRope(p)) return false;
+        // A hellevator fall (move_to's ShaftFall) catches its rope further down: not a fall to rescue from.
+        if (MoveToTask.ActiveShaftFall is { } sf && (int)Math.Floor((p.position.Y - 8f) / 16f) <= sf.RopeBottom
+            && Math.Abs(p.Center.X / 16f - (sf.Col + 1f)) <= 1.5f) return false;
         var grid = new Observe.GameTileGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var phys = ProfileBuilderPhysics(p);

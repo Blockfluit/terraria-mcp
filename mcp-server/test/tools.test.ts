@@ -56,6 +56,7 @@ describe("registerTools", () => {
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
         "build_house", "check_housing", "shelter", "check_biome", "plant", "get_metrics",
+        "dig_column", "drain", "get_playbook",
         "run_plan", "edit_plan", "cancel_plan", "resume_plan", "get_plan",
       ].sort(),
     );
@@ -178,6 +179,33 @@ describe("registerTools", () => {
     expect(res.isError).toBe(true);
     expect(res.content[0].text).toMatch(/^user_has_control: the user is driving/);
     expect(res.content[0].text).toContain("Insert");
+  });
+
+  it("get_playbook lists the playbooks and returns one's Markdown, without calling the mod", async () => {
+    const conn = new FakeConn();
+    const client = await setup(conn);
+    const list = JSON.parse((await call(client, "get_playbook")).content[0].text);
+    expect(list.playbooks).toContainEqual({ name: "hellevator", title: expect.stringContaining("hellevator") });
+    const pb = JSON.parse((await call(client, "get_playbook", { name: "Hellevator" })).content[0].text);
+    expect(pb.name).toBe("hellevator");
+    for (const w of ["dig_column", "drain", "Recall Potion", "wall_liquid", "rope_bottom"]) expect(pb.text).toContain(w);
+    const bad = await call(client, "get_playbook", { name: "nope" });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain("hellevator");
+    expect(conn.calls).toHaveLength(0);
+  });
+
+  it("dig_column and drain point to the playbook and forward their params", async () => {
+    const conn = new FakeConn(() => ({ started: true }));
+    const client = await setup(conn);
+    const tools = (await client.listTools()).tools;
+    for (const n of ["dig_column", "drain"]) expect(tools.find((t) => t.name === n)!.description).toContain("get_playbook");
+    await call(client, "dig_column", { x: 100, to_y: 900, width: 3, drops: "rope" });
+    expect(conn.calls.at(-1)).toEqual({ method: "dig_column", params: { x: 100, to_y: 900, width: 3, drops: "rope" } });
+    const half = await call(client, "drain", { x: 1, y: 2, dump_x: 5 });
+    expect(half.isError).toBe(true);
+    await call(client, "drain", { x: 1, y: 2, method: "channel", column_x: 100 });
+    expect(conn.calls.at(-1)).toEqual({ method: "drain", params: { x: 1, y: 2, method: "channel", column_x: 100 } });
   });
 
   it("wait_for_task polls until succeeded", async () => {

@@ -346,6 +346,17 @@ Skull crafted and equipped.
 (RopeDown step); the same drop with a Cloud in a Bottle and no rope (the fall-break jump), and a control with nothing
 (refused). `84-hellevator-rope`: scenario 60 with 300 Rope and only 20 platforms (rope through the roof, platforms
 from the rope over the lava basin).
+`86-hellevator-fall-rope` (pass/fail, user request "a continuous shaft and maybe rope at the end", wiki
+Guide:Hellevator): move_to from 3 columns beside the mouth of a dug, map-known 300-row 2-wide column with 13 rows of rope
+at its bottom must fall it in one go (`ShaftFall`, result `shaftFalls` ≥ 1) and grab the rope: 0 damage (life 400),
+~10 game s. The composed hellevator flow (docs/playbooks/hellevator.md) is benchmarked by
+`node scripts/engine-test/flows/hellevator.mjs --port P [--old] [--runs N] [--descent-only]` on
+`flows/hellevator-column.json` (500 rows under an obsidian shell: a 13-row cave, a 6-tile and a 55-tile water pocket in
+the column with a lit cave below-left, a lake beside the column, a 41-row cave across it, lava 2 columns away and lava
+touching it, sand): it calls dig_column and, on each stop, what the playbook says (drain / wall_liquid / drops:"rope" /
+lava_margin / drain lava), then moves the player beside the mouth (dev teleport) and times move_to to the bottom. BENCH
+line: columns the body used outside the column (sampled every 250 ms; drain walks listed apart), calls, game seconds
+digging / draining / descending, damage, items used; `--old` runs dig_shaft (rope all the way) instead.
 `60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
 into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
 weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);
