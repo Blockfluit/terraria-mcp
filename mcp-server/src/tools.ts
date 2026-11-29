@@ -478,10 +478,10 @@ const TOOLS: ToolDef[] = [
         .optional()
         .describe("kite / flee_and_shoot / fly_kite: distance to keep in tiles, default 12; Skeletron: the gap kept from the spinning head; Wall of Flesh: the gap kept ahead of its front edge (default 44)"),
       target_part: z
-        .enum(["head", "hands_first", "spazmatism_first"])
+        .enum(["head", "hands_first", "spazmatism_first", "retinazer_first"])
         .optional()
         .describe(
-          'Bosses with parts (Skeletron, Skeletron Prime): "head" (default) shoots the head; "hands_first" shoots a visible hand / arm (Prime: Cannon, Saw, Vice, Laser; least life first) while one is alive, then the head. Movement and dodging always follow the head. The Twins: "spazmatism_first" targets Spazmatism (cursed flames) while it is alive and in sight, then Retinazer (without it: the nearer eye first, then the other).',
+          'Bosses with parts (Skeletron, Skeletron Prime): "head" (default) shoots the head; "hands_first" shoots a visible hand / arm (Prime: Cannon, Saw, Vice, Laser; least life first) while one is alive, then the head. Movement and dodging always follow the head. The Twins: "spazmatism_first" targets Spazmatism (cursed flames) while it is alive and in sight, then Retinazer; "retinazer_first" the other way round (without either: the nearer eye first, then the other).',
         ),
       fallback: z
         .boolean()

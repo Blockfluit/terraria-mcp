@@ -157,11 +157,11 @@
   "repeat": 6,
   "variants": [
    {
-    "label": "kite 20 spazmatism_first (flight dodges)",
+    "label": "kite 28 spazmatism_first (flight dodges)",
     "params": {
      "target_part": "spazmatism_first",
      "strategy": "kite",
-     "keep_distance": 20
+     "keep_distance": 28
     }
    }
   ]

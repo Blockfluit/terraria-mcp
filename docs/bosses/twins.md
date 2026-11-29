@@ -39,8 +39,15 @@ Wiki ([The Twins](https://terraria.wiki.gg/wiki/The_Twins)) and the engine (`dev
 - **The other eye is always watched by evasion** (it used to be ignored beyond 16 tiles, and its dashes cover that in a
   few ticks).
 - `target_part: "spazmatism_first"`: Spazmatism while it is alive and in sight, then Retinazer.
-- Movement is the generic boss plan (kite along the arena, evasion against contact and projectiles); wings are used
-  as far as holding jump uses them.
+- `target_part: "retinazer_first"`: the other way round (Spazmatism stays in its milder phase 1 until it is alone).
+- Movement is the generic boss plan (kite along the arena, evasion against contact and projectiles). **With wings**
+  ([flight.md](../flight.md)) the dodges fly (climb, hover, let go, sideways), the eyes' dashes are anticipated (each
+  eye within 20 tiles is treated as if it dashed right now: a 13 px/tick dash can't be dodged once it started), plain
+  jumps no longer turn into 50-70-tile wing climbs, and a boss that pins the player at an arena end is flown past
+  (over it, or under it when it is high: `Breakout`). Ranged fire reaches the kite band (keep 28 fires to ~36 tiles;
+  it used to stop at 25).
+- `strategy "fly_kite"`: kite in the air (hover 7-13 tiles up, drop to refill, early turns). Measured worse than kite
+  with flight dodges (below): don't use it for the Twins.
 
 ## Benchmarks
 
@@ -109,6 +116,63 @@ Reading it:
 - Weapon and strategy hardly matter on foot: the eyes' dashes decide, and they can't be outrun or jumped over without
   flight. Lightning Boots alone help a little; wings are the step change.
 - With wings the fight lasts long enough to kill one eye; the second, already in phase 2, finishes the player.
+
+### With the flight model (rounds 6-12)
+
+Test instance 3, `scripts/engine-test/scenarios/67-twins-fly-kite.json` (the same 300-wide arena, cleared to 120
+tiles up) and `69-twins-wide-fly-kite.json` (600 wide). All: Hallowed armour + Angel Wings + Lightning Boots, 500
+life, Ironskin + Regeneration + Endurance + Archery, 20 Greater Healing Potions, Megashark + Crystal Bullets,
+`heal_below 0.6`, up to 420 s. Each round changed the code, so rounds aren't directly comparable.
+
+Round 6 (flight dodges, fly_kite without early turns):
+
+| Variant | Runs | Wins | Deaths | Time s | Damage | Hits | Left % | Eyes |
+|---|---|---|---|---|---|---|---|---|
+| fly_kite 20 spazmatism_first | 3 | 0 | 3 | 79 | 816 | 24 | 53, 55, 38 | 0, 0, 0 |
+| kite 20 spazmatism_first | 3 | 2 | 1 | 245 | 1081 | 38 | 40, 0, 0 | 0, 2, 2 |
+
+Round 7 (dash anticipation in every flight dodge, fly_kite turns early):
+
+| Variant | Runs | Wins | Deaths | Time s | Damage | Hits | Left % | Eyes |
+|---|---|---|---|---|---|---|---|---|
+| fly_kite 20 spazmatism_first | 3 | 0 | 3 | 122 | 931 | 31 | 39, 40, 52 | 0, 0, 0 |
+| kite 20 spazmatism_first | 4 | 1 | 3 | 158 | 928 | 29 | 44, 44, 37, 0 | 0, 0, 0, 2 |
+
+A god-mode trace of kite then showed two bugs: holding jump while a plain jump rose flew the player 70-80 tiles up
+(also the old code: "wings as far as holding jump uses them"), and in the air every step counted as unsafe (nothing
+underfoot), so at an arena end the player hovered in place for ~20 s. Fixed for round 8; same arena and 600 wide:
+
+| Variant | Runs | Wins | Deaths | Time s | Damage | Hits | Left % | Eyes |
+|---|---|---|---|---|---|---|---|---|
+| fly_kite 20 spazmatism_first | 2 | 0 | 2 | 166 | 1062 | 40 | 55, 1 | 0, 1 |
+| kite 20 spazmatism_first | 4 | 2 | 2 | 249 | 1047 | 38 | 41, 0, 50, 0 | 0, 2, 0, 2 |
+| 600 wide, fly_kite 20 spazmatism_first | 3 | 0 | 3 | 171 | 1086 | 34 | 38, 31, 53 | 1, 1, 0 |
+| 600 wide, kite 20 spazmatism_first | 3 | 2 | 1 | 294 | 1095 | 39 | 0, 0, 51 | 2, 2, 0 |
+
+(Two fly_kite runs didn't start: the eyes of the previous run were still there.) A second trace (god mode) logged
+every hit: phase-2 Spazmatism only follows at ~4 px/tick (the player flies/sprints 6.75) and switches to 14 px/tick
+dashes when left behind; the Eye Fire bursts came when it pinned the player at an arena end, 10-15 tiles off, six hits
+in 4 s with knockback into the wall. Round 9 added the breakout (fly past it, over or under), rounds 10-11 repeated:
+
+| Variant | Runs | Wins | Deaths | Time s | Damage | Hits | Left % | Eyes |
+|---|---|---|---|---|---|---|---|---|
+| R9 fly_kite 20 spazmatism_first | 4 | 0 | 4 | 101 | 863 | 33 | 14, 54, 45, 48 | 1, 0, 0, 0 |
+| R9 kite 20 spazmatism_first | 3 | 3 | 0 | 358 | 1330 | 50 | 0, 0, 0 | 2, 2, 2 |
+| R10 kite 20 spazmatism_first | 6 | 3 | 3 | 243 | 1016 | 37 | 0, 43, 0, 44, 0, 39 | 2, 0, 2, 0, 2, 0 |
+| R11 kite 20 retinazer_first | 6 | 4 | 2 | 298 | 1128 | 42 | 0, 0, 0, 9, 0, 49 | 2, 2, 2, 1, 2, 0 |
+
+ROUND12
+
+Reading it:
+
+- **fly_kite lost all 14 runs** (Spazmatism's contact and Eye Fire, often within 60-120 s): hovering at a steady
+  height across the arena is easier to hit than sprinting on the floor and jumping/flying only to dodge. Its parts that
+  work (flight dodges, dash anticipation, breakout, early turns) are now in every strategy.
+- **kite + flight dodges** with the breakout: 10 wins in 15 runs (rounds 9-11, both target orders); before (rounds
+  3-5, old code) 3 in 6. The deaths are nearly all the same moment: Spazmatism turning to phase 2 at ~110-170 s with
+  both eyes still up (combined life left ~40-50%), 11-16 Eye Fire hits in ~20 s. A run that gets past that wins
+  (~5-6 minutes).
+- The fights are long: ~160 DPS on the eyes. More damage per second shortens the dangerous window most.
 
 ## Plan for instance 0 (once the gear is there)
 

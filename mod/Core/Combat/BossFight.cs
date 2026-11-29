@@ -303,6 +303,11 @@ public sealed class BossMovement
 {
     public const float FireTiles = 25f;
 
+    /// <summary>How far a ranged weapon fires at a boss: <see cref="FireTiles"/>, or farther with a kite band beyond it
+    /// (kite / fly_kite keep_distance 28 used to stop shooting altogether past 25 tiles).</summary>
+    public static float BossFireTiles(AttackStrategy s, float keep) =>
+        s is AttackStrategy.Kite or AttackStrategy.FlyKite ? Math.Max(FireTiles, Strategies.FireRange(s, keep)) : FireTiles;
+
     private readonly Evasion _evasion;
     private readonly PlayerPhysics _phys;
     private readonly FlyKite _fly = new();
@@ -369,7 +374,7 @@ public sealed class BossMovement
         int plan = Strategies.BossPlan(i.Strategy, i.Style, dx, dist, i.ReachTiles, i.KeepTiles, i.BackOff, kiterDir, canL, canR);
         float floor = ContactPredictor.FloorBelow(i.Grid, me);
         bool fire = i.CanSeeBoss && (i.Style == WeaponStyle.Ranged
-            ? i.LineOfSight && dist <= FireTiles
+            ? i.LineOfSight && dist <= BossFireTiles(i.Strategy, i.KeepTiles)
             : dist <= i.ReachTiles + 1f);
         bool cornered = Cornered(i.Arena, pcx, b);
         bool spinning = i.Spinning == true;
@@ -495,7 +500,7 @@ public sealed class BossMovement
             hold = bo.Climb;
             hover = false;
         }
-        bool fire = i.CanSeeBoss && i.LineOfSight && dist <= FireTiles;
+        bool fire = i.CanSeeBoss && i.LineOfSight && dist <= BossFireTiles(i.Strategy, i.KeepTiles);
         bool cornered = Cornered(i.Arena, pcx, b);
         var others = WithDashes(me, i.Others, i.Dashers);
         var d = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold || hover, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),

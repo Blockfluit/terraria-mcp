@@ -724,9 +724,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // A Destroyer body/tail segment shares the head's life: the head is the target (segments are aimed at by WormTarget).
         if (npc.type is NPCID.TheDestroyerBody or NPCID.TheDestroyerTail && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } wormHead) npc = wormHead;
         // target_part spazmatism_first: Retinazer chosen while Spazmatism lives and is in sight: Spazmatism first.
-        if (_targetPart == TargetPart.SpazmatismFirst && npc.type == NPCID.Retinazer)
+        // retinazer_first: the other way round (Spazmatism stays in its milder first phase until it is alone).
+        int first = _targetPart switch { TargetPart.SpazmatismFirst => NPCID.Spazmatism, TargetPart.RetinazerFirst => NPCID.Retinazer, _ => -1 };
+        if (first >= 0 && npc.type is NPCID.Retinazer or NPCID.Spazmatism && npc.type != first)
             foreach (var n in Main.npc)
-                if (n.active && n.type == NPCID.Spazmatism && n.life > 0 && Visibility.IsEntityVisible(n)) { npc = n; break; }
+                if (n.active && n.type == first && n.life > 0 && Visibility.IsEntityVisible(n)) { npc = n; break; }
         _isWall = npc.type == NPCID.WallofFlesh;
         _isWorm = npc.type == NPCID.TheDestroyer;
         _segments.Reset();
