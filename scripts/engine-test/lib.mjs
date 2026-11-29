@@ -112,6 +112,9 @@ export function check(expect = {}, seen) {
   // breath_full: the scenario ended with the player breathing (get_state.breath only shows while below max).
   if (expect.breath_full && state.breath && state.breath.now < state.breath.max)
     f.push(`breath ${state.breath.now}/${state.breath.max} at the end (head under water?), expected full`);
+  // min_breath_pct: the lowest breath sampled while the steps ran (runner polls get_state), e.g. ">=40".
+  if (expect.min_breath_pct !== undefined && !compare(expect.min_breath_pct, seen.minBreathPct ?? 100))
+    f.push(`breath fell to ${Math.round(seen.minBreathPct)}%${seen.minBreathAt ? ` at (${seen.minBreathAt.x},${seen.minBreathAt.y}) (anchor-relative)` : ""}, expected ${expect.min_breath_pct}`);
   if (expect.near) {
     const { x, y, tol = 1 } = expect.near;
     const dx = Math.abs(state.x - x), dy = Math.abs(state.y - y);

@@ -31,6 +31,10 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// Web: a cobweb (vanilla TileID.Cobweb); Kind stays Air. Touching one clamps the player's speed to about 1 px/tick
 /// until it tears (0.33-1.67 s, wiki: Cobweb), but any swung tool or weapon breaks it at once, so walks clear the webs on
 /// their way (<see cref="Nav.PathFollower"/>) instead of wading through them.
+/// ThinLiquid: water or honey under half full (Kind stays Air: it doesn't hold or slow the body like a pool), e.g. a
+/// pool's top cell or water streaming down a freshly opened hole. Vanilla's drown check
+/// (<c>Collision.DrownCollision</c>) counts any liquid in the head's row, so the pathfinder counts a head in it as under
+/// water (<see cref="Nav.Pathfinder"/>, breath).
 /// </summary>
 public readonly record struct TileInfo(
     TileKind Kind,
@@ -47,7 +51,8 @@ public readonly record struct TileInfo(
     bool LavaSource = false,
     bool Hot = false,
     bool Rope = false,
-    bool Web = false)
+    bool Web = false,
+    bool ThinLiquid = false)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);

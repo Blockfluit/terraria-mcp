@@ -1,0 +1,240 @@
+{
+ "name": "long trip: move_to the bottom of a known roped shaft from 300 tiles away takes the rope, not the messy shaft",
+ "why": "instance 0: move_to from town to the bottom of a known roped shaft A took ~10 min through a messy older shaft B ('stuck at Fall', platforms used up). Two known shafts (map revealed, no trail): A roped from the surface to the goal room, B 60 tiles nearer the start, 2 wide, jogging sideways every 30 rows (drops longer than a safe fall), no rope, a tunnel from its bottom to the goal room. From 300 tiles away on the surface move_to must walk to A's top and ride its rope",
+ "anchor": {
+  "dx": 1500
+ },
+ "terrain": [
+  {
+   "x1": -320,
+   "y1": -30,
+   "x2": 30,
+   "y2": 172,
+   "clear": true
+  },
+  {
+   "x1": -318,
+   "y1": 0,
+   "x2": 28,
+   "y2": 1,
+   "tile": "Stone"
+  },
+  {
+   "x1": -3,
+   "y1": 2,
+   "x2": 4,
+   "y2": 162,
+   "tile": "Stone"
+  },
+  {
+   "x1": -68,
+   "y1": 2,
+   "x2": -52,
+   "y2": 162,
+   "tile": "Stone"
+  },
+  {
+   "x1": -68,
+   "y1": 154,
+   "x2": 4,
+   "y2": 162,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 160,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 0,
+   "y2": 160,
+   "tile": "Rope"
+  },
+  {
+   "x1": 1,
+   "y1": 50,
+   "x2": 1,
+   "y2": 50,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 1,
+   "y1": 100,
+   "x2": 1,
+   "y2": 100,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 1,
+   "y1": 150,
+   "x2": 1,
+   "y2": 150,
+   "tile": "Platforms"
+  },
+  {
+   "x1": -8,
+   "y1": 156,
+   "x2": 1,
+   "y2": 160,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 0,
+   "x2": -59,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 28,
+   "x2": -56,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -57,
+   "y1": 30,
+   "x2": -56,
+   "y2": 60,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 58,
+   "x2": -56,
+   "y2": 60,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 60,
+   "x2": -59,
+   "y2": 90,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 88,
+   "x2": -56,
+   "y2": 90,
+   "clear": true
+  },
+  {
+   "x1": -57,
+   "y1": 90,
+   "x2": -56,
+   "y2": 120,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 118,
+   "x2": -56,
+   "y2": 120,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 120,
+   "x2": -59,
+   "y2": 150,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 148,
+   "x2": -56,
+   "y2": 150,
+   "clear": true
+  },
+  {
+   "x1": -57,
+   "y1": 150,
+   "x2": -56,
+   "y2": 156,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 154,
+   "x2": -56,
+   "y2": 156,
+   "clear": true
+  },
+  {
+   "x1": -61,
+   "y1": 156,
+   "x2": -8,
+   "y2": 160,
+   "clear": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": -300,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "reveal_map": {
+   "x1": -320,
+   "y1": -30,
+   "x2": 30,
+   "y2": 172
+  }
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "print_metrics": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 160,
+    "tolerance": 1
+   },
+   "timeout_s": 400
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "near": {
+   "x": 0,
+   "y": 160,
+   "tol": 2
+  },
+  "result": {
+   "ropeRides": ">=1"
+  }
+ }
+}

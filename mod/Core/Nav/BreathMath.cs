@@ -23,6 +23,32 @@ public static class BreathMath
     /// <summary>11 for vanilla's 200 breath.</summary>
     public const int VanillaMaxSubmergedSteps = VanillaBreathMax * VanillaTicksPerBreath / (TicksPerSubmergedStep * SafetyFactor);
 
+    /// <summary>Extra submerged steps a build step under water counts (a jump off the bottom, the placement, the landing:
+    /// measured in the engine, a 3-row platform climb in water took ~57 ticks, about five planned steps' worth).</summary>
+    public const int BuildUnderwaterSteps = 2;
+
+    /// <summary>Submerged steps already used up when the head is under now with <paramref name="breath"/> of
+    /// <paramref name="breathMax"/> left: the start of a plan made under water (a replan mid-dive) carries them, so a
+    /// replan can't grant a fresh breath's worth of diving (seen in game: a walk replanned in a lake and drowned).
+    /// 0 with full breath.</summary>
+    public static int UsedSteps(int breath, int breathMax, int ticksPerBreath)
+    {
+        if (breathMax <= 0 || breath >= breathMax) return 0;
+        long per = (long)TicksPerSubmergedStep * SafetyFactor;
+        long ticks = Math.Max(1, ticksPerBreath);
+        int full = (int)Math.Clamp(breathMax * ticks / per, MinSteps, MaxSteps);
+        int left = (int)Math.Clamp(Math.Max(0, breath) * ticks / per, 0, MaxSteps);
+        return Math.Max(0, full - left);
+    }
+
+    /// <summary>Submerged steps a plan starting with the head under always keeps for the way out.</summary>
+    public const int StartStepsLeft = 2;
+
+    /// <summary>The submerged run a path starting with the head under begins with: what the breath used up
+    /// (<see cref="UsedSteps"/>), at least 1, leaving <see cref="StartStepsLeft"/> of <paramref name="maxSub"/> (never
+    /// none: the path should still lead out; the surfacing reflex covers the breath).</summary>
+    public static int StartRun(int usedSteps, int maxSub) => Math.Max(1, Math.Min(usedSteps, maxSub - StartStepsLeft));
+
     /// <summary>Most consecutive submerged path steps for this much breath.</summary>
     public static int MaxSubmergedSteps(int breathMax, int ticksPerBreath)
     {

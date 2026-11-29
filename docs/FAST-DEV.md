@@ -210,6 +210,9 @@ instances in parallel. A scenario:
 
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
   `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
+  `expect.min_breath_pct: ">=40"`: the lowest breath the runner saw while the steps ran (it polls get_state on every
+  wait poll, about every 2 game s at max speed; with `ENGINE_TRACE` the trace file also gets `minBreathPct` and a `path`
+  of anchor-relative positions with breath %).
   `"print_result": true` prints the last task's `report.result` JSON after the scenario line. A `"report": true` scenario's metrics also show `used N platforms, M blocks` (inventory before the
   steps minus after: any "… Platform", and the cheap blocks walks build with).
 
@@ -382,6 +385,15 @@ Work Bench again; with one free slot, 3 Wooden Swords make 1 and stop with the r
 grass row itself / one row too high (the y to use, spots where it fits), on and beside a Sunflower (which object, which
 rule); placed over grass plants, on a platform and beside a chair (find sees all three); and near a spawn bed: placing
 outside and inside the house succeeds while mining the grass there names the bed-spawn rule.
+`39-navwater-lake-tunnel-*` (instance 0: mine_area of a tunnel under a lake, then move_to drowned going through the
+lake): a 61-wide lake 12 / 20 / 30 rows deep over a dry tunnel, mine_area opens the 3-row plug between them, then
+move_to the surface beyond the lake (stairs at the tunnel's far end; `-nostairs` without them) or the tunnel's far end:
+alive, breath never below 40 % (`min_breath_pct`). Before the fix the 30-deep one pillared up through the lake on
+platforms (3 rows a step, planned as 10 submerged steps) and fell to 25 % breath; after it the walk stays out of the
+water (min ≥ 97 %). `86-navwater-two-shafts-rope*` (instance 0: a trip from town to the bottom of a known roped shaft
+went down a messy older shaft, ~10 min, "stuck at Fall", platforms used up): two known shafts (map revealed, no
+trail), the goal at the roped one's bottom 300 tiles away on the surface: move_to must ride the rope (`ropeRides ≥ 1`);
+before: down the other shaft (35 s, falls and a platform), after: walk to the rope's top and ride (33.5 s).
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## Play metrics (get_metrics) in engine scenarios
