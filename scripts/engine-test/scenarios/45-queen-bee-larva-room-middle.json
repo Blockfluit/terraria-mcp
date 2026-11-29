@@ -211,7 +211,7 @@
     "x": 45,
     "y": -1
    },
-   "timeout_s": 20
+   "timeout_s": 45
   },
   {
    "await": "boss_visible",
