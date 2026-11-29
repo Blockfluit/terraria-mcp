@@ -416,10 +416,12 @@ public static class LastSeen
 {
     public const int MaxCarryTicks = 60;
 
-    public static EnemyMotion Extrapolate(EnemyMotion seen, uint ticksSince)
+    /// <param name="maxCarryTicks">How long the last motion is carried on (default <see cref="MaxCarryTicks"/>); the Wall
+    /// of Flesh never stops or turns, so its sighting is carried on for as long as it is out of sight.</param>
+    public static EnemyMotion Extrapolate(EnemyMotion seen, uint ticksSince, int maxCarryTicks = MaxCarryTicks)
     {
-        int t = (int)Math.Min(ticksSince, MaxCarryTicks);
+        int t = (int)Math.Min(ticksSince, (uint)maxCarryTicks);
         var moved = seen with { CX = seen.CX + seen.VX * t, CY = seen.CY + seen.VY * t };
-        return ticksSince >= MaxCarryTicks ? moved with { VX = 0f, VY = 0f } : moved;
+        return ticksSince >= (uint)maxCarryTicks ? moved with { VX = 0f, VY = 0f } : moved;
     }
 }

@@ -243,12 +243,14 @@ public sealed class MinionFocus
 /// <see cref="Strategy"/> (already <see cref="Strategies.Effective"/> for the weapon), <see cref="KeepTiles"/> and
 /// <see cref="BackOff"/> (hit_and_run's rhythm) shape the plan (<see cref="Strategies.BossPlan"/>).
 /// <see cref="Spinning"/>: null for most bosses; for a hover-and-spin boss (Skeletron) whether it spins now
-/// (<see cref="SpinDetector"/>), which switches on <see cref="SpinnerDodge"/>; <see cref="SpinGap"/> its distance.</summary>
+/// (<see cref="SpinDetector"/>), which switches on <see cref="SpinnerDodge"/>; <see cref="SpinGap"/> its distance.
+/// <see cref="Wall"/>: the boss is the Wall of Flesh (<see cref="WallRunner"/>: keep <see cref="KeepTiles"/> ahead of
+/// it, never step toward it).</summary>
 public readonly record struct BossMoveInputs(
     PlayerKinematics Me, ITileGrid Grid, ArenaBounds? Arena, EnemyMotion Boss, IReadOnlyList<EnemyMotion>? Others,
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
-    bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap);
+    bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false);
 
 /// <param name="Drop">Hold Down this tick to drop through the platform underfoot.</param>
 /// <param name="Fire">Worth shooting/swinging at the boss now.</param>
@@ -288,6 +290,7 @@ public sealed class BossMovement
     private readonly Kiter _kiter = new();
     private readonly JumperDodge _jumper;
     private readonly SpinnerDodge _spinner = new();
+    private readonly WallRunner _wall = new();
     private readonly bool _jumperAware;
     private bool _jumperDodging;
 
@@ -307,8 +310,12 @@ public sealed class BossMovement
         _kiter.Reset();
         _jumper.Reset();
         _spinner.Reset();
+        _wall.Reset();
         _jumperDodging = false;
     }
+
+    /// <summary>The Wall of Flesh plan (<see cref="WallRunner"/>), for progress and results.</summary>
+    public WallRunner Wall => _wall;
 
     public BossMoveDecision Tick(in BossMoveInputs i)
     {
@@ -323,6 +330,7 @@ public sealed class BossMovement
         float dx = nx - pcx, dy = ny - pcy, dist = MathF.Sqrt(dx * dx + dy * dy);
 
         bool canL = leftOk && safeL, canR = rightOk && safeR;
+        if (i.Wall) return WallTick(i, me, pcx, dist, leftOk, rightOk, safeL, safeR);
         bool kites = i.Strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot
                      || (i.Strategy == AttackStrategy.Auto && i.Style == WeaponStyle.Ranged);
         int kiterDir = kites ? _kiter.Plan(stand.X, i.Arena, b.CX - pcx, canL, canR) : 0;
@@ -394,6 +402,41 @@ public sealed class BossMovement
         return d.Evading
             ? Finish(i, me, d.Dir, d.Jump, d.Drop, true, d.Started, fire, dist, cornered, crossing)
             : Finish(i, me, d.Dir, d.Jump, false, false, false, fire, dist, cornered, crossing);
+    }
+
+    public const float WallFireTiles = 80f;
+
+    /// <summary>
+    /// Wall of Flesh: run ahead of it to keep <see cref="BossMoveInputs.KeepTiles"/> between its front edge and the
+    /// player (hold: never moves), shooting while standing. Evasion only watches the minions (The Hungry, leeches)
+    /// and the lasers (in <see cref="BossMoveInputs.Others"/>): a jump or a step away from the wall, never toward it;
+    /// the wall itself fills the screen top to bottom, so there is no dodging it, only staying ahead.
+    /// </summary>
+    private BossMoveDecision WallTick(in BossMoveInputs i, in PlayerKinematics me, float pcx, float dist,
+        bool leftOk, bool rightOk, bool safeL, bool safeR)
+    {
+        var b = i.Boss;
+        _wall.Gap = i.KeepTiles;
+        int dir = _wall.Direction(b, pcx);
+        bool canL = leftOk && safeL, canR = rightOk && safeR;
+        bool canAway = dir < 0 ? canL : dir > 0 ? canR : false;
+        int plan = i.Strategy == AttackStrategy.Hold ? 0 : _wall.Plan(b, pcx, canAway);
+        bool fire = i.CanSeeBoss && i.LineOfSight && dist <= WallFireTiles;
+        bool cornered = _wall.Cornered(i.Arena, b, pcx);
+        // Never toward the wall: that side is closed for evasion (even in the air).
+        bool lOk = leftOk && dir <= 0, rOk = rightOk && dir >= 0;
+        if (i.Others is { Count: > 0 } others)
+        {
+            float py = me.Y, px = pcx;
+            var near = others.OrderBy(o => MathF.Abs(o.CX - px) + MathF.Abs(o.CY - py)).ToList();
+            float floor = ContactPredictor.FloorBelow(i.Grid, me);
+            var d = _evasion.Tick(new EvasionInputs(me, near[0], i.Style, plan, false, floor, safeL && lOk, safeR && rOk,
+                DropThrough.FloorBelow(i.Grid, me), near.Skip(1).ToList(), lOk, rOk));
+            // While running from the wall, a dodge may jump but never stop or turn: losing ground to it costs more.
+            if (d.Evading) return Finish(i, me, plan != 0 ? plan : d.Dir, d.Jump, d.Drop, true, d.Started, fire, dist, cornered, false);
+        }
+        else _evasion.Reset();
+        return Finish(i, me, plan, false, false, false, false, fire, dist, cornered, false);
     }
 
     /// <summary>The decision, braking near an arena edge.</summary>

@@ -74,7 +74,8 @@ public static class StateReader
             var (bx, by) = EntityReader.TileOf(npc);
             double d = Math.Round(Math.Sqrt((double)(bx - px) * (bx - px) + (double)(by - py) * (by - py)), 1);
             sightings.Add(new BossSighting(npc.whoAmI, npc.GivenOrTypeName, npc.life, npc.lifeMax, bx, by, d, Segment: !npc.boss,
-                Visible: Visibility.IsEntityVisible(npc)));
+                Visible: Visibility.IsEntityVisible(npc)
+                         || (npc.type == Terraria.ID.NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(npc, Visibility.Screen))));
         }
         return BossSummary.Collapse(sightings);
     }

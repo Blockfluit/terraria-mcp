@@ -307,12 +307,16 @@ public static class CombatKit
     /// autoReuse need the button released for a tick between uses: <paramref name="lastUse"/> carries last tick's
     /// press. Only sets CursorTile and UseItem on <paramref name="intent"/>; movement keys are left as they are.
     /// </summary>
-    public static ControlIntent Aim(ControlIntent intent, Player p, Weapon w, NPC target, bool fire, ref bool lastUse)
+    /// <param name="velocity">The target's motion to lead (px/tick), if not its own velocity (a Wall of Flesh eye moves
+    /// with the mouth but reports none); <paramref name="maxLeadTicks"/> caps the lead.</param>
+    public static ControlIntent Aim(ControlIntent intent, Player p, Weapon w, NPC target, bool fire, ref bool lastUse,
+        Vector2? velocity = null, float maxLeadTicks = AimLead.MaxLeadTicks)
     {
         var c = target.Center;
         if (w.Style == WeaponStyle.Ranged)
         {
-            var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, target.velocity.X, target.velocity.Y, w.Stats.ShootSpeed);
+            var v = velocity ?? target.velocity;
+            var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, w.Stats.ShootSpeed, maxLeadTicks);
             c = new Vector2(ax, ay);
         }
         intent.CursorTile = new TilePoint((int)Math.Floor(c.X / 16f), (int)Math.Floor(c.Y / 16f));

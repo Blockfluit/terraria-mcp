@@ -5,6 +5,7 @@ using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Nav;
 using LlmPlayer.Observe;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 
@@ -65,6 +66,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private Weapon? _weapon;
     private readonly WeaponLoadout _loadout;
     private readonly float _keep;
+    private readonly float? _keepGiven;
+    /// <summary>The target is the Wall of Flesh (its mouth; the eyes share its life): <see cref="WallRunner"/>.</summary>
+    private bool _isWall;
     private readonly Kiter _kiter = new();
     private readonly HitAndRunRhythm _rhythm = new();
     private int _lastAnim;
@@ -108,6 +112,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _dodgeShots = dodgeShots;
         _loadout = loadout ?? new WeaponLoadout(null, null, true, AttackStrategy.Auto);
         _keep = Strategies.Keep(keepDistance);
+        _keepGiven = keepDistance;
         _all = all;
         _radius = radius;
         _retreatBelow = retreatBelow;
@@ -296,7 +301,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 $"boss fled: {_targetName} despawned with {_stats.BossLifeLeftPct}% life left (dawn, or the player was too far away)");
         }
         _stats.ObserveBoss(_targetName, npc.life, npc.lifeMax);
-        bool visible = Visibility.IsEntityVisible(npc);
+        bool visible = _isWall ? Visibility.IsWallOfFleshVisible(npc, Visibility.Screen) : Visibility.IsEntityVisible(npc);
         if (visible)
         {
             _lastSeen = Main.GameUpdateCount;
@@ -305,7 +310,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Fair vision: out of sight, use where it was last seen (carried along its velocity), never its real position.
         var bossMotion = visible || _bossSeen is not { } seenMotion
             ? Motion(npc)
-            : LastSeen.Extrapolate(seenMotion, Main.GameUpdateCount - _lastSeen);
+            : LastSeen.Extrapolate(seenMotion, Main.GameUpdateCount - _lastSeen, _isWall ? int.MaxValue : LastSeen.MaxCarryTicks);
         TrackMinionKill();
 
         _weapon = _loadout.Tick(p, npc.defense);
@@ -317,7 +322,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (_arena == null && k.OnGround)
         {
             var (sx, sy) = StateReader.StandingTile(p);
-            _arena = ArenaScan.Default(ctx.Grid, new TilePoint(sx, sy));
+            _arena = ArenaScan.Default(ctx.Grid, new TilePoint(sx, sy), _isWall ? WallArenaSpan : ArenaScan.MaxSpan);
         }
 
         // Nearby hostiles other than the boss: evasion keeps clear of them; one about to arrive may be shot first.
@@ -355,8 +360,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
         bool backOff = SwingRhythm(p, strategy, _lastBossDist, w.Reach);
         // Skeletron: whether the head spins, from its sprite's rotation (what the player sees) while it is visible.
         bool? spinning = _type == NPCID.SkeletronHead ? _spin.Tick(visible ? npc.rotation : null) : null;
+        float keep = _isWall ? Math.Clamp(_keepGiven ?? WallRunner.DefaultGap, Strategies.MinKeepTiles, WallMaxKeep) : _keep;
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            strategy, _keep, backOff, spinning, _keep));
+            strategy, keep, backOff, spinning, _keep, Wall: _isWall));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
 
@@ -378,7 +384,13 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Aim: the focused minion if it can be hit, else (target_part hands_first) a part of the boss, else the boss.
         NPC aimAt = npc;
         bool fire = d.Fire;
-        if (_targetPart == TargetPart.PartsFirst && PickPart(p, npc) is { } part)
+        if (_isWall && PickWallPart(p, npc) is { } wallPart)
+        {
+            // Wall of Flesh: an eye (defense 0) before the mouth (12); they share one life pool.
+            aimAt = wallPart;
+            fire = CombatKit.Offset(p, wallPart).Length() <= BossMovement.WallFireTiles;
+        }
+        else if (_targetPart == TargetPart.PartsFirst && PickPart(p, npc) is { } part)
         {
             aimAt = part;
             fire = true;
@@ -396,7 +408,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
             }
         }
         bool held = _lease.Hold(p, w.Slot);
-        if (visible || aimAt != npc) intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse);
+        if (_isWall && (visible || aimAt != npc))
+            // The wall moves steadily and its eyes report no motion of their own: lead with the mouth's over the whole flight.
+            intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse, new Vector2(npc.velocity.X, 0f), WallLeadTicks);
+        else if (visible || aimAt != npc) intent = CombatKit.Aim(intent, p, w, aimAt, fire && held, ref _lastUse);
         else _lastUse = false;
         ControlState.Pending = intent;
 
@@ -406,7 +421,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         Progress = $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax}), {d.DistTiles:0} tiles"
             + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)")
             + $", {_loadout.Label(p)}" + (ammo is { } a ? $" ({a} ammo)" : "") + $", {Strategies.Name(strategy)}"
-            + (aimAt != npc ? $", shooting {aimAt.GivenOrTypeName} first" : "")
+            + (aimAt != npc && !_isWall ? $", shooting {aimAt.GivenOrTypeName} first" : "")
+            + (_isWall ? WallProgress(p, aimAt != npc && aimAt.type == NPCID.WallofFleshEye) : "")
             + (spinning == true ? $", it SPINS (running from it)" : "")
             + (d.Evading ? ", dodging" : "") + (d.Crossing ? ", running under it" : "")
             + (d.Cornered ? ", CORNERED (little arena left behind you)" : "")
@@ -416,6 +432,40 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+    /// <summary>Wall of Flesh: the default arena scans this far each way (the bridge), and keep_distance may be this big.</summary>
+    public const int WallArenaSpan = 1500;
+    public const float WallMaxKeep = 60f, WallLeadTicks = 150f;
+
+    /// <summary>Wall of Flesh: the visible eye in line of sight (defense 0), else the mouth if it can be hit, else null
+    /// (<see cref="WallTarget"/>).</summary>
+    private NPC? PickWallPart(Player p, NPC mouth)
+    {
+        var screen = Visibility.Screen;
+        var parts = new List<WallTarget.Part>();
+        foreach (var n in Main.npc)
+        {
+            if (!n.active) continue;
+            bool part = n.whoAmI == mouth.whoAmI || (n.type == NPCID.WallofFleshEye && n.realLife == mouth.whoAmI);
+            if (!part || n.dontTakeDamage) continue;
+            parts.Add(new WallTarget.Part(n.whoAmI, n.defense, CombatKit.Offset(p, n).Length(),
+                Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n)));
+        }
+        return WallTarget.Pick(parts) is { } id ? Main.npc[id] : null;
+    }
+
+    /// <summary>Wall of Flesh progress: the gap to its front edge, which way it comes, the bridge left ahead.</summary>
+    private string WallProgress(Player p, bool eye)
+    {
+        var wr = _bossMove.Wall;
+        var npc = Main.npc[_id];
+        float pcx = p.Center.X / 16f;
+        string dir = wr.Dir > 0 ? "right" : wr.Dir < 0 ? "left" : "?";
+        float gap = WallRunner.GapOf(CombatKit.Motion(npc), wr.Dir, pcx);
+        string room = wr.RoomAhead(_arena, pcx) is { } r ? $", {r:0} tiles of bridge left" : "";
+        bool end = wr.Cornered(_arena, CombatKit.Motion(npc), pcx);
+        return $", wall {gap:0} tiles behind, moving {dir}{room}" + (wr.Running ? ", RUNNING ahead of it" : "")
+               + (eye ? ", shooting an eye" : "") + (end ? ", END OF THE BRIDGE" : "");
+    }
 
     /// <summary>target_part hands_first: the boss's part to shoot now (Skeletron's hands: visible, in line of sight,
     /// least life first; <see cref="PartFocus"/>), or null.</summary>
@@ -505,6 +555,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private void SetTarget(NPC npc)
     {
+        // A Wall of Flesh eye shares the mouth's life: the mouth is the target (the eyes are aimed at by PickWallPart).
+        if (npc.type == NPCID.WallofFleshEye && npc.realLife >= 0 && Main.npc[npc.realLife] is { active: true } mouth) npc = mouth;
+        _isWall = npc.type == NPCID.WallofFlesh;
         _id = npc.whoAmI;
         _type = npc.type;
         _targetName = npc.GivenOrTypeName;

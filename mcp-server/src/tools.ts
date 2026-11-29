@@ -439,7 +439,7 @@ const TOOLS: ToolDef[] = [
       arena: z
         .object({ x1: tileX(), x2: tileX() })
         .optional()
-        .describe("Boss fights: the tile columns to stay within (6-400 wide). Default: the walkable ground/platform span around you, up to 50 tiles each way"),
+        .describe("Boss fights: the tile columns to stay within (6-3000 wide; Wall of Flesh: the whole bridge). Default: the walkable ground/platform span around you, up to 50 tiles each way (Wall of Flesh: 1500)"),
       kill_minions: z
         .boolean()
         .optional()
@@ -464,9 +464,9 @@ const TOOLS: ToolDef[] = [
       keep_distance: z
         .number()
         .min(3)
-        .max(30)
+        .max(60)
         .optional()
-        .describe("kite / flee_and_shoot: distance to keep in tiles, default 12; Skeletron: the gap kept from the spinning head"),
+        .describe("kite / flee_and_shoot: distance to keep in tiles, default 12; Skeletron: the gap kept from the spinning head; Wall of Flesh: the gap kept ahead of its front edge (default 36)"),
       target_part: z
         .enum(["head", "hands_first"])
         .optional()

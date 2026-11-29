@@ -322,7 +322,7 @@ public class StrategyTests
     {
         Assert.Equal(12f, Strategies.Keep(null));
         Assert.Equal(3f, Strategies.Keep(1f));
-        Assert.Equal(30f, Strategies.Keep(99f));
+        Assert.Equal(60f, Strategies.Keep(99f));
     }
 }
 

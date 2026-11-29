@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -95,6 +95,11 @@ async function runScenario(b, sc) {
   await b.call("cancel_task");
   // A benchmark run may have ended in a death: wait (game time) for the respawn before building the next scene.
   for (let i = 0; i < 60 && (await b.ok("get_state")).life <= 0; i++) await waitGame(b, 1);
+  // Big terrain first (any size; cut into dev_setup-sized batches), then the scene itself.
+  for (const batch of terrainBatches(T(sc.terrain ?? []))) {
+    const r = await b.ok("dev_setup", { place_tiles: batch });
+    if (r.tilesFailed?.length) throw new Error(`terrain: dev_setup could not place: ${r.tilesFailed.join("; ")}`);
+  }
   const setup = await b.ok("dev_setup", T({ time: "noon", clear_hostiles: true, clear_items: true, clear_buffs: true, ...sc.setup }));
   if (setup.tilesFailed?.length) throw new Error(`dev_setup could not place: ${setup.tilesFailed.join("; ")}`);
   // secondsAgo changes between reads: a death is identified by what, where and when.

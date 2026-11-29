@@ -15,7 +15,7 @@ public enum AttackStrategy { Auto, Kite, HitAndRun, Hold, FleeAndShoot }
 
 public static class Strategies
 {
-    public const float DefaultKeepTiles = 12f, MinKeepTiles = 3f, MaxKeepTiles = 30f;
+    public const float DefaultKeepTiles = 12f, MinKeepTiles = 3f, MaxKeepTiles = 60f;
 
     /// <summary>Kite band around keep_distance: from keep - <see cref="KiteBelow"/> to keep + <see cref="KiteAbove"/>.</summary>
     public const float KiteBelow = 2f, KiteAbove = 3f;
