@@ -61,6 +61,10 @@
    {
     "name": "Ironskin Potion",
     "count": 3
+   },
+   {
+    "name": "Stone Block",
+    "count": 50
    }
   ],
   "life_max": 400,

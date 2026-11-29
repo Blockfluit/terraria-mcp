@@ -307,6 +307,13 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 _stats.BossKilled = true;
                 _stats.ObserveBoss(_targetName, 0, npc.lifeMax);
                 if (_all) return NextTarget(ctx);
+                // The Twins: one dead, the other still up (their loot needs both): go on with it.
+                if (OtherTwin(_type) is { } twin)
+                {
+                    _stats.BossKilled = false; // the fight is won when both are dead
+                    SetTarget(twin);
+                    return GameTaskStatus.Running;
+                }
                 return Finish(ctx, GameTaskStatus.Succeeded, $"killed {_targetName}");
             }
             return Finish(ctx, GameTaskStatus.Failed,
@@ -449,7 +456,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             var parts = segs.Select(t => new WormTarget.Part(t.N.whoAmI, t.N.defense, t.M.CX, t.M.CY, t.D, true,
                 sky || CombatKit.LineOfSight(p, t.N))).ToList();
             float dmg = p.GetWeaponDamage(w.Item);
-            int? probeId = _killMinions ? _probes.Tick(Probes(p)) : null;
+            int? probeId = _killMinions ? _probes.Tick(Probes(p, sky)) : null;
             if (probeId is { } pid)
             {
                 // kill_minions: a Probe in sight first (they hover at range and fire lasers).
@@ -499,12 +506,24 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
 
+    /// <summary>After Retinazer or Spazmatism dies: the other one if it is alive (its health bar shows it), else null.</summary>
+    private static NPC? OtherTwin(int deadType)
+    {
+        int other = deadType == NPCID.Retinazer ? NPCID.Spazmatism : deadType == NPCID.Spazmatism ? NPCID.Retinazer : -1;
+        if (other < 0) return null;
+        foreach (var n in Main.npc)
+            if (n.active && n.type == other && n.life > 0) return n;
+        return null;
+    }
+
     /// <summary>A Destroyer segment (head, body or tail) of the worm whose head is <paramref name="headId"/>.</summary>
     private static bool IsSegmentOf(NPC n, int headId) =>
         n.type is NPCID.TheDestroyer or NPCID.TheDestroyerBody or NPCID.TheDestroyerTail && (n.whoAmI == headId || n.realLife == headId);
 
     /// <summary>The Destroyer's Probes the player can see, with distance and line of sight.</summary>
-    private static List<ProbeFocus.Probe> Probes(Player p)
+    /// <param name="fromSky">The weapon shoots from the sky (Daedalus Stormbow): no line of sight needed (from inside a
+    /// closed box the Probes outside are still hit).</param>
+    private static List<ProbeFocus.Probe> Probes(Player p, bool fromSky)
     {
         var screen = Visibility.Screen;
         var list = new List<ProbeFocus.Probe>();
@@ -513,7 +532,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if (!n.active || n.type != NPCID.Probe || n.life <= 0) continue;
             bool vis = Visibility.IsEntityVisible(n, screen, p);
             if (!vis) continue;
-            list.Add(new ProbeFocus.Probe(n.whoAmI, CombatKit.Offset(p, n).Length(), vis, CombatKit.LineOfSight(p, n)));
+            list.Add(new ProbeFocus.Probe(n.whoAmI, CombatKit.Offset(p, n).Length(), vis, fromSky || CombatKit.LineOfSight(p, n)));
         }
         return list;
     }
