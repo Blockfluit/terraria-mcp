@@ -110,6 +110,10 @@ public static class ShaftFall
         var rope = segs.Where(s => s.Bottom - s.Top + 1 >= MinRopeRows && land - s.Bottom <= safeFall)
             .OrderByDescending(s => s.Bottom).FirstOrDefault();
         if (rope == default && !water) { why += $" with no rope ({MinRopeRows}+ rows) ending within {safeFall} rows above it and no water"; return null; }
+        // A rope already hangs in the column from the stand's height (an old roped shaft): ride it (Climb / the
+        // express), don't fall past it holding Down for platforms (Down grabs it; seen in the engine's tangled
+        // shafts: the fall hung on a higher rope and stalled, "falling down the shaft").
+        if (segs.Any(s => s != rope && s.Top <= y0 + 3)) { why += ": a rope hangs in the column from here (ride it)"; return null; }
         int ropeTop = rope == default ? land : rope.Top;
         if (goal.Y < ropeTop - 3) { why += ": the goal is above the rope"; return null; } // the planner's business
         return new ShaftFallPlan(cx, rope == default ? cx : rope.Col, ropeTop, rope == default ? land : rope.Bottom, land, water, rows, platforms);

@@ -133,3 +133,14 @@ public class RopeSafetyTests
         Assert.Equal(RideStatus.Running, old.Tick(k, g, ref intent));
     }
 }
+
+public class ShaftFallTangleTests
+{
+    [Fact]
+    public void ShaftFall_NotPicked_WhenARopeHangsInTheColumnFromTheStand()
+    {
+        var (g, _) = ArrayTileGrid.Parse(TangledRopeTests.Tangle().Rows);
+        // From the platform stop (2,119) the broken rope in column 2 runs past the stand: ride it, don't fall.
+        Assert.Null(ShaftFall.Pick(g, new TilePoint(2 + 26, 119 + 10), new TilePoint(1 + 26, 205 + 10), 20));
+    }
+}
