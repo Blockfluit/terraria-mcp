@@ -54,6 +54,9 @@ internal sealed class TileWorker
     /// <summary>Light the walks to the tiles with torches (<see cref="MoveToTask.Torches"/>).</summary>
     public bool Torches { get; init; }
 
+    /// <summary>Rectangles the walks never build in (<see cref="MoveToTask.NoBuildZones"/>).</summary>
+    public IReadOnlyList<TileRect>? NoBuildZones { get; init; }
+
     /// <summary>Never stand where lava the tile lets loose could reach (<see cref="LavaRisk"/>: Hellstone mined in the
     /// Underworld, or a tile touching lava), unless the player is lava-immune (Obsidian Skin). A tile with no safe stand
     /// in reach fails with a reason starting "lava risk".</summary>
@@ -302,10 +305,10 @@ internal sealed class TileWorker
             // left the tile out of reach while every re-approach "arrived" instantly at the same spot (seen in game:
             // "couldn't get within reach" after 4 approaches from far away).
             _move = stand is { } st
-                ? new MoveToTask(st, allowDig: true, allowBuild: true, tolerance: 0, name: _name) { Torches = Torches }
+                ? new MoveToTask(st, allowDig: true, allowBuild: true, tolerance: 0, name: _name) { Torches = Torches, NoBuildZones = NoBuildZones }
                 // No spot at all (the tile is out of reach behind rock): dig toward it; the path digs the body out,
                 // usually through the target itself (seen in game: ore 4 tiles into a shaft wall).
-                : new MoveToTask(_target, allowDig: true, allowBuild: true, tolerance: 1, name: _name) { DigToGoal = true, Torches = Torches };
+                : new MoveToTask(_target, allowDig: true, allowBuild: true, tolerance: 1, name: _name) { DigToGoal = true, Torches = Torches, NoBuildZones = NoBuildZones };
         }
 
         // Lava-immune: the walk wades (lava read as air: along the bottom, jumps, a dug stair; nothing is built in lava).

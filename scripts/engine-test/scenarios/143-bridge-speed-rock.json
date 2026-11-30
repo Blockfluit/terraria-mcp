@@ -1,0 +1,194 @@
+{
+  "name": "bridge speed: build_platforms Stone Block clear_above 3, 200 tiles over Underworld lava under a 120-wide ash ceiling, no spawns",
+  "why": "Measures clear_above's cost: an ash ceiling 7 rows thick hangs right over the row (x 40..159), so every one of those columns has 3 rows to mine before its tile is placed (360 tiles). Same loadout as 42, no spawns.",
+  "anchor": {
+    "dx": 0,
+    "above_bottom": 110
+  },
+  "terrain": [
+    {
+      "x1": -60,
+      "y1": -40,
+      "x2": 280,
+      "y2": 21,
+      "clear": true
+    },
+    {
+      "x1": -60,
+      "y1": 36,
+      "x2": 280,
+      "y2": 45,
+      "tile": "Ash"
+    },
+    {
+      "x1": -60,
+      "y1": 22,
+      "x2": 280,
+      "y2": 35,
+      "liquid": "lava"
+    },
+    {
+      "x1": -60,
+      "y1": 1,
+      "x2": 0,
+      "y2": 35,
+      "tile": "Ash"
+    },
+    {
+      "x1": 40,
+      "y1": -6,
+      "x2": 159,
+      "y2": 0,
+      "tile": "Ash"
+    }
+  ],
+  "setup": {
+    "x": -10,
+    "y": 0,
+    "clear_inventory": true,
+    "life_max": 200,
+    "life": 200,
+    "items": [
+      {
+        "name": "Nightmare Pickaxe"
+      },
+      {
+        "name": "Musket"
+      },
+      {
+        "name": "Musket Ball",
+        "count": 500
+      },
+      {
+        "name": "Stone Block",
+        "count": 999
+      },
+      {
+        "name": "Wood",
+        "count": 300
+      },
+      {
+        "name": "Torch",
+        "count": 99
+      },
+      {
+        "name": "Lesser Healing Potion",
+        "count": 22
+      },
+      {
+        "name": "Healing Potion",
+        "count": 4
+      },
+      {
+        "name": "Ironskin Potion",
+        "count": 2
+      },
+      {
+        "name": "Wood Helmet"
+      },
+      {
+        "name": "Ancient Shadow Scalemail"
+      },
+      {
+        "name": "Ancient Shadow Greaves"
+      },
+      {
+        "name": "Shackle"
+      }
+    ],
+    "buffs": [
+      {
+        "name": "Obsidian Skin",
+        "seconds": 480
+      }
+    ],
+    "god": false,
+    "hardmode": false,
+    "no_spawns": true
+  },
+  "settle_s": 1,
+  "steps": [
+    {
+      "method": "equip",
+      "params": {
+        "item": "Wood Helmet"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "equip",
+      "params": {
+        "item": "Ancient Shadow Scalemail"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "equip",
+      "params": {
+        "item": "Ancient Shadow Greaves"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "equip",
+      "params": {
+        "item": "Shackle"
+      },
+      "timeout_s": 5
+    },
+    {
+      "method": "use_item",
+      "params": {
+        "item": "Ironskin Potion"
+      },
+      "timeout_s": 10
+    },
+    {
+      "method": "set_reflexes",
+      "params": {
+        "auto_defend": true,
+        "weapon": "Musket",
+        "quick_heal_threshold": 0.75
+      },
+      "timeout_s": 2,
+      "wait": false
+    },
+    {
+      "method": "build_platforms",
+      "params": {
+        "x1": 1,
+        "x2": 200,
+        "y": 1,
+        "item": "Stone Block",
+        "clear_above": 3
+      },
+      "timeout_s": 400
+    }
+  ],
+  "expect": {
+    "alive": true,
+    "task": "succeeded",
+    "result": {
+      "placed": ">=195",
+      "tunnelMined": ">=350",
+      "misplaced": "<=0"
+    }
+  },
+  "print_result": true,
+  "report": true,
+  "benchmark": {
+    "repeat": 3,
+    "step": 6,
+    "variants": [
+      {
+        "label": "running"
+      },
+      {
+        "label": "stop and place (run false)",
+        "params": {
+          "run": false
+        }
+      }
+    ]
+  }
+}

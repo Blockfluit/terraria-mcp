@@ -133,6 +133,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// build_platforms seal_liquid). Off: when only blocks are left there, the route fails ("out of platforms").</summary>
     public bool SealLiquid { get; init; }
 
+    /// <summary>Extra rectangles the walk never builds in (build_platforms: the rows above its single row, so a walk's
+    /// climb never puts a block where the body runs or clear_above then mines it again).</summary>
+    public IReadOnlyList<TileRect>? NoBuildZones { get; init; }
+
     /// <summary>Node budget of an <see cref="EscapeBreath"/> plan.</summary>
     public const int EscapeMaxNodes = 60000;
 
@@ -726,6 +730,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_allowBuild && !EscapeBreath)
         {
             var keep = new List<TileRect>(ShaftColumns.All);
+            if (NoBuildZones != null) keep.AddRange(NoBuildZones);
             if (_goal.Y - here.Y >= ShaftFall.MinGoalRows && ShaftFall.OpenColumn(new GameTileGrid(p), here) is { } col) keep.Add(col);
             _keptColumns = keep;
             if (keep.Count > 0) options = options with { NoBuild = keep };

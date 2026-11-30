@@ -90,15 +90,18 @@ public static class PlatformPlan
     /// <paramref name="minGap"/> &gt; 0 (the target hangs over lava or a deadly drop, <see cref="BridgeTip"/>): only spots
     /// with at least that many tiles between the body and the target's column (<see cref="BridgeTip.Gap"/>), so the
     /// player never stands on the bridge's newest tile.
+    /// <paramref name="preferFeetY"/> (a single row: the row's standing level, row - 1): stands there beat every other
+    /// (higher ground included): a stand up on a hill beside the row was reached by climbing with the bridge item, and
+    /// those blocks above the row were mined again by clear_above (user: "it often places a block too high").
     /// </summary>
     public static TilePoint? BestStand(ITileGrid grid, TilePoint player, IReadOnlyList<TilePoint> upcoming, ReachSpec reach,
-        bool solid, float margin = 1f, int searchRadius = 8, int coverageCap = 6, int minGap = 0)
+        bool solid, float margin = 1f, int searchRadius = 8, int coverageCap = 6, int minGap = 0, int? preferFeetY = null)
     {
         if (upcoming.Count == 0) return null;
         var target = upcoming[0];
         TilePoint? best = null;
         int bestCover = -1, bestDist = int.MaxValue;
-        bool bestAbove = false;
+        int bestRank = -1;
         for (int y = target.Y - searchRadius; y <= target.Y + searchRadius; y++)
             for (int x = target.X - searchRadius; x <= target.X + searchRadius; x++)
             {
@@ -106,16 +109,16 @@ public static class PlatformPlan
                 if (solid && InBody(s, target)) continue;
                 if (minGap > 0 && BridgeTip.Gap(s, target) < minGap) continue;
                 if (!Reach.FromStand(s, target, reach, margin) || !Pathfinder.CanStand(grid, s)) continue;
-                bool above = y < target.Y;
+                int rank = y == preferFeetY ? 2 : y < target.Y ? 1 : 0;
                 int cover = Math.Min(coverageCap, Coverage(s, upcoming, reach, solid, margin));
                 int dist = Math.Abs(x - player.X) + Math.Abs(y - player.Y);
                 if (best != null)
                 {
-                    if (above != bestAbove) { if (!above) continue; }
+                    if (rank != bestRank) { if (rank < bestRank) continue; }
                     else if (cover < bestCover || (cover == bestCover && dist >= bestDist)) continue;
                 }
                 best = s;
-                bestAbove = above;
+                bestRank = rank;
                 bestCover = cover;
                 bestDist = dist;
             }

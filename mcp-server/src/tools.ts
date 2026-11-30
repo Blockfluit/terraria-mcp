@@ -1065,7 +1065,12 @@ const TOOLS: ToolDef[] = [
       "Build horizontal rows of platforms (or blocks): bridges over gaps, floors, platform rows to stand or fight on. " +
       "Places tiles from x1 to x2 on row y; rows>1 adds more rows upward at y-spacing, y-2*spacing, ... " +
       "At most 200 tiles per call. Uses `item` if given (a block or platform), else any platform you have, else a cheap block (dirt, stone, wood...). " +
-      "Walks along and stands on what it builds, placing every tile in reach before moving on; " +
+      "Walks along and stands on what it builds. " +
+      "A single row is built RUNNING, the way a player bridges: it keeps moving along the row with the cursor on the row's front tile and places a block every item use (Stone Block: ~6 tiles/s, 200 tiles in ~35 game s in the open), slowing only where the body would step past what is built; " +
+      "with clear_above it mines the corridor ahead in the same flow (pickaxe reach, swaps batched; " +
+      "mining is then the limit, ~4 tiles/s with a Nightmare Pickaxe). " +
+      "Every placement is on the row itself (y): no walk of the task ever builds in the rows above a single row, and result.misplaced counts blocks of ours found above it (should be 0). " +
+      "Other cases (several rows, support columns, the first approach from off the row, a stall) stop and place every tile in reach before moving on; " +
       "the walk itself builds only with the same item (where it bridges ahead along the row, those tiles are the requested item and count as placed); " +
       "uses real placement (needs something to attach to: an adjacent block/platform or a wall). " +
       "A row with nothing to attach to anywhere (an upper row in the open sky) first gets a support column of the same item from its end nearest you straight down to the row below or the ground (at most 50 tiles), like pillaring up to it. " +
@@ -1078,7 +1083,7 @@ const TOOLS: ToolDef[] = [
       "With set_reflexes auto_defend on, it pauses to shoot what comes in reach and to dodge incoming projectiles (Demon sickles), backing off the tip first; " +
       "knocked off over lava with a grappling hook equipped, a reflex hooks the bridge and climbs back (the task resumes); " +
       "in lava with lava immunity it wades out where a shore is in reach (blocks can't be placed into lava). " +
-      "report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?, tipRetreats?}." +
+      "report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?, tipRetreats?, misplaced, placedRunning (tiles placed while running)}." +
       COORDS +
       STARTS_TASK,
     shape: {
@@ -1101,6 +1106,11 @@ const TOOLS: ToolDef[] = [
         .describe("Single row of blocks over lava/a deadly drop: keep one block on the row above the newest tile (moved along as the bridge grows) so a knockback toward the open end stops against it; " +
           "slower. Remove the last one (mine) before throwing anything off the end. " +
           "Default false"),
+      run: z
+        .boolean()
+        .optional()
+        .describe("Single row: build it running (place while moving, default true); " +
+          "false = the old stop-and-place way (stand, place every tile in reach, walk on), about half as fast"),
       seal_liquid: z
         .boolean()
         .optional()
