@@ -103,6 +103,14 @@ public static class Params
     public static string String(JsonElement p, string name) =>
         StringOrNull(p, name) ?? throw Missing(name);
 
+    /// <summary>An item name or an inventory slot number: a string, or an integer (a run_plan step sends {"item": 12}
+    /// as JSON, which a direct MCP call turns into "12"); returned as text for ItemLookup.FindSlot.</summary>
+    public static string ItemOrSlot(JsonElement p, string name) =>
+        !TryGet(p, name, out var v) ? throw Missing(name)
+        : v.ValueKind == JsonValueKind.String ? v.GetString()!
+        : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i) ? i.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        : throw Wrong(name, "an item name or a slot number");
+
     public static string? StringOrNull(JsonElement p, string name) =>
         !TryGet(p, name, out var v) ? null
         : v.ValueKind == JsonValueKind.String ? v.GetString()

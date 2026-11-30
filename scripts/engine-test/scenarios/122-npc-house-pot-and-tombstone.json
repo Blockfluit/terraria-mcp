@@ -1,0 +1,145 @@
+{
+ "name": "a pot and a tombstone inside a housed NPC's room are not protected: collect the pot, mine the grave",
+ "why": "player #12: a pot was refused as protected 'NPC house'; older notes: the bot's own tombstones around town blocked house/chest spots and couldn't be mined. Neither harms a house.",
+ "anchor": {
+  "dx": -2200
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "time": "noon",
+  "x": 175,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "place_tiles": [
+   {
+    "x1": 100,
+    "y1": -30,
+    "x2": 200,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 100,
+    "y1": 1,
+    "x2": 200,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 141,
+    "y2": 0,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 156,
+    "y1": -6,
+    "x2": 156,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 156,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 142,
+    "y1": -5,
+    "x2": 155,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 156,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 144,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": 147,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": 143,
+    "y1": -4,
+    "tile": "Torches"
+   },
+   {
+    "x1": 152,
+    "y1": 0,
+    "tile": "Pots"
+   },
+   {
+    "x1": 150,
+    "y1": 0,
+    "tile": "Tombstones"
+   }
+  ],
+  "despawn": [
+   "Arms Dealer",
+   "Merchant",
+   "Nurse",
+   "Guide"
+  ],
+  "spawn": [
+   {
+    "npc": "Arms Dealer",
+    "x": 145,
+    "y": 0,
+    "home": true
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "collect",
+   "params": {
+    "x": 152,
+    "y": 0
+   },
+   "timeout_s": 40,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 150,
+    "y": 0
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "recent_excludes": []
+ }
+}

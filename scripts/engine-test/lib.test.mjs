@@ -27,6 +27,13 @@ test("countItem and compare", () => {
   assert.throws(() => compare("lots", 1));
 });
 
+test("check slots: the item in an inventory slot, null = empty", () => {
+  const inventory = { hotbar: [{ slot: 0, name: "Nightmare Pickaxe", stack: 1 }], inventory: [{ slot: 12, name: "Stone Block", stack: 9 }] };
+  const seen = { report: null, state: {}, inventory, deathsBefore: 0, deathsAfter: 0 };
+  assert.deepEqual(check({ slots: { 0: "Nightmare Pickaxe", 12: "Stone Block", 3: null } }, seen), []);
+  assert.deepEqual(check({ slots: { 0: "Stone Block" } }, seen), ["slot 0: Nightmare Pickaxe, expected Stone Block"]);
+});
+
 test("check passes and reports each failure", () => {
   const seen = { report: { name: "move_to", status: "succeeded" }, state: { x: 10, y: 5, life: 80, buffs: ["Water Walking"] }, inventory: {}, deathsBefore: 0, deathsAfter: 0 };
   assert.deepEqual(check({ task: "succeeded", near: { x: 11, y: 5 }, alive: true, buff: "water walking", life_min: 50 }, seen), []);

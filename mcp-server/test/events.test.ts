@@ -28,6 +28,15 @@ describe("compactEvents", () => {
     ]);
   });
 
+  it("folds a flood of auto_trash reflexes into one count per item", () => {
+    const t = (name: string, count: number, extra: Record<string, unknown> = {}): ModEvent => ({ event: "reflex", kind: "auto_trash", trashed: name, count, ...extra });
+    const evs: ModEvent[] = [t("Dirt Block", 999), t("Mud Block", 40), hit(5, "Zombie", 95), t("Dirt Block", 30, { times: 25, windowItems: 2000 })];
+    const out = compactEvents(evs);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toEqual({ event: "reflex", kind: "auto_trash", trashed: { "Dirt Block": { times: 25, items: 2000 }, "Mud Block": { times: 1, items: 40 } } });
+    expect(compactEvents([t("Dirt Block", 5)])).toEqual([t("Dirt Block", 5)]);
+  });
+
   it("keeps quick_heal reflexes", () => {
     const heal = { event: "reflex", kind: "quick_heal", item: "Mushroom", lifeBefore: 45, life: 60 };
     expect(compactEvents([defend("Slime"), heal, defendEnd])).toContainEqual(heal);

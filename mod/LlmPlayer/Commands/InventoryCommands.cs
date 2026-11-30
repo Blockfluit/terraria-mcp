@@ -64,7 +64,7 @@ public static class InventoryCommands
         CommandRouter.Register("drop_item", p =>
         {
             var pl = Main.LocalPlayer;
-            int slot = ItemLookup.FindSlot(pl, Params.String(p, "item"));
+            int slot = ItemLookup.FindSlot(pl, Params.ItemOrSlot(p, "item"));
             var it = pl.inventory[slot];
             if (it.favorited) throw new CommandError(ErrorCodes.BadParams, $"{it.Name} is favorited; refusing to drop it");
             if (pl.itemAnimation > 0 && slot == pl.selectedItem)
@@ -147,7 +147,7 @@ public static class InventoryCommands
         CommandRouter.Register("place", p =>
         {
             var pl = Main.LocalPlayer;
-            int slot = ItemLookup.FindSlot(pl, Params.String(p, "item"));
+            int slot = ItemLookup.FindSlot(pl, Params.ItemOrSlot(p, "item"));
             var item = pl.inventory[slot];
             if (item.createTile < 0 && item.createWall <= 0)
                 throw new CommandError(ErrorCodes.BadParams, $"{item.Name} can't be placed");
@@ -197,7 +197,7 @@ public static class InventoryCommands
         CommandRouter.Register("plant", p =>
         {
             var pl = Main.LocalPlayer;
-            int slot = ItemLookup.FindSlot(pl, Params.String(p, "item"));
+            int slot = ItemLookup.FindSlot(pl, Params.ItemOrSlot(p, "item"));
             var item = pl.inventory[slot];
             int soil = LlmPlayer.Core.Observe.GrassSeeds.SoilFor(item.createTile);
             if (soil < 0) throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is not a grass seed (plant takes Jungle Grass Seeds, Grass Seeds, Mushroom Grass Seeds, ...)");
@@ -411,7 +411,7 @@ public static class InventoryCommands
     {
         bool hasItem = Params.Has(p, "item"), hasSlot = Params.Has(p, "slot");
         if (hasItem == hasSlot) throw new CommandError(ErrorCodes.BadParams, "give exactly one of item or slot");
-        if (hasItem) return ItemLookup.FindSlot(pl, Params.String(p, "item"));
+        if (hasItem) return ItemLookup.FindSlot(pl, Params.ItemOrSlot(p, "item"));
         return ItemLookup.FindSlot(pl, Params.Int(p, "slot").ToString());
     }
 

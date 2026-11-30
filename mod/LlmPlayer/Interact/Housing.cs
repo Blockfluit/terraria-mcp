@@ -186,8 +186,7 @@ public static class Housing
 
     private static SiteCell RawCell(int x, int y)
     {
-        foreach (var room in Protection.HouseRooms)
-            if (x >= room.Left && x < room.Right && y >= room.Top && y < room.Bottom) return new SiteCell(SiteTile.NpcHouse);
+        if (Protection.RoomAt(x, y) != null) return new SiteCell(SiteTile.NpcHouse);
         var t = Main.tile[x, y];
         var wall = t.WallType == WallID.None ? WallState.None : Main.wallHouse[t.WallType] ? WallState.House : WallState.Other;
         if (t.HasTile && !t.IsActuated)

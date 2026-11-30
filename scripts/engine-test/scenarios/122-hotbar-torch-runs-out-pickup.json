@@ -1,0 +1,92 @@
+{
+ "name": "hotbar: a torch swapped into the pickaxe's hotbar slot runs out while digging; the pickaxe ends back in slot 0",
+ "why": "player #12: picked-up items landed in hotbar slot 0 and pushed the chosen tool/weapon out (Nightmare Pickaxe moved): a lease swapped a stack into slot 0, the stack ran out, a pickup (a new item object) filled the slot and the restore's 'both still in place' check failed",
+ "anchor": {
+  "dx": -1900,
+  "below_surface": 40
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "time": "midnight",
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "god": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Wooden Bow"
+   },
+   {
+    "name": "Wooden Hammer"
+   },
+   {
+    "name": "Copper Axe"
+   },
+   {
+    "name": "Rope"
+   },
+   {
+    "name": "Wood Platform"
+   },
+   {
+    "name": "Lesser Healing Potion"
+   },
+   {
+    "name": "Mushroom"
+   },
+   {
+    "name": "Acorn"
+   },
+   {
+    "name": "Torch",
+    "count": 1
+   }
+  ],
+  "place_tiles": [
+   {
+    "x1": -50,
+    "y1": -12,
+    "x2": 10,
+    "y2": 8,
+    "tile": "Stone"
+   },
+   {
+    "x1": -1,
+    "y1": -2,
+    "x2": 2,
+    "y2": 0,
+    "clear": true
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 30
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "slots": {
+   "0": "Nightmare Pickaxe"
+  },
+  "inventory": {
+   "Torch": 0,
+   "Stone Block": ">=10"
+  }
+ }
+}

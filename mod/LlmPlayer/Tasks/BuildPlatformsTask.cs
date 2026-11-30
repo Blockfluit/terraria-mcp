@@ -573,8 +573,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         var tile = Main.tile[x, y];
         if (tile.HasTile && !Main.tileCut[tile.TileType])
             return TileClass.IsProtectedType(tile.TileType) ? "protected object" : "occupied";
-        foreach (var room in Protection.HouseRooms)
-            if (x >= room.Left && x < room.Right && y >= room.Top && y < room.Bottom) return "protected (NPC house)";
+        if (Protection.RoomAt(x, y) is { } room) return $"protected ({room.Owner}'s house)";
         return null;
     }
 

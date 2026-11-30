@@ -1,0 +1,137 @@
+{
+ "name": "move_to into an NPC house it can't reach (house on a ledge, no building/digging) fails naming the house and its door",
+ "why": "player #12: move_to to the Arms Dealer's house failed with a bare 'unreachable'; the reason must name the house, that it is never dug into, and the door",
+ "anchor": {
+  "dx": -2200
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "time": "noon",
+  "x": 170,
+  "y": 24,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "place_tiles": [
+   {
+    "x1": 100,
+    "y1": -30,
+    "x2": 200,
+    "y2": 30,
+    "clear": true
+   },
+   {
+    "x1": 141,
+    "y1": 1,
+    "x2": 156,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 100,
+    "y1": 25,
+    "x2": 200,
+    "y2": 27,
+    "tile": "Stone"
+   },
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 141,
+    "y2": 0,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 156,
+    "y1": -6,
+    "x2": 156,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 156,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 142,
+    "y1": -5,
+    "x2": 155,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 156,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 144,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": 147,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": 143,
+    "y1": -4,
+    "tile": "Torches"
+   }
+  ],
+  "despawn": [
+   "Arms Dealer",
+   "Merchant",
+   "Nurse",
+   "Guide"
+  ],
+  "spawn": [
+   {
+    "npc": "Arms Dealer",
+    "x": 148,
+    "y": 0,
+    "home": true
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 148,
+    "y": 0,
+    "allow_dig": false,
+    "allow_build": false,
+    "allow_hook": false
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "reason_contains": "never dug into, so the way in is a door (seen: ("
+ },
+ "print_result": true
+}

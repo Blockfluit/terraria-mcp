@@ -22,7 +22,9 @@ public sealed record TileOp(TileOpKind Kind, int X1, int Y1, int X2, int Y2, str
 
 public sealed record ItemSpec(string Name, int Count);
 
-public sealed record SpawnSpec(string Npc, int X, int Y);
+/// <param name="Home">A town NPC housed at its spawn tile (homeless false, home tile = the floor under it): its house
+/// counts for Protection like a real one.</param>
+public sealed record SpawnSpec(string Npc, int X, int Y, bool Home = false);
 
 /// <summary>A buff to apply (dev_setup <c>buffs</c>): display or internal name, duration in seconds.</summary>
 public sealed record BuffSpec(string Name, int Seconds);
@@ -53,7 +55,7 @@ public sealed record BossSummon(string Display, SummonKind Kind, IReadOnlyList<s
 ///  "forget_map":true,                   forget the revealed map, explore memory and travel trails
 ///  "reveal_map":{"x1":..,"y1":..,"x2":..,"y2":..},   reveal a rectangle of the map (seen in an earlier session)
 ///  "place_tiles":[{"x1":..,"y1":..,"x2":..,"y2":..,"clear":true} | {..,"tile":"Stone","shape":"q"} | {..,"tile":"BloomingHerbs","style":5} | {..,"liquid":"water"}],
-///  "spawn":[{"npc":"King Slime","x":..,"y":..}],
+///  "spawn":[{"npc":"King Slime","x":..,"y":..,"home"?:true}],
 ///  "boss":"Eater of Worlds" | ["The Twins", ...],   summoned the way the game does (<see cref="Summons"/>)
 ///  "god":true|false,                                 life (and breath) refilled every tick, death prevented; hits counted
 ///  "despawn":["Guide"],                             remove every NPC of these names (town NPCs too)
@@ -281,7 +283,7 @@ public static class DevSetup
         var arr = p.GetProperty("spawn");
         if (arr.ValueKind != JsonValueKind.Array) throw Bad("spawn must be an array");
         foreach (var e in arr.EnumerateArray())
-            list.Add(new SpawnSpec(Params.String(e, "npc").Trim(), Params.Int(e, "x"), Params.Int(e, "y")));
+            list.Add(new SpawnSpec(Params.String(e, "npc").Trim(), Params.Int(e, "x"), Params.Int(e, "y"), Params.Bool(e, "home", false)));
         if (list.Count > MaxSpawns) throw Bad($"at most {MaxSpawns} spawns");
         return list;
     }

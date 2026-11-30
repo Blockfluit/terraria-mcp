@@ -18,8 +18,10 @@ public sealed record BedResult(int SpawnX, int SpawnY, string Message);
 public sealed record SleepResult(double SleptSeconds, int WorldMinutes, string ClockStart, string ClockEnd, string WokeBecause,
     bool TargetReached, int Life, int LifeMax);
 
-/// <summary>When to get up again: a cycle position (dawn, dusk, H:MM) and/or a number of game seconds asleep.</summary>
-public readonly record struct SleepSpec(int? TargetPos, string? TargetText, double? Seconds);
+/// <summary>When to get up again: a cycle position (dawn, dusk, H:MM) and/or a number of game seconds asleep.
+/// <paramref name="Next"/>: sleep to the next occurrence even when the target time just passed
+/// (<see cref="SleepRules.JustPassedTicks"/>); without it such a call succeeds at once ("already past dawn").</summary>
+public readonly record struct SleepSpec(int? TargetPos, string? TargetText, double? Seconds, bool Next = false);
 
 /// <summary>
 /// Walk within vanilla interaction reach of a bed and right-click it.
@@ -133,8 +135,18 @@ public sealed class UseBedTask : IGameTask<GameCtx>
         if (NoFastTime() is { } no) return Finish(ctx, GameTaskStatus.Failed, $"sleeping wouldn't make time pass faster: {no}");
         if (HostileNear(p) is { } h) return Finish(ctx, GameTaskStatus.Failed, $"can't sleep with an enemy near: {h}");
         _startPos = _lastPos = CyclePosNow();
-        _targetTicks = spec.TargetPos is { } t ? SleepRules.TicksUntil(_startPos, t) : int.MaxValue;
-        if (_targetTicks == 0) return Finish(ctx, GameTaskStatus.Failed, $"it is already {spec.TargetText}");
+        _targetTicks = spec.TargetPos is { } t ? SleepRules.TicksToSleep(_startPos, t, spec.Next) : int.MaxValue;
+        if (_targetTicks == 0)
+        {
+            // The target is now or passed a little ago (woken early, a plan retry after dawn): don't sleep a whole
+            // cycle to the next one; next: true asks for that.
+            int since = SleepRules.JustPassed(_startPos, spec.TargetPos!.Value) ?? 0;
+            string clock = SleepRules.Clock(_startPos);
+            string why = since == 0 ? $"it is already {spec.TargetText}" : $"already past {spec.TargetText} ({SleepRules.Span(since)} ago, it is {clock})";
+            Result = new SleepResult(0, 0, clock, clock, why, true, p.statLife, p.statLifeMax2);
+            Progress = why;
+            return Finish(ctx, GameTaskStatus.Succeeded, $"{why}; no sleep needed (next: true sleeps to the next {spec.TargetText})");
+        }
         if (p.sleeping.isSleeping) p.sleeping.StopSleeping(p);
         p.sleeping.StartSleeping(p, x, y);
         if (!p.sleeping.isSleeping) return Finish(ctx, GameTaskStatus.Failed, $"couldn't lie down in the {_label}");

@@ -118,6 +118,36 @@ public static class SleepRules
     /// <summary>Game ticks of world time from <paramref name="now"/> forward to <paramref name="target"/> (0 when equal).</summary>
     public static int TicksUntil(int now, int target) => ((target - now) % CycleTicks + CycleTicks) % CycleTicks;
 
+    /// <summary>How long after its target a sleep counts as "already there" (3 in-game hours): a retry or a new call
+    /// shortly after the target time (woken early, a plan retry after dawn) must not sleep a whole cycle to the next
+    /// one unless asked (use_bed next: true).</summary>
+    public const int JustPassedTicks = 3 * 3600;
+
+    /// <summary>World-time ticks since <paramref name="target"/> when it is now or passed at most
+    /// <see cref="JustPassedTicks"/> ago, else null (the target is ahead: sleep to it).</summary>
+    public static int? JustPassed(int now, int target)
+    {
+        int since = TicksUntil(target, now);
+        return since <= JustPassedTicks ? since : null;
+    }
+
+    /// <summary>World-time ticks a sleep toward <paramref name="target"/> lasts from <paramref name="now"/>: 0 when the
+    /// target is now or just passed (<see cref="JustPassed"/>) unless <paramref name="next"/> asks for the next one
+    /// (then a full cycle when it is exactly now).</summary>
+    public static int TicksToSleep(int now, int target, bool next)
+    {
+        if (!next) return JustPassed(now, target) != null ? 0 : TicksUntil(now, target);
+        int t = TicksUntil(now, target);
+        return t == 0 ? CycleTicks : t;
+    }
+
+    /// <summary>"53 in-game minutes" style length of a tick count.</summary>
+    public static string Span(int ticks)
+    {
+        int min = ticks / 60;
+        return min < 60 ? $"{min} in-game minutes" : $"{min / 60.0:0.#} in-game hours";
+    }
+
     /// <summary>World-time ticks between two cycle positions read one update apart (forward, wrapping at the cycle).</summary>
     public static int Advanced(int before, int after) => TicksUntil(before, after);
 

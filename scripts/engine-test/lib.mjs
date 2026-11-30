@@ -41,6 +41,15 @@ export function countItem(inv, name) {
   return n;
 }
 
+/** Name of the item in inventory slot `slot` of a get_inventory result, or undefined when empty. */
+export function slotItem(inv, slot) {
+  for (const v of Object.values(inv ?? {})) {
+    if (!Array.isArray(v)) continue;
+    for (const s of v) if (s && s.slot === slot && typeof s.name === "string") return s.name;
+  }
+  return undefined;
+}
+
 /** Build items a walk can place, from a get_inventory result: {platforms (any "... Platform"), blocks (the cheap blocks
  * walks build with: dirt, mud, stone, ash, clay, wood)}. A report scenario's metrics show how many it used. */
 export function buildItemsOf(inv) {
@@ -151,6 +160,11 @@ export function check(expect = {}, seen) {
   if (expect.life_below !== undefined && state.life >= expect.life_below) f.push(`life ${state.life} >= ${expect.life_below} (expected to be hurt)`);
   if (expect.buff && !(state.buffs ?? []).some((b) => b.toLowerCase() === expect.buff.toLowerCase()))
     f.push(`no buff '${expect.buff}' (buffs: ${(state.buffs ?? []).join(", ") || "none"})`);
+  // slots: {"0": "Nightmare Pickaxe"}: the item in that inventory slot (hotbar 0-9, main 10-49), null = empty.
+  for (const [slot, want] of Object.entries(expect.slots ?? {})) {
+    const got = slotItem(inventory, Number(slot));
+    if ((got ?? null) !== want) f.push(`slot ${slot}: ${got ?? "empty"}, expected ${want ?? "empty"}`);
+  }
   for (const [name, spec] of Object.entries(expect.inventory ?? {})) {
     const n = countItem(inventory, name);
     if (!compare(spec, n)) f.push(`inventory ${name}: ${n}, expected ${spec}`);

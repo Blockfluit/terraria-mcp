@@ -608,6 +608,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
             _descended += Dug(_descend!);
             _descend!.OnCancel(ctx);
             _descend = null;
+            _sidestep = false;
             return Resume(here, "broke into a cave");
         }
         var st = _descend!.Tick(ctx);
@@ -616,10 +617,42 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         string? why = _descend.Reason;
         _descend = null;
         ControlState.Pending = default;
+        if (_sidestep)
+        {
+            // A sideways leg ended (dug through or stopped): try the way down again from where it got to.
+            _sidestep = false;
+            _sideNotes.Add($"{_sideDir.ToString().ToLowerInvariant()} {(st == GameTaskStatus.Succeeded ? "ok" : $"failed ({why})")}");
+            _descendTried = false;
+            return GameTaskStatus.Running;
+        }
         if (st != GameTaskStatus.Succeeded && here.Y <= Main.worldSurface)
-            return Finish(ctx, GameTaskStatus.Failed, $"couldn't get underground: {why ?? "explore down failed"}");
+        {
+            _downFails.Add(why ?? "explore down failed");
+            // No column down from here (a lake or a deep drop under the pocket): dig a leg sideways and try again from
+            // its end, the steered side first, before giving up.
+            var order = CaveTunnel.SidestepOrder(_steer.Direction);
+            if (_sideTries < order.Count)
+            {
+                _sideDir = order[_sideTries++];
+                _sidestep = true;
+                // The second leg goes the other way from the start, past where the first one turned back from.
+                int legTiles = CaveTunnel.SidestepTiles + Math.Abs(here.X - _start!.Value.X);
+                _descend = Explore(_sideDir == SteerDir.Right ? ExploreDirection.Right : ExploreDirection.Left, legTiles);
+                _mode = $"the way down failed ({why}): digging {legTiles} tiles {_sideDir.ToString().ToLowerInvariant()} to try again";
+                RecentEvents.Add($"explore_caves: couldn't get underground at {here} ({why}); trying again {legTiles} tiles {_sideDir.ToString().ToLowerInvariant()}", sticky: true);
+                return GameTaskStatus.Running;
+            }
+            return Finish(ctx, GameTaskStatus.Failed, $"couldn't get underground: {_downFails[0]}"
+                + (_sideNotes.Count > 0 ? $"; sideways legs then the way down again: {string.Join(", ", _sideNotes)}; last: {_downFails[^1]}" : "")
+                + " (dig_shaft at another x, or explore left/right first)");
+        }
         return Resume(here, "looking around");
     }
+
+    private bool _sidestep;
+    private int _sideTries;
+    private SteerDir _sideDir;
+    private readonly List<string> _sideNotes = new(), _downFails = new();
 
     private GameTaskStatus TickTunnel(GameCtx ctx, TilePoint here)
     {

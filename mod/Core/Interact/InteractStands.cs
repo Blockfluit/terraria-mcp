@@ -60,7 +60,8 @@ public static class InteractStands
         return false;
     }
 
-    private static bool Standable(ITileGrid g, TilePoint t)
+    /// <summary>A known body-sized standing spot (feet-left tile <paramref name="t"/>).</summary>
+    public static bool Standable(ITileGrid g, TilePoint t)
     {
         for (int dy = 0; dy < 3; dy++)
             for (int dx = 0; dx < 2; dx++)

@@ -229,6 +229,35 @@ public class EventLogTests
     }
 
     [Fact]
+    public void Upsert_KeepsOneLinePerKey()
+    {
+        var log = new EventLog(capacity: 5);
+        log.Add("killed Zombie");
+        log.Upsert("trash:Dirt Block", "trashed Dirt Block x1");
+        log.Add("picked up Iron Ore");
+        for (int i = 2; i <= 143; i++) log.Upsert("trash:Dirt Block", $"trashed Dirt Block x{i}");
+        log.Upsert("trash:Mud Block", "trashed Mud Block x1");
+        Assert.Equal(new[] { "killed Zombie", "picked up Iron Ore", "trashed Dirt Block x143", "trashed Mud Block x1" }, log.Recent());
+    }
+
+    [Fact]
+    public void RepeatWindow_CountsPerWindow()
+    {
+        var w = new RepeatWindow(3600);
+        var a = w.Note("Dirt Block", 999, 100);
+        Assert.True(a.First);
+        var b = w.Note("Dirt Block", 50, 1000);
+        Assert.False(b.First);
+        Assert.Equal(2, b.Times);
+        Assert.Equal(1049, b.Items);
+        Assert.Equal(15, b.Seconds(1000));
+        Assert.True(w.Note("Mud Block", 10, 1000).First); // keys are separate
+        var c = w.Note("Dirt Block", 7, 100 + 3600); // window over: a new one
+        Assert.True(c.First);
+        Assert.Equal(1, c.Times);
+    }
+
+    [Fact]
     public void StickyDeathLine_SurvivesAFloodOfOtherLines()
     {
         var log = new EventLog(capacity: 5);

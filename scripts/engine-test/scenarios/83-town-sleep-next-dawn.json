@@ -1,0 +1,73 @@
+{
+ "name": "sleep: use_bed until dawn at 5:23 AM with next: true sleeps a whole cycle to the next dawn and gets up there",
+ "why": "next: true asks for the next dawn on purpose (~23 in-game hours, ~280 game s asleep); it must stop AT dawn, not sleep on",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "tile": "Beds"
+   }
+  ],
+  "time": "5:23",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   }
+  ],
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false,
+  "invasion": "none"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 12,
+    "y": -1,
+    "sleep": true,
+    "until": "dawn",
+    "next": true
+   },
+   "timeout_s": 400
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "result": {
+   "worldMinutes": ">=1300",
+   "targetReached": true
+  },
+  "alive": true,
+  "reason_contains": "it is dawn"
+ },
+ "print_result": true
+}

@@ -45,6 +45,56 @@ public class SlotLeaseTests
     }
 
     [Fact]
+    public void Restore_PutsTheHotbarItemBack_WhenTheSwappedInStackRanOutAndAPickupTookItsSlot()
+    {
+        // Player #12: torches from slot 40 were swapped into hotbar slot 0 (the pickaxe went to 40), they ran out, a
+        // picked-up Flipper Potion (a new item object) filled slot 0, and the restore left the pickaxe in slot 40.
+        var inv = Enumerable.Range(0, 58).Select(_ => Air).ToArray();
+        var pick = inv[0] = new It("Nightmare Pickaxe");
+        var torch = inv[40] = new It("Torch");
+        int sel = 0;
+        var lease = new SlotLease<It>();
+        Assert.True(lease.HoldNow(inv, ref sel, 40, false, Empty));
+        Assert.Same(torch, inv[0]);
+        var potion = new It("Flipper Potion");
+        inv[0] = potion; // the torches ran out and a pickup filled the slot
+        lease.Restore(inv, ref sel);
+        Assert.Same(pick, inv[0]);
+        Assert.Same(potion, inv[40]);
+        Assert.Equal(0, sel);
+    }
+
+    [Fact]
+    public void Restore_PutsTheHotbarItemBack_WhenTheSwappedInStackRanOut()
+    {
+        var inv = Enumerable.Range(0, 58).Select(_ => Air).ToArray();
+        var pick = inv[0] = new It("Nightmare Pickaxe");
+        inv[40] = new It("Torch");
+        int sel = 0;
+        var lease = new SlotLease<It>();
+        lease.HoldNow(inv, ref sel, 40, false, Empty);
+        inv[0] = Air; // used up (slot left empty)
+        lease.Restore(inv, ref sel);
+        Assert.Same(pick, inv[0]);
+        Assert.Same(Air, inv[40]);
+    }
+
+    [Fact]
+    public void Restore_LeavesThingsAlone_WhenTheParkedItemWasMoved()
+    {
+        var inv = Enumerable.Range(0, 58).Select(_ => Air).ToArray();
+        var pick = inv[0] = new It("Nightmare Pickaxe");
+        var torch = inv[40] = new It("Torch");
+        int sel = 0;
+        var lease = new SlotLease<It>();
+        lease.HoldNow(inv, ref sel, 40, false, Empty);
+        (inv[40], inv[12]) = (inv[12], inv[40]); // the player moved the pickaxe on purpose
+        lease.Restore(inv, ref sel);
+        Assert.Same(torch, inv[0]);
+        Assert.Same(pick, inv[12]);
+    }
+
+    [Fact]
     public void HoldNow_WaitsForTheSwingToEnd()
     {
         var inv = Inventory(out var pick, out _);

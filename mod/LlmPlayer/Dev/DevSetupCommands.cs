@@ -323,6 +323,13 @@ public static class DevSetupCommands
         foreach (var (spec, type) in npcTypes)
         {
             int id = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("LlmPlayer dev_setup"), spec.X * 16 + 8, (spec.Y + 1) * 16, type);
+            if (spec.Home && id < Main.maxNPCs && Main.npc[id].townNPC)
+            {
+                Main.npc[id].homeless = false;
+                Main.npc[id].homeTileX = spec.X;
+                Main.npc[id].homeTileY = spec.Y + 1;
+                LlmPlayer.Safety.Protection.Refresh();
+            }
             spawned.Add(new { Npc = Lang.GetNPCNameValue(type), Id = id < Main.maxNPCs ? id : -1 });
         }
 

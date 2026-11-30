@@ -43,7 +43,8 @@
    "Merchant",
    "Nurse"
   ],
-  "god": false
+  "god": false,
+  "invasion": "none"
  },
  "settle_s": 1,
  "steps": [

@@ -184,4 +184,12 @@ public class CaveTunnelTests
     [InlineData(250, 250.0, 10)]
     public void DescendsBelowTheSurfaceLayer(int feetY, double surface, int expected) =>
         Assert.Equal(expected, CaveTunnel.DescentDistance(feetY, surface));
+
+    [Fact]
+    public void SidestepsTheSteeredSideFirst()
+    {
+        Assert.Equal(new[] { SteerDir.Left, SteerDir.Right }, CaveTunnel.SidestepOrder(null));
+        Assert.Equal(new[] { SteerDir.Right, SteerDir.Left }, CaveTunnel.SidestepOrder(SteerDir.Right));
+        Assert.Equal(new[] { SteerDir.Left, SteerDir.Right }, CaveTunnel.SidestepOrder(SteerDir.Down));
+    }
 }

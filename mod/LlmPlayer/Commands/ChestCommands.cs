@@ -71,8 +71,8 @@ public static class ChestCommands
             }
             SleepSpec? sleep = null;
             bool wantSleep = Params.Bool(p, "sleep", false);
-            if (!wantSleep && (Params.Has(p, "until") || Params.Has(p, "seconds")))
-                throw new CommandError(ErrorCodes.BadParams, "until / seconds only go with sleep: true");
+            if (!wantSleep && (Params.Has(p, "until") || Params.Has(p, "seconds") || Params.Has(p, "next")))
+                throw new CommandError(ErrorCodes.BadParams, "until / seconds / next only go with sleep: true");
             if (wantSleep)
             {
                 int? target = null;
@@ -90,7 +90,9 @@ public static class ChestCommands
                 if (target == null && secs == null) throw new CommandError(ErrorCodes.BadParams, "sleep: true needs until (dawn, dusk, H:MM) or seconds");
                 if (UseBedTask.NoFastTime() is { } no)
                     throw new CommandError(ErrorCodes.BadParams, $"sleeping wouldn't make time pass faster now: {no}");
-                sleep = new SleepSpec(target, text, secs);
+                bool next = Params.Bool(p, "next", false);
+                if (next && target == null) throw new CommandError(ErrorCodes.BadParams, "next only goes with until");
+                sleep = new SleepSpec(target, text, secs, next);
             }
             var task = new UseBedTask(bed, sleep);
             TaskHost.Start(task);

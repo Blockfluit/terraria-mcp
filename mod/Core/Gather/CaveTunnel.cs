@@ -215,4 +215,14 @@ public static class CaveTunnel
     /// underground.</summary>
     public static int DescentDistance(int feetY, double worldSurface, int margin = 10) =>
         feetY > worldSurface ? 0 : (int)Math.Ceiling(worldSurface) - feetY + margin;
+
+    /// <summary>Length of one sideways leg explore_caves digs when the way down failed (a lake or a drop under every
+    /// column near the start), before trying the way down again from its end.</summary>
+    public const int SidestepTiles = 30;
+
+    /// <summary>The sideways legs to try, in order, when getting underground failed: the steered side first (direction
+    /// left/right), else left then right. Seen in play (player #12): "going underground … no shaft column" from a pocket
+    /// over a lake; one explore left (digging) and explore_caves again worked.</summary>
+    public static IReadOnlyList<SteerDir> SidestepOrder(SteerDir? steer) =>
+        steer == SteerDir.Right ? new[] { SteerDir.Right, SteerDir.Left } : new[] { SteerDir.Left, SteerDir.Right };
 }

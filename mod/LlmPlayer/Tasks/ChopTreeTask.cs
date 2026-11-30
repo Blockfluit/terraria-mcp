@@ -193,7 +193,7 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
             if (!Visibility.IsTileVisible(trunk.X, trunk.Y))
                 throw new CommandError(ErrorCodes.NotVisible, $"the {(cactus ? "cactus" : "trunk")} base {trunk} is not visible");
             if (Protection.IsProtected(trunk.X, trunk.Y))
-                throw new CommandError(ErrorCodes.ProtectedTile, $"the {what} at {trunk} is protected (NPC house or near spawn)");
+                throw new CommandError(ErrorCodes.ProtectedTile, $"the {what} at {trunk} is protected: it {Protection.Why(trunk.X, trunk.Y)}");
             return new TreeTarget(trunk, Array.Empty<TilePoint>(), null);
         }
 
