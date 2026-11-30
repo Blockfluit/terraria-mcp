@@ -748,7 +748,12 @@ public static class CombatKit
     /// (<see cref="StepSafety"/>); jump when blocked by a wall or when <paramref name="wantUp"/>. Jump is pulsed via
     /// <paramref name="lastJump"/> (vanilla needs a release between jumps).
     /// </summary>
-    public static ControlIntent Step(ControlIntent intent, Player p, ITileGrid grid, int dir, bool wantUp, ref bool lastJump)
+    /// <param name="hopWhenStopped">Jump whenever the player stands still (velocity ~0) as it steps, as if blocked. False:
+    /// jump only at a real wall (<see cref="StepSafety.WallAhead"/>): auto-defend's dodge, whose hops the dodge forecast
+    /// decides (every dodge step from a standstill used to start with a hop: hellmobs engine traces, "dodge trail LLLL"
+    /// with the body in the air when the Burning Sphere hit it at a bridge's tip).</param>
+    public static ControlIntent Step(ControlIntent intent, Player p, ITileGrid grid, int dir, bool wantUp, ref bool lastJump,
+        bool hopWhenStopped = true)
     {
         var (sx, sy) = StateReader.StandingTile(p);
         if (dir == 0 || !StepSafety.IsSafe(grid, new TilePoint(sx, sy), dir))
@@ -759,7 +764,7 @@ public static class CombatKit
         intent.Left = dir < 0;
         intent.Right = dir > 0;
         bool onGround = p.velocity.Y == 0f;
-        bool blocked = Math.Abs(p.velocity.X) < 0.1f;
+        bool blocked = Math.Abs(p.velocity.X) < 0.1f && (hopWhenStopped || StepSafety.WallAhead(grid, new TilePoint(sx, sy), dir));
         bool jump = !lastJump && onGround && (blocked || wantUp);
         intent.Jump = jump || (lastJump && p.velocity.Y < 0f); // hold while rising for full height
         lastJump = intent.Jump;

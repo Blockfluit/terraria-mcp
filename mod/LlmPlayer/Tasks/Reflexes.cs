@@ -964,7 +964,7 @@ public static class Reflexes
             _lastJump = false;
             return intent;
         }
-        if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump);
+        if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump, hopWhenStopped: false);
         else intent.Jump = JumpPulse.Next(dodge.Jump, k.OnGround, p.velocity.Y, ref _lastJump);
         return intent;
     }
