@@ -82,10 +82,15 @@ public sealed class SlotLease<T> where T : class
         return true;
     }
 
+    /// <summary>Put the hotbar item we parked at <c>_swapB</c> back into its slot <c>_swapA</c>, whatever <c>_swapA</c> holds
+    /// now: the item we swapped in, or what replaced it after it was used up (vanilla fills an emptied slot with a new
+    /// item object: a picked-up Flipper Potion, a stack of torches). Seen in play (player #12): torches swapped into
+    /// hotbar slot 0 ran out, a pickup landed in slot 0, the old "both still in place" check failed and the Nightmare
+    /// Pickaxe stayed in slot 40 for good. Only skipped when the parked item itself moved (the player rearranged).</summary>
     private void UndoSwap(IList<T> inv)
     {
         if (_swapA < 0) return;
-        if (ReferenceEquals(inv[_swapA], _inA) && ReferenceEquals(inv[_swapB], _inB))
+        if (ReferenceEquals(inv[_swapB], _inB))
             (inv[_swapA], inv[_swapB]) = (inv[_swapB], inv[_swapA]);
         _swapA = _swapB = -1;
         _inA = _inB = null;
