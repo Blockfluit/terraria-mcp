@@ -11,8 +11,13 @@ the Wall of Flesh right there, before you are ready. So a Voodoo Demon must die 
   solid ground). Don't override that with your own aim.
 - Voodoo Demons drift toward you, so standing over solid ground pulls them over solid ground.
 
-## Way 1 — wait on the bridge (passive, measured)
-Best once the Wall of Flesh bridge exists (see docs/bosses/wall-of-flesh.md):
+## Default: hunt (Way 2). Waiting (Way 1) only as a fallback
+Hunting is the default: walking keeps new ground (and the enemies already living there) coming into view, so more
+Voodoo Demons are seen per minute than by standing still, and the time also maps the Underworld for the bridge.
+Wait on the bridge only when walking is unsafe (low life, no potions, no Obsidian Skin near Hellstone).
+
+## Way 1 — wait on the bridge (passive fallback, measured)
+Only once the Wall of Flesh bridge exists (see docs/bosses/wall-of-flesh.md):
 1. Stand on the bridge at least 40 tiles from either end (only stone under you, the lava far below).
 2. `set_reflexes {auto_defend:true, weapon:"Musket", ammo:"Musket Ball", quick_heal_threshold:0.6}`.
 3. Loop `wait {seconds:60}` (or a run_plan of several waits with `stop_on: ["life_below:0.4"]`).
@@ -21,7 +26,7 @@ Best once the Wall of Flesh bridge exists (see docs/bosses/wall-of-flesh.md):
 Measured in tests: 6 dolls in about 140 game minutes of waiting (30–60 minutes per doll is a fair budget), about 30
 Musket Balls and 40–110 damage taken per minute.
 
-## Way 2 — hunt (active, faster when the bridge isn't built yet)
+## Way 2 — hunt (active, the default)
 1. Walk the Underworld floor on solid ground (ash, the bridge, ruined houses' roofs — not Hellstone without Obsidian
    Skin) with auto-defend on.
 2. Every so often check `get_entities` for a "Voodoo Demon".
@@ -29,8 +34,9 @@ Musket Balls and 40–110 damage taken per minute.
    `attack {target:<its entity id>, weapon:"Musket", ammo:"Musket Ball"}` — the attack holds fire while it is over
    lava and shoots once it is over solid ground.
 4. After the kill: `pick_up_items {items:["Guide Voodoo Doll"]}` at once (Demons and Fire Imps keep coming).
-Batch it: a run_plan of "move_to next stretch → wait 30 s" steps covers ground while auto-defend fights; append more
-stretches before the plan runs dry.
+Batch it: a run_plan of move_to steps along the floor (stretches of 40–80 tiles, back and forth over known solid
+ground and along the bridge) covers ground while auto-defend fights; append more stretches before the plan runs dry.
+Don't pause between stretches — keep walking. Turn back at lava you can't cross on solid ground.
 
 ## Keep the doll safe
 - Never carry it near lava you might fall into, never `drop_item` it except for the summon, and leave it unfavorited
