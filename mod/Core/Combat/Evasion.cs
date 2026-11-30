@@ -9,12 +9,26 @@ namespace LlmPlayer.Core.Combat;
 /// tiles/tick² (0 for flyers); <see cref="MaxFall"/> caps its fall speed. <see cref="GroundFriction"/>: the factor its
 /// horizontal speed is multiplied by each tick it rests on the floor (1 = keeps sliding; slimes and King Slime 0.8).
 /// <see cref="MoveTicks"/>: it keeps its velocity this many ticks, then slows by <see cref="DashSlow"/> a tick (a dash
-/// that ends; default: forever).
+/// that ends; default: forever). <see cref="Growth"/>: its speed is multiplied by this each tick (a Demon Sickle
+/// speeding up along its line, 0.2 → 12 px/tick), up to <see cref="MaxSpeedTiles"/>; 1 = steady.
 /// </summary>
 public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float HalfH, float VX, float VY,
-    float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue)
+    float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue, float Growth = 1f)
 {
     public const float DashSlow = 0.9f;
+
+    /// <summary>A speeding-up shot is forecast up to this speed (tiles/tick; 16 px/tick, about the fastest
+    /// vanilla hostile shots).</summary>
+    public const float MaxSpeedTiles = 1f;
+
+    /// <summary>The velocity one tick on under <see cref="Growth"/> (unchanged when steady).</summary>
+    public static (float VX, float VY) Grow(float vx, float vy, float growth)
+    {
+        if (growth == 1f) return (vx, vy);
+        float sp = MathF.Sqrt(vx * vx + vy * vy);
+        float k = sp * growth > MaxSpeedTiles ? (sp > 0f ? MathF.Max(1f, MaxSpeedTiles / sp) : 1f) : growth;
+        return (vx * k, vy * k);
+    }
 }
 
 /// <summary>One way to move for the next fraction of a second: run left/right/stand, with or without a jump, or
@@ -114,6 +128,7 @@ public static class ContactPredictor
             }
 
             if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
+            if (e.Growth != 1f) (evx, evy) = EnemyMotion.Grow(evx, evy, e.Growth);
             if (enemyGrounded) evx *= e.GroundFriction;
             else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
             ex += evx;
@@ -166,6 +181,7 @@ public static class ContactPredictor
             else if (body.Vy == 0f && bottom >= floorBottom - 0.001f) body.OnGround = true;
 
             if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
+            if (e.Growth != 1f) (evx, evy) = EnemyMotion.Grow(evx, evy, e.Growth);
             if (enemyGrounded) evx *= e.GroundFriction;
             else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
             ex += evx;

@@ -369,6 +369,7 @@ export function benchRow(label, seen) {
     shotsNear: g.shotsNear ?? null,
     lavaEntries: g.lavaEntries ?? null,
     projKinds: g.projKinds ?? null,
+    hitCtx: g.hitCtx ?? null,
     // dev_status.god: damage dealt to every NPC, and the weapon uptime (share of hittable ticks with the weapon in use).
     damageDealt: g.damageDealt ?? null,
     uptime: g.uptime ?? null,

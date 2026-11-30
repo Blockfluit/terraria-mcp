@@ -34,13 +34,14 @@ public static class ProjectileThreats
     /// <see cref="EnemyMotion.Gravity"/>, tiles/tick², capped at <see cref="EnemyMotion.MaxFall"/>), tick by tick.</summary>
     public static (float Ticks, float MissTiles) ClosestApproach(in EnemyMotion p, float playerCx, float playerCy)
     {
-        if (p.Gravity <= 0f) return ClosestApproach(p.CX - playerCx, p.CY - playerCy, p.VX, p.VY);
-        float x = p.CX - playerCx, y = p.CY - playerCy, vy = p.VY;
+        if (p.Gravity <= 0f && p.Growth == 1f) return ClosestApproach(p.CX - playerCx, p.CY - playerCy, p.VX, p.VY);
+        float x = p.CX - playerCx, y = p.CY - playerCy, vx = p.VX, vy = p.VY;
         float best = MathF.Sqrt(x * x + y * y), bestT = 0f;
         for (int t = 1; t <= HorizonTicks; t++)
         {
-            vy = Math.Min(vy + p.Gravity, Math.Max(p.MaxFall, p.VY));
-            x += p.VX;
+            if (p.Gravity > 0f) vy = Math.Min(vy + p.Gravity, Math.Max(p.MaxFall, p.VY));
+            (vx, vy) = EnemyMotion.Grow(vx, vy, p.Growth);
+            x += vx;
             y += vy;
             float d = MathF.Sqrt(x * x + y * y);
             if (d < best)
@@ -81,4 +82,21 @@ public static class ProjectileThreats
 
     /// <summary>0.5 px/tick² in tiles: more than any arrow-like gravity (0.1-0.4 px/tick²).</summary>
     public const float MaxGravity = 0.5f / 16f;
+
+    /// <summary>A shot's speed-up factor per tick from its velocity now and one tick ago: the ratio of the speeds when it
+    /// keeps its heading (within ~8°) and speeds up by more than 0.5 % and at most <see cref="MaxGrowth"/>; else 1.
+    /// A Demon Sickle starts at 0.2 px/tick and speeds up to ~12 (measured in the engine): forecast as steady it looked
+    /// harmless until it was too fast to dodge.</summary>
+    public static float EstimateGrowth(float vx, float vy, float lastVx, float lastVy)
+    {
+        float sp = MathF.Sqrt(vx * vx + vy * vy), last = MathF.Sqrt(lastVx * lastVx + lastVy * lastVy);
+        if (last < 1e-4f || sp <= last) return 1f;
+        float cos = (vx * lastVx + vy * lastVy) / (sp * last);
+        if (cos < 0.99f) return 1f;
+        float r = sp / last;
+        return r > 1.005f && r <= MaxGrowth ? r : 1f;
+    }
+
+    /// <summary>Speed-ups above this per tick are not a steady acceleration (a turn, a bounce, a fresh shot).</summary>
+    public const float MaxGrowth = 1.3f;
 }

@@ -155,13 +155,36 @@ public static class CombatKit
         new((int)MathF.Floor(pos.X / 16f), (int)MathF.Floor(pos.Y / 16f),
             (int)MathF.Floor((pos.X + Math.Max(1, w) - 1) / 16f), (int)MathF.Floor((pos.Y + Math.Max(1, h) - 1) / 16f));
 
-    /// <summary>Shooters whose projectiles pass through tiles: Demons' and Voodoo Demons' sickles, Fire Imps' burning
-    /// spheres, Goblin Sorcerers' Chaos Balls, Dark Casters' water bolts.</summary>
-    public static bool ShotsPassTiles(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp
-        or NPCID.GoblinSorcerer or NPCID.DarkCaster;
+    /// <summary>Shooters whose shots pass through tiles: Fire Imps' Burning Spheres, Goblin Sorcerers' Chaos Balls,
+    /// Dark Casters' Water Spheres (all three are 1-life NPCs flying through blocks, <see cref="IsShotNpc"/>).</summary>
+    public static bool ShotsPassTiles(NPC n) => n.type is NPCID.FireImp or NPCID.GoblinSorcerer or NPCID.DarkCaster;
 
-    /// <summary>Shooters of tile-bound arrows: a threat with a clear line to the player (Collision.CanHit).</summary>
-    public static bool LosShooter(NPC n) => n.type is NPCID.GoblinArcher or NPCID.SkeletonArcher or NPCID.ElfArcher;
+    /// <summary>Shooters of tile-bound shots: a threat with a clear line to the player (Collision.CanHit). Demons and
+    /// Voodoo Demons too: their Demon Sickles are stopped by any block and a Demon doesn't fire while blocked (wiki;
+    /// measured in the engine, hellmobs benchmarks: the sickle projectile collides with tiles), so a wall or a shelter
+    /// between it and the player keeps it out (they used to count as firing through blocks).</summary>
+    public static bool LosShooter(NPC n) => n.type is NPCID.GoblinArcher or NPCID.SkeletonArcher or NPCID.ElfArcher
+        or NPCID.Demon or NPCID.VoodooDemon;
+
+    /// <summary>A caster's shot that is an NPC, not a projectile: the Fire Imp's Burning Sphere, the Goblin Sorcerer's
+    /// Chaos Ball, the Dark Caster's Water Sphere. 1 life (so never a target, <see cref="TargetRules"/>), flies straight
+    /// through blocks, hurts on contact. Measured in the engine (hellmobs benchmarks): the hits came as NPC contact hits
+    /// "Burning Sphere", and the projectile dodge never saw them (it reads Main.projectile only): auto-defend dodged them
+    /// only once one was within <see cref="ThreatRules.DangerTiles"/>. They are forecast like projectiles now
+    /// (<see cref="ShotNpcs"/>).</summary>
+    public static bool IsShotNpc(NPC n) => n.type is NPCID.BurningSphere or NPCID.ChaosBall or NPCID.WaterSphere;
+
+    /// <summary>Every visible shot NPC (<see cref="IsShotNpc"/>) as <see cref="EnemyMotion"/> (tiles), for the projectile
+    /// dodge (<see cref="ProjectileThreats"/>). Fair: on screen and visible.</summary>
+    public static List<EnemyMotion> ShotNpcs(Player p, ScreenRect screen)
+    {
+        var list = new List<EnemyMotion>();
+        foreach (var n in Main.npc)
+            if (n.active && IsShotNpc(n) && n.damage > 0 && Visibility.IsEntityVisible(n, screen, p))
+                list.Add(new EnemyMotion(n.Center.X / 16f, n.Center.Y / 16f, n.width / 32f, n.height / 32f,
+                    n.velocity.X / 16f, n.velocity.Y / 16f, 0f, MaxFall: 1f, GroundFriction: 0f));
+        return list;
+    }
 
     /// <summary>Does this hostile get through a closed door (wiki, Fighter AI: most fighters always, zombies and
     /// skeletons only during a Blood Moon; the Goblin Peon breaks it)? Every walker counts during a Blood Moon.</summary>
@@ -208,7 +231,7 @@ public static class CombatKit
     /// <summary>Every visible hostile projectile that does damage, as <see cref="EnemyMotion"/> (tiles), with its fall
     /// estimated from last tick's vertical speed (<paramref name="seen"/>: the caller's per-projectile memory, sized
     /// Main.maxProjectiles + 1; stingers drop after a few ticks). Fair: only projectiles on screen and lit.</summary>
-    public static List<EnemyMotion> HostileShots(Player p, (uint Tick, int Type, int Identity, float VY)[] seen, ScreenRect screen)
+    public static List<EnemyMotion> HostileShots(Player p, (uint Tick, int Type, int Identity, float VX, float VY)[] seen, ScreenRect screen)
     {
         var shots = new List<EnemyMotion>();
         foreach (var pr in Main.projectile)
@@ -217,12 +240,14 @@ public static class CombatKit
             // Lasers (Moon Lord's Phantasmal Deathray) hurt along a beam, not at their origin: BeamThreat handles them.
             if (IsBeam(pr.type)) continue;
             var last = seen[pr.whoAmI];
-            float vy = pr.velocity.Y / 16f;
-            float g = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity
-                ? ProjectileThreats.EstimateGravity(vy, last.VY) : 0f;
-            seen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vy);
+            float vx = pr.velocity.X / 16f, vy = pr.velocity.Y / 16f;
+            bool tracked = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity;
+            float g = tracked ? ProjectileThreats.EstimateGravity(vy, last.VY) : 0f;
+            // Speeding up along its line (a Demon Sickle: 0.2 → 12 px/tick): forecast the speed-up too.
+            float growth = tracked && g == 0f ? ProjectileThreats.EstimateGrowth(vx, vy, last.VX, last.VY) : 1f;
+            seen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vx, vy);
             shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
-                pr.velocity.X / 16f, vy, g, MaxFall: 1f, GroundFriction: 0f));
+                vx, vy, g, MaxFall: 1f, GroundFriction: 0f, Growth: growth));
         }
         return shots;
     }
@@ -239,10 +264,12 @@ public static class CombatKit
         || IsCaster(n);
 
     /// <summary>Casters that teleport next to the player and fire through blocks, frail and stopped by any hit: the Goblin
-    /// Sorcerer (40 life; a hit cancels its Chaos Ball volley until its next teleport, wiki) and the Dungeon's Dark Caster.
-    /// They come first (<see cref="ThreatRules.CasterPriorityTiles"/>): in the engine scenario a box beside a goblin
-    /// crowd died to Chaos Balls (42-56 hits) while the sword only reached the melee goblins.</summary>
-    public static bool IsCaster(NPC n) => n.type is NPCID.GoblinSorcerer or NPCID.DarkCaster;
+    /// Sorcerer (40 life; a hit cancels its Chaos Ball volley until its next teleport, wiki), the Dungeon's Dark Caster
+    /// and the Underworld's Fire Imp (70 life, 16 defense; it teleports within ~20 tiles every ~11 s and casts three
+    /// Burning Spheres through blocks, 2 s wind-up then one every 1.67 s; a hit stops the volley until its next
+    /// teleport, wiki). They come first (<see cref="ThreatRules.CasterPriorityTiles"/>): in the engine scenario a box
+    /// beside a goblin crowd died to Chaos Balls (42-56 hits) while the sword only reached the melee goblins.</summary>
+    public static bool IsCaster(NPC n) => n.type is NPCID.GoblinSorcerer or NPCID.DarkCaster or NPCID.FireImp;
 
     /// <summary>Hostiles this close (tiles) are forecast by auto-defend's evasion.</summary>
     public const float DodgeTiles = 16f;
@@ -268,7 +295,7 @@ public static class CombatKit
         int unreachable = 0;
         foreach (var n in Main.npc)
         {
-            if (!n.active || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            if (!n.active || IsShotNpc(n) || !Visibility.IsEntityVisible(n, screen, p)) continue;
             var traits = Traits(n);
             bool attackable = TargetRules.IsAttackable(traits);
             // Can't be hurt but hurts on contact (a Tortured Soul): dodged and kept off a rim, never shot at.
@@ -462,6 +489,15 @@ public static class CombatKit
 
     /// <param name="VX">The projectile's velocity at impact (px/tick).</param>
     public readonly record struct ShotHit(uint Tick, string Name, int FromDir, int X, int Y, float VX, float VY);
+
+    /// <summary>A shot NPC (<see cref="IsShotNpc"/>: a Burning Sphere) hit the player: counts as a ranged hit for
+    /// <see cref="UnderFire"/>, like a projectile's.</summary>
+    internal static void RecordShotHit(NPC n)
+    {
+        int from = n.velocity.X > 0.5f ? -1 : n.velocity.X < -0.5f ? 1 : 0;
+        LastShotHit = new ShotHit(Main.GameUpdateCount, n.GivenOrTypeName, from, (int)(n.Center.X / 16f), (int)(n.Center.Y / 16f),
+            n.velocity.X, n.velocity.Y);
+    }
 
     internal static void RecordShotHit(Projectile pr)
     {
@@ -752,6 +788,13 @@ public sealed class CombatContactTracker : ModPlayer
     {
         if (Player.whoAmI == Main.myPlayer)
         {
+            if (CombatKit.IsShotNpc(npc))
+            {
+                // A Burning Sphere is a shot, not a body: no "attacker" priority for its slot, a ranged hit for UnderFire.
+                CombatKit.RecordShotHit(npc);
+                Reflexes.NoteSiegeHit(Player, npc.GivenOrTypeName);
+                return;
+            }
             CombatKit.RecordContact(npc);
             Reflexes.NoteSiegeHit(Player, npc.GivenOrTypeName);
         }

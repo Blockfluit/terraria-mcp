@@ -79,6 +79,10 @@ namespace LlmPlayer.Tasks;
 public static class Reflexes
 {
     private static readonly ReflexArbiter Arbiter = new();
+
+    /// <summary>Auto-defend holds the controls now / its dodge is running (dev measurements: the context of a hit).</summary>
+    public static bool DefendingNow => Arbiter.Defending;
+    public static bool EvadingNow => _evasion.Evading;
     private static HeldItemLease _lease = new();
     private static Weapon? _weapon;
     private static WeaponLoadout _loadout = NewLoadout(null, null);
@@ -129,7 +133,7 @@ public static class Reflexes
     private static int _targetId = -1;
     private static bool _lastUse, _lastJump;
     private static readonly Evasion _evasion = new();
-    private static readonly (uint Tick, int Type, int Identity, float VY)[] _shotSeen = new (uint, int, int, float)[Main.maxProjectiles + 1];
+    private static readonly (uint Tick, int Type, int Identity, float VX, float VY)[] _shotSeen = new (uint, int, int, float, float)[Main.maxProjectiles + 1];
     private const int MaxDodgeOthers = 12;
 
     /// <summary>Dodges auto-defend started since the game started.</summary>
@@ -190,13 +194,16 @@ public static class Reflexes
             _scanView = view;
         }
 
-        // Hostile projectiles about to pass through the player (a Demon's sickles, a Fire Imp's burning spheres, fired
-        // from beyond the weapon's reach and through blocks): the defence takes over to dodge them too.
+        // Hostile shots about to pass through the player (a Demon's sickles, a Fire Imp's Burning Spheres, which are
+        // NPCs flying through blocks: CombatKit.ShotNpcs): the defence takes over to dodge them too.
         List<EnemyMotion>? incoming = null;
         if (cfg.AutoDefend && phase != TaskPhase.Busy && _weapon != null)
         {
             using var shots = Observe.Perf.Measure("reflex.hostile_shots");
-            incoming = ProjectileThreats.Select(CombatKit.HostileShots(p, _shotSeen, Observe.Visibility.Screen), p.Center.X / 16f, p.Center.Y / 16f);
+            var screen = Observe.Visibility.Screen;
+            var all = CombatKit.HostileShots(p, _shotSeen, screen);
+            all.AddRange(CombatKit.ShotNpcs(p, screen));
+            incoming = ProjectileThreats.Select(all, p.Center.X / 16f, p.Center.Y / 16f);
             if (incoming.Count == 0) incoming = null;
         }
 
@@ -223,7 +230,9 @@ public static class Reflexes
         if (stall.Released) StallReleased(task, view, nearestName);
         if (stall.Reengaged)
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_reengaged", Name = nearestName, Distance = MathF.Round(nearest, 1), Paused = task?.Name });
-        if (stall.Suppress) engaged = false;
+        // A shot on its way in is always dodged, even when the stall guard lets the task go on: it passes in a moment
+        // (before, Burning Spheres from an Imp behind a rock hit the bridge builder once the guard had released it).
+        if (stall.Suppress) engaged = incoming != null;
 
         float healAt = HealThreshold;
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
@@ -919,8 +928,10 @@ public static class Reflexes
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
         var others = new List<EnemyMotion>();
+        // The nearest ones first: a Bone Serpent's 14-20 segments filled the cap in slot order, so the segments about to
+        // touch the player could be left out of the forecast while far ones were in.
         if (nearby != null)
-            foreach (var n in nearby)
+            foreach (var n in nearby.OrderBy(n => CombatKit.Offset(p, n).LengthSquared()))
                 if (n.whoAmI != main?.whoAmI && others.Count < MaxDodgeOthers) others.Add(CombatKit.Motion(n));
         // The soonest incoming shot stands in for the main threat when no hostile is near (a sickle from afar).
         var mainMotion = main != null ? CombatKit.Motion(main) : incoming![0];

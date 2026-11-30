@@ -141,7 +141,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private readonly TargetPart _targetPart;
     private readonly SpinDetector _spin = new();
     private readonly bool _dodgeShots;
-    private readonly (uint Tick, int Type, int Identity, float VY)[] _shotSeen = new (uint, int, int, float)[Main.maxProjectiles + 1];
+    private readonly (uint Tick, int Type, int Identity, float VX, float VY)[] _shotSeen = new (uint, int, int, float, float)[Main.maxProjectiles + 1];
 
     public string Name => "attack";
     public string? Reason { get; private set; }

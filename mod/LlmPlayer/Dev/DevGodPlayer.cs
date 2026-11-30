@@ -30,6 +30,7 @@ public sealed class DevGodPlayer : ModPlayer
     private static readonly Dictionary<string, HashSet<int>> _shotsNear = new();
     private static readonly Dictionary<string, int> _shotHits = new();
     private static int _lavaEntries;
+    private static readonly Dictionary<string, int> _hitCtx = new();
     // Every hostile projectile type seen on screen (dev measurement): tileCollide, aiStyle, slowest/fastest px/tick, count.
     private static readonly Dictionary<string, (bool TileCollide, int Ai, float Min, float Max, HashSet<int> Ids)> _projKinds = new();
     private static bool _wasInLava;
@@ -48,6 +49,7 @@ public sealed class DevGodPlayer : ModPlayer
         _shotsNear.Clear();
         _shotHits.Clear();
         _projKinds.Clear();
+        _hitCtx.Clear();
         _lavaEntries = 0;
         _wasInLava = false;
         _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
@@ -95,6 +97,8 @@ public sealed class DevGodPlayer : ModPlayer
         ShotsNear = _shotsNear.Count == 0 ? null
             : string.Join(", ", _shotsNear.OrderByDescending(kv => kv.Value.Count).Select(kv => $"{kv.Key} {_shotHits.GetValueOrDefault(kv.Key)}/{kv.Value.Count}")),
         LavaEntries = _lavaEntries,
+        // "Burning Sphere: build_platforms defend dodge 2" = hits by source while doing what (task, defending, dodging).
+        HitCtx = _hitCtx.Count == 0 ? null : string.Join(", ", _hitCtx.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
         ProjKinds = _projKinds.Count == 0 ? null : string.Join(", ", _projKinds.Select(kv =>
             $"{kv.Key} x{kv.Value.Ids.Count} ai{kv.Value.Ai} {(kv.Value.TileCollide ? "stopped by tiles" : "through tiles")} {kv.Value.Min:0.0}-{kv.Value.Max:0.0} px/t")),
     };
@@ -102,7 +106,7 @@ public sealed class DevGodPlayer : ModPlayer
     private static bool AnySeenAlive()
     {
         for (int i = 0; i < Main.maxNPCs; i++)
-            if (_firstSeen[i].Tick != 0 && Main.npc[i].active && Main.npc[i].type == _firstSeen[i].Type) return true;
+            if (_firstSeen[i].Tick != 0 && Main.npc[i].active && Main.npc[i].type == _firstSeen[i].Type && !LlmPlayer.Tasks.CombatKit.IsShotNpc(Main.npc[i])) return true;
         return false;
     }
 
@@ -110,7 +114,7 @@ public sealed class DevGodPlayer : ModPlayer
     {
         var alive = new Dictionary<string, int>();
         for (int i = 0; i < Main.maxNPCs; i++)
-            if (_firstSeen[i].Tick != 0 && Main.npc[i].active && Main.npc[i].type == _firstSeen[i].Type)
+            if (_firstSeen[i].Tick != 0 && Main.npc[i].active && Main.npc[i].type == _firstSeen[i].Type && !LlmPlayer.Tasks.CombatKit.IsShotNpc(Main.npc[i]))
                 alive[Main.npc[i].TypeName] = alive.GetValueOrDefault(Main.npc[i].TypeName) + 1;
         foreach (var name in _killSeconds.Keys.Union(alive.Keys).OrderBy(n => n))
         {
@@ -127,7 +131,7 @@ public sealed class DevGodPlayer : ModPlayer
         if (npc.whoAmI < 0 || npc.whoAmI >= Main.maxNPCs) return;
         var (type, tick) = _firstSeen[npc.whoAmI];
         _firstSeen[npc.whoAmI] = default;
-        if (tick == 0 || type != npc.type || npc.townNPC || npc.friendly || Main.GameUpdateCount < tick) return;
+        if (tick == 0 || type != npc.type || npc.townNPC || npc.friendly || Main.GameUpdateCount < tick || LlmPlayer.Tasks.CombatKit.IsShotNpc(npc)) return;
         // A worm's body/tail segment dies with its head: only the head (or a lone NPC) counts.
         if (npc.realLife >= 0 && npc.realLife != npc.whoAmI) return;
         if (!_killSeconds.TryGetValue(npc.TypeName, out var l)) _killSeconds[npc.TypeName] = l = new List<double>();
@@ -141,12 +145,21 @@ public sealed class DevGodPlayer : ModPlayer
         {
             var n = Main.npc[i];
             if (!n.active) { _firstSeen[i] = default; continue; }
-            if (n.friendly || n.townNPC || n.lifeMax <= 5) continue;
+            if (n.friendly || n.townNPC || (n.lifeMax <= 5 && !LlmPlayer.Tasks.CombatKit.IsShotNpc(n))) continue;
             if (n.realLife >= 0 && n.realLife != i) continue;
             if (_firstSeen[i].Tick != 0 && _firstSeen[i].Type == n.type) continue;
             if (Visibility.IsEntityVisible(n, screen, p)) _firstSeen[i] = (n.type, Main.GameUpdateCount == 0 ? 1u : Main.GameUpdateCount);
         }
         var c = p.Center;
+        // Shot NPCs (a Fire Imp's Burning Sphere): counted near like projectiles, keyed by slot and first-seen tick.
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            var n = Main.npc[i];
+            if (!n.active || !LlmPlayer.Tasks.CombatKit.IsShotNpc(n)) continue;
+            if (Vector2.Distance(n.Center, c) > 4f * 16f) continue;
+            if (!_shotsNear.TryGetValue(n.TypeName, out var set)) _shotsNear[n.TypeName] = set = new HashSet<int>();
+            set.Add(i * 1_000_003 + (int)_firstSeen[i].Tick);
+        }
         foreach (var pr in Main.projectile)
         {
             if (!pr.active || !pr.hostile || pr.damage <= 0) continue;
@@ -208,6 +221,14 @@ public sealed class DevGodPlayer : ModPlayer
             : src.SourceProjectileType > 0 ? "projectile " + Lang.GetProjectileName(src.SourceProjectileType).Value
             : "other";
         HitsBy[by] = HitsBy.GetValueOrDefault(by) + 1;
+        if (src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs && LlmPlayer.Tasks.CombatKit.IsShotNpc(Main.npc[src.SourceNPCIndex]))
+        {
+            int i = src.SourceNPCIndex;
+            string sn = Main.npc[i].TypeName;
+            _shotHits[sn] = _shotHits.GetValueOrDefault(sn) + 1;
+            if (!_shotsNear.TryGetValue(sn, out var set)) _shotsNear[sn] = set = new HashSet<int>();
+            set.Add(i * 1_000_003 + (int)_firstSeen[i].Tick);
+        }
         if (src.SourceProjectileType > 0)
         {
             string pn = Lang.GetProjectileName(src.SourceProjectileType).Value;
@@ -216,11 +237,16 @@ public sealed class DevGodPlayer : ModPlayer
             if (!_shotsNear.TryGetValue(pn, out var set)) _shotsNear[pn] = set = new HashSet<int>();
             if (src.SourceProjectileLocalIndex >= 0 && src.SourceProjectileLocalIndex < Main.maxProjectiles) set.Add(Main.projectile[src.SourceProjectileLocalIndex].identity);
         }
+        string ctx = $"{LlmPlayer.Tasks.TaskHost.Runner.Current?.Name ?? "idle"}{(LlmPlayer.Tasks.Reflexes.DefendingNow ? " defend" : "")}{(LlmPlayer.Tasks.Reflexes.EvadingNow ? " dodge" : "")}";
+        string hk = $"{by.Replace("projectile ", "")}: {ctx}";
+        _hitCtx[hk] = _hitCtx.GetValueOrDefault(hk) + 1;
         if (_lastHits.Count >= 10) _lastHits.RemoveAt(0);
         _lastHits.Add(new
         {
             info.Damage,
             Source = info.DamageSource.GetDeathText(Player.name).ToString(),
+            // What the bot was doing: the task, auto-defend holding the controls, its dodge running.
+            Ctx = ctx,
             X = (int)(Player.position.X / 16f), Y = (int)((Player.position.Y + Player.height) / 16f) - 1,
         });
     }
