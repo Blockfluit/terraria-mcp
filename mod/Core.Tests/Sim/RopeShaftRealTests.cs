@@ -118,4 +118,28 @@ public class RopeShaftRealTests(ITestOutputHelper output)
         Assert.InRange(sim.Ticks, 0, 51 * 11); // the physical floor is ~10 ticks a row
         Assert.DoesNotContain(run.Events, e => e.Contains("stuck"));
     }
+
+    /// <summary>move_to's express from the lip: the long ride RopeExpress picks there (column 4142), driven in the sim.</summary>
+    [Fact]
+    public void Express_FromTheLip_GrabsAndRides()
+    {
+        var g = Grid();
+        var here = P(4141, 1418);
+        var ride = RopeExpress.Pick(g, here, P(4133, 2176), FallBreak.SafeFallRows(0), Ropes);
+        Assert.NotNull(ride);
+        output.WriteLine($"ride col {ride!.Col + OX} hang {ride.Hang + OX} feet {ride.HangFeet + OY} exit {W(ride.Exit)}");
+        var sim = new MiniPhysics(g, here) { Ropes = Ropes };
+        var rr = new RopeRide(ride.Col, ride.Hang, ride.HangFeet, ride.Exit) { SafeFall = FallBreak.SafeFallRows(0), RopeItems = Ropes };
+        RideStatus st = RideStatus.Running;
+        for (int t = 0; t < 3000 && st == RideStatus.Running; t++)
+        {
+            var intent = default(ControlIntent);
+            st = rr.Tick(sim.Kinematics, g, ref intent);
+            if (Environment.GetEnvironmentVariable("SIM_TICKS") != null) output.WriteLine($"{sim} {rr.Phase} U{intent.Up} D{intent.Down} L{intent.Left} R{intent.Right} J{intent.Jump}");
+            sim.Step(intent, rr.WantsRope ? SimTool.Rope : SimTool.None);
+        }
+        output.WriteLine($"{st} {rr.Failure} at {W(sim.StandingTile)} hurt {sim.Hurt}");
+        Assert.Equal(RideStatus.Arrived, st);
+        Assert.Null(sim.Hurt);
+    }
 }
