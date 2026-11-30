@@ -142,6 +142,9 @@ public static class CombatKit
             () => WalkReach(p, n));
     }
 
+    /// <summary>Can the hostile's body get to the player (the reach search alone: no shots, contact or boss rule)?</summary>
+    public static bool BodyCanReach(Player p, NPC n) => n.noTileCollide || WalkReach(p, n) != ReachWhy.None;
+
     private static ReachWhy WalkReach(Player p, NPC n)
     {
         int id = n.whoAmI;

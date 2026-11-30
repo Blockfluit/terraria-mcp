@@ -120,7 +120,7 @@
    }
   ]
  },
- "settle_s": 0,
+ "settle_s": 1,
  "report": true,
  "steps": [
   {
