@@ -1,0 +1,97 @@
+{
+ "name": "run_plan: drop_item with a numeric slot (item: 2) works inside a plan, as in a direct call",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "drop_item",
+      "params": {
+       "item": 2,
+       "trash": true
+      }
+     },
+     {
+      "method": "drop_item",
+      "params": {
+       "item": "3",
+       "count": 4,
+       "trash": true
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "plan_steps": [
+   "done:drop_item",
+   "done:drop_item",
+   "done:wait"
+  ],
+  "inventory": {
+   "Wood": 0,
+   "Gel": 10,
+   "Stone Block": 6
+  }
+ },
+ "why": "player #12: drop_item {item: 12} inside run_plan was refused with \"param 'item' must be a string\" (Gel goes to an ammo slot, so slot 2 = Wood, slot 3 = Stone Block)"
+}

@@ -150,6 +150,17 @@ public class CommandRegistryTests
     }
 
     [Fact]
+    public void ItemOrSlot_TakesANameOrASlotNumber()
+    {
+        // drop_item inside run_plan: {"item": 12} arrives as a JSON number (player #12: "must be a string").
+        Assert.Equal("12", Params.ItemOrSlot(P("{\"item\":12}"), "item"));
+        Assert.Equal("Dirt Block", Params.ItemOrSlot(P("{\"item\":\"Dirt Block\"}"), "item"));
+        Assert.Throws<CommandError>(() => Params.ItemOrSlot(P("{\"item\":1.5}"), "item"));
+        Assert.Throws<CommandError>(() => Params.ItemOrSlot(P("{\"item\":true}"), "item"));
+        Assert.Throws<CommandError>(() => Params.ItemOrSlot(P("{}"), "item"));
+    }
+
+    [Fact]
     public void NullParamValue_TreatedAsMissing()
     {
         var p = P("{\"radius\":null}");
