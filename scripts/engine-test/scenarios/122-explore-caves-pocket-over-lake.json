@@ -1,0 +1,94 @@
+{
+ "name": "explore_caves from a sealed pocket over a lake in the surface layer digs sideways and tries the way down again",
+ "why": "player #12: explore_caves 'going underground \u2026 no shaft column' from a pocket at y~600 above a lake failed; explore left (digging) then explore_caves worked. It must try a sideways leg before failing. All terrain is the scenario's own stone box (no real caves reached).",
+ "anchor": {
+  "dx": -1700,
+  "below_surface": -14
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "time": "noon",
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "god": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 200
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 300
+   }
+  ],
+  "place_tiles": [
+   {
+    "x1": -95,
+    "y1": -12,
+    "x2": 95,
+    "y2": 130,
+    "tile": "Stone"
+   },
+   {
+    "x1": -1,
+    "y1": -3,
+    "x2": 3,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": -42,
+    "y1": 3,
+    "x2": 85,
+    "y2": 40,
+    "clear": true
+   },
+   {
+    "x1": -42,
+    "y1": 3,
+    "x2": 85,
+    "y2": 40,
+    "liquid": "water"
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "explore_caves",
+   "params": {
+    "max_seconds": 150,
+    "stop_on": []
+   },
+   "timeout_s": 220
+  }
+ ],
+ "expect": {
+  "recent_contains": "couldn't get underground",
+  "moved": {
+   "x": 0,
+   "y": 0,
+   "min": 15
+  }
+ },
+ "print_result": true
+}
