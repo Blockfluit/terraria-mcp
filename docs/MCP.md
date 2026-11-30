@@ -230,14 +230,16 @@ playing LLM can read one itself; dig_column and drain point to it. Files are rea
 
 Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged":true}}`.
 
-5 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
+7 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
 
 | Prompt | Arguments | Purpose |
 |---|---|---|
 | [`play`](MCP-tools.md#prompt-play) | `goal`, `time_budget` (optional) | Play the character toward a goal with the standard loop, fair-play rules and control etiquette. |
 | [`prepare_boss`](MCP-tools.md#prompt-prepare_boss) | `boss` | Checklist to get ready for a boss (gear, potions, arena, summon) and then fight it with attack. |
 | [`after_death`](MCP-tools.md#prompt-after_death) | none | Read what killed the player, recover dropped coins/items fairly and adjust the plan before retrying. |
+| [`playbook-guide-voodoo-doll`](MCP-tools.md#prompt-playbook-guide-voodoo-doll) | none | Playbook "Getting a Guide Voodoo Doll (Wall of Flesh summon)": how players do it and the decision procedure with the tools (docs/playbooks/guide-voodoo-doll.md; also the get_playbook tool). |
 | [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool). |
+| [`playbook-playing-efficiently`](MCP-tools.md#prompt-playbook-playing-efficiently) | none | Playbook "Playing efficiently — rules for the playing LLM": how players do it and the decision procedure with the tools (docs/playbooks/playing-efficiently.md; also the get_playbook tool). |
 | [`playbook-underworld-arrival`](MCP-tools.md#prompt-playbook-underworld-arrival) | none | Playbook "underworld-arrival (from the shaft's end into the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/underworld-arrival.md; also the get_playbook tool). |
 
 <!-- END GENERATED PROMPT INDEX -->

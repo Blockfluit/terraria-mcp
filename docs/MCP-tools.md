@@ -931,6 +931,61 @@ The character died. Recover and adjust before trying again. Fair play, always: u
 5. Say what you will change, then continue with the next step.
 ```
 
+### prompt: playbook-guide-voodoo-doll
+
+**Playbook: Getting a Guide Voodoo Doll (Wall of Flesh summon)**: Playbook "Getting a Guide Voodoo Doll (Wall of Flesh summon)": how players do it and the decision procedure with the tools (docs/playbooks/guide-voodoo-doll.md; also the get_playbook tool).
+
+Arguments: none.
+
+```text
+# Getting a Guide Voodoo Doll (Wall of Flesh summon)
+
+The Guide Voodoo Doll is the only way to summon the Wall of Flesh. It drops (100%) from a **Voodoo Demon** in the
+Underworld: a Demon carrying a doll, about 1 in 70 Underworld spawns. No special tool is needed — it is ordinary
+fighting with the existing tools; the only trick is WHERE the demon dies.
+
+## The one rule: kill it over solid ground
+The doll drops where the Voodoo Demon dies. Over lava it falls into the lava and — if the Guide is alive — summons
+the Wall of Flesh right there, before you are ready. So a Voodoo Demon must die over stone, ash or your bridge.
+- Auto-defend and `attack` already never shoot a Voodoo Demon while it is over lava (they wait until it flies over
+  solid ground). Don't override that with your own aim.
+- Voodoo Demons drift toward you, so standing over solid ground pulls them over solid ground.
+
+## Default: hunt (Way 2). Waiting (Way 1) only as a fallback
+Hunting is the default: walking keeps new ground (and the enemies already living there) coming into view, so more
+Voodoo Demons are seen per minute than by standing still, and the time also maps the Underworld for the bridge.
+Wait on the bridge only when walking is unsafe (low life, no potions, no Obsidian Skin near Hellstone).
+
+## Way 1 — wait on the bridge (passive fallback, measured)
+Only once the Wall of Flesh bridge exists (see docs/bosses/wall-of-flesh.md):
+1. Stand on the bridge at least 40 tiles from either end (only stone under you, the lava far below).
+2. `set_reflexes {auto_defend:true, weapon:"Musket", ammo:"Musket Ball", quick_heal_threshold:0.6}`.
+3. Loop `wait {seconds:60}` (or a run_plan of several waits with `stop_on: ["life_below:0.4"]`).
+4. When a recent event reads `killed Voodoo Demon`, call `pick_up_items {items:["Guide Voodoo Doll"]}`.
+5. Mirror home to restock ammo/potions when low; come back.
+Measured in tests: 6 dolls in about 140 game minutes of waiting (30–60 minutes per doll is a fair budget), about 30
+Musket Balls and 40–110 damage taken per minute.
+
+## Way 2 — hunt (active, the default)
+1. Walk the Underworld floor on solid ground (ash, the bridge, ruined houses' roofs — not Hellstone without Obsidian
+   Skin) with auto-defend on.
+2. Every so often check `get_entities` for a "Voodoo Demon".
+3. When one is visible: move under it onto solid ground (it follows you), then
+   `attack {target:<its entity id>, weapon:"Musket", ammo:"Musket Ball"}` — the attack holds fire while it is over
+   lava and shoots once it is over solid ground.
+4. After the kill: `pick_up_items {items:["Guide Voodoo Doll"]}` at once (Demons and Fire Imps keep coming).
+Batch it: a run_plan of move_to steps along the floor (stretches of 40–80 tiles, back and forth over known solid
+ground and along the bridge) covers ground while auto-defend fights; append more stretches before the plan runs dry.
+Don't pause between stretches — keep walking. Turn back at lava you can't cross on solid ground.
+
+## Keep the doll safe
+- Never carry it near lava you might fall into, never `drop_item` it except for the summon, and leave it unfavorited
+  only for the throw. Remove it from any `trash_when_full` list.
+- The Guide must be alive when you throw it (`check_housing`). Throwing it kills the Guide (he returns later).
+- A lost Wall of Flesh fight costs the doll: get one, then make sure the bridge and kit are ready before the throw.
+
+```
+
 ### prompt: playbook-hellevator
 
 **Playbook: hellevator (a straight shaft to the Underworld)**: Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool).
@@ -1073,6 +1128,84 @@ beside it, a 41-row cave across it, lava 2 columns away and lava touching it, sa
 | rope / torches | 60 rope / 22 torches | 358 rope / 36 torches |
 | damage | 0 | 0 |
 | later trip down (move_to from beside the mouth) | 15.8-17.1 s, 0 damage, one fall onto the bottom rope | rides the rope (~37 rows/s) |
+
+```
+
+### prompt: playbook-playing-efficiently
+
+**Playbook: Playing efficiently — rules for the playing LLM**: Playbook "Playing efficiently — rules for the playing LLM": how players do it and the decision procedure with the tools (docs/playbooks/playing-efficiently.md; also the get_playbook tool).
+
+Arguments: none.
+
+```text
+# Playing efficiently — rules for the playing LLM
+
+How to play the real game (instance 0) fast and safely with the MCP tools. Collected from real play sessions; every
+rule below cost time or a life once. Read this before every play session, together with `.claude/play-journal.md`.
+
+## Keep the character moving while you think
+- **Batch reads.** One `observe` per turn instead of 3–5 reads: it returns state + entities + plan + recent events
+  in one reply (add `"inventory"` with `since_version` = the last reply's `inventoryVersion` to get only the slots that
+  changed, `"task"`, `"drops"`, `"metrics_flags"` as needed). Reads that don't depend on each other (`observe` +
+  `get_map`, `find` for two categories) go in ONE message; think once over all results.
+- **Queue actions with `run_plan`.** Whenever the next 2+ steps are obvious (walk → restock → walk back; build a piece →
+  clear enemies → next piece; a sell list), send them as one plan. The mod runs them back to back with no LLM pause.
+- **Think ahead — the loop.** `run_plan {steps, wake: "steps_left:1"}` → it returns while the second-to-last step runs
+  (`woke`, `plan_running: true`, the plan view with its `version`) → think → `edit_plan {if_version, append: [next
+  steps], wake: "steps_left:1"}` → think → append again. Appended steps chain on with no stop, even onto a running last
+  step; an append that arrives up to 5 s after the plan ended (nothing else started) still continues it. `step_done`
+  wakes after every step. Wait for the end (default `task_done`) only when the next decision needs the outcome (a
+  fight's result, a chest's contents). The character should never stand still waiting on you (idle was 12–22% of play
+  time without this; engine test: 0.0 s gap vs 5.5 s).
+- **Check it:** `get_metrics` `gaps` — plan / task gaps (how often and how long the character waited for you; median
+  and total seconds) and `chained` (appends that arrived in time). The `[metrics]` log line shows them too.
+- **Plan settings that work:** `stop_on: ["life_below:0.4"]`; at most `pause_on: ["hostile_near:4"]` or
+  `["damage_above:120"]` — never `"hit"` or `hostile_near` above 5 (every slime pauses the plan). Give steps whose
+  failure doesn't matter `on_fail: "skip"`. Only list sell/use steps for items you really have.
+- **Visibility:** `loot_chest`, `mine` and `use_item` need the target in view (or seen before): put a `move_to` first.
+- **Starting any task cancels the current one** (a running plan too; `wait` is a task). Reflexes keep running.
+
+## Before a trip
+- Put coins and valuables you don't need into a town chest: a death drops coins (Classic keeps items).
+- Check `set_reflexes`: auto-defend on, weapon "Musket", ammo "Musket Ball", `reserve_ammo` for boss ammo (Hellfire,
+  Jester's), `fallback_weapon`, `quick_heal_threshold` 0.5 (0.75 while bridge-building in the Underworld),
+  `trash_when_full` for Dirt/Mud/Clay/Silt/Cobweb/Sandstone/Ash (not Acorn, not boss items), `on_respawn` = ONE
+  `move_to` step out of the spawn house with `defend:false` (never a plan that switches auto-defend off).
+  Re-check after every death or reload.
+- Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`).
+- Carry torches, platforms, rope, a pickaxe, an axe (`chop_tree` needs one), potions.
+- Travel home with the Magic Mirror (`use_item "Magic Mirror"`) or a Recall Potion — not by climbing.
+
+## Fighting
+- **Fight first:** when hostiles are near or hitting you, stop picking up / mining / walking and fight; collect drops
+  when the area is clear.
+- **Weapon:** the Musket is the most reliable ranged weapon pre-Hardmode (it kills Demons and Hellbats; Light's Bane
+  can't reach Demons, and melee lost to Queen Bee and the Wall of Flesh). Buy Musket Balls in bulk (Arms Dealer).
+- **Boss strategy `hold`** beat `kite` for Queen Bee (kiting wandered out of the jungle and enraged her). Fight on an
+  OPEN floor with head room: a cramped nook or a floor with holes lost two Queen Bee fights (dodge jumps blocked).
+  Fill floor holes with blocks before summoning; `check_biome` at the fight spot before Queen Bee.
+- Never raise `keep_distance` against the Wall of Flesh; never melee it. Follow `docs/bosses/*.md` "plan" sections.
+- Summon, then `attack` at once (it waits for the boss to arrive).
+- If a named ammo runs out, the attack ends while the boss lives: start the next attack (e.g. Musket) immediately.
+
+## Hazards (each one killed the bot once)
+- **Hellstone, Hellstone Brick, Meteorite burn** without an Obsidian Skin Potion or Obsidian Skull (30 life/s):
+  never stand on or press against them; drink Obsidian Skin (6 min) before Underworld work near them.
+- **Lava:** don't mine veins inside lava lakes; build bridges a few rows above lava; kill Fire Imps/Demons before the
+  next bridge piece; if you fall into lava without immunity, cancel everything and get out.
+- **Never idle at the Underworld roof** (enemies hit through it): go down and fight on open ground, or leave.
+- **Water:** move_to is breath-safe; never finish a bridge over water with solid blocks (it seals the surface).
+- **Suffocation:** falling Sand/Silt buries you (20 life/s); the dig-out reflex mines you free — don't mine the tile
+  that holds up sand above your own head.
+- **Traps:** Explosives and pressure plates in caves; Dead Man's Chests (trapped gold chests) — skip them.
+- **Encumbering Stone** blocks ALL pickups: trash it or put it in a chest.
+- Goblin Army: fight from open ground outside the protected house area, Musket + kite radius 40; a death respawns you
+  at the town bed.
+
+## Reporting
+- Log every inefficiency or bug (what you called, what happened, where, how long) to the coordinator's issues file,
+  and copy the full `get_metrics` flags list there every ~20 minutes.
+- Keep `.claude/play-journal.md` up to date: state, atlas of places found by fair play, lessons.
 
 ```
 
