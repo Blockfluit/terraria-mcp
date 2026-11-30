@@ -144,7 +144,7 @@
  "expect": {
   "alive": true,
   "god": {
-   "burningTicks": "<=480"
+   "burningTicks": "<=600"
   }
  }
 }

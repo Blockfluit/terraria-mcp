@@ -169,6 +169,16 @@ client anyway, which is what a test instance with `render off` is.
   get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
+- `hang: true` (with `x`, `y`): the player hangs still on the rope in column `x` with the feet on row `y` (vanilla's
+  pulley state, centred on the rope), as after a rope ride that stopped there: the start state of the rope-end scenarios
+  (`121-rope-end-*`: a rope ending 40 rows over a cave floor; move_to / explore down / dig_shaft / mine_area /
+  build_platforms from the hang, with and without spare rope). `122-rope-grab-*`: a rope whose top is 1 below / level
+  with / 1 / 2 above a hole's mouth, 2- and 3-wide holes, near and far column, with and without rope in the inventory.
+  `123-rope-reuse-*`: a rope already in one column of a 2-wide shaft: move_to / explore down / dig_shaft / dig_column
+  use it (move_to's result `ropesUsed` 0; an `inspect` step shows no rope in the other column). `124-hook-rope-*`: the same
+  with a Grappling Hook equipped (the rope catch and the hook rescue never take turns). `125-rope-gap-*` /
+  `125-rope-under-lip-*`: a 1-3 row gap in an old rope, and a rope that starts under a 1-tile stone lip the player stands on. `120-buried-*` are the falling sand/silt benchmarks
+  (BENCH lines show `life N` at the end of the run).
 - `hook: "none" | "Grappling Hook"`: empties (or fills) the grappling hook slot, e.g. a fall test without the grapple
   rescue reflex.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
@@ -244,7 +254,7 @@ instances in parallel. A scenario:
   `"expect_error_contains": ["inventory_full: no room", "cheapest stacks"]` also checks the message (a string or a list;
   coordinates in messages are absolute, so match the words). `"print_reply": true` prints the refusal.
 - A step with `"expect_reply": {"here.zoneJungle": false, "here.jungleTiles": "<140", "arena.allEnough": true}` checks
-  the bridge reply itself (dotted paths; booleans/strings equal, numbers by comparison), for read-only commands such as
+  the bridge reply itself (dotted paths; booleans/strings equal, numbers by comparison, `null` = null or absent), for read-only commands such as
   `check_biome` between actions; it fails the scenario (a benchmark only notes it on the BENCH line).
   `"print_reply": true` prints the reply.
 - A step `{"await": "boss_visible", "timeout_s": 30}` waits (runner side, no action) until a boss is on screen: summons

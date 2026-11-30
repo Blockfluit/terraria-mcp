@@ -112,7 +112,9 @@ public sealed class DigShaftTask : IGameTask<GameCtx>, IFullInventoryPolicy
             _start = here;
             _targetY = _toY ?? Main.UnderworldLayer - DefaultAboveUnderworld;
             if (_targetY <= here.Y + 2) return Fail($"to_y {_targetY} is not below the start {here}");
-            _lining = new ShaftLining(here.X, here.Y, _rope, _platformsEvery);
+            // The rope column: one of the body's two columns that already holds a rope (an older shaft's: seen in play,
+            // a second rope went into the column beside it), else the left one.
+            _lining = new ShaftLining(RopeLookup.Column(ctx.Grid, here, here.X), here.Y, _rope, _platformsEvery);
             if (_rope && HeldItemLease.RopeSlot(p) < 0) return Fail("no rope in the inventory (Rope / Vine / Silk / Web Rope); dig_shaft with rope:false digs without it");
         }
 

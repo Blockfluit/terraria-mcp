@@ -1,0 +1,130 @@
+{
+ "name": "rope reuse: the rope in the right column ends half way down: move_to hangs it on from its end (29 rows), no second rope",
+ "why": "seen in play: 'if you have a shaft 2 wide and on the left is the rope, the bot still places new ropes': a descent picked its own rope column (beside a wall, the drop's inner column, the body's left column) instead of the rope already there. Rule (RopeLookup): a rope in either column of the body going down is the drop's rope: ride it, hang more only on its own column. 0 new ropes where it reaches",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -14,
+   "x2": 18,
+   "y2": 72,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "tile": "Stone"
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 59,
+   "clear": true
+  },
+  {
+   "x1": 1,
+   "y1": -3,
+   "x2": 1,
+   "y2": 30,
+   "tile": "Rope"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "reveal_map": {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 62
+  },
+  "x": -5,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Rope",
+    "count": 80
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 59
+   },
+   "timeout_s": 180
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 0,
+    "y": 55
+   },
+   "expect_reply": {
+    "tile": null
+   },
+   "wait": false
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 1,
+    "y": 55
+   },
+   "expect_reply": {
+    "tile": "Rope"
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 59,
+   "tol": 2
+  },
+  "inventory": {
+   "Rope": ">=50"
+  }
+ }
+}
