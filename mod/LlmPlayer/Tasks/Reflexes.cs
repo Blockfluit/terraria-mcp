@@ -560,7 +560,11 @@ public static class Reflexes
                 if (_sweepHold > 0) _sweepHold--;
                 else if (++_sweepTicks >= SweepStepTicks) { _sweepTicks = 0; _sweepIdx = (_sweepIdx + 1) % Sweep.Length; }
                 var aim = BlindAim(p, shot) + new Vector2(0f, Sweep[_sweepIdx] * 16f);
-                ControlState.Pending = CombatKit.AimAt(default, p, w, aim, fire: held, ref _lastUse, DefendShots);
+                // Never blind fire toward a Voodoo Demon held over lava: the bullet that misses the unseen shooter can kill
+                // it (its doll falls in and summons the Wall of Flesh: engine scenario 63, a Voodoo Demon's own sickles
+                // set off the blind fire).
+                bool voodooThatWay = VoodooOnSide(p, Math.Sign(aim.X - p.Center.X));
+                ControlState.Pending = CombatKit.AimAt(default, p, w, aim, fire: held && !voodooThatWay, ref _lastUse, DefendShots);
                 return true;
             }
             case FireAction.Light:
@@ -615,6 +619,21 @@ public static class Reflexes
                 }
                 return false;
         }
+    }
+
+    /// <summary>A visible Voodoo Demon held over lava (<see cref="CombatKit.VoodooHold"/>) on that side of the player
+    /// (dir -1/+1; 0 = either side).</summary>
+    private static bool VoodooOnSide(Player p, int dir)
+    {
+        var screen = Observe.Visibility.Screen;
+        Observe.GameTileGrid? grid = null;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.type != NPCID.VoodooDemon || !Observe.Visibility.IsEntityVisible(n, screen, p)) continue;
+            if (dir != 0 && Math.Sign(n.Center.X - p.Center.X) != dir) continue;
+            if (CombatKit.VoodooHold(p, n, grid ??= new Observe.GameTileGrid(p))) return true;
+        }
+        return false;
     }
 
     private const float BlindAimTiles = 16f;
