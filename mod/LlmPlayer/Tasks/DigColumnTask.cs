@@ -142,7 +142,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                 return GameTaskStatus.Running;
             }
             // Pushed out (water in a cave beside the column, a knock): back in, without building.
-            LlmPlayerMod.Log($"[dig_column] body out of the column x={_x}: at {here} px {p.position.X / 16f:0.00},{p.position.Y / 16f:0.00} (pilots {_pilots}, dug {_dug})");
+            LlmPlayerMod.Log($"[dig_column] body out of the column x={_x}: at {here} px {p.position.X / 16f:0.00},{p.position.Y / 16f:0.00} (dug {_dug})");
             if (++_returns > 4) return Fail($"the body left the column x={_x}..{_x + _w - 1} (at {here})");
             StartWalk(new TilePoint(_x, StandIn(ctx.Grid, _x, here.Y) ?? here.Y));
             return GameTaskStatus.Running;
@@ -166,7 +166,8 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         // In the water: blocks were put into the rows right below. Cells there that are out of view get one too.
         bool inWater = _placed.Any(t => t.Y >= here.Y + 1 && t.Y <= here.Y + 3);
         var spec = new ColumnSpec(_x, _w, _toY, power, safeFall, _lavaMargin, ExploreTask.TorchSlot(p) >= 0, false, _liquid, 3,
-            BucketBailer.Count(p, ItemID.EmptyBucket) + BucketBailer.Count(p, ItemID.WaterBucket) >= 2 ? _maxDrain : 0, inWater);
+            BucketBailer.Count(p, ItemID.EmptyBucket) + BucketBailer.Count(p, ItemID.WaterBucket) >= 2 ? _maxDrain : 0, inWater,
+            _idleBails >= 2 && _idleBailRow == here.Y);
         var grid = new OwnKnowledge(ctx.Grid, _ownSolid);
         var step = ColumnPlanner.Next(grid, spec, here);
         switch (step.Kind)
@@ -184,7 +185,6 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                 return Finished();
             case ColumnStepKind.Dig when step.Tiles.Count == 0:
                 // Hanging on a rope / standing on a platform over the open column: let go downward (down a rope: ride it).
-                if (RopeIn(ctx.Grid, here) is int && TryRopeDown(ctx, here, out _)) return GameTaskStatus.Running;
                 if (++_letGo > 8) return Stop("dark", new TilePoint(_x, here.Y + 1), "can't get down the open column below", null, null, "move_to the bottom of the open part, then call again");
                 _letGoTicks = 30;
                 return GameTaskStatus.Running;
@@ -213,13 +213,22 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                 bool darkDrop = step.At!.Value.Y > here.Y + 1
                     && (ctx.Grid.Get(here.X, here.Y + 2).Kind == TileKind.Air || ctx.Grid.Get(here.X + 1, here.Y + 2).Kind == TileKind.Air);
                 string noRope = "";
+                // Hanging on the rope's end one row over a hole whose floor can't be felt from here (the floor just
+                // dug, a puddle in it): let go — one row down the feet touch it.
+                var kin = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+                if (step.At!.Value.Y == here.Y + 2 && RopeRide.Hanging(kin, ctx.Grid) && !ctx.Grid.Get(here.X, here.Y + 1).IsStandable
+                    && !ctx.Grid.Get(here.X + 1, here.Y + 1).IsStandable && ++_letGo <= 3)
+                {
+                    _letGoTicks = 30;
+                    return GameTaskStatus.Running;
+                }
                 if (darkDrop && _ropeDrops && TryRopeDown(ctx, here, out noRope)) return GameTaskStatus.Running;
                 bool again = _lightAt == step.At && ++_lightTries > 2;
                 _lightAt = step.At;
                 if (!again && StartTorch(ctx, here, step.At)) return GameTaskStatus.Running;
-                // No torch spot lights it (solid rock all around): a 1-wide pilot — the floor's right cell is opened
-                // (the body keeps standing on the left one) and a torch goes into the hole.
-                if (!darkDrop && !inWater && Pilot(ctx, here, step.At.Value)) return GameTaskStatus.Running;
+                // No torch lights it (water at the feet, nothing to hang one on): feel for the floor instead — a block
+                // into the cell under the floor. Rock refuses it, anything else now holds a block: a floor either way.
+                if (!darkDrop && Probe(ctx, here)) return GameTaskStatus.Running;
                 if (darkDrop)
                     return Stop("drop", step.At.Value, $"open air under the floor at y {here.Y + 1}; its bottom is out of view (dark)", null, null,
                         _ropeDrops ? $"the rope can't start here ({noRope}); light the drop (a torch thrown/placed lower) or fix that" : "dig_column drops:\"rope\" (the rope finds the floor), or light it");
@@ -265,7 +274,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             default:
             {
                 string noRope = "";
-                if (step.Stop == ColumnStop.Drop && _ropeDrops && TryRopeDown(ctx, here, out noRope, step.Body == null ? step.FloorY : null)) return GameTaskStatus.Running;
+                if (step.Stop == ColumnStop.Drop && _ropeDrops && TryRopeDown(ctx, here, out noRope, step.FloorY, step.Body != null)) return GameTaskStatus.Running;
                 string next = step.Stop == ColumnStop.Drop && _ropeDrops ? $"the rope can't start here: {noRope}" : NextFor(step, p);
                 return Stop(Kind(step.Stop!.Value), step.At ?? here, step.Detail ?? "", step.Body, step.FloorY, next, Estimate(step, p));
             }
@@ -284,7 +293,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         _walk = new MoveToTask(to, allowDig: true, allowBuild: false, tolerance: 0, name: Name);
     }
 
-    private int _scoopSeen, _nudge;
+    private int _scoopSeen, _nudge, _idleBails, _idleBailRow;
     private bool _workBlind;
     private int _blocksBefore;
     /// <summary>Blocks this task placed (the caisson), and cells it knows to be solid without seeing them (its own
@@ -347,9 +356,22 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         Progress = $"buckets: {_bail.Doing} ({_scooped} tiles scooped)";
         if (st == BailStatus.Running)
         {
+            // A drain that never ends (an open body keeps flowing in where no block could be attached): stop with numbers.
+            if (_bail.Scooped > _maxDrain + 12)
+            {
+                _bucketUses += _bail.Uses;
+                _bail.Cancel(ctx);
+                _bail = null;
+                _lease.Restore(ctx.Player);
+                return Stop("liquid", _bailAt, $"scooped {_scooped} tiles with buckets and it still flows in", LiquidBody.Measure(ctx.Grid, _bailAt), null,
+                    "look at it (get_map): the water comes in where no block could be placed; plug that by hand (place) or drain it by a channel");
+            }
             return GameTaskStatus.Running;
         }
         _bucketUses += _bail.Uses;
+        // Bails that found nothing a bucket can take (thin water): after two at one stand the column's own water is left.
+        if (_bail.Uses == 0 && st == BailStatus.Dry) { _idleBails = _idleBailRow == here.Y ? _idleBails + 1 : 1; _idleBailRow = here.Y; }
+        else _idleBails = 0;
         string? stuck = _bail.Stuck;
         _bail = null;
         ControlState.Pending = default;
@@ -377,39 +399,28 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         return null;
     }
 
-    /// <summary>The pilot hole: the floor's rightmost cell is opened and a torch placed into it to see the rows below.</summary>
-    private bool Pilot(GameCtx ctx, TilePoint here, TilePoint unseen)
+    /// <summary>Feel for the floor under the floor: a block placed (without seeing the cell) into the right column's
+    /// cell two rows under the feet. Refused = rock is there; placed = it was open or wet and is a block now. Both make
+    /// it a known floor for the next row (<see cref="OwnKnowledge"/>).</summary>
+    private bool Probe(GameCtx ctx, TilePoint here)
     {
         var p = ctx.Player;
-        if (unseen.Y < here.Y + 2 || _pilots > 400) return false;
-        var hole = new TilePoint(_x + _w - 1, here.Y + 1);
-        var keep = ctx.Grid.Get(_x, here.Y + 1);
-        var t = ctx.Grid.Get(hole);
-        if (!keep.IsSolid) return false;
-        if (t.IsSolid)
-        {
-            if (t.Protected || t.PickPowerRequired > HeldItemLease.PickPower(p) || t.LavaSource || _pilotAt == hole || _placed.Contains(hole)) return false;
-            _pilotAt = hole;
-            _pilots++;
-            _work = new MineTask(new List<TilePoint> { hole }, name: Name, noWalk: true);
-            _workKind = "pilot";
-            _workAt = hole;
-            _lightTries = 0;
-            Progress = $"pilot hole at {hole} to see below";
-            LlmPlayerMod.Log($"[dig_column] pilot hole at {hole} (unseen {unseen})");
-            return true;
-        }
-        int slot = ExploreTask.TorchSlot(p);
-        var tile = Main.tile[hole.X, hole.Y];
-        if (slot < 0 || tile.HasTile || tile.LiquidAmount > 0 || _badTorch.Contains(hole)) return false;
-        _work = new PlaceTask(p, slot, hole);
-        _workKind = "torch";
-        _workAt = hole;
+        var at = new TilePoint(_x + _w - 1, here.Y + 2);
+        if (_ownSolid.Contains(at) || _blindFails.Contains(at) || ctx.Grid.Get(at).Kind != TileKind.Unknown) return false;
+        int slot = HeldItemLease.BlockSlot(p);
+        if (slot < 0) return false;
+        _work = new PlaceTask(p, slot, at);
+        _workKind = "wall";
+        _workAt = at;
+        _workBlind = true;
+        _blocksBefore = HeldItemLease.BlockCount(p);
+        _probes++;
+        Progress = $"feeling for the floor at {at} (dark)";
         return true;
     }
 
-    private int _pilots;
-    private TilePoint? _pilotAt;
+    private int _probes;
+    private readonly HashSet<TilePoint> _blindFails = new();
 
     /// <summary>clear_column: rope tiles in the column within reach above the bottom rope are mined (standing).</summary>
     private bool ClearRopeJob(GameCtx ctx, TilePoint here)
@@ -545,21 +556,26 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                 else _badTorch.Add(_workAt);
                 break;
             case "wall":
-                // "Already holds that block" is no placement (a blind block into rock of the same kind).
-                if (st == GameTaskStatus.Succeeded && HeldItemLease.BlockCount(ctx.Player) >= _blocksBefore) _ownSolid.Add(_workAt);
-                else if (st == GameTaskStatus.Succeeded)
+            {
+                // PlaceTask counts the stack: a mined block picked up in the same moment makes a real placement look
+                // unused ("none was used"), and a blind block into rock of the same kind reads "already holds".
+                bool solidNow = Main.tile[_workAt.X, _workAt.Y] is { HasTile: true } tl && Main.tileSolid[tl.TileType] && !Main.tileSolidTop[tl.TileType];
+                bool already = why?.Contains("already holds") == true || why?.Contains("occupied") == true;
+                bool placed = solidNow && !already && (st == GameTaskStatus.Succeeded || why?.Contains("none was used") == true);
+                if (placed)
                 {
                     _blocks++;
                     _placed.Add(_workAt);
                     _ownSolid.Add(_workAt);
                     if (_workAt.X < _x || _workAt.X > _x + _w - 1) { _wallBlocks++; ExploreCavesTask.Memory.Sealed(_workAt); }
                 }
-                // A block into a cell out of view that the game refused: something solid is there already (rock).
-                else if (_workBlind) _ownSolid.Add(_workAt);
+                // A block into a cell out of view that the game refused because something is there: rock.
+                else if (_workBlind && (already || solidNow)) _ownSolid.Add(_workAt);
+                else if (_workBlind) { _blindFails.Add(_workAt); _wallFails[_workAt] = _wallFails.GetValueOrDefault(_workAt) + 3; _wallWhy = why; }
                 else { _wallFails[_workAt] = _wallFails.GetValueOrDefault(_workAt) + 1; _wallWhy = why; }
                 break;
+            }
             case "unblock":
-            case "pilot":
                 break;
             case "unrope":
                 if (st == GameTaskStatus.Succeeded) _cleared++;
@@ -653,13 +669,14 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     /// <summary>A rope down the column from the stand, across a drop: hung in the column's left cell from the floor the
     /// body stands on (a rope tile holds on any tile beside, above or below it and stays when that tile goes: no wall
     /// is needed, so it works in a cave and in the column's own open width), or on down a rope already hanging here.</summary>
-    private bool TryRopeDown(GameCtx ctx, TilePoint here, out string why, int? floorY = null)
+    private bool TryRopeDown(GameCtx ctx, TilePoint here, out string why, int? floorY = null, bool wet = false)
     {
         var p = ctx.Player;
         int ropes = HeldItemLease.RopeCount(p);
         int? old = RopeIn(ctx.Grid, here);
         if (ropes < 8 && old == null) { why = $"8+ Rope needed, {ropes} carried"; return false; }
         // The floor is known: enough rope to get there, or don't start (it would end hanging in mid-air).
+        if (wet && HeldItemLease.PlatformCount(p) < 2) { why = "2 platforms needed for the stand over the water at the rope's end (blocks don't hold on a rope)"; return false; }
         if (old == null && floorY is int fl && ropes < fl - here.Y + 3) { why = $"{fl - here.Y + 3} Rope needed down to the floor at y {fl}, {ropes} carried"; return false; }
         int power = HeldItemLease.PickPower(p);
         var floor = new List<TilePoint>();
@@ -673,7 +690,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             floor.Add(t);
         }
         int col = old ?? here.X;
-        bool Free(int x, int y) => ctx.Grid.Get(x, y) is { Kind: TileKind.Air, Occupied: false } or { Rope: true };
+        bool Free(int x, int y) => ctx.Grid.Get(x, y) is { Kind: TileKind.Air or TileKind.Water or TileKind.Honey, Occupied: false } or { Rope: true };
         for (int y = here.Y - 2; y <= here.Y; y++)
             if (!Free(col, y)) { why = $"({col},{y}) is not free for the rope"; return false; }
         if (old == null && floor.Count == 0) { why = "nothing to hang the rope from (no floor under the feet)"; return false; }
@@ -682,7 +699,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         int slot = HeldItemLease.RopeSlot(p);
         float hangX = col == here.X ? here.X + 0.15f : RopeClimb.HangLeft(col, -1);
         _rope = new RopeClimb(col, here.Y, top, here.Y, null, maxRows, hangX, grabWithUp: true,
-            ToolReach.Of(p, slot >= 0 ? slot : HeldItemLease.BestPickaxe(p)) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2 || HeldItemLease.BlockCount(p) >= 2, LandOnPlatforms = true, StandCols = (_x, _x + _w - 1) };
+            ToolReach.Of(p, slot >= 0 ? slot : HeldItemLease.BestPickaxe(p)) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2, LandOnPlatforms = true, StandCols = (_x, _x + _w - 1) };
         _ropeFrom = here;
         _ropesBefore = ropes;
         why = "";
@@ -721,6 +738,12 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             _dug += 2;
             return GameTaskStatus.Running;
         }
+        // Hanging over water with nothing to stand on (a stand over liquid is two platforms hung beside the rope: blocks
+        // don't hold on a rope): a stop the LLM can fix, not a failure.
+        if (why?.Contains("liquid at") == true || why?.Contains("(Water)") == true || why?.Contains("(Honey)") == true)
+            return Stop("liquid", here, $"hanging on the rope at {here} over water: {why}", null, null,
+                HeldItemLease.PlatformCount(p) < 2 ? "carry 2+ platforms (any kind: the stand over the water is built from them and mined again), then call dig_column again from here"
+                    : "look at it (get_map); call dig_column again from here");
         return Fail($"rope descent from {_ropeFrom} stopped at {here}: {why}");
     }
 
@@ -823,6 +846,10 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     {
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var t = NavMath.StandingTile(k, g);
+        // Standing in the puddle at the feet reads as standing ON water one row up (the water-walking rule): inside
+        // the column the plain feet row is the true one.
+        var plain = NavMath.StandingTile(k);
+        if (plain != t && k.OnGround && plain.X >= _x && plain.X + 1 <= _x + _w - 1 && LiquidBody.IsLiquid(g.Get(plain).Kind)) t = plain;
         if (RopeRide.Hanging(k, g) && RopeClimb.CentreColumn(k) is var c && c >= _x && c <= _x + _w - 1)
             t = new TilePoint(Math.Clamp(t.X, _x, _x + _w - 2), t.Y);
         return t;

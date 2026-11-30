@@ -123,7 +123,12 @@ public sealed class RopeClimb
         if (_phase == 0) return Rig(k, g, ref intent);
         if (_phase == 1) return Grab(k, g, ref intent);
         if (_phase == 2) return Dig(k, g, ref intent);
-        return Descend(k, g, ref intent);
+        var st = Descend(k, g, ref intent);
+        // Hanging on the rope's outer side (vanilla hangs on the side the player faces; a swing to the left turned
+        // it): face right again, so the body hangs inside the caller's columns (a shaft's own two).
+        if (st == RopeStatus.Running && StandCols is { } cols && _col == cols.From && k.X < cols.From - 0.2f && !intent.UseItem && !intent.Jump && _leaving == 0)
+            intent.Right = true;
+        return st;
     }
 
     private RopeStatus Fail(string why)
@@ -146,7 +151,8 @@ public sealed class RopeClimb
         {
             var p = new TilePoint(_col, r);
             var t = g.Get(p);
-            if (!FreeForRope(t)) continue;
+            // A puddle at the feet (dig_column's) takes a rope like air does.
+            if (!FreeForRope(t) && !(t.Kind is TileKind.Water or TileKind.Honey && !t.Rope && !t.Occupied)) continue;
             missing = true;
             if (!Anchored(g, p) || !Reach.FromKinematics(k, p, _reach)) continue;
             intent.UseItem = true;
@@ -250,6 +256,7 @@ public sealed class RopeClimb
             {
                 var kind = g.Get(c, r).Kind;
                 if (kind is TileKind.Solid or TileKind.Platform) goto checkedLiquid;
+                if (kind is TileKind.Lava or TileKind.Water or TileKind.Honey or TileKind.Hazard && _liquidRow == int.MinValue) _liquidRow = r;
                 if (kind == TileKind.Lava) return StopAbove(k, g, ref intent, x0, x1, feet, $"lava at ({c},{r}) below the rope");
                 if (kind is TileKind.Water or TileKind.Honey) return StopAbove(k, g, ref intent, x0, x1, feet, $"liquid at ({c},{r}) below the rope");
                 if (kind == TileKind.Hazard) return StopAbove(k, g, ref intent, x0, x1, feet, $"hazard at ({c},{r}) below the rope");
@@ -311,13 +318,21 @@ public sealed class RopeClimb
         if (!PlatformsOk) return Fail(why);
         _stopWhy = why;
         _stall = 0;
-        if (++_stopTicks > StallTicks) return Fail(why + " (couldn't place platforms to stand on)");
+        if (++_stopTicks > StallTicks * 3) return Fail(why + " (couldn't place platforms to stand on)");
         // The stand's row is fixed when the stop begins: the body still slides a row or two before it hangs still, and
         // a stand that followed the feet ended in the liquid ("no spot for a platform": dig_column over a cave lake).
-        if (_standRow == int.MinValue) _standRow = feet + 1;
+        if (_standRow == int.MinValue) _standRow = _liquidRow != int.MinValue ? Math.Min(feet + 1, _liquidRow - 1) : feet + 1;
         if (feet >= _standRow && !(g.Get(x0, feet + 1).IsStandable || g.Get(x1, feet + 1).IsStandable))
         {
             intent.Up = true; // slid past it: back up the rope
+            return RopeStatus.Running;
+        }
+        // Down to right above the stand's row first: in the dark only the cells touching the body are known, and
+        // a body left hanging a row or two higher (it climbed back, or stopped early) couldn't see its own stand.
+        int below = RopeBottom(g, _rigTop);
+        if (feet < _standRow - 1 && below != int.MinValue && GrabRow(k) < below && ++_settleTicks < 240)
+        {
+            intent.Down = k.VelY < SlowSlide * 0.5f;
             return RopeStatus.Running;
         }
         feet = _standRow - 1;
@@ -328,7 +343,8 @@ public sealed class RopeClimb
         if (rb != int.MinValue && rb < feet + 1)
         {
             var ext = new TilePoint(_col, rb + 1);
-            if (FreeForRope(g.Get(ext)) && Reach.FromKinematics(k, ext, _reach))
+            // In the dark the cell under the rope's end is not in view: the rope is tried there anyway.
+            if ((FreeForRope(g.Get(ext)) || g.Get(ext).Kind == TileKind.Unknown) && Reach.FromKinematics(k, ext, _reach) && ++_extTries < 90)
             {
                 intent.UseItem = true;
                 intent.CursorTile = ext;
@@ -342,18 +358,20 @@ public sealed class RopeClimb
         for (int c = x0; c <= x1; c++)
         {
             var t = g.Get(c, feet + 1);
-            if (t.IsStandable) continue;
-            if (!FreeForRope(t) || !Anchored(g, new TilePoint(c, feet + 1)) && !(c != x0 && g.Get(x0, feet + 1).IsStandable)) continue;
+            if (t.IsStandable || c == _col && rb >= feet + 1) continue;
+            if (!(FreeForRope(t) || t.Kind == TileKind.Unknown) || !Anchored(g, new TilePoint(c, feet + 1)) && !(c != x0 && g.Get(x0, feet + 1).IsStandable)) continue;
             intent.UseItem = true;
             intent.CursorTile = new TilePoint(c, feet + 1);
             WantsPlatform = true;
             Working = true;
             return RopeStatus.Running;
         }
-        if (!g.Get(x0, feet + 1).IsStandable && !g.Get(x1, feet + 1).IsStandable) return Fail(why + " (no spot for a platform)");
-        // Off the rope onto them: a fresh jump press, then nothing held (Down would drop through).
-        intent.Jump = _jumpTicks++ < 2;
-        if (StandCols is { } into && _jumpTicks > 2)
+        if (!g.Get(x0, feet + 1).IsStandable && !g.Get(x1, feet + 1).IsStandable)
+            return Fail(why + $" (no spot for a platform in row {feet + 1}: {string.Join(", ", Enumerable.Range(x0, x1 - x0 + 1).Select(c => $"{c}={g.Get(c, feet + 1).Kind}{(g.Get(c, feet + 1).Rope ? "/rope" : "")}{(g.Get(c, feet + 1).Occupied ? "/occupied" : "")}"))}; rope to row {rb})");
+        // Off the rope onto them: a fresh jump press, then nothing held (Down would drop through); again after a
+        // while if it still hangs.
+        intent.Jump = _jumpTicks++ % 90 < 2;
+        if (StandCols is { } into && _jumpTicks % 90 > 2)
         {
             // Over the stand: the hitbox inside the caller's columns.
             float want = Math.Clamp(k.X, into.From + 0.05f, into.To + 1f - PlayerPhysics.HitboxWidth - 0.05f);
@@ -373,7 +391,7 @@ public sealed class RopeClimb
     public bool PlatformsOk { get; init; }
     /// <summary>The cursor points at a cell to put a platform into (hold a platform).</summary>
     public bool WantsPlatform { get; private set; }
-    private int _stopTicks, _jumpTicks, _standRow = int.MinValue;
+    private int _stopTicks, _jumpTicks, _extTries, _settleTicks, _standRow = int.MinValue, _liquidRow = int.MinValue;
     private string? _stopWhy;
 
     /// <summary>Steer the hitbox left edge to <paramref name="target"/> at walking pace (a tile in ~6 ticks).</summary>

@@ -26,10 +26,11 @@ public enum ColumnStop { Liquid, Lava, Drop, Protected, TooHard, Hazard, Dark }
 /// (a dark lake: torches don't burn in water and light barely passes the blocks) gets a block too. Into rock the game
 /// refuses it at once, into water or air it becomes part of the caisson; either way the cell is known afterwards
 /// (the glue remembers both).</param>
+/// <param name="NoScoop">Water standing in the column that the buckets can't take (too thin to fill one) is left.</param>
 /// <param name="DrainTiles">Caisson: closed pockets up to this size wholly within reach are scooped away (0: never;
 /// the glue gives it when 2+ Empty Buckets are carried).</param>
 public readonly record struct ColumnSpec(int X, int Width, int ToY, int PickPower, int SafeFall, int LavaMargin = 2,
-    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, int DrainTiles = 0, bool BlindPlug = false)
+    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, int DrainTiles = 0, bool BlindPlug = false, bool NoScoop = false)
 {
     public LiquidMode Mode => Liquid != LiquidMode.Stop ? Liquid : WallLiquid ? LiquidMode.Caisson : LiquidMode.Stop;
 }
@@ -285,6 +286,7 @@ public static class ColumnPlanner
         // The first block that has something to attach to (a block, platform or rope beside, above or below it).
         foreach (var p in plugs)
             if (Anchored(g, p)) return new ColumnStep(ColumnStepKind.Wall, new[] { p });
+        if (s.NoScoop) scoops.RemoveAll(c => c.X >= x0 && c.X <= x1 && c.Y <= f);
         if (scoops.Count > 0) return new ColumnStep(ColumnStepKind.Scoop, scoops, Body: LiquidBody.Measure(g, scoops[0]));
         if (plugs.Count > 0)
         {

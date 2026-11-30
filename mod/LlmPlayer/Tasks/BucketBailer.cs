@@ -89,14 +89,16 @@ internal sealed class BucketBailer
         return t.HasTile && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType];
     }
 
-    /// <summary>Vanilla's scoop works on this cell: it holds the liquid and its 3x3 more than 100.</summary>
+    /// <summary>A scoop here takes a whole tile: the cell holds the liquid and its 3x3 a full bucket of it. (Vanilla
+    /// fills the bucket from as little as 100/255 around the cell: scooping thin water MAKES water, and a
+    /// scoop-and-pour round on a shallow puddle then grows it instead of drying it. Seen in the engine.)</summary>
     private bool Scoopable(TilePoint c)
     {
         if (Amount(c) == 0) return false;
         int sum = 0;
         for (int i = -1; i <= 1; i++)
             for (int j = -1; j <= 1; j++) sum += Amount(new TilePoint(c.X + i, c.Y + j));
-        return sum > ScoopSum;
+        return sum >= 255;
     }
 
     private static bool InReach(Player p, TilePoint t) =>
@@ -179,7 +181,7 @@ internal sealed class BucketBailer
             _dryTicks = 0;
             return Use(p, Slot(p, ItemID.EmptyBucket), wet[0], 0, $"scooping {wet[0]}");
         }
-        if (targets.Any(t => Target(t) && Amount(t) >= 128 && !InReach(p, t)))
+        if (targets.Any(t => Target(t) && Scoopable(t) && !InReach(p, t)))
         {
             Stuck = "the liquid is out of bucket reach from here";
             return BailStatus.Stuck;
