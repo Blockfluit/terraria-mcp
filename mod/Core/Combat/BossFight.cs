@@ -564,7 +564,8 @@ public sealed class BossMovement
         bool canAway = dir < 0 ? canL : dir > 0 ? canR : false;
         bool canToward = dir < 0 ? canR : dir > 0 ? canL : false;
         int plan = i.Strategy == AttackStrategy.Hold ? 0
-            : _wall.Plan(b, pcx, canAway, keepMoving: i.Strategy == AttackStrategy.Kite, canToward);
+            : _wall.Plan(b, pcx, canAway, keepMoving: i.Strategy == AttackStrategy.Kite, canToward,
+                playerSpeed: MathF.Max(_phys.MaxRunSpeed, _phys.Flight?.SprintSpeed ?? 0f) / PlayerPhysics.TilePx);
         bool fire = i.CanSeeBoss && i.LineOfSight && dist <= WallFireTiles;
         bool cornered = _wall.Cornered(i.Arena, b, pcx);
         // Never toward the wall: that side is closed for evasion (even in the air).
