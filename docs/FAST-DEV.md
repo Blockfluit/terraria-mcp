@@ -175,7 +175,9 @@ client anyway, which is what a test instance with `render off` is.
   build_platforms from the hang, with and without spare rope). `122-rope-grab-*`: a rope whose top is 1 below / level
   with / 1 / 2 above a hole's mouth, 2- and 3-wide holes, near and far column, with and without rope in the inventory.
   `123-rope-reuse-*`: a rope already in one column of a 2-wide shaft: move_to / explore down / dig_shaft / dig_column
-  use it (move_to's result `ropesUsed` 0; an `inspect` step shows no rope in the other column). `120-buried-*` are the falling sand/silt benchmarks
+  use it (move_to's result `ropesUsed` 0; an `inspect` step shows no rope in the other column). `124-hook-rope-*`: the same
+  with a Grappling Hook equipped (the rope catch and the hook rescue never take turns). `125-rope-gap-*` /
+  `125-rope-under-lip-*`: a 1-3 row gap in an old rope, and a rope that starts under a 1-tile stone lip the player stands on. `120-buried-*` are the falling sand/silt benchmarks
   (BENCH lines show `life N` at the end of the run).
 - `hook: "none" | "Grappling Hook"`: empties (or fills) the grappling hook slot, e.g. a fall test without the grapple
   rescue reflex.
