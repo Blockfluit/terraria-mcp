@@ -1214,6 +1214,10 @@ Lihzahrd arena at Underworld depth with stalactites, ash hills and an overhang; 
 | Mixed, open floor, **Platinum Bow + Hellfire Arrow** (after) | **36 / 1.4** | Bone Serpent 0.8 (dead in 8.9 s instead of 23 s with the Musket) |
 
 No deaths before or after; one knock-off into the lava in 25 bridge runs after (the grapple took the player back).
+Voodoo Demon over a lava lake (scenario 63, an ash island 13 wide, 6 runs each): the Wall of Flesh came in 4 of 6 runs
+on feat/v1 and in 1 of 6 after (blind fire no longer shoots toward a Voodoo Demon held over lava); in the hellmobs
+scenes every Voodoo Demon over the bridge or the floor was shot (5 of 5 a scene) and none brought the wall. Still: over
+lava, take it to solid ground or leave it.
 A Fire Imp lives 5.6-8.6 s from first seen (before 8.3-13.2 s). Kills: all of each wave in every scene (~6 a minute).
 
 So:
