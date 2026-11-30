@@ -83,6 +83,17 @@ public static class Reflexes
     /// <summary>Auto-defend holds the controls now / its dodge is running (dev measurements: the context of a hit).</summary>
     public static bool DefendingNow => Arbiter.Defending;
     public static bool EvadingNow => _evasion.Evading;
+
+    /// <summary>The dodge's moves over the last ticks, newest last ("L", "R", "J", "LJ", "-" = stand; dev measurements).</summary>
+    public static string DodgeTrail => string.Join("", _dodgeTrail);
+    private static readonly Queue<string> _dodgeTrail = new();
+
+    private static void NoteDodge(EvasionDecision d)
+    {
+        string m = !d.Evading ? "." : (d.Dir < 0 ? "L" : d.Dir > 0 ? "R" : "") + (d.Jump ? "J" : "") is var x && x.Length > 0 ? x : "-";
+        if (_dodgeTrail.Count >= 12) _dodgeTrail.Dequeue();
+        _dodgeTrail.Enqueue(m.Length == 1 ? m : $"({m})");
+    }
     private static HeldItemLease _lease = new();
     private static Weapon? _weapon;
     private static WeaponLoadout _loadout = NewLoadout(null, null);
@@ -941,8 +952,12 @@ public static class Reflexes
             StepSafety.IsSafe(grid, stand, -1) && RimGuard.DodgeAllowed(-1, rim.Left, rim.Right),
             StepSafety.IsSafe(grid, stand, 1) && RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
             Others: others, LeftOk: RimGuard.DodgeAllowed(-1, rim.Left, rim.Right), RightOk: RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
-            Space: BodySpace.Scan(grid, k), Shots: incoming));
+            Space: BodySpace.Scan(grid, k), Shots: incoming,
+            // Near a fatal drop (a bridge's tip over lava) no dodge hops: hit mid-hop there, the knockback carried the
+            // player over the edge (hellmobs engine benchmark: Burning Spheres at the tip of a bridge being built).
+            NoHop: RimGuard.NearRim(rim.Left, rim.Right) && !NoFallDamage(p)));
         if (dodge.Started) Dodges++;
+        NoteDodge(dodge);
         Observe.PlayMetricsHost.NoteEvasion(dodge.Started, dodge.Evading);
         if (!dodge.Evading)
         {

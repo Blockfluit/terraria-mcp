@@ -72,7 +72,10 @@ def wave_steps(kind, keep_task):
             steps.append({"method": "wait", "params": {"seconds": dur}, "timeout_s": dur + 10})
     return steps
 
-def scenario(kind, where, doing):
+BOW = {"method": "set_reflexes", "params": {"auto_defend": True, "quick_heal_threshold": 0.5, "weapon": "Platinum Bow",
+       "ammo": "Hellfire Arrow", "fallback_weapon": "Musket"}}
+
+def scenario(kind, where, doing, weapon="musket"):
     if where == "open":
         terrain, x = open_floor(), -1
     elif doing == "build":
@@ -80,13 +83,13 @@ def scenario(kind, where, doing):
     else:
         terrain, x = bridge(), -1
     setup = dict(copy.deepcopy(KIT), x=x, y=0)
-    steps = [REFLEX]
+    steps = [BOW if weapon == "bow" else REFLEX]
     if doing == "build":
         steps.append({"method": "build_platforms", "params": {"x1": -5, "x2": 33, "y": 1, "item": "Stone Block"}, "wait": False})
         steps += wave_steps(kind, True)
     else:
         steps += wave_steps(kind, False)
-    label = f"{kind} {where} {doing}"
+    label = f"{kind} {where} {doing}" + (" hellfire bow" if weapon == "bow" else "")
     return {
         "name": f"Underworld hostiles: {label} (real kit: 400 life, 18 def, Musket auto-defend, Hermes + Cloud, hook; waves at {timing(kind)[0] * 0}/{timing(kind)[0]}/{2 * timing(kind)[0]} s, {2 * timing(kind)[0] + timing(kind)[1]} s)",
         "why": "user: 'the bot still has a hard time with the hostile mobs in hell (Fire Imp fireballs reach it a lot; Demons too)'; real death: Burning Sphere + Fire Imp hits on a stone bridge, then lava. Hits by source, shots hit/near, seen→dead per kind, lava entries.",
@@ -107,3 +110,9 @@ for kind in WAVES:
         fn = f"{OUT}/145-hellmobs-{kind}-{where}-{doing}.json"
         json.dump(sc, open(fn, "w"), indent=1)
         print(fn)
+# The Platinum Bow with Hellfire Arrows (their blast hits several Bone Serpent segments) against the mixed waves.
+sc = scenario("mixed", "open", "idle", "bow")
+sc["name"] = sc["name"].replace("Musket auto-defend", "Platinum Bow + Hellfire Arrow auto-defend")
+fn = f"{OUT}/145-hellmobs-mixed-open-idle-hellfire-bow.json"
+json.dump(sc, open(fn, "w"), indent=1)
+print(fn)

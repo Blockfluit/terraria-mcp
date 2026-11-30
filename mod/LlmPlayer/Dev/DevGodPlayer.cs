@@ -280,6 +280,17 @@ public sealed class DevGodPlayer : ModPlayer
             if (src.SourceProjectileLocalIndex >= 0 && src.SourceProjectileLocalIndex < Main.maxProjectiles) set.Add(Main.projectile[src.SourceProjectileLocalIndex].identity);
         }
         string ctx = $"{LlmPlayer.Tasks.TaskHost.Runner.Current?.Name ?? "idle"}{(LlmPlayer.Tasks.Reflexes.DefendingNow ? " defend" : "")}{(LlmPlayer.Tasks.Reflexes.EvadingNow ? " dodge" : "")}";
+        string trail = LlmPlayer.Tasks.Reflexes.DodgeTrail;
+        // Shots: where it came from (its heading at impact: 0° = flying left-to-right level... reported as the side and
+        // the angle above/below level it came in at) and whether the body was on the ground or in the air.
+        Vector2? shotV = src.SourceProjectileLocalIndex >= 0 && src.SourceProjectileLocalIndex < Main.maxProjectiles && src.SourceProjectileType > 0
+            ? Main.projectile[src.SourceProjectileLocalIndex].velocity
+            : src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs && LlmPlayer.Tasks.CombatKit.IsShotNpc(Main.npc[src.SourceNPCIndex]) ? Main.npc[src.SourceNPCIndex].velocity : null;
+        if (shotV is { } sv && sv.LengthSquared() > 0.01f)
+        {
+            int down = (int)MathF.Round(MathF.Atan2(sv.Y, MathF.Abs(sv.X)) * 180f / MathF.PI / 30f) * 30; // + = coming down
+            ctx += $" {(sv.X > 0 ? "from left" : "from right")} {(down > 0 ? $"{down}° down" : down < 0 ? $"{-down}° up" : "level")} {(Player.velocity.Y == 0f ? "ground" : "air")} {sv.Length():0}px/t";
+        }
         string hk = $"{by.Replace("projectile ", "")}: {ctx}";
         _hitCtx[hk] = _hitCtx.GetValueOrDefault(hk) + 1;
         if (_lastHits.Count >= 10) _lastHits.RemoveAt(0);
@@ -289,6 +300,7 @@ public sealed class DevGodPlayer : ModPlayer
             Source = info.DamageSource.GetDeathText(Player.name).ToString(),
             // What the bot was doing: the task, auto-defend holding the controls, its dodge running.
             Ctx = ctx,
+            DodgeTrail = trail,
             X = (int)(Player.position.X / 16f), Y = (int)((Player.position.Y + Player.height) / 16f) - 1,
         });
     }

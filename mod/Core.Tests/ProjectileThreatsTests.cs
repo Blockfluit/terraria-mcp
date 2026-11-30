@@ -122,3 +122,21 @@ public class ProjectileGrowthTests
         Assert.True(d.Jump || d.Dir != 0);
     }
 }
+
+public class NoHopTests
+{
+    [Fact]
+    public void NoHop_NeverHops_StepsAwayInstead()
+    {
+        // A Burning Sphere coming level at chest height from the right: with hops allowed the dodge may hop; with NoHop
+        // (a bridge's tip) it steps left or stands, never jumps.
+        var me = new Nav.PlayerKinematics(50f, 39f, 0f, 0f, true);
+        var sphere = new EnemyMotion(58f, 38.3f, 0.5f, 0.5f, -0.31f, 0f);
+        for (int t = 0; t < 3; t++)
+        {
+            var d = new Evasion().Tick(new EvasionInputs(me, sphere, WeaponStyle.Ranged, 0, false, 40f, true, false,
+                RightOk: false, Shots: new[] { sphere }, NoHop: true));
+            Assert.False(d.Jump);
+        }
+    }
+}

@@ -15,8 +15,9 @@ Sources: terraria.wiki.gg [The Underworld](https://terraria.wiki.gg/wiki/The_Und
 - The Underworld's top layer is a big open cavern lit by lava: the last rows of the shaft break into its roof, and
   the floor is 25-100 rows below, often with lava pools or a lava sea. Never just fall in.
 - Flyers come at once: **Hellbats** (fast, erratic, contact only, can't pass blocks or a 1-tile gap), **Demons**
-  (Demon Sickles fly through blocks), **Fire Imps** (teleport near you, Burning Spheres through blocks),
-  **Voodoo Demons** (never kill one over lava: its doll summons the Wall of Flesh), Bone Serpents (through blocks).
+  (Demon Sickles: stopped by blocks, a Demon doesn't fire while blocked), **Fire Imps** (teleport near you, Burning
+  Spheres through blocks), **Voodoo Demons** (never kill one over lava: its doll summons the Wall of Flesh), Bone
+  Serpents (through blocks). Details and what auto-defend does about each: "The Underworld's hostiles" below.
 - Players either make a small shelter with a window and shoot what comes, or go down fast on a rope / platforms and
   fight on open ground with a ranged weapon. Obsidian Skin before touching lava; a Grappling Hook for knock-offs.
 
@@ -53,7 +54,7 @@ Sources: terraria.wiki.gg [The Underworld](https://terraria.wiki.gg/wiki/The_Und
 `shelter {mode: "box", window: "down"}` at the shaft's bottom: blocks above your head and around you, then the floor
 tile under your **left** column is mined out, up to 3 deep until it opens onto air (you stand on the right one).
 Hellbats and bigger flyers can't come through a 1-tile gap, but the line of sight through it is a thin vertical cone:
-in the engine it shot nothing in 5 minutes, and Demon Sickles and Burning Spheres still pass blocks. Use it to heal
+in the engine it shot nothing in 5 minutes, and Burning Spheres still pass blocks (Demon Sickles don't). Use it to heal
 up, then go down (step 1). A side window (`left` / `right`) in an open cell sees a wider cone (not measured yet). Leave: mine a wall/roof block, or explore down
 (the rope goes down the open column).
 

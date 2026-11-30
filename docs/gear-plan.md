@@ -279,7 +279,8 @@ Underworld mobs vs the real loadout, auto-defend on (scenario 61, idle 60 s; 62,
 
 So: auto-defend with a ranged weapon (bow + Jester's, or the Musket: a little less damage taken in the mixed group)
 keeps the trip safe; never a sword down there (Bone Serpents come through blocks, the sword trades hits). Demons' sickles
-go through blocks and armour (25-36 a hit) and are the main damage, Bone Serpents the most hits.
+hit through armour (25-36 a hit; they are stopped by blocks, measured later in the hellmobs benchmarks, see
+playbooks/underworld-arrival.md) and are the main damage, Bone Serpents the most hits.
 
 Voodoo Demons (scenario 63, an ash island 13 wide in a lava lake, the Guide alive): attack and auto-defend hold fire on
 one while lava is under it (feat/v1's VoodooGuard). Holding fire on the centre column alone, auto-defend still brought

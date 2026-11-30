@@ -295,13 +295,15 @@ public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxR
 /// <see cref="PlanHover"/> is the plan's hover (with <see cref="PlanJump"/> = hold). <see cref="Shots"/>: hostile shots
 /// (projectiles, Burning Spheres) on their way in: forecast <see cref="Evasion.ShotExtraTicks"/> further than the
 /// hostiles (a dodge hop must still be clear when it lands), and with them a dodge may wait before it starts
-/// (<see cref="Evasion.ShotDelays"/>): a hop timed for when the shot arrives, not when it is first seen.</summary>
+/// (<see cref="Evasion.ShotDelays"/>): a hop timed for when the shot arrives, not when it is first seen.
+/// <see cref="NoHop"/>: no dodge hops (near a fatal drop: a hit mid-hop at a bridge's tip carried the player into the
+/// lava in the hellmobs benchmarks); steps away and standing still remain.</summary>
 public readonly record struct EvasionInputs(
     PlayerKinematics Me, EnemyMotion Enemy, WeaponStyle Style, int PlanDir, bool PlanJump, float FloorBottom,
     bool SafeLeft, bool SafeRight, float DropFloorBottom = float.PositiveInfinity,
     IReadOnlyList<EnemyMotion>? Others = null, bool LeftOk = true, bool RightOk = true,
     FlightNow? Flight = null, bool PlanHover = false, BodySpace Space = default,
-    IReadOnlyList<EnemyMotion>? Shots = null);
+    IReadOnlyList<EnemyMotion>? Shots = null, bool NoHop = false);
 
 /// <param name="Evading">True: move with <see cref="Dir"/>/<see cref="Jump"/>/<see cref="Drop"/> instead of the
 /// attack's plan.</param>
@@ -333,6 +335,12 @@ public sealed class Evasion
     /// <summary>With shots coming, dodges are also tried after standing still this many ticks (the best one that waits
     /// means: stand now).</summary>
     public static readonly int[] ShotDelays = { 0, 4, 8, 12, 16, 20, 26 };
+
+    /// <summary>Score cost per tick of waiting: a clear dodge that starts now beats any clear one that waits (more than
+    /// the gap bonus can make up), so the wait is only taken when starting now ends in contact. With a smaller cost the
+    /// dodge kept putting it off (each tick a later start had the wider gap) until no way was left (sim: a Burning
+    /// Sphere from the upper left with the bridge's tip on the right).</summary>
+    public const double DelayCost = 0.15;
 
     /// <summary>Fewer free rows than this above the head (a known ceiling, <see cref="BodySpace"/>) make a dodge hop the
     /// last choice: it costs <see cref="LowCeilingHopCost"/> against contact-free ground moves (more than the "away"
@@ -437,6 +445,7 @@ public sealed class Evasion
             for (int v = 0; v < 4; v++) // 0 = stay on this floor (flying: let go), 1 = jump (flying: hold), 2 = drop through, 3 = hover
             {
                 if (v == 1 && !i.Me.OnGround && !flies) continue;
+                if (v == 1 && i.NoHop && i.Me.OnGround) continue;
                 if (v == 2 && !canDrop) continue;
                 if (v == 3 && (!flies || i.Me.OnGround)) continue;
                 if (delay > 0 && (v == 2 || (dir == 0 && v == 0))) continue; // waiting to stand still is standing still
@@ -449,7 +458,7 @@ public sealed class Evasion
                 if (lowHop) vCost = LowCeilingHopCost;
                 double score = f.Contact
                     ? -1000 + f.FirstContactTick!.Value + Math.Clamp(f.MinGap, -5f, 0f) - (lowHop ? LowCeilingHopTicks : 0)
-                    : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - vCost - delay * 0.01;
+                    : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - vCost - delay * DelayCost;
                 if (score > bestScore)
                 {
                     bestScore = score;
