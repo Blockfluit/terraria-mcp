@@ -147,22 +147,37 @@ public static class ItemMatcher
 }
 
 /// <summary>Small ring buffer of human-readable events (damage, kills, pickups) for get_state.
-/// Consecutive repeats collapse into "msg (xN)".</summary>
+/// Consecutive repeats collapse into "msg (xN)"; a keyed line (<see cref="Upsert"/>) replaces its older version.</summary>
 public sealed class EventLog(int capacity = 20)
 {
-    private readonly LinkedList<(string Msg, int Count, bool Sticky)> _items = new();
+    private readonly LinkedList<(string Msg, int Count, bool Sticky, string? Key)> _items = new();
 
     /// <summary>Add a line. Sticky lines (deaths) are never pushed out by newer ones while a non-sticky line can go
     /// instead; they leave only by <see cref="Drain"/> / <see cref="Clear"/> (seen in game: a death line evicted by the
     /// auto-defend and damage lines that followed it before the next get_state).</summary>
     public void Add(string message, bool sticky = false)
     {
-        if (_items.Last is { } last && last.Value.Msg == message)
+        if (_items.Last is { } last && last.Value.Msg == message && last.Value.Key == null)
         {
-            last.Value = (message, last.Value.Count + 1, last.Value.Sticky || sticky);
+            last.Value = (message, last.Value.Count + 1, last.Value.Sticky || sticky, null);
             return;
         }
-        _items.AddLast((message, 1, sticky));
+        Append((message, 1, sticky, null));
+    }
+
+    /// <summary>Add a line that stands for a running count (e.g. "trashed Dirt Block x143 in 60 s"): an earlier line
+    /// with the same <paramref name="key"/> still in the log is removed, so a repeat that fires hundreds of times takes
+    /// one line (seen in play: auto-trash of Dirt/Mud flooded recent events).</summary>
+    public void Upsert(string key, string message)
+    {
+        for (var n = _items.First; n != null; n = n.Next)
+            if (n.Value.Key == key) { _items.Remove(n); break; }
+        Append((message, 1, false, key));
+    }
+
+    private void Append((string, int, bool, string?) item)
+    {
+        _items.AddLast(item);
         while (_items.Count > capacity)
         {
             var victim = _items.First;
@@ -182,4 +197,36 @@ public sealed class EventLog(int capacity = 20)
     }
 
     public void Clear() => _items.Clear();
+}
+
+/// <summary>
+/// Counts a repeating thing (an auto-trash of one item) per time window, so it is reported once per window with a
+/// count instead of once per occurrence. A window opens at the first occurrence and lasts <c>windowTicks</c>; the next
+/// occurrence after that opens a new one.
+/// </summary>
+public sealed class RepeatWindow(uint windowTicks)
+{
+    public readonly record struct Count(int Times, long Items, uint StartTick, bool First)
+    {
+        /// <summary>Whole seconds since the window opened (60 ticks per second).</summary>
+        public int Seconds(uint now) => (int)((now - StartTick) / 60);
+    }
+
+    private readonly Dictionary<string, Count> _windows = new();
+
+    public uint WindowTicks => windowTicks;
+
+    /// <summary>One more occurrence of <paramref name="key"/> (<paramref name="items"/> things, e.g. a stack's size)
+    /// at tick <paramref name="now"/>. First is true when it opened a new window (report it in full).</summary>
+    public Count Note(string key, long items, uint now)
+    {
+        if (_windows.TryGetValue(key, out var c) && now - c.StartTick < windowTicks)
+            c = c with { Times = c.Times + 1, Items = c.Items + items, First = false };
+        else
+            c = new Count(1, items, now, true);
+        _windows[key] = c;
+        return c;
+    }
+
+    public void Clear() => _windows.Clear();
 }

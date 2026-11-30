@@ -1,6 +1,7 @@
 using LlmPlayer.Bridge;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Inventory;
+using LlmPlayer.Core.Observe;
 using LlmPlayer.Observe;
 using Terraria;
 using Terraria.ID;
@@ -150,8 +151,7 @@ public static class InventorySpace
         int count = junk.stack;
         p.trashItem = junk.Clone();
         junk.TurnToAir();
-        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_trash", Trashed = name, Count = count, Slot = best, For = "a free slot" });
-        RecentEvents.Add($"reflex: trashed {name} x{count} to keep an inventory slot free");
+        ReportTrash(name, count, best, "a free slot", "to keep an inventory slot free");
         return true;
     }
 
@@ -167,9 +167,30 @@ public static class InventorySpace
         p.trashItem = it.Clone(); // vanilla's trash slot: replaces what was there (gone for good)
         it.TurnToAir();
         _trashes++;
-        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_trash", Trashed = name, Count = count, Slot = slot, For = incoming.Name });
-        RecentEvents.Add($"reflex: trashed {name} x{count} (inventory full) to pick up {incoming.Name}");
+        ReportTrash(name, count, slot, incoming.Name, $"(inventory full) to pick up {incoming.Name}");
         return true;
+    }
+
+    /// <summary>Auto-trash repeats per item within this window are reported once, then counted.</summary>
+    public const uint TrashReportTicks = 60 * 60;
+
+    private static readonly RepeatWindow TrashRepeats = new(TrashReportTicks);
+
+    /// <summary>One auto-trash: the first of an item in a <see cref="TrashReportTicks"/> window gets the reflex event
+    /// and its own recent line; later ones only update one counted line ("trashed Dirt Block x143 stacks (…) in the
+    /// last 52 s") and every 25th sends the event again with the count. Seen in play: digging with Dirt/Mud/Cobweb on
+    /// the list fired hundreds of auto_trash events that pushed everything else out of recent events.</summary>
+    private static void ReportTrash(string name, int count, int slot, string forWhat, string why)
+    {
+        uint now = Main.GameUpdateCount;
+        var c = TrashRepeats.Note(name, count, now);
+        if (c.First || c.Times % 25 == 0)
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_trash", Trashed = name, Count = count, Slot = slot, For = forWhat,
+                Times = c.First ? (int?)null : c.Times, WindowItems = c.First ? (long?)null : c.Items, WindowS = c.First ? (int?)null : c.Seconds(now) });
+        string line = c.First
+            ? $"reflex: trashed {name} x{count} {why}"
+            : $"reflex: trashed {name} {c.Times} times ({c.Items} items) in the last {Math.Max(1, c.Seconds(now))} s, last {why}";
+        RecentEvents.Log.Upsert("auto_trash:" + name, line);
     }
 
     /// <summary>For TaskRunner.FinishNote: the noticed items still there and still not fitting, then forget them.</summary>

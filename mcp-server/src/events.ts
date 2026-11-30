@@ -41,6 +41,7 @@ const isAutoDefend = (e: ModEvent) =>
  *   (targets: name -> times engaged), at the position of the first one.
  * - More than DAMAGE_DETAIL_LIMIT took_damage events become one
  *   `{event:"took_damage", hits, total, sources, minLife, life, lifeMax}` summary at the first hit's position.
+ * - Several auto_trash reflex events become one `{event:"reflex", kind:"auto_trash", trashed: {name: {times, items}}}`.
  * - task_finished events lose their `result` payload (e.g. a whole shop list): wait_for_task / get_task already
  *   return it in the report, so it was sent twice.
  * - Everything else is kept in order. Then, past MAX_EVENTS, the oldest events not in MUST_KEEP are dropped and an
@@ -55,7 +56,18 @@ export function compactEvents(events: ModEvent[]): ModEvent[] {
   const foldDamage = hits.length > DAMAGE_DETAIL_LIMIT;
   let damagePlaced = false;
 
+  const trashes = events.filter(isAutoTrash);
+  const foldTrash = trashes.length > 1;
+  let trashPlaced = false;
+
   for (const e of events) {
+    if (isAutoTrash(e) && foldTrash) {
+      if (!trashPlaced) {
+        trashPlaced = true;
+        out.push(trashSummary(trashes));
+      }
+      continue;
+    }
     if (isAutoDefend(e)) {
       if (!defend) {
         defend = { event: "reflex", kind: "auto_defend", engagements: 0, targets: {} };
@@ -98,6 +110,27 @@ export function compactEvents(events: ModEvent[]): ModEvent[] {
     kept.push(e);
   }
   return omitted > 0 ? [{ event: "omitted", count: omitted, note: "older events dropped" }, ...kept] : kept;
+}
+
+const isAutoTrash = (e: ModEvent) => e.event === "reflex" && e.kind === "auto_trash";
+
+/** Several auto_trash reflex events -> one `{event:"reflex", kind:"auto_trash", trashed: {name: {times, items}}}`
+ * (the mod already reports repeats of one item at most every 25th time, with times/windowItems counts). */
+function trashSummary(trashes: ModEvent[]): ModEvent {
+  const trashed: Record<string, { times: number; items: number }> = {};
+  for (const t of trashes) {
+    const name = typeof t.trashed === "string" ? t.trashed : "unknown";
+    const cur = (trashed[name] ??= { times: 0, items: 0 });
+    // A repeat report carries the window's running totals: take them instead of adding up.
+    if (typeof t.times === "number" && typeof t.windowItems === "number") {
+      cur.times = Math.max(cur.times + 1, t.times);
+      cur.items = Math.max(cur.items + (typeof t.count === "number" ? t.count : 0), t.windowItems);
+    } else {
+      cur.times++;
+      cur.items += typeof t.count === "number" ? t.count : 0;
+    }
+  }
+  return { event: "reflex", kind: "auto_trash", trashed };
 }
 
 function damageSummary(hits: ModEvent[]): ModEvent {
