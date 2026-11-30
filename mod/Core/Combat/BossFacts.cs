@@ -103,6 +103,8 @@ public static class BossFacts
             "Arena: a room at least ~90 tiles WIDE (60-wide rooms: 18 deaths in 24 fights; 90-wide: no deaths in ~50), 24+ tall, lit by torches every ~6 tiles (fair vision sees nothing in the dark), a flat floor without holes; 2 extra platform rows 5 apart cut the damage taken a bit more.",
             "attack: target \"boss\", weapon Platinum Bow (or any bow), ammo Jester's Arrow (Unholy is as good; Flaming Arrows or a Musket with Musket Balls also won 3/3 for a 300-life character, Wooden Arrows only slowly), strategy hold, heal_below 0.5, retreat_below 0, arena = the room's columns; killed her in ~2-2.5 min taking ~90-155 damage. kite keep_distance 12 is as safe, a bit slower. Leave kill_minions off (it only slowed the kill) and dodge_projectiles on (off: ~2x the damage).",
             "Summon flow (engine-tested): explore_caves stop_on [\"larva\"] / find valuable 'Larva' and find liquid 'Honey' at the hive; craft the Abeemination (Recipe), then dig the room beside the hive with mine_area slices of 8x24 (one call each; tiles behind the lit face are mined as they come into view), place torches every ~6 tiles, use_item Abeemination standing in the room. Or, if a Larva touches the dug room, drink the potions, break it with collect allow_boss_summon, then move_to the room's middle before attack (fighting from the end wall cost a death). A 12-tall room lost every fight (no kills in 6, 1 death): dig the full 24.",
+            "Stand ON the open room floor with free air above (never in a nook, under the hive or below the platform floor): instance 0 lost twice from a low nook at the lake edge (Queen contact 286 of 421 damage: her level charges can't be jumped under a low ceiling; attack progress now starts with CRAMPED there and a recent event says so). Engine, the 400-life / 18-defense character without any buff potion, 5 runs per variant: a 4-tall pocket 3 deaths in 10 (~490 damage, 2 potions, Queen contact 13-26 hits a run); the open 90x24 room beside it (east end, middle, solid or platform floor, with or without 2 platform rows) no death in 40 hold runs (10 more after the fix below).",
+            "Best loadout for that character (same runs, no potions drunk): Platinum Bow + Hellfire Arrow, hold: ~100-110 s, 50-115 damage, 0 potions (the blast kills her Bees) but 155-175 arrows a kill: with only 200 it ran out once in 20 runs at 4% left (attack then ends, named ammo never switches by itself): start attack again at once with the Musket. Musket + Musket Ball, hold: 20/20 kills, ~105-115 s, 180-260 damage, 0-0.4 potions, ~145 balls. kite 12 was twice as slow (Musket: ~450 damage, and it ran into the non-jungle end: enraged; Hellfire: ran out in 4 of 5). heal_below 0.7 was no better than 0.5; Titan and the Honey buff changed nothing measurable, Ironskin cut the Musket's damage taken ~15%.",
             "Drink Ironskin, Regeneration and Archery potions right before summoning; bring 10+ Lesser Healing Potions (tests rarely needed one underground).",
             "Her charges run level with you, far faster than you run: the dodge is vertical (a jump or a drop through a platform), which attack does itself; keep headroom above you.",
             "No Recall Potion / Magic Mirror while she lives: she follows you home across the map and is ENRAGED there, outside the Jungle (use_item refuses them unless force: true).",
@@ -319,6 +321,24 @@ public static class BossFacts
         });
 
     public static readonly IReadOnlyList<BossFact> All = new[] { EyeOfCthulhu, KingSlime, Skeletron, QueenBee, WallOfFlesh, Destroyer, Twins, SkeletronPrime, Plantera, Golem, LunaticCultist, LunarEvents, MoonLord };
+
+    /// <summary>Free rows above the head a charge dodge needs: Queen Bee's hitbox is ~4 tiles tall and her charge runs
+    /// level with the player, so a jump must rise 4+ tiles; with less the only way out is a platform to drop through.</summary>
+    public const int ChargeDodgeHeadroom = 5;
+
+    /// <summary>
+    /// A warning when the fight spot is too low to jump a level charge (Queen Bee): a solid ceiling fewer than
+    /// <see cref="ChargeDodgeHeadroom"/> rows above the head and no platform underfoot to drop through. null when the
+    /// spot is fine. Instance 0 lost two Queen Bee fights from a nook under the hive (Queen contact 286 of 421 damage);
+    /// engine: a 4-tall pocket 3 deaths in 10, the open room beside it none in 10.
+    /// </summary>
+    /// <param name="headroomRows">Free rows between the head and the lowest solid tile above it; null = open (none in scan range).</param>
+    /// <param name="canDrop">Standing on a platform with a safe floor below.</param>
+    public static string? CrampedSpot(float? headroomRows, bool canDrop) =>
+        headroomRows is { } h && h < ChargeDodgeHeadroom && !canDrop
+            ? $"CRAMPED fight spot: the ceiling is {MathF.Max(0f, h):0} rows above your head, too low to jump her level charges "
+              + $"(needs {ChargeDodgeHeadroom}+ free rows, or a platform to drop through): cancel, move_to open floor with free air above (a 24-tall room), attack again from there"
+            : null;
 
     /// <summary>
     /// Queen Bee's enrage, from what the player knows about where it stands (get_state's biome and layer): vanilla

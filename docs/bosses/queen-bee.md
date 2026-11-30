@@ -6,6 +6,13 @@ real character's loadout; the scenario files are `scripts/engine-test/scenarios/
 
 ## TL;DR
 
+- **Losses 2 and 3 in instance 0 (400 life, 18 defense, Musket, no buff potions; Queen contact 286 of 421 damage) were
+  the fight SPOT: a low nook at the lake edge under the hive, below the room's platform floor.** Her charges run level
+  with you and need a 4+ tile jump; under a low ceiling none can be dodged. Engine with that exact kit
+  ([scenarios 126-130](#the-400-life-kit-and-the-nook-scenarios-126-130)): a 4-tall pocket lost 3 of 10; the open
+  90 x 24 room right beside it lost none of 40 `hold` runs, with no potion drunk and no extra prep. **Stand on the open
+  room floor (free air above), Platinum Bow + Hellfire Arrow `hold`, then the Musket if the 200 Hellfire run out.**
+  attack's progress now starts with `CRAMPED` under a low ceiling (and a recent event says so).
 - **The instance-0 loss (300 life, ~15 defense, Platinum Bow + Wooden Arrows, Ironskin; dead after 67 s with her at
   82%) was most likely her ENRAGE, not the arrows.** Engine (scenario 75, same character and loadout): a 90x24 room
   dug in plain mud with a platform floor over water reads `get_state.biome` **caverns** (mining turns jungle grass
@@ -221,6 +228,70 @@ Ironskin, the real character (300 life, 15 defense), up to 300 game s:
 A first planted set (summoned at x 45) also won 3/3 (168 s, 205 damage, 0 potions, never enraged). Reading it: with
 hold the player stays near where the fight starts, so the enraged share of a fight depends on how long it spends
 in the short end; the real death at the west end matches the control.
+
+## The 400-life kit and the nook (scenarios 126-130)
+
+Test instance 1, the real character as of the third attempt: 400 life, 18 defense (Ancient Gold Helmet, Ancient Shadow
+Scalemail and Greaves), Shackle, Hermes Boots, Aglet, Grappling Hook; Musket + 336 Musket Balls, Platinum Bow + 200
+Hellfire / 63 Flaming / 217 Wooden Arrows, 62 Lesser Healing + 4 Healing Potions; **no buff potion** unless the row
+says so. Room 90 x 24 in Mud, a platform floor over 2 tiles of water, a Hive wall east of it, jungle grass ceiling;
+natural spawns off, she is summoned by dev_setup (`NPC.SpawnOnPlayer`, as the Abeemination does);
+`attack target boss, heal_below 0.5, retreat_below 0, arena 1..89`, up to 300 game s, **5 runs per row**. Damage = mean
+life lost; potions = mean healing potions drunk.
+
+| Arena / spot | Variant | Kills | Deaths | Kill time (s) | Damage | Potions | Queen contact hits / run |
+|---|---|---|---|---|---|---|---|
+| room, east end beside the hive (126) | Musket hold | 5/5 | 0 | 109 | 260 | 0.4 | 2-7 |
+| room, east end | **bow Hellfire hold** | 5/5 | 0 | 107 | 114 | 0 | 2-7 |
+| room, east end | Musket kite 12 | 5/5 | 0 | 198 | 452 | 1.4 | (enraged in 5/5: it ran out of the jungle end) |
+| room, east end | Musket hold, heal_below 0.7 | 5/5 | 0 | 131 | 372 | 1.8 | |
+| room, middle (127) | Musket hold | 5/5 | 0 | 105 | 205 | 0.4 | 1-5 |
+| room, middle | **bow Hellfire hold** | 5/5 | 0 | 100 | 52 | 0 | 0-2 |
+| room, middle | Musket hold + Titan | 5/5 | 0 | 113 | 246 | 0.6 | |
+| room, middle | Musket hold + Honey buff | 5/5 | 0 | 117 | 299 | 0.2 | |
+| room, middle | Musket hold + Ironskin | 5/5 | 0 | 123 | 175 | 0 | |
+| room, middle | bow Hellfire kite 12 | 1/5 (4 x Hellfire ran out at 5-13% left) | 0 | 161 | 147 | 0 | |
+| room, solid jungle grass floor (128) | Musket hold | 5/5 | 0 | 107 | 186 | 0.4 | |
+| room, solid floor | bow Hellfire hold | 5/5 | 0 | 108 | 90 | 0 | |
+| room + 2 platform rows 5 and 10 up (129) | Musket hold | 5/5 | 0 | 116 | 182 | 0 | |
+| room + 2 rows | bow Hellfire hold | 4/5 (1 x ran out at 4% left) | 0 | 126 | 105 | 0 | |
+| shelf 3 below the platform floor at the lake edge, platforms overhead (130) | Musket hold | 5/5 | 0 | 121 | 283 | 0.6 | 3-8 |
+| **4-tall pocket under the hive, east of the room's end** (130) | Musket hold | 3/5 | 2 (35 s and 84 s) | 132 | 472 | 1.6 | 12-22 |
+| 4-tall pocket | bow Hellfire hold | 4/5 | 1 | 144 | 501 | 2.2 | 14-26 |
+| 4-tall pocket, after the BodySpace fix (below) | Musket / Hellfire hold | 8/10 | 2 | 120-125 | 347-400 | 1.4-1.6 | 7-24 |
+
+Reading it:
+
+- **The spot decides, not the kit.** In the open room every `hold` variant won (40 runs, no death) without Ironskin or
+  Regeneration; in the pocket Queen Bee's contact hits go from 0-8 to 12-26 a run (the real fights: 286 of 421 damage
+  from her contact) and potion sickness can't keep up. The real death record (hits of 17-25 from her, "20 of 44 dodges
+  still ended in a hit", standing still 45% of the ticks) is this: `hold` stands by design, and its dodge of a level
+  charge is a jump, which a low ceiling stops.
+- **Hellfire Arrows** take a third of the Musket's damage (their blast kills the Bees: 4-9 hits a run instead of
+  20-30) but a kill costs 155-175 arrows: with 200 it ran out once in 20 hold runs (and in 4 of 5 kite runs). attack
+  then ends ("ammo was named, so attack doesn't switch"): start the Musket attack at once.
+- Musket + Musket Ball `hold`: 20/20, ~145 balls, 180-260 damage, at most 1 potion. The safe choice when ammo matters.
+- `kite 12` is worse on every count here; `heal_below 0.7` is no better than 0.5 (with a 60 s sickness the early
+  potion is gone when it is needed); Titan and the Honey buff change nothing measurable; Ironskin ~-15% damage.
+  A solid floor, a platform floor over water and extra platform rows are all the same within noise: no arena work needed.
+- Not measured again: the open surface (enraged there: 17 deaths in 18 above), Campfire, Bottled Honey.
+
+Mod changes from this: boss fights now hand the ceiling and walls around the body to the dodge forecast
+(`BodySpace` in `BossMovement.Tick`: a jump under a low ceiling is no longer counted as a way out), and
+`BossFacts.CrampedSpot` warns in attack's progress (`CRAMPED ...`) and once in the recent events when Queen Bee is
+fought with fewer than 5 free rows above the head and no platform to drop through. It can't make a nook winnable
+(pocket after the fix: still 2 deaths in 10); the fix is to stand elsewhere.
+
+### Attempt 3: the setup
+
+1. Stand ON the room's platform floor (feet row ~1143, open air up to the 24-tall ceiling), a few tiles in from the
+   east end (x ~6040-6046), not in the nook at (6051,1146), not under the hive. `check_biome`: `here.jungleTiles`
+   155+ there, and note the westmost column that still reads 155+ (W).
+2. `use_item "Abeemination"`, then
+   `attack {"target": "boss", "weapon": "Platinum Bow", "ammo": "Hellfire Arrow", "strategy": "hold", "heal_below": 0.5, "retreat_below": 0, "arena": {"x1": W, "x2": 6051}}`.
+3. If that attack ends while she lives (Hellfire ran out): at once the same call with `"weapon": "Musket", "ammo":
+   "Musket Ball"`. Progress starting with `CRAMPED` or `ENRAGED`: cancel, `move_to` the open floor nearer the hive,
+   attack again.
 
 ## The summon, verified in the engine
 
