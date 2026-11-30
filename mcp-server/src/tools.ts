@@ -1389,7 +1389,9 @@ const TOOLS: ToolDef[] = [
       "Configure automatic behaviour while you drive: auto_defend (hit hostile enemies in reach, or that just hit you, while idle, waiting, moving, exploring, chopping, mining, placing, picking up or walking to an NPC: the task pauses and resumes after the fight; " +
       "attack and an item use already under way keep the controls; " +
       "a ranged weapon engages from 25 tiles with line of sight, the enemy that will be nearest soonest first (a diving Eater of Souls before a slow zombie) and then kept as the target until it dies, leaves reach / range or another has been clearly more dangerous for half a second (no flipping between two of a crowd), " +
-      "and it steps or jumps out of the way of a predicted contact instead of standing still; " +
+      "and it steps or jumps out of the way of a predicted contact instead of standing still (incoming shots — projectiles, and the Fire Imp's Burning Spheres, which fly through blocks — with a hop timed for when the shot arrives; " +
+      "near a fatal drop such as a bridge's tip over lava it never hops, it steps away or stands); " +
+      "teleporting casters (Fire Imp, Goblin Sorcerer, Dark Caster: a hit stops their volley) are shot first; " +
       "arrows and bullets don't pass blocks, a sword does; " +
       "only enemies that can actually get at you count: one behind a wall, a closed door it can't open (most fighters open doors, zombies and skeletons only in a Blood Moon), across a gap or under a floor is never fought, dodged or backed off from and never pauses the task (move_to's passing fire may still shoot it with a clear shot), " +
       "while ghosts and worms that pass through blocks, bosses, shooters with a clear shot or shots that pass blocks, and incoming projectiles always count; " +

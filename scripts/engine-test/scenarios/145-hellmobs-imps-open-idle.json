@@ -1,0 +1,228 @@
+{
+ "name": "Underworld hostiles: imps open idle (real kit: 400 life, 18 def, Musket auto-defend, Hermes + Cloud, hook; waves at 0/40/80 s, 130 s)",
+ "why": "user: 'the bot still has a hard time with the hostile mobs in hell (Fire Imp fireballs reach it a lot; Demons too)'; real death: Burning Sphere + Fire Imp hits on a stone bridge, then lava. Hits by source, shots hit/near, seen\u2192dead per kind, lava entries.",
+ "anchor": {
+  "above_bottom": 150
+ },
+ "terrain": [
+  {
+   "x1": -64,
+   "y1": -40,
+   "x2": 64,
+   "y2": 20,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -62,
+   "y1": -38,
+   "x2": 62,
+   "y2": 18,
+   "clear": true
+  },
+  {
+   "x1": -62,
+   "y1": 1,
+   "x2": 62,
+   "y2": 18,
+   "tile": "Ash"
+  },
+  {
+   "x1": -18,
+   "y1": -38,
+   "x2": -16,
+   "y2": -5,
+   "tile": "Ash"
+  },
+  {
+   "x1": 16,
+   "y1": -38,
+   "x2": 18,
+   "y2": -5,
+   "tile": "Ash"
+  },
+  {
+   "x1": -8,
+   "y1": -9,
+   "x2": 8,
+   "y2": -8,
+   "tile": "Ash"
+  },
+  {
+   "x1": -44,
+   "y1": -6,
+   "x2": -36,
+   "y2": 0,
+   "tile": "Ash"
+  },
+  {
+   "x1": 36,
+   "y1": -6,
+   "x2": 44,
+   "y2": 0,
+   "tile": "Ash"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 600
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 15
+   },
+   {
+    "name": "Healing Potion",
+    "count": 5
+   },
+   {
+    "name": "Stone Block",
+    "count": 400
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Rope",
+    "count": 100
+   }
+  ],
+  "wear": [
+   "Gold Helmet",
+   "Gold Chainmail",
+   "Gold Greaves",
+   "Hermes Boots",
+   "Cloud in a Bottle"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "x": -1,
+  "y": 0
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "imps open idle"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "fallback_weapon": "Bee Keeper"
+   }
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Fire Imp",
+      "x": -46,
+      "y": 0
+     },
+     {
+      "npc": "Fire Imp",
+      "x": 46,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 40
+   },
+   "timeout_s": 50
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Fire Imp",
+      "x": -22,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 40
+   },
+   "timeout_s": 50
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Fire Imp",
+      "x": 46,
+      "y": 0
+     },
+     {
+      "npc": "Fire Imp",
+      "x": -46,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 50
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

@@ -72,3 +72,75 @@ public class ProjectileGravityTests
     public void EstimateGravity(float now, float last, float g) =>
         Assert.Equal(g, ProjectileThreats.EstimateGravity(now, last), 4);
 }
+
+public class ProjectileGrowthTests
+{
+    [Fact]
+    public void EstimateGrowth_SpeedingUpAlongItsLine_IsTheRatio()
+    {
+        Assert.Equal(1.06f, ProjectileThreats.EstimateGrowth(0.106f, 0f, 0.1f, 0f), 3);
+        Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0.09f, 0f, 0.1f, 0f));      // slowing down
+        Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0f, 0.106f, 0.1f, 0f));     // turned
+        Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0.2f, 0f, 0.1f, 0f));       // doubled: not a steady speed-up
+        Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0.1f, 0f, 0f, 0f));         // fresh from rest
+        // Flying down at 60° and speeding up: growth, not gravity (both components scale).
+        Assert.Equal(1.06f, ProjectileThreats.EstimateGrowth(0.053f, 0.0918f, 0.05f, 0.0866f), 2);
+        // An arrow falling: vx unchanged, vy grows by gravity: not a speed-up along its line.
+        Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0.5f, 0.1f + 0.2f / 16f, 0.5f, 0.1f));
+    }
+
+    [Fact]
+    public void Select_ASlowSickleThatSpeedsUp_IsCaughtOnlyWithItsGrowth()
+    {
+        // A Demon Sickle 6 tiles left at 0.05 tiles/tick (0.8 px/tick), speeding up 6 % a tick, aimed at the player:
+        // steady it would arrive in ~120 ticks (beyond the horizon), growing it arrives in ~30.
+        var steady = new EnemyMotion(94f, 20f, 0.6f, 0.6f, 0.05f, 0f);
+        Assert.Empty(ProjectileThreats.Select(new[] { steady }, 100f, 20f));
+        var growing = steady with { Growth = 1.06f };
+        var got = ProjectileThreats.Select(new[] { growing }, 100f, 20f);
+        Assert.Single(got);
+        var (t, miss) = ProjectileThreats.ClosestApproach(growing, 100f, 20f);
+        Assert.True(t < ProjectileThreats.HorizonTicks && miss < 1f, $"t {t} miss {miss}");
+    }
+
+    [Fact]
+    public void Grow_CapsAtTheMaxSpeed_AndNeverSlowsAFastShot()
+    {
+        var (vx, _) = EnemyMotion.Grow(0.98f, 0f, 1.06f);
+        Assert.Equal(EnemyMotion.MaxSpeedTiles, vx, 3);
+        var (fx, _) = EnemyMotion.Grow(1.5f, 0f, 1.06f);
+        Assert.Equal(1.5f, fx, 3);
+    }
+
+    [Fact]
+    public void Evasion_DodgesAGrowingSickleThatLooksParked()
+    {
+        // Standing still, a sickle 6 tiles right at chest height barely moving yet: steady it is harmless within the
+        // horizon; growing 6 %/tick it arrives in ~30 ticks, so the defence moves (jump or step).
+        var me = new Nav.PlayerKinematics(50f, 39f, 0f, 0f, true);
+        var sickle = new EnemyMotion(57.5f, 38.3f, 0.6f, 0.6f, -0.05f, 0f);
+        var steady = new Evasion().Tick(new EvasionInputs(me, sickle, WeaponStyle.Ranged, 0, false, 40f, true, true));
+        Assert.False(steady.Evading);
+        var d = new Evasion().Tick(new EvasionInputs(me, sickle with { Growth = 1.06f }, WeaponStyle.Ranged, 0, false, 40f, true, true));
+        Assert.True(d.Evading);
+        Assert.True(d.Jump || d.Dir != 0);
+    }
+}
+
+public class NoHopTests
+{
+    [Fact]
+    public void NoHop_NeverHops_StepsAwayInstead()
+    {
+        // A Burning Sphere coming level at chest height from the right: with hops allowed the dodge may hop; with NoHop
+        // (a bridge's tip) it steps left or stands, never jumps.
+        var me = new Nav.PlayerKinematics(50f, 39f, 0f, 0f, true);
+        var sphere = new EnemyMotion(58f, 38.3f, 0.5f, 0.5f, -0.31f, 0f);
+        for (int t = 0; t < 3; t++)
+        {
+            var d = new Evasion().Tick(new EvasionInputs(me, sphere, WeaponStyle.Ranged, 0, false, 40f, true, false,
+                RightOk: false, Shots: new[] { sphere }, NoHop: true));
+            Assert.False(d.Jump);
+        }
+    }
+}

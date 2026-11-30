@@ -153,7 +153,8 @@ public static class DevSetupCommands
             if (!WorldGen.InWorld(t.X1, t.Y1, 10) || !WorldGen.InWorld(t.X2, t.Y2, 10))
                 throw new CommandError(ErrorCodes.BadParams, $"place_tiles ({t.X1},{t.Y1})-({t.X2},{t.Y2}) leaves the world");
 
-        var cancelled = TaskHost.Cancel("dev_setup");
+        // keep_task: a mid-scenario spawn (a new wave while build_platforms runs) leaves the running task alone.
+        var cancelled = Params.Bool(p, "keep_task", false) ? null : TaskHost.Cancel("dev_setup");
 
         int changed = 0;
         var failed = new List<string>();

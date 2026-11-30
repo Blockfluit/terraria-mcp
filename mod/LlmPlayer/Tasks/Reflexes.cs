@@ -79,6 +79,21 @@ namespace LlmPlayer.Tasks;
 public static class Reflexes
 {
     private static readonly ReflexArbiter Arbiter = new();
+
+    /// <summary>Auto-defend holds the controls now / its dodge is running (dev measurements: the context of a hit).</summary>
+    public static bool DefendingNow => Arbiter.Defending;
+    public static bool EvadingNow => _evasion.Evading;
+
+    /// <summary>The dodge's moves over the last ticks, newest last ("L", "R", "J", "LJ", "-" = stand; dev measurements).</summary>
+    public static string DodgeTrail => string.Join("", _dodgeTrail);
+    private static readonly Queue<string> _dodgeTrail = new();
+
+    private static void NoteDodge(EvasionDecision d)
+    {
+        string m = !d.Evading ? "." : (d.Dir < 0 ? "L" : d.Dir > 0 ? "R" : "") + (d.Jump ? "J" : "") is var x && x.Length > 0 ? x : "-";
+        if (_dodgeTrail.Count >= 12) _dodgeTrail.Dequeue();
+        _dodgeTrail.Enqueue(m.Length == 1 ? m : $"({m})");
+    }
     private static HeldItemLease _lease = new();
     private static Weapon? _weapon;
     private static WeaponLoadout _loadout = NewLoadout(null, null);
@@ -129,7 +144,7 @@ public static class Reflexes
     private static int _targetId = -1;
     private static bool _lastUse, _lastJump;
     private static readonly Evasion _evasion = new();
-    private static readonly (uint Tick, int Type, int Identity, float VY)[] _shotSeen = new (uint, int, int, float)[Main.maxProjectiles + 1];
+    private static readonly (uint Tick, int Type, int Identity, float VX, float VY)[] _shotSeen = new (uint, int, int, float, float)[Main.maxProjectiles + 1];
     private const int MaxDodgeOthers = 12;
 
     /// <summary>Dodges auto-defend started since the game started.</summary>
@@ -190,13 +205,16 @@ public static class Reflexes
             _scanView = view;
         }
 
-        // Hostile projectiles about to pass through the player (a Demon's sickles, a Fire Imp's burning spheres, fired
-        // from beyond the weapon's reach and through blocks): the defence takes over to dodge them too.
+        // Hostile shots about to pass through the player (a Demon's sickles, a Fire Imp's Burning Spheres, which are
+        // NPCs flying through blocks: CombatKit.ShotNpcs): the defence takes over to dodge them too.
         List<EnemyMotion>? incoming = null;
         if (cfg.AutoDefend && phase != TaskPhase.Busy && _weapon != null)
         {
             using var shots = Observe.Perf.Measure("reflex.hostile_shots");
-            incoming = ProjectileThreats.Select(CombatKit.HostileShots(p, _shotSeen, Observe.Visibility.Screen), p.Center.X / 16f, p.Center.Y / 16f);
+            var screen = Observe.Visibility.Screen;
+            var all = CombatKit.HostileShots(p, _shotSeen, screen);
+            all.AddRange(CombatKit.ShotNpcs(p, screen));
+            incoming = ProjectileThreats.Select(all, p.Center.X / 16f, p.Center.Y / 16f);
             if (incoming.Count == 0) incoming = null;
         }
 
@@ -223,7 +241,9 @@ public static class Reflexes
         if (stall.Released) StallReleased(task, view, nearestName);
         if (stall.Reengaged)
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_reengaged", Name = nearestName, Distance = MathF.Round(nearest, 1), Paused = task?.Name });
-        if (stall.Suppress) engaged = false;
+        // A shot on its way in is always dodged, even when the stall guard lets the task go on: it passes in a moment
+        // (before, Burning Spheres from an Imp behind a rock hit the bridge builder once the guard had released it).
+        if (stall.Suppress) engaged = incoming != null;
 
         float healAt = HealThreshold;
         bool low = p.statLife > 0 && p.statLife < healAt * p.statLifeMax2;
@@ -564,7 +584,11 @@ public static class Reflexes
                 if (_sweepHold > 0) _sweepHold--;
                 else if (++_sweepTicks >= SweepStepTicks) { _sweepTicks = 0; _sweepIdx = (_sweepIdx + 1) % Sweep.Length; }
                 var aim = BlindAim(p, shot) + new Vector2(0f, Sweep[_sweepIdx] * 16f);
-                ControlState.Pending = CombatKit.AimAt(default, p, w, aim, fire: held, ref _lastUse, DefendShots);
+                // Never blind fire toward a Voodoo Demon held over lava: the bullet that misses the unseen shooter can kill
+                // it (its doll falls in and summons the Wall of Flesh: engine scenario 63, a Voodoo Demon's own sickles
+                // set off the blind fire).
+                bool voodooThatWay = VoodooOnSide(p, Math.Sign(aim.X - p.Center.X));
+                ControlState.Pending = CombatKit.AimAt(default, p, w, aim, fire: held && !voodooThatWay, ref _lastUse, DefendShots);
                 return true;
             }
             case FireAction.Light:
@@ -619,6 +643,21 @@ public static class Reflexes
                 }
                 return false;
         }
+    }
+
+    /// <summary>A visible Voodoo Demon held over lava (<see cref="CombatKit.VoodooHold"/>) on that side of the player
+    /// (dir -1/+1; 0 = either side).</summary>
+    private static bool VoodooOnSide(Player p, int dir)
+    {
+        var screen = Observe.Visibility.Screen;
+        Observe.GameTileGrid? grid = null;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.type != NPCID.VoodooDemon || !Observe.Visibility.IsEntityVisible(n, screen, p)) continue;
+            if (dir != 0 && Math.Sign(n.Center.X - p.Center.X) != dir) continue;
+            if (CombatKit.VoodooHold(p, n, grid ??= new Observe.GameTileGrid(p))) return true;
+        }
+        return false;
     }
 
     private const float BlindAimTiles = 16f;
@@ -943,26 +982,32 @@ public static class Reflexes
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
         var others = new List<EnemyMotion>();
+        // The nearest ones first: a Bone Serpent's 14-20 segments filled the cap in slot order, so the segments about to
+        // touch the player could be left out of the forecast while far ones were in.
         if (nearby != null)
-            foreach (var n in nearby)
+            foreach (var n in nearby.OrderBy(n => CombatKit.Offset(p, n).LengthSquared()))
                 if (n.whoAmI != main?.whoAmI && others.Count < MaxDodgeOthers) others.Add(CombatKit.Motion(n));
-        // The soonest incoming shot stands in for the main threat when no hostile is near (a sickle from afar).
+        // The soonest incoming shot stands in for the main threat when no hostile is near (a sickle from afar). The shots
+        // go to the forecast as shots: looked at further ahead, and a dodge hop may wait for them (Evasion.Shots).
         var mainMotion = main != null ? CombatKit.Motion(main) : incoming![0];
-        if (incoming != null) others.AddRange(main != null ? incoming : incoming.Skip(1));
         var dodge = _evasion.Tick(new EvasionInputs(k, mainMotion, _weapon?.Style ?? WeaponStyle.Ranged, 0, false,
             ContactPredictor.FloorBelow(grid, k),
             StepSafety.IsSafe(grid, stand, -1) && RimGuard.DodgeAllowed(-1, rim.Left, rim.Right),
             StepSafety.IsSafe(grid, stand, 1) && RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
             Others: others, LeftOk: RimGuard.DodgeAllowed(-1, rim.Left, rim.Right), RightOk: RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
-            Space: BodySpace.Scan(grid, k)));
+            Space: BodySpace.Scan(grid, k), Shots: incoming,
+            // Near a fatal drop (a bridge's tip over lava) no dodge hops: hit mid-hop there, the knockback carried the
+            // player over the edge (hellmobs engine benchmark: Burning Spheres at the tip of a bridge being built).
+            NoHop: RimGuard.NearRim(rim.Left, rim.Right) && !NoFallDamage(p)));
         if (dodge.Started) Dodges++;
+        NoteDodge(dodge);
         Observe.PlayMetricsHost.NoteEvasion(dodge.Started, dodge.Evading);
         if (!dodge.Evading)
         {
             _lastJump = false;
             return intent;
         }
-        if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump);
+        if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump, hopWhenStopped: false);
         else intent.Jump = JumpPulse.Next(dodge.Jump, k.OnGround, p.velocity.Y, ref _lastJump);
         return intent;
     }

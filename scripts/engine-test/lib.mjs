@@ -386,6 +386,13 @@ export function benchRow(label, seen) {
     // bench_all_kills: every kill the player made (god's counter), not only the attack's own targets.
     kills: seen.invasion || seen.allKills ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
     hitsBy: g.hitsBy ?? null,
+    // dev_status.god (test instances): "Fire Imp 3 x 4.2 s +1 alive" (seen → dead per type), "Burning Sphere 5/12"
+    // (hit / came within 4 tiles), times the body went into lava.
+    killTimes: g.killTimes ?? null,
+    shotsNear: g.shotsNear ?? null,
+    lavaEntries: g.lavaEntries ?? null,
+    projKinds: g.projKinds ?? null,
+    hitCtx: g.hitCtx ?? null,
     // dev_status.god: damage dealt to every NPC, and the weapon uptime (share of hittable ticks with the weapon in use).
     damageDealt: g.damageDealt ?? null,
     uptime: g.uptime ?? null,
@@ -448,9 +455,61 @@ export function summarize(rows) {
       uptime: mean(rs.filter((r) => r.uptime != null).map((r) => r.uptime)) } : {}),
     ...(rs.some((r) => r.shieldLeft != null) ? { shieldLeft: mean(rs.filter((r) => r.shieldLeft != null).map((r) => r.shieldLeft)),
       shieldsBroken: rs.filter((r) => r.shieldLeft === 0).length } : {}),
+    ...(rs.some((r) => r.hitsBy) ? { hitsBy: meanCounts(rs.map((r) => parseCounts(r.hitsBy))) } : {}),
+    ...(rs.some((r) => r.shotsNear) ? { shotsNear: meanRatios(rs.map((r) => r.shotsNear)) } : {}),
+    ...(rs.some((r) => r.killTimes) ? { killTimes: meanKillTimes(rs.map((r) => r.killTimes)) } : {}),
+    ...(rs.some((r) => r.lavaEntries != null) ? { lavaEntries: mean(rs.map((r) => r.lavaEntries ?? 0)) } : {}),
     ...(rs.some((r) => r.items) ? { items: Object.fromEntries([...new Set(rs.flatMap((r) => Object.keys(r.items ?? {})))]
       .map((n) => [n, mean(rs.map((r) => r.items?.[n] ?? 0))])) } : {}),
   }));
+}
+
+/** "Demon 3, projectile Demon Sickle 2" → {Demon: 3, "Demon Sickle": 2} (the "projectile " prefix dropped). */
+export function parseCounts(text) {
+  const out = {};
+  for (const part of (text ?? "").split(", ")) {
+    const m = /^(?:projectile )?(.+) (\d+)$/.exec(part.trim());
+    if (m) out[m[1]] = (out[m[1]] ?? 0) + Number(m[2]);
+  }
+  return out;
+}
+
+/** Per key, the mean over all runs (a run without the key counts 0), as "Demon Sickle 2.4, Hellbat 1.0" (biggest first). */
+export function meanCounts(list) {
+  const keys = [...new Set(list.flatMap((c) => Object.keys(c)))];
+  const n = Math.max(1, list.length);
+  return keys.map((k) => [k, list.reduce((a, c) => a + (c[k] ?? 0), 0) / n]).sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ");
+}
+
+/** shotsNear strings ("Burning Sphere 5/12, Demon Sickle 1/3") of all runs → totals "Burning Sphere 5/12 (42%)". */
+export function meanRatios(list) {
+  const hit = {}, near = {};
+  for (const t of list)
+    for (const part of (t ?? "").split(", ")) {
+      const m = /^(.+) (\d+)\/(\d+)$/.exec(part.trim());
+      if (!m) continue;
+      hit[m[1]] = (hit[m[1]] ?? 0) + Number(m[2]);
+      near[m[1]] = (near[m[1]] ?? 0) + Number(m[3]);
+    }
+  return Object.keys(near).sort((a, b) => near[b] - near[a])
+    .map((k) => `${k} ${hit[k]}/${near[k]} (${near[k] ? Math.round((100 * hit[k]) / near[k]) : 0}%)`).join(", ");
+}
+
+/** killTimes strings ("Fire Imp 3 x 4.2 s +1 alive, Demon 0 +2 alive") of all runs → per type "Fire Imp 9 x 4.0 s, 2 alive". */
+export function meanKillTimes(list) {
+  const agg = {};
+  for (const t of list)
+    for (const part of (t ?? "").split(", ")) {
+      const m = /^(.+?) (\d+)(?: x ([\d.]+) s)?(?: \+(\d+) alive)?$/.exec(part.trim());
+      if (!m) continue;
+      const a = (agg[m[1]] ??= { n: 0, sum: 0, alive: 0 });
+      const n = Number(m[2]);
+      a.n += n;
+      a.sum += n * Number(m[3] ?? 0);
+      a.alive += Number(m[4] ?? 0);
+    }
+  return Object.entries(agg).map(([k, a]) => `${k} ${a.n} x ${a.n ? (a.sum / a.n).toFixed(1) : "-"} s${a.alive ? `, ${a.alive} alive` : ""}`).join("; ");
 }
 
 /** The summary as a Markdown table. */
@@ -468,5 +527,9 @@ export function summaryTable(sum) {
     + (inv ? ` ${s.invasionsBeaten ?? "-"} | ${f(s.invasionLeftPct)} |` : "")
     + (sh ? ` ${s.shieldsBroken ?? "-"} | ${f(s.shieldLeft)} |` : "")
     + (up ? ` ${f(s.damageDealt)} | ${s.uptime == null ? "-" : (s.uptime * 100).toFixed(0)} |` : ""));
+  // Per-source detail (hellmobs benchmarks): one line per variant under the table.
+  for (const s of sum)
+    if (s.hitsBy || s.shotsNear || s.killTimes || s.lavaEntries)
+      lines.push(`- ${s.label}: hits/run by ${s.hitsBy || "-"}${s.shotsNear ? `; shots hit/near ${s.shotsNear}` : ""}${s.killTimes ? `; seen→dead ${s.killTimes}` : ""}${s.lavaEntries ? `; lava entries/run ${s.lavaEntries.toFixed(1)}` : ""}`);
   return lines.join("\n");
 }
