@@ -3,6 +3,7 @@ import { getPlaybook, listPlaybooks } from "./playbooks.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ModError, type ModEvent } from "./connection.js";
+import { PlanMemory, compactPlans } from "./compact.js";
 
 /** The subset of ModConnection the tools need (lets tests pass a fake). */
 export interface ModClient {
@@ -19,7 +20,8 @@ export const SERVER_INSTRUCTIONS = `You control the user's own Terraria characte
 - Fair vision: you only see what the player could see. '?' in get_map = unknown/unrevealed tiles; find/get_entities only report visible things (exception: get_state lists every living boss, as the vanilla boss health bar does).
 - Actions start asynchronous tasks and return immediately. Only one task runs at a time; starting a new one cancels the old. Follow an action with wait_for_task (blocks until done) or get_task (poll).
 - Batch: each of your think-act cycles costs seconds of game time. When the next few actions don't depend on what you will see (walk there, mine, craft, place, walk back), send them as ONE run_plan with stop_on/pause_on conditions (e.g. "life_below:0.5", "damage_above:80"); change it with edit_plan if things change.
-- Suggested loop: get_state -> get_map -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
+- Think ahead: the character stands still while you think after a plan ended. Instead: run_plan -> wait_for_task {wake: "steps_left:1"} (returns while the plan still runs, with the plan view) -> think -> edit_plan {if_version, append: [next steps], wake: "steps_left:1"} -> repeat, so the queue never runs dry.
+- Suggested loop: observe (state + entities + plan + recent events in ONE call; send independent reads in one message) -> get_map if needed -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
 - Never breaks protected tiles (furniture, chests, doors, stations, NPC houses, spawn area; your own tombstones and world loot such as pots are not protected anywhere), never attacks town NPCs/critters, never teleports or spawns items.
 - Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').`;
 
@@ -51,6 +53,23 @@ const tileX = () => int().describe("Absolute tile x");
 const tileY = () => int().describe("Absolute tile y (grows downward)");
 
 const POLL_MS = 250;
+/** wait_for_task's wake (mirrors Core PlanWake in the mod). */
+const WAKE_RE = /^(task_done|step_done|plan_paused|steps_left:(1?\d|20))$/;
+const wake = () =>
+  z
+    .string()
+    .regex(WAKE_RE, 'wake must be "task_done", "step_done", "plan_paused" or "steps_left:N" (N 0..20)')
+    .optional()
+    .describe('When a wait on a RUNNING plan returns early: "steps_left:N" (once at most N steps are left to start; ' +
+      'steps_left:0 = the last step started; if that already holds when the wait begins, after the next step finishes), "step_done" (after each finished step), "plan_paused" / "task_done" (default: only when it ends or pauses)');
+const COMPACT_DOC =
+  " Plan views come COMPACT by default: steps as one line each (\"3 done mine 4.2s: <short reason>\"), only the steps that changed since you last saw that plan (unchangedSteps counts the rest), results only for a newly finished last step and failed steps (results: {\"<step>\": ...}); " +
+  "verbose: true gives every step with its result.";
+const WAKE_DOC =
+  ' THINK AHEAD: wake "steps_left:1" (or "step_done") returns while the plan still runs ({timed_out: false, woke: "<why>", plan_running: true, report: the running plan with its view, next: what to do}); ' +
+  'decide the next steps then and edit_plan {if_version, append} before the queue runs dry: appended steps chain on with no stop (even onto the running last step), and the character never stands idle while you think. ' +
+  'An append that arrives within 5 s after the plan ran to its end (nothing else started meanwhile) still continues it as the same plan (reply continued). ' +
+  'Every wait also returns when the plan or task ends or pauses.';
 const MAX_WAIT_S = 300;
 const TASK_STATUSES = ["running", "succeeded", "failed", "cancelled", "paused"] as const;
 
@@ -104,6 +123,10 @@ interface ToolDef {
   readOnly?: boolean;
   /** Extra validation beyond the schema; returns an error message or undefined. */
   check?: (args: Record<string, unknown>) => string | undefined;
+  /** Takes wake / wait_s: after the mod's reply, waits like wait_for_task in the same call (not sent to the mod). */
+  waits?: boolean;
+  /** Plan views in the reply are compacted (compact.ts) unless verbose: true (not sent to the mod). */
+  compact?: boolean;
 }
 
 const TOOLS: ToolDef[] = [
@@ -165,6 +188,26 @@ const TOOLS: ToolDef[] = [
       "ore for the next craft or Lenses for a summon, free slots, time) and fetch it with pick_up_items {items: [ids or names]}. " +
       "Start every decision here." +
       COORDS,
+    readOnly: true,
+  },
+  {
+    name: "observe",
+    compact: true,
+    description:
+      "SEVERAL READS IN ONE CALL: one observe per turn instead of 3-5 separate reads (each round trip costs you seconds). " +
+      "include picks the parts (default [\"state\", \"entities\", \"plan\", \"recent_events\"]), each in the same shape as its own tool: state = get_state (without recentEvents / task when those parts are included), entities = get_entities' list (radius, " +
+      "default 40), drops = get_state's nearbyDrops list, inventory = get_inventory plus inventoryVersion (pass since_version = that number next time to get only inventoryChanges {slots: [{where: inventory|armor, slot, name (null = emptied), stack, " +
+      "wasName, wasStack}], coinsCopper (change), freeSlots, selectedSlot}; " +
+      "a stale version gets the full inventory again), plan = get_plan, task = get_task, metrics_flags = get_metrics' flags for the last 10 minutes, recent_events = the recent events (drained, as get_state does). " +
+      "Reply: {state?, entities?, drops?, inventory? " +
+      "| inventoryChanges?, inventoryVersion?, plan?, task?, metricsFlags?, recentEvents?}. " +
+      "Read-only: works while the user drives. For reads that are independent of each other (observe + get_map, or find for two categories), send the calls in ONE message instead of one per turn.",
+    shape: {
+      verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"),
+      include: z.array(z.enum(["state", "entities", "drops", "inventory", "plan", "task", "metrics_flags", "recent_events"])).optional().describe('Parts to return (default ["state", "entities", "plan", "recent_events"])'),
+      radius: int().min(1).max(200).optional().describe("Entity radius in tiles (default 40)"),
+      since_version: int().min(0).optional().describe("inventoryVersion of your last observe: the inventory comes as changes since then"),
+    },
     readOnly: true,
   },
   {
@@ -331,6 +374,8 @@ const TOOLS: ToolDef[] = [
       "damage, kills, shaftHits; work: toolSwings, deadSwings/deadSwingPct (no damage to the tile), placeableSwings (a block in hand at a solid tile), stillTicks/stillPct (a task with no input and no motion); " +
       "items: droppedFull, leftBehind, craftDropped; " +
       "deaths. " +
+      "gaps: {plan, task: {count, medianS, totalS}, chained}: how long the character stood waiting for you (no task between the end or pause of a plan / of a task called on its own and the next task start; " +
+      "under 3 ticks = replaced, not counted; deaths and user control don't count) and chained = edit_plan appends that arrived while the plan still ran (think ahead with wait_for_task wake to keep plan gaps near 0). " +
       "window: \"session\" (default: since the last reset) or \"10m\" (the last 10 minutes of play). " +
       "reset: true clears the counters after reading (start a fresh measurement).",
     shape: {
@@ -343,11 +388,13 @@ const TOOLS: ToolDef[] = [
   // Tasks
   {
     name: "get_task",
+    compact: true,
     description:
       "Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled|paused, reason, progress, result?}, plus instantActionSince (the name of an instant action called after lastFinished ended: lastFinished is then an earlier task's report, " +
       "not that action's); while a run_plan runs, current is the plan (name run_plan, progress \"step k/n: <method> (<its progress>)\") and lastFinished becomes the plan's report once it ends or pauses (result only for tasks that return data, e.g. " +
       "talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.",
     readOnly: true,
+    shape: { verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"), },
   },
   {
     name: "cancel_task",
@@ -356,6 +403,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "run_plan",
+    compact: true,
     description:
       "Run several actions in a row with NO round trip to you between them: the mod sends each step the moment the previous one is done (a task-starting step runs until its task ends, an instant one runs at once). " +
       "Your think-act cycle takes seconds; a plan of obvious steps saves all of them, so batch every sequence whose next step does not depend on what you will see (max 20 steps; " +
@@ -370,7 +418,7 @@ const TOOLS: ToolDef[] = [
       "A pause_on condition, or a step guard (when) that fails with on_guard_fail \"pause\", PAUSES it instead: status paused, the step goes back to pending; " +
       "then look, change it with edit_plan (or deal with the danger, e.g. " +
       "attack, which leaves a paused plan alone) and resume_plan. " +
-      "Follow with wait_for_task like any task: it returns when the plan ends or pauses; " +
+      "Follow with wait_for_task like any task: it returns when the plan ends or pauses (or earlier with wake, see THINK AHEAD); " +
       "report.result is the plan view {name, version, state, current, total, done, steps: [{step, method, status: done|running|pending|failed|stopped|skipped|not_run, kind: task|instant, reason, result, seconds}], skipped?, stoppedBy, pausedBy, failedStep}; " +
       "get_task/get_state show progress \"step k/n: <method> (<its progress>)\"; " +
       "get_plan shows it any time. Step results longer than ~600 characters are left out (ask the tool itself if you need them). " +
@@ -384,17 +432,25 @@ const TOOLS: ToolDef[] = [
       'pause_on instead of stop_on keeps the rest of the plan for after the fight. ' +
       'Sell list where some items may be gone or worth nothing: {steps:[{method:"move_to",params:{x,y}}, {method:"sell",params:{item:"Lens"}}, {method:"sell",params:{item:"Dirt Block"}}, {method:"sell",params:{item:"Shackle"}}], on_fail:"skip"} sells what it can and reports the skipped ones (give the move_to on_fail:"stop" so a failed walk still ends it).' +
       " Replies {started, task: \"run_plan\", steps, version, report?} (report when it already ended or paused, e.g. " +
-      "all instant steps or step 1 refused). Fails with user_has_control unless the user pressed Insert to hand over control.",
+      "all instant steps or step 1 refused). With wake (and/or wait_s) it also waits like wait_for_task in the same call and adds that result as wait: {timed_out, woke?, report, ...}." +
+      WAKE_DOC +
+      " The loop: run_plan {steps, wake: \"steps_left:1\"} -> think while the last steps run -> edit_plan {if_version, append, wake: \"steps_left:1\"} -> think -> ... " +
+      "Fails with user_has_control unless the user pressed Insert to hand over control.",
+    waits: true,
     shape: {
+      verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"),
       steps: z.array(planStep()).min(1).max(20).describe("The actions, in order"),
       stop_on: conditions("End the plan when one of these holds, e.g. [\"hit\", \"life_below:0.5\", \"hostile_near:10\"]"),
       pause_on: conditions("Pause the plan (resumable) when one of these holds, e.g. [\"life_below:0.5\", \"damage_above:80\"]"),
       on_fail: z.enum(["stop", "skip", "pause"]).optional().describe('Default on_fail for every step without its own (default "stop")'),
       name: z.string().min(1).max(40).optional().describe("Label shown in progress, e.g. \"iron trip\""),
+      wake: wake(),
+      wait_s: z.number().min(0).max(MAX_WAIT_S).optional().describe("Wait in this call (like wait_for_task) up to this many seconds (default 60 when wake is given)"),
     },
   },
   {
     name: "edit_plan",
+    compact: true,
     description:
       "Change the running or paused plan without restarting it, e.g. " +
       "when what you see makes later steps stale. " +
@@ -406,11 +462,16 @@ const TOOLS: ToolDef[] = [
       "not before a step that is already running); " +
       "remove: [k, ...]; append: steps at the end; " +
       "stop_on / pause_on replace the conditions. " +
-      "Editing pending steps never interrupts the running step; " +
+      "Editing pending steps never interrupts the running step, and append onto a running last step chains on without a stop; " +
       "removing or replacing the RUNNING step cancels its task cleanly and the plan continues with what now stands there. " +
-      "Returns {edited, version, view}." +
+      "A plan that ran to its end less than 5 s ago (nothing started since) is continued by an edit that adds steps (append / insert_at total+1): same plan, reply continued: \"...\"; " +
+      "later it is refused with no_plan (start a new run_plan). " +
+      "Returns {edited, version, view, continued?}; " +
+      "with wake (and/or wait_s) it then waits like wait_for_task in the same call (wait: {...}): edit_plan {if_version, append: [...], wake: \"steps_left:1\"} is one think-ahead cycle." +
       INSTANT_ACTION,
+    waits: true,
     shape: {
+      verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"),
       if_version: int().min(1).describe("The plan version your edit is based on"),
       replace_from: int().min(1).optional(),
       insert_at: int().min(1).optional(),
@@ -419,6 +480,8 @@ const TOOLS: ToolDef[] = [
       append: z.array(planStep()).max(20).optional().describe("Steps to add at the end"),
       stop_on: conditions("New stop_on list ([] = none)"),
       pause_on: conditions("New pause_on list ([] = none)"),
+      wake: wake(),
+      wait_s: z.number().min(0).max(MAX_WAIT_S).optional().describe("Wait in this call (like wait_for_task) up to this many seconds (default 60 when wake is given)"),
     },
     check: (a) =>
       a.replace_from !== undefined && a.insert_at !== undefined
@@ -437,19 +500,23 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "resume_plan",
+    compact: true,
     description:
       "Continue a paused plan from the step it paused at (that step runs again from its start; " +
       "the edge-triggered conditions such as hit start counting from now). " +
       "Cancels a task you started meanwhile. Follow with wait_for_task." +
       STARTS_TASK,
+    shape: { verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"), },
   },
   {
     name: "get_plan",
+    compact: true,
     description:
       "The running or paused plan (else the last one): {active, progress, plan: {name, version, state: running|paused|succeeded|failed|cancelled, current, total, done, steps: [{step, method, status, kind, reason, result, seconds, when, onGuardFail}], " +
       "stopOn, pauseOn, stoppedBy, pausedBy, failedStep, seconds}}. " +
       "Use version for edit_plan if_version.",
     readOnly: true,
+    shape: { verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"), },
   },
 
   // Movement
@@ -1889,12 +1956,42 @@ function normalizeReport(report: unknown): TaskReport | null {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitForTask(conn: ModClient, timeoutS: number): Promise<unknown> {
+interface WakeReply {
+  early?: boolean;
+  why?: string | null;
+  marks?: unknown;
+}
+
+/** The plan version in a running plan's report (report.result is the plan view). */
+function planVersion(report: TaskReport): number | undefined {
+  const v = (report.result as { version?: unknown } | undefined)?.version;
+  return typeof v === "number" ? v : undefined;
+}
+
+async function waitForTask(conn: ModClient, timeoutS: number, wake = "task_done"): Promise<unknown> {
   const deadline = Date.now() + timeoutS * 1000;
+  const early = wake !== "task_done" && wake !== "plan_paused";
+  let since: unknown;
   for (;;) {
-    const res = (await conn.call("get_task", {})) as { current?: unknown; lastFinished?: unknown; instantActionSince?: string | null } | null;
+    const params = early ? (since !== undefined ? { wake, since } : { wake }) : {};
+    const res = (await conn.call("get_task", params)) as
+      | { current?: unknown; lastFinished?: unknown; instantActionSince?: string | null; wake?: WakeReply | null }
+      | null;
     const current = normalizeReport(res?.current);
     if (current && current.status === "running") {
+      // The first poll's marks are where the plan stood when the wait began (the mod compares with them).
+      if (early && since === undefined && res?.wake?.marks) since = res.wake.marks;
+      if (res?.wake?.early) {
+        const v = planVersion(current);
+        return {
+          timed_out: false,
+          woke: res.wake.why ?? wake,
+          plan_running: true,
+          report: current,
+          next:
+            `still running: edit_plan {if_version: ${v ?? "<version>"}, append: [...], wake: "${wake}"} before it runs dry`,
+        };
+      }
       const remaining = deadline - Date.now();
       if (remaining <= 0) return { timed_out: true, report: current };
       await sleep(Math.min(POLL_MS, remaining));
@@ -1918,20 +2015,28 @@ async function waitForTask(conn: ModClient, timeoutS: number): Promise<unknown> 
 }
 
 export function registerTools(server: McpServer, conn: ModClient): void {
+  const plans = new PlanMemory(); // what this session has seen of each plan (compact plan views)
   for (const def of TOOLS) {
     server.registerTool(
       def.name,
       {
-        description: def.description,
+        description: def.description + (def.compact ? COMPACT_DOC : ""),
         inputSchema: def.shape ?? {},
         annotations: def.readOnly ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false },
       },
       async (args: Record<string, unknown>) => {
-        const params = stripUndefined(args ?? {});
-        const problem = def.check?.(params);
+        const all = stripUndefined(args ?? {});
+        const problem = def.check?.(all);
         if (problem) return fail(conn, "bad_params", problem);
+        const { verbose, ...params } = def.compact ? (all as { verbose?: boolean } & Record<string, unknown>) : { verbose: true, ...all };
+        const shape = (v: unknown) => compactPlans(v, plans, verbose === true);
         try {
-          return ok(conn, await conn.call(def.name, params));
+          if (!def.waits || (params.wake === undefined && params.wait_s === undefined)) return ok(conn, shape(await conn.call(def.name, params)));
+          // run_plan / edit_plan with wake / wait_s: the call, then a wait_for_task in the same tool call.
+          const { wake: w, wait_s, ...rest } = params as { wake?: string; wait_s?: number } & Record<string, unknown>;
+          const reply = await conn.call(def.name, rest);
+          const wait = await waitForTask(conn, wait_s ?? 60, w ?? "task_done");
+          return ok(conn, shape({ ...(reply && typeof reply === "object" ? reply : { reply }), wait }));
         } catch (err) {
           return failFrom(conn, err);
         }
@@ -1963,15 +2068,21 @@ export function registerTools(server: McpServer, conn: ModClient): void {
     "wait_for_task",
     {
       description:
-        `Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max ${MAX_WAIT_S}). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. After an instant action (sell, craft, equip, drop_item, set_reflexes...: no task, the reply was the result) it returns {report: null, note: \"no task running: your last action (X) was instant...\", last_finished} instead of the earlier task's report. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.`,
+        `Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max ${MAX_WAIT_S}). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. After an instant action (sell, craft, equip, drop_item, set_reflexes...: no task, the reply was the result) it returns {report: null, note: \"no task running: your last action (X) was instant...\", last_finished} instead of the earlier task's report. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.` +
+        WAKE_DOC +
+        COMPACT_DOC +
+        ' Loop: run_plan -> wait_for_task {wake: "steps_left:1"} -> think -> edit_plan {if_version, append} -> wait_for_task {wake: "steps_left:1"} -> ... ' +
+        '(waiting with the default task_done and thinking afterwards leaves the character standing idle for your whole think).',
       inputSchema: {
         timeout_s: z.number().min(0).max(MAX_WAIT_S).default(30).describe("Seconds to wait, default 30"),
+        wake: wake(),
+        verbose: z.boolean().optional().describe("Full plan view (every step with its result) instead of the compact one"),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ timeout_s }) => {
+    async ({ timeout_s, wake: w, verbose }) => {
       try {
-        return ok(conn, await waitForTask(conn, timeout_s));
+        return ok(conn, compactPlans(await waitForTask(conn, timeout_s, w), plans, verbose === true));
       } catch (err) {
         return failFrom(conn, err);
       }

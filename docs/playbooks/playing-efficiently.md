@@ -4,14 +4,23 @@ How to play the real game (instance 0) fast and safely with the MCP tools. Colle
 rule below cost time or a life once. Read this before every play session, together with `.claude/play-journal.md`.
 
 ## Keep the character moving while you think
-- **Batch reads.** Send independent reads in ONE message (e.g. `get_state` + `get_entities` + `get_inventory` +
-  `get_plan`) and think once over all results, instead of one read per turn. Prefer one `observe` call where the tool
-  exists.
+- **Batch reads.** One `observe` per turn instead of 3–5 reads: it returns state + entities + plan + recent events
+  in one reply (add `"inventory"` with `since_version` = the last reply's `inventoryVersion` to get only the slots that
+  changed, `"task"`, `"drops"`, `"metrics_flags"` as needed). Reads that don't depend on each other (`observe` +
+  `get_map`, `find` for two categories) go in ONE message; think once over all results.
 - **Queue actions with `run_plan`.** Whenever the next 2+ steps are obvious (walk → restock → walk back; build a piece →
   clear enemies → next piece; a sell list), send them as one plan. The mod runs them back to back with no LLM pause.
-- **Think ahead.** While a plan runs, use short waits (`wait_for_task` with a small `timeout_s`, or `wake` early where
-  supported) and `edit_plan {append: [...]}` the next steps BEFORE the plan runs dry. The character should never stand
-  still waiting on you (idle was 12–22% of play time when this wasn't done).
+- **Think ahead — the loop.** `run_plan {steps, wake: "steps_left:1"}` → it returns while the second-to-last step runs
+  (`woke`, `plan_running: true`, the plan view with its `version`) → think → `edit_plan {if_version, append: [next
+  steps], wake: "steps_left:1"}` → think → append again. Appended steps chain on with no stop, even onto a running last
+  step; an append that arrives up to 5 s after the plan ended (nothing else started) still continues it. `step_done`
+  wakes after every step. Wait for the end (default `task_done`) only when the next decision needs the outcome (a
+  fight's result, a chest's contents). The character should never stand still waiting on you (idle was 12–22% of play
+  time without this; engine test: 0.0 s gap vs 5.5 s).
+- **Plan replies are compact:** a wait shows only the steps that changed since you last saw the plan (one line each)
+  and the newest result; ask `verbose: true` only when you need every step's result.
+- **Check it:** `get_metrics` `gaps` — plan / task gaps (how often and how long the character waited for you; median
+  and total seconds) and `chained` (appends that arrived in time). The `[metrics]` log line shows them too.
 - **Plan settings that work:** `stop_on: ["life_below:0.4"]`; at most `pause_on: ["hostile_near:4"]` or
   `["damage_above:120"]` — never `"hit"` or `hostile_near` above 5 (every slime pauses the plan). Give steps whose
   failure doesn't matter `on_fail: "skip"`. Only list sell/use steps for items you really have.
