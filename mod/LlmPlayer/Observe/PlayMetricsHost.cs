@@ -81,7 +81,13 @@ public static class PlayMetricsHost
     /// (velocity, the controls that were applied, the task and reflex that applied them).</summary>
     public static void Sample(Player p, IGameTask<GameCtx>? task, bool reflexOwned)
     {
-        try { SampleCore(p, task, reflexOwned); }
+        try
+        {
+            // Gaps (the character waiting for the LLM): a task running ends one; a death doesn't count as one.
+            if (p.dead) M.NoteGapAbort();
+            else if (task != null) M.NoteTaskActive(Main.GameUpdateCount);
+            SampleCore(p, task, reflexOwned);
+        }
         catch (Exception e)
         {
             // Never break play over a metric.

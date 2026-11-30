@@ -48,7 +48,7 @@ describe("registerTools", () => {
     expect(names).toEqual(
       [
         "get_control", "request_control", "set_nameplate", "get_state", "get_map", "get_entities", "find",
-        "get_inventory", "get_task", "cancel_task", "move_to", "explore", "dig_shaft", "mine", "mine_area",
+        "get_inventory", "observe", "get_task", "cancel_task", "move_to", "explore", "dig_shaft", "mine", "mine_area",
         "chop_tree", "pick_up_items", "select_hotbar", "equip", "use_item", "place", "craft",
         "list_recipes", "attack", "set_reflexes", "wait", "talk_to_npc", "wait_for_task",
         "build_platforms", "unequip", "buy", "sell", "nurse_heal", "mine_vein",
@@ -299,6 +299,92 @@ describe("registerTools", () => {
     const ok = await call(client, "edit_plan", { if_version: 1, replace_from: 3, steps: [{ method: "wait", params: { seconds: 2 } }] });
     expect(ok.isError).toBeFalsy();
     expect(conn.calls[0].params).toMatchObject({ if_version: 1, replace_from: 3 });
+  });
+
+  it("wait_for_task wake steps_left:1 returns early while the plan runs, passing the first poll's marks as since", async () => {
+    const running = { name: "run_plan", status: "running", progress: "step 1/3: wait", result: { version: 2, steps: [] } };
+    const marks = { plan: 100, finished: 0, pending: 2 };
+    let polls = 0;
+    const conn = new FakeConn((method) => {
+      if (method !== "get_task") return {};
+      polls++;
+      return polls < 3
+        ? { current: running, lastFinished: null, wake: { wake: "steps_left:1", early: false, why: null, marks: polls === 1 ? marks : { ...marks, pending: 2 } } }
+        : { current: running, lastFinished: null, wake: { wake: "steps_left:1", early: true, why: "steps_left: 1 step(s) left to start (<= 1)", marks: { ...marks, finished: 1, pending: 1 } } };
+    });
+    const client = await setup(conn);
+    const body = JSON.parse((await call(client, "wait_for_task", { timeout_s: 5, wake: "steps_left:1" })).content[0].text);
+    expect(body).toMatchObject({ timed_out: false, plan_running: true, woke: "steps_left: 1 step(s) left to start (<= 1)" });
+    expect(body.report).toMatchObject({ name: "run_plan", status: "running" });
+    expect(body.next).toContain("edit_plan {if_version: 2, append");
+    expect(conn.calls[0].params).toEqual({ wake: "steps_left:1" });
+    expect(conn.calls[1].params).toEqual({ wake: "steps_left:1", since: marks });
+    expect(conn.calls[2].params).toEqual({ wake: "steps_left:1", since: marks });
+  });
+
+  it("wait_for_task with the default wake sends no wake; a mod without wake support just waits for the end", async () => {
+    let polls = 0;
+    const conn = new FakeConn((method) => {
+      if (method !== "get_task") return {};
+      polls++;
+      return polls < 2
+        ? { current: { name: "run_plan", status: "running" }, lastFinished: null }
+        : { current: null, lastFinished: { name: "run_plan", status: "succeeded", reason: "all 3 steps done" } };
+    });
+    const client = await setup(conn);
+    const body = JSON.parse((await call(client, "wait_for_task", { timeout_s: 5, wake: "step_done" })).content[0].text);
+    expect(body).toMatchObject({ timed_out: false, report: { status: "succeeded" } });
+    expect(body.plan_running).toBeUndefined();
+    await call(client, "wait_for_task", { timeout_s: 1 });
+    expect(conn.calls.at(-1)!.params).toEqual({});
+    expect((await call(client, "wait_for_task", { wake: "steps_left:x" })).isError).toBe(true);
+  });
+
+  it("edit_plan / run_plan with wake: the call (without wake / wait_s), then a wait in the same tool call", async () => {
+    const conn = new FakeConn((method) =>
+      method === "get_task"
+        ? { current: { name: "run_plan", status: "running", result: { version: 3 } }, wake: { early: true, why: "step_done: 1 step(s) finished, 2 left to start", marks: {} } }
+        : { edited: true, version: 3 },
+    );
+    const client = await setup(conn);
+    const append = [{ method: "wait", params: { seconds: 1 } }];
+    const body = JSON.parse((await call(client, "edit_plan", { if_version: 2, append, wake: "step_done", wait_s: 10 })).content[0].text);
+    expect(conn.calls[0]).toEqual({ method: "edit_plan", params: { if_version: 2, append } });
+    expect(body).toMatchObject({ edited: true, version: 3, wait: { plan_running: true, woke: "step_done: 1 step(s) finished, 2 left to start" } });
+    await call(client, "run_plan", { steps: append, wake: "steps_left:0" });
+    expect(conn.calls.find((c) => c.method === "run_plan")!.params).toEqual({ steps: append });
+    const tools = (await client.listTools()).tools;
+    for (const n of ["run_plan", "edit_plan", "wait_for_task"]) expect(tools.find((t) => t.name === n)!.description).toContain("steps_left:1");
+    expect(SERVER_INSTRUCTIONS).toContain("Think ahead");
+  });
+
+  it("observe forwards include / radius / since_version as one read-only call and refuses unknown parts", async () => {
+    const conn = new FakeConn(() => ({ state: { x: 1 }, plan: null, inventoryVersion: 4 }));
+    const client = await setup(conn);
+    const res = await call(client, "observe", { include: ["state", "inventory", "plan"], radius: 30, since_version: 3 });
+    expect(res.isError).toBeFalsy();
+    expect(conn.calls[0]).toEqual({ method: "observe", params: { include: ["state", "inventory", "plan"], radius: 30, since_version: 3 } });
+    expect((await call(client, "observe", { include: ["map"] })).isError).toBe(true);
+    const t = (await client.listTools()).tools.find((x) => x.name === "observe")!;
+    expect(t.annotations?.readOnlyHint).toBe(true);
+    expect(t.description).toContain("ONE message");
+    expect(SERVER_INSTRUCTIONS).toContain("observe");
+  });
+
+  it("plan views are compact by default (changed steps as lines), verbose: true gives the full view; verbose isn't sent to the mod", async () => {
+    const plan = { name: "p", id: 7, version: 1, state: "running", current: 2, total: 2, done: 1, stopOn: [], pauseOn: [], stoppedBy: null,
+      steps: [{ step: 1, method: "wait", status: "done", reason: null, result: { life: 1 }, seconds: 1 }, { step: 2, method: "wait", status: "running", reason: null, result: null, seconds: null }] };
+    const conn = new FakeConn(() => ({ active: true, plan }));
+    const client = await setup(conn);
+    const a = JSON.parse((await call(client, "get_plan", {})).content[0].text);
+    expect(a.plan.steps).toEqual(["1 done wait 1s", "2 running wait"]);
+    expect(a.plan.results).toEqual({ 1: { life: 1 } });
+    const b = JSON.parse((await call(client, "get_plan", {})).content[0].text);
+    expect(b.plan.steps).toEqual([]);
+    expect(b.plan.unchangedSteps).toBe(2);
+    const c = JSON.parse((await call(client, "get_plan", { verbose: true })).content[0].text);
+    expect(c.plan).toEqual(plan);
+    expect(conn.calls.map((x) => x.params)).toEqual([{}, {}, {}]);
   });
 
   it("wait_for_task returns a paused plan's report", async () => {

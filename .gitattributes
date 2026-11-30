@@ -1,0 +1,4 @@
+# Generated from mcp-server/src/tools.ts by `cd mcp-server && npm run docs`: a merge keeps our side instead of
+# conflicting, and the docs check (check-all, mcp-server/test/docs.test.ts) then says to regenerate. The "mcpdocs"
+# driver is defined by scripts/setup-git.sh (once per clone; worktrees share it); without it git merges as usual.
+docs/MCP-tools.md merge=mcpdocs

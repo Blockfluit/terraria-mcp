@@ -447,7 +447,7 @@ public class PlayMetricsTests
         var m = new PlayMetrics();
         Run(m, 1800, i => Walk(vx: i % 90 < 25 && i > 60 ? 0.8f : 3f));
         string line = m.LogLine();
-        Assert.StartsWith("[metrics] 10m: 30 s under AI control; move_to 30s | flags: move_to:", line);
+        Assert.StartsWith("[metrics] 10m: 30 s under AI control; move_to 30s | gaps: plan 0, task 0, chained 0 | flags: move_to:", line);
         Assert.DoesNotContain("\n", line);
     }
 }

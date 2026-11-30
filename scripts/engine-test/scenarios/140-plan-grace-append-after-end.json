@@ -1,0 +1,117 @@
+{
+ "name": "grace window: an edit_plan append right after the plan ran to its end continues the same plan (no 'no plan' refusal)",
+ "why": "an append on its way while the last step finished must not fail with no_plan; it continues as the same plan (version 2) within 5 s",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 30
+  },
+  {
+   "method": "edit_plan",
+   "params": {
+    "if_version": 1,
+    "append": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "expect_reply": {
+    "version": "==2"
+   },
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "plan_steps": [
+   "done:wait",
+   "done:wait",
+   "done:wait"
+  ],
+  "metrics": {
+   "gaps.plan.count": "<=1"
+  }
+ }
+}
