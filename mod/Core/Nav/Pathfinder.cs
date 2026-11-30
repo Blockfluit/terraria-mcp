@@ -86,9 +86,14 @@ public static class Pathfinder
     /// Meteorite without fire-block immunity), under the feet or beside the body. Touching one sets the player on fire
     /// (Burning: ~27 life a second and half speed, while in contact and a moment after; measured in the engine: ~5 life
     /// per tile walked over a hellstone hump, the same when hopping along it), so a detour of many tiles or a tunnel
-    /// through ash (<see cref="DigPerTile"/> 3 a tile, 9 a column) wins; with no other way the walk still crosses. Seen in the engine (hellbridge build without Obsidian Skin): a
+    /// through ash (<see cref="DigPerTile"/> 3 a tile, 9 a column) wins. Since the instance-0 death "Burnt to a crisp" (wiki
+    /// Burning: 30 life a second while in contact) a walk never steps onto or against a hot block at all: only a walk that
+    /// starts in contact goes on through it (paying this per step), to get off by the shortest way; with no cold way the
+    /// walk is refused with <see cref="HotAdvice"/>. Seen in the engine (hellbridge build without Obsidian Skin): a
     /// walk over a hellstone hill burnt the player to death.</summary>
     public const float HotTouchPenalty = 30f;
+    /// <summary>What gets a walk past hot blocks (failure reasons).</summary>
+    public const string HotAdvice = "needs an Obsidian Skin Potion or an Obsidian Skull (fire-block immunity), or blocks placed to walk on";
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
     /// is preferred).</summary>
     private const float SubmergedPenalty = 4f;
@@ -309,7 +314,7 @@ public static class Pathfinder
         private readonly bool _trackBreath, _swim;
         private readonly int _waterRise, _honeyRise;
         private readonly float _surfaceTicks, _ticksPerTile;
-        private int _surfaceCut, _breathCut, _lavaCut, _sealCut;
+        private int _surfaceCut, _breathCut, _lavaCut, _sealCut, _hotCut;
 
         /// <summary>A block placed at (x, y) would close a water/honey surface: it goes into the liquid's top cell or right
         /// on top of it (no liquid above it, liquid in it or below it). A block deeper down (a pillar under water) doesn't.</summary>
@@ -462,6 +467,8 @@ public static class Pathfinder
                 : "";
             if (_lavaCut > 0)
                 why += "; moves into, over or beside lava were dropped (no lava immunity): bring platforms or blocks to bridge it, or Obsidian Skin";
+            if (_hotCut > 0)
+                why += $"; steps onto or against burning blocks (Hellstone / Meteorite: Burning, 30 life a second) were dropped: {HotAdvice}";
             if (_sealCut > 0)
                 why += "; out of platforms: blocks right above water/honey were not placed (they would seal its surface; bring platforms, or seal_liquid: true)";
             return new PathResult(false, Array.Empty<PathStep>(), $"unreachable: searched {expanded} nodes{why}", expanded)
@@ -491,7 +498,7 @@ public static class Pathfinder
         /// <summary>A path may end here: a non-swimmer can't stay in liquid with nothing underfoot (it sinks) and,
         /// unless it breathes water, mustn't be left with the head under (only swimmers can come up anywhere).</summary>
         private bool CanEnd(in Node n) =>
-            (_swim || n.Rise == 0 && (!_trackBreath || !HeadWet(n.X, n.Y))) && !EndsOnLiquid(n.X, n.Y);
+            (_swim || n.Rise == 0 && (!_trackBreath || !HeadWet(n.X, n.Y))) && !EndsOnLiquid(n.X, n.Y) && !HotTouch(n.X, n.Y);
 
         /// <summary>With a time-limited water-walking buff, the body at (x, y) would wait on a liquid surface.</summary>
         private bool EndsOnLiquid(int x, int y) => !float.IsPositiveInfinity(_surfaceTicks) && SurfaceOnly(x, y);
@@ -525,6 +532,7 @@ public static class Pathfinder
         {
             if (!(BodyClear(x, y) || (_o.DigToGoal && _canDig && BodyDiggable(x, y)))) return false;
             if (SinksIntoLava(x, y)) return false;
+            if (HotTouch(x, y)) return false; // never stop on or against a burning block
             bool wet = BodyHas(x, y, TileCache.Liquid);
             if (!_swim && wet && _trackBreath && HeadWet(x, y)) return false;
             return (HasSupport(x, y) && !EndsOnLiquid(x, y)) || (wet && _swim)
@@ -813,8 +821,16 @@ public static class Pathfinder
                 g += WebCost * webs;
                 if (idx >= 0 && g >= _nodes[idx].G) return;
             }
-            if (HotTouch(x, y))
+            if (HotTouch(x, y) || (kind == MoveKind.Jump && HotCeiling(x, y))
+                || (_t.AnyHot && kind is MoveKind.Jump or MoveKind.Fall or MoveKind.DropThrough && HotUnderFlight(_nodes[parent].X, _nodes[parent].Y, x, y)))
             {
+                // Never onto or against a hot block; only a walk that starts in contact may go on through it, to get out
+                // (every step costs HotTouchPenalty, so it leaves by the shortest way).
+                if (!HotTouch(_nodes[parent].X, _nodes[parent].Y))
+                {
+                    _hotCut++;
+                    return;
+                }
                 g += HotTouchPenalty;
                 if (idx >= 0 && g >= _nodes[idx].G) return;
             }
@@ -889,11 +905,31 @@ public static class Pathfinder
                 int m = (_edgeMemo[wi] >> 4) & 3;
                 if (m != 0) return m == 2;
             }
-            bool hot = _t.Hot(x, y + 1) || _t.Hot(x + 1, y + 1);
+            // The floor row's corner tiles count too: the hitbox stops a few pixels off the stand's middle, and vanilla's
+            // touch test includes edges and corners (engine scenario 118: one such touch at a vein's edge, 28 ticks of Burning).
+            bool hot = _t.Hot(x, y + 1) || _t.Hot(x + 1, y + 1) || _t.Hot(x - 1, y + 1) || _t.Hot(x + 2, y + 1);
             for (int r = y - 2; r <= y && !hot; r++) hot = _t.Hot(x - 1, r) || _t.Hot(x + 2, r);
             if (memo >= 0) _edgeMemo[memo] |= (ushort)((hot ? 2 : 1) << 4);
             return hot;
         }
+
+        /// <summary>A jump or fall from (px, py) to (x, y) passes low over a hot block: one lies in the take-off or the
+        /// landing floor row (or between them) under the columns the flight crosses. The planner only checks where a
+        /// flight ends; the body comes down along the landing row and lands a tile or two short on the hot block. Seen in
+        /// engine scenario 118: "Jump (4511,2249)->(4517,2250)" off a platform bridge over a Hellstone vein's last two
+        /// tiles landed on them four times in a row (30 life each).</summary>
+        private bool HotUnderFlight(int px, int py, int x, int y)
+        {
+            int c0 = Math.Min(px, x) - 1, c1 = Math.Max(px, x) + 2;
+            int r0 = Math.Min(py, y) + 1, r1 = Math.Max(py, y) + 1;
+            for (int r = r0; r <= r1; r++)
+                for (int c = c0; c <= c1; c++)
+                    if (_t.Hot(c, r)) return true;
+            return false;
+        }
+
+        /// <summary>A hot block right over the head of a body at (x, y): a jump landing there bumps into it.</summary>
+        private bool HotCeiling(int x, int y) => _t.Hot(x, y - 3) || _t.Hot(x + 1, y - 3);
 
         /// <summary>Lava in a cell (or an unseen cell taken for lava: Deadly and Unknown). Not a liquid surface the
         /// profile walks on (LavaWalk: the mod sets it only with lava immunity).</summary>
@@ -2499,6 +2535,8 @@ public static class Pathfinder
         private readonly byte[] _extra;
         /// <summary>A cobweb was classified (<see cref="Web"/> can only be true then).</summary>
         public bool AnyWeb { get; private set; }
+        /// <summary>A hot tile was classified (the hot rules only run then).</summary>
+        public bool AnyHot { get; private set; }
         private readonly IReadOnlySet<TilePoint>? _noWork;
         private readonly bool _unknownAsRock;
 
@@ -2659,6 +2697,7 @@ public static class Pathfinder
                 _f[i] = b = Classify(t, x, y);
                 _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0));
                 if (t.Web) AnyWeb = true;
+                if (t.Hot) AnyHot = true;
             }
             return b;
         }

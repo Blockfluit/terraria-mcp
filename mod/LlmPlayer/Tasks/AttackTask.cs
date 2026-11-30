@@ -1252,12 +1252,30 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private static EnemyMotion Motion(NPC n) => CombatKit.Motion(n);
 
-    /// <summary>Run away from the visible hostiles (no attacking), then fail with "low life".</summary>
+    private MoveToTask? _retreatWalk;
+    private List<TilePoint>? _retreatSpots;
+    private TilePoint? _retreatedTo;
+    private int _retreatWalkTicks;
+    /// <summary>Time limit of the retreat's walk to a safe spot (all tries together, ticks).</summary>
+    public const int RetreatWalkMaxTicks = 8 * 60;
+
+    /// <summary>What to do about low life with no heal (the end of a retreat's reason).</summary>
+    private static string RetreatAdvice(Player p) =>
+        (p.potionDelay > 0 ? $"Potion Sickness for another {(p.potionDelay + 59) / 60} s" : "no healing potion")
+        + ": get away and heal (nurse_heal, a bed, wait for the sickness to end), leave with a Recall Potion / Magic Mirror, "
+        + "or set_reflexes {emergency_item, emergency_below} so one is used by itself next time";
+
+    /// <summary>Get away from the visible hostiles and off every hazard (no attacking beyond passing fire), then fail
+    /// with "low life". First a walk to the safest stand nearby (<see cref="SafeSpot"/>: farthest from the attackers,
+    /// touching nothing hot, not over lava, under a roof if there is one), since running left or right along the floor
+    /// did nothing in a pit or beside lava (instance 0: "the attack task's retreat did nothing at 26 life"); then, or
+    /// when no such spot exists, the run along the floor away from them.</summary>
     private GameTaskStatus TickRetreat(GameCtx ctx)
     {
         var p = ctx.Player;
         var c = p.Center / 16f;
         var dxs = new List<float>();
+        var hostiles = new List<(float X, float Y)>();
         float nearest = float.MaxValue;
         foreach (var n in CombatKit.VisibleNpcs(p))
         {
@@ -1266,15 +1284,38 @@ public sealed class AttackTask : IGameTask<GameCtx>
             float d = MathF.Sqrt(dx * dx + dy * dy);
             if (d > 30f) continue;
             dxs.Add(dx);
+            hostiles.Add((n.X, n.Y));
             nearest = Math.Min(nearest, d);
         }
         string life = $"life {p.statLife}/{p.statLifeMax2}";
-        Progress = $"retreating ({life}, no healing available)";
-        if (++_retreatTicks >= RetreatMaxTicks || nearest >= RetreatClearTiles)
-            return Finish(ctx, GameTaskStatus.Failed, $"low life: retreated ({life}, no healing available)");
-
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
+        // The safest stand nearby first (not in a boss arena: the fight's own movement owns that).
+        if (_retreatSpots == null && (_arena != null || p.velocity.Y == 0f)) // in the air: pick once landed
+            _retreatSpots = _arena == null ? SafeSpot.Pick(ctx.Grid, stand, hostiles) : new List<TilePoint>();
+        if (_retreatWalk == null && _retreatSpots is { Count: > 0 } && _retreatWalkTicks < RetreatWalkMaxTicks)
+        {
+            var spot = _retreatSpots[0];
+            _retreatSpots.RemoveAt(0);
+            _retreatWalk = new MoveToTask(spot, allowDig: false, allowBuild: false, tolerance: 0, name: Name);
+        }
+        if (_retreatWalk != null)
+        {
+            Progress = $"retreating to the safest spot nearby {_retreatWalk.Goal} ({life}, no healing available)";
+            var ws = ++_retreatWalkTicks > RetreatWalkMaxTicks ? GameTaskStatus.Failed : _retreatWalk.Tick(ctx);
+            if (ws == GameTaskStatus.Running) return GameTaskStatus.Running;
+            if (ws == GameTaskStatus.Succeeded) _retreatedTo = _retreatWalk.Goal;
+            else _retreatWalk.OnCancel(ctx);
+            _retreatWalk = null;
+            ControlState.Pending = default;
+            if (ws == GameTaskStatus.Succeeded)
+                return Finish(ctx, GameTaskStatus.Failed, $"low life: retreated to {_retreatedTo} ({life}; {RetreatAdvice(p)})");
+            return GameTaskStatus.Running; // the next spot, or the run along the floor
+        }
+        Progress = $"retreating ({life}, no healing available)";
+        if (++_retreatTicks >= RetreatMaxTicks || nearest >= RetreatClearTiles)
+            return Finish(ctx, GameTaskStatus.Failed, $"low life: retreated ({life}; {RetreatAdvice(p)})");
+
         bool safeL = StepSafety.IsSafe(ctx.Grid, stand, -1) && (_arena?.Allows(sx, -1) ?? true);
         bool safeR = StepSafety.IsSafe(ctx.Grid, stand, 1) && (_arena?.Allows(sx, 1) ?? true);
         int dir = Retreat.Direction(dxs, safeL, safeR);
@@ -1407,6 +1448,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private void Cleanup(GameCtx ctx)
     {
         Reflexes.ClearHealOverride(this);
+        _retreatWalk?.OnCancel(ctx);
+        _retreatWalk = null;
         StopMove(ctx);
         ControlState.Pending = default;
         _loadout.Restore(ctx.Player); // ammo swaps are newer than the lease's swap: undo them first

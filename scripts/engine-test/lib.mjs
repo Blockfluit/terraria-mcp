@@ -277,7 +277,8 @@ export function formatPlay(play) {
 /** Benchmark numbers of a "report" scenario: dev_status.god counters and get_state's bosses (life left of each). */
 export function metricsOf(god, bosses) {
   const m = {};
-  if (god) Object.assign(m, { hits: god.hits, damageTaken: god.damageTaken, worstHit: god.worstHit, deathsPrevented: god.deathsPrevented, bossDamageDealt: god.bossDamageDealt, seconds: god.seconds, hitsBy: god.hitsBy || undefined });
+  if (god) Object.assign(m, { hits: god.hits, damageTaken: god.damageTaken, worstHit: god.worstHit, deathsPrevented: god.deathsPrevented, bossDamageDealt: god.bossDamageDealt, seconds: god.seconds, hitsBy: god.hitsBy || undefined,
+    burningTicks: god.burningTicks, onFireTicks: god.onFireTicks, lavaTicks: god.lavaTicks });
   m.bosses = (bosses ?? []).map((b) => ({ name: b.name, life: b.life, lifeMax: b.lifeMax, ...(b.segments ? { segments: b.segments } : {}) }));
   return m;
 }
@@ -285,6 +286,7 @@ export function metricsOf(god, bosses) {
 export function formatMetrics(m) {
   const parts = [];
   if (m.hits !== undefined) parts.push(`hits ${m.hits}, damage taken ${m.damageTaken} (worst ${m.worstHit}), deaths prevented ${m.deathsPrevented}, boss damage dealt ${m.bossDamageDealt} in ${m.seconds} s${m.hitsBy ? ` [hit by: ${m.hitsBy}]` : ""}`);
+  if (m.burningTicks || m.onFireTicks || m.lavaTicks) parts.push(`burning ${m.burningTicks ?? 0} ticks, on fire ${m.onFireTicks ?? 0}, in lava ${m.lavaTicks ?? 0}`);
   if (m.task) parts.push(`last task: ${m.task}`);
   if (m.used) parts.push(`used ${m.used.platforms} platforms, ${m.used.blocks} blocks`);
   parts.push(m.bosses.length ? "bosses left: " + m.bosses.map((b) => `${b.name} ${b.life}/${b.lifeMax}${b.segments ? ` (${b.segments} segments)` : ""}`).join(", ") : "no boss alive");

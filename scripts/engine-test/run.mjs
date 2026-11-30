@@ -255,11 +255,12 @@ async function runScenario(b, sc) {
   const deathsAfter = (state.lastDeaths ?? []).filter((d) => !before.has(deathKey(d))).length;
   const play = (await b.call("get_metrics", { window: "session" })).result;
   const perf = sc.expect?.perf || sc.print_perf ? (await b.call("get_perf", { top: 300 })).result : null;
+  const endStatus = await b.ok("dev_status");
+  // "expect.god": dev_status.god counters of the run ({"burningTicks": 0, "lavaTicks": "<=5"}; reset by the setup's `god`).
   const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, minBreathPct: track.minPct, minBreathAt: track.at }), ...checkMetrics(sc.expect, play),
-    ...checkPerf(sc.expect, perf)];
+    ...checkPerf(sc.expect, perf), ...checkReply(sc.expect?.god ?? {}, endStatus.god ?? {}).map((m) => `god.${m}`)];
   let playLine = sc.report || sc.print_metrics || sc.expect?.metrics || sc.expect?.no_flags ? formatPlay(play) : "";
   if (perf) playLine += `${playLine ? "\n  " : ""}perf: ${formatPerf(perf, [].concat(sc.print_perf && sc.print_perf !== true ? sc.print_perf : ["task:", "update.total", "update.jit"]))}`;
-  const endStatus = await b.ok("dev_status");
   const gameS = (endStatus.fastDev.gameUpdateCount - startUpdate) / 60;
   // Benchmarks ("report": true): what god mode counted and the bosses' life left (docs/FAST-DEV.md).
   const metrics = sc.report ? { ...metricsOf(endStatus.god, state.boss), task: report ? `${report.name} ${report.status}${report.reason ? `: ${report.reason}` : ""}` : undefined,

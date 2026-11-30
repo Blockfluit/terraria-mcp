@@ -149,9 +149,15 @@ internal sealed class TileWorker
         // Whatever the tile: never work from a stand that is itself over lava (a platform laid over a pool, the edge
         // of a pit with lava in it) when a dry one is in reach, and never walk to one (LavaRisk.UnsafeStand).
         Func<TilePoint, bool>? standAvoid = LavaGuard && DryStands && !immune ? s => LavaRisk.UnsafeStand(ctx.Grid, s) : null;
-        Func<TilePoint, bool>? avoid = lavaAvoid == null ? standAvoid
+        Func<TilePoint, bool>? wetAvoid = lavaAvoid == null ? standAvoid
             : standAvoid == null ? lavaAvoid
             : s => lavaAvoid!(s) || standAvoid!(s);
+        // Never work from a stand that touches a burning block (Hellstone, Meteorite: Burning, 30 life a second while in
+        // contact; the grid marks them hot only without fire-block immunity). Instance 0 died of it mining a Hellstone
+        // vein from stands on and against it ("Burnt to a crisp").
+        var hotGrid = ctx.Grid;
+        Func<TilePoint, bool> hotAvoid = s => HotRisk.Touches(hotGrid, s, margin: true);
+        Func<TilePoint, bool> avoid = wetAvoid == null ? hotAvoid : s => hotAvoid(s) || wetAvoid!(s);
         var kNow = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var here = NavMath.StandingTile(kNow, ctx.Grid);
         // Only judged standing on the ground: a walk that jumps over the pit came into reach mid-air, swung from a "safe"
@@ -163,6 +169,12 @@ internal sealed class TileWorker
         // Standing over lava (checked before the first swing from a stand): move to a dry stand if one is in reach.
         if (inReach && !_working && standAvoid != null && grounded && standAvoid(here) && FindStand(avoid) != null)
             inReach = false;
+        // Touching a hot block here (checked before the first swing from a stand): a cold stand, or the tile is given up.
+        if (inReach && !_working && grounded && HotRisk.TouchesBox(hotGrid, p.position.X, p.position.Y, p.width, p.height))
+        {
+            if (FindStand(avoid) == null && (wetAvoid == null || FindStand(wetAvoid) != null)) return Fail(ctx, HotReason(_target));
+            inReach = false;
+        }
 
         if (inReach)
         {
@@ -214,16 +226,20 @@ internal sealed class TileWorker
         {
             if (++_approaches > MaxApproaches) return Fail(ctx, $"couldn't get within reach of {_target}");
             var stand = FindStand(avoid);
+            // Stands exist, but each one touches a burning block: skip the tile, with the way to get it.
+            if (stand == null && FindStand(wetAvoid) != null) return Fail(ctx, HotReason(_target));
             if (stand == null && lavaAvoid != null)
             {
                 // Digging toward the tile itself would walk into the lava's way.
                 if (!immune)
                     return Fail(ctx, $"{LavaRiskReason}: lava from {_target} would reach every stand in reach, or the stand is over lava (mine it from above or beside with a block between, or drink an Obsidian Skin Potion for lava immunity)");
-                stand = FindStand(null);
+                stand = FindStand(hotAvoid);
             }
-            else if (stand == null && standAvoid != null && FindStand(null) != null)
+            else if (stand == null && standAvoid != null && FindStand(hotAvoid) != null)
                 // Stands exist, but each is over lava (a platform over a pool, a pit's edge): no walking out there.
                 return Fail(ctx, $"{LavaRiskReason}: every stand in reach of {_target} is over lava (mine it from solid ground beside or above it, or drink an Obsidian Skin Potion for lava immunity)");
+            // A burning block with no stand at all (buried): digging up to it ends against it.
+            if (stand == null && hotGrid.Get(_target).Hot) return Fail(ctx, HotReason(_target));
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
             // A stand spot is exact: it can sit at the very edge of reach, and stopping a tile short (tolerance 1)
             // left the tile out of reach while every re-approach "arrived" instantly at the same spot (seen in game:
@@ -269,6 +285,10 @@ internal sealed class TileWorker
     public static bool ReleasesLava(TilePoint t) =>
         WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile && Main.tile[t.X, t.Y].TileType == Terraria.ID.TileID.Hellstone
         && t.Y >= Main.UnderworldLayer - 10;
+
+    /// <summary>The reason a tile is given up because every stand in reach touches a burning block.</summary>
+    public static string HotReason(TilePoint target) =>
+        $"{HotRisk.Reason}: every stand in reach of {target} touches a burning block (Hellstone / Meteorite: the Burning debuff, 30 life a second while in contact): {HotRisk.Remedy}";
 
     public void Cancel(GameCtx ctx)
     {

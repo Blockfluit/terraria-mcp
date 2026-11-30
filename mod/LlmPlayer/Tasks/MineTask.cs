@@ -64,6 +64,12 @@ public sealed class MineTask : IGameTask<GameCtx>
         Skipped = _skips.Count,
         SkippedReasons = _skips.ByReason,
         SkippedTiles = _skips.Examples,
+        // Tiles left because no cold stand reaches them: what gets them (the LLM decides: potion, accessory, blocks).
+        Hint = _skips.ByReason.ContainsKey(HotRisk.Reason)
+            ? $"\"{HotRisk.Reason}\" tiles: every stand in reach touches a burning block (Hellstone / Meteorite, Burning 30 life/s): {HotRisk.Remedy}"
+            : _skips.ByReason.ContainsKey(TileWorker.LavaRiskReason)
+                ? $"\"{TileWorker.LavaRiskReason}\" tiles: no stand in reach is out of the lava's way and off the burning blocks: an Obsidian Skin Potion (lava and fire-block immunity) gets them, or mine from blocks placed above / beside"
+                : null,
     };
 
     /// <param name="skips">Area mode: tiles skipped by <see cref="Validate"/>; tiles that become protected are added.</param>
@@ -139,7 +145,8 @@ public sealed class MineTask : IGameTask<GameCtx>
                 _skips.Add(t, ShortReason(_worker.Reason));
                 _lastFailure = _worker.Reason;
                 // A lava-risk skip is a decision, not a failure: it doesn't count toward giving up.
-                bool lava = _worker.Reason?.StartsWith(TileWorker.LavaRiskReason) == true;
+                bool lava = _worker.Reason?.StartsWith(TileWorker.LavaRiskReason) == true
+                            || _worker.Reason?.StartsWith(HotRisk.Reason + ":") == true; // no cold stand: also a decision
                 if (!lava && ++_failsInARow >= MaxFailsInARow)
                     return StartSweep(ctx, GameTaskStatus.Failed, $"{MaxFailsInARow} tiles in a row failed; last: {_worker.Reason}");
                 _mined--; // Next counts the tile as done

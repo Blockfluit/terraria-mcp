@@ -42,6 +42,23 @@ public static class StateReader
             ["Layer"] = DepthLayer.Classify((int)(p.Center.Y / 16f), Main.worldSurface, Main.rockLayer, Main.UnderworldLayer),
             ["Spawn"] = new { X = bedSpawn ? p.SpawnX : Main.spawnTileX, Y = bedSpawn ? p.SpawnY : Main.spawnTileY },
         };
+        // Fire: what burns this player (the LLM decides about Hellstone / Meteorite and lava with it). Shown in the
+        // Underworld, with any immunity, or while burning.
+        bool burning = p.HasBuff(BuffID.Burning), onFire = p.HasBuff(BuffID.OnFire) || p.HasBuff(BuffID.OnFire3);
+        if (p.fireWalk || p.lavaImmune || p.lavaMax > 0 || burning || onFire || (int)(p.Center.Y / 16f) >= Main.UnderworldLayer - 40)
+            state["FireImmunity"] = new
+            {
+                // Hellstone / Meteorite / Hellstone Brick (the Burning debuff, 30 life a second while touching): Obsidian
+                // Skull and its upgrades, or the Obsidian Skin buff.
+                HotBlocks = p.fireWalk,
+                // Lava (80 damage a touch, then On Fire!): the Obsidian Skin buff.
+                Lava = p.lavaImmune,
+                // Seconds of lava a Lava Charm / Lava Waders give.
+                LavaSeconds = p.lavaMax > 0 ? Math.Round(p.lavaMax / 60.0, 1) : (double?)null,
+                Burning = burning ? "BURNING: touching a hot block, 30 life a second - get off it" : null,
+                OnFire = onFire ? "On Fire!: 4 life a second (water puts it out)" : null,
+                Note = p.fireWalk ? null : "without hotBlocks immunity Hellstone / Meteorite are never stood on or touched: mine them from a cold stand in reach (Obsidian Skin Potion or Obsidian Skull lifts this)",
+            };
         // The game's jungle tile count here vs the biome threshold (check_biome has the details): only near a jungle.
         if (JungleCheck.GameCount > 0) state["JungleTiles"] = $"{JungleCheck.GameCount}/{JungleCheck.Threshold}";
         // Vanilla shows the breath bubbles only while breath is below max: same here.

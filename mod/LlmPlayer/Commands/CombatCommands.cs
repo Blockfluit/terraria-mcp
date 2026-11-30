@@ -161,6 +161,36 @@ public static class CombatCommands
                 threshold = t;
             }
 
+            // emergency_item: an item used by itself when life falls below emergency_below × max (after the quick-heal),
+            // e.g. a Recall Potion; null or "" clears it. The LLM decides whether to set one.
+            int? emergencyType = null;
+            if (Params.Has(p, "emergency_item"))
+            {
+                var v = p.GetProperty("emergency_item");
+                string? name = v.ValueKind == JsonValueKind.String ? v.GetString()?.Trim() : null;
+                if (v.ValueKind != JsonValueKind.Null && v.ValueKind != JsonValueKind.String)
+                    throw new CommandError(ErrorCodes.BadParams, "emergency_item must be an item name (e.g. \"Recall Potion\"), or null to clear it");
+                if (string.IsNullOrEmpty(name)) emergencyType = 0;
+                else
+                {
+                    int type = ItemLookup.TypeByName(name);
+                    if (type <= 0) throw new CommandError(ErrorCodes.BadParams, $"emergency_item: {name} is not an item name");
+                    var sample = ContentSamples.ItemsByType[type];
+                    if (sample.useStyle <= 0 || sample.createTile >= 0 || sample.createWall > 0 || sample.pick > 0 || sample.axe > 0 || sample.hammer > 0
+                        || sample.damage > 0 || sample.ammo > 0 || LlmPlayer.Tasks.CombatKit.IsExplosive(sample.shoot))
+                        throw new CommandError(ErrorCodes.BadParams, $"emergency_item: {sample.Name} is not an item that is simply used (a Recall Potion, a Magic Mirror, a potion)");
+                    emergencyType = type;
+                }
+            }
+            float? emergencyBelow = null;
+            if (Params.Has(p, "emergency_below"))
+            {
+                float t = Params.Float(p, "emergency_below");
+                if (!float.IsFinite(t) || t <= 0f || t >= 1f)
+                    throw new CommandError(ErrorCodes.BadParams, "emergency_below must be above 0 and below 1 (a fraction of max life, e.g. 0.12)");
+                emergencyBelow = t;
+            }
+
             // on_respawn: [{method, params}] run by the mod right after a respawn (a run_plan started by the respawn,
             // PlanRunner); [] clears it.
             List<PlanStep>? plan = null;
@@ -181,6 +211,10 @@ public static class CombatCommands
             if (autoPickup != null) AutoPickup.Settings = autoPickup;
             if (hasWeapon || hasAmmo || hasFallback) Reflexes.SetDefendLoadout(pl, defWeapon, defAmmo, defFallback);
             if (reserveAmmo != null) AmmoReserve.Set(reserveAmmo);
+            if (emergencyType != null || emergencyBelow != null)
+                Reflexes.SetEmergency(emergencyType ?? Reflexes.EmergencyItemType, emergencyBelow ?? Reflexes.EmergencyBelow);
+            string? emergencyName = Reflexes.EmergencyItemName;
+            int emergencyHave = emergencyName == null ? 0 : pl.inventory.Take(50).Where(i => !i.IsAir && i.type == Reflexes.EmergencyItemType).Sum(i => i.stack);
             bool sp = Main.netMode == NetmodeID.SinglePlayer;
             return new
             {
@@ -198,6 +232,12 @@ public static class CombatCommands
                     AutoPickup.Settings.Enabled, AutoPickup.Settings.Radius, MaxDetourS = AutoPickup.Settings.MaxDetourSeconds,
                     Always = AutoPickup.Settings.AlwaysList, Never = AutoPickup.Settings.NeverList, AutoPickup.Settings.MinValue,
                     Note = AutoPickup.Settings.Enabled && !AutoPickup.Settings.Active ? "enabled but nothing to fetch: add names/categories to always (or a min_value)" : null,
+                },
+                EmergencyItem = emergencyName == null ? null : new
+                {
+                    Item = emergencyName, Below = Reflexes.EmergencyBelow, InInventory = emergencyHave,
+                    Note = emergencyHave == 0 ? $"no {emergencyName} in the inventory: nothing will be used"
+                        : $"used by itself when life falls below {Reflexes.EmergencyBelow:P0} of max (after the quick-heal), once per emergency; teleports are refused while Horrified or with Queen Bee alive; a use cancels the running task and plan",
                 },
                 OnRespawn = PlanRunner.RespawnSteps.Select(x => x.Method).ToArray(),
                 Note = cfg.PauseWhenIdle && !sp ? "pause_when_idle only works in singleplayer" : null,

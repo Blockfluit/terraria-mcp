@@ -1,0 +1,157 @@
+{
+ "name": "attack at 60/400 life with Potion Sickness and a Demon, in a pit beside lava: the retreat walks to the safest spot nearby",
+ "why": "instance 0: 'the attack task's retreat did nothing at 26 life': it only ran left or right along the floor (StepSafety), which in a pit is a wall; now it walks to the stand farthest from the attackers that touches nothing hot and isn't over lava (SafeSpot), then fails with what to do next",
+ "anchor": {
+  "above_bottom": 150
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 50,
+    "y2": 22,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -38,
+    "y1": -28,
+    "x2": 48,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 48,
+    "y2": 20,
+    "tile": "Ash"
+   },
+   {
+    "x1": -3,
+    "y1": 1,
+    "x2": 4,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 8,
+    "y1": 1,
+    "x2": 14,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 8,
+    "y1": 1,
+    "x2": 14,
+    "y2": 3,
+    "liquid": "lava"
+   },
+   {
+    "x1": -30,
+    "y1": -5,
+    "x2": -9,
+    "y2": -4,
+    "tile": "Ash"
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 3,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Recall Potion",
+    "count": 3
+   },
+   {
+    "name": "Molten Pickaxe"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life_max": 400,
+  "life": 60,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "buffs": [
+   {
+    "name": "Potion Sickness",
+    "seconds": 60
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Demon",
+    "x": 7,
+    "y": -9
+   }
+  ]
+ },
+ "settle_s": 0,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "quick_heal_threshold": 0.5,
+    "emergency_item": null
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "weapon": "Musket",
+    "retreat_below": 0.3
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "reason_contains": "low life: retreated to",
+  "moved": {
+   "x": 0,
+   "y": 3,
+   "min": 8
+  }
+ }
+}
