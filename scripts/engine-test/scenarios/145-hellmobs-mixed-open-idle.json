@@ -1,5 +1,5 @@
 {
- "name": "Underworld hostiles: mixed open idle (real kit: 400 life, 18 def, Musket auto-defend, Hermes + Cloud, hook; waves at 0/40/80 s, 130 s)",
+ "name": "Underworld hostiles: mixed open idle (real kit: 400 life, 18 def, Musket auto-defend, Hermes + Cloud, hook; waves at 0/30/60 s, 90 s)",
  "why": "user: 'the bot still has a hard time with the hostile mobs in hell (Fire Imp fireballs reach it a lot; Demons too)'; real death: Burning Sphere + Fire Imp hits on a stone bridge, then lava. Hits by source, shots hit/near, seen\u2192dead per kind, lava entries.",
  "anchor": {
   "above_bottom": 150
@@ -24,6 +24,41 @@
    "y1": 1,
    "x2": 62,
    "y2": 18,
+   "tile": "Ash"
+  },
+  {
+   "x1": -18,
+   "y1": -38,
+   "x2": -16,
+   "y2": -5,
+   "tile": "Ash"
+  },
+  {
+   "x1": 16,
+   "y1": -38,
+   "x2": 18,
+   "y2": -5,
+   "tile": "Ash"
+  },
+  {
+   "x1": -8,
+   "y1": -9,
+   "x2": 8,
+   "y2": -8,
+   "tile": "Ash"
+  },
+  {
+   "x1": -44,
+   "y1": -6,
+   "x2": -36,
+   "y2": 0,
+   "tile": "Ash"
+  },
+  {
+   "x1": 36,
+   "y1": -6,
+   "x2": 44,
+   "y2": 0,
    "tile": "Ash"
   }
  ],
@@ -142,9 +177,9 @@
   {
    "method": "wait",
    "params": {
-    "seconds": 40
+    "seconds": 30
    },
-   "timeout_s": 50
+   "timeout_s": 40
   },
   {
    "method": "dev_setup",
@@ -172,16 +207,16 @@
   {
    "method": "wait",
    "params": {
-    "seconds": 40
+    "seconds": 30
    },
-   "timeout_s": 50
+   "timeout_s": 40
   },
   {
    "method": "dev_setup",
    "params": {
     "spawn": [
      {
-      "npc": "Bone Serpent",
+      "npc": "BoneSerpentHead",
       "x": 10,
       "y": -20
      },
@@ -202,9 +237,9 @@
   {
    "method": "wait",
    "params": {
-    "seconds": 50
+    "seconds": 30
    },
-   "timeout_s": 60
+   "timeout_s": 40
   }
  ],
  "expect": {

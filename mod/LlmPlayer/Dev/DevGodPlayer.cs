@@ -30,6 +30,8 @@ public sealed class DevGodPlayer : ModPlayer
     private static readonly Dictionary<string, HashSet<int>> _shotsNear = new();
     private static readonly Dictionary<string, int> _shotHits = new();
     private static int _lavaEntries;
+    // Every hostile projectile type seen on screen (dev measurement): tileCollide, aiStyle, slowest/fastest px/tick, count.
+    private static readonly Dictionary<string, (bool TileCollide, int Ai, float Min, float Max, HashSet<int> Ids)> _projKinds = new();
     private static bool _wasInLava;
     /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
     private static readonly List<object> _lastHits = new();
@@ -45,6 +47,7 @@ public sealed class DevGodPlayer : ModPlayer
         _killSeconds.Clear();
         _shotsNear.Clear();
         _shotHits.Clear();
+        _projKinds.Clear();
         _lavaEntries = 0;
         _wasInLava = false;
         _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
@@ -92,6 +95,8 @@ public sealed class DevGodPlayer : ModPlayer
         ShotsNear = _shotsNear.Count == 0 ? null
             : string.Join(", ", _shotsNear.OrderByDescending(kv => kv.Value.Count).Select(kv => $"{kv.Key} {_shotHits.GetValueOrDefault(kv.Key)}/{kv.Value.Count}")),
         LavaEntries = _lavaEntries,
+        ProjKinds = _projKinds.Count == 0 ? null : string.Join(", ", _projKinds.Select(kv =>
+            $"{kv.Key} x{kv.Value.Ids.Count} ai{kv.Value.Ai} {(kv.Value.TileCollide ? "stopped by tiles" : "through tiles")} {kv.Value.Min:0.0}-{kv.Value.Max:0.0} px/t")),
     };
 
     private static bool AnySeenAlive()
@@ -145,6 +150,14 @@ public sealed class DevGodPlayer : ModPlayer
         foreach (var pr in Main.projectile)
         {
             if (!pr.active || !pr.hostile || pr.damage <= 0) continue;
+            if (Visibility.IsEntityVisible(pr, screen, p))
+            {
+                string kn = Lang.GetProjectileName(pr.type).Value;
+                float sp = pr.velocity.Length();
+                (bool TileCollide, int Ai, float Min, float Max, HashSet<int> Ids) k = _projKinds.TryGetValue(kn, out var kk) ? kk : (pr.tileCollide, pr.aiStyle, float.MaxValue, 0f, new HashSet<int>());
+                k.Ids.Add(pr.identity);
+                _projKinds[kn] = (k.TileCollide && pr.tileCollide, pr.aiStyle, Math.Min(k.Min, sp), Math.Max(k.Max, sp), k.Ids);
+            }
             if (Vector2.Distance(pr.Center, c) > 4f * 16f) continue;
             string name = Lang.GetProjectileName(pr.type).Value;
             if (!_shotsNear.TryGetValue(name, out var set)) _shotsNear[name] = set = new HashSet<int>();
