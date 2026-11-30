@@ -1223,6 +1223,7 @@ const TOOLS: ToolDef[] = [
       'Fight hostile enemies: closes in for melee or keeps its distance for ranged/magic (per strategy), and does not trade hits — when an enemy is about to touch you (from its hitbox and velocity) it backs off or jumps, never into a hole or lava, ' +
       'still swinging/shooting (melee becomes hit-and-run). ' +
       'target: an entity id from get_entities, "nearest", "boss" (the nearest boss in sight, else a living boss not on screen yet: the boss list of get_state counts, see BOSS FIGHTS) or "all" = every visible hostile within radius, nearest first, until none remain (one call clears a group). ' +
+      'With "all", a hostile it can\'t hit from where you are and whose body can\'t get at you (a Demon behind the terrain) is skipped after ~1.5 s and never picked: the task then ends succeeded "no reachable hostiles left …". ' +
       'The weapon is used every tick on whatever can be hit right now, whatever the movement is doing (closing in, kiting, dodging, walking a path, retreating): the target when it is in reach (melee) or in line of sight and range (ranged), else the best other visible hostile that is (casters and shooters first, ' +
       'then the one nearest soon; never town NPCs or critters), and progress says \"hitting <name> on the way\"; ' +
       'target \"all\" also switches to a hostile that has been hittable for 1/3 s, or much nearer (8+ tiles) for 3/4 s, instead of walking on to a far or unreachable one. ' +
@@ -1382,6 +1383,8 @@ const TOOLS: ToolDef[] = [
       "arrows and bullets don't pass blocks, a sword does; " +
       "only enemies that can actually get at you count: one behind a wall, a closed door it can't open (most fighters open doors, zombies and skeletons only in a Blood Moon), across a gap or under a floor is never fought, dodged or backed off from and never pauses the task (move_to's passing fire may still shoot it with a clear shot), " +
       "while ghosts and worms that pass through blocks, bosses, shooters with a clear shot or shots that pass blocks, and incoming projectiles always count; " +
+      "wall spiders (Wall Creepers, Black Recluses, Blood Crawlers) crawl only over background walls, and rock or dark chasms you haven't seen are not a way through; " +
+      "each engagement says why the enemy counted (reflex auto_defend `reach`, recent event \"auto-defend vs X: reachable by walk|fly|climb|dig|contact|boss|shot|unknown-cells\"); " +
       "near a fatal drop such as a chasm rim it first walks 5 tiles back from the edge (once: a hit or the attacker in the way ends it and the fight takes over; " +
       "if that keeps holding a task whose own way leads along the rim — 3 back-offs in 20 s, or 3 s held with nothing to hit — the rim is ignored for 30 s with a recent event \"the rim back-off kept holding …\"), never dodges toward it, and steers against a hit's knockback in the air; " +
       "a defence that can't do anything — enemies out of sight and reach, e.g. " +

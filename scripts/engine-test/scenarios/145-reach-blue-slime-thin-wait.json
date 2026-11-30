@@ -1,0 +1,151 @@
+{
+ "name": "reach kinds: Blue Slime behind a 1-thick stone wall, wait",
+ "why": "user report (again, after the first reachability fix): 'the bot still sometimes thinks it's being attacked even though the enemy can't reach him because of, for example, a wall' (real: auto-defend vs Wall Creeper, paused move_to, in a cavern): wall spiders climb background walls only, unseen rock is not open, the search never gives up into 'reachable'",
+ "anchor": {
+  "dx": 2900
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 40,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -32,
+    "y1": -18,
+    "x2": 32,
+    "y2": 12,
+    "tile": "Stone"
+   },
+   {
+    "x1": -32,
+    "y1": -18,
+    "x2": 32,
+    "y2": 12,
+    "wall": "Stone"
+   },
+   {
+    "x1": 4,
+    "y1": -5,
+    "x2": 16,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 4,
+    "y1": -5,
+    "x2": 16,
+    "y2": 0,
+    "wall": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": -3,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -3,
+    "tile": "Torches"
+   },
+   {
+    "x1": -9,
+    "y1": -6,
+    "x2": 2,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": -9,
+    "y1": -6,
+    "x2": 2,
+    "y2": 0,
+    "wall": "Stone"
+   },
+   {
+    "x1": -7,
+    "y1": -4,
+    "tile": "Torches"
+   },
+   {
+    "x1": 0,
+    "y1": -4,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 10,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "Blue Slime",
+    "x": -5,
+    "y": 0
+   },
+   {
+    "npc": "Blue Slime",
+    "x": -1,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Light's Bane",
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 25
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "recent_excludes": [
+   "auto-defend vs",
+   "paused"
+  ],
+  "metrics": {
+   "auto-defend.ticks": "<=0"
+  }
+ }
+}
