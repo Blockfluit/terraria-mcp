@@ -97,6 +97,7 @@ public sealed class TaskHost : ModSystem
     {
         InstantSinceFinished = null;
         LastFinished = report;
+        PlayMetricsHost.M.NoteTopLevelEnd(plan: true, Main.GameUpdateCount); // plan gaps (get_metrics gaps)
         BridgeSystem.Emit("task_finished", report);
     }
 
@@ -269,6 +270,7 @@ public sealed class TaskHost : ModSystem
         if (d != Driver.User) return;
         PlanRunner.Stop(reason);
         Cancel(reason);
+        PlayMetricsHost.M.NoteGapAbort(); // the user plays now: no gap to measure
         if (Main.LocalPlayer is { active: true } pl) Interact.ChestAccess.Close(pl); // hand back with no chest left open
         Reflexes.Reset(Main.LocalPlayer is { active: true } p ? p : null);
         AutoPickup.Reset();
@@ -279,7 +281,9 @@ public sealed class TaskHost : ModSystem
         PlayMetricsHost.NoteFinished(report);
         InstantSinceFinished = null;
         LastFinished = report;
-        if (!PlanRunner.OnTaskFinished(report)) BridgeSystem.Emit("task_finished", report); // plan steps: plan_step events
+        if (PlanRunner.OnTaskFinished(report)) return; // plan steps: plan_step events
+        PlayMetricsHost.M.NoteTopLevelEnd(plan: false, Main.GameUpdateCount); // task gaps (get_metrics gaps)
+        BridgeSystem.Emit("task_finished", report);
     }
 
     private static string? Label() =>

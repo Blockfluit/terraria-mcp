@@ -38,6 +38,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
   {
     area: "Observation",
     tools: {
+      observe: "Several reads in one call: state, entities, drops, inventory (or its changes since the last observe), plan, task, metrics flags, recent events.",
       get_state: "Player status (position, life, buffs, time, biome, bosses, housing, last deaths) plus recent events. Start every decision here.",
       get_map: "Fair-vision ASCII map around the player with a legend ('?' = never seen).",
       get_entities: "Visible enemies, town NPCs, critters, dropped items and hostile projectiles, bosses first.",
@@ -56,11 +57,11 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
     area: "Tasks",
     tools: {
       get_task: "The running task and the last finished one, with status, reason, progress and result.",
-      wait_for_task: "Block until the current task ends or timeout_s passes (MCP-server side, polls get_task).",
+      wait_for_task: "Block until the current task ends or timeout_s passes, or earlier on a running plan with wake (steps_left:N, step_done) to think ahead (MCP-server side, polls get_task).",
       cancel_task: "Stop the running task.",
       wait: "Stand still for up to 60 s with reflexes active.",
       run_plan: "Run up to 20 actions in a row with no LLM round trip between them; stop_on / pause_on conditions, per-step guards.",
-      edit_plan: "Change the running or paused plan's pending steps or conditions (version-checked).",
+      edit_plan: "Change the running or paused plan's pending steps or conditions (version-checked); append chains on while it runs (or within 5 s after its end).",
       cancel_plan: "End the plan now or after the current step.",
       resume_plan: "Continue a paused plan from its paused step.",
       get_plan: "The plan's steps with status and results, its version and what stopped or paused it.",

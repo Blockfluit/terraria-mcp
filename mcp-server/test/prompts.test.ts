@@ -63,6 +63,7 @@ describe("registerPrompts", () => {
     expect(t).not.toContain("Time budget");
     for (const w of ["request_control", "set_nameplate", "Insert", "wait_for_task", "lastDeaths", "Fair play"]) expect(t).toContain(w);
     for (const w of ["shelter", "night"]) expect(t).toContain(w);
+    for (const w of ["observe", "ONE message", "THINK AHEAD", "wake: \"steps_left:1\"", "edit_plan {if_version, append"]) expect(t).toContain(w);
     expect(await text(client, "play", { goal: "x", time_budget: "20 minutes" })).toContain("Time budget: 20 minutes;");
   });
 
@@ -100,7 +101,7 @@ describe("registerPrompts", () => {
       "quick_heal_threshold", "heal_below", "retreat_below", "with_intermediates", "timeout_s", "timed_out",
       "control_changed", "took_damage", "player_died", "weapon_switch", "inventory_full", "time_budget",
       "prepare_boss", "after_death", "user_has_control", "quick_heal", "auto_pickup", "too_hard", "stop_on", "pause_on",
-      "life_below", "hostile_near", "if_version",
+      "life_below", "hostile_near", "if_version", "steps_left", "task_done",
     ]);
     const unknown = [...words].filter((w) => !tools.has(w) && !notTools.has(w) && !params.has(w));
     expect(unknown).toEqual([]);

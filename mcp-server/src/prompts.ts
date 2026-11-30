@@ -18,15 +18,21 @@ const CONTROL =
   "'user', or user_has_control errors) or request_control is refused, stop at once, don't retry, and ask the user.";
 
 const LOOP =
-  "Loop: get_state (position, life, time, bosses, lastDeaths, events) -> get_map / find / get_entities / get_inventory " +
-  "as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or " +
+  "Loop: observe (one call: state with position, life, time, bosses, lastDeaths + entities + plan + recent events; add " +
+  "\"inventory\" with since_version for only what changed) instead of 3-5 separate reads; send independent reads (observe " +
+  "+ get_map, find for two categories) in ONE message -> get_map / find as needed -> one action -> wait_for_task (raise timeout_s for long tasks; on timed_out call it again or " +
   "cancel_task) -> read report.status/reason and the events (took_damage, player_died, weapon_switch, " +
   "inventory_full) -> repeat. A new task cancels the running one, so finish or cancel before starting the next. " +
   "Batch obvious sequences: when the next steps don't depend on what you will see (e.g. go down the shaft, dig to y, " +
   "place rope, mine the vein, recall; or walk to the anvil, craft, equip), send them as ONE run_plan with stop_on / " +
   "pause_on conditions (\"hit\", \"life_below:0.5\", \"hostile_near:10\") and wait_for_task once; each think-act " +
   "cycle costs seconds. If what you see makes later steps stale, edit_plan (if_version from get_plan) instead of " +
-  "starting over; a paused plan continues with resume_plan.";
+  "starting over; a paused plan continues with resume_plan. THINK AHEAD so the character never stands idle while " +
+  "you think: start a plan -> wait_for_task {wake: \"steps_left:1\"} (it returns while the plan still runs, with the " +
+  "plan view) -> think about what comes next -> edit_plan {if_version, append: [next steps], wake: \"steps_left:1\"} " +
+  "(appended steps chain on with no stop; this also waits for the next wake) -> think -> append again. Only wait for " +
+  "the end (default wake task_done) when the next step really depends on how the plan ends (a fight's result, a " +
+  "chest's contents). get_metrics gaps shows how long the character waited for you (plan / task gaps, chained appends).";
 
 const text = (t: string): GetPromptResult => ({ messages: [{ role: "user", content: { type: "text", text: t } }] });
 

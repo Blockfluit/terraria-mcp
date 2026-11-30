@@ -76,12 +76,27 @@ How every tool behaves:
   the current task is no longer running or `timeout_s` (default 30, max 300) passes, and returns
   `{timed_out, report}` (`report: null` with a note if no task has ever run). Task status arrives as a string
   (`running`, `succeeded`, `failed`, `cancelled`); a numeric enum from the mod is normalized.
+- **`observe`** (read-only, also for read clients): several reads in one reply from the same readers as the separate
+  tools (`include`: state, entities, drops, inventory, plan, task, metrics_flags, recent_events; default state +
+  entities + plan + recent_events). The inventory comes as changes since the last observe when `since_version` names
+  its `inventoryVersion`. Measured on a test instance (idle scene, 20 runs): one observe of state + entities + plan +
+  task 14 ms / 492 bytes vs the 4 separate bridge calls 58 ms / 585 bytes; game thread ~2 ms per observe; inventory
+  1273 bytes in full vs 122 bytes as an empty change set. The bigger saving is the LLM's turns: one call instead of 3-5.
+- **Think ahead** (`wake`): `wait_for_task {wake: "steps_left:N" | "step_done" | "plan_paused" | "task_done"}` returns
+  early while a plan still runs (`{woke, plan_running: true, report, next}`), so the LLM thinks while the last steps
+  run and appends the next ones (`edit_plan {if_version, append}`) before the queue runs dry; appended steps chain on
+  with no stop, and an append within 5 s after the plan ran to its end (nothing started since) still continues it as
+  the same plan. The server sends `get_task {wake, since}` (Core `PlanWake`: the mod decides; `since` = the marks of
+  the wait's first poll, so a repeated wait never spins); a mod without it just waits for the end. `run_plan` and
+  `edit_plan` take `wake` / `wait_s` too: the call, then that wait in the same tool call (not sent to the mod).
+  `get_metrics` `gaps` measures what it saves: plan / task gaps (no task between a plan's / a task's end and the next
+  task start: count, median, total s) and chained appends; the `[metrics]` log line shows them.
 
 The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-63 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+64 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -95,6 +110,7 @@ The index below is generated; do not edit between the markers.
 
 | Tool | Kind | Purpose |
 |---|---|---|
+| [`observe`](MCP-tools.md#observe) | read-only | Several reads in one call: state, entities, drops, inventory (or its changes since the last observe), plan, task, metrics flags, recent events. |
 | [`get_state`](MCP-tools.md#get_state) | read-only | Player status (position, life, buffs, time, biome, bosses, housing, last deaths) plus recent events. Start every decision here. |
 | [`get_map`](MCP-tools.md#get_map) | read-only | Fair-vision ASCII map around the player with a legend ('?' = never seen). |
 | [`get_entities`](MCP-tools.md#get_entities) | read-only | Visible enemies, town NPCs, critters, dropped items and hostile projectiles, bosses first. |
@@ -113,11 +129,11 @@ The index below is generated; do not edit between the markers.
 | Tool | Kind | Purpose |
 |---|---|---|
 | [`get_task`](MCP-tools.md#get_task) | read-only | The running task and the last finished one, with status, reason, progress and result. |
-| [`wait_for_task`](MCP-tools.md#wait_for_task) | read-only, blocks | Block until the current task ends or timeout_s passes (MCP-server side, polls get_task). |
+| [`wait_for_task`](MCP-tools.md#wait_for_task) | read-only, blocks | Block until the current task ends or timeout_s passes, or earlier on a running plan with wake (steps_left:N, step_done) to think ahead (MCP-server side, polls get_task). |
 | [`cancel_task`](MCP-tools.md#cancel_task) | instant action | Stop the running task. |
 | [`wait`](MCP-tools.md#wait) | async task | Stand still for up to 60 s with reflexes active. |
 | [`run_plan`](MCP-tools.md#run_plan) | async task (a plan of steps) | Run up to 20 actions in a row with no LLM round trip between them; stop_on / pause_on conditions, per-step guards. |
-| [`edit_plan`](MCP-tools.md#edit_plan) | instant action | Change the running or paused plan's pending steps or conditions (version-checked). |
+| [`edit_plan`](MCP-tools.md#edit_plan) | instant action | Change the running or paused plan's pending steps or conditions (version-checked); append chains on while it runs (or within 5 s after its end). |
 | [`cancel_plan`](MCP-tools.md#cancel_plan) | instant action | End the plan now or after the current step. |
 | [`resume_plan`](MCP-tools.md#resume_plan) | async task | Continue a paused plan from its paused step. |
 | [`get_plan`](MCP-tools.md#get_plan) | read-only | The plan's steps with status and results, its version and what stopped or paused it. |

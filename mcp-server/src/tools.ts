@@ -19,7 +19,8 @@ export const SERVER_INSTRUCTIONS = `You control the user's own Terraria characte
 - Fair vision: you only see what the player could see. '?' in get_map = unknown/unrevealed tiles; find/get_entities only report visible things (exception: get_state lists every living boss, as the vanilla boss health bar does).
 - Actions start asynchronous tasks and return immediately. Only one task runs at a time; starting a new one cancels the old. Follow an action with wait_for_task (blocks until done) or get_task (poll).
 - Batch: each of your think-act cycles costs seconds of game time. When the next few actions don't depend on what you will see (walk there, mine, craft, place, walk back), send them as ONE run_plan with stop_on/pause_on conditions (e.g. "life_below:0.5", "damage_above:80"); change it with edit_plan if things change.
-- Suggested loop: get_state -> get_map -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
+- Think ahead: the character stands still while you think after a plan ended. Instead: run_plan -> wait_for_task {wake: "steps_left:1"} (returns while the plan still runs, with the plan view) -> think -> edit_plan {if_version, append: [next steps], wake: "steps_left:1"} -> repeat, so the queue never runs dry.
+- Suggested loop: observe (state + entities + plan + recent events in ONE call; send independent reads in one message) -> get_map if needed -> pick an action -> wait_for_task -> repeat. Check events in results (damage taken, control changes).
 - Never breaks protected tiles (furniture, chests, doors, stations, NPC houses, spawn area; your own tombstones and world loot such as pots are not protected anywhere), never attacks town NPCs/critters, never teleports or spawns items.
 - Call set_nameplate once with your model name (e.g. 'Claude Opus 5.5').`;
 
@@ -44,6 +45,16 @@ const tileX = () => int().describe("Absolute tile x");
 const tileY = () => int().describe("Absolute tile y (grows downward)");
 
 const POLL_MS = 250;
+/** wait_for_task's wake (mirrors Core PlanWake in the mod). */
+const WAKE_RE = /^(task_done|step_done|plan_paused|steps_left:(1?\d|20))$/;
+const wake = () =>
+  z
+    .string()
+    .regex(WAKE_RE, 'wake must be "task_done", "step_done", "plan_paused" or "steps_left:N" (N 0..20)')
+    .optional()
+    .describe('When a wait on a RUNNING plan returns early: "steps_left:N" (once at most N steps are left to start; steps_left:0 = the last step started; if that already holds when the wait begins, after the next step finishes), "step_done" (after each finished step), "plan_paused" / "task_done" (default: only when it ends or pauses)');
+const WAKE_DOC =
+  ' THINK AHEAD: wake "steps_left:1" (or "step_done") returns while the plan still runs ({timed_out: false, woke: "<why>", plan_running: true, report: the running plan with its view, next: what to do}); decide the next steps then and edit_plan {if_version, append} before the queue runs dry: appended steps chain on with no stop (even onto the running last step), and the character never stands idle while you think. An append that arrives within 5 s after the plan ran to its end (nothing else started meanwhile) still continues it as the same plan (reply continued). Every wait also returns when the plan or task ends or pauses.';
 const MAX_WAIT_S = 300;
 const TASK_STATUSES = ["running", "succeeded", "failed", "cancelled", "paused"] as const;
 
@@ -91,6 +102,8 @@ interface ToolDef {
   readOnly?: boolean;
   /** Extra validation beyond the schema; returns an error message or undefined. */
   check?: (args: Record<string, unknown>) => string | undefined;
+  /** Takes wake / wait_s: after the mod's reply, waits like wait_for_task in the same call (not sent to the mod). */
+  waits?: boolean;
 }
 
 const TOOLS: ToolDef[] = [
@@ -122,6 +135,17 @@ const TOOLS: ToolDef[] = [
     description:
       "Player status: position {x,y}, life/mana/defense, buffs, held item, freeSlots (empty main inventory slots of 50; at 0 new items that don't stack are left on the ground), time of day, biome, depth layer, spawn point, driver, current task and recent events (damage, kills, pickups, deaths; drained by each get_state). Optional fields, present only when relevant: fireImmunity {hotBlocks, lava, lavaCharmSeconds?, burning?, onFire?, note?} (in the Underworld, with any such immunity, or while burning: hotBlocks = immune to the Burning debuff of Hellstone / Meteorite (Obsidian Skull and upgrades, Obsidian Skin buff), lava = immune to lava (Obsidian Skin buff); decide with it whether to drink the potion before mining Hellstone), lavaImmune {secondsLeft, inLava, note} (while lava-immune: the buff's time left; you are taken out of lava at 30 s left), breath {now, max} (only while below max, i.e. the head has been under water/honey; at 0 you drown. A reflex surfaces for air on its own below 45% (below 80% when there's no air it could stand in within a swim/water jump: then it builds platforms or digs up and out, also out of a deep flooded pit or shaft; at once when a task starts, or you are idle, with the head under) and resumes the task at 90% once standing with the head out; routes avoid more than ~11 tiles under water unless you have gills), nearbyHostiles {count, nearest} (visible hostile NPCs within 40 tiles and the nearest one's distance), boss [{id, name, life, lifeMax, x?, y?, distance?, segments?}] (every boss alive in the world with its life, like the vanilla boss health bar; x/y/distance only while you can see it; segmented bosses merged), worldEvents (e.g. 'blood moon', 'goblin army (62% left)' (an invasion with its progress bar: the share of its points still to kill), 'slime rain', 'rain'), openChest {x, y, name} (the container open right now; see open_chest), jungleTiles 'N/140' (the game's jungle tile count around you vs the biome threshold, only when N > 0; check_biome explains it), housing {homeless?: [names], canMoveIn?: [names]} (town NPCs without a house, and NPCs whose move-in conditions are met: they arrive during the day once a free valid house exists; see check_housing / build_house), autoDefend {off, note} while auto-defend is switched OFF (nothing fights back or dodges: turn it on with set_reflexes unless you mean it), or {ammo, ammoLeft, ammoLow?, ammoOut?, using, note} (only while auto-defend's chosen ammo (set_reflexes ammo) is below 50 or gone: it never fires other ammo by itself; using = the weapon it fights with now), pickupsBlocked (text, only while an Encumbering Stone is in the inventory: vanilla then picks up NO item; trash it with drop_item trash:true or put it in a chest), lastDeaths [{text, killer, x, y, time, secondsAgo}] (the last 5 deaths in this world, newest first, never drained: what killed you and where), nearbyDrops [{id, name, stack, value, valueText, x, y, distance, fits, route, thrown?}] (up to 8 visible dropped items within 20 tiles, most valuable first: value = what a merchant pays for the stack, in copper; fits = \"stacks\" (onto a stack you carry, or coins), \"needs a free slot\", \"no room\" (inventory full), \"pickup\" (hearts/mana stars, no slot) or \"blocked: Encumbering Stone in inventory stops all item pickups\"; route = \"in reach\" (vanilla grabs it as you pass), \"safe ~N s there and back\" (a walk with no digging/building, no lava, drowning or deadly falls, and a way back), \"none: <why>\" (e.g. in lava, down a drop with no way back), \"checking\" (being worked out in the background without slowing the game: ask again in a moment) or \"unchecked\" (beyond the first 6); thrown = you threw it away). The mod does NOT fetch drops by itself: you decide what is worth it (its value, whether your goals need it, e.g. ore for the next craft or Lenses for a summon, free slots, time) and fetch it with pick_up_items {items: [ids or names]}. Start every decision here." +
       COORDS,
+    readOnly: true,
+  },
+  {
+    name: "observe",
+    description:
+      "SEVERAL READS IN ONE CALL: one observe per turn instead of 3-5 separate reads (each round trip costs you seconds). include picks the parts (default [\"state\", \"entities\", \"plan\", \"recent_events\"]), each in the same shape as its own tool: state = get_state (without recentEvents / task when those parts are included), entities = get_entities' list (radius, default 40), drops = get_state's nearbyDrops list, inventory = get_inventory plus inventoryVersion (pass since_version = that number next time to get only inventoryChanges {slots: [{where: inventory|armor, slot, name (null = emptied), stack, wasName, wasStack}], coinsCopper (change), freeSlots, selectedSlot}; a stale version gets the full inventory again), plan = get_plan, task = get_task, metrics_flags = get_metrics' flags for the last 10 minutes, recent_events = the recent events (drained, as get_state does). Reply: {state?, entities?, drops?, inventory? | inventoryChanges?, inventoryVersion?, plan?, task?, metricsFlags?, recentEvents?}. Read-only: works while the user drives. For reads that are independent of each other (observe + get_map, or find for two categories), send the calls in ONE message instead of one per turn.",
+    shape: {
+      include: z.array(z.enum(["state", "entities", "drops", "inventory", "plan", "task", "metrics_flags", "recent_events"])).optional().describe('Parts to return (default ["state", "entities", "plan", "recent_events"])'),
+      radius: int().min(1).max(200).optional().describe("Entity radius in tiles (default 40)"),
+      since_version: int().min(0).optional().describe("inventoryVersion of your last observe: the inventory comes as changes since then"),
+    },
     readOnly: true,
   },
   {
@@ -228,6 +252,7 @@ const TOOLS: ToolDef[] = [
       "How efficiently YOU have been playing, measured by the mod from your own character only (its body, controls and the tiles touching it; enemies only when visible), so check it now and then and fix what it flags instead of waiting for the user to point it out. " +
       "Returns {window, gameSeconds, wallSeconds, flags, total, kinds, deaths, stopCauses}. stopCauses: full stops mid-path by cause (replan, after reflex, torch, before Dig / before BuildPlatform / …, Walk→Jump = the step it stopped in → the next move of another kind, path end, or the step kind); the stop flag names the top two. flags: the worst anomalies, worst first, each with an example position and how long ago, e.g. \"move_to: 22% of path ticks below half speed on flat ground (412 of 1870) (e.g. at (4210,301), 40s ago)\", \"attack: attack uptime 41% (hittable 3100 ticks, weapon used 1270)\", \"auto-defend: 63% of dodge ticks without attacking a hittable enemy\", \"craft: 2 crafted result(s) dropped (inventory full)\". " +
       "kinds: per task kind (move_to, explore, attack, mine, dig_shaft, … plus auto-defend / auto-pickup / surfacing while a reflex owns the controls, and idle = you hold control but no task runs) the non-zero counters: ticks, seconds, wallS, runs/succeeded/failed/cancelled, stuckCancels; movement while following a path: pathTicks, slowTicks/slowPct (below half the top running speed on flat ground), stops (full stops mid-path, planned waits excluded), webTicks, replans, routeSwitches (a new route that leaves the one still ahead), oscillations (A→B→A), walked/straight/route tiles and walkPerRoute; combat: hittableTicks (a visible enemy in your weapon's reach / range with line of sight), attackTicks, uptimePct, dodges, dodgeTicks, dodgeNoAttackPct, dodgeHits (a hit within 0.75 s of a dodge's start), ceilingJumps, hits (contact/projectile/other), damage, kills, shaftHits; work: toolSwings, deadSwings/deadSwingPct (no damage to the tile), placeableSwings (a block in hand at a solid tile), stillTicks/stillPct (a task with no input and no motion); items: droppedFull, leftBehind, craftDropped; deaths. " +
+      "gaps: {plan, task: {count, medianS, totalS}, chained}: how long the character stood waiting for you (no task between the end or pause of a plan / of a task called on its own and the next task start; under 3 ticks = replaced, not counted; deaths and user control don't count) and chained = edit_plan appends that arrived while the plan still ran (think ahead with wait_for_task wake to keep plan gaps near 0). " +
       "window: \"session\" (default: since the last reset) or \"10m\" (the last 10 minutes of play). reset: true clears the counters after reading (start a fresh measurement).",
     shape: {
       window: z.enum(["10m", "session"]).optional().describe('"session" (default) or "10m"'),
@@ -252,23 +277,29 @@ const TOOLS: ToolDef[] = [
     description:
       "Run several actions in a row with NO round trip to you between them: the mod sends each step the moment the previous one is done (a task-starting step runs until its task ends, an instant one runs at once). Your think-act cycle takes seconds; a plan of obvious steps saves all of them, so batch every sequence whose next step does not depend on what you will see (max 20 steps; reflexes such as auto-defend and quick-heal keep running). " +
       "It stops at the first failing step (report.reason says \"step k/n <method> failed/refused: <why>\") unless that step has on_fail \"skip\" (the step is marked skipped with its reason, the plan goes on; the plan view lists them in skipped: [{step, method, reason}] and the final reason says \"10 of 12 steps done, 2 skipped (...)\") or \"pause\"; on_fail at the top level is the default for every step. A plan that switched auto_defend off with a set_reflexes step and ends any way but succeeded gets auto-defend switched back on (recent event). It also stops when a stop_on condition fires (the step's task is cancelled cleanly; status cancelled, reason \"stopped at step k/n ...: <condition>\") or when the user takes control; a death, any other task-starting call (or cancel_task) and a new run_plan end it too. A pause_on condition, or a step guard (when) that fails with on_guard_fail \"pause\", PAUSES it instead: status paused, the step goes back to pending; then look, change it with edit_plan (or deal with the danger, e.g. attack, which leaves a paused plan alone) and resume_plan. " +
-      "Follow with wait_for_task like any task: it returns when the plan ends or pauses; report.result is the plan view {name, version, state, current, total, done, steps: [{step, method, status: done|running|pending|failed|stopped|skipped|not_run, kind: task|instant, reason, result, seconds}], skipped?, stoppedBy, pausedBy, failedStep}; get_task/get_state show progress \"step k/n: <method> (<its progress>)\"; get_plan shows it any time. Step results longer than ~600 characters are left out (ask the tool itself if you need them). Steps' task_finished events arrive as plan_step events. " +
+      "Follow with wait_for_task like any task: it returns when the plan ends or pauses (or earlier with wake, see THINK AHEAD); report.result is the plan view {name, version, state, current, total, done, steps: [{step, method, status: done|running|pending|failed|stopped|skipped|not_run, kind: task|instant, reason, result, seconds}], skipped?, stoppedBy, pausedBy, failedStep}; get_task/get_state show progress \"step k/n: <method> (<its progress>)\"; get_plan shows it any time. Step results longer than ~600 characters are left out (ask the tool itself if you need them). Steps' task_finished events arrive as plan_step events. " +
       CONDITIONS +
       ' Examples: go down a shaft, dig to y, rope, mine a vein, recall: [{method:"move_to",params:{x:4200,y:310}}, {method:"dig_shaft",params:{to_y:420}}, {method:"mine_vein",params:{x:4203,y:425}}, {method:"use_item",params:{item:"Recall Potion"}}] with stop_on ["life_below:0.4", "boss"]. Crafting run: [{method:"move_to",params:{x,y}}, {method:"craft",params:{item:"Iron Bar",count:10}}, {method:"craft",params:{item:"Iron Pickaxe"}}, {method:"equip",params:{item:"Iron Pickaxe"}}]. Chop and build: [{method:"chop_tree",params:{x,y}}, {method:"chop_tree",params:{x:x2,y:y2}}, {method:"craft",params:{item:"Wood Platform",count:40}}, {method:"build_platforms",params:{...}}]. A step that only makes sense if things went well gets a guard, e.g. {method:"mine_vein",params:{...},when:{life_above:0.5,max_age_s:120},on_guard_fail:"skip"}; pause_on instead of stop_on keeps the rest of the plan for after the fight. Sell list where some items may be gone or worth nothing: {steps:[{method:"move_to",params:{x,y}}, {method:"sell",params:{item:"Lens"}}, {method:"sell",params:{item:"Dirt Block"}}, {method:"sell",params:{item:"Shackle"}}], on_fail:"skip"} sells what it can and reports the skipped ones (give the move_to on_fail:"stop" so a failed walk still ends it).' +
-      " Replies {started, task: \"run_plan\", steps, version, report?} (report when it already ended or paused, e.g. all instant steps or step 1 refused). Fails with user_has_control unless the user pressed Insert to hand over control.",
+      " Replies {started, task: \"run_plan\", steps, version, report?} (report when it already ended or paused, e.g. all instant steps or step 1 refused). With wake (and/or wait_s) it also waits like wait_for_task in the same call and adds that result as wait: {timed_out, woke?, report, ...}." +
+      WAKE_DOC +
+      " The loop: run_plan {steps, wake: \"steps_left:1\"} -> think while the last steps run -> edit_plan {if_version, append, wake: \"steps_left:1\"} -> think -> ... Fails with user_has_control unless the user pressed Insert to hand over control.",
+    waits: true,
     shape: {
       steps: z.array(planStep()).min(1).max(20).describe("The actions, in order"),
       stop_on: conditions("End the plan when one of these holds, e.g. [\"hit\", \"life_below:0.5\", \"hostile_near:10\"]"),
       pause_on: conditions("Pause the plan (resumable) when one of these holds, e.g. [\"life_below:0.5\", \"damage_above:80\"]"),
       on_fail: z.enum(["stop", "skip", "pause"]).optional().describe('Default on_fail for every step without its own (default "stop")'),
       name: z.string().min(1).max(40).optional().describe("Label shown in progress, e.g. \"iron trip\""),
+      wake: wake(),
+      wait_s: z.number().min(0).max(MAX_WAIT_S).optional().describe("Wait in this call (like wait_for_task) up to this many seconds (default 60 when wake is given)"),
     },
   },
   {
     name: "edit_plan",
     description:
-      "Change the running or paused plan without restarting it, e.g. when what you see makes later steps stale. Pass if_version = the version from get_plan / run_plan / the last edit: an edit based on an outdated view is refused with version_conflict and the current plan. Positions are 1-based step numbers of that version; only the current step and later ones can change (done steps stay). replace_from k + steps: replace step k and everything after it (steps [] = drop them); insert_at k + steps: put steps before step k (k = total+1 appends; not before a step that is already running); remove: [k, ...]; append: steps at the end; stop_on / pause_on replace the conditions. Editing pending steps never interrupts the running step; removing or replacing the RUNNING step cancels its task cleanly and the plan continues with what now stands there. Returns {edited, version, view}." +
+      "Change the running or paused plan without restarting it, e.g. when what you see makes later steps stale. Pass if_version = the version from get_plan / run_plan / the last edit: an edit based on an outdated view is refused with version_conflict and the current plan. Positions are 1-based step numbers of that version; only the current step and later ones can change (done steps stay). replace_from k + steps: replace step k and everything after it (steps [] = drop them); insert_at k + steps: put steps before step k (k = total+1 appends; not before a step that is already running); remove: [k, ...]; append: steps at the end; stop_on / pause_on replace the conditions. Editing pending steps never interrupts the running step, and append onto a running last step chains on without a stop; removing or replacing the RUNNING step cancels its task cleanly and the plan continues with what now stands there. A plan that ran to its end less than 5 s ago (nothing started since) is continued by an edit that adds steps (append / insert_at total+1): same plan, reply continued: \"...\"; later it is refused with no_plan (start a new run_plan). Returns {edited, version, view, continued?}; with wake (and/or wait_s) it then waits like wait_for_task in the same call (wait: {...}): edit_plan {if_version, append: [...], wake: \"steps_left:1\"} is one think-ahead cycle." +
       INSTANT_ACTION,
+    waits: true,
     shape: {
       if_version: int().min(1).describe("The plan version your edit is based on"),
       replace_from: int().min(1).optional(),
@@ -278,6 +309,8 @@ const TOOLS: ToolDef[] = [
       append: z.array(planStep()).max(20).optional().describe("Steps to add at the end"),
       stop_on: conditions("New stop_on list ([] = none)"),
       pause_on: conditions("New pause_on list ([] = none)"),
+      wake: wake(),
+      wait_s: z.number().min(0).max(MAX_WAIT_S).optional().describe("Wait in this call (like wait_for_task) up to this many seconds (default 60 when wake is given)"),
     },
     check: (a) =>
       a.replace_from !== undefined && a.insert_at !== undefined
@@ -1120,12 +1153,43 @@ function normalizeReport(report: unknown): TaskReport | null {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitForTask(conn: ModClient, timeoutS: number): Promise<unknown> {
+interface WakeReply {
+  early?: boolean;
+  why?: string | null;
+  marks?: unknown;
+}
+
+/** The plan version in a running plan's report (report.result is the plan view). */
+function planVersion(report: TaskReport): number | undefined {
+  const v = (report.result as { version?: unknown } | undefined)?.version;
+  return typeof v === "number" ? v : undefined;
+}
+
+async function waitForTask(conn: ModClient, timeoutS: number, wake = "task_done"): Promise<unknown> {
   const deadline = Date.now() + timeoutS * 1000;
+  const early = wake !== "task_done" && wake !== "plan_paused";
+  let since: unknown;
   for (;;) {
-    const res = (await conn.call("get_task", {})) as { current?: unknown; lastFinished?: unknown; instantActionSince?: string | null } | null;
+    const params = early ? (since !== undefined ? { wake, since } : { wake }) : {};
+    const res = (await conn.call("get_task", params)) as
+      | { current?: unknown; lastFinished?: unknown; instantActionSince?: string | null; wake?: WakeReply | null }
+      | null;
     const current = normalizeReport(res?.current);
     if (current && current.status === "running") {
+      // The first poll's marks are where the plan stood when the wait began (the mod compares with them).
+      if (early && since === undefined && res?.wake?.marks) since = res.wake.marks;
+      if (res?.wake?.early) {
+        const v = planVersion(current);
+        return {
+          timed_out: false,
+          woke: res.wake.why ?? wake,
+          plan_running: true,
+          report: current,
+          next:
+            `the plan is still running: decide the next steps now and edit_plan {if_version: ${v ?? "<version>"}, append: [...], wake: "${wake}"} ` +
+            "before it runs dry (or wait_for_task again; cancel_plan / edit_plan replace_from to change course)",
+        };
+      }
       const remaining = deadline - Date.now();
       if (remaining <= 0) return { timed_out: true, report: current };
       await sleep(Math.min(POLL_MS, remaining));
@@ -1162,7 +1226,12 @@ export function registerTools(server: McpServer, conn: ModClient): void {
         const problem = def.check?.(params);
         if (problem) return fail(conn, "bad_params", problem);
         try {
-          return ok(conn, await conn.call(def.name, params));
+          if (!def.waits || (params.wake === undefined && params.wait_s === undefined)) return ok(conn, await conn.call(def.name, params));
+          // run_plan / edit_plan with wake / wait_s: the call, then a wait_for_task in the same tool call.
+          const { wake: w, wait_s, ...rest } = params as { wake?: string; wait_s?: number } & Record<string, unknown>;
+          const reply = await conn.call(def.name, rest);
+          const wait = await waitForTask(conn, wait_s ?? 60, w ?? "task_done");
+          return ok(conn, { ...(reply && typeof reply === "object" ? reply : { reply }), wait });
         } catch (err) {
           return failFrom(conn, err);
         }
@@ -1190,15 +1259,18 @@ export function registerTools(server: McpServer, conn: ModClient): void {
     "wait_for_task",
     {
       description:
-        `Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max ${MAX_WAIT_S}). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. After an instant action (sell, craft, equip, drop_item, set_reflexes...: no task, the reply was the result) it returns {report: null, note: \"no task running: your last action (X) was instant...\", last_finished} instead of the earlier task's report. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.`,
+        `Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max ${MAX_WAIT_S}). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. After an instant action (sell, craft, equip, drop_item, set_reflexes...: no task, the reply was the result) it returns {report: null, note: \"no task running: your last action (X) was instant...\", last_finished} instead of the earlier task's report. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.` +
+        WAKE_DOC +
+        ' Loop: run_plan -> wait_for_task {wake: "steps_left:1"} -> think -> edit_plan {if_version, append} -> wait_for_task {wake: "steps_left:1"} -> ... (waiting with the default task_done and thinking afterwards leaves the character standing idle for your whole think).',
       inputSchema: {
         timeout_s: z.number().min(0).max(MAX_WAIT_S).default(30).describe("Seconds to wait, default 30"),
+        wake: wake(),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ timeout_s }) => {
+    async ({ timeout_s, wake: w }) => {
       try {
-        return ok(conn, await waitForTask(conn, timeout_s));
+        return ok(conn, await waitForTask(conn, timeout_s, w));
       } catch (err) {
         return failFrom(conn, err);
       }

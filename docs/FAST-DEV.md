@@ -307,7 +307,13 @@ instances in parallel. A scenario:
   `100-plan-six-steps-separate-think3` vs `100-plan-six-steps` measures what `run_plan` saves); runner-side waits
   `{"await": "plan_step", "step": 2}` (until that plan step runs), `{"await": "plan_paused"}` and `{"await": "task_done"}`
   (the report is then the plan's); `expect.plan_steps: ["done:move_to", "skipped:mine", ...]` checks each step's
-  status:method; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
+  status:method; `{"await": "plan_wake", "wake": "steps_left:1", "expect_early": true}` waits like
+  `wait_for_task {wake}` (get_task {wake, since}); `expect.plan_gaps: {"3": "<=0.2"}` = game seconds between plan step
+  3's end and step 4's start (the steps' `at` + `seconds`); `expect.metrics` keys `gaps.plan.count`, `gaps.chained`, ...
+  read get_metrics `gaps`. Think ahead (`140-plan-think-ahead-append` vs `140-plan-think-after-end-control`, and
+  `140-plan-grace-append-after-end`): a 3-step plan, wake at steps_left:1, a 5 s think, append 3 steps: gap after step 3
+  0.0 s, no plan gap, idle 0.4-0.8 s (the runner noticing the end), vs 5.5 s plan gap and 6.1 s idle when the LLM
+  waits for the end first; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
   during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
 - Plan polish (scenarios `109`-`117`, from a real session's notes): `109-move-to-cave-crowd-uptime` (benchmark: move_to
