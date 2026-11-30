@@ -311,13 +311,30 @@ instances in parallel. A scenario:
   during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
 - Plan polish (scenarios `109`-`117`, from a real session's notes): `109-move-to-cave-crowd-uptime` (benchmark: move_to
-  through 8 melee enemies in a cave corridor, uptime / hits), `110-plan-on-fail-skip` / `-pause` (a refused step skipped
+  through 8 melee enemies in a cave corridor, uptime / hits; see "Fight start, floor holes, target hold" below), `110-plan-on-fail-skip` / `-pause` (a refused step skipped
   with its reason / pausing the plan), `111-plan-hostile-near-walled-off` / `-free` / `111-plan-damage-above`
   (hostile_near counts only hostiles that can get at the player; damage_above), `112-mine-seen-before-not-in-view` and
   `113-loot-chest-seen-before-walled-in` (a remembered target is walked into sight first; never-seen tiles stay refused),
   `113-move-to-chest-walled-in` / `114-loot-chest-walled-in-dig-stand` (a chest with nowhere to stand at it: a stand within
   interaction reach, else a dug one), `115-encumbering-stone-pickups`, `116-plan-*-auto-defend-restored` (a plan that
   switched auto-defend off and ended early), `117-get-task-instant-action-life-crystal-cap`.
+- Fight start, floor holes, target hold (scenarios `131`-`134`, from the three real Queen Bee fights and earlier
+  benches; instance 3, before = feat/v1 e37e458):
+  `131-queen-bee-summon-wait-then-attack` / `-attack-at-once` (hits in the first 7 s after the Abeemination: 2-3 → 0,
+  10 runs each; `attack {target: "boss"}` now takes a living boss that is not on screen yet), `132-queen-bee-arena-floor-holes`
+  (a platform floor with two holes over pits / the lake: time below the floor 16.6% → 2.3% with pits, 12.4% → 9.8%
+  over the lake, Musket hold; tables in [bosses/queen-bee.md](bosses/queen-bee.md)), `133-nymph-open-ground-attackers-bench`
+  (Nymph + Giant Shelly + 2 zombies on flat ground, 30 s of auto-defend, 5 runs: sword damage 111 → 170, the Nymph
+  never dies to Light's Bane in 30 s on either build; Musket 10 → 12, all four dead in every run on both),
+  `134-metrics-mine-musket-defend`. Auto-defend keeps its target (`TargetHold`: until it dies, leaves reach / range,
+  another is clearly more dangerous for 30 ticks, or another one hits the player): `109-move-to-cave-crowd-uptime`
+  switched target 65-223 times in 15 s before, 8-16 after; deaths 4 of 6 → 5 of 12 (2 of 6 on the last build), kills
+  3.0 → 5.2 of 8, damage 449 → 400. It still dies there: the walk starts 5 tiles from the corridor's dead end, the
+  defence backs into it and is pinned (the hits land at the end wall), and the Musket's ~55 damage a second can't clear
+  8 enemies in time; the ceiling's part is small (a dodge hop under fewer than 4 free rows is now the last choice,
+  `Evasion.LowCeilingRows`). `99-rim-edge-attackers-bench` (6 runs): damage 138 → 100, hits 6.2 → 4.8, no death.
+  Not worse, 3 runs per row, auto-defend rows of `89-goblin-crowd-uptime` damage 269 → 192 (sword), 170 → 153 (bow),
+  `89-goblin-dodge-uptime` 217 → 310 (sword), 113 → 103 (bow); the Eye (bow, 90 s) 50% → 44% left.
 - Offline self-test of the runner and the scenario files: `node --test scripts/engine-test/lib.test.mjs`.
 
 The scenarios come from failures seen in play: walk over a 1-wide hole, climb out of a flooded pit, cross a lake
@@ -328,7 +345,7 @@ chasms 7 and 10 wide, 126 deep, with ledges; one with Eaters of Souls: the insta
 thought"), `31-chasm-real*` (the corruption_chasm fixture, both ways; its `^` are spikes here) and `32-course-*`
 (explore tunnel / surface and move_to over trees, cacti, bumps, a hill, gaps and a pond). `35-cactus-box-*`: boxed in by
 cacti too tall to jump on an obsidian floor; with a Copper Axe move_to / explore cut the cactus beside them and walk out
-(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-field-ledge-move-to`: on a 2-wide ledge among tall cacti the nearest cut is 3 tiles aside and 3 rows below the feet, out of a Copper Axe's reach (tileBoost -1: 2 rows below the feet); move_to must plan cuts it can make and walk off without stalling (it used to swing at air until the 20 s watchdog). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `42-hellbridge-build-over-lava`: build_platforms Stone Block `clear_above 3` lays 200 tiles out over an Underworld lava sea from an ash shore and tunnels through an ash hill (natural Underworld spawns, auto-defend with the Musket, an Obsidian Skin buff; it can still die to Demon sickles). `43-wall-of-flesh-weapons` (benchmark: Musket + Meteor Shot, Platinum Bow / Molten Fury + Hellfire Arrows), `46-wall-of-flesh-end-to-end` (benchmark: build 1400 tiles in 7 pieces, summon with the doll, fight), `47`/`48-hellbridge-build-*` (the 200-tile build with Calm / Regeneration / Molten armour), `58-hellstone-hill-walk` (move_to tunnels through an ash hill capped with hellstone instead of walking the cap without fire immunity). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
+(metrics: hits, expected 0), without one move_to stays "unreachable" (control). `35-cactus-field-ledge-move-to`: on a 2-wide ledge among tall cacti the nearest cut is 3 tiles aside and 3 rows below the feet, out of a Copper Axe's reach (tileBoost -1: 2 rows below the feet); move_to must plan cuts it can make and walk off without stalling (it used to swing at air until the 20 s watchdog). `35-cactus-hill-explore-surface`: a cactus taller than the jump on a hill's near edge is cut from below and the hill jumped (it used to leave a pillar of platforms; expect at most 2). `36-build-platforms-*`: build_platforms in the open sky with Stone Block (the walk bridges with stone, the whole row is stone, no platform used), with rows 2 and with rows 3 of platforms (upper rows get a support column from the row below). `42-hellbridge-build-over-lava`: build_platforms Stone Block `clear_above 3` lays 200 tiles out over an Underworld lava sea from an ash shore and tunnels through an ash hill (natural Underworld spawns, auto-defend with the Musket, an Obsidian Skin buff; it can still die to Demon sickles). `43-wall-of-flesh-weapons` (benchmark: Musket + Meteor Shot, Platinum Bow / Molten Fury + Hellfire Arrows), `46-wall-of-flesh-end-to-end` (benchmark: build 1400 tiles in 7 pieces, summon with the doll, fight), `47`/`48-hellbridge-build-*` (the 200-tile build with Calm / Regeneration / Molten armour), `135-wall-of-flesh-real-kit` (benchmark: the 400-life kit with Hermes Boots: keep_distance, heal, Ironskin, the bow, 13-200 Beenades, Bee Keeper), `136-wall-of-flesh-real-kit-doll-beenades` (the doll thrown from the bridge's end, Musket 20 s, then the Beenades), `137-wall-of-flesh-real-kit-end-to-end` (build 1400 tiles without buff potions, doll, fight), `138-voodoo-doll-farm-on-bridge` (waiting on a bridge for a Voodoo Demon: dolls per 10 minutes), `58-hellstone-hill-walk` (move_to tunnels through an ash hill capped with hellstone instead of walking the cap without fire immunity). `33-bench-chasm-eaters-*` (benchmarks: idle on a chasm rim / explore over the chasms
 with Eaters of Souls; variants god, mortal (Wooden Sword, 100 life) and mortal-bow (Platinum Bow, 140 life); a fatal
 fall shows as a worst hit of hundreds, deaths prevented in god mode).
 `38-drown-*`: no drowning — idle at the bottom of a deep steep-walled pond without flippers, explore down at the
@@ -606,6 +623,12 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   for mine_area per run, now 0-1 of ~130), `dig-town-night` / `dig-town-goblins` (dig down beside a spawn-bed house, sunflowers
   and plants, at night / with goblins; old 3-6 dead per run, now 0), and the control `dead-swing-control` (a Copper
   Pickaxe at Lihzahrd Brick: every swing dead).
+  Only tools are judged: a swing whose hand a weapon takes before it hit (auto-defend's or passing fire's Musket) is
+  cut, like a reflex takeover. Instance 0: `dead tool swing (dig_column|mine|mine_area): Musket at (...) tile -1`: the
+  pickaxe's swing reopened on the update whose hit broke the tile, the Musket took the hand before the next hit, and
+  the open swing aged out as dead (the log named the item held when it was judged; it now names the tool).
+  `134-metrics-mine-musket-defend` (mine_area a stone block while six zombies arrive, Musket auto-defend; at most 1
+  dead swing): 5 of 5 pass on both builds (the timing is rare in the engine; the exact sequence is a Core test).
 
 Use it as a regression check for "obvious" inefficiencies: when a fix lands, add `expect.metrics`/`no_flags` to its
 scenario so a later change that brings the slowdown back fails. Measured on instance 3 (feat/v1 + metrics): ledge run

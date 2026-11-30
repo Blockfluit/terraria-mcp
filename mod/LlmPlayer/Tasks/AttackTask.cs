@@ -71,6 +71,23 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private bool _enrageNoted;
     private bool _crampedNoted;
     private string? _cramped;
+    /// <summary>The arena's floor (<see cref="ArenaFloor"/>): its holes, the hole-free stretch the fight keeps to, and the
+    /// last stand on it (where a fall through a hole climbs back to).</summary>
+    private List<FloorHole>? _holes;
+    private ArenaBounds? _fightArena;
+    private string? _holesWarning;
+    private bool _holesNoted, _belowNoted;
+    private uint _floorScanTick;
+    private TilePoint? _floorStand;
+    private MoveToTask? _climb;
+    private int _belowTicks, _climbTicks;
+    private uint _climbRetryTick;
+    /// <summary>The floor is rescanned this often (ticks); a fall below it for this long starts the climb back, which
+    /// gets this long per try and this long between tries.</summary>
+    public const int FloorScanTicks = 30, BelowFloorTicks = 20, ClimbMaxTicks = 360, ClimbRetryTicks = 180;
+    /// <summary>attack target "boss" right after a summon: the boss is alive (its health bar) but not on screen yet.
+    /// The fight waits this long for it to come into view (holding a ready stance, dodging what it sees), then fails.</summary>
+    public const int AwaitBossTicks = 20 * 60;
     private uint _targetSince, _lastSeen;
     private MoveToTask? _move;
     private int _moveFailures;
@@ -586,8 +603,15 @@ public sealed class AttackTask : IGameTask<GameCtx>
             _bossSeen = ns0;
         }
         // Fair vision: out of sight, use where it was last seen (carried along its velocity), never its real position.
+        // Never seen yet (attack right after the summon item: it spawns off screen and flies in): nothing is known about
+        // where it is, so the fight stands ready (hold, dodging the hostiles and shots in view) until it shows up.
+        bool awaiting = !visible && _bossSeen == null && !pillarKnown && !_isWall && nearestSeg == null;
+        if (awaiting && Main.GameUpdateCount - _targetSince > AwaitBossTicks)
+            return Finish(ctx, GameTaskStatus.Failed, $"{_targetName} did not come into view within {AwaitBossTicks / 60} s "
+                + "(it is alive: get_state lists it; it may be far away or behind terrain: go toward it, then attack again)");
         var bossMotion = visible || pillarKnown ? WormMotion(npc)
             : nearestSeg is { } ns1 ? ns1
+            : awaiting ? new EnemyMotion(p.Center.X / 16f, p.Center.Y / 16f - UnseenBossTiles, 0f, 0f, 0f, 0f)
             : _bossSeen is not { } seenMotion ? Motion(npc)
             : LastSeen.Extrapolate(seenMotion, Main.GameUpdateCount - _lastSeen, _isWall ? int.MaxValue : LastSeen.MaxCarryTicks);
         TrackMinionKill();
@@ -604,6 +628,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
             var (sx, sy) = StateReader.StandingTile(p);
             _arena = ArenaScan.Default(ctx.Grid, new TilePoint(sx, sy), _isWall ? WallArenaSpan : ArenaScan.MaxSpan);
         }
+        if (k.OnGround) _rocketArmed = false;
+        var flight = ProfileBuilder.FlightLeft(p, _rocketArmed);
+        // The floor around the stand: holes in it bound the fight (ground fights only; the Wall of Flesh has its own run).
+        bool floorFight = !_isWall && flight == null && _arena != null;
+        if (floorFight) ScanFloor(ctx, p, k);
 
         // Nearby hostiles other than the boss: evasion keeps clear of them; one about to arrive may be shot first.
         var others = new List<EnemyMotion>();
@@ -661,17 +690,17 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Skeletron: whether the head spins, from its sprite's rotation (what the player sees) while it is visible.
         bool? spinning = _type is NPCID.SkeletronHead or NPCID.SkeletronPrime ? _spin.Tick(visible ? npc.rotation : null) : null;
         float keep = _isWall ? Math.Clamp(_keepGiven ?? WallRunner.DefaultGap, Strategies.MinKeepTiles, WallMaxKeep) : _keep;
-        if (k.OnGround) _rocketArmed = false;
-        var flight = ProfileBuilder.FlightLeft(p, _rocketArmed);
         // The Lunatic Cultist: to its ritual (the far side of the real one), or to look for it when it went out of sight.
         MoveGoal? goal = _isCultist ? CultistGoal(p, npc, visible) : null;
-        var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal));
+        var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, floorFight ? _fightArena ?? _arena : _arena, bossMotion, others, w.Style, w.Reach, visible, los,
+            awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
         PlayMetricsHost.NoteEvasion(d.DodgeStarted, d.Evading);
 
         ControlIntent intent = default;
+        // Fallen through a hole into the pit / water under the floor: walk back up (the weapon keeps going below).
+        ControlIntent? climb = floorFight ? TickClimb(ctx, p, k) : null;
         intent.Left = d.Dir < 0;
         intent.Right = d.Dir > 0;
         // Jump over a wall we are stuck at; not merely because the speed passes zero while turning around.
@@ -691,6 +720,18 @@ public sealed class AttackTask : IGameTask<GameCtx>
         {
             intent.Down = true;
             _dropTicks--;
+        }
+        if (climb is { } cw)
+        {
+            intent = cw;
+            _dropTicks = 0;
+            // A step of the walk that uses the hand itself (a hook, a rope): no aiming over it this tick.
+            if (cw.UseItem || cw.CursorTile != null)
+            {
+                ControlState.Pending = cw;
+                Progress = $"{_targetName} {_stats.BossLifeLeftPct}%: HOLES in the arena floor, walking to {_climbGoal}; life {p.statLife}/{p.statLifeMax2}";
+                return GameTaskStatus.Running;
+            }
         }
 
         // Aim: the focused minion if it can be hit, else (target_part hands_first) a part of the boss, else the boss.
@@ -849,10 +890,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
             _enrageNoted = true;
             RecentEvents.Add("attack: " + enrage);
         }
-        // A spot too low to jump her level charges (the two instance-0 losses were fought from a nook under the hive).
-        if (npc.type == NPCID.QueenBee && k.OnGround)
+        // A spot too low to jump a level charge (two instance-0 Queen Bee losses were fought from a nook under the hive):
+        // every ground fight whose dodge is a jump (not a worm, which comes through the blocks; not with wings).
+        if (floorFight && !_isWorm && _pillar == null && k.OnGround)
         {
-            _cramped = BossFacts.CrampedSpot(BodySpace.Scan(ctx.Grid, k).Headroom(k.Y + 1f), float.IsFinite(DropThrough.FloorBelow(ctx.Grid, k)));
+            _cramped = BossFacts.CrampedSpot(BodySpace.Scan(ctx.Grid, k).Headroom(k.Y + 1f), float.IsFinite(ArenaFloor.DropFloor(ctx.Grid, k)));
             if (_cramped != null && !_crampedNoted)
             {
                 _crampedNoted = true;
@@ -860,9 +902,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
             }
         }
         Progress = (enrage != null ? "ENRAGED (not in the Underground Jungle)! " : "")
-            + (_cramped != null ? "CRAMPED (low ceiling, her charges can't be jumped here)! " : "")
-            + $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax}), {d.DistTiles:0} tiles"
-            + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)")
+            + (_cramped != null ? "CRAMPED (low ceiling: a charge can't be jumped here)! " : "")
+            + (floorFight && _holesWarning != null ? $"HOLES in the arena floor (fighting on x{_fightArena?.X1}-{_fightArena?.X2} only)! " : "")
+            + (climb != null ? $"OFF THE FLOOR (walking to {_climbGoal})! " : "")
+            + $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax})"
+            + (awaiting ? $", not in view yet (ready; waiting up to {AwaitBossTicks / 60} s, {(Main.GameUpdateCount - _targetSince) / 60} s so far)"
+               : $", {d.DistTiles:0} tiles" + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)"))
             + $", {_loadout.Label(p)}" + (ammo is { } a ? $" ({a} ammo)" : "") + $", {Strategies.Name(strategy)}"
             + (_isWorm && aimAt.realLife == npc.whoAmI ? $", shooting a {SegmentName(aimAt)} ({segs?.Count ?? 0} segments in sight)"
                : aimAt != npc && !_isWall ? $", shooting {aimAt.GivenOrTypeName} first" : "")
@@ -885,6 +930,80 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+    /// <summary>A boss not seen yet stands in this far above the player for the movement plan (no contact, no shot).</summary>
+    public const float UnseenBossTiles = 1000f;
+
+    /// <summary>Every <see cref="FloorScanTicks"/> on the ground: the holes in the floor around the stand
+    /// (<see cref="ArenaFloor.Holes"/>) and the hole-free stretch the fight keeps to; a warning once (progress and a
+    /// recent event). Not from below the floor (after a fall through a hole the pit's walls would be the "arena").</summary>
+    private void ScanFloor(GameCtx ctx, Player p, in PlayerKinematics k)
+    {
+        if (!k.OnGround || p.wet || _arena is not { } arena) return;
+        if (_holes != null && Main.GameUpdateCount - _floorScanTick < FloorScanTicks) return;
+        var (sx, sy) = StateReader.StandingTile(p);
+        var stand = new TilePoint(sx, sy);
+        if (_floorStand is { } fs && sy >= fs.Y + 2 && !ArenaFloor.OpenSpot(ctx.Grid, sx, sy)) return;
+        _floorScanTick = Main.GameUpdateCount;
+        var scan = ArenaFloor.Scan(ctx.Grid, stand, arena);
+        _holes = scan.Holes;
+        _fightArena = ArenaFloor.Clip(arena, stand, _holes);
+        _floorStand = stand;
+        _holesWarning = ArenaFloor.Warning(_holes, _fightArena.Value);
+        if (_holesWarning != null && !_holesNoted)
+        {
+            _holesNoted = true;
+            RecentEvents.Add("attack: " + _holesWarning);
+        }
+        // Too little floor between the holes to hold a fight (every knockback ends in one): over to the widest stretch.
+        if (_climb == null && _relocations < MaxRelocations && ArenaFloor.BetterStand(scan, stand) is { } bx)
+        {
+            _relocations++;
+            var to = new TilePoint(bx, sy);
+            _climb = new MoveToTask(to, allowDig: false, allowBuild: false, tolerance: 2, name: Name);
+            _climbTicks = 0;
+            _climbGoal = to;
+            RecentEvents.Add($"attack: only {_fightArena.Value.Width} columns of floor between the holes here: moving to the wider stretch at x{bx}");
+        }
+    }
+
+    /// <summary>How often a fight moves itself off a too-narrow stretch between holes.</summary>
+    public const int MaxRelocations = 2;
+    private int _relocations;
+    private TilePoint? _climbGoal;
+
+    /// <summary>Below the arena floor (2+ rows under the last stand on it) in water or a spot that is no place to fight
+    /// (<see cref="ArenaFloor.OpenSpot"/>), for <see cref="BelowFloorTicks"/>: walk back to that stand (no digging or
+    /// building, <see cref="ClimbMaxTicks"/> per try). Returns the walk's controls while it runs, else null.</summary>
+    private ControlIntent? TickClimb(GameCtx ctx, Player p, in PlayerKinematics k)
+    {
+        if (_floorStand is not { } fs) return null;
+        var (sx, sy) = StateReader.StandingTile(p);
+        if (_climb == null)
+        {
+            bool below = sy >= fs.Y + 2 && (p.wet || (k.OnGround && !ArenaFloor.OpenSpot(ctx.Grid, sx, sy)));
+            _belowTicks = below ? _belowTicks + 1 : 0;
+            if (_belowTicks < BelowFloorTicks || Main.GameUpdateCount < _climbRetryTick) return null;
+            _climb = new MoveToTask(fs, allowDig: false, allowBuild: false, tolerance: 1, name: Name);
+            _climbTicks = 0;
+            _climbGoal = fs;
+            if (!_belowNoted)
+            {
+                _belowNoted = true;
+                RecentEvents.Add($"attack: fell below the arena floor at ({sx},{sy}): climbing back to {fs}");
+            }
+        }
+        var st = ++_climbTicks > ClimbMaxTicks ? GameTaskStatus.Failed : _climb.Tick(ctx);
+        if (st == GameTaskStatus.Running) return ControlState.Pending;
+        if (st != GameTaskStatus.Succeeded)
+        {
+            _climb.OnCancel(ctx);
+            _climbRetryTick = Main.GameUpdateCount + ClimbRetryTicks;
+        }
+        _climb = null;
+        _belowTicks = 0;
+        ControlState.Pending = default;
+        return null;
+    }
     /// <summary>Boss fights: side targets only while the boss is out of sight or this much beyond reach / range (tiles).</summary>
     public const float BossSideGapTiles = 8f;
     /// <summary>A non-boss NPC this fast (tiles/tick) is watched like a projectile from any distance (<see cref="FastMover"/>).</summary>
@@ -1463,6 +1582,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         Reflexes.ClearHealOverride(this);
         _retreatWalk?.OnCancel(ctx);
         _retreatWalk = null;
+        _climb?.OnCancel(ctx);
+        _climb = null;
         StopMove(ctx);
         ControlState.Pending = default;
         _loadout.Restore(ctx.Player); // ammo swaps are newer than the lease's swap: undo them first

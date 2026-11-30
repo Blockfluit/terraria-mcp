@@ -195,7 +195,9 @@ public static class PlayMetricsHost
             landed = damage > _baseDamage || key != _baseKey || has != _baseHas;
         }
         _baseTile = null; // used once (a stale one after the user drove must not count)
-        bool? ok = Swings.Observe(p.itemAnimation, tool, cursor, landed, kind, reflex);
+        // Only tools are judged: a weapon that took the hand (auto-defend, passing fire) cuts the swing under way.
+        bool weapon = held != null && !held.IsAir && !tool && held.damage > 0;
+        bool? ok = Swings.Observe(p.itemAnimation, tool, cursor, landed, kind, reflex, weapon);
         if (ok is { } v)
         {
             M.NoteToolSwing(v, Swings.JudgedOwner);
@@ -203,12 +205,16 @@ public static class PlayMetricsHost
             if (!v && _swingTile is { } t && Clock.Elapsed.TotalSeconds - _lastDeadLogS >= 10)
             {
                 _lastDeadLogS = Clock.Elapsed.TotalSeconds;
-                LlmPlayerMod.Log($"[metrics] dead tool swing ({Swings.JudgedOwner}): {held?.Name} at ({t.X},{t.Y}) " +
+                LlmPlayerMod.Log($"[metrics] dead tool swing ({Swings.JudgedOwner}): {_swingTool ?? held?.Name} at ({t.X},{t.Y}) " +
                     $"tile {ToolReach.TileKey(t.X, t.Y)}, from ({p.position.X / 16f:0.0},{p.position.Y / 16f:0.0}), " +
                     $"in reach {ToolReach.InReach(p, p.selectedItem, t.X, t.Y)}, protected {Safety.Protection.IsProtected(t.X, t.Y)}");
             }
         }
-        if (tool && cursor != null && p.itemAnimation > _prevSwingAnim) _swingTile = cursor; // where the next judged swing began
+        if (tool && cursor != null && p.itemAnimation > _prevSwingAnim)
+        {
+            _swingTile = cursor; // where the next judged swing began
+            _swingTool = held?.Name; // and with which tool (the hand may hold something else when it is judged)
+        }
         _prevSwingAnim = p.itemAnimation;
     }
 
@@ -235,6 +241,7 @@ public static class PlayMetricsHost
     private static int _baseDamage, _baseKey, _prevSwingAnim;
     private static bool _baseHas;
     private static double _lastDeadLogS = -10;
+    private static string? _swingTool;
 
     /// <summary>Feet on flat ground: no slope or half block under either foot, at least one solid.</summary>
     private static bool FlatUnder(int x, int y)

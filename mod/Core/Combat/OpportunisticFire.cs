@@ -103,3 +103,64 @@ public sealed class TargetSwitch
         return null;
     }
 }
+
+/// <summary>
+/// Auto-defend keeps its target (hysteresis): once picked, a hostile stays the target until it is no longer a valid one
+/// (dead, out of reach / range / line of sight), another has been clearly more dangerous (its
+/// <see cref="ThreatRules.Priority"/> lower by <see cref="ClearlyTiles"/>) for <see cref="SwitchTicks"/> ticks in a row,
+/// or another one just hit the player while the kept one didn't (a leaping Nymph among zombies: at once).
+/// Seen in engine benchmarks (8 melee enemies in a cave corridor, Musket): the best-score pick changed target 65-220
+/// times in 15 s (several times a second as two of them shuffled), the shots were spread over the crowd, 1-2 kills
+/// before the player died in 4 of 6 runs. One decision per game tick: repeated calls in a tick return the same answer.
+/// </summary>
+public sealed class TargetHold
+{
+    public const float ClearlyTiles = 6f;
+    public const int SwitchTicks = 30;
+
+    private int _id = -1, _rivalTicks;
+    private uint _tick = uint.MaxValue;
+    private int? _answer;
+
+    /// <summary>The target being kept (-1: none).</summary>
+    public int HeldId => _id;
+
+    public void Reset()
+    {
+        _id = -1;
+        _rivalTicks = 0;
+        _tick = uint.MaxValue;
+        _answer = null;
+    }
+
+    /// <param name="tick">The game tick (one decision per tick).</param>
+    /// <param name="heldValid">The kept target (<see cref="HeldId"/>) is still a valid target this tick.</param>
+    /// <param name="heldScore">Its priority (lower = more dangerous).</param>
+    /// <param name="bestId">The best valid target by priority this tick (may be the kept one), or null: none.</param>
+    /// <param name="bestHitUs">The best one hurt the player by contact a moment ago and the kept one did not: switch now.</param>
+    /// <returns>The target to use, or null.</returns>
+    public int? Tick(uint tick, bool heldValid, float heldScore, int? bestId, float bestScore, bool bestHitUs = false)
+    {
+        if (tick == _tick) return _answer;
+        _tick = tick;
+        if (bestId is not { } best)
+        {
+            _id = -1;
+            _rivalTicks = 0;
+            return _answer = null;
+        }
+        if (_id < 0 || !heldValid || best == _id || bestHitUs)
+        {
+            _id = best;
+            _rivalTicks = 0;
+            return _answer = _id;
+        }
+        _rivalTicks = bestScore + ClearlyTiles <= heldScore ? _rivalTicks + 1 : 0;
+        if (_rivalTicks >= SwitchTicks)
+        {
+            _id = best;
+            _rivalTicks = 0;
+        }
+        return _answer = _id;
+    }
+}

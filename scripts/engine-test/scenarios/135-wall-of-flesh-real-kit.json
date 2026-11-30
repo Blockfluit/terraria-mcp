@@ -1,0 +1,674 @@
+{
+ "name": "wall of flesh, the real kit after Queen Bee: 400 life, 18 defense, Hermes Boots, Musket / Platinum Bow / Beenades / Bee Keeper (stone hellbridge 1820 long in a Lihzahrd Brick shell)",
+ "why": "What is the cheapest preparation that beats the Wall of Flesh with the character as it is after Queen Bee (docs/bosses/wall-of-flesh.md, 'Plan with the real kit')? The exact kit: Ancient Gold Helmet + Ancient Shadow Scalemail/Greaves (18 defense), Shackle, Hermes Boots, Aglet, Grappling Hook, 400 life, Musket + 513 Musket Balls, Platinum Bow + 87 Hellfire / 40 Jester's / 5 Wooden Arrows, 13 Beenades, Bee Keeper, 60 Lesser Healing Potions, 6 Bottled Honey, no buff potions drunk. Scene as scenario 40 (bridge 22 rows over a lava sea, the mouth ~45 rows above it) inside a Lihzahrd Brick frame, natural spawns off unless the variant says so. Variants: keep_distance, kill_minions, heal_below, Ironskin, the bow first, 13 / 32 / 50 / 100 / 200 Beenades (weapon Beenade: when they are gone attack falls back to the Musket by itself), Bee Keeper. Found here: with Hermes Boots the wall runner ran the whole bridge below 10% (the wall at 17 mph was 'as fast as the player' by the bootless constant) and died at its end; fixed (WallRunner.Plan playerSpeed).",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -204,
+   "y1": -88,
+   "x2": 1764,
+   "y2": -86,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -204,
+   "y1": 46,
+   "x2": 1764,
+   "y2": 48,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -204,
+   "y1": -85,
+   "x2": -201,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 1761,
+   "y1": -85,
+   "x2": 1764,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -200,
+   "y1": -85,
+   "x2": 1760,
+   "y2": 21,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 22,
+   "x2": 1760,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 36,
+   "x2": 1760,
+   "y2": 45,
+   "tile": "Ash"
+  },
+  {
+   "x1": -200,
+   "y1": 22,
+   "x2": 1760,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": -120,
+   "y1": 0,
+   "x2": 1700,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "x": 0,
+  "y": -1,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 513
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 87
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 5
+   },
+   {
+    "name": "Beenade",
+    "count": 13
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 60
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 6
+   },
+   {
+    "name": "Titan Potion",
+    "count": 2
+   },
+   {
+    "name": "Obsidian Skin Potion"
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   },
+   {
+    "name": "Bomb",
+    "count": 135
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "god": false,
+  "hardmode": false,
+  "no_spawns": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "boss": "Wall of Flesh"
+   },
+   "wait": false
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "kill_minions": true,
+    "heal_below": 0.75,
+    "retreat_below": 0,
+    "arena": {
+     "x1": -120,
+     "x2": 1700
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "bench_items": [
+  "Musket Ball",
+  "Hellfire Arrow",
+  "Jester's Arrow",
+  "Beenade",
+  "Lesser Healing Potion",
+  "Bottled Honey"
+ ],
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "musket k44 heal 0.75 kill_minions"
+   },
+   {
+    "label": "musket k36",
+    "params": {
+     "keep_distance": 36
+    }
+   },
+   {
+    "label": "musket k28",
+    "params": {
+     "keep_distance": 28
+    }
+   },
+   {
+    "label": "musket k52",
+    "params": {
+     "keep_distance": 52
+    }
+   },
+   {
+    "label": "musket, kill_minions off",
+    "params": {
+     "kill_minions": false
+    }
+   },
+   {
+    "label": "musket heal 0.5",
+    "params": {
+     "heal_below": 0.5
+    }
+   },
+   {
+    "label": "musket heal 0.9",
+    "params": {
+     "heal_below": 0.9
+    }
+   },
+   {
+    "label": "musket kite",
+    "params": {
+     "strategy": "kite"
+    }
+   },
+   {
+    "label": "musket + Ironskin",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "musket, natural spawns on",
+    "setup": {
+     "no_spawns": false
+    }
+   },
+   {
+    "label": "musket k36, natural spawns on",
+    "params": {
+     "keep_distance": 36
+    },
+    "setup": {
+     "no_spawns": false
+    }
+   },
+   {
+    "label": "musket + Ironskin, natural spawns on",
+    "setup": {
+     "no_spawns": false,
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      }
+     ]
+    }
+   },
+   {
+    "label": "platinum bow: 87 hellfire, 40 jester, then musket",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "auto"
+    }
+   },
+   {
+    "label": "13 Beenades then musket",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto"
+    }
+   },
+   {
+    "label": "13 Beenades then musket, natural spawns on",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto"
+    },
+    "setup": {
+     "no_spawns": false
+    }
+   },
+   {
+    "label": "13 Beenades then musket, k36, natural spawns on",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto",
+     "keep_distance": 36
+    },
+    "setup": {
+     "no_spawns": false
+    }
+   },
+   {
+    "label": "32 Beenades then musket",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Bee Keeper"
+      },
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 513
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 87
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 40
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 5
+      },
+      {
+       "name": "Beenade",
+       "count": 32
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 60
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 6
+      },
+      {
+       "name": "Titan Potion",
+       "count": 2
+      },
+      {
+       "name": "Obsidian Skin Potion"
+      },
+      {
+       "name": "Stone Block",
+       "count": 999
+      },
+      {
+       "name": "Bomb",
+       "count": 135
+      }
+     ]
+    }
+   },
+   {
+    "label": "32 Beenades then musket, k36, natural spawns on",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto",
+     "keep_distance": 36
+    },
+    "setup": {
+     "no_spawns": false,
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Bee Keeper"
+      },
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 513
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 87
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 40
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 5
+      },
+      {
+       "name": "Beenade",
+       "count": 32
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 60
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 6
+      },
+      {
+       "name": "Titan Potion",
+       "count": 2
+      },
+      {
+       "name": "Obsidian Skin Potion"
+      },
+      {
+       "name": "Stone Block",
+       "count": 999
+      },
+      {
+       "name": "Bomb",
+       "count": 135
+      }
+     ]
+    }
+   },
+   {
+    "label": "50 Beenades then musket",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Bee Keeper"
+      },
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 513
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 87
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 40
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 5
+      },
+      {
+       "name": "Beenade",
+       "count": 50
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 60
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 6
+      },
+      {
+       "name": "Titan Potion",
+       "count": 2
+      },
+      {
+       "name": "Obsidian Skin Potion"
+      },
+      {
+       "name": "Stone Block",
+       "count": 999
+      },
+      {
+       "name": "Bomb",
+       "count": 135
+      }
+     ]
+    }
+   },
+   {
+    "label": "100 Beenades then musket",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Bee Keeper"
+      },
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 513
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 87
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 40
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 5
+      },
+      {
+       "name": "Beenade",
+       "count": 100
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 60
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 6
+      },
+      {
+       "name": "Titan Potion",
+       "count": 2
+      },
+      {
+       "name": "Obsidian Skin Potion"
+      },
+      {
+       "name": "Stone Block",
+       "count": 999
+      },
+      {
+       "name": "Bomb",
+       "count": 135
+      }
+     ]
+    }
+   },
+   {
+    "label": "200 Beenades then musket",
+    "params": {
+     "weapon": "Beenade",
+     "ammo": "auto"
+    },
+    "setup": {
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Bee Keeper"
+      },
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 513
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 87
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 40
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 5
+      },
+      {
+       "name": "Beenade",
+       "count": 200
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 60
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 6
+      },
+      {
+       "name": "Titan Potion",
+       "count": 2
+      },
+      {
+       "name": "Obsidian Skin Potion"
+      },
+      {
+       "name": "Stone Block",
+       "count": 999
+      },
+      {
+       "name": "Bomb",
+       "count": 135
+      }
+     ]
+    }
+   },
+   {
+    "label": "bee keeper (melee)",
+    "params": {
+     "weapon": "Bee Keeper",
+     "ammo": "auto"
+    }
+   }
+  ]
+ }
+}

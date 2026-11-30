@@ -1,0 +1,250 @@
+{
+ "name": "queen bee, Abeemination then attack target boss at once (boss still off screen)",
+ "why": "Instance-0 Queen Bee fights: attack {target: boss} refused with not_visible for 5-9 s after the Abeemination while she flew in and hit twice. attack now takes a living boss that is not on screen yet (the boss health bar shows it exists): it holds a ready stance, dodges what it sees and fires once she is in view. The note on the BENCH line is dev_status.god.hits 7 game s after the summon (compare 131-queen-bee-summon-wait-then-attack)",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 80
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -40,
+    "x2": 105,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 0,
+    "y1": -24,
+    "x2": 90,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 0,
+    "y1": -25,
+    "x2": 90,
+    "y2": -25,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 2,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 38,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 50,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 62,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 68,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ],
+  "x": 45,
+  "y": -1,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "clear_hostiles": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 336
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 200
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 63
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 217
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 62
+   },
+   {
+    "name": "Healing Potion",
+    "count": 4
+   },
+   {
+    "name": "Titan Potion",
+    "count": 2
+   },
+   {
+    "name": "Wood Platform",
+    "count": 6
+   },
+   {
+    "name": "Bomb",
+    "count": 135
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Abeemination"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "time": "noon",
+  "god": false,
+  "no_spawns": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Abeemination"
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 7
+  },
+  {
+   "method": "dev_status",
+   "expect_reply": {
+    "god.hits": "<=0"
+   },
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 300
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 5,
+  "step": 1,
+  "variants": [
+   {
+    "label": "musket hold",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "hold"
+    }
+   },
+   {
+    "label": "bow hellfire hold",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Hellfire Arrow",
+     "strategy": "hold"
+    }
+   }
+  ]
+ }
+}

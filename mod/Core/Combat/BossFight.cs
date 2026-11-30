@@ -122,6 +122,245 @@ public static class DropThrough
     }
 }
 
+/// <summary>A gap in the floor a fight stands on: columns <see cref="X1"/>..<see cref="X2"/> with nothing to stand on
+/// at the floor's level, the floor going on beyond it.</summary>
+public readonly record struct FloorHole(int X1, int X2)
+{
+    public int Width => X2 - X1 + 1;
+}
+
+/// <summary>What <see cref="ArenaFloor.Scan"/> found: the holes and the floor's reach (columns) left and right of the stand.</summary>
+public readonly record struct FloorScan(List<FloorHole> Holes, int Left, int Right);
+
+/// <summary>
+/// The floor of a boss arena around the player: where it has holes, the hole-free stretch the fight keeps to, and
+/// whether a spot below is as good a place to fight as the floor. Instance 0 lost a Queen Bee fight on a platform floor
+/// with holes at x6036-38 and x6046-52: a dodge took it through one into the nook / lake below, where it died (in the
+/// engine, `hold` on such a floor spent ~12% of the fight below it). <see cref="StepSafety"/> alone doesn't see a hole:
+/// a 2-3 tile drop onto solid ground is a "safe step", and a dodge jump isn't checked against the floor at all.
+/// </summary>
+public static class ArenaFloor
+{
+    /// <summary>A 1-wide gap is walked over by the 2-wide body; wider than <see cref="MaxHoleWidth"/> it is the floor's end.</summary>
+    public const int MinHoleWidth = 2, MaxHoleWidth = 12;
+    /// <summary>Columns scanned each way without an arena.</summary>
+    public const int ScanSpan = 40;
+    /// <summary>A landing spot counts as open with this many walkable columns around it (and head room for a jump).</summary>
+    public const int OpenWidth = 12;
+    /// <summary>How far below a gap the floor it drops onto is looked for.</summary>
+    public const int LandingDepth = 15;
+
+    private enum Col { Floor, Gap, Stop }
+
+    /// <summary>Column <paramref name="x"/> for a walker whose feet are on <paramref name="row"/>: the floor goes on
+    /// (same row, one step up or down: <paramref name="next"/>), a gap (nothing to stand on within a step), or a stop
+    /// (a wall, a hazard, the unknown).</summary>
+    private static Col Probe(ITileGrid g, int x, int row, out int next)
+    {
+        next = row;
+        // The body rows and the floor tile must be known. Below the floor's level the unknown (the dark under a platform
+        // floor, never lit) counts as nothing to stand on: a hole over the dark is still a hole.
+        for (int y = row - 2; y <= row + 1; y++)
+            if (g.Get(x, y).Kind == TileKind.Unknown) return Col.Stop;
+        bool wall = false;
+        for (int y = row - 2; y <= row; y++)
+        {
+            var k = g.Get(x, y).Kind;
+            if (k is TileKind.Lava or TileKind.Hazard) return Col.Stop;
+            if (k == TileKind.Solid) wall = true;
+        }
+        if (wall)
+        {
+            // One tile up is a step, not a wall.
+            if (!g.Get(x, row).IsSolid) return Col.Stop;
+            for (int y = row - 3; y <= row - 1; y++)
+                if (g.Get(x, y).Kind is not (TileKind.Air or TileKind.Platform)) return Col.Stop;
+            next = row - 1;
+            return Col.Floor;
+        }
+        if (g.Get(x, row + 1).IsStandable) return Col.Floor;
+        if (g.Get(x, row + 1).Kind == TileKind.Air && g.Get(x, row + 2).IsStandable)
+        {
+            next = row + 1;
+            return Col.Floor;
+        }
+        return Col.Gap;
+    }
+
+    /// <summary>
+    /// The holes in the floor left and right of <paramref name="stand"/> (feet-left tile of a body standing on the
+    /// floor), nearest first on each side: runs of <see cref="MinHoleWidth"/>..<see cref="MaxHoleWidth"/> columns with
+    /// nothing to stand on within one step of the floor's level (air, water, a pit), beyond which the floor goes on.
+    /// Scans to the <paramref name="arena"/>'s ends (else <paramref name="span"/> columns each way) and stops at a wall,
+    /// a hazard, the unknown, or a gap too wide to be a hole (the floor's end).
+    /// </summary>
+    public static List<FloorHole> Holes(ITileGrid g, TilePoint stand, ArenaBounds? arena = null, int span = ScanSpan) =>
+        Scan(g, stand, arena, span).Holes;
+
+    /// <summary><see cref="Holes"/> plus how far the floor was followed each way (the last floor column: the arena's
+    /// end, a wall, the floor's end or the unknown).</summary>
+    public static FloorScan Scan(ITileGrid g, TilePoint stand, ArenaBounds? arena = null, int span = ScanSpan)
+    {
+        var holes = new List<FloorHole>();
+        int left = stand.X, right = stand.X + 1;
+        for (int dir = -1; dir <= 1; dir += 2)
+        {
+            int row = stand.Y, x = dir < 0 ? stand.X - 1 : stand.X + 2;
+            int end = dir < 0 ? Math.Max(arena?.X1 ?? int.MinValue, stand.X - span) : Math.Min(arena?.X2 ?? int.MaxValue, stand.X + 1 + span);
+            bool In(int c) => dir < 0 ? c >= end : c <= end;
+            while (In(x))
+            {
+                var st = Probe(g, x, row, out int next);
+                if (st == Col.Stop) break;
+                if (st == Col.Floor)
+                {
+                    row = next;
+                    if (dir < 0) left = x;
+                    else right = x;
+                    x += dir;
+                    continue;
+                }
+                int start = x, width = 0;
+                bool resumed = false;
+                while (In(x) && width <= MaxHoleWidth)
+                {
+                    st = Probe(g, x, row, out _);
+                    if (st == Col.Gap)
+                    {
+                        width++;
+                        x += dir;
+                        continue;
+                    }
+                    resumed = st == Col.Floor;
+                    break;
+                }
+                if (!resumed) break; // the floor's end (a cliff, a wall across a pit), not a hole in it
+                var hole = dir < 0 ? new FloorHole(x + 1, start) : new FloorHole(start, x - 1);
+                // A gap over a floor as open as this one (a platform row with a break over a wide room) is a way down,
+                // not a hole: only a pit, a nook, water or the dark below makes it one.
+                if (width >= MinHoleWidth && !OpenBelow(g, hole, row)) holes.Add(hole);
+            }
+        }
+        return new FloorScan(holes, left, right);
+    }
+
+    /// <summary>A stretch narrower than this between holes is no place to hold a boss fight: every knockback ends in
+    /// a hole (engine, 7 columns between two holes over a lake: a quarter of the fight spent in the water).</summary>
+    public const int MinFightWidth = 16;
+    /// <summary>The new stand is this many columns in from the hole beside the stretch (or its middle if narrower).</summary>
+    public const int StandInset = 8;
+
+    /// <summary>The hole-free stretches of the scanned floor, left to right (columns, inclusive).</summary>
+    public static List<ArenaBounds> Stretches(FloorScan scan)
+    {
+        var list = new List<ArenaBounds>();
+        int from = scan.Left;
+        foreach (var h in scan.Holes.OrderBy(h => h.X1))
+        {
+            if (h.X1 - 1 >= from) list.Add(new ArenaBounds(from, h.X1 - 1));
+            from = h.X2 + 1;
+        }
+        if (scan.Right >= from) list.Add(new ArenaBounds(from, scan.Right));
+        return list;
+    }
+
+    /// <summary>
+    /// Standing on a stretch narrower than <see cref="MinFightWidth"/> between holes: the column (feet-left) to stand at
+    /// instead, on the widest stretch of the scanned floor (nearest on ties), <see cref="StandInset"/> columns in from
+    /// the hole on the player's side. null when the stretch is wide enough or no other is wider and at least
+    /// <see cref="MinFightWidth"/>.
+    /// </summary>
+    public static int? BetterStand(FloorScan scan, TilePoint stand)
+    {
+        if (scan.Holes.Count == 0) return null;
+        var all = Stretches(scan);
+        ArenaBounds? here = null;
+        foreach (var st in all)
+            if (stand.X >= st.X1 - 1 && stand.X + 1 <= st.X2 + 1) here = st;
+        if (here is { } h && h.Width >= MinFightWidth) return null;
+        ArenaBounds? best = null;
+        int bestGap = int.MaxValue;
+        foreach (var st in all)
+        {
+            if (st.Width < MinFightWidth || (here is { } cur && st.Width <= cur.Width)) continue;
+            int gap = st.X2 < stand.X ? stand.X - st.X2 : st.X1 > stand.X + 1 ? st.X1 - stand.X - 1 : 0;
+            if (best is not { } b || st.Width > b.Width || (st.Width == b.Width && gap < bestGap))
+            {
+                best = st;
+                bestGap = gap;
+            }
+        }
+        if (best is not { } to) return null;
+        int inset = Math.Min(StandInset, to.Width / 2 - 1);
+        return to.X2 < stand.X ? to.X2 - inset - 1 : to.X1 + inset;
+    }
+
+    /// <summary>Does the gap drop onto an <see cref="OpenSpot"/>: under its middle the first thing below the floor's
+    /// level (within <see cref="LandingDepth"/>) is a floor with head room and width? Water, lava, a hazard, the unknown
+    /// or nothing at all: no.</summary>
+    private static bool OpenBelow(ITileGrid g, FloorHole hole, int row)
+    {
+        int x = hole.Width >= 2 ? hole.X1 + (hole.Width - 2) / 2 : hole.X1;
+        for (int y = row + 1; y <= row + LandingDepth; y++)
+        {
+            var a = g.Get(x, y).Kind;
+            var b = g.Get(x + 1, y).Kind;
+            if (a == TileKind.Air && b == TileKind.Air) continue;
+            bool floor = a is TileKind.Solid or TileKind.Platform or TileKind.Air && b is TileKind.Solid or TileKind.Platform or TileKind.Air;
+            return floor && OpenSpot(g, x, y - 1);
+        }
+        return false;
+    }
+
+    /// <summary>The <paramref name="arena"/> cut down to the hole-free stretch around <paramref name="stand"/>: its ends
+    /// move in to the nearest hole on each side, so every rule that keeps the fight inside the arena (steps, the
+    /// kite's turns, braking before an end, dodges in the air) also keeps it off the holes.</summary>
+    public static ArenaBounds Clip(ArenaBounds arena, TilePoint stand, IReadOnlyList<FloorHole> holes)
+    {
+        int x1 = arena.X1, x2 = arena.X2;
+        foreach (var h in holes)
+        {
+            if (h.X2 < stand.X) x1 = Math.Max(x1, h.X2 + 1);
+            else if (h.X1 > stand.X + 1) x2 = Math.Min(x2, h.X1 - 1);
+        }
+        return new ArenaBounds(x1, Math.Max(x1, x2));
+    }
+
+    /// <summary>
+    /// Is the spot where a body lands with its feet on <paramref name="feetRow"/> at columns <paramref name="x"/>..x+1 as
+    /// open a place to fight as an arena floor: <see cref="BossFacts.ChargeDodgeHeadroom"/> rows free of solid tiles above
+    /// the head and at least <see cref="OpenWidth"/> walkable columns around it (<see cref="ArenaScan"/>)? A pit, a nook
+    /// or a shelf under a ceiling is not: a boss fight never drops through a platform onto one.
+    /// </summary>
+    public static bool OpenSpot(ITileGrid g, int x, int feetRow)
+    {
+        for (int y = feetRow - 3; y >= feetRow - 2 - BossFacts.ChargeDodgeHeadroom; y--)
+            for (int c = x; c <= x + 1; c++)
+                if (g.Get(c, y).Kind is TileKind.Solid or TileKind.Unknown) return false;
+        return ArenaScan.Default(g, new TilePoint(x, feetRow), OpenWidth).Width >= OpenWidth;
+    }
+
+    /// <summary><see cref="DropThrough.FloorBelow"/> for a boss fight: only onto an <see cref="OpenSpot"/>
+    /// (+∞ otherwise: no dropping into a nook under the floor).</summary>
+    public static float DropFloor(ITileGrid g, in PlayerKinematics me)
+    {
+        float floor = DropThrough.FloorBelow(g, me);
+        if (!float.IsFinite(floor)) return floor;
+        return OpenSpot(g, (int)MathF.Floor(me.X), (int)floor - 1) ? floor : float.PositiveInfinity;
+    }
+
+    /// <summary>The start-of-fight warning for holes in the floor, or null when there are none.</summary>
+    /// <param name="fight">The hole-free stretch the fight keeps to (<see cref="Clip"/>).</param>
+    public static string? Warning(IReadOnlyList<FloorHole> holes, ArenaBounds fight)
+    {
+        if (holes.Count == 0) return null;
+        var spans = holes.OrderBy(h => h.X1).Select(h => $"x{h.X1}-{h.X2}");
+        return $"HOLES in the arena floor at {string.Join(", ", spans)}: a dodge through one ends in the pit / water below. "
+               + $"Fighting on x{fight.X1}-{fight.X2} only ({fight.Width} columns"
+               + (fight.Width < 20 ? ", little room to dodge" : "") + "): cancel and fill them (build_platforms over each) or move to an unbroken floor";
+    }
+}
+
 /// <summary>Is an enemy dashing at the player: fast, and headed (within ~37°) at the player's centre?</summary>
 public static class DashDetector
 {
@@ -441,7 +680,7 @@ public sealed class BossMovement
                 }
                 var near = others.OrderBy(o => MathF.Abs(o.CX - pcx) + MathF.Abs(o.CY - pcy)).ToList();
                 var ed = _evasion.Tick(new EvasionInputs(me, near[0], i.Style, plan, false, floor, safeL, safeR,
-                    DropThrough.FloorBelow(i.Grid, me), near.Skip(1).Append(b).ToList(), leftOk, rightOk)); // never into the boss
+                    ArenaFloor.DropFloor(i.Grid, me), near.Skip(1).Append(b).ToList(), leftOk, rightOk)); // never into the boss
                 // Minions (Blue Slimes) are a nuisance; a jump or a drop to dodge one could put the player in the boss's path.
                 return ed.Evading && !ed.Jump && !ed.Drop
                     ? Finish(i, me, ed.Dir, ed.Jump, ed.Drop, true, ed.Started, fire, dist, cornered, crossing)
@@ -451,7 +690,8 @@ public sealed class BossMovement
 
         // Climb to a platform row above when nothing threatens: up there, dropping through is one more way out.
         // Hold stands its ground (no climbing); a jumper jumps higher than a platform row.
-        float dropFloor = DropThrough.FloorBelow(i.Grid, me);
+        // Dropping through the platform underfoot: only onto a spot as open as this one (never into a nook under the floor).
+        float dropFloor = ArenaFloor.DropFloor(i.Grid, me);
         bool climb = i.Strategy != AttackStrategy.Hold && !jumper && !spinning && me.OnGround && !float.IsFinite(dropFloor)
                      && PlatformAbove(i.Grid, me) && !DashDetector.IsDash(me, b);
 
@@ -564,7 +804,8 @@ public sealed class BossMovement
         bool canAway = dir < 0 ? canL : dir > 0 ? canR : false;
         bool canToward = dir < 0 ? canR : dir > 0 ? canL : false;
         int plan = i.Strategy == AttackStrategy.Hold ? 0
-            : _wall.Plan(b, pcx, canAway, keepMoving: i.Strategy == AttackStrategy.Kite, canToward);
+            : _wall.Plan(b, pcx, canAway, keepMoving: i.Strategy == AttackStrategy.Kite, canToward,
+                playerSpeed: MathF.Max(_phys.MaxRunSpeed, _phys.Flight?.SprintSpeed ?? 0f) / PlayerPhysics.TilePx);
         bool fire = i.CanSeeBoss && i.LineOfSight && dist <= WallFireTiles;
         bool cornered = _wall.Cornered(i.Arena, b, pcx);
         // Never toward the wall: that side is closed for evasion (even in the air).

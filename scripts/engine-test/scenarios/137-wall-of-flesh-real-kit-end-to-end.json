@@ -1,0 +1,360 @@
+{
+ "name": "wall of flesh, real kit end to end: build 1400 tiles of Stone Block without buff potions, doll, Musket then 32 Beenades",
+ "why": "The plan for instance 0 in one run (docs/bosses/wall-of-flesh.md, 'Plan with the real kit'): the character as it is after Queen Bee (400 life, 18 defense, Hermes Boots, Grappling Hook equipped, Cloud in a Bottle, 11 Healing + 72 Lesser Healing Potions + 6 Bottled Honey, no buff potion drunk), Musket + 1775 Musket Balls (775 in stock + 1000 bought), natural Underworld spawns. build_platforms Stone Block clear_above 3, 200 tiles at a time from an ash pillar (the shaft's foot, middle side) toward the world's edge over a lava sea 22 rows below, auto-defend with the Musket, quick heal 0.75; a Guide (spawned) and the doll thrown off the bridge's end; attack with the Musket for 20 s, then with the 32 Beenades (attack falls back to the Musket). Read: builds completed, deaths (a build death costs a respawn, not the doll), damage and potions, Musket Balls used, the fight.",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -264,
+   "y1": -88,
+   "x2": 1564,
+   "y2": -86,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -264,
+   "y1": 46,
+   "x2": 1564,
+   "y2": 48,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -264,
+   "y1": -85,
+   "x2": -261,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 1561,
+   "y1": -85,
+   "x2": 1564,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -260,
+   "y1": -85,
+   "x2": 1560,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -260,
+   "y1": 36,
+   "x2": 1560,
+   "y2": 45,
+   "tile": "Ash"
+  },
+  {
+   "x1": -260,
+   "y1": 22,
+   "x2": 1560,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": 1400,
+   "y1": 0,
+   "x2": 1410,
+   "y2": 35,
+   "tile": "Ash"
+  }
+ ],
+ "setup": {
+  "x": 1405,
+  "y": -1,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 87
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 481
+   },
+   {
+    "name": "Beenade",
+    "count": 32
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 72
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 6
+   },
+   {
+    "name": "Titan Potion",
+    "count": 2
+   },
+   {
+    "name": "Obsidian Skin Potion"
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   },
+   {
+    "name": "Bomb",
+    "count": 135
+   },
+   {
+    "name": "Healing Potion",
+    "count": 11
+   },
+   {
+    "name": "Guide Voodoo Doll"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 776
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet",
+   "Cloud in a Bottle"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "god": false,
+  "hardmode": false,
+  "no_spawns": false,
+  "despawn": [
+   "Guide",
+   "Wall of Flesh"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "quick_heal_threshold": 0.75
+   },
+   "timeout_s": 2,
+   "wait": false
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 1200,
+    "x2": 1399,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 1000,
+    "x2": 1199,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 800,
+    "x2": 999,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 600,
+    "x2": 799,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 400,
+    "x2": 599,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 200,
+    "x2": 399,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": 0,
+    "x2": 199,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 500,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": -1,
+    "tolerance": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Guide",
+      "x": 30,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 1
+  },
+  {
+   "method": "drop_item",
+   "params": {
+    "item": "Guide Voodoo Doll",
+    "direction": "left"
+   },
+   "wait": false
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "strategy": "auto",
+    "kill_minions": true,
+    "heal_below": 0.75,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 0,
+     "x2": 1410
+    }
+   },
+   "run_s": 20
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Beenade",
+    "ammo": "auto",
+    "strategy": "auto",
+    "kill_minions": true,
+    "heal_below": 0.75,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 0,
+     "x2": 1410
+    }
+   },
+   "run_s": 600,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "report": true,
+ "bench_items": [
+  "Musket Ball",
+  "Beenade",
+  "Stone Block",
+  "Healing Potion",
+  "Lesser Healing Potion",
+  "Bottled Honey"
+ ],
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "no buff potions"
+   }
+  ]
+ }
+}

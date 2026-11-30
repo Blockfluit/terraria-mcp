@@ -85,6 +85,9 @@ public static class CombatCommands
                 Fallback = fallback,
                 TargetPart = targetPart != TargetPart.Main ? TargetParts.Name(targetPart) : null,
                 Boss = EntityReader.IsBoss(npc) ? true : (bool?)null,
+                // A boss that is alive but not on screen yet (just summoned): the fight stands ready and waits for it.
+                Waiting = EntityReader.IsBoss(npc) && pillar == null && !BossInSight(npc)
+                    ? $"{npc.GivenOrTypeName} is alive but not in view yet: standing ready (dodging what is in view), the fight starts when it shows up; fails after {AttackTask.AwaitBossTicks / 60} s without it" : null,
                 Pillar = pillar != null && PillarRules.PillarOf(pillar.type) is { } pk
                     ? new { Name = PillarRules.Name(pk), ShieldKillsLeft = AttackTask.PillarShield(pk), X = (int)(pillar.Center.X / 16f), Y = (int)(pillar.Center.Y / 16f) } : null,
                 Arena = arena is { } a ? new { a.X1, a.X2 } : null,
@@ -377,8 +380,11 @@ public static class CombatCommands
         return b;
     }
 
-    /// <summary>The nearest living boss (not a segment if a real boss exists), visible or not: vanilla shows every
-    /// boss's health bar, and get_state lists them. Null if none.</summary>
+    /// <summary>The living boss to fight: the nearest one in sight (not a segment if a real boss exists), else one that
+    /// is alive but not on screen yet (vanilla shows every boss's health bar, and get_state lists them: right after a
+    /// summon item the boss is on its way; attack then waits for it, <see cref="AttackTask.AwaitBossTicks"/>). Among
+    /// unseen ones the choice doesn't go by where they are (the player can't know). The Wall of Flesh must be in sight.
+    /// Null if no boss is alive.</summary>
     private static NPC? NearestBoss(Player player)
     {
         NPC? best = null;
@@ -389,10 +395,11 @@ public static class CombatCommands
             // Golem's body (its head first), the rising Cultist, Moon Lord's core (its eyes first) and the shielded pillars
             // can't be hurt for a while, but they are the boss (LongBosses).
             if (!TargetRules.IsAttackable(CombatKit.Traits(n)) && !LongBosses.StaysTarget(n.type)) continue;
-            // fair vision: only a boss the player can see (the Wall of Flesh: its screen-tall flesh on screen)
-            if (!Visibility.IsEntityVisible(n) && !(n.type == NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(n, Visibility.Screen))
-                && !(n.type == NPCID.TheDestroyer && AnySegmentVisible(n))) continue;
-            float d = Vector2.Distance(n.Center, player.Center) + (n.boss ? 0f : 100000f);
+            // fair vision: a boss the player can see first (the Wall of Flesh: its screen-tall flesh on screen)
+            bool seen = BossInSight(n);
+            if (!seen && n.type == NPCID.WallofFlesh) continue;
+            float d = seen ? Vector2.Distance(n.Center, player.Center) + (n.boss ? 0f : 100000f)
+                : 1000000f + (n.boss ? 0f : 100000f) + n.whoAmI;
             if (d < bestD)
             {
                 best = n;
@@ -401,6 +408,11 @@ public static class CombatCommands
         }
         return best;
     }
+
+    /// <summary>Can the player see this boss now (the Wall of Flesh: its flesh on screen; the Destroyer: any segment)?</summary>
+    private static bool BossInSight(NPC n) =>
+        Visibility.IsEntityVisible(n) || (n.type == NPCID.WallofFlesh && Visibility.IsWallOfFleshVisible(n, Visibility.Screen))
+        || (n.type == NPCID.TheDestroyer && AnySegmentVisible(n));
 
     /// <summary>The Destroyer counts as seen while any of its segments is on screen (its head may be off screen).</summary>
     private static bool AnySegmentVisible(NPC head)
@@ -449,7 +461,8 @@ public static class CombatCommands
             string? word = t.GetString()?.Trim();
             if (string.Equals(word, "boss", StringComparison.OrdinalIgnoreCase))
                 return NearestBoss(player) ?? throw new CommandError(ErrorCodes.NotVisible,
-                    "no boss in sight (get_state lists living bosses; wait until it shows up on screen)");
+                    "no boss is alive (get_state lists living bosses). After a summon item the boss is alive at once, still off screen: "
+                    + "attack {target: \"boss\"} right after use_item waits for it to come into view");
             if (!string.Equals(word, "nearest", StringComparison.OrdinalIgnoreCase))
                 throw new CommandError(ErrorCodes.BadParams, "target must be an entity id, \"nearest\", \"boss\" or \"all\"");
             return Nearest(player, EntityReader.DefaultRadius);

@@ -88,8 +88,10 @@ export const PROMPTS: PromptDef[] = [
           "x1,y1,x2,y2 (up to 160x100 tiles). Stand on it before summoning.",
         "5. Timing: check get_state time (e.g. the Eye of Cthulhu is summoned at night and flees at dawn).",
         "6. Just before: drink buffs with use_item (queue several, then one wait_for_task), select the weapon.",
-        "7. Summon with use_item, then attack target \"boss\" with YOUR choice of weapon, ammo and strategy (e.g. kite " +
-          "for a bow), heal_below ~0.5, retreat_below 0, and arena {x1, x2} = the arena span.",
+        "7. Summon with use_item, then AT ONCE (the next call, or one run_plan with both steps) attack target \"boss\" " +
+          "with YOUR choice of weapon, ammo and strategy (e.g. kite for a bow), heal_below ~0.5, retreat_below 0, and " +
+          "arena {x1, x2} = the arena span. Don't wait for the boss to show up: attack takes a living boss that is not " +
+          "on screen yet and waits for it. Progress starting with CRAMPED or HOLES: cancel, fix the spot, attack again.",
         "8. wait_for_task with timeout_s 120-300, check get_state (boss life %) between waits; adjust weapon/strategy " +
           "with a new attack if it goes badly. On death, follow the after_death prompt.",
         "9. After the kill: pick_up_items for the drops, then report the result and suggest the next boss.",

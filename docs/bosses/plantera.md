@@ -207,8 +207,8 @@ attack {"target": "boss", "weapon": "Megashark", "ammo": "Crystal Bullet", "stra
 wait_for_task {"timeout_s": 300}
 ```
 
-   (`attack` needs her in sight or listed with a position in `get_state`: she spawns off screen and comes through the
-   mud within a few seconds.) Wait again while it runs (2-4 minutes); progress shows her life, dodges and potions,
+   (`attack` takes her as soon as `get_state` lists her, on screen or not: she spawns off screen and comes through the
+   mud within a few seconds; it stands ready and waits up to 20 s for her to come into view.) Wait again while it runs (2-4 minutes); progress shows her life, dodges and potions,
    and `PLANTERA ENRAGED` if the player has left the Underground Jungle.
 7. After the kill: `pick_up_items` the drops (Temple Key, the weapon, Greater Healing Potions).
 8. **If it goes wrong**: dying ends the fight (she despawns; the bulb is spent, the next grows in ~half a day

@@ -254,6 +254,11 @@ public static class CombatKit
         var screen = Visibility.Screen;
         NPC? best = null;
         float bestScore = float.MaxValue;
+        // The target kept from the last ticks (TargetHold): still the same NPC, and is it still a valid target?
+        int heldId = DefendHold.HeldId;
+        if (heldId >= 0 && (!Main.npc[heldId].active || Main.npc[heldId].type != _defendHeldType)) heldId = -1;
+        bool heldValid = false, heldHit = false, bestHit = false;
+        float heldScore = float.MaxValue;
         bool danger = false;
         float flyer = float.PositiveInfinity;
         var nearby = new List<NPC>();
@@ -300,17 +305,39 @@ public static class CombatKit
             bool shooter = IsShooter(n);
             if (d > ThreatRules.Range(w.Style, w.Reach, sinceContact, shooter)) continue;
             float closing = ThreatRules.ClosingSpeed(off.X, off.Y, (n.velocity.X - p.velocity.X) / 16f, (n.velocity.Y - p.velocity.Y) / 16f);
-            float score = ThreatRules.Priority(d, closing, shooter, IsCaster(n));
-            if (score >= bestScore) continue;
+            // The one that is hitting the player comes first (and takes the target over at once, TargetHold).
+            bool hitUs = ThreatRules.RecentContact(sinceContact);
+            float score = ThreatRules.Priority(d, closing, shooter, IsCaster(n)) - (hitUs ? ThreatRules.AttackerPriorityTiles : 0f);
+            bool held = n.whoAmI == heldId;
+            if (score >= bestScore && !held) continue;
             if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
             // A swing at a reachable hostile behind a block (around a corner) does nothing yet: it stays nearby (dodged)
             // and becomes the target once the swing gets through.
             if (w.Style == WeaponStyle.Melee && !ThreatRules.RecentContact(sinceContact) && !ClearHit(p, n, w.Style)) continue;
+            if (held)
+            {
+                heldValid = true;
+                heldScore = score;
+                heldHit = hitUs;
+            }
+            if (score >= bestScore) continue;
             best = n;
             bestScore = score;
+            bestHit = hitUs;
+        }
+        // Keep the target until it dies, leaves reach or another is clearly more dangerous for a while (no flipping
+        // between two hostiles several times a second).
+        if (DefendHold.Tick(Main.GameUpdateCount, heldValid, heldScore, best?.whoAmI, bestScore, bestHit && !heldHit) is { } keep)
+        {
+            best = Main.npc[keep];
+            _defendHeldType = best.type;
         }
         return new DefendView(best, danger, nearby, flyer, best ?? passing, unreachable);
     }
+
+    /// <summary>Auto-defend's target hysteresis (<see cref="TargetHold"/>).</summary>
+    public static readonly TargetHold DefendHold = new();
+    private static int _defendHeldType = -1;
 
     /// <summary>A visible hostile the weapon layer may use the weapon on (<see cref="OpportunisticFire"/>).</summary>
     public readonly record struct FireTarget(NPC Npc, FireCandidate C);

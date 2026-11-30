@@ -191,6 +191,11 @@ public class WallRunnerTests
         Assert.Equal(0, r.Plan(Wall(100f, 0.1f), 140f, true)); // inside the band: keep standing
         Assert.Equal(1, r.Plan(Wall(100f, 0.1f), 137f, true)); // 33.25 < 34: run
         Assert.Equal(1, r.Plan(Wall(100f, 0.19f), 300f, true)); // as fast as the player: always run
+        // Hermes Boots (6 px/tick): the wall at 17 mph (0.206 tiles/tick) is still slower, so stand when the gap is wide
+        var h = new WallRunner(28f);
+        Assert.Equal(0, h.Plan(Wall(100f, 0.206f), 300f, true, playerSpeed: 6f / 16f));
+        Assert.Equal(1, h.Plan(Wall(100f, 0.206f), 130f, true, playerSpeed: 6f / 16f)); // 26.25 < 28 + 12.4: run
+        Assert.Equal(1, h.Plan(Wall(100f, 0.36f), 300f, true, playerSpeed: 6f / 16f));  // a wall as fast as the boots
         var k = new WallRunner(28f);
         Assert.Equal(-1, k.Plan(Wall(100f, 0.1f), 160f, true, keepMoving: true)); // wide gap: walk back toward it
         Assert.Equal(0, k.Plan(Wall(100f, 0.1f), 160f, true, keepMoving: true, canToward: false));

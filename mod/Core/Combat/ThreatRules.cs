@@ -49,6 +49,11 @@ public static class ThreatRules
         distance - MathF.Max(0f, closingTilesPerTick) * PriorityLookaheadTicks - (shooter ? ShooterPriorityTiles : 0f)
         - (caster ? CasterPriorityTiles : 0f);
 
+    /// <summary>A hostile that hurt the player by contact within <see cref="ContactMemoryTicks"/> counts this many tiles
+    /// nearer for auto-defend's target choice: the one that is hitting comes before the ones still walking up (engine: a
+    /// leaping Nymph among zombies and a Giant Shelly landed 3-11 hits a run while the sword stayed on the others).</summary>
+    public const float AttackerPriorityTiles = 8f;
+
     /// <summary>A teleporting caster (Goblin Sorcerer) counts this many tiles nearer still, on top of
     /// <see cref="ShooterPriorityTiles"/>: it lands within ~20 tiles, fires through blocks, and one hit stops its
     /// volley, so it beats a melee goblin at the wall.</summary>
