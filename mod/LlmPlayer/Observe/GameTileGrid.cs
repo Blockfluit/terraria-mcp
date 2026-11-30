@@ -170,10 +170,12 @@ public sealed class GameTileGrid : ITileGrid
                 bool lavaSource = type == TileID.Hellstone && !_lavaImmune && y >= Main.UnderworldLayer - 10;
                 // Burns on touch without fire-block immunity (Obsidian Skull / Obsidian Skin: fireWalk).
                 bool hot = TileID.Sets.TouchDamageHot[type] && !_fireWalk;
+                // Sand, Silt, Slush …: falls when what holds it goes, and suffocates a body inside it.
+                bool falling = TileID.Sets.Falling[type];
                 return TileClass.IsOre(type)
                     ? new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, OreGlyphs.For(type), TileClass.Name(type),
-                        Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot)
-                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot);
+                        Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot, Falling: falling)
+                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot, Falling: falling);
             }
             // Non-solid decoration (plants, torches, vines): passable; falls through to the liquid check.
         }

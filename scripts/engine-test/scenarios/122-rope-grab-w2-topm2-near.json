@@ -1,0 +1,105 @@
+{
+ "name": "rope grab: 2-wide hole, rope top 2 above the mouth, in the near column",
+ "why": "seen in play: 'if a hole starts and the rope sits at the same level, grabbing the rope seems to bug': vanilla grabs a rope only when the hitbox centre's column holds rope at the grab row (8 px over the head), so a rope whose top is level with the hole's mouth can't be grabbed from the floor: the body has to fall onto it over its column (or, with rope in the inventory, the rope is first hung on upward). Every variant ends at the bottom with no fall damage and no second rope",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -14,
+   "x2": 18,
+   "y2": 72,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "tile": "Stone"
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 59,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -2,
+   "x2": 0,
+   "y2": 59,
+   "tile": "Rope"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "reveal_map": {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 62
+  },
+  "x": -5,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 59
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 59,
+   "tol": 2
+  },
+  "result": {
+   "ropesUsed": "<=0"
+  }
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "name": "buried: a sand column comes down into the body during a wait task",
+ "why": "sand suffocates like silt; a wait task must not keep the reflex from digging out. the body is x=20..21 at a cave's dead end (wall at x<=19, stone over x=20): silt that lands in x=21 sits in the body (it can't be lifted onto it under the ceiling) and suffocates: 20 life/s (wiki: Suffocation; engine: 400 -> 277 in 4 s here before the reflex)",
+ "anchor": {
+  "dx": -900
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -40,
+    "x2": 50,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": -20,
+    "x2": 40,
+    "y2": 8,
+    "tile": "Stone"
+   },
+   {
+    "x1": 20,
+    "y1": -2,
+    "x2": 36,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 21,
+    "y1": -13,
+    "x2": 21,
+    "y2": -4,
+    "tile": "Sand"
+   },
+   {
+    "x1": 0,
+    "y1": -20,
+    "x2": 40,
+    "y2": 8,
+    "wall": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "x": 20,
+  "y": 0,
+  "clear_inventory": true,
+  "life_max": 400,
+  "life": 400,
+  "god": false,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "place_tiles": [
+     {
+      "x1": 21,
+      "y1": -3,
+      "x2": 21,
+      "y2": -3,
+      "clear": true
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 60
+  }
+ ],
+ "benchmark": {
+  "repeat": 5
+ },
+ "expect": {
+  "alive": true,
+  "life_min": 330
+ }
+}

@@ -170,6 +170,9 @@ test("checkReply compares dotted paths: booleans and strings equal, numbers by c
   const bad = checkReply({ "here.zoneJungle": true, "here.jungleTiles": ">=140", "arena.missing": 3 }, reply);
   assert.equal(bad.length, 3);
   assert.match(bad[0], /here.zoneJungle = false, expected true/);
+  // null: the field is null or absent (inspect's tile on an empty cell).
+  assert.deepEqual(checkReply({ tile: null, "here.gone": null }, { tile: null, here: {} }), []);
+  assert.equal(checkReply({ tile: null }, { tile: "Rope" }).length, 1);
 });
 
 test("bench_items: gains per run, mean column in the table", () => {

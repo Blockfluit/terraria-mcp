@@ -240,6 +240,14 @@ public static class DevSetupCommands
             pl.velocity = Vector2.Zero;
             pl.fallStart = pl.fallStart2 = (int)(pl.position.Y / 16f);
             pl.immuneTime = Math.Max(pl.immuneTime, 30);
+            // hang: true: hanging still on the rope in column x (vanilla's pulley state, the centre over the rope), as
+            // after a rope ride that stopped: the start state of the rope-end scenarios (121-*).
+            if (Params.Bool(p, "hang", false))
+            {
+                pl.position.X = tx * 16f + 4f;
+                pl.pulley = true;
+                pl.pulleyDir = 1;
+            }
         }
 
         var given = new List<object>();

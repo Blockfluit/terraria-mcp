@@ -81,7 +81,8 @@ export function checkReply(expect = {}, reply) {
   const f = [];
   for (const [path, spec] of Object.entries(expect)) {
     const v = path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), reply);
-    const ok = typeof spec === "boolean" || (typeof spec === "string" && !/^\s*(>=|<=|==|>|<)?\s*-?\d/.test(spec))
+    // null: the field must be null or absent (e.g. inspect's tile: nothing there).
+    const ok = spec === null ? v == null : typeof spec === "boolean" || (typeof spec === "string" && !/^\s*(>=|<=|==|>|<)?\s*-?\d/.test(spec))
       ? v === spec
       : typeof v === "number" && compare(spec, v);
     if (!ok) f.push(`${path} = ${JSON.stringify(v)}, expected ${spec}`);

@@ -1,0 +1,112 @@
+{
+ "name": "rope under a lip: standing on a 1-tile stone lip right over the shaft, its rope (right column) starts under the lip: the lip is dug and the body ends on the rope, no fall damage",
+ "why": "seen in play (shaft S5, rope column 4136): move_to failed 'couldn't grab the rope in column \u2026' / 'path changed at Climb' from a stand beside or above an existing rope, and worked only after the stone under the feet was mined and the body fell onto the rope; a 1-row gap in the old rope stalled move_to until dig_shaft repaired it",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -14,
+   "x2": 18,
+   "y2": 72,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "tile": "Stone"
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 59,
+   "clear": true
+  },
+  {
+   "x1": 1,
+   "y1": 1,
+   "x2": 1,
+   "y2": 59,
+   "tile": "Rope"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "reveal_map": {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 62
+  },
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 59
+   },
+   "timeout_s": 180
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 59,
+   "tol": 2
+  },
+  "result": {
+   "ropesUsed": "<=0"
+  }
+ }
+}

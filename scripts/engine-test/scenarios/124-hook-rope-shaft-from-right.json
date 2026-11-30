@@ -1,0 +1,114 @@
+{
+ "name": "hook + rope: move_to down a roped 2-wide shaft from the right rim, rope in the inventory, Grappling Hook equipped",
+ "why": "seen in play at a roped shaft's top with a Grappling Hook equipped: the hook rescue and the rope catch took turns (the hook pulled the body back to the wall, it fell past the rope again, the catch steered to the rope, the hook fired again) and move_to looped. One decision now (FallRescueChoice): a rope that can be caught is caught and the hook stays in; a latched hook keeps the rescue until released",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -14,
+   "x2": 18,
+   "y2": 72,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "tile": "Stone"
+  },
+  {
+   "x1": -14,
+   "y1": 0,
+   "x2": 16,
+   "y2": 70,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 1,
+   "y2": 59,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -3,
+   "x2": 0,
+   "y2": 59,
+   "tile": "Rope"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "reveal_map": {
+   "x1": -14,
+   "y1": -12,
+   "x2": 16,
+   "y2": 62
+  },
+  "x": 6,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   },
+   {
+    "name": "Rope",
+    "count": 80
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "god": false,
+  "hook": "Grappling Hook"
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 59
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 59,
+   "tol": 2
+  },
+  "inventory": {
+   "Rope": ">=80"
+  },
+  "result": {
+   "ropesUsed": "<=0"
+  },
+  "recent_excludes": "reflex: grappling"
+ }
+}

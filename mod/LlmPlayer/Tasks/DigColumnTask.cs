@@ -265,7 +265,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                 if (++_scoopSeen < 40) return Hold();
                 _scoopSeen = 0;
                 var kind = ctx.Grid.Get(step.Tiles[0]).Kind;
-                if (_scooped - _scoopedAtStop >= _maxDrain * 3 + 20)
+                if (_scooped >= _maxDrain * 3 + 20 && _scooped > 400)
                     return Stop("liquid", step.Tiles[0], $"drained {_scooped} tiles with buckets and it still flows in ({step.Body?.Describe() ?? "liquid"})", step.Body, null,
                         "look at it (get_map): water keeps coming in from somewhere");
                 StartBail(step.Tiles.ToList(), kind == TileKind.Honey ? LiquidID.Honey : LiquidID.Water, refill: true, step.Tiles[0]);
@@ -313,7 +313,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             return t.Kind == TileKind.Unknown && _solid.Contains(new TilePoint(x, y)) ? new TileInfo(TileKind.Solid) : t;
         }
     }
-    private int _returns, _wallBlocks, _scooped, _bucketUses, _cleared, _scoopedAtStop;
+    private int _returns, _wallBlocks, _scooped, _bucketUses, _cleared;
     private string? _wallWhy;
     private readonly Dictionary<TilePoint, int> _wallFails = new();
     private readonly HashSet<TilePoint> _cleared1 = new();
@@ -603,7 +603,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         for (int y = here.Y + 1; y <= here.Y + 8; y++)
             for (int c = _x; c < _x + _w; c++) pending.Add(new TilePoint(c, y));
         var keep = new HashSet<TilePoint>();
-        for (int y = here.Y - 8; y <= here.Y + 8; y++) keep.Add(new TilePoint(_x, y));
+        for (int y = here.Y - 8; y <= here.Y + 8; y++) keep.Add(new TilePoint(RopeCol(ctx.Grid, here), y));
         var spot = TorchPlanner.BestSpot(ctx.Grid, TorchCellAt, here, reach, focus, pending, keep);
         if (spot is not { } s) return false;
         _work = new PlaceTask(p, slot, s);
@@ -613,9 +613,18 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         return true;
     }
 
+    /// <summary>The column kept free for the rope: the one that already holds a rope (RopeLookup; an older shaft's rope in
+    /// the column's right half), else the left one. Torches never go there.</summary>
+    private int? _ropeCol;
+    private int RopeCol(ITileGrid g, TilePoint here)
+    {
+        if (RopeLookup.InBody(g, here) is { } f) _ropeCol = f.Col;
+        return _ropeCol ?? _x;
+    }
+
     private TorchCell TorchCellAt(TilePoint t)
     {
-        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorch.Contains(t) || t.X == _x) return new TorchCell(false, false);
+        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorch.Contains(t) || t.X == (_ropeCol ?? _x)) return new TorchCell(false, false);
         var tile = Main.tile[t.X, t.Y];
         bool free = (!tile.HasTile || Main.tileCut[tile.TileType]) && tile.LiquidAmount == 0;
         return new TorchCell(free, tile.WallType != WallID.None);
@@ -657,14 +666,10 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     private TilePoint _ropeFrom;
     private readonly HeldItemLease _lease = new();
 
-    /// <summary>The column of a rope hanging in the shaft at the body's rows (an old rope, the one being hung on).</summary>
-    private int? RopeIn(ITileGrid g, TilePoint here)
-    {
-        for (int c = _x; c < _x + _w; c++)
-            for (int y = here.Y - 3; y <= here.Y; y++)
-                if (g.Get(c, y).Rope) return c;
-        return null;
-    }
+    /// <summary>The column of a rope hanging in the shaft at the body (an old rope, the one being hung on):
+    /// <see cref="RopeLookup"/>, the same rule every rope descent uses.</summary>
+    private int? RopeIn(ITileGrid g, TilePoint here) =>
+        RopeLookup.InBody(g, here) is { } f && f.Col >= _x && f.Col <= _x + _w - 1 ? f.Col : null;
 
     /// <summary>A rope down the column from the stand, across a drop: hung in the column's left cell from the floor the
     /// body stands on (a rope tile holds on any tile beside, above or below it and stays when that tile goes: no wall
@@ -689,6 +694,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             if (info.Protected || info.PickPowerRequired > power) { why = $"the floor tile {t} can't be mined"; return false; }
             floor.Add(t);
         }
+        // A rope already in one of the column's columns is the drop's rope (RopeLookup: one rope per drop).
         int col = old ?? here.X;
         bool Free(int x, int y) => ctx.Grid.Get(x, y) is { Kind: TileKind.Air or TileKind.Water or TileKind.Honey, Occupied: false } or { Rope: true };
         for (int y = here.Y - 2; y <= here.Y; y++)
@@ -697,7 +703,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         int top = Free(col, here.Y - 3) ? here.Y - 3 : here.Y - 2;
         int maxRows = Math.Min(ropes + (old != null ? 400 : -(here.Y - top + 1)), _toY - here.Y + 40);
         int slot = HeldItemLease.RopeSlot(p);
-        float hangX = col == here.X ? here.X + 0.15f : RopeClimb.HangLeft(col, -1);
+        float hangX = col == here.X ? here.X + 0.15f : here.X + 0.6f;
         _rope = new RopeClimb(col, here.Y, top, here.Y, null, maxRows, hangX, grabWithUp: true,
             ToolReach.Of(p, slot >= 0 ? slot : HeldItemLease.BestPickaxe(p)) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2, LandOnPlatforms = true, StandCols = (_x, _x + _w - 1) };
         _ropeFrom = here;
