@@ -54,7 +54,7 @@ public class TangledRopeTests(ITestOutputHelper output)
         var goal = new TilePoint(gx + Ox, gy + Oy);
         var sim = new MiniPhysics(g, start) { Platforms = 60, Blocks = 200, PickPower = 100 };
         var profile = JumpModel.Apply(new MovementProfile(PickPower: 100, BuildItemCount: 260, BuildPlatformCount: 60), PlayerPhysics.Vanilla);
-        var run = new MoveToSim(g, sim, goal, profile, new PathOptions(), log: output.WriteLine);
+        var run = new MoveToSim(g, sim, goal, profile, new PathOptions(), log: output.WriteLine) { LogTicks = Environment.GetEnvironmentVariable("SIM_TICKS") != null };
         var outcome = run.Run(30000);
         output.WriteLine($"{name}: {outcome}: {run.Reason}; at ({sim.StandingTile.X - Ox},{sim.StandingTile.Y - Oy}) hurt {sim.Hurt}");
         Assert.Null(sim.Hurt);

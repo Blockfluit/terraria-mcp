@@ -68,9 +68,9 @@ public static class RopeExpress
             while (rb - here.Y < MaxRows && g.Get(col, rb + 1).Rope) rb++;
             int c0 = col;
             // Short gaps slid across; longer ones of plain air filled on the way with rope carried.
-            if (dir > 0)
-                rb = RopeRide.BottomAcrossGaps(r => g.Get(c0, r).Rope, rb, MaxRows,
-                    ropes > 0 ? r => g.Get(c0, r) is { Kind: TileKind.Air, Rope: false, Occupied: false, Web: false } : null, ropes);
+            Func<int, bool>? fill = ropes > 0 ? r => g.Get(c0, r) is { Kind: TileKind.Air, Rope: false, Occupied: false, Web: false } : null;
+            if (dir > 0) rb = RopeRide.BottomAcrossGaps(r => g.Get(c0, r).Rope, rb, MaxRows, fill, ropes);
+            else if (fill != null) rt = RopeRide.TopAcrossGaps(r => g.Get(c0, r).Rope, rt, fill, ropes, MaxRows);
             for (int h = col - 1; h <= col; h++)
             {
                 if (Math.Abs(h - here.X) > 2 || !BodyOpen(g, h, here.Y)) continue;
@@ -109,7 +109,9 @@ public static class RopeExpress
         for (int n = 0; n < MaxRows; n++)
         {
             int next = f + dir;
-            if (next < top - 1 || next > bot || !BodyOpen(g, h, next)) break;
+            // (Going down from a stand over a rope that starts lower, the first rows are the fall to the grab.)
+            if ((dir < 0 && next < top - 1) || next > bot || !BodyOpen(g, h, next)) break;
+            if (next < top - 1) { f = next; continue; }
             f = next;
             if (Supported(g, h, f)) Consider(f, new TilePoint(h, f));
             for (int s = -1; s <= 1; s += 2)

@@ -1639,6 +1639,10 @@ public static class Pathfinder
         {
             for (int col = x - 1; col <= x + 2; col++)
             {
+                // Hanging, the rope ridden is the one the body hangs on (in its own columns): Left / Right only lean on
+                // it, so a rope two columns over can't be reached (engine 89-tangle-up-top: hanging on a broken rope,
+                // the plan rode the one two columns over, "couldn't grab the rope" five times).
+                if (hanging && (col < x || col > x + 1)) continue;
                 int probe = int.MinValue, last = hanging ? y - 2 : y - 3 + ClimbGrabFall;
                 for (int r = y - 3; r <= last; r++)
                     if (RopeCell(col, r)) { probe = r; break; }
@@ -1653,6 +1657,9 @@ public static class Pathfinder
                     ? r => (_t.F(c0, r) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown | TileCache.Plat | TileCache.Occupied)) == 0
                     : null;
                 rb = RopeRide.BottomAcrossGaps(r => RopeCell(c0, r), rb, MaxClimbRun, fill, _p.RopeCount);
+                // ... and up: a gap above the top is filled from below (RopeRide), never a hanging start (its top is the
+                // one it hangs under).
+                if (fill != null && !hanging) rt = RopeRide.TopAcrossGaps(r => RopeCell(c0, r), rt, fill, _p.RopeCount);
                 for (int h = col - 1; h <= col; h++)
                 {
                     // Hanging: the body's column is read from a hitbox that may sit between two columns (centred on the
@@ -1707,6 +1714,19 @@ public static class Pathfinder
                 if ((h != x || f != y) && HasSupport(h, f))
                     Add(ni, h, f, builds, false, Ride(f), MoveKind.Climb, wx: h, wy: f, hasWork: true);
             }
+            // Over the rope's top: a platform up to ClimbJumpUp rows over the hang at the top (an old platform in the rope's
+            // column ends the rope under it), reached with the jump off the rope through it from below. Seen in the
+            // fixture: under such a platform the walk built 16 platforms up beside the rope instead.
+            if (lo == top && lo > rt)
+                for (int f = lo - 1; f >= lo - ClimbJumpUp; f--)
+                {
+                    if (!RideCell(h, f)) break;
+                    if (!HasSupport(h, f)) continue;
+                    // Only through platforms: a block over the hang can't be jumped through.
+                    if (((_t.F(h, f + 1) | _t.F(h + 1, f + 1)) & TileCache.Block) != 0) break;
+                    if (h != x || f != y) Add(ni, h, f, builds, false, Ride(lo) + 1f, MoveKind.Climb, wx: h, wy: lo, hasWork: true);
+                    break;
+                }
             // Beside: a stand level with the hanging feet, or up to ClimbJumpUp rows higher (a jump off the rope).
             int jumpFrom = Math.Max(lo, Math.Min(rt + 3, hi));
             for (int f = Math.Max(lo - ClimbJumpUp, top - ClimbJumpUp); f <= hi; f++)
