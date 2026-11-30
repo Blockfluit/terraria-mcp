@@ -109,7 +109,11 @@ internal sealed class BucketBailer
             return BailStatus.Running;
         }
         int empty = Count(p, ItemID.EmptyBucket), filled = Count(p, _filledItem);
-        var wet = targets.Where(t => Scoopable(t) && InReach(p, t)).OrderByDescending(Amount).ThenBy(t => t.Y).ToList();
+        // The puddle on the basin's floor is never a target by itself (scooping and pouring it back loses nothing):
+        // basin cells count only while water stands above the floor row.
+        bool deep = basin.Any(c => c.Y != basin[0].Y && Amount(c) >= 128);
+        bool Target(TilePoint t) => deep || !basin.Contains(t);
+        var wet = targets.Where(t => Target(t) && Scoopable(t) && InReach(p, t)).OrderByDescending(Amount).ThenBy(t => t.Y).ToList();
         // 1. Pour into the basin cell holding the most under 200 (what it held is lost).
         if (filled > 0)
         {
@@ -121,18 +125,22 @@ internal sealed class BucketBailer
                 var t = Main.tile[c.X, c.Y];
                 if (t.LiquidAmount > 0 && t.LiquidType != _liquid) continue;
                 if (t.LiquidAmount >= PourBelow) continue;
+                // An empty cell only on the floor (the first, lowest basin row): poured into the air above a full
+                // puddle the water would just fall onto it and nothing is lost.
+                if (t.LiquidAmount == 0 && c.Y != basin[0].Y) continue;
+                // The fullest cell under 200 loses the most; among empty ones the lowest (the feet row comes first).
                 if (t.LiquidAmount > best) { best = t.LiquidAmount; into = c; }
             }
             if (into is { } cell) return Use(p, Slot(p, _filledItem), cell, 1, $"pouring at the feet {cell} (it evaporates what was there)");
             // 2. The basin is full: a second bucket takes it down again (or takes open water standing in the column).
             if (empty > 0)
             {
-                var open = wet.FirstOrDefault(t => !SolidAt(t) && basin.Any(b => b.X == t.X), new TilePoint(-1, -1));
+                var open = wet.FirstOrDefault(t => !SolidAt(t) && basin.Contains(t), new TilePoint(-1, -1));
                 if (open.X >= 0) return Use(p, Slot(p, ItemID.EmptyBucket), open, 0, $"scooping {open}");
                 var from = basin.Where(c => Scoopable(c) && InReach(p, c)).OrderByDescending(Amount).FirstOrDefault(new TilePoint(-1, -1));
                 if (from.X >= 0) return Use(p, Slot(p, ItemID.EmptyBucket), from, 2, $"scooping the puddle at the feet {from}");
             }
-            if (wet.Count == 0 && !AnyLiquid(targets)) return Done(refill); // carrying the last bucket: fine
+            if (wet.Count == 0) return Done(refill); // carrying the last bucket: fine
             Stuck = empty == 0
                 ? $"the puddle at the feet is full and every bucket holds liquid ({filled}): a second Empty Bucket is needed to go on (3 Iron/Lead Bars at an Anvil)"
                 : "nowhere to pour at the feet";
@@ -145,15 +153,13 @@ internal sealed class BucketBailer
             _dryTicks = 0;
             return Use(p, Slot(p, ItemID.EmptyBucket), wet[0], 0, $"scooping {wet[0]}");
         }
-        if (AnyLiquid(targets) && targets.Any(t => Amount(t) >= 128 && !InReach(p, t)))
+        if (targets.Any(t => Target(t) && Amount(t) >= 128 && !InReach(p, t)))
         {
             Stuck = "the liquid is out of bucket reach from here";
             return BailStatus.Stuck;
         }
         return Done(refill);
     }
-
-    private bool AnyLiquid(IReadOnlyList<TilePoint> targets) => targets.Any(t => Amount(t) >= 128);
 
     private BailStatus Done(bool refill)
     {

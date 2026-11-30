@@ -46,7 +46,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
 {
     private readonly int _x, _w, _toY, _torchesEvery, _ropeBottom, _lavaMargin;
     private readonly int? _fromY;
-    private readonly bool _ropeDrops, _wallLava, _clear;
+    private readonly bool _ropeDrops, _clear;
     private readonly LiquidMode _liquid;
     private readonly int _maxDrain;
 
@@ -69,10 +69,10 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     /// <param name="clear">clear_column: an existing column is made fallable again — platforms and blocks in it are
     /// mined (as always) and so are ropes above the bottom rope_bottom rows; nothing new is dug below to_y.</param>
     public DigColumnTask(int x, int width, int? fromY, int toY, int torchesEvery, LiquidMode liquid, bool ropeDrops, int ropeBottom, int lavaMargin,
-        bool wallLava = false, int maxDrain = 300, bool clear = false)
+        int maxDrain = 40, bool clear = false)
     {
         _x = x; _w = width; _fromY = fromY; _toY = toY; _torchesEvery = torchesEvery; _liquid = liquid; _ropeDrops = ropeDrops;
-        _ropeBottom = ropeBottom; _lavaMargin = lavaMargin; _wallLava = wallLava; _maxDrain = maxDrain; _clear = clear;
+        _ropeBottom = ropeBottom; _lavaMargin = lavaMargin; _maxDrain = maxDrain; _clear = clear;
     }
 
     public string TaskName { get; init; } = "dig_column";
@@ -102,7 +102,9 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             {
                 if (p.velocity.Y != 0f) return Hold();
                 // An existing open shaft has no stand near its top: go to its floor (a fall onto its rope, a ride).
-                int? y = _fromY ?? StandIn(ctx.Grid, _x, here.Y) ?? ColumnFloor(ctx.Grid, here.Y);
+                int? y = _fromY is int fy
+                    ? (Pathfinder.CanStand(ctx.Grid, new TilePoint(_x, fy)) ? fy : StandBelow(ctx.Grid, fy) ?? ColumnFloor(ctx.Grid, fy))
+                    : StandIn(ctx.Grid, _x, here.Y) ?? ColumnFloor(ctx.Grid, here.Y);
                 if (y == null)
                     return Fail($"no stand in the column x={_x}..{_x + _w - 1} near y {here.Y} and its floor is not known: hang on its rope or move_to its bottom, then call again (or give from_y)");
                 StartWalk(new TilePoint(_x, y.Value));
@@ -112,6 +114,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             if (p.velocity.Y != 0f) return Hold();
             if (_toY <= here.Y) return _clear ? Finished() : Fail($"to_y {_toY} is not below the feet row {here.Y}");
             _start = here;
+            ShaftColumns.Note(_x, _w, here.Y - 2, here.Y);
         }
         // Falls (a dug floor, a cave within a safe fall): the longest one is reported.
         if (p.velocity.Y > 0.5f && _fallFrom < 0) _fallFrom = here.Y;
@@ -139,6 +142,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         _bodyMin = Math.Min(_bodyMin, here.X);
         _bodyMax = Math.Max(_bodyMax, here.X + 1);
         Progress = $"column x={_x}: {here.Y - _start.Value.Y} rows down (to y={_toY})";
+        ShaftColumns.Note(_x, _w, _start.Value.Y - 2, here.Y);
 
         if (--_lidCheckIn <= 0) { _lidCheckIn = 10; if (TryLid(ctx, here)) return GameTaskStatus.Running; }
         if (RopeBottomJob(ctx, here)) return GameTaskStatus.Running;
@@ -150,7 +154,8 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         if (power <= 0) return Fail("no pickaxe");
         var profile = ProfileBuilder.From(p);
         int safeFall = profile.NoFallDamage ? 1000 : profile.SafeFallTiles;
-        var spec = new ColumnSpec(_x, _w, _toY, power, safeFall, _lavaMargin, ExploreTask.TorchSlot(p) >= 0, false, _liquid, 3, _wallLava);
+        var spec = new ColumnSpec(_x, _w, _toY, power, safeFall, _lavaMargin, ExploreTask.TorchSlot(p) >= 0, false, _liquid, 3,
+            BucketBailer.Count(p, ItemID.EmptyBucket) + BucketBailer.Count(p, ItemID.WaterBucket) >= 2 ? _maxDrain : 0);
         var step = ColumnPlanner.Next(ctx.Grid, spec, here);
         switch (step.Kind)
         {
@@ -225,17 +230,20 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             }
             case ColumnStepKind.Scoop:
             {
+                // Water still falling after a row was opened reads as standing in the column for a moment: let it settle.
+                if (++_scoopSeen < 40) return Hold();
+                _scoopSeen = 0;
                 var kind = ctx.Grid.Get(step.Tiles[0]).Kind;
-                if (_scooped >= _maxDrain)
+                if (_scooped - _scoopedAtStop >= _maxDrain * 3 + 20)
                     return Stop("liquid", step.Tiles[0], $"drained {_scooped} tiles with buckets and it still flows in ({step.Body?.Describe() ?? "liquid"})", step.Body, null,
-                        "wall it out instead: dig_column liquid:\"caisson\" (or raise max_drain_tiles)");
+                        "look at it (get_map): water keeps coming in from somewhere");
                 StartBail(step.Tiles.ToList(), kind == TileKind.Honey ? LiquidID.Honey : LiquidID.Water, refill: true, step.Tiles[0]);
                 return GameTaskStatus.Running;
             }
             default:
             {
                 string noRope = "";
-                if (step.Stop == ColumnStop.Drop && _ropeDrops && TryRopeDown(ctx, here, out noRope)) return GameTaskStatus.Running;
+                if (step.Stop == ColumnStop.Drop && _ropeDrops && TryRopeDown(ctx, here, out noRope, step.Body == null ? step.FloorY : null)) return GameTaskStatus.Running;
                 string next = step.Stop == ColumnStop.Drop && _ropeDrops ? $"the rope can't start here: {noRope}" : NextFor(step, p);
                 return Stop(Kind(step.Stop!.Value), step.At ?? here, step.Detail ?? "", step.Body, step.FloorY, next, Estimate(step, p));
             }
@@ -254,7 +262,8 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         _walk = new MoveToTask(to, allowDig: true, allowBuild: false, tolerance: 0, name: Name);
     }
 
-    private int _returns, _wallBlocks, _scooped, _bucketUses, _cleared;
+    private int _scoopSeen;
+    private int _returns, _wallBlocks, _scooped, _bucketUses, _cleared, _scoopedAtStop;
     private string? _wallWhy;
     private readonly Dictionary<TilePoint, int> _wallFails = new();
     private readonly HashSet<TilePoint> _cleared1 = new();
@@ -288,13 +297,14 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
 
     private GameTaskStatus TickBail(GameCtx ctx, TilePoint here)
     {
-        var basin = Enumerable.Range(_x, _w).Select(c => new TilePoint(c, here.Y)).ToList();
+        var basin = new List<TilePoint>();
+        for (int y = here.Y; y >= here.Y - 2; y--)
+            for (int c = _x; c < _x + _w; c++) basin.Add(new TilePoint(c, y));
         var st = _bail!.Tick(ctx, _bailTargets, basin, _bailRefill);
         _scooped = _bailScooped0 + _bail.Scooped;
         Progress = $"buckets: {_bail.Doing} ({_scooped} tiles scooped)";
         if (st == BailStatus.Running)
         {
-            if (_bailRefill && _scooped >= _maxDrain + 2) { _bucketUses += _bail.Uses; _bail.Cancel(ctx); _bail = null; }
             return GameTaskStatus.Running;
         }
         _bucketUses += _bail.Uses;
@@ -362,7 +372,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     private bool ClearRopeJob(GameCtx ctx, TilePoint here)
     {
         int keepFrom = _ropeBottom > 0 ? _toY - _ropeBottom : int.MaxValue;
-        for (int y = here.Y - 5; y <= here.Y; y++)
+        for (int y = here.Y - 6; y <= here.Y; y++)
             for (int c = _x; c < _x + _w; c++)
             {
                 var at = new TilePoint(c, y);
@@ -395,13 +405,12 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         int rows = b.Bottom - Math.Max(b.Top, s.At?.Y ?? b.Top) + 1;
         int buckets = BucketBailer.Count(p, ItemID.EmptyBucket), blocks = HeldItemLease.BlockCount(p);
         bool crosses = b.Cells.Any(c => c.X >= _x && c.X <= _x + _w - 1);
-        string rec = !b.OpenEdge && b.Tiles <= 12 && buckets >= 2 ? "drain" : "caisson";
-        return new ColumnEstimate(rows, rows * 2 + _w * 3, rows * CaissonSecondsPerRow, b.OpenEdge ? null : b.Tiles * DrainSecondsPerTile, buckets, blocks,
-            rec + (crosses && buckets < 2 ? " (needs 2 Empty Buckets: the column's own water is scooped)" : ""));
+        return new ColumnEstimate(rows, rows * 2 + _w * 3, rows * (crosses ? CaissonSecondsPerRow : WallSecondsPerRow), null, buckets, blocks,
+            "caisson" + (crosses && buckets < 2 ? " (needs 2 Empty Buckets: the column's own water is scooped)" : ""));
     }
 
     /// <summary>Measured in the engine (scripts/engine-test/flows/hellevator.mjs, Nightmare Pickaxe).</summary>
-    public const int CaissonSecondsPerRow = 6, DrainSecondsPerTile = 3;
+    public const int CaissonSecondsPerRow = 4, WallSecondsPerRow = 2;
 
     private int _pendingDig, _letGo, _letGoTicks;
 
@@ -421,15 +430,15 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                 int rows = b.Bottom - b.Top + 1;
                 int buckets = BucketBailer.Count(p, ItemID.EmptyBucket);
                 string size = $"{(b.OpenEdge ? "at least " : "")}{b.Tiles} tiles over {rows} rows";
-                string caisson = $"wall it out: dig_column liquid:\"caisson\" (blocks into the wet cells from above, row by row: ~{rows * 2} blocks stay as the shaft wall, ~{rows * CaissonSecondsPerRow} s"
-                    + (crosses ? $"; the column's own water is scooped with 2 Empty Buckets{(buckets < 2 ? $" - you carry {buckets}: get them first" : "")})" : "; no buckets needed: it is beside the column)");
-                string drain = b.OpenEdge ? "it runs on into unseen tiles: don't try to drain it"
-                    : $"remove it: dig_column liquid:\"drain\" (2 Empty Buckets, ~{b.Tiles * DrainSecondsPerTile} s), or drain x={s.At!.Value.X} y={s.At.Value.Y} column_x={_x} column_width={_w} when a cave below is in view (channel)";
-                return $"{size}. {(b.Tiles <= 12 && !b.OpenEdge ? drain + "; or " + caisson : caisson + "; or " + drain)}";
+                string caisson = $"wall it out: dig_column liquid:\"caisson\" (blocks into the wet cells from above, row by row: ~{rows * 2} blocks stay as the shaft wall, ~{rows * (crosses ? CaissonSecondsPerRow : WallSecondsPerRow)} s more than dry rock"
+                    + (crosses ? $"; the column's own water is scooped with 2 Empty Buckets{(buckets < 2 ? $" - you carry {buckets}: get them first (3 Iron/Lead Bars each at an Anvil)" : "")})" : "; no buckets needed: it is beside the column)");
+                string drain = b.OpenEdge ? "it runs on into unseen tiles: a channel can't be judged"
+                    : $"or remove it first when a cave below it is in view: drain x={s.At!.Value.X} y={s.At.Value.Y} column_x={_x} column_width={_w} (channel, ~1 s per tile)";
+                return $"{size}. {caisson}; {drain}";
             }
             case ColumnStop.Liquid: return "dig_column liquid:\"caisson\"";
             case ColumnStop.Lava:
-                return $"remove it (drain x={s.At!.Value.X} y={s.At.Value.Y} method:bucket, or a Water Bucket on it), or wall it: dig_column wall_lava:true (a block into each lava cell touching the column, placed from above before the row is opened; lava further aside stays behind its rock); lava_margin:1 only accepts lava 2 columns away";
+                return $"remove it (drain x={s.At!.Value.X} y={s.At.Value.Y} method:bucket scoops it through the rock from here; a Water Bucket on it makes obsidian); lava 2 columns away behind a 1-tile rock wall may stay: lava_margin:1";
             case ColumnStop.Drop:
                 return $"cross the cave: dig_column drops:\"rope\" (a rope down the column from here), floor at y {s.FloorY}";
             case ColumnStop.Dark: return "carry torches, or place one by hand";
@@ -595,12 +604,14 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     /// <summary>A rope down the column from the stand, across a drop: hung in the column's left cell from the floor the
     /// body stands on (a rope tile holds on any tile beside, above or below it and stays when that tile goes: no wall
     /// is needed, so it works in a cave and in the column's own open width), or on down a rope already hanging here.</summary>
-    private bool TryRopeDown(GameCtx ctx, TilePoint here, out string why)
+    private bool TryRopeDown(GameCtx ctx, TilePoint here, out string why, int? floorY = null)
     {
         var p = ctx.Player;
         int ropes = HeldItemLease.RopeCount(p);
         int? old = RopeIn(ctx.Grid, here);
         if (ropes < 8 && old == null) { why = $"8+ Rope needed, {ropes} carried"; return false; }
+        // The floor is known: enough rope to get there, or don't start (it would end hanging in mid-air).
+        if (old == null && floorY is int fl && ropes < fl - here.Y + 3) { why = $"{fl - here.Y + 3} Rope needed down to the floor at y {fl}, {ropes} carried"; return false; }
         int power = HeldItemLease.PickPower(p);
         var floor = new List<TilePoint>();
         for (int c = here.X; c <= here.X + 1; c++)
@@ -622,7 +633,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         int slot = HeldItemLease.RopeSlot(p);
         float hangX = col == here.X ? here.X + 0.15f : RopeClimb.HangLeft(col, -1);
         _rope = new RopeClimb(col, here.Y, top, here.Y, null, maxRows, hangX, grabWithUp: true,
-            ToolReach.Of(p, slot >= 0 ? slot : HeldItemLease.BestPickaxe(p)) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2 || HeldItemLease.BlockCount(p) >= 2 };
+            ToolReach.Of(p, slot >= 0 ? slot : HeldItemLease.BestPickaxe(p)) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2 || HeldItemLease.BlockCount(p) >= 2, LandOnPlatforms = true };
         _ropeFrom = here;
         _ropesBefore = ropes;
         why = "";
@@ -734,6 +745,14 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         if (st != GameTaskStatus.Succeeded) return Fail($"couldn't walk to the column's top: {why}");
         if (!InColumn(Here(ctx.Player, ctx.Grid))) return Fail($"couldn't stand in the column x={_x}..{_x + _w - 1} (at {here}); in an open shaft hang on its rope or stand on its floor, then call again");
         return GameTaskStatus.Running;
+    }
+
+    /// <summary>The first stand in the column at or below <paramref name="y0"/> (a platform left in it, a ledge).</summary>
+    private int? StandBelow(ITileGrid g, int y0)
+    {
+        for (int y = y0; y <= y0 + 60; y++)
+            if (Pathfinder.CanStand(g, new TilePoint(_x, y))) return y;
+        return null;
     }
 
     private static int? StandIn(ITileGrid g, int x, int y0)

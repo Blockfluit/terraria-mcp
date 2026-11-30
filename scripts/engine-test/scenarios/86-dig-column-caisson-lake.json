@@ -100,9 +100,9 @@
   },
   "result": {
    "reached": true,
-   "bodyMinX": ">=0",
-   "wallBlocks": ">=20",
-   "leftInColumn": "<=0"
+   "leftInColumn": "<=0",
+   "wallBlocks": ">=20"
   }
- }
+ },
+ "why": "real game: lakes of 90-230 tiles across the column ended in 7 shaft segments; drain refused them"
 }

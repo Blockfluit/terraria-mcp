@@ -126,13 +126,12 @@ public static class TaskCommands
             var mode = liquid switch
             {
                 "stop" => LlmPlayer.Core.Gather.LiquidMode.Stop,
-                "caisson" or "wall" => LlmPlayer.Core.Gather.LiquidMode.Caisson,
-                "drain" => LlmPlayer.Core.Gather.LiquidMode.Drain,
-                _ => throw new CommandError(ErrorCodes.BadParams, "liquid must be \"stop\", \"caisson\" or \"drain\""),
+                "caisson" or "wall" or "drain" => LlmPlayer.Core.Gather.LiquidMode.Caisson,
+                _ => throw new CommandError(ErrorCodes.BadParams, "liquid must be \"stop\" or \"caisson\""),
             };
-            int maxDrain = Params.Int(p, "max_drain_tiles", 300);
-            if (maxDrain is < 1 or > 2000) throw new CommandError(ErrorCodes.BadParams, "max_drain_tiles must be 1..2000");
-            var task = new DigColumnTask(x, width, fromY, toY, every, mode, drops == "rope", ropeBottom, margin, Params.Bool(p, "wall_lava", false), maxDrain);
+            int maxDrain = Params.Int(p, "max_drain_tiles", 40);
+            if (maxDrain is < 0 or > 200) throw new CommandError(ErrorCodes.BadParams, "max_drain_tiles must be 0..200");
+            var task = new DigColumnTask(x, width, fromY, toY, every, mode, drops == "rope", ropeBottom, margin, maxDrain);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);

@@ -63,6 +63,27 @@ public static class ShaftFall
         return best;
     }
 
+    /// <summary>The open column (a dug shaft: air, platforms, rope, films) at least <see cref="MinGoalRows"/> rows deep
+    /// straight below the stand or up to <see cref="MaxAside"/> columns aside, whether or not anything catches a fall in
+    /// it: walks never build platforms or blocks inside it (<see cref="PathOptions.NoBuild"/>). Null: none known.</summary>
+    public static TileRect? OpenColumn(ITileGrid g, TilePoint here)
+    {
+        foreach (int cx in Enumerable.Range(-MaxAside, 2 * MaxAside + 1).OrderBy(Math.Abs).Select(d => here.X + d))
+        {
+            int y = here.Y;
+            while (y - here.Y < MaxRows)
+            {
+                var a = g.Get(cx, y + 1);
+                var b = g.Get(cx + 1, y + 1);
+                bool open(TileInfo t) => t.Kind is TileKind.Air or TileKind.Platform or TileKind.Water or TileKind.Honey;
+                if (!open(a) || !open(b)) break;
+                y++;
+            }
+            if (y - here.Y >= MinGoalRows) return new TileRect(cx, here.Y - 2, cx + 1, y);
+        }
+        return null;
+    }
+
     private static ShaftFallPlan? Scan(ITileGrid g, int cx, int y0, TilePoint goal, int safeFall, out string why)
     {
         why = "";

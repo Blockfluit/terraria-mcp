@@ -1,7 +1,7 @@
 // Pure helpers of the engine test runner (run.mjs): coordinate translation, expectation checks. Tested by lib.test.mjs.
 
 const X_KEYS = new Set(["x", "x1", "x2"]);
-const Y_KEYS = new Set(["y", "y1", "y2", "to_y"]);
+const Y_KEYS = new Set(["y", "y1", "y2", "to_y", "from_y"]);
 
 /** Deep copy of `v` with every numeric x/x1/x2 shifted by ax and y/y1/y2 by ay (scenario coords are anchor-relative). */
 export function translate(v, ax, ay) {

@@ -713,6 +713,13 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
         options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook };
+        // Nothing is built inside a hellevator column (the ones dig_column made, and an open column under the stand).
+        if (_allowBuild && !EscapeBreath)
+        {
+            var keep = new List<TileRect>(ShaftColumns.All);
+            if (_goal.Y - here.Y >= ShaftFall.MinGoalRows && ShaftFall.OpenColumn(new GameTileGrid(p), here) is { } col) keep.Add(col);
+            if (keep.Count > 0) options = options with { NoBuild = keep };
+        }
         // Hanging on the hook (a hook move that latched somewhere else than planned): the plan goes on from the hang.
         if (HookGear.State(p).Tile is { } latched)
             options = options with { StartHook = latched, StartLeftPx = p.position.X, StartTopPx = p.position.Y };

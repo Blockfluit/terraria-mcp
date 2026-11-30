@@ -220,6 +220,26 @@ public sealed class RopeClimb
         if (feet > _bestRow) { _bestRow = feet; _stall = 0; }
         else if (++_stall > StallTicks) return Fail($"stopped going down the rope at row {feet}");
 
+        // A platform across the column just below (left in a shaft): off the rope above it and onto it. Sliding on with
+        // Down would pass through it, off the rope's end and into whatever lies below.
+        if (_leaving > 0)
+        {
+            // Jumped off the rope over a platform: nothing held until it lands (Down or Up would grab the rope again).
+            _leaving--;
+            Working = true;
+            return RopeStatus.Running;
+        }
+        if (LandOnPlatforms)
+            for (int r = feet + 1; r <= feet + 2; r++)
+                for (int c = x0; c <= x1; c++)
+                    if (g.Get(c, r).Kind == TileKind.Platform)
+                    {
+                        intent.Jump = true;
+                        _leaving = 75;
+                        Working = true; // not a moment for the caller's own swings
+                        return RopeStatus.Running;
+                    }
+
         // Building the stand over lava already (StopAbove): keep at it until landed on it (the platforms just placed
         // would otherwise hide the lava from the check below and the rope went on into it).
         if (_stopWhy != null) return StopAbove(k, g, ref intent, x0, x1, feet, _stopWhy);
@@ -257,6 +277,13 @@ public sealed class RopeClimb
         _darkTicks = 0;
         if (!FreeForRope(nt))
         {
+            // Liquid right under the rope's end: slide on to just above it (the check above then stops over it and
+            // builds the stand); the rope was hung ahead of the feet, so the feet may still be many rows up.
+            if (nt.Kind is TileKind.Water or TileKind.Honey or TileKind.Lava && PlatformsOk && feet + LiquidStopRows < next.Y)
+            {
+                intent.Down = k.VelY < SlowSlide && GrabRow(k) < rb;
+                return RopeStatus.Running;
+            }
             // Liquid, a hazard or furniture in the rope's column: hang here.
             return Fail($"can't hang the rope on through {next} ({nt.Kind})");
         }
@@ -284,6 +311,15 @@ public sealed class RopeClimb
         _stopWhy = why;
         _stall = 0;
         if (++_stopTicks > StallTicks) return Fail(why + " (couldn't place platforms to stand on)");
+        // The stand's row is fixed when the stop begins: the body still slides a row or two before it hangs still, and
+        // a stand that followed the feet ended in the liquid ("no spot for a platform": dig_column over a cave lake).
+        if (_standRow == int.MinValue) _standRow = feet + 1;
+        if (feet >= _standRow && !(g.Get(x0, feet + 1).IsStandable || g.Get(x1, feet + 1).IsStandable))
+        {
+            intent.Up = true; // slid past it: back up the rope
+            return RopeStatus.Running;
+        }
+        feet = _standRow - 1;
         // The rope ends above the feet (it is grabbed 8 px over the hitbox): hang it on down to the row under the feet
         // first, so the platform beside it has something to attach to. Without that every stand failed "no spot for a
         // platform" (engine 101-underworld-roof-deep-lava-sea: the rope stopped 3 rows above the lava sea).
@@ -316,11 +352,16 @@ public sealed class RopeClimb
         return RopeStatus.Running;
     }
 
+    /// <summary>A platform under the sliding body is a floor to get off the rope onto (dig_column / clear_column: it
+    /// is mined from there), not something to slide through.</summary>
+    public bool LandOnPlatforms { get; init; }
+    private int _leaving;
+
     /// <summary>The glue holds platforms: on lava / water below, <see cref="StopAbove"/> builds a stand.</summary>
     public bool PlatformsOk { get; init; }
     /// <summary>The cursor points at a cell to put a platform into (hold a platform).</summary>
     public bool WantsPlatform { get; private set; }
-    private int _stopTicks, _jumpTicks;
+    private int _stopTicks, _jumpTicks, _standRow = int.MinValue;
     private string? _stopWhy;
 
     /// <summary>Steer the hitbox left edge to <paramref name="target"/> at walking pace (a tile in ~6 ticks).</summary>

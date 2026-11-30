@@ -273,6 +273,24 @@ public sealed class PathFollower
 
     private PathStep? Current => _index < _steps.Count ? _steps[_index] : null;
 
+    private int _chainEnd = -1;
+
+    /// <summary>Drop-throughs passed in the air by a chained drop (for metrics/tests).</summary>
+    public int ChainedDrops { get; private set; }
+
+    /// <summary>The last DropThrough step of the run of DropThrough steps straight down from step <paramref name="i"/>
+    /// (same column, each at least 2 rows below the one before) that still ends within a safe fall of
+    /// <paramref name="fromY"/>: the body holds Down through the platforms between and lands on that one.</summary>
+    private int ChainEnd(int i, float fromY)
+    {
+        int limit = (SafeFall ?? 1000) - 1;
+        int j = i;
+        while (j + 1 < _steps.Count && _steps[j + 1].Kind == MoveKind.DropThrough && _steps[j + 1].Pos.X == _steps[j].Pos.X
+               && _steps[j + 1].Pos.Y - _steps[j].Pos.Y >= 2 && _steps[j + 1].Pos.Y - fromY <= limit)
+            j++;
+        return j;
+    }
+
     private FollowerOutput Finish(FollowerStatus status)
     {
         _terminal = status;
@@ -281,6 +299,7 @@ public sealed class PathFollower
 
     private void Advance()
     {
+        if (_index < _chainEnd && _steps[_index].Kind == MoveKind.DropThrough) ChainedDrops++;
         _prev = _steps[_index].Pos;
         _index++;
         _bestDist = float.MaxValue;
@@ -338,6 +357,8 @@ public sealed class PathFollower
         // Falling/jumping into water: the player sinks (no swimming without Flippers), so anywhere at or below
         // the planned entry point counts; the Swim steps that follow lift it back up.
         _ when BodyInLiquid(grid, s.Pos) => Math.Abs(k.X - Tx(s.Pos)) <= ArriveTolerance && k.Y >= s.Pos.Y - ArriveTolerance,
+        // A chained drop (ChainEnd): fallen through this step's platform with Down held, on the way to the next.
+        MoveKind.DropThrough when _index < _chainEnd && !k.OnGround && k.Y > s.Pos.Y + 0.25f && Math.Abs(k.X - Tx(s.Pos)) <= 0.75f => true,
         MoveKind.Jump or MoveKind.Fall when _airborne && Overshot(s, k) => true,
         // A stand run past on its own row (a carried landing beyond it, on the approach of the jump that follows).
         MoveKind.Walk or MoveKind.StepUp when Overshot(s, k) => true,
@@ -477,10 +498,18 @@ public sealed class PathFollower
                 return null;
 
             case MoveKind.DropThrough:
+                // A stack of platforms straight below (left in a shaft): one fall with Down held through all of them
+                // while the whole drop stays a safe fall, instead of landing and stopping on each (ChainEnd).
+                if (k.OnGround && _chainEnd < _index && step.Pos.X == prev.X) _chainEnd = ChainEnd(_index, k.Y);
                 if (k.OnGround && k.Y < step.Pos.Y - ArriveTolerance)
                 {
                     if (Aligned(Tx(prev), k)) intent.Down = true;
                     else Steer(Tx(prev), k, ref intent);
+                }
+                else if (_index < _chainEnd && !k.OnGround)
+                {
+                    intent.Down = true;
+                    Steer(Tx(step.Pos), k, ref intent);
                 }
                 else SteerInto(step.Pos, k, ref intent);
                 return null;

@@ -5,12 +5,12 @@ namespace LlmPlayer.Core.Gather;
 public enum ColumnStepKind { Done, Dig, Light, Wall, Scoop, Stop }
 
 /// <summary>What dig_column does with water/honey in or beside the column (the LLM's choice).
-/// <see cref="Stop"/>: stop and report. <see cref="Caisson"/>: wall it out — blocks placed into every wet cell of the
-/// rows ahead (the two side cells and the column's own cells) from the stand above before any of them is opened; the
-/// column's blocks are scooped dry through the block (buckets) and mined again, the side blocks stay as the shaft's
-/// wall. <see cref="Drain"/>: the same, but the side cells are scooped (buckets) until the body has run dry down to
-/// that row instead of being walled: the body is removed.</summary>
-public enum LiquidMode { Stop, Caisson, Drain }
+/// <see cref="Stop"/>: stop and report (films of 1-2 cells just fall down the column). <see cref="Caisson"/>: wall it
+/// out — blocks placed into every wet cell of the rows ahead (the two side cells and the column's own cells) from the
+/// stand above before any of them is opened; the column's blocks are scooped dry through the block (buckets) and mined
+/// again, the side blocks stay as the shaft's wall. A closed pocket that lies wholly within reach below the stand (at
+/// most <see cref="ColumnSpec.DrainTiles"/> tiles) is scooped away instead of walled when buckets are carried.</summary>
+public enum LiquidMode { Stop, Caisson }
 
 /// <summary>Why dig_column stopped before the next rows (each needs the LLM's decision, docs/playbooks/hellevator.md).</summary>
 public enum ColumnStop { Liquid, Lava, Drop, Protected, TooHard, Hazard, Dark }
@@ -22,11 +22,10 @@ public enum ColumnStop { Liquid, Lava, Drop, Protected, TooHard, Hazard, Dark }
 /// instead of stopping (a block placed into water keeps it inside; the side cells are never dug).</param>
 /// <param name="Liquid">See <see cref="LiquidMode"/> (WallLiquid alone = Caisson).</param>
 /// <param name="PlaceRows">Rows below the feet a block can be placed into from the stand (vanilla reach: 3).</param>
-/// <param name="WallLava">Lava in a side cell of the rows ahead is walled the same way (a block placed into it from the
-/// stand above, before the row is opened; the rock between is still there then), and lava further aside is left behind
-/// its rock. Lava in the column itself, or beside the body, still stops.</param>
+/// <param name="DrainTiles">Caisson: closed pockets up to this size wholly within reach are scooped away (0: never;
+/// the glue gives it when 2+ Empty Buckets are carried).</param>
 public readonly record struct ColumnSpec(int X, int Width, int ToY, int PickPower, int SafeFall, int LavaMargin = 2,
-    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, bool WallLava = false)
+    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, int DrainTiles = 0)
 {
     public LiquidMode Mode => Liquid != LiquidMode.Stop ? Liquid : WallLiquid ? LiquidMode.Caisson : LiquidMode.Stop;
 }
@@ -66,7 +65,7 @@ public static class ColumnPlanner
         if (f >= s.ToY) return new ColumnStep(ColumnStepKind.Done, Array.Empty<TilePoint>());
 
         var mode = s.Mode;
-        if ((mode != LiquidMode.Stop || s.WallLava) && Wet(g, s, here, mode) is { } wet) return wet;
+        if (mode != LiquidMode.Stop && Wet(g, s, here, mode) is { } wet) return wet;
         // Standing in or beside liquid: opening the floor drains it down the column (and onto the body).
         for (int r = f - 2; r <= f; r++)
         {
@@ -191,7 +190,7 @@ public static class ColumnPlanner
             }
         }
         if (Side(g, s, r, f) is { } side) return side;
-        if (!s.WallLava && LavaNear(g, s, r) is { } lv) return LavaStop(g, lv, $"beside row {r}");
+        if (LavaNear(g, s, r) is { } lv) return LavaStop(g, lv, $"beside row {r}");
         return null;
     }
 
@@ -203,14 +202,10 @@ public static class ColumnPlanner
         {
             var at = new TilePoint(c, r);
             var k = g.Get(at).Kind;
-            if (k == TileKind.Lava)
-            {
-                if (s.WallLava && r > f) { (walls ??= new()).Add(at); continue; }
-                return LavaStop(g, at, "touching the column");
-            }
+            if (k == TileKind.Lava) return LavaStop(g, at, "touching the column");
             if (k is TileKind.Water or TileKind.Honey)
             {
-                if (Film(g, at)) continue;
+                if (Film(g, at) || Puddle(g, s, at, f)) continue;
                 if (s.Mode != LiquidMode.Stop) { (walls ??= new()).Add(at); continue; }
                 return LiquidStop(g, at, c < s.X ? "flows in from the left" : "flows in from the right");
             }
@@ -222,7 +217,7 @@ public static class ColumnPlanner
     /// <summary>Rows below a column's air cell searched for liquid it would drop the body into ("floor over water").</summary>
     public const int FloorOverWater = 6;
     /// <summary>Water/honey cells of one body in the body's rows that are left alone as a puddle at the feet.</summary>
-    public static int PuddleCells(ColumnSpec s) => s.Width;
+    public static int PuddleCells(ColumnSpec s) => 2 * s.Width + 2;
 
     private static bool Wetting(TileKind k) => k is TileKind.Water or TileKind.Honey;
 
@@ -230,20 +225,20 @@ public static class ColumnPlanner
     /// puddle at the feet (it is never worth a stop; a block placed into it would only keep it for later).</summary>
     public static bool Film(ITileGrid g, TilePoint at) => LiquidBody.Measure(g, at, 16) is { Tiles: <= 2, OpenEdge: false, Kind: not TileKind.Lava };
 
-    /// <summary>Water/honey at the feet row only, at most the column's width of cells: the puddle that follows the
-    /// digger down (films, what the buckets left).</summary>
+    /// <summary>Water/honey no higher than the knees (the column's cells in the two lowest body rows and a film beside
+    /// them): the puddle that follows the digger down (films, what the buckets left). The head stays dry.</summary>
     private static bool Puddle(ITileGrid g, ColumnSpec s, TilePoint at, int f) =>
-        at.Y == f && LiquidBody.Measure(g, at, 64) is { } b && b.Tiles <= PuddleCells(s) && b.Top >= f && b.Kind != TileKind.Lava;
+        at.Y >= f - 1 && LiquidBody.Measure(g, at, 64) is { } b && b.Tiles <= PuddleCells(s) && b.Top >= f - 1 && !b.OpenEdge && b.Kind != TileKind.Lava;
 
     /// <summary>
-    /// Caisson / drain: the wet cells of the rows a block reaches from the stand (rows f+1..f+PlaceRows, columns
+    /// Caisson: the wet cells of the rows a block reaches from the stand (rows f+1..f+PlaceRows, columns
     /// x-1..x+w), before anything is opened. Blocks never let water move (a block placed into a water cell keeps the
     /// water inside it; measured in the engine), so the order only has to give every block a neighbour to attach to:
     /// <list type="bullet">
     /// <item>a column cell holding water/honey, or an open one with liquid within <see cref="FloorOverWater"/> rows
     /// under it (the floor over a cave lake), is plugged (the glue scoops the plug dry before it is mined again);</item>
-    /// <item>a side cell holding water/honey (also beside the body) is plugged (caisson) or, once the column cell
-    /// beside it is solid, scooped until it stays dry (drain);</item>
+    /// <item>a side cell holding water/honey (also beside the body) is plugged, or (a small closed pocket wholly in
+    /// reach, <see cref="ColumnSpec.DrainTiles"/>) scooped until it stays dry once the column cell beside it is solid;</item>
     /// <item>water in the column at the knees or the head (more than a puddle at the feet) is scooped.</item>
     /// </list>
     /// Null: nothing wet in reach (or only cells that can't be known yet: the usual plan lights them).
@@ -253,34 +248,33 @@ public static class ColumnPlanner
         int f = here.Y, x0 = s.X, x1 = s.X + s.Width - 1;
         var plugs = new List<TilePoint>();
         var scoops = new List<TilePoint>();
-        bool water = mode != LiquidMode.Stop;
         int last = Math.Min(f + s.PlaceRows, s.ToY + 1);
-        if (water)
-        {
-            // The body's rows: side cells first (they pour in right now), then the column's own water.
-            for (int r = f - 2; r <= f; r++)
-                foreach (int c in new[] { x0 - 1, x1 + 1 })
-                    if (Wetting(g.Get(c, r).Kind) && !Film(g, new TilePoint(c, r))) plugs.Add(new TilePoint(c, r));
-            for (int r = f - 2; r <= f; r++)
-                for (int c = x0; c <= x1; c++)
-                    if (Wetting(g.Get(c, r).Kind) && !Puddle(g, s, new TilePoint(c, r), f) && !Film(g, new TilePoint(c, r)))
-                        scoops.Add(new TilePoint(c, r));
-            for (int r = f + 1; r <= last; r++)
-                for (int c = x0; c <= x1; c++)
-                {
-                    var t = g.Get(c, r);
-                    if (Wetting(t.Kind)) { if (!Film(g, new TilePoint(c, r))) plugs.Add(new TilePoint(c, r)); }
-                    else if (t.Kind == TileKind.Air && !t.Rope && r > f + 1 && WaterUnder(g, c, r)) plugs.Add(new TilePoint(c, r));
-                }
-        }
+        // The body's rows: side cells first (they pour in right now), then the column's own water.
+        for (int r = f - 2; r <= f; r++)
+            foreach (int c in new[] { x0 - 1, x1 + 1 })
+                if (Wetting(g.Get(c, r).Kind) && !Film(g, new TilePoint(c, r)) && !Puddle(g, s, new TilePoint(c, r), f)) plugs.Add(new TilePoint(c, r));
+        for (int r = f - 2; r <= f; r++)
+            for (int c = x0; c <= x1; c++)
+                if (Wetting(g.Get(c, r).Kind) && !Puddle(g, s, new TilePoint(c, r), f) && !Film(g, new TilePoint(c, r)))
+                    scoops.Add(new TilePoint(c, r));
+        for (int r = f + 1; r <= last; r++)
+            for (int c = x0; c <= x1; c++)
+            {
+                var t = g.Get(c, r);
+                if (Wetting(t.Kind)) { if (!Film(g, new TilePoint(c, r))) plugs.Add(new TilePoint(c, r)); }
+                else if (t.Kind == TileKind.Air && !t.Rope && r > f + 1 && WaterUnder(g, c, r)) plugs.Add(new TilePoint(c, r));
+            }
         for (int r = f + 1; r <= last; r++)
             foreach (int c in new[] { x0 - 1, x1 + 1 })
             {
-                var k = g.Get(c, r).Kind;
-                if (k == TileKind.Lava) { if (s.WallLava) plugs.Add(new TilePoint(c, r)); continue; }
-                if (!water || !Wetting(k) || Film(g, new TilePoint(c, r))) continue;
-                if (mode == LiquidMode.Caisson) plugs.Add(new TilePoint(c, r));
-                else if (g.Get(c < x0 ? x0 : x1, r).IsSolid) scoops.Add(new TilePoint(c, r));
+                var at = new TilePoint(c, r);
+                if (!Wetting(g.Get(at).Kind) || Film(g, at)) continue;
+                // A closed pocket wholly within reach from here: scooped away once the column cell beside it is
+                // solid (rock or a plug), so nothing flows meanwhile. Anything deeper or open-edged is walled: the
+                // scooped water is evaporated at the feet, which only works above the body it came from.
+                bool small = s.DrainTiles > 0 && LiquidBody.Measure(g, at, s.DrainTiles + 1) is { OpenEdge: false } b && b.Tiles <= s.DrainTiles && b.Bottom <= last && b.Top > f;
+                if (!small) plugs.Add(at);
+                else if (g.Get(c < x0 ? x0 : x1, r).IsSolid) scoops.Add(at);
             }
         // The first block that has something to attach to (a block, platform or rope beside, above or below it).
         foreach (var p in plugs)
@@ -346,7 +340,13 @@ public static class ColumnPlanner
             {
                 var t = g.Get(c, y);
                 if (Standable(t)) return new Land(y, null, null);
-                if (LiquidBody.IsLiquid(t.Kind)) return new Land(y, null, new TilePoint(c, y));
+                if (LiquidBody.IsLiquid(t.Kind))
+                {
+                    // A film or the puddle on the floor below: landed in like air (its floor is the landing).
+                    if (LiquidBody.Measure(g, new TilePoint(c, y), 16) is { Tiles: <= 4, OpenEdge: false, Kind: not TileKind.Lava } small
+                        && small.Bottom - small.Top == 0) continue;
+                    return new Land(y, null, new TilePoint(c, y));
+                }
                 if (t.Kind is TileKind.Unknown or TileKind.Hazard) return new Land(y, new TilePoint(c, y), null);
             }
         return new Land(y0 + DropScan, new TilePoint(bx, y0 + DropScan), null);
