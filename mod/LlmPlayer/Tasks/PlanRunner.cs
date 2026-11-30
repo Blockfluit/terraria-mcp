@@ -36,6 +36,8 @@ public static class PlanRunner
     public static IReadOnlyList<PlanStep> RespawnSteps { get; set; } = Array.Empty<PlanStep>();
 
     /// <summary>A plan is running (not paused).</summary>
+    /// <summary>The running or paused plan (null when none): the on-screen queue list reads it.</summary>
+    public static CommandPlan? Active => _plan;
     public static bool Running => _plan is { Running: true };
     public static bool Paused => _plan is { Paused: true };
 

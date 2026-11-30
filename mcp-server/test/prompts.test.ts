@@ -99,7 +99,7 @@ describe("registerPrompts", () => {
     const notTools = new Set([
       "quick_heal_threshold", "heal_below", "retreat_below", "with_intermediates", "timeout_s", "timed_out",
       "control_changed", "took_damage", "player_died", "weapon_switch", "inventory_full", "time_budget",
-      "prepare_boss", "after_death", "user_has_control", "quick_heal", "auto_pickup", "too_hard", "stop_on", "pause_on",
+      "prepare_boss", "after_death", "user_has_control", "quick_heal", "auto_pickup", "too_hard", "stop_on", "pause_on", "damage_above",
       "life_below", "hostile_near", "if_version",
     ]);
     const unknown = [...words].filter((w) => !tools.has(w) && !notTools.has(w) && !params.has(w));

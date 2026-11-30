@@ -1,0 +1,61 @@
+# Playing efficiently — rules for the playing LLM
+
+How to play the real game (instance 0) fast and safely with the MCP tools. Collected from real play sessions; every
+rule below cost time or a life once. Read this before every play session, together with `.claude/play-journal.md`.
+
+## Keep the character moving while you think
+- **Batch reads.** Send independent reads in ONE message (e.g. `get_state` + `get_entities` + `get_inventory` +
+  `get_plan`) and think once over all results, instead of one read per turn. Prefer one `observe` call where the tool
+  exists.
+- **Queue actions with `run_plan`.** Whenever the next 2+ steps are obvious (walk → restock → walk back; build a piece →
+  clear enemies → next piece; a sell list), send them as one plan. The mod runs them back to back with no LLM pause.
+- **Think ahead.** While a plan runs, use short waits (`wait_for_task` with a small `timeout_s`, or `wake` early where
+  supported) and `edit_plan {append: [...]}` the next steps BEFORE the plan runs dry. The character should never stand
+  still waiting on you (idle was 12–22% of play time when this wasn't done).
+- **Plan settings that work:** `stop_on: ["life_below:0.4"]`; at most `pause_on: ["hostile_near:4"]` or
+  `["damage_above:120"]` — never `"hit"` or `hostile_near` above 5 (every slime pauses the plan). Give steps whose
+  failure doesn't matter `on_fail: "skip"`. Only list sell/use steps for items you really have.
+- **Visibility:** `loot_chest`, `mine` and `use_item` need the target in view (or seen before): put a `move_to` first.
+- **Starting any task cancels the current one** (a running plan too; `wait` is a task). Reflexes keep running.
+
+## Before a trip
+- Put coins and valuables you don't need into a town chest: a death drops coins (Classic keeps items).
+- Check `set_reflexes`: auto-defend on, weapon "Musket", ammo "Musket Ball", `reserve_ammo` for boss ammo (Hellfire,
+  Jester's), `fallback_weapon`, `quick_heal_threshold` 0.5 (0.75 while bridge-building in the Underworld),
+  `trash_when_full` for Dirt/Mud/Clay/Silt/Cobweb/Sandstone/Ash (not Acorn, not boss items), `on_respawn` = ONE
+  `move_to` step out of the spawn house with `defend:false` (never a plan that switches auto-defend off).
+  Re-check after every death or reload.
+- Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`).
+- Carry torches, platforms, rope, a pickaxe, an axe (`chop_tree` needs one), potions.
+- Travel home with the Magic Mirror (`use_item "Magic Mirror"`) or a Recall Potion — not by climbing.
+
+## Fighting
+- **Fight first:** when hostiles are near or hitting you, stop picking up / mining / walking and fight; collect drops
+  when the area is clear.
+- **Weapon:** the Musket is the most reliable ranged weapon pre-Hardmode (it kills Demons and Hellbats; Light's Bane
+  can't reach Demons, and melee lost to Queen Bee and the Wall of Flesh). Buy Musket Balls in bulk (Arms Dealer).
+- **Boss strategy `hold`** beat `kite` for Queen Bee (kiting wandered out of the jungle and enraged her). Fight on an
+  OPEN floor with head room: a cramped nook or a floor with holes lost two Queen Bee fights (dodge jumps blocked).
+  Fill floor holes with blocks before summoning; `check_biome` at the fight spot before Queen Bee.
+- Never raise `keep_distance` against the Wall of Flesh; never melee it. Follow `docs/bosses/*.md` "plan" sections.
+- Summon, then `attack` at once (it waits for the boss to arrive).
+- If a named ammo runs out, the attack ends while the boss lives: start the next attack (e.g. Musket) immediately.
+
+## Hazards (each one killed the bot once)
+- **Hellstone, Hellstone Brick, Meteorite burn** without an Obsidian Skin Potion or Obsidian Skull (30 life/s):
+  never stand on or press against them; drink Obsidian Skin (6 min) before Underworld work near them.
+- **Lava:** don't mine veins inside lava lakes; build bridges a few rows above lava; kill Fire Imps/Demons before the
+  next bridge piece; if you fall into lava without immunity, cancel everything and get out.
+- **Never idle at the Underworld roof** (enemies hit through it): go down and fight on open ground, or leave.
+- **Water:** move_to is breath-safe; never finish a bridge over water with solid blocks (it seals the surface).
+- **Suffocation:** falling Sand/Silt buries you (20 life/s); the dig-out reflex mines you free — don't mine the tile
+  that holds up sand above your own head.
+- **Traps:** Explosives and pressure plates in caves; Dead Man's Chests (trapped gold chests) — skip them.
+- **Encumbering Stone** blocks ALL pickups: trash it or put it in a chest.
+- Goblin Army: fight from open ground outside the protected house area, Musket + kite radius 40; a death respawns you
+  at the town bed.
+
+## Reporting
+- Log every inefficiency or bug (what you called, what happened, where, how long) to the coordinator's issues file,
+  and copy the full `get_metrics` flags list there every ~20 minutes.
+- Keep `.claude/play-journal.md` up to date: state, atlas of places found by fair play, lessons.
