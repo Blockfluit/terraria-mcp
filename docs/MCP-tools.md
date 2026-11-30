@@ -913,6 +913,55 @@ The character died. Recover and adjust before trying again. Fair play, always: u
 5. Say what you will change, then continue with the next step.
 ```
 
+### prompt: playbook-guide-voodoo-doll
+
+**Playbook: Getting a Guide Voodoo Doll (Wall of Flesh summon)**: Playbook "Getting a Guide Voodoo Doll (Wall of Flesh summon)": how players do it and the decision procedure with the tools (docs/playbooks/guide-voodoo-doll.md; also the get_playbook tool).
+
+Arguments: none.
+
+```text
+# Getting a Guide Voodoo Doll (Wall of Flesh summon)
+
+The Guide Voodoo Doll is the only way to summon the Wall of Flesh. It drops (100%) from a **Voodoo Demon** in the
+Underworld: a Demon carrying a doll, about 1 in 70 Underworld spawns. No special tool is needed — it is ordinary
+fighting with the existing tools; the only trick is WHERE the demon dies.
+
+## The one rule: kill it over solid ground
+The doll drops where the Voodoo Demon dies. Over lava it falls into the lava and — if the Guide is alive — summons
+the Wall of Flesh right there, before you are ready. So a Voodoo Demon must die over stone, ash or your bridge.
+- Auto-defend and `attack` already never shoot a Voodoo Demon while it is over lava (they wait until it flies over
+  solid ground). Don't override that with your own aim.
+- Voodoo Demons drift toward you, so standing over solid ground pulls them over solid ground.
+
+## Way 1 — wait on the bridge (passive, measured)
+Best once the Wall of Flesh bridge exists (see docs/bosses/wall-of-flesh.md):
+1. Stand on the bridge at least 40 tiles from either end (only stone under you, the lava far below).
+2. `set_reflexes {auto_defend:true, weapon:"Musket", ammo:"Musket Ball", quick_heal_threshold:0.6}`.
+3. Loop `wait {seconds:60}` (or a run_plan of several waits with `stop_on: ["life_below:0.4"]`).
+4. When a recent event reads `killed Voodoo Demon`, call `pick_up_items {items:["Guide Voodoo Doll"]}`.
+5. Mirror home to restock ammo/potions when low; come back.
+Measured in tests: 6 dolls in about 140 game minutes of waiting (30–60 minutes per doll is a fair budget), about 30
+Musket Balls and 40–110 damage taken per minute.
+
+## Way 2 — hunt (active, faster when the bridge isn't built yet)
+1. Walk the Underworld floor on solid ground (ash, the bridge, ruined houses' roofs — not Hellstone without Obsidian
+   Skin) with auto-defend on.
+2. Every so often check `get_entities` for a "Voodoo Demon".
+3. When one is visible: move under it onto solid ground (it follows you), then
+   `attack {target:<its entity id>, weapon:"Musket", ammo:"Musket Ball"}` — the attack holds fire while it is over
+   lava and shoots once it is over solid ground.
+4. After the kill: `pick_up_items {items:["Guide Voodoo Doll"]}` at once (Demons and Fire Imps keep coming).
+Batch it: a run_plan of "move_to next stretch → wait 30 s" steps covers ground while auto-defend fights; append more
+stretches before the plan runs dry.
+
+## Keep the doll safe
+- Never carry it near lava you might fall into, never `drop_item` it except for the summon, and leave it unfavorited
+  only for the throw. Remove it from any `trash_when_full` list.
+- The Guide must be alive when you throw it (`check_housing`). Throwing it kills the Guide (he returns later).
+- A lost Wall of Flesh fight costs the doll: get one, then make sure the bridge and kit are ready before the throw.
+
+```
+
 ### prompt: playbook-hellevator
 
 **Playbook: hellevator (a straight shaft to the Underworld)**: Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool).
