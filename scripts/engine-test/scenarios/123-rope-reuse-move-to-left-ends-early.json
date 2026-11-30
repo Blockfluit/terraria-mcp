@@ -96,18 +96,22 @@
    "method": "inspect",
    "params": {
     "x": 1,
-    "y": 40
+    "y": 55
    },
-   "print_reply": true,
+   "expect_reply": {
+    "tile": null
+   },
    "wait": false
   },
   {
    "method": "inspect",
    "params": {
     "x": 0,
-    "y": 40
+    "y": 55
    },
-   "print_reply": true,
+   "expect_reply": {
+    "tile": "Rope"
+   },
    "wait": false
   }
  ],

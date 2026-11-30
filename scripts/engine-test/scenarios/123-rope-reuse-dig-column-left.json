@@ -10,28 +10,28 @@
    "x1": -16,
    "y1": -14,
    "x2": 18,
-   "y2": 42,
+   "y2": 78,
    "tile": "Obsidian"
   },
   {
    "x1": -14,
    "y1": -12,
    "x2": 16,
-   "y2": 40,
+   "y2": 76,
    "clear": true
   },
   {
    "x1": -14,
    "y1": 0,
    "x2": 16,
-   "y2": 40,
+   "y2": 76,
    "tile": "Stone"
   },
   {
    "x1": -14,
    "y1": 0,
    "x2": 16,
-   "y2": 40,
+   "y2": 76,
    "wall": "Stone"
   },
   {
@@ -108,18 +108,11 @@
    "method": "inspect",
    "params": {
     "x": 1,
-    "y": 40
+    "y": 55
    },
-   "print_reply": true,
-   "wait": false
-  },
-  {
-   "method": "inspect",
-   "params": {
-    "x": 0,
-    "y": 40
+   "expect_reply": {
+    "tile": null
    },
-   "print_reply": true,
    "wait": false
   }
  ],

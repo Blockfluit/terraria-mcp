@@ -239,12 +239,15 @@ public static class Reflexes
             StopFire();
             return true;
         }
+        // The two fall rescues are one decision (FallRescueChoice): the rope catch or the hook, never taking turns.
+        var rescueWay = FallRescueWay.None;
+        using (Observe.Perf.Measure("reflex.fall_rescue")) rescueWay = FallRescueDecide(p);
         // Falling to death past a rope (a missed grab, a rope that ended, knocked off): steer onto it and hold Up.
         using (Observe.Perf.Measure("reflex.rope_catch"))
-            if (RopeCatchTick(p, task)) return true;
+            if (RopeCatchTick(p, task, rescueWay != FallRescueWay.Hook)) return true;
         // Falling to death / into lava, or in lava, with a grappling hook equipped: hook the nearest bridge tile in reach.
         using (Observe.Perf.Measure("reflex.grapple"))
-            if (GrappleTick(p, task)) return true;
+            if (GrappleTick(p, task, rescueWay != FallRescueWay.Rope)) return true;
         // In a lava sea with lava immunity (knocked off the hellbridge): walk out (pillar up) onto dry ground.
         using (Observe.Perf.Measure("reflex.lava_escape"))
             if (phase != TaskPhase.Busy && LavaEscapeTick(p, task)) return true;
@@ -1286,8 +1289,44 @@ public static class Reflexes
     /// (a missed grab from the rim). Runs until the body stops falling (on the rope, or landed). True while it owns the
     /// controls.
     /// </summary>
-    private static bool RopeCatchTick(Player p, IGameTask<GameCtx>? task)
+    private static readonly FallRescueChoice RescueChoice = new();
+
+    /// <summary>
+    /// Which fall rescue may act this tick (<see cref="FallRescueChoice"/>). Seen in play at a roped shaft's top with a
+    /// hook equipped: the hook rescue pulled the body back to the wall, it fell again past the rope, the rope catch
+    /// steered to the rope, the hook fired again, and move_to looped. A latched or flying hook keeps the rescue until
+    /// released; else a fatal fall past a catchable rope is the rope's and the hook stays in; the choice is kept while
+    /// in the air.
+    /// </summary>
+    private static FallRescueWay FallRescueDecide(Player p)
     {
+        bool airborne = p.velocity.Y != 0f && !p.pulley;
+        bool hookBusy = false, catchable = false, fatal = false;
+        if (HasHook(p))
+        {
+            var hook = LlmPlayer.Nav.HookGear.State(p);
+            hookBusy = hook.Latched || hook.Flying || Rescue.State != GrappleRescue.Phase.Idle;
+        }
+        if (airborne && p.velocity.Y > 0f && !p.mount.Active && !p.dead)
+        {
+            fatal = _ropeCatchCol != null || FatalFall(p, ignoreRope: true);
+            if (fatal)
+            {
+                var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+                catchable = _ropeCatchCol != null || RopeCatch.Column(new Observe.GameTileGrid(p), k) != null;
+            }
+        }
+        return RescueChoice.Decide(new FallRescueInputs(airborne, fatal, catchable, hookBusy, p.lavaWet));
+    }
+
+    private static bool RopeCatchTick(Player p, IGameTask<GameCtx>? task, bool allowed)
+    {
+        // The hook's turn (latched, flying, or kept for this fall): no steering to the rope.
+        if (!allowed)
+        {
+            _ropeCatchCol = null;
+            return false;
+        }
         if (p.velocity.Y <= 0f || p.mount.Active || p.dead || (_ropeCatchCol != null && p.pulley))
         {
             if (_ropeCatchCol != null)
@@ -1318,8 +1357,10 @@ public static class Reflexes
     /// <summary>Knocked off the bridge (a fall that ends in lava or fatally) or already in lava, with a grappling hook
     /// equipped (<see cref="GrappleRescue"/>): hook the nearest bridge tile in reach, get pulled up, jump onto it. Runs
     /// over every task (the fight too). True while it owns the controls.</summary>
-    private static bool GrappleTick(Player p, IGameTask<GameCtx>? task)
+    private static bool GrappleTick(Player p, IGameTask<GameCtx>? task, bool allowed)
     {
+        // The rope's turn (a rope to catch on this fall): no new throw; a rescue under way finishes.
+        if (!allowed && Rescue.State == GrappleRescue.Phase.Idle && !p.lavaWet) return false;
         if (!HasHook(p) || p.mount.Active)
         {
             if (Rescue.State != GrappleRescue.Phase.Idle) Rescue.Reset();
@@ -1435,6 +1476,7 @@ public static class Reflexes
         _lastTask = null;
         CancelEscape();
         Rescue.Reset();
+        RescueChoice.Reset();
         _ropeCatchCol = null;
         if (_lavaEscape != null && Main.LocalPlayer is { active: true }) _lavaEscape.OnCancel(GameCtx.ForLocalPlayer());
         _lavaEscape = null;
