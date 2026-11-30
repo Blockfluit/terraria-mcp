@@ -1,6 +1,6 @@
 {
  "name": "wall of flesh, real kit, summoned with the doll from the bridge's end: Musket first, the Beenades once the wall is over the bridge",
- "why": "The whole fight as instance 0 will run it (docs/bosses/wall-of-flesh.md, 'Plan with the real kit'): the Guide alive, the Guide Voodoo Doll thrown off the bridge's edge-side end (drop_item direction), attack with the Musket for 20 s, then attack again with weapon Beenade (attack falls back to the Musket by itself when they are gone). Why two calls: thrown at once the Beenades land in the lava beyond the bridge's end, where the wall still is, and a Beenade that explodes in lava releases no bees (13 thrown at the start took 3% of the wall's life; thrown once the wall is over the stone, ~30%). Real kit as scenario 135; variants 13 Beenades (in stock) and 32 (+19 from the Bee Wax and Grenades).",
+ "why": "The whole fight as instance 0 will run it (docs/bosses/wall-of-flesh.md, 'Plan with the real kit'): the Guide alive, the Guide Voodoo Doll thrown off the bridge's edge-side end (drop_item direction), attack with the Musket for 20 s, then attack again with weapon Beenade (attack falls back to the Musket by itself when they are gone). Why two calls: thrown at once the Beenades land in the lava beyond the bridge's end, where the wall still is, and a Beenade that explodes in lava releases no bees (13 thrown at the start took 3% of the wall's life; thrown once the wall is over the stone, ~30%). The kit as scenario 135 plus what was added since: 32 Beenades, Cloud in a Bottle, 11 Healing Potions, 775 Musket Balls; a variant with 13 Beenades.",
  "anchor": {
   "dx": 0,
   "above_bottom": 110
@@ -95,7 +95,7 @@
    },
    {
     "name": "Musket Ball",
-    "count": 513
+    "count": 775
    },
    {
     "name": "Hellfire Arrow",
@@ -107,15 +107,15 @@
    },
    {
     "name": "Wooden Arrow",
-    "count": 5
+    "count": 481
    },
    {
     "name": "Beenade",
-    "count": 13
+    "count": 32
    },
    {
     "name": "Lesser Healing Potion",
-    "count": 60
+    "count": 72
    },
    {
     "name": "Bottled Honey",
@@ -137,6 +137,10 @@
     "count": 135
    },
    {
+    "name": "Healing Potion",
+    "count": 11
+   },
+   {
     "name": "Guide Voodoo Doll"
    }
   ],
@@ -146,7 +150,8 @@
    "Ancient Shadow Greaves",
    "Shackle",
    "Hermes Boots",
-   "Aglet"
+   "Aglet",
+   "Cloud in a Bottle"
   ],
   "hook": "Grappling Hook",
   "life_max": 400,
@@ -241,9 +246,8 @@
  },
  "bench_items": [
   "Musket Ball",
-  "Hellfire Arrow",
-  "Jester's Arrow",
   "Beenade",
+  "Healing Potion",
   "Lesser Healing Potion",
   "Bottled Honey"
  ],
@@ -251,10 +255,16 @@
   "repeat": 5,
   "variants": [
    {
-    "label": "13 Beenades after 20 s"
+    "label": "32 Beenades after 20 s"
    },
    {
-    "label": "32 Beenades after 20 s",
+    "label": "32 Beenades after 20 s, natural spawns on",
+    "setup": {
+     "no_spawns": false
+    }
+   },
+   {
+    "label": "13 Beenades after 20 s",
     "setup": {
      "items": [
       {
@@ -274,7 +284,7 @@
       },
       {
        "name": "Musket Ball",
-       "count": 513
+       "count": 775
       },
       {
        "name": "Hellfire Arrow",
@@ -286,15 +296,15 @@
       },
       {
        "name": "Wooden Arrow",
-       "count": 5
+       "count": 481
       },
       {
        "name": "Beenade",
-       "count": 32
+       "count": 13
       },
       {
        "name": "Lesser Healing Potion",
-       "count": 60
+       "count": 72
       },
       {
        "name": "Bottled Honey",
@@ -316,15 +326,13 @@
        "count": 135
       },
       {
+       "name": "Healing Potion",
+       "count": 11
+      },
+      {
        "name": "Guide Voodoo Doll"
       }
      ]
-    }
-   },
-   {
-    "label": "13 Beenades after 20 s, natural spawns on",
-    "setup": {
-     "no_spawns": false
     }
    }
   ]

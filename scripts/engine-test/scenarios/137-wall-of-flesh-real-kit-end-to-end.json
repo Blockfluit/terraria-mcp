@@ -1,6 +1,6 @@
 {
- "name": "wall of flesh, real kit end to end: build 1400 tiles of Stone Block without buff potions, doll, Musket then 13 Beenades",
- "why": "The plan for instance 0 in one run (docs/bosses/wall-of-flesh.md, 'Plan with the real kit'): the character as it is after Queen Bee (400 life, 18 defense, Hermes Boots, Grappling Hook equipped, 60 Lesser Healing Potions + 6 Bottled Honey, no buff potion drunk), Musket + 1513 Musket Balls (513 in stock + 1000 bought), natural Underworld spawns. build_platforms Stone Block clear_above 3, 200 tiles at a time from an ash pillar (the shaft's foot, middle side) toward the world's edge over a lava sea 22 rows below, auto-defend with the Musket, quick heal 0.75; a Guide (spawned) and the doll thrown off the bridge's end; attack with the Musket for 20 s, then with the 13 Beenades (attack falls back to the Musket). Read: builds completed, deaths (a build death costs a respawn, not the doll), damage and potions, Musket Balls used, the fight.",
+ "name": "wall of flesh, real kit end to end: build 1400 tiles of Stone Block without buff potions, doll, Musket then 32 Beenades",
+ "why": "The plan for instance 0 in one run (docs/bosses/wall-of-flesh.md, 'Plan with the real kit'): the character as it is after Queen Bee (400 life, 18 defense, Hermes Boots, Grappling Hook equipped, Cloud in a Bottle, 11 Healing + 72 Lesser Healing Potions + 6 Bottled Honey, no buff potion drunk), Musket + 1775 Musket Balls (775 in stock + 1000 bought), natural Underworld spawns. build_platforms Stone Block clear_above 3, 200 tiles at a time from an ash pillar (the shaft's foot, middle side) toward the world's edge over a lava sea 22 rows below, auto-defend with the Musket, quick heal 0.75; a Guide (spawned) and the doll thrown off the bridge's end; attack with the Musket for 20 s, then with the 32 Beenades (attack falls back to the Musket). Read: builds completed, deaths (a build death costs a respawn, not the doll), damage and potions, Musket Balls used, the fight.",
  "anchor": {
   "dx": 0,
   "above_bottom": 110
@@ -100,15 +100,15 @@
    },
    {
     "name": "Wooden Arrow",
-    "count": 5
+    "count": 481
    },
    {
     "name": "Beenade",
-    "count": 13
+    "count": 32
    },
    {
     "name": "Lesser Healing Potion",
-    "count": 60
+    "count": 72
    },
    {
     "name": "Bottled Honey",
@@ -130,11 +130,15 @@
     "count": 135
    },
    {
+    "name": "Healing Potion",
+    "count": 11
+   },
+   {
     "name": "Guide Voodoo Doll"
    },
    {
     "name": "Musket Ball",
-    "count": 514
+    "count": 776
    },
    {
     "name": "Stone Block",
@@ -147,7 +151,8 @@
    "Ancient Shadow Greaves",
    "Shackle",
    "Hermes Boots",
-   "Aglet"
+   "Aglet",
+   "Cloud in a Bottle"
   ],
   "hook": "Grappling Hook",
   "life_max": 400,
@@ -340,6 +345,7 @@
   "Musket Ball",
   "Beenade",
   "Stone Block",
+  "Healing Potion",
   "Lesser Healing Potion",
   "Bottled Honey"
  ],

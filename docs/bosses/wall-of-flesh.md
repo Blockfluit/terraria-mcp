@@ -8,6 +8,9 @@ Underworld was looked at.
 
 ## TL;DR
 
+**Current plan: [Plan with the real kit](#plan-with-the-real-kit)** (400 life, Hermes Boots, 32 Beenades). The points below
+are the earlier 200-life measurements.
+
 - **Hellbridge**: one straight row of **Stone Block**, **~1400 tiles long**, running from the summon spot **toward
   the world's middle**, low over the Underworld floor, 3+ free rows above it. Every killing fight used 1090-1190 tiles
   of bridge. Build it with `build_platforms {item: "Stone Block", clear_above: 3}` in 200-tile pieces.
@@ -35,6 +38,139 @@ Underworld was looked at.
   back died to Bone Serpents). Over lava the build never stands on the newest tile; auto-defend shoots Demons first and
   dodges sickles. **Obsidian Skin + Ironskin + a Calming Potion** for every piece, quick heal 0.75: with Obsidian Skin
   0 deaths in 12 single-piece runs; Calm cut a piece's damage from ~250 to ~66 and its time by a third.
+
+## Plan with the real kit
+
+Measured in test instance 1 with the character as it is after Queen Bee: 400 life, 18 defense (Ancient Gold Helmet,
+Ancient Shadow Scalemail + Greaves), Shackle, Hermes Boots, Aglet, Cloud in a Bottle, Grappling Hook; Musket,
+Platinum Bow, Bee Keeper, 32 Beenades, 11 Healing + 72 Lesser Healing Potions + 6 Bottled Honey; **no buff potion
+drunk**. Scenarios `135`-`138`; the scene is scenario 40's (stone bridge 22 rows over a lava sea) inside a Lihzahrd
+Brick frame. This section replaces the TL;DR above and "The plan for instance 0" below wherever they differ (those
+were measured at 200 life without boots).
+
+### The plan
+
+1. **Buy 1000 Musket Balls** (Arms Dealer, 60 silver; 1775 with the 775 in stock). Nothing else is needed: no
+   Hellstone, no Grenades (the 32 Beenades are enough), no potions to brew. Put the gold in a chest before going down
+   (a death drops coins). Optional, only because the ingredients are in stock: one Ironskin (Bottled Water + Daybloom +
+   Iron Ore at the Bottle) and the one Obsidian Skin, both drunk just before the doll is thrown.
+2. **Bridge**: one row of **Stone Block, 1400 tiles**, `build_platforms {item: "Stone Block", clear_above: 3}` in 7
+   pieces of 200, a few tiles above the highest lava in the open Underworld air (lower is better: the Hungry reach
+   less far), 3 free rows above it. **Start at the arrival point (the shaft's foot) and build toward the NEARER
+   world edge** (left if you are left of the world's middle, x 4200): the last piece then ends at the summon spot, and
+   the fight runs back toward the shaft. Before it: `set_reflexes {auto_defend: true, weapon: "Musket", ammo:
+   "Musket Ball", quick_heal_threshold: 0.75}`, Grappling Hook equipped. One piece takes ~105-120 game s, the whole
+   build 12-14 game minutes; 1400 Stone Block, no platforms; ~250-470 Musket Balls and 1-10 potions. With the Magic
+   Mirror the build can be split over trips (heal at the Nurse, restock): it need not be one session.
+3. **Guide Voodoo Doll**: stand on the finished bridge at least 40 tiles from either end with auto-defend on and
+   `wait {seconds: 60}` in a loop. Voodoo Demons are rare; over the bridge only stone is under one, so auto-defend
+   shoots it (over lava it holds fire) and the doll falls onto the stone. When a recent event says
+   `killed Voodoo Demon`: `pick_up_items {items: ["Guide Voodoo Doll"]}`. Budget **30-60 game minutes** of waiting
+   (one doll per ~23 minutes on average), ~80 damage and ~30 Musket Balls a minute: go home with the Mirror when
+   potions or balls run low and come back. A Voodoo Demon seen during the build counts too.
+4. **Check before the throw**: the Guide alive (`check_housing`), life full and no Potion Sickness, ≥ 300 Musket
+   Balls, the 32 Beenades, 10+ healing potions, you on the bridge's **very last tile at the edge-side end**
+   (`move_to` tolerance 0), the doll in a normal (not favorited) slot.
+5. **Summon and fight** (three calls, the second right after the wall shows in `get_state`):
+
+```json
+drop_item {"item": "Guide Voodoo Doll", "direction": "left"}
+attack {"target": "boss", "weapon": "Musket", "ammo": "Musket Ball", "strategy": "auto", "kill_minions": true,
+        "heal_below": 0.75, "retreat_below": 0, "arena": {"x1": BRIDGE_LEFT, "x2": BRIDGE_RIGHT}}
+wait_for_task {"timeout_s": 20}
+attack {"target": "boss", "weapon": "Beenade", "strategy": "auto", "kill_minions": true,
+        "heal_below": 0.75, "retreat_below": 0, "arena": {"x1": BRIDGE_LEFT, "x2": BRIDGE_RIGHT}}
+wait_for_task {"timeout_s": 300}
+```
+
+   (`"direction": "right"` when the edge-side end is the right one.) The second attack replaces the first without a
+   gap; when the Beenades are gone it goes on with the Musket by itself. Leave `keep_distance` at its default.
+   If no wall shows within ~10 s of the throw: the doll landed on the bridge (`pick_up_items`, step onto the last
+   tile, throw again) or the Guide is dead.
+
+Why the Beenades come second: thrown at once they land in the lava beyond the bridge's end, where the wall still
+is, and a Beenade that explodes in lava releases no bees (13 thrown at the start took 3% of the wall's life). After
+~20 s you have run 80+ tiles and the wall is over the stone.
+
+### What to expect
+
+| Flow (doll thrown from the bridge's end) | Runs | Kills | Kill time s | Bridge used | Damage taken | Potions | Ammo |
+|---|---|---|---|---|---|---|---|
+| **Musket 20 s, then 32 Beenades, then Musket** | 15 | **15** | ~118 | ~870-1100 | 137-343 | 1-2 | ~195 balls, 32 Beenades |
+| Musket 20 s, then 13 Beenades, then Musket | 14 | 14 | ~127 | ~900-1175 | 143-336 | 0-2 | ~220 balls |
+| Musket only | 5 | 5 | 157 | 1200-1291 | 199-314 | 1-2 | 277 balls |
+| 13 Beenades from the first second (wasted in the lava; the first `137` round) | 3 | 3 | ~150 | 1134-1174 | 195-380 | 1-2 | - |
+
+Times and bridge used include the first 20 s (~110 tiles). So **32 Beenades are enough**: they are a bonus (40 s
+and ~250 tiles of bridge), the Musket wins by itself; 13 would do nearly as well. Fight-only
+benchmark (`135`, the wall summoned by dev over a bridge that also runs behind the player, 5 runs a row, natural
+spawns off unless noted; kit then: 13 Beenades, 60 Lesser + 6 Honey, no Cloud in a Bottle):
+
+| Variant | Kills | Kill time s | Bridge used | Damage taken | Potions | Ammo used |
+|---|---|---|---|---|---|---|
+| Musket, keep_distance 44 (default), kill_minions, heal 0.75 | 5/5 | 160 | 1209-1307 | 277 | 1.0 | 282 balls |
+| the same, natural spawns on | 5/5 | 159 | 1117-1307 | 254 | 1.2 | 279 |
+| keep_distance 36 / with spawns | 5/5, 5/5 | 149 / 156 | 1088-1192 / 1088-1348 | 249 / 296 | 1.0 / 1.6 | 264 / 276 |
+| keep_distance 28 | 5/5 | 157 | 1113-1234 | 206 | 1.2 | 277 |
+| **keep_distance 52** | **3/5** | 222 | 1691-1743 | 503 | 2.0 | 305 |
+| kill_minions off | 5/5 | 154 | 1158-1234 | 388 | 1.8 | 269 |
+| heal_below 0.5 / 0.9 | 5/5, 5/5 | 157 / 160 | 1125-1302 | 320 / 328 | 0.6 / 2.0 | 276 / 281 |
+| strategy kite | 5/5 | 154 | 1105-1248 | 343 | 1.6 | 272 |
+| + Ironskin / with spawns | 5/5, 5/5 | 156 / 163 | 1117-1306 | 195 / 205 | 0.4 / 1.0 | 276 / 287 |
+| Platinum Bow: 87 Hellfire, 40 Jester's, then Musket | 5/5 | 176 | 1299-1459 | 286 | 1.4 | 127 arrows + 205 balls |
+| 13 Beenades, then Musket (4 rows, two with spawns) | 18/18 | 122 | 880-1091 | 265 | 1.1 | 210 balls |
+| 32 Beenades, then Musket (2 rows, one with spawns) | 10/10 | 106 | 783-1014 | 231 | 1.1 | 170 |
+| 50 / 100 / 200 Beenades, then Musket | 5/5 each | 99 / 87 / 61 | 771-882 / 691-779 / 458-467 | 250 / 207 / 100 | 1.0 / 1.0 / 0.6 | 150 / 104 / 9 balls |
+| **Bee Keeper** (melee) | **0/5** | - | - | died, wall at 93-100% | - | - |
+
+- **The fight is safe with this kit**: every one of 137 fights was won with the Musket, a bow or Beenades at keep_distance 28-44
+  (damage 140-480 of 400 life + 1-2 potions). Ironskin takes a quarter off the damage; heal settings and kite change
+  nothing; kill_minions on saves ~100 damage. There is no eyes-or-mouth option: attack always shoots a visible eye
+  (defense 0) before the mouth.
+- **Never raise keep_distance**: at 52 the wall is off screen most of the time (2 of 5 lost at the bridge's end
+  after 1740 tiles). **Never melee** (Bee Keeper: nothing hit).
+- The bow is slower than the Musket even with Hellfire Arrows; the 8 Hellstone Bars are better kept (Molten Fury
+  needs 15). More Beenades than 32 would need more Queen Bee kills (Bee Wax): not worth it.
+- **Lava under the bridge**: no fight touched it (0 lava ticks), so Obsidian Skin changes nothing in the fight; it
+  matters for the build (see below).
+- **Bug fixed here**: with Hermes Boots the runner counted the wall at 17 mph (below 10% life) as "as fast as the
+  player" and ran without stopping: 350 tiles ahead, out of sight, never shooting, to the bridge's end, where it died
+  with the wall at 4-5% (2 of 3 fights before the fix, 1900 tiles used). `WallRunner.Plan` now takes the real top
+  speed.
+
+End to end (`137`: build 1400 tiles in 7 pieces over a lava sea with natural spawns and **no buff potion**, the
+doll, the fight as above):
+
+| Round | Runs | Builds finished | Whole run s | Damage (build + fight) | Potions | Musket Balls | Fight |
+|---|---|---|---|---|---|---|---|
+| **1400 tiles, today's kit, Musket then 32 Beenades** (merged feat/v1) | 5 | **5** | 800-915 | 825-1652 | 1-9 Healing | 432-604 | **5 kills**, ~117 s, ~900-990 tiles |
+| 1300 tiles, the kit before (13 Beenades thrown at once, 60 Lesser + 6 Honey) | 5 | 4 | 870-960 | 1247-1889 | 5-10 | 614-742 | 3 kills, ~150 s; 1 throw brought no wall |
+
+So **9 of 10 builds finished without any buff potion** (the death: knocked off into the lava sea by a Bone Serpent
+in piece 4, 101 ticks in lava) and every fight that started was won (8 of 8).
+
+Doll farm (`138`: waiting on the middle of a 400-tile bridge, auto-defend Musket, natural spawns, the Guide alive):
+no doll in 5 × 10 minutes (347 kills), then 1, 3 and 2 dolls in three 30-minute runs: **6 dolls in ~140 game
+minutes**. Damage 40-110 a minute (Demon Sickles first), ~30 Musket Balls a minute; one 30-minute run died at minute
+29 with its 999 balls gone, so leave before that. No doll ever fell into the lava and no wall came. A Voodoo Demon
+spawned over the bridge: 6 of 6 killed by auto-defend with the doll left on the stone.
+
+### Risks
+
+- **The fight can't be left**: Horrified within 120 tiles of the wall; leaving the Underworld or falling 2.5 tiles
+  behind it means The Tongue (pulled into the mouth); a Magic Mirror or Recall Potion kills ("tried to escape") or
+  is pulled back, and `use_item` refuses them. At the world's edge the wall despawns and kills every Horrified
+  player: with 1400 tiles of bridge the fight is over long before.
+- **The end of the bridge**: when it runs out the wall is on you within ~10 s (50 a touch plus the Hungry). 1400
+  tiles leave 400+ in reserve with the Beenades and ~100 with the Musket alone.
+- **Losing costs the doll**, i.e. another 30-60 minutes of waiting for a Voodoo Demon. The Guide dies at the summon
+  whatever happens (not because you die) and comes back by day once the wall is gone; half the carried coins drop.
+- **The build** is where deaths happen, and they are cheap (respawn, Mirror, walk back; the bridge stays, the doll
+  isn't thrown yet): see the table. A knock-off into a lava sea is deadly without Obsidian Skin; the Grappling Hook
+  reflex pulls back onto the bridge when it is within reach.
+- **A throw that brings no wall**: 2 of ~45 scenario throws (both with natural spawns on; not reproduced in 16 more).
+  Check `get_state` after the throw as in step 5.
+- The real Underworld's shape is unknown: over ash instead of a lava sea the build is much safer than measured here.
 
 ## The boss (Classic, 1.4.4)
 
