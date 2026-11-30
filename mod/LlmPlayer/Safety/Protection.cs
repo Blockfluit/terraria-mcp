@@ -1,4 +1,5 @@
 using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Interact;
 using LlmPlayer.Bridge;
 using LlmPlayer.Config;
 using LlmPlayer.Observe;
@@ -19,11 +20,10 @@ public static class Protection
 {
     public const int RefreshTicks = 600;
 
-    private static readonly List<Rectangle> Rooms = new();
-    private static readonly List<string> RoomOwners = new();
+    private static readonly List<HouseRoom> Rooms = new();
     private static int _ticksUntilRefresh;
 
-    public static IReadOnlyList<Rectangle> HouseRooms => Rooms;
+    public static IReadOnlyList<HouseRoom> HouseRooms => Rooms;
 
     public static bool IsProtected(int x, int y)
     {
@@ -31,8 +31,15 @@ public static class Protection
         var tile = Main.tile[x, y];
         if (tile.HasTile && TileClass.IsProtectedTile(tile)) return true;
         if (SupportRules.SupportsProtectedObject(IsProtectedObject, x, y)) return true;
+        if (tile.HasTile && IsAreaExempt(tile)) return false;
         return IsProtectedArea(x, y);
     }
+
+    /// <summary>Objects the spawn / NPC-house areas don't protect: the player's own tombstones (seen in play: graves
+    /// around town blocked chest and house spots and couldn't be mined) and world loot (pots, life crystals, life fruit,
+    /// the sword in stone: breaking one never harms a house). Their supporting blocks stay protected by area.</summary>
+    public static bool IsAreaExempt(Tile tile) =>
+        tile.TileType == Terraria.ID.TileID.Tombstones || LlmPlayer.Core.Observe.Valuables.IsBreakableLoot(tile.TileType, tile.TileFrameX);
 
     /// <summary>Location-based part only (spawn radii and NPC houses), ignoring what's on the tile.</summary>
     public static bool IsProtectedArea(int x, int y)
@@ -45,9 +52,20 @@ public static class Protection
             if (p != null && p.SpawnX >= 0 && p.SpawnY >= 0 && Within(x, y, p.SpawnX, p.SpawnY, r)) return true;
         }
         foreach (var room in Rooms)
-            if (x >= room.Left && x < room.Right && y >= room.Top && y < room.Bottom) return true;
+            if (room.Contains(x, y)) return true;
         return false;
     }
+
+    /// <summary>The housed NPC room covering (x,y), or null.</summary>
+    public static HouseRoom? RoomAt(int x, int y)
+    {
+        foreach (var room in Rooms)
+            if (room.Contains(x, y)) return room;
+        return null;
+    }
+
+    /// <summary>"(x,y) is protected: <see cref="Explain"/>" for refusals, falling back to the generic rule list.</summary>
+    public static string Why(int x, int y) => Explain(x, y) ?? "is protected (furniture, station, door, NPC house or near spawn)";
 
     /// <summary>
     /// Which protection rule covers (x,y), in words ("is a Work Bench (crafting station)", "holds up the Sunflower at
@@ -67,6 +85,7 @@ public static class Protection
                 var (ox, oy) = TileClass.ObjectOrigin(x + dx, y + dy, n);
                 return $"holds up the {TileClass.Name(n.TileType)} at ({ox},{oy}) ({Kind(n.TileType)}: breaking this tile would break it)";
             }
+        if (tile.HasTile && IsAreaExempt(tile)) return null;
         int r = LlmConfig.Current.ProtectSpawnRadius;
         if (r > 0)
         {
@@ -76,12 +95,8 @@ public static class Protection
             if (p != null && p.SpawnX >= 0 && p.SpawnY >= 0 && Within(x, y, p.SpawnX, p.SpawnY, r))
                 return $"is within {r} tiles of your bed spawn point ({p.SpawnX},{p.SpawnY}) (spawn area: nothing is broken there)";
         }
-        for (int i = 0; i < Rooms.Count; i++)
-        {
-            var room = Rooms[i];
-            if (x >= room.Left && x < room.Right && y >= room.Top && y < room.Bottom)
-                return $"is part of {RoomOwners[i]}'s house (columns {room.Left}..{room.Right - 1}, rows {room.Top}..{room.Bottom - 1}, walls included: nothing is broken there)";
-        }
+        if (RoomAt(x, y) is { } room)
+            return $"is part of {room.Describe()}, walls included: nothing is broken there";
         return null;
     }
 
@@ -100,20 +115,22 @@ public static class Protection
         return dx * dx + dy * dy <= (long)r * r;
     }
 
-    /// <summary>Recompute housed town NPC rooms (bounds expanded by 1 to include walls, floor and ceiling).</summary>
+    /// <summary>Recompute housed town NPC rooms: the tiles vanilla's room check fills from the NPC's home tile, plus
+    /// the tiles bounding them (<see cref="HouseRoom"/>; not the fill's bounding rectangle, which reached far outside
+    /// odd-shaped rooms).</summary>
     public static void Refresh()
     {
         Rooms.Clear();
-        RoomOwners.Clear();
         foreach (var npc in Main.npc)
         {
             if (!npc.active || !npc.townNPC || npc.homeless) continue;
             if (!WorldGen.InWorld(npc.homeTileX, npc.homeTileY - 1)) continue;
             if (!WorldGen.StartRoomCheck(npc.homeTileX, npc.homeTileY - 1)) continue;
-            int x1 = WorldGen.roomX1 - 1, y1 = WorldGen.roomY1 - 1, x2 = WorldGen.roomX2 + 1, y2 = WorldGen.roomY2 + 1;
-            if (x2 < x1 || y2 < y1) continue;
-            Rooms.Add(new Rectangle(x1, y1, x2 - x1 + 1, y2 - y1 + 1));
-            RoomOwners.Add($"the {npc.TypeName}");
+            int n = Math.Min(WorldGen.numRoomTiles, WorldGen.roomX.Length);
+            if (n <= 0) continue;
+            var fill = new (int, int)[n];
+            for (int i = 0; i < n; i++) fill[i] = (WorldGen.roomX[i], WorldGen.roomY[i]);
+            Rooms.Add(new HouseRoom($"the {npc.TypeName}", npc.homeTileX, npc.homeTileY, fill));
         }
     }
 
@@ -127,7 +144,6 @@ public static class Protection
     internal static void Reset()
     {
         Rooms.Clear();
-        RoomOwners.Clear();
         _ticksUntilRefresh = 0; // refresh on the first in-world tick
     }
 

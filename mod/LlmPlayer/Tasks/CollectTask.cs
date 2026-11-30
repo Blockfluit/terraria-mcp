@@ -217,7 +217,12 @@ public sealed class CollectTask : IGameTask<GameCtx>
         if (!origin.HasTile || origin.TileType != tile.TileType) (ox, oy) = (x, y);
         string name = Valuables.Name(k, Main.tile[ox, oy].TileFrameX);
         bool prot = orb || altar ? Protection.IsProtectedArea(ox, oy) : Protection.IsProtected(ox, oy) || Protection.IsProtected(x, y);
-        if (prot) throw new CommandError(ErrorCodes.ProtectedTile, $"{name} at ({ox},{oy}) is protected (NPC house or near spawn)");
+        if (prot)
+        {
+            string why = (orb || altar ? null : Protection.Explain(ox, oy) ?? Protection.Explain(x, y))
+                         ?? (Protection.RoomAt(ox, oy) is { } room ? $"is in {room.Describe()}" : "is in the spawn area");
+            throw new CommandError(ErrorCodes.ProtectedTile, $"{name} at ({ox},{oy}) is protected: it {why}");
+        }
         if (orb && !summon && BestHammer(p) < 0) throw new CommandError(ErrorCodes.MissingItem, "no hammer in inventory (orbs break only to hammers: craft a Wooden Hammer, 8 Wood at a Work Bench)");
         if ((!orb || summon) && !altar && HeldItemLease.BestPickaxe(p) < 0) throw new CommandError(ErrorCodes.MissingItem, "no pickaxe in inventory (collect breaks things with a pickaxe)");
         return new CollectTarget(new TilePoint(ox, oy), tile.TileType, k, name);
