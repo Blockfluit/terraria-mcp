@@ -29,7 +29,9 @@ public readonly record struct BurnDecision(bool Own, bool Start = false, BurnCau
 /// the body touches Hellstone or Meteorite (wiki "Burning"), plus 80 a touch of the lava every mined Hellstone tile
 /// leaves (wiki "Hellstone", "Lava").
 /// <list type="bullet">
-/// <item>It fires when Burning is on, the standing body touches a hot block, or the body is in lava without immunity:
+/// <item>It fires when Burning is on (vanilla puts it on at the real touch: the hitbox test alone, with its pixel of slack,
+/// fired while walking past a Hellstone Brick beside the bridge in instance 0; the box touch only bypasses the linger
+/// below), or the body is in lava without immunity:
 /// a walk to the nearest stand that touches nothing hot and isn't over lava; the task is paused meanwhile.</item>
 /// <item>On Fire! alone (no contact any more) only moves when water is within <see cref="WaterTiles"/>: 4 life a
 /// second for 7 s isn't worth a long walk.</item>
@@ -85,7 +87,7 @@ public sealed class BurnReflex
         if (_wait > 0) _wait--;
         if (!i.OnFire) _doused = false;
         var want = i.InLava ? BurnCause.Lava
-            : i.HotTouch || (i.Burning && _linger == 0) ? BurnCause.HotBlock
+            : i.Burning && (i.HotTouch || _linger == 0) ? BurnCause.HotBlock
             : i.OnFire && i.WaterNear && !_doused ? BurnCause.OnFire
             : BurnCause.None;
         if (want == BurnCause.None)

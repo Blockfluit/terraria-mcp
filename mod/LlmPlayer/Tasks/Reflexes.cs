@@ -296,6 +296,10 @@ public static class Reflexes
             }
             else if (Burn.Active || _burnWalk != null) CancelBurn(p);
         }
+        // In lava without immunity and neither the hook nor the burn walk getting out: swim up, toward a shore or under the
+        // bridge, and place a block under the feet at the top of a jump (LavaClimbOut). Never fights from the lava.
+        using (Observe.Perf.Measure("reflex.lava_climb"))
+            if (LavaClimbTick(p, task)) return true;
         // In a lava sea with lava immunity (knocked off the hellbridge): walk out (pillar up) onto dry ground.
         using (Observe.Perf.Measure("reflex.lava_escape"))
             if (LavaEscapeTick(p, task, phase)) return true;
@@ -319,8 +323,19 @@ public static class Reflexes
         if (threat != null && (d.DefendStarted || threat.whoAmI != _targetId))
         {
             _targetId = threat.whoAmI;
-            Report(new { Kind = "auto_defend", Target = threat.whoAmI, Name = threat.GivenOrTypeName, Paused = task?.Name },
-                $"reflex: auto-defend vs {threat.GivenOrTypeName}" + (task != null ? $" (paused {task.Name})" : ""));
+            // Why it counts as able to get at the player, so a report of a false engagement can be checked in the log.
+            string why = CombatKit.ReachName(CombatKit.ReachReason(p, threat));
+            Report(new { Kind = "auto_defend", Target = threat.whoAmI, Name = threat.GivenOrTypeName, Paused = task?.Name, Reach = why },
+                $"reflex: auto-defend vs {threat.GivenOrTypeName}" + (task != null ? $" (paused {task.Name})" : "") + $": reachable by {why}");
+            LogEngaged(p, threat, why, task);
+        }
+        else if (d.DefendStarted && threat == null)
+        {
+            // Engaged for a hostile close by (danger), a rim alert or an incoming shot, with nothing to shoot at yet.
+            var near = Nearest(p, view.Nearby);
+            string why = near != null ? CombatKit.ReachName(CombatKit.ReachReason(p, near)) : incoming != null ? "shot" : rimAlert ? "rim" : "none";
+            if (near != null) LogEngaged(p, near, why, task);
+            else LlmPlayerMod.Log($"[reach] engaged without a target: {why}" + (task != null ? $" (paused {task.Name})" : ""));
         }
 
         // Hold the ground unless a contact is coming (Evasion against every hostile nearby: step / jump out of the
@@ -365,6 +380,15 @@ public static class Reflexes
     }
 
     private static readonly DefendStall Stall = new();
+
+    /// <summary>One client-log line per engagement: who, where, why it counts as reachable (walk / fly / climb / dig /
+    /// contact / boss / shot / budget / far / unknown-cells), so a reported false engagement can be checked.</summary>
+    private static void LogEngaged(Player p, NPC n, string why, IGameTask<GameCtx>? task)
+    {
+        var (px, py) = StateReader.StandingTile(p);
+        LlmPlayerMod.Log($"[reach] engaged {n.GivenOrTypeName} at ({(int)(n.Center.X / 16f)},{(int)(n.Center.Y / 16f)}): reachable by {why} " +
+            $"(player ({px},{py}), move {CombatKit.MoveOf(n)}" + (task != null ? $", paused {task.Name})" : ")"));
+    }
 
     // ---- passing fire (move_to passing_fire) -------------------------------------------------------------------
 
@@ -1436,13 +1460,19 @@ public static class Reflexes
         bool need = Rescue.State != GrappleRescue.Phase.Idle || inLava || FatalFall(p);
         if (!need) return false;
         var (fx, fy) = StateReader.StandingTile(p);
-        bool attached = p.grappling[0] >= 0;
+        // (p.grappling[] can read empty at this point of the tick: the hook projectile's own state counts too.)
+        bool attached = p.grappling[0] >= 0 || hookNow.Latched;
         var before = Rescue.State;
         var st = Rescue.Tick(new Observe.GameTileGrid(p), p.Center.X / 16f, p.Center.Y / 16f, fx, fy, p.velocity.Y == 0f,
-            inLava, attached, need, HookReachTiles);
-        if (before == GrappleRescue.Phase.Idle && st.Active && st.Hook)
-            Report(new { Kind = "grapple", Target = new { st.Aim!.Value.X, st.Aim.Value.Y }, InLava = inLava, Paused = task?.Name },
-                $"reflex: grappling the bridge at ({st.Aim.Value.X},{st.Aim.Value.Y}) " + (inLava ? "out of the lava" : "while falling off it"));
+            inLava, attached, need, HookReachTiles, p.velocity.Y / 16f);
+        if (before is GrappleRescue.Phase.Idle or GrappleRescue.Phase.Hanging && st.Active && st.Hook)
+            Report(new { Kind = "grapple", Target = new { st.Aim!.Value.X, st.Aim.Value.Y }, InLava = inLava, Anchor = Rescue.AnchorTarget, Paused = task?.Name },
+                Rescue.AnchorTarget ? $"reflex: in lava, no stand in hook reach - hooking the wall at ({st.Aim.Value.X},{st.Aim.Value.Y}) to hang out of the lava"
+                : before == GrappleRescue.Phase.Hanging ? $"reflex: hanging - hooking the stand at ({st.Aim.Value.X},{st.Aim.Value.Y})"
+                : $"reflex: grappling the bridge at ({st.Aim.Value.X},{st.Aim.Value.Y}) " + (inLava ? "out of the lava" : "while falling off it"));
+        if (Rescue.State != before)
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "grapple_phase", From = before.ToString(), To = Rescue.State.ToString(), Attached = attached,
+                X = MathF.Round(p.Center.X / 16f, 1), Y = MathF.Round(p.Center.Y / 16f, 1), Vy = MathF.Round(p.velocity.Y, 1), InLava = inLava });
         if (st.Done)
         {
             GrappleRescues++;
@@ -1826,6 +1856,65 @@ public static class Reflexes
     private static bool LavaStandDown(Player p, IGameTask<GameCtx>? task) =>
         p.lavaImmune && LavaDive.StandDown(true, LavaImmuneTicks(p), LavaDepth(p), task?.Name);
 
+    private static readonly LavaClimbOut Climb = new();
+    private static HeldItemLease _climbLease = new();
+    private static uint _climbDirTick;
+    private static int _climbDir;
+    /// <summary>Lava climb-outs started / ended standing out of the lava, since the game started.</summary>
+    public static int LavaClimbs => Climb.Started;
+    public static int LavaClimbsOk { get; private set; }
+
+    /// <summary><see cref="LavaClimbOut"/> with the game's inputs. True while it owns the controls.</summary>
+    private static bool LavaClimbTick(Player p, IGameTask<GameCtx>? task)
+    {
+        bool inLava = p.lavaWet && LavaEmergency(p);
+        bool immune = p.lavaImmune && !LavaEmergency(p) && !Climb.Active;
+        bool other = Rescue.State != GrappleRescue.Phase.Idle || _burnWalk != null || _burnLanding || p.grappling[0] >= 0 || p.dead;
+        if (!inLava && !Climb.Active) return false;
+        var (fx, fy) = StateReader.StandingTile(p);
+        int cx = (int)Math.Floor(p.Center.X / 16f), below = (int)Math.Floor((p.position.Y + p.height) / 16f);
+        bool placeable = WorldGen.InWorld(cx, below) && Main.tile[cx, below] is var t && (!t.HasTile || !Main.tileSolid[t.TileType] && Main.tileCut[t.TileType])
+            && t.LiquidAmount == 0;
+        int slot = HeldItemLease.BuildItem(p);
+        // Which way: a dry stand nearby (the same search as the burn walk, farther), else under a hook target so it comes
+        // in reach; worked out every half second.
+        if (Main.GameUpdateCount - _climbDirTick >= 30 || !Climb.Active)
+        {
+            _climbDirTick = Main.GameUpdateCount;
+            var g = new Observe.GameTileGrid(p);
+            var here = Standing(p, g);
+            _climbDir = 0;
+            var stands = HotRisk.SafeStands(g, here, 2 * BurnStandRadius, wet: false);
+            stands.RemoveWhere(st => st.Y < here.Y - LavaClimbOut.ReachRows); // out of a jump's reach from the pool: no shore
+            if (HotRisk.Nearest(stands, here) is { } shore)
+                _climbDir = Math.Abs(shore.X - here.X) <= 0 ? 0 : Math.Sign(shore.X - here.X);
+            else if (HasHook(p) && GrappleRescue.ChooseTarget(g, p.Center.X / 16f, p.Center.Y / 16f, 2 * HookReachTiles) is { } aim
+                && Math.Abs(aim.X + 0.5f - p.Center.X / 16f) > 2f)
+                _climbDir = Math.Sign(aim.X + 0.5f - p.Center.X / 16f);
+        }
+        bool wasActive = Climb.Active;
+        var st = Climb.Tick(new LavaClimbInputs(inLava, immune, other, p.velocity.Y == 0f, p.velocity.Y / 16f, placeable, slot >= 0, _climbDir));
+        if (!wasActive && Climb.Active)
+            Report(new { Kind = "lava_climb", X = fx, Y = fy, Life = p.statLife, Dir = _climbDir, Blocks = slot >= 0, Paused = task?.Name },
+                $"reflex: in lava at ({fx},{fy}) - swimming up" + (_climbDir != 0 ? $" toward the {(_climbDir < 0 ? "left" : "right")}" : "")
+                + (slot >= 0 ? " and placing a block to stand on out of the lava" : " (no block to stand on)") + (task != null ? $" (paused {task.Name})" : ""));
+        if (!st.Active)
+        {
+            if (wasActive)
+            {
+                _climbLease.Restore(p);
+                if (st.Done) LavaClimbsOk++;
+                BridgeSystem.Emit(EventNames.Reflex, new { Kind = "lava_climb_end", Ok = st.Done, X = fx, Y = fy, Life = p.statLife });
+            }
+            return false;
+        }
+        var intent = new ControlIntent { Left = st.Dir < 0, Right = st.Dir > 0, Jump = st.Jump };
+        if (st.Place && slot >= 0 && _climbLease.Hold(p, slot))
+            intent = intent with { UseItem = true, CursorTile = new TilePoint(cx, below) };
+        ControlState.Pending = intent;
+        return true;
+    }
+
     private static MoveToTask? _lavaEscape;
     private static bool _lavaLeaving;
     private static int _lavaEscapeTicks, _lavaEscapeRetry, _lavaEscapeFails;
@@ -1943,6 +2032,9 @@ public static class Reflexes
         if (_burnWalk != null && Main.LocalPlayer is { active: true } bp) CancelBurnWalk(bp);
         _burnWalk = null;
         Burn.Reset();
+        if (Climb.Active && p != null) _climbLease.Restore(p);
+        Climb.Reset();
+        _climbLease = new HeldItemLease();
         RimLoop.Reset();
         _rimStarted = _rimHolding = false;
         if (_emergencyUse != null && Main.LocalPlayer is { active: true }) _emergencyUse.OnCancel(GameCtx.ForLocalPlayer());

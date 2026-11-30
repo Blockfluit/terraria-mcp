@@ -28,6 +28,16 @@ public class BurnTests
     }
 
     [Fact]
+    public void BoxTouchWithoutTheBurningDebuff_NeverStarts()
+    {
+        // Instance 0: walking past a Hellstone Brick beside the bridge the hitbox test (a pixel of slack) said "touching"
+        // while vanilla didn't burn the player; the reflex stepped off every time. The debuff is vanilla's own touch test.
+        var b = new BurnReflex();
+        for (int t = 0; t < 30; t++) Assert.False(b.Tick(new BurnInputs(false, true, false, false, false)).Own);
+        Assert.True(b.Tick(new BurnInputs(true, true, false, false, false)).Start);
+    }
+
+    [Fact]
     public void Touches_FloorWallAndCeiling_NotAColdStandTwoTilesOff()
     {
         var g = Floor("XXXX%%XXXXXX");

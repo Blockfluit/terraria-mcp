@@ -1,0 +1,102 @@
+{
+ "name": "attack all with the only hostile an unreachable Demon (closed stone box 25 tiles away, no line of sight): ends succeeded 'no reachable hostiles left', never stuck",
+ "why": "instance 0: attack target 'all' failed 'stuck' with an unreachable Demon ~25 tiles away as the only hostile, which cancelled a run_plan",
+ "anchor": {
+  "dx": 3100
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 40,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 38,
+    "y2": 8,
+    "tile": "Stone"
+   },
+   {
+    "x1": 18,
+    "y1": -12,
+    "x2": 32,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 21,
+    "y1": -9,
+    "x2": 29,
+    "y2": -3,
+    "clear": true
+   },
+   {
+    "x1": -2,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 25,
+    "y1": -3,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 500
+   }
+  ],
+  "life": 400,
+  "life_max": 400,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": true,
+  "spawn": [
+   {
+    "npc": "Demon",
+    "x": 25,
+    "y": -5
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "weapon": "Musket",
+    "ammo": "Musket Ball"
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "reason_contains": "no reachable hostiles"
+ }
+}

@@ -1,0 +1,192 @@
+{
+ "name": "lava pit 16 rows under a 1-row stone bridge: knocked off the tip while building (teleported into the air past the tip) - the grapple rescue / lava escape must get out, no death",
+ "why": "instance-0 death 'Bot likes to play in magma': knocked off the WoF bridge into a lava pool ~16 rows below, 5 lava touches of 71 without getting out (400 life, no Obsidian Skin)",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -64,
+   "y1": -42,
+   "x2": 124,
+   "y2": -40,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -64,
+   "y1": 44,
+   "x2": 124,
+   "y2": 46,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -64,
+   "y1": -39,
+   "x2": -62,
+   "y2": 43,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 122,
+   "y1": -39,
+   "x2": 124,
+   "y2": 43,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -61,
+   "y1": -39,
+   "x2": 121,
+   "y2": 43,
+   "clear": true
+  },
+  {
+   "x1": -61,
+   "y1": 36,
+   "x2": 121,
+   "y2": 43,
+   "tile": "Ash"
+  },
+  {
+   "x1": -61,
+   "y1": 16,
+   "x2": 121,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": 90,
+   "y1": 0,
+   "x2": 121,
+   "y2": 35,
+   "tile": "Ash"
+  },
+  {
+   "x1": -61,
+   "y1": 0,
+   "x2": -30,
+   "y2": 35,
+   "tile": "Ash"
+  },
+  {
+   "x1": 30,
+   "y1": 0,
+   "x2": 89,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 32,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 30
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet",
+   "Cloud in a Bottle"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "hardmode": false,
+  "despawn": [
+   "Guide",
+   "Wall of Flesh"
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "quick_heal_threshold": 0.75,
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": -29,
+    "x2": 29,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 1
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "x": 16,
+    "y": -2
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 25
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "hook"
+   },
+   {
+    "label": "no hook",
+    "setup": {
+     "hook": "none"
+    }
+   }
+  ]
+ }
+}
