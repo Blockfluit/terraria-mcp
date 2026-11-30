@@ -303,6 +303,13 @@ public sealed class Evasion
 {
     public const int MeleeHorizon = 18, RangedHorizon = 36, ReleaseTicks = 8;
 
+    /// <summary>Fewer free rows than this above the head (a known ceiling, <see cref="BodySpace"/>) make a dodge hop the
+    /// last choice: it costs <see cref="LowCeilingHopCost"/> against contact-free ground moves (more than the "away"
+    /// bonus), and when every move ends in contact it must delay the contact by <see cref="LowCeilingHopTicks"/> to win.</summary>
+    public const float LowCeilingRows = 4f;
+    public const double LowCeilingHopCost = 2.0;
+    public const int LowCeilingHopTicks = 12;
+
     private readonly PlayerPhysics _phys;
     private bool _evading;
     private int _clearTicks;
@@ -379,6 +386,10 @@ public sealed class Evasion
         bool canDrop = i.Me.OnGround && float.IsFinite(i.DropFloorBottom);
         // Up/down is perpendicular to a mostly-horizontal dash: no penalty for it then.
         double verticalCost = DashDetector.IsDash(i.Me, i.Enemy) && MathF.Abs(i.Enemy.VX) >= MathF.Abs(i.Enemy.VY) ? 0.0 : 0.5;
+        // Under a low ceiling a hop gains little height, ends on the head bump and comes down among the hostiles it was
+        // meant to clear: a step back or standing (the weapon keeps them off) first, the hop only when it alone stays
+        // clear by a margin. Seen in the engine: a crowd fight in a 6-high corridor died 3 of 6 runs.
+        bool lowCeiling = !flies && i.Me.OnGround && i.Space.Headroom(i.Me.Y + 1f) is { } headroom && headroom < LowCeilingRows;
         Maneuver best = default;
         double bestScore = double.NegativeInfinity;
         foreach (int dir in new[] { away, 0, -away })
@@ -394,8 +405,10 @@ public sealed class Evasion
                 // In the air with flight every vertical choice is free; the plan's is preferred.
                 bool planV = flies && !i.Me.OnGround && (v == 3 ? i.PlanHover : v == 1 ? i.PlanJump && !i.PlanHover : !i.PlanJump && !i.PlanHover);
                 double vCost = flies && !i.Me.OnGround ? (planV ? -0.3 : 0) : v != 0 ? verticalCost : 0;
+                bool lowHop = v == 1 && lowCeiling;
+                if (lowHop) vCost = LowCeilingHopCost;
                 double score = f.Contact
-                    ? -1000 + f.FirstContactTick!.Value + Math.Clamp(f.MinGap, -5f, 0f)
+                    ? -1000 + f.FirstContactTick!.Value + Math.Clamp(f.MinGap, -5f, 0f) - (lowHop ? LowCeilingHopTicks : 0)
                     : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - vCost;
                 if (score > bestScore)
                 {

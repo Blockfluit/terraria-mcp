@@ -297,6 +297,45 @@ public class PlayMetricsTests
     }
 
     [Fact]
+    public void SwingJudgeOnlyJudgesToolsAWeaponShotDuringADigIsNotADeadSwing()
+    {
+        // Instance 0: "[metrics] dead tool swing (dig_column): Musket at (...) tile -1": the pickaxe's swing restarted as
+        // its hit broke the tile, then passing fire took the hand (same task, no reflex) and shot the Musket.
+        var j = new SwingJudge();
+        var t = new TilePoint(3, 3);
+        Assert.Null(j.Observe(19, true, t, landed: true, "dig_column"));
+        Assert.Null(j.Observe(1, true, t, landed: false, "dig_column"));
+        Assert.True(j.Observe(19, true, t, landed: true, "dig_column")); // broke the tile; the next swing opens
+        Assert.Null(j.Observe(18, true, t, landed: false, "dig_column"));
+        Assert.Null(j.Observe(36, false, t, landed: false, "dig_column")); // the Musket fires: the tool swing is cut
+        Assert.False(j.Open);
+        for (int a = 35; a >= 0; a--) Assert.Null(j.Observe(a, false, t, false, "dig_column"));
+        for (int i = 0; i < SwingJudge.JudgeTicks + 5; i++) Assert.Null(j.Observe(0, false, null, false, "dig_column"));
+        // A weapon's own use never opens a swing, and one that already hit keeps its verdict.
+        Assert.Null(j.Observe(36, false, t, landed: false, "dig_column"));
+        Assert.False(j.Open);
+        Assert.Null(j.Observe(0, false, null, landed: false, "dig_column"));
+        Assert.Null(j.Observe(19, true, t, landed: true, "dig_column"));
+        Assert.True(j.Open);
+        Assert.Null(j.Observe(0, true, t, landed: false, "dig_column"));
+        Assert.True(j.Observe(36, false, t, landed: false, "dig_column") ?? j.Observe(35, false, t, false, "dig_column") ?? Drain(j));
+        // The weapon in the hand before it fires (waiting for a line of sight) cuts the open swing too.
+        var k = new SwingJudge();
+        Assert.Null(k.Observe(19, true, t, landed: true, "mine"));
+        Assert.Null(k.Observe(1, true, t, landed: false, "mine"));
+        Assert.True(k.Observe(19, true, t, landed: false, "mine")); // the first swing hit; the second opens
+        Assert.Null(k.Observe(0, false, t, landed: false, "mine", weapon: true));
+        Assert.False(k.Open);
+    }
+
+    private static bool? Drain(SwingJudge j)
+    {
+        bool? v = null;
+        for (int i = 0; i <= SwingJudge.JudgeTicks + 1 && v == null; i++) v = j.Observe(0, false, null, false, "dig_column");
+        return v;
+    }
+
+    [Fact]
     public void SwingJudgeCountsASwingAtATileThatNeverChangesAsDead()
     {
         var j = new SwingJudge();

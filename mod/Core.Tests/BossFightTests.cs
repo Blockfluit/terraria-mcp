@@ -114,6 +114,138 @@ public class DropThroughTests
     }
 }
 
+public class ArenaFloorTests
+{
+    private static PlayerKinematics Standing(int x, int feetY) => new(x + PlayerPhysics.CenterOffset, feetY, 0f, 0f, true);
+
+    /// <summary>A platform floor at row 20 (feet 19) with holes at 30-32 and 40-46 (instance 0's attempt 2: holes 3 and
+    /// 7 wide, the stand between them); under each hole a pit 2 deep, 2 columns wider than the hole (or water, or the dark).</summary>
+    private static ArrayTileGrid Holed(char under = '.') =>
+        new GridBuilder(80, 30).Fill(0, 21, 79, 29, '#').Fill(0, 20, 79, 20, '=')
+            .Fill(29, 21, 33, 22, under).Fill(39, 21, 47, 22, under)
+            .Fill(30, 20, 32, 20, '.').Fill(40, 20, 46, 20, '.').Parse().Grid;
+
+    [Fact]
+    public void Holes_AreTheGapsInTheFloorLeftAndRightOfTheStand()
+    {
+        var g = Holed();
+        var holes = ArenaFloor.Holes(g, new TilePoint(35, 19), new ArenaBounds(5, 75));
+        Assert.Equal(new[] { new FloorHole(30, 32), new FloorHole(40, 46) }, holes.OrderBy(h => h.X1).ToArray());
+        Assert.Equal(new ArenaBounds(33, 39), ArenaFloor.Clip(new ArenaBounds(5, 75), new TilePoint(35, 19), holes));
+        // Over water the same, and over the dark under a platform floor (never lit: unknown tiles); an arena that ends
+        // before a hole doesn't list it.
+        Assert.Equal(2, ArenaFloor.Holes(Holed('~'), new TilePoint(35, 19), new ArenaBounds(5, 75)).Count);
+        Assert.Equal(2, ArenaFloor.Holes(Holed('?'), new TilePoint(35, 19), new ArenaBounds(5, 75)).Count);
+        Assert.Equal(new[] { new FloorHole(30, 32) }, ArenaFloor.Holes(g, new TilePoint(35, 19), new ArenaBounds(5, 39)).ToArray());
+        // From the far side of the wide hole only the holes on the way are found, nearest first.
+        var east = ArenaFloor.Holes(g, new TilePoint(60, 19), new ArenaBounds(5, 75));
+        Assert.Equal(new[] { new FloorHole(40, 46), new FloorHole(30, 32) }, east.ToArray());
+        Assert.Equal(new ArenaBounds(47, 75), ArenaFloor.Clip(new ArenaBounds(5, 75), new TilePoint(60, 19), east));
+    }
+
+    [Fact]
+    public void NoHoles_OnAnUnbrokenFloor_AOneWideGap_AStepOrTheFloorsEnd()
+    {
+        var flat = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Parse().Grid;
+        Assert.Empty(ArenaFloor.Holes(flat, new TilePoint(40, 24), new ArenaBounds(5, 75)));
+        // A 1-wide gap is walked over; a step down and up again is terrain; a 20-wide gap is the floor's end.
+        var g = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Fill(30, 25, 30, 27, '.').Fill(50, 25, 55, 25, '.')
+            .Fill(8, 25, 27, 29, '.').Parse().Grid;
+        Assert.Empty(ArenaFloor.Holes(g, new TilePoint(40, 24), new ArenaBounds(1, 78)));
+        Assert.Null(ArenaFloor.Warning(new List<FloorHole>(), new ArenaBounds(5, 75)));
+        // A break in a platform row over a wide open floor is a way down, not a hole (multi-row arenas).
+        var rows = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Fill(0, 20, 79, 20, '=').Fill(30, 20, 34, 20, '.').Parse().Grid;
+        Assert.Empty(ArenaFloor.Holes(rows, new TilePoint(40, 19), new ArenaBounds(1, 78)));
+        // A wall across the pit (the floor goes on behind a wall): not a hole either.
+        var wall = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Fill(30, 25, 33, 27, '.').Fill(29, 20, 29, 24, '#').Parse().Grid;
+        Assert.Empty(ArenaFloor.Holes(wall, new TilePoint(40, 24), new ArenaBounds(1, 78)));
+    }
+
+    [Fact]
+    public void BetterStand_OffANarrowStretchBetweenHoles_OntoTheWidestOne()
+    {
+        var g = Holed('~');
+        var arena = new ArenaBounds(5, 75);
+        var scan = ArenaFloor.Scan(g, new TilePoint(35, 19), arena);
+        Assert.Equal((5, 75), (scan.Left, scan.Right));
+        Assert.Equal(new[] { new ArenaBounds(5, 29), new ArenaBounds(33, 39), new ArenaBounds(47, 75) }, ArenaFloor.Stretches(scan).ToArray());
+        // 7 columns between the holes: over to the 29-wide stretch east of the wide hole, 8 columns in from it.
+        Assert.Equal(47 + ArenaFloor.StandInset, ArenaFloor.BetterStand(scan, new TilePoint(35, 19)));
+        // Already on a wide stretch, or no holes: stay.
+        Assert.Null(ArenaFloor.BetterStand(ArenaFloor.Scan(g, new TilePoint(60, 19), arena), new TilePoint(60, 19)));
+        var flat = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Parse().Grid;
+        Assert.Null(ArenaFloor.BetterStand(ArenaFloor.Scan(flat, new TilePoint(40, 24), arena), new TilePoint(40, 24)));
+        // An arena whose other stretches are no wider than MinFightWidth: nowhere better to go.
+        var tight = new ArenaBounds(20, 55);
+        Assert.Null(ArenaFloor.BetterStand(ArenaFloor.Scan(g, new TilePoint(35, 19), tight), new TilePoint(35, 19)));
+        // West of the narrow stretch the wider one is to the left: 8 columns in from the hole's west edge.
+        var west = new ArenaBounds(1, 45);
+        Assert.Equal(29 - ArenaFloor.StandInset - 1, ArenaFloor.BetterStand(ArenaFloor.Scan(g, new TilePoint(35, 19), west), new TilePoint(35, 19)));
+    }
+
+    [Fact]
+    public void Warning_NamesTheHolesAndTheStretchLeft()
+    {
+        var holes = new List<FloorHole> { new(6046, 6052), new(6036, 6038) };
+        string w = ArenaFloor.Warning(holes, new ArenaBounds(6039, 6045))!;
+        Assert.Contains("HOLES in the arena floor at x6036-6038, x6046-6052", w);
+        Assert.Contains("x6039-6045 only (7 columns, little room to dodge)", w);
+        Assert.Contains("build_platforms", w);
+    }
+
+    [Fact]
+    public void OpenSpot_IsAWideFloorWithHeadRoom_NotAPitOrANook()
+    {
+        var flat = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Parse().Grid;
+        Assert.True(ArenaFloor.OpenSpot(flat, 40, 24));
+        // A 9-wide pit is no place to fight either; a 3-wide pit 2 deep: walls on both sides.
+        var wide = new GridBuilder(80, 30).Fill(0, 23, 79, 29, '#').Fill(36, 23, 44, 24, '.').Parse().Grid;
+        Assert.False(ArenaFloor.OpenSpot(wide, 40, 24));
+        var pit = new GridBuilder(80, 30).Fill(0, 23, 79, 29, '#').Fill(40, 23, 42, 24, '.').Parse().Grid;
+        Assert.False(ArenaFloor.OpenSpot(pit, 40, 24));
+        // A wide nook under a solid ceiling 1 row above the head.
+        var nook = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Fill(0, 0, 79, 20, '#').Parse().Grid;
+        Assert.False(ArenaFloor.OpenSpot(nook, 40, 24));
+        // Under a platform floor (not solid) on a wide floor: open.
+        var rows = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Fill(0, 20, 79, 20, '=').Parse().Grid;
+        Assert.True(ArenaFloor.OpenSpot(rows, 40, 24));
+    }
+
+    [Fact]
+    public void DropFloor_OnlyOntoAnOpenSpot()
+    {
+        // A platform row over a wide floor: the drop is a way out. Over a 4-wide pit under the platforms: it is not.
+        var rows = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Fill(0, 20, 79, 20, '=').Parse().Grid;
+        Assert.Equal(25f, ArenaFloor.DropFloor(rows, Standing(40, 19)));
+        var nook = new GridBuilder(80, 30).Fill(0, 21, 79, 29, '#').Fill(0, 20, 79, 20, '=').Fill(39, 21, 42, 23, '.').Parse().Grid;
+        Assert.Equal(24f, DropThrough.FloorBelow(nook, Standing(40, 19)));
+        Assert.True(float.IsPositiveInfinity(ArenaFloor.DropFloor(nook, Standing(40, 19))));
+    }
+
+    [Fact]
+    public void BossFight_DoesNotDropIntoANookUnderThePlatforms_AndStaysOffAHole()
+    {
+        // A dive from above: on a row over a wide floor the dodge may drop; over a nook it never does.
+        var boss = new EnemyMotion(41f, 9f, 3f, 3.4f, 0f, 10f / 16f);
+        var nook = new GridBuilder(80, 30).Fill(0, 21, 79, 29, '#').Fill(0, 20, 79, 20, '=').Fill(39, 21, 42, 23, '.').Parse().Grid;
+        var d = new BossMovement().Tick(new BossMoveInputs(Standing(40, 19), nook, null, boss, null, WeaponStyle.Ranged, 15f, true, true));
+        Assert.True(d.Evading);
+        Assert.False(d.Drop, $"{d}");
+        // A level charge from the right, a hole 3 columns to the left: with the arena cut to the hole-free stretch the
+        // dodge doesn't run left into it.
+        var g = new GridBuilder(80, 30).Fill(0, 21, 79, 29, '#').Fill(0, 20, 79, 20, '=').Fill(29, 21, 33, 22, '~')
+            .Fill(39, 21, 47, 22, '~').Fill(30, 20, 32, 20, '.').Fill(40, 20, 46, 20, '.').Parse().Grid;
+        var stand = new TilePoint(35, 19);
+        var fight = ArenaFloor.Clip(new ArenaBounds(5, 75), stand, ArenaFloor.Holes(g, stand, new ArenaBounds(5, 75)));
+        var charge = new EnemyMotion(52f, 18.5f, 2f, 2f, -12f / 16f, 0f);
+        var m = new BossMovement();
+        var me = Standing(34, 19);
+        var dd = m.Tick(new BossMoveInputs(me, g, fight, charge, null, WeaponStyle.Ranged, 15f, true, true, Strategy: AttackStrategy.Hold));
+        Assert.True(dd.Evading);
+        Assert.True(dd.Dir >= 0, $"{dd}"); // standX 34: a step left would reach the hole's edge (33)
+    }
+}
+
 public class DashDetectorTests
 {
     private static readonly PlayerKinematics Me = new(10f, 20f, 0f, 0f, true); // centre ≈ (10.6, 19.7)
@@ -249,6 +381,7 @@ public class BossMovementTests
         Assert.Null(BossFacts.CrampedSpot(1.4f, true));           // a platform to drop through
         Assert.Contains("CRAMPED", BossFacts.CrampedSpot(1.4f, false));
         Assert.Contains("1 rows above", BossFacts.CrampedSpot(1.4f, false));
+        Assert.DoesNotContain("her ", BossFacts.CrampedSpot(1.4f, false)); // every ground boss fight, not only Queen Bee
     }
 
     [Fact]
