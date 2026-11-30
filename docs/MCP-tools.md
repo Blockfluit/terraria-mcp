@@ -1095,8 +1095,9 @@ with a block).
 `clear_column {x, width, from_y: <its top>, to_y: <its floor>}` goes down it and removes what stops a fall. A shaft
 that is not straight (segments joined by tunnels) stays that way: dig a new straight column beside it with the
 procedure above (the old segments it crosses are just caves to it).
-Until it is cleared, `move_to` drops through a stack of platforms in one go (Down held across them while the whole
-drop is a safe fall) instead of landing on each.
+Until it is cleared, `move_to` drops through a stack of platforms with Down held across them (while the whole drop is a
+safe fall). Vanilla still lands on every platform for a tick even with Down held (measured), so a platform in every row
+costs ~10 ticks a row: an old shaft with a rope beside the stack is ridden instead when it is quicker.
 
 ## Checks while digging
 
