@@ -385,6 +385,17 @@ touching it, sand): it calls dig_column and, on each stop, what the playbook say
 lava_margin / drain lava), then moves the player beside the mouth (dev teleport) and times move_to to the bottom. BENCH
 line: columns the body used outside the column (sampled every 250 ms; drain walks listed apart), calls, game seconds
 digging / draining / descending, damage, items used; `--old` runs dig_shaft (rope all the way) instead.
+The hard column (`flows/hellevator-hard.json`, the real game's failed attempt: 640 rows; lakes of 95-230 tiles across
+and beside the column, open-edged ones of 406 and 1170 tiles, films, stalactites in wet cells, caves of 13, 36 and 51 rows
+(one dark, over a lake), sand and silt, lava touching and 2 columns away; a flow file's `params` are passed to every
+dig_column call (`liquid: "caisson"`, `drops: "rope"`), `side_entry` adds a descent that starts in a side tunnel meeting
+the column) also prints `column scan` (dev_dump of the finished column: tiles left inside it, water cells).
+`86-dig-column-caisson-*`, `-cave-lake-rope-caisson`, `-films-stalactite`, `-rope-drop-cave-edge`,
+`-continue-roped-shaft` (pass/fail): the caisson through a 341-tile lake, pockets scooped away, a rope down to a cave
+lake and the caisson from a platform stand, films that fall, a rope from a cave floor with no wall, an existing roped
+shaft continued. `86-clear-column-platforms` (clear_column: 31 platforms, blocks and a rope piece out of a 300-row
+column), `86-shaft-platform-stack-move-to` (move_to down the same stack without a rope: chained drop-throughs, no new
+platforms).
 `60-66` (Underworld trip, [gear-plan.md](gear-plan.md) C/D): a hellevator through 150 rows of stone with lava pockets
 into an open cavern (60); Underworld mobs vs the real loadout, idle and while mining (61, 62: benchmarks per enemy and
 weapon); a Voodoo Demon around an ash island in a lava lake (63); the whole trip end to end with natural spawns (64);

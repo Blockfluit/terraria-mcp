@@ -64,7 +64,15 @@ public sealed record PathOptions(
     bool AllowHook = true,
     TilePoint? StartHook = null,
     float StartLeftPx = 0f,
-    float StartTopPx = 0f);
+    float StartTopPx = 0f,
+    IReadOnlyList<TileRect>? NoBuild = null);
+
+/// <summary>A tile rectangle (inclusive). <see cref="PathOptions.NoBuild"/>: no platform or block is ever placed in
+/// one (a hellevator column: whatever is left inside it stops every later fall).</summary>
+public readonly record struct TileRect(int X0, int Y0, int X1, int Y1)
+{
+    public bool Contains(int x, int y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
+}
 
 /// <param name="ResolvedGoal">Where the search actually aimed: the requested goal, or the nearest standable cell
 /// when the requested one wasn't (snapped up to <see cref="Pathfinder.GoalSearchRadius"/> tiles). A successful

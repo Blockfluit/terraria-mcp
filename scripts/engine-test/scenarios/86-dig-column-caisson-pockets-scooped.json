@@ -1,0 +1,136 @@
+{
+ "name": "dig_column caisson: closed pockets within reach beside and across the column (10 and 6 tiles) are scooped away with 2 buckets instead of walled; a lake below is walled",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -22,
+   "y1": -16,
+   "x2": 22,
+   "y2": 72,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -20,
+   "y1": -14,
+   "x2": 20,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": 0,
+   "x2": 20,
+   "y2": 68,
+   "tile": "Stone"
+  },
+  {
+   "x1": -4,
+   "y1": 20,
+   "x2": 2,
+   "y2": 21,
+   "clear": true
+  },
+  {
+   "x1": -4,
+   "y1": 20,
+   "x2": 2,
+   "y2": 21,
+   "liquid": "water"
+  },
+  {
+   "x1": 2,
+   "y1": 30,
+   "x2": 4,
+   "y2": 31,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": 30,
+   "x2": 4,
+   "y2": 31,
+   "liquid": "water"
+  },
+  {
+   "x1": -12,
+   "y1": 40,
+   "x2": 12,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 40,
+   "x2": 12,
+   "y2": 45,
+   "liquid": "water"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 2
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dig_column",
+   "params": {
+    "x": 0,
+    "to_y": 60,
+    "liquid": "caisson"
+   },
+   "timeout_s": 600
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 60,
+   "tol": 1
+  },
+  "result": {
+   "reached": true,
+   "leftInColumn": "<=0",
+   "scooped": ">=14",
+   "wallBlocks": ">=12"
+  }
+ }
+}

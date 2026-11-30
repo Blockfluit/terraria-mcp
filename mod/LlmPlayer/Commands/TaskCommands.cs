@@ -122,7 +122,36 @@ public static class TaskCommands
             if (margin is < 1 or > 4) throw new CommandError(ErrorCodes.BadParams, "lava_margin must be 1..4");
             string drops = Params.Has(p, "drops") ? Params.String(p, "drops").Trim().ToLowerInvariant() : "stop";
             if (drops is not ("stop" or "rope")) throw new CommandError(ErrorCodes.BadParams, "drops must be \"stop\" or \"rope\"");
-            var task = new DigColumnTask(x, width, fromY, toY, every, Params.Bool(p, "wall_liquid", false), drops == "rope", ropeBottom, margin);
+            string liquid = Params.Has(p, "liquid") ? Params.String(p, "liquid").Trim().ToLowerInvariant() : Params.Bool(p, "wall_liquid", false) ? "caisson" : "stop";
+            var mode = liquid switch
+            {
+                "stop" => LlmPlayer.Core.Gather.LiquidMode.Stop,
+                "caisson" or "wall" or "drain" => LlmPlayer.Core.Gather.LiquidMode.Caisson,
+                _ => throw new CommandError(ErrorCodes.BadParams, "liquid must be \"stop\" or \"caisson\""),
+            };
+            DigColumnTask.Debug = Params.Bool(p, "debug", false);
+            int maxDrain = Params.Int(p, "max_drain_tiles", 40);
+            if (maxDrain is < 0 or > 200) throw new CommandError(ErrorCodes.BadParams, "max_drain_tiles must be 0..200");
+            var task = new DigColumnTask(x, width, fromY, toY, every, mode, drops == "rope", ropeBottom, margin, maxDrain);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name };
+        }, isAction: true);
+
+        // clear_column: an existing shaft made fallable again (dig_column's descent over what is already open: it mines
+        // the platforms, blocks and ropes left inside the column and digs nothing new below to_y).
+        CommandRouter.Register("clear_column", p =>
+        {
+            int x = Params.Int(p, "x");
+            int width = Params.Int(p, "width", 2);
+            if (width is < 2 or > 3) throw new CommandError(ErrorCodes.BadParams, "width must be 2 or 3");
+            int? fromY = Params.Has(p, "from_y") ? Params.Int(p, "from_y") : null;
+            int toY = Params.Int(p, "to_y");
+            if (!WorldGen.InWorld(x, fromY ?? 100, 10)) throw new CommandError(ErrorCodes.BadParams, $"x {x} is outside the world");
+            if (toY < 10 || toY >= Main.maxTilesY - 10) throw new CommandError(ErrorCodes.BadParams, $"to_y {toY} is outside the world");
+            int keep = Params.Int(p, "keep_rope_bottom", 12);
+            if (keep < 0 || keep > 60) throw new CommandError(ErrorCodes.BadParams, "keep_rope_bottom must be 0..60");
+            var task = new DigColumnTask(x, width, fromY, toY, 0, LlmPlayer.Core.Gather.LiquidMode.Stop, ropeDrops: true, ropeBottom: keep, lavaMargin: 2, clear: true)
+                { TaskName = "clear_column" };
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name };
         }, isAction: true);

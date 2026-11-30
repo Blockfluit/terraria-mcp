@@ -1315,6 +1315,7 @@ public static class Reflexes
     {
         if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
         if (!ignoreRope && GrabbingRope(p)) return false;
+        if (Main.GameUpdateCount <= DigColumnTask.RopeLeaveUntil) return false; // dig_column stepping off its rope onto its stand
         // A hellevator fall (move_to's ShaftFall) catches its rope further down: not a fall to rescue from (neither by
         // the grapple nor by the rope catch, which would grab the rope early and end the fall).
         if (MoveToTask.ActiveShaftFall is { } sf && (int)Math.Floor((p.position.Y - 8f) / 16f) <= sf.RopeBottom

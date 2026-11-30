@@ -738,6 +738,10 @@ public static class Pathfinder
             int ax = 0, int ay = 0)
         {
             if (built || !Afloat(x, y)) rise = 0;
+            // Nothing is built inside a kept-clear column (PathOptions.NoBuild).
+            if (hasWork && kind is MoveKind.BuildPlatform or MoveKind.BuildDown && _o.NoBuild is { Count: > 0 } keep)
+                foreach (var r in keep)
+                    if (r.Contains(wx, wy)) return;
             // A body hanging on its hook is its own state (per side of the latched tile): it must not shadow, or be
             // shadowed by, a stand or a platform built at the same cell.
             if (kind == MoveKind.HookHang) rise = HookSim.HangSide(new TilePoint(x, y), new TilePoint(wx, wy)) < 0 ? HangLeft : HangRight;
