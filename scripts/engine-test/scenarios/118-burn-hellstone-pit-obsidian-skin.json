@@ -1,0 +1,151 @@
+{
+ "anchor": {
+  "above_bottom": 150
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 50,
+    "y2": 22,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -38,
+    "y1": -28,
+    "x2": 48,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 48,
+    "y2": 20,
+    "tile": "Ash"
+   },
+   {
+    "x1": 6,
+    "y1": 1,
+    "x2": 19,
+    "y2": 7,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": 8,
+    "y1": 1,
+    "x2": 17,
+    "y2": 5,
+    "clear": true
+   },
+   {
+    "x1": 24,
+    "y1": 1,
+    "x2": 30,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 24,
+    "y1": 1,
+    "x2": 30,
+    "y2": 3,
+    "liquid": "lava"
+   },
+   {
+    "x1": -6,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 3,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 21,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 12,
+    "y1": 5,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Dirt Block",
+    "count": 100
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   }
+  ],
+  "wear": [],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "buffs": [
+   {
+    "name": "Obsidian Skin",
+    "seconds": 600
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "name": "mine_vein on the same Hellstone pit with an Obsidian Skin buff: no hot-stand rule, (almost) the whole vein",
+ "why": "with fire-block and lava immunity (Obsidian Skin: fireWalk + lavaImmune, 10 min here) the hot-stand restriction lifts and the walks wade the lava the vein releases (lava read as air while the buff has time): 47 of 48 tiles; before the lava-dive rules it stopped at 20-36 with '5 tiles in a row failed' (every walk from inside lava was 'unreachable: searched 1 nodes')",
+ "steps": [
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 6,
+    "y": 1
+   },
+   "timeout_s": 240
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "god": {
+   "burningTicks": 0,
+   "hits": 0
+  },
+  "inventory": {
+   "Hellstone": ">=40"
+  }
+ }
+}

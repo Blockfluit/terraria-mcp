@@ -139,7 +139,9 @@ internal sealed class TileWorker
         // from a stand (the region is recomputed then; once swinging from a safe stand it stays safe). Lava-immune
         // (Obsidian Skin) still prefers a dry stand, since move_to never walks through lava and a flooded pit leaves
         // nowhere to stand (engine scenario 54), but works from a wet one when no dry stand is left.
-        bool immune = p.lavaImmune;
+        // The immunity's clock (LavaDive): with too little of the buff left for any dive, stands are chosen as without it.
+        int lavaLeft = Reflexes.LavaImmuneTicks(p);
+        bool immune = p.lavaImmune && lavaLeft >= LavaDive.EnterTicks(0);
         Func<TilePoint, bool>? lavaAvoid = null;
         if (LavaGuard && (!inReach || !_working))
         {
@@ -157,9 +159,16 @@ internal sealed class TileWorker
         // Whatever the tile: never work from a stand that is itself over lava (a platform laid over a pool, the edge
         // of a pit with lava in it) when a dry one is in reach, and never walk to one (LavaRisk.UnsafeStand).
         Func<TilePoint, bool>? standAvoid = LavaGuard && DryStands && !immune ? s => LavaRisk.UnsafeStand(ctx.Grid, s) : null;
-        Func<TilePoint, bool>? liquidAvoid = lavaAvoid == null ? standAvoid
+        Func<TilePoint, bool>? wetAvoid = lavaAvoid == null ? standAvoid
             : standAvoid == null ? lavaAvoid
             : s => lavaAvoid!(s) || standAvoid!(s);
+        // Never work from a stand that touches a burning block (Hellstone, Meteorite: Burning, 30 life a second while in
+        // contact; the grid marks them hot only without fire-block immunity). Instance 0 died of it mining a Hellstone
+        // vein from stands on and against it ("Burnt to a crisp").
+        var hotGrid = ctx.Grid;
+        Func<TilePoint, bool> hotAvoid = s => HotRisk.Touches(hotGrid, s, margin: true);
+        // The hard rules (lava, hot blocks): a stand that breaks one is never used.
+        Func<TilePoint, bool> hardAvoid = wetAvoid == null ? hotAvoid : s => hotAvoid(s) || wetAvoid!(s);
         // Falling blocks (FallingBlocks): a tile that holds sand/silt/slush over the body, or touches a mass of it that
         // hangs over the body, is mined from a stand out from under it (a death in play: buried by silt, Suffocation).
         // A preference: with no such stand it is mined from where it can be (the dig-out reflex covers that).
@@ -170,9 +179,7 @@ internal sealed class TileWorker
             var grid = ctx.Grid;
             fallAvoid = s => FallingBlocks.Endangers(grid, t0, s);
         }
-        Func<TilePoint, bool>? avoid = fallAvoid == null ? liquidAvoid
-            : liquidAvoid == null ? fallAvoid
-            : s => liquidAvoid!(s) || fallAvoid!(s);
+        Func<TilePoint, bool> avoid = fallAvoid == null ? hardAvoid : s => hardAvoid(s) || fallAvoid!(s);
         var kNow = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
         var here = NavMath.StandingTile(kNow, ctx.Grid);
         // Only judged standing on the ground: a walk that jumps over the pit came into reach mid-air, swung from a "safe"
@@ -184,6 +191,12 @@ internal sealed class TileWorker
         // Standing over lava (checked before the first swing from a stand): move to a dry stand if one is in reach.
         if (inReach && !_working && standAvoid != null && grounded && standAvoid(here) && FindStand(avoid) != null)
             inReach = false;
+        // Touching a hot block here (checked before the first swing from a stand): a cold stand, or the tile is given up.
+        if (inReach && !_working && grounded && HotRisk.TouchesBox(hotGrid, p.position.X, p.position.Y, p.width, p.height))
+        {
+            if (FindStand(avoid) == null && (wetAvoid == null || FindStand(wetAvoid) != null)) return Fail(ctx, HotReason(_target));
+            inReach = false;
+        }
 
         // Under what the tile lets fall (checked before the first swing from a stand): step aside if a stand allows.
         // The walk to that stand is finished, not dropped once moving (the tile is in reach all the way).
@@ -250,18 +263,40 @@ internal sealed class TileWorker
         {
             if (++_approaches > MaxApproaches) return Fail(ctx, $"couldn't get within reach of {_target}");
             var stand = FindStand(avoid);
-            // No stand out from under the falling blocks: any stand the lava rules allow.
-            if (stand == null && fallAvoid != null) stand = FindStand(liquidAvoid);
+            // No stand out from under the falling blocks: any stand the lava and hot-block rules allow.
+            if (stand == null && fallAvoid != null) stand = FindStand(hardAvoid);
+            // Stands exist, but each one touches a burning block: skip the tile, with the way to get it.
+            if (stand == null && FindStand(wetAvoid) != null) return Fail(ctx, HotReason(_target));
             if (stand == null && lavaAvoid != null)
             {
                 // Digging toward the tile itself would walk into the lava's way.
+                if (!immune && p.lavaImmune) return Fail(ctx, LavaEndingReason(_target, lavaLeft));
                 if (!immune)
                     return Fail(ctx, $"{LavaRiskReason}: lava from {_target} would reach every stand in reach, or the stand is over lava (mine it from above or beside with a block between, or drink an Obsidian Skin Potion for lava immunity)");
-                stand = FindStand(null);
+                stand = FindStand(hotAvoid);
             }
-            else if (stand == null && standAvoid != null && FindStand(null) != null)
+            else if (stand == null && standAvoid != null && FindStand(hotAvoid) != null)
                 // Stands exist, but each is over lava (a platform over a pool, a pit's edge): no walking out there.
-                return Fail(ctx, $"{LavaRiskReason}: every stand in reach of {_target} is over lava (mine it from solid ground beside or above it, or drink an Obsidian Skin Potion for lava immunity)");
+                return Fail(ctx, p.lavaImmune ? LavaEndingReason(_target, lavaLeft) : $"{LavaRiskReason}: every stand in reach of {_target} is over lava (mine it from solid ground beside or above it, or drink an Obsidian Skin Potion for lava immunity)");
+            // Lava-immune: a dry stand on blocks still wins over one in or over the lava. A dive needs the time to get out
+            // again and dry ground to get out to (LavaDive): instance 0 ended on the floor of a lava lake 40 rows under
+            // the vein it mined, with no way out.
+            if (immune && stand is { } wet && (LavaDive.InLava(hotGrid, wet) || LavaRisk.UnsafeStand(hotGrid, wet) || LavaDive.OverLava(hotGrid, wet)))
+            {
+                if (FindStand(s => avoid(s) || LavaDive.InLava(hotGrid, s) || LavaRisk.UnsafeStand(hotGrid, s) || LavaDive.OverLava(hotGrid, s)) is { } dry) stand = dry;
+                else
+                {
+                    if (LavaDive.Bottom(hotGrid, wet) is not { } bottom || !LavaDive.WayOut(hotGrid, bottom))
+                        return Fail(ctx, $"{LavaRiskReason}: {_target} can only be worked from in or over deep lava with no dry ground seen within {LavaDive.WayOutRadius} tiles and {LavaDive.MaxRise} rows of its floor " +
+                                         "(you would sink with no way out, also with Obsidian Skin): mine it from a platform row built over the lake (build_platforms), or leave it");
+                    int depth = LavaDive.Depth(hotGrid, bottom);
+                    if (lavaLeft < LavaDive.EnterTicks(depth))
+                        return Fail(ctx, $"{LavaEndingPrefix}: {_target} can only be worked from in the lava ({depth} rows deep) and the lava immunity ends in {lavaLeft / 60} s " +
+                                         $"(a dive there needs {LavaDive.EnterTicks(depth) / 60} s to get out again): drink another Obsidian Skin Potion first");
+                }
+            }
+            // A burning block with no stand at all (buried): digging up to it ends against it.
+            if (stand == null && hotGrid.Get(_target).Hot) return Fail(ctx, HotReason(_target));
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
             // A stand spot is exact: it can sit at the very edge of reach, and stopping a tile short (tolerance 1)
             // left the tile out of reach while every re-approach "arrived" instantly at the same spot (seen in game:
@@ -273,7 +308,8 @@ internal sealed class TileWorker
                 : new MoveToTask(_target, allowDig: true, allowBuild: true, tolerance: 1, name: _name) { DigToGoal = true, Torches = Torches };
         }
 
-        var status = _move.Tick(ctx);
+        // Lava-immune: the walk wades (lava read as air: along the bottom, jumps, a dug stair; nothing is built in lava).
+        var status = _move.Tick(immune ? new GameCtx { Player = p, Grid = new Observe.GameTileGrid(p, lavaAsAir: true) } : ctx);
         if (status == GameTaskStatus.Running) return GameTaskStatus.Running;
         string? why = _move.Reason;
         TorchesPlaced += _move.TorchesPlaced;
@@ -294,7 +330,16 @@ internal sealed class TileWorker
         // A non-swimmer can't use a spot with the head under water (move_to refuses it: it would drown).
         TilePoint? FindStand(Func<TilePoint, bool>? avoid)
         {
-            bool headUnderOk = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
+            bool breathes = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
+            // Lava takes no breath (wiki "Breath meter"): an immune player may stand with the head under it; water and
+            // honey over the head stay out for a non-swimmer.
+            bool headUnderOk = breathes || immune;
+            if (immune && !breathes)
+            {
+                var inner = avoid;
+                avoid = s => (inner != null && inner(s)) || hotGrid.Get(s.X, s.Y - 2).Kind is TileKind.Water or TileKind.Honey
+                             || hotGrid.Get(s.X + 1, s.Y - 2).Kind is TileKind.Water or TileKind.Honey;
+            }
             bool canBuild = HeldItemLease.BuildItemCount(p) > 0;
             float approach = _approachMargin + _closer;
             return StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, headUnderOk: headUnderOk, avoid: avoid)
@@ -314,6 +359,16 @@ internal sealed class TileWorker
     public static bool ReleasesLava(TilePoint t) =>
         WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile && Main.tile[t.X, t.Y].TileType == Terraria.ID.TileID.Hellstone
         && t.Y >= Main.UnderworldLayer - 10;
+
+    /// <summary>Reason prefix of a tile given up because the lava immunity (Obsidian Skin) is about to end.</summary>
+    public const string LavaEndingPrefix = "lava immunity ending";
+
+    private static string LavaEndingReason(TilePoint target, int ticksLeft) =>
+        $"{LavaEndingPrefix}: {target} needs a stand in or beside lava and the lava immunity ends in {ticksLeft / 60} s (under {LavaDive.EnterTicks(0) / 60} s: no new work in lava): drink another Obsidian Skin Potion first";
+
+    /// <summary>The reason a tile is given up because every stand in reach touches a burning block.</summary>
+    public static string HotReason(TilePoint target) =>
+        $"{HotRisk.Reason}: every stand in reach of {target} touches a burning block (Hellstone / Meteorite: the Burning debuff, 30 life a second while in contact): {HotRisk.Remedy}";
 
     public void Cancel(GameCtx ctx)
     {

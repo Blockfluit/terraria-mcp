@@ -22,23 +22,27 @@ public enum TaskPhase { Idle, Defendable, Busy }
 /// pillar would hand back and sink the player again).</param>
 /// <param name="StartWet">A task just started (or none runs) while the head is in liquid: surface first, whatever
 /// the breath (seen in play: move_to started at a flooded pool's edge and the player drowned on the way).</param>
+/// <param name="Burn">The burn reflex (<see cref="BurnReflex"/>) wants the controls: the player burns (touching
+/// Hellstone / Meteorite, or in lava) and a walk to a safe stand runs.</param>
+/// <param name="Emergency">The emergency item (set_reflexes emergency_item) is being used: it keeps the controls until
+/// the use is over, over every other reflex.</param>
 /// <param name="Standing">The player stands on something (not jumping, falling or sinking). Surfacing only hands back
 /// standing with the head out: at the top of a water jump the player sinks straight back in.</param>
 public readonly record struct ReflexInputs(
     TaskPhase Task, bool AutoDefend, bool ThreatInReach, int Life, int LifeMax, float HealThreshold, bool PotionSick,
     bool HasHealingPotion, bool UsingItem = false,
     bool HeadInLiquid = false, int Breath = 0, int BreathMax = 0, bool WaterBreathing = false, bool Trapped = false,
-    bool Escaping = false, bool StartWet = false, bool Standing = true);
+    bool Escaping = false, bool StartWet = false, bool Standing = true, bool Burn = false, bool Emergency = false);
 
 /// <param name="QuickHeal">Call Player.QuickHeal this tick (uses no controls).</param>
 /// <param name="Defend">Auto-defend owns the controls this tick: the task is not ticked (paused, not cancelled).</param>
 /// <param name="Surface">Surfacing owns the controls this tick (swim up for air); the task is paused. Never together
 /// with Defend.</param>
 public readonly record struct ReflexDecision(bool QuickHeal, bool Defend, bool DefendStarted, bool DefendEnded,
-    bool Surface = false, bool SurfaceStarted = false, bool SurfaceEnded = false)
+    bool Surface = false, bool SurfaceStarted = false, bool SurfaceEnded = false, bool Burn = false, bool Emergency = false)
 {
     /// <summary>A reflex owns the controls: don't tick the task.</summary>
-    public bool OwnsControls => Defend || Surface;
+    public bool OwnsControls => Defend || Surface || Burn || Emergency;
 }
 
 /// <summary>
@@ -52,6 +56,10 @@ public readonly record struct ReflexDecision(bool QuickHeal, bool Defend, bool D
 /// back to <see cref="SurfaceResumeAt"/> (it refills only with the head out, 3 per tick) with the player standing and
 /// the head out (or for <see cref="MaxHoldTicks"/> after the breath came back, whatever the stand), or water
 /// breathing starts, then hands back and the paused task resumes. A running defence ends when surfacing starts.</item>
+/// <item>The burn reflex next (<see cref="BurnReflex"/>, <see cref="ReflexInputs.Burn"/>), over every task and over the
+/// defence: burning (Hellstone / Meteorite under or against the body, lava) costs 30 life a second, more than any
+/// fight nearby; a running defence ends when it starts. The emergency item (<see cref="ReflexInputs.Emergency"/>) is
+/// above all of them while its use runs: it is the LLM's own way out.</item>
 /// <item>Quick-heal, at any time (also during Busy tasks, defending and surfacing): below
 /// <c>HealThreshold × LifeMax</c>, no Potion Sickness and a healing potion in the inventory. It is a direct game call
 /// (the quick-heal hotkey's action), not a control, so it conflicts with nothing. Retried at most every
@@ -127,7 +135,11 @@ public sealed class ReflexArbiter
         }
 
         bool started = false, ended = false;
-        bool allowed = i.AutoDefend && i.Task != TaskPhase.Busy && !Surfacing;
+        // Survival order: the emergency item (the LLM's own way out), then air, then fire, then the rim and the fight.
+        bool emergency = i.Emergency;
+        bool surface = Surfacing && !emergency;
+        bool burn = i.Burn && !Surfacing && !emergency;
+        bool allowed = i.AutoDefend && i.Task != TaskPhase.Busy && !Surfacing && !burn && !emergency;
         if (!allowed)
         {
             ended = Defending;
@@ -154,7 +166,7 @@ public sealed class ReflexArbiter
             }
         }
 
-        return new ReflexDecision(heal, Defending, started, ended, Surfacing, surfaceStarted, surfaceEnded);
+        return new ReflexDecision(heal, Defending, started, ended, surface, surfaceStarted, surfaceEnded, burn, emergency);
     }
 
     /// <summary>Forget everything (driver change, world unload). No DefendEnded / SurfaceEnded is reported.</summary>

@@ -49,7 +49,9 @@ public static class RimGuard
     /// rows above the floor) closes that side first. A drop is fatal when two neighbouring columns (the hitbox is 1.25
     /// tiles wide: a 1-wide hole can't swallow it) have no floor within <paramref name="safeFall"/> rows below the
     /// floor level the scan has followed; liquid holds a fall.</summary>
-    public static int EdgeDistance(ITileGrid g, TilePoint stand, int dir, int safeFall, int scan = ScanTiles)
+    /// <param name="lavaIsEdge">False for a lava-immune player with time left on the buff: a lava pool's rim is no
+    /// edge then (the back-off kept pulling an immune miner away from the lake it worked in).</param>
+    public static int EdgeDistance(ITileGrid g, TilePoint stand, int dir, int safeFall, int scan = ScanTiles, bool lavaIsEdge = true)
     {
         if (dir == 0) return int.MaxValue;
         int y = stand.Y;
@@ -64,11 +66,11 @@ public static class RimGuard
             if (rise > MaxRise) return int.MaxValue;
             y -= rise;
             if (BodyBlocked(g, x, y)) return int.MaxValue;
-            bool fatal = !FloorWithin(g, x, y, safeFall, out int drop);
+            bool fatal = !FloorWithin(g, x, y, safeFall, out int drop, lavaHolds: !lavaIsEdge);
             // Lava right at the floor's level (in the floor row or one below) is an edge even one column wide: the
             // hitbox dips into it from a slope's low side or a stumble (seen in play, fixture lava_walk: a walk past a
             // 1-wide lava gap beside a slope touched the lava), and the reflexes must never walk toward it.
-            if (fatal && drop <= 1 && g.Get(x, y + 1 + drop).Kind == TileKind.Lava) return k;
+            if (lavaIsEdge && fatal && drop <= 1 && g.Get(x, y + 1 + drop).Kind == TileKind.Lava) return k;
             if (fatal && prevFatal) return Math.Max(0, k - 1);
             prevFatal = fatal;
             // Follow the floor down a step or two (a slope), not into a pit.
@@ -78,8 +80,8 @@ public static class RimGuard
     }
 
     /// <summary>The nearest fatal drop on either side (tiles of floor, see <see cref="EdgeDistance"/>).</summary>
-    public static (int Left, int Right) Edges(ITileGrid g, TilePoint stand, int safeFall, int scan = ScanTiles) =>
-        (EdgeDistance(g, stand, -1, safeFall, scan), EdgeDistance(g, stand, 1, safeFall, scan));
+    public static (int Left, int Right) Edges(ITileGrid g, TilePoint stand, int safeFall, int scan = ScanTiles, bool lavaIsEdge = true) =>
+        (EdgeDistance(g, stand, -1, safeFall, scan, lavaIsEdge), EdgeDistance(g, stand, 1, safeFall, scan, lavaIsEdge));
 
     /// <summary>A dodge in <paramref name="dir"/> leaves room: the edge on that side is at least
     /// <see cref="DodgeRoomTiles"/> away (seen in the engine: three Eaters of Souls from the land side made it hop
@@ -227,12 +229,13 @@ public static class RimGuard
 
     /// <summary>Column <paramref name="x"/> has floor (standable or liquid) within <paramref name="safeFall"/> + 1 rows
     /// below feet row <paramref name="y"/>; <paramref name="drop"/> = rows fallen before it (0 = floor right under).</summary>
-    private static bool FloorWithin(ITileGrid g, int x, int y, int safeFall, out int drop)
+    private static bool FloorWithin(ITileGrid g, int x, int y, int safeFall, out int drop, bool lavaHolds = false)
     {
         for (drop = 0; drop <= safeFall; drop++)
         {
             var k = g.Get(x, y + 1 + drop).Kind;
             if (k is TileKind.Solid or TileKind.Platform or TileKind.Water or TileKind.Honey) return true;
+            if (k == TileKind.Lava && lavaHolds) return true; // lava-immune: a liquid like the others
             if (k is TileKind.Lava or TileKind.Hazard) return false;
         }
         return false;

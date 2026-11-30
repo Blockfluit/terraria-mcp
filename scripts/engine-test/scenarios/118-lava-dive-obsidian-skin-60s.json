@@ -1,0 +1,140 @@
+{
+ "name": "mine_vein on Hellstone at the bottom of a lava lake with 60 s of Obsidian Skin left (Grappling Hook equipped): mines some, leaves the lava before the buff ends",
+ "why": "instance 0, potion on: mine_vein waded into a lava lake, the grapple reflex pulled it out again (back and forth between two tiles), lava_escape picked a goal it couldn't reach, 2.5 min of potion wasted, sunk on the lake floor. Now the lava reflexes stand down for a task that works in lava while the buff lasts, the walks wade (lava read as air), and with 30 s (+2 s a row of depth) left the player is taken out and the task stopped with the reason",
+ "anchor": {
+  "above_bottom": 150
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 50,
+    "y2": 22,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -38,
+    "y1": -28,
+    "x2": 48,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 48,
+    "y2": 20,
+    "tile": "Ash"
+   },
+   {
+    "x1": 4,
+    "y1": 1,
+    "x2": 20,
+    "y2": 5,
+    "clear": true
+   },
+   {
+    "x1": 6,
+    "y1": 6,
+    "x2": 18,
+    "y2": 9,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": 4,
+    "y1": 1,
+    "x2": 20,
+    "y2": 5,
+    "liquid": "lava"
+   },
+   {
+    "x1": -6,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 1,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 23,
+    "y1": 0,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Dirt Block",
+    "count": 100
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "wear": [],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Obsidian Skin",
+    "seconds": 60
+   }
+  ],
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 8,
+    "y": 6
+   },
+   "timeout_s": 70
+  },
+  {
+   "await": "time",
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 400,
+  "god": {
+   "hits": 0,
+   "burningTicks": 0,
+   "onFireTicks": 0
+  },
+  "inventory": {
+   "Hellstone": ">=3"
+  },
+  "result": {
+   "skippedReasons.lava immunity ending": ">=1"
+  },
+  "recent_excludes": [
+   "wading out"
+  ]
+ }
+}

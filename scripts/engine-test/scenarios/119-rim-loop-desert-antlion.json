@@ -1,0 +1,120 @@
+{
+ "name": "move_to a spot 2 tiles from a desert cliff with an Antlion across the canyon (sword auto-defend): the rim back-off must not loop",
+ "why": "instance 0: a rim_back_off loop on the desert surface at x4641, the player needed a Recall to get out. The goal lies inside the rim zone (under 5 tiles from a fatal drop) and a hostile the weapon can't reach keeps the alert up: every back-off ended on safe floor, the walk went back to the rim, the next back-off pulled it off again, for ever",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -45,
+    "y1": -30,
+    "x2": 60,
+    "y2": 50,
+    "clear": true
+   },
+   {
+    "x1": -40,
+    "y1": 1,
+    "x2": 13,
+    "y2": 46,
+    "tile": "Sandstone"
+   },
+   {
+    "x1": -40,
+    "y1": 1,
+    "x2": 13,
+    "y2": 1,
+    "tile": "HardenedSand"
+   },
+   {
+    "x1": 20,
+    "y1": 1,
+    "x2": 45,
+    "y2": 46,
+    "tile": "Sandstone"
+   },
+   {
+    "x1": 20,
+    "y1": 1,
+    "x2": 45,
+    "y2": 1,
+    "tile": "Sand"
+   },
+   {
+    "x1": 14,
+    "y1": 45,
+    "x2": 19,
+    "y2": 46,
+    "tile": "Sandstone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Copper Pickaxe"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life": 500,
+  "life_max": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "Antlion",
+    "x": 22,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Light's Bane",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 10,
+    "y": 0
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "near": {
+   "x": 10,
+   "y": 0,
+   "tol": 5
+  },
+  "metrics": {
+   "auto-defend.seconds": "<9"
+  }
+ }
+}

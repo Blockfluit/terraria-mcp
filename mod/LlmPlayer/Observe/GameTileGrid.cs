@@ -189,7 +189,8 @@ public sealed class GameTileGrid : ITileGrid
         {
             return tile.LiquidType switch
             {
-                LiquidID.Lava when _lavaAsAir => prot ? new TileInfo(TileKind.Air, Protected: true) : TileInfo.Air,
+                // (Occupied: the game places nothing into lava, so no walk plans a block or platform there.)
+                LiquidID.Lava when _lavaAsAir => new TileInfo(TileKind.Air, Protected: prot, Occupied: true),
                 LiquidID.Lava => new TileInfo(TileKind.Lava, Protected: prot),
                 LiquidID.Honey => new TileInfo(TileKind.Honey, Protected: prot),
                 LiquidID.Shimmer => new TileInfo(TileKind.Hazard, Protected: prot, Name: "shimmer"),

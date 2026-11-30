@@ -1,0 +1,166 @@
+{
+ "name": "emergency item: 60/400 life, Potion Sickness, a Demon about: the Recall Potion set with set_reflexes is used by itself",
+ "why": "instance 0 died at 26 life with Potion Sickness on (no heal possible) and Recall Potions in the inventory. set_reflexes {emergency_item, emergency_below} (the LLM's choice) uses the item when life is below the threshold after the quick-heal, once per emergency, and cancels the task",
+ "anchor": {
+  "above_bottom": 150
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 50,
+    "y2": 22,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -38,
+    "y1": -28,
+    "x2": 48,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 48,
+    "y2": 20,
+    "tile": "Ash"
+   },
+   {
+    "x1": -3,
+    "y1": 1,
+    "x2": 4,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 8,
+    "y1": 1,
+    "x2": 14,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 8,
+    "y1": 1,
+    "x2": 14,
+    "y2": 3,
+    "liquid": "lava"
+   },
+   {
+    "x1": -30,
+    "y1": -5,
+    "x2": -9,
+    "y2": -4,
+    "tile": "Ash"
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 3,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Recall Potion",
+    "count": 3
+   },
+   {
+    "name": "Molten Pickaxe"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life_max": 400,
+  "life": 60,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "buffs": [
+   {
+    "name": "Potion Sickness",
+    "seconds": 60
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Demon",
+    "x": 7,
+    "y": -9
+   }
+  ]
+ },
+ "settle_s": 0,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "quick_heal_threshold": 0.5,
+    "emergency_item": "Recall Potion",
+    "emergency_below": 0.2
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 10
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "emergency_item": ""
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "moved": {
+   "x": 0,
+   "y": 3,
+   "min": 150
+  },
+  "inventory": {
+   "Recall Potion": 2
+  },
+  "recent_contains": "EMERGENCY"
+ }
+}

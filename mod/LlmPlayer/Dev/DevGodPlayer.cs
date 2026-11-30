@@ -18,7 +18,7 @@ public sealed class DevGodPlayer : ModPlayer
 {
     public static bool On { get; private set; }
     private static int _hits, _saves;
-    private static long _damageTaken, _bossDamage, _ticks, _damageDealt, _hittableTicks, _useTicks;
+    private static long _damageTaken, _bossDamage, _ticks, _damageDealt, _hittableTicks, _useTicks, _burningTicks, _onFireTicks, _lavaTicks;
     private static bool? _testInstance;
     private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt;
     private static readonly Dictionary<string, int> HitsBy = new();
@@ -30,7 +30,7 @@ public sealed class DevGodPlayer : ModPlayer
     {
         On = on;
         _hits = _saves = _worstHit = _kills = 0;
-        _damageTaken = _bossDamage = _ticks = _damageDealt = _hittableTicks = _useTicks = 0;
+        _damageTaken = _bossDamage = _ticks = _damageDealt = _hittableTicks = _useTicks = _burningTicks = _onFireTicks = _lavaTicks = 0;
         HitsBy.Clear();
         _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
         _dodgesAtReset = LlmPlayer.Tasks.Reflexes.Dodges;
@@ -65,6 +65,11 @@ public sealed class DevGodPlayer : ModPlayer
         HitsBy = HitsBy.Count == 0 ? null : string.Join(", ", HitsBy.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
         // Swings at a solid block with a placeable in hand (should be 0: ToolRule).
         PlaceableBreakSwings = LlmPlayer.Control.AiModPlayer.PlaceableBreakSwings - _placeableAt,
+        // Ticks with the Burning debuff (touching Hellstone / Meteorite), with On Fire! and with the body in lava:
+        // damage over time never shows as a hit (engine scenarios 118-*: should be 0 without fire immunity).
+        BurningTicks = _burningTicks,
+        OnFireTicks = _onFireTicks,
+        LavaTicks = _lavaTicks,
         LastHits = _lastHits.ToArray(),
     };
 
@@ -130,6 +135,12 @@ public sealed class DevGodPlayer : ModPlayer
     {
         if (Player.whoAmI != Main.myPlayer) return;
         _ticks++;
+        if (!Player.dead)
+        {
+            if (Player.HasBuff(Terraria.ID.BuffID.Burning)) _burningTicks++;
+            if (Player.HasBuff(Terraria.ID.BuffID.OnFire)) _onFireTicks++;
+            if (Player.lavaWet) _lavaTicks++;
+        }
         // Uptime (test instances only: it scans every NPC each tick): an independent "could a hit land now" check.
         _testInstance ??= FastDevSystem.Gate().Allowed;
         if (_testInstance == true && HittableNow(Player))
