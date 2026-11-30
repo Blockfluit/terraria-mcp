@@ -99,6 +99,9 @@ public static class StateReader
         if (events.Count > 0) state["WorldEvents"] = events;
         using (Perf.Measure("state.housing"))
             if (LlmPlayer.Interact.Housing.StateSummary() is { } housing) state["Housing"] = housing;
+        // Carrying a Guide Voodoo Doll: whether the Guide lives (the housing menu shows it). Thrown while he is dead the
+        // doll burns without summoning the Wall of Flesh (a real doll was lost after a Goblin Army killed him).
+        if (p.HasItem(ItemID.GuideVoodooDoll)) state["GuideAlive"] = NPC.AnyNPCs(NPCID.Guide);
         // Auto-defend's chosen ammo running low / out (it never fires other ammo by itself).
         if (LlmPlayer.Tasks.Reflexes.StatusView() is { } defend) state["AutoDefend"] = defend;
         state["Driver"] = LlmPlayer.Control.ControlState.Driver.WireName();

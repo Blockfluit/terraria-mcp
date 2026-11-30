@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactPlans, isPlanView, PlanMemory, stepLine } from "../src/compact.js";
+import { compactPlans, isPlanView, PlanMemory, stepLine, withoutDrops } from "../src/compact.js";
 
 /** A 12-step plan view as the mod sends it, k steps done and step k+1 running. */
 function view(k: number, version = 1) {
@@ -21,6 +21,18 @@ function view(k: number, version = 1) {
 }
 
 describe("compact plan views", () => {
+  it("keeps the drop line only on the last finished step", () => {
+    const drops = "drops left: 3 within 12 tiles, top Silver Coin x40 (40 s) at (7206,291), Lens x2 (2 s) at (7208,292); 2 auto-pickup skips";
+    expect(withoutDrops(drops)).toBeNull();
+    expect(withoutDrops(`arrived; ${drops}`)).toBe("arrived");
+    expect(withoutDrops("left behind: Lens (2 s) at (1,2) 3 tiles — pick_up_items {items: [names or ids]} if worth it")).toBeNull();
+    const v = view(4);
+    for (const st of v.steps) if (st.reason) st.reason = `walked; ${drops}`;
+    const out = (compactPlans({ report: { result: v } }, new PlanMemory()) as { report: { result: { steps: string[] } } }).report.result.steps;
+    expect(out[0]).toBe("1 done move_to 4.2s: walked");
+    expect(out[3]).toContain("drops left: 3");
+  });
+
   it("recognizes plan views and writes one line per step", () => {
     expect(isPlanView(view(0))).toBe(true);
     expect(isPlanView({ steps: [], version: 1 })).toBe(false);

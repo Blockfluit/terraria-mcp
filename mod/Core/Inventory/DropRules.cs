@@ -170,6 +170,23 @@ public static class DropRules
         return $"left behind: {string.Join(", ", parts)}{more} — pick_up_items {{items: [names or ids]}} if worth it";
     }
 
+    public const int StepTopListed = 2;
+
+    /// <summary>A run_plan step's one short drop line instead of the full "left behind: …" and "auto-pickup skipped: …"
+    /// notes: "drops left: 5 within 12 tiles, top Gold Coin x3 (3 g) at (120,40), Lens x2 (2 s) at (118,41); 3 auto-pickup
+    /// skips". Seen in real play: those notes repeated in every step made each run_plan reply ~2.5k tokens and used up the
+    /// player's context; get_state nearbyDrops lists them all when wanted. Null when there is nothing to say.</summary>
+    public static string? StepDropLine(IReadOnlyList<DropFacts> notable, int autoPickupSkips, int radius = 12)
+    {
+        if (notable.Count == 0 && autoPickupSkips <= 0) return null;
+        var parts = new List<string>();
+        if (notable.Count > 0)
+            parts.Add($"drops left: {notable.Count} within {radius} tiles, top " + string.Join(", ", notable.Take(StepTopListed)
+                .Select(d => (d.Stack > 1 ? $"{d.Name} x{d.Stack}" : d.Name) + $" ({Coins(d.Value)}) at ({d.X},{d.Y})")));
+        if (autoPickupSkips > 0) parts.Add($"{autoPickupSkips} auto-pickup skip{(autoPickupSkips == 1 ? "" : "s")}");
+        return string.Join("; ", parts);
+    }
+
     public static string Describe(DropFacts d) =>
         (d.Stack > 1 ? $"{d.Name} x{d.Stack}" : d.Name) + $" ({Coins(d.Value)}) at ({d.X},{d.Y}) {d.Distance:0} tiles";
 

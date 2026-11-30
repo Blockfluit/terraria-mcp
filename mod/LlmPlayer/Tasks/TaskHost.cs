@@ -132,13 +132,18 @@ public sealed class TaskHost : ModSystem
 
     /// <summary>What every finished task's reason ends with: items left because the inventory is full, other notable
     /// drops left lying within 12 tiles (the LLM decides whether to fetch them), and the auto-pickup reflex's doings.</summary>
+    /// A run_plan step gets one short drop line instead (counts and the top 2: the full notes in every step made each
+    /// plan reply ~2.5k tokens in real play).
     private static string? FinishNote()
     {
+        bool step = PlanRunner.Running;
+        string? full = LlmPlayer.Inventory.InventorySpace.FinishNote();
+        string? auto = AutoPickup.FinishNote(out int skips, listSkips: !step);
         var notes = new[]
         {
-            LlmPlayer.Inventory.InventorySpace.FinishNote(),
-            LeftBehind(LlmPlayer.Inventory.Drops.LeftBehindNote()),
-            AutoPickup.FinishNote(),
+            full,
+            LeftBehind(step ? LlmPlayer.Inventory.Drops.StepDropLine(skips) : LlmPlayer.Inventory.Drops.LeftBehindNote()),
+            auto,
         }.Where(n => !string.IsNullOrEmpty(n)).ToList();
         return notes.Count == 0 ? null : string.Join("; ", notes);
     }

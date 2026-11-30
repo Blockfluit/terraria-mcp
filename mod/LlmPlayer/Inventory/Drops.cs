@@ -101,13 +101,18 @@ public static class Drops
 
     /// <summary>The "left behind: …" note for a finished task: notable visible drops within <see cref="NoteRadius"/>
     /// tiles not flying in already. Null when none.</summary>
-    public static string? LeftBehindNote()
+    public static string? LeftBehindNote() => DropRules.LeftBehindNote(LeftBehind());
+
+    /// <summary>A run_plan step's one short drop line (<see cref="DropRules.StepDropLine"/>) instead of the full notes.</summary>
+    public static string? StepDropLine(int autoPickupSkips) => DropRules.StepDropLine(LeftBehind(), autoPickupSkips, NoteRadius);
+
+    private static List<DropFacts> LeftBehind()
     {
         var p = Main.LocalPlayer;
-        if (p is not { active: true }) return null;
+        if (p is not { active: true }) return new List<DropFacts>();
         var drops = Visible(p, NoteRadius).Where(d => !Main.item[d.Index].beingGrabbed && !InGrabRange(p, Main.item[d.Index]))
             .Select(d => d.Facts);
-        return DropRules.LeftBehindNote(DropRules.Notable(drops));
+        return DropRules.Notable(drops);
     }
 
     public static bool InGrabRange(Player p, Item it) =>

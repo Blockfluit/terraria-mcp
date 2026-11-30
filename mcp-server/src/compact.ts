@@ -4,7 +4,9 @@
  * edit_plan's view, run_plan's report, get_task, observe) is shortened unless the call says verbose: true:
  * - each step becomes one line "3 done mine 4.2s: <reason clipped>" (status, method, seconds, short reason);
  * - only steps that changed since this session last showed that plan are listed (unchangedSteps counts the rest);
- * - step results only for the last finished step and failed ones, when they are new (results: {"<step>": result}).
+ * - step results only for the last finished step and failed ones, when they are new (results: {"<step>": result});
+ * - the drop line a step's reason ends with ("drops left: 5 within 12 tiles, top …; 3 auto-pickup skips") only on the
+ *   last finished step: seen in real play, coin notes repeated in every step made a run_plan reply ~2.5k tokens.
  * The server remembers what it showed per plan (by its id, the tick it began) for the session it serves.
  */
 
@@ -38,6 +40,16 @@ export function stepLine(s: StepView): string {
 
 const FINISHED = new Set(["done", "failed", "skipped", "stopped"]);
 
+/** Parts of a step reason about drops lying around (the mod's step drop line and the older full notes). */
+const DROP_PART = /^(drops left: |left behind: |\d+ auto-pickup skips?$)/;
+
+/** The reason without its drop parts (null when nothing else is left). */
+export function withoutDrops(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  const kept = reason.split("; ").filter((p) => !DROP_PART.test(p));
+  return kept.length ? kept.join("; ") : null;
+}
+
 /** What the session has shown: per plan key, each step's line. Only the latest few plans are kept. */
 export class PlanMemory {
   private plans = new Map<string, Map<number, string>>();
@@ -54,8 +66,9 @@ export class PlanMemory {
     const lines: string[] = [];
     const changed = new Set<number>();
     let unchanged = 0;
+    const lastDone = view.steps.filter((s) => FINISHED.has(s.status)).at(-1);
     for (const s of view.steps) {
-      const line = stepLine(s);
+      const line = stepLine(s === lastDone ? s : { ...s, reason: withoutDrops(s.reason) });
       if (shown.get(s.step) === line) unchanged++;
       else {
         lines.push(line);

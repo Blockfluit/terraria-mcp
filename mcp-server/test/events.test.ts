@@ -69,6 +69,20 @@ describe("compactEvents", () => {
     expect(compactEvents(evs)).toContainEqual(sw);
   });
 
+  it("folds auto-pickup skips into one count per item and succeeded plan steps into one list", () => {
+    const skip = (item: string): ModEvent => ({ event: "reflex", kind: "auto_pickup_skip", item, x: 1, y: 2, why: "detour ~2 s > max_detour_s 0.5" });
+    const step = (n: number, status = "succeeded"): ModEvent => ({ event: "plan_step", plan: "ten", step: n, of: 4, method: "move_to", status, reason: "drops left: 3" });
+    const out = compactEvents([skip("Silver Coin x40"), step(1), skip("Silver Coin x40"), skip("Gold Coin x3"), step(2), step(3), step(4, "failed")]);
+    expect(out).toEqual([
+      { event: "reflex", kind: "auto_pickup_skip", skips: 3, items: { "Silver Coin x40": 2, "Gold Coin x3": 1 } },
+      { event: "plan_step", plan: "ten", steps: [1, 2, 3], status: "succeeded" },
+      step(4, "failed"),
+    ]);
+    // Two steps or a single skip stay as they are.
+    expect(compactEvents([step(1), step(2)])).toEqual([step(1), step(2)]);
+    expect(compactEvents([skip("Lens")])).toEqual([skip("Lens")]);
+  });
+
   it("drops the result payload from task_finished (the report carries it)", () => {
     const evs = [{ event: "task_finished", name: "talk_to_npc", status: "succeeded", result: { chat: "hi" } }];
     expect(compactEvents(evs)).toEqual([{ event: "task_finished", name: "talk_to_npc", status: "succeeded" }]);

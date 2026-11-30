@@ -1,0 +1,118 @@
+{
+ "name": "drop_item refuses a Guide Voodoo Doll while the Guide is dead; force throws it: it burns, no Wall of Flesh",
+ "why": "real loss: the player threw a Guide Voodoo Doll into Underworld lava after a Goblin Army had killed the Guide: nothing spawned and the doll was gone (vanilla: the doll only summons while the Guide lives). An ash ledge by a lava pool in the Underworld, the Guide despawned: get_state says guideAlive false, the throw is refused with the reason, force: true throws it anyway and it burns with no wall.",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -20,
+    "x2": 24,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 22,
+    "y2": 7,
+    "tile": "Stone"
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 0,
+    "y2": 0,
+    "tile": "Ash"
+   },
+   {
+    "x1": 1,
+    "y1": 0,
+    "x2": 20,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 1,
+    "y1": 0,
+    "x2": 20,
+    "y2": 4,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Guide Voodoo Doll"
+   }
+  ],
+  "life": 400,
+  "life_max": 400,
+  "clear_buffs": true,
+  "god": false,
+  "despawn": [
+   "Guide",
+   "Wall of Flesh"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "get_state",
+   "params": {},
+   "wait": false,
+   "expect_reply": {
+    "guideAlive": false
+   }
+  },
+  {
+   "method": "drop_item",
+   "params": {
+    "item": "Guide Voodoo Doll",
+    "direction": "right"
+   },
+   "expect_error": "bad_params",
+   "expect_error_contains": [
+    "the Guide is dead",
+    "force: true"
+   ],
+   "print_reply": true
+  },
+  {
+   "method": "drop_item",
+   "params": {
+    "item": "Guide Voodoo Doll",
+    "direction": "right",
+    "force": true
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 5
+  },
+  {
+   "method": "get_state",
+   "params": {},
+   "wait": false,
+   "expect_reply": {
+    "boss": null,
+    "guideAlive": null
+   }
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Guide Voodoo Doll": 0
+  }
+ }
+}

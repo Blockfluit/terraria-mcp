@@ -168,6 +168,9 @@ public static class GatherCommands
                 maxDetour = d;
             }
             bool targeted = names.Count > 0 || ids.Count > 0 || maxDetour != null || trash.Count > 0;
+            // Drops chosen in items (by name or id) are fetched even when the AI threw them away on purpose (drop_item):
+            // seen in play, pick_up_items {items: ["Guide Voodoo Doll"]} ignored the doll the player had dropped.
+            bool chosen = names.Count > 0 || ids.Count > 0;
             int radius = Params.Int(p, "radius", targeted ? 20 : 10);
             if (radius < 1 || radius > MaxPickupRadius)
                 throw new CommandError(ErrorCodes.BadParams, $"radius must be 1..{MaxPickupRadius}");
@@ -187,7 +190,7 @@ public static class GatherCommands
                 throw new CommandError(ErrorCodes.PickupsBlocked, LlmPlayer.Inventory.PickupBlock.Why);
             var task = new PickUpTask(radius, filter: filter)
             {
-                Targeted = targeted, MaxDetourSeconds = maxDetour, Trash = trash,
+                Targeted = targeted, MaxDetourSeconds = maxDetour, Trash = trash, IncludeThrown = chosen,
             };
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name, Name = only, Items = names.Count > 0 || ids.Count > 0 ? names.Concat(idTypes.Keys.Select(i => (EntityReader.ItemIdOffset + i).ToString())).ToList() : null,
