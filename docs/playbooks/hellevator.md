@@ -20,7 +20,8 @@ Sources: terraria.wiki.gg [Guide:Practical tips](https://terraria.wiki.gg/wiki/G
   fall (~20 rows) needs something to break the fall the first time down (a rope down the column), afterwards the whole
   shaft is one fall to the bottom rope.
 - **Water** met on the way is drained or kept out: small pockets just drain down, big ones are walled off with a row of
-  blocks along the shaft side, or drained by a channel into a cave below. Gills potions help.
+  blocks along the shaft side (a caisson: blocks placed into the water from above, then the inside bailed with
+  buckets), or drained by a channel into a cave below. Gills potions help.
 - **Lava**: keep at least a 1-tile wall of rock between you and lava; lava next to the shaft is removed with a bucket or
   turned into obsidian with water (a Water Bucket poured onto it); Obsidian Skin for emergencies.
 - **Sand / silt** only falls straight down: in a shaft dug top-down it is just mined on the way.
@@ -100,14 +101,35 @@ drop is a safe fall) instead of landing on each.
 
 ## Measured (engine, `scripts/engine-test/flows/hellevator.mjs`, 3 runs each)
 
+**Hard column** (`flows/hellevator-hard.json`, modelled on a real attempt that ended in seven shaft segments): 640 rows;
+lakes of 192 and 406 tiles beside the column (the second running off out of sight), lakes of 230, 120 and 95 tiles
+across it, a dark 51-row cave over a 1170-tile lake, caves of 13 and 36 rows, 6 films (one under a stalactite),
+stalactites in a lake's top row, sand and silt, lava touching the column (4 tiles) and lava 2 columns away twice.
+Kit: Nightmare Pickaxe, 99 torches, 200 rope, 60 stone, 6 Empty Buckets, 10 platforms.
+
+| | this playbook: `dig_column {liquid: "caisson", drops: "rope", rope_bottom: 12, torches_every: 25}` |
+|---|---|
+| shaft segments / columns the body used outside x..x+1 | 1 / none (the lava drain is done from inside the column too) |
+| calls (LLM decisions) | 4: dig_column, `drain method:bucket` (lava touching), dig_column, dig_column `lava_margin:1` |
+| digging time | 657-662 game s for 640 rows (dry rock alone: ~1 row/s) |
+| left inside the column | 0 tiles (dev scan of the finished column); 0-2 cells of thin water |
+| damage | 0 |
+| used | 139-141 rope (three cave crossings + 13 at the bottom), 20-21 torches, 4 buckets filled with lava, 0-2 with water, 0 platforms (the stand over the cave lake is mined again); +810 stone gained |
+| later trip from beside the mouth (`move_to`) | 19.4-22.0 s, 0 damage, one fall onto the bottom rope |
+| later trip from a side tunnel meeting the column 20 rows down | 19.9-22.2 s, 0 damage (walks to the column's edge, then the same fall) |
+
+Single pieces (scenarios `86-dig-column-*`): a 341-tile lake across the column, 10 rows deep: 52 rows in 89 game s
+(22 wall blocks stay, 22 tiles scooped with 82 bucket uses); a 30-row cave with a 10-row lake on its floor: 80 s.
+`clear_column` on a 300-row shaft with 31 platforms, blocks and a rope piece left in it: 61 s, nothing left.
+
+**Easy column** (`flows/hellevator-column.json`, the earlier version of this playbook: stops + drain / wall_liquid):
 500-row column with a 13-row cave, a 6-tile and a 55-tile water pocket in the column (a lit cave below-left), a lake
 beside it, a 41-row cave across it, lava 2 columns away and lava touching it, sand:
 
-| | this playbook (dig_column + drain …) | old dig_shaft (rope all the way) |
+| | stops + drain (11 calls) | old dig_shaft (rope all the way) |
 |---|---|---|
 | columns the body used outside x..x+1 while digging | none | 40 (sidesteps to x+41; 2 rope segments) |
-| calls (LLM decisions) | 11 (6 stops: bucket drain, channel drain, wall_liquid, drops rope, lava_margin 1, bucket lava) | 1 |
 | digging time | ~505 game s, of it ~45 s draining (the 55-tile pocket: channel, 42 s) | ~623 game s |
-| rope / torches | 60 rope (46 for the cave crossing, 14 at the bottom) / 22 torches | 358 rope / 36 torches |
+| rope / torches | 60 rope / 22 torches | 358 rope / 36 torches |
 | damage | 0 | 0 |
 | later trip down (move_to from beside the mouth) | 15.8-17.1 s, 0 damage, one fall onto the bottom rope | rides the rope (~37 rows/s) |

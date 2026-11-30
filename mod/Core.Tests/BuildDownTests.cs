@@ -323,4 +323,16 @@ public class BuildDownTests(ITestOutputHelper output)
                     Assert.False((cy == 6 && Math.Abs(cx - 9) <= 1) || (cy == 5 && cx == 9), $"step {st.Kind}{st.Pos} touches the plate's neighbourhood");
                 }
     }
+
+    [Fact]
+    public void NoBuild_NothingIsBuiltInsideAKeptClearColumn()
+    {
+        var (grid, start, goal) = Chasm();
+        var free = Pathfinder.FindPath(grid, start, goal, Real(builds: 60), new PathOptions());
+        Assert.Contains(free.Steps, st => st.Kind == MoveKind.BuildDown);
+        // The chasm's columns are a kept-clear shaft: no platform or block goes into them.
+        var keep = new[] { new TileRect(10, 0, 17, 47) };
+        var r = Pathfinder.FindPath(grid, start, goal, Real(builds: 60), new PathOptions(NoBuild: keep));
+        Assert.DoesNotContain(r.Steps, st => st.Kind is MoveKind.BuildDown or MoveKind.BuildPlatform && st.WorkTile is { } w && keep[0].Contains(w.X, w.Y));
+    }
 }
