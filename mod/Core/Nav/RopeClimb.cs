@@ -229,7 +229,7 @@ public sealed class RopeClimb
             {
                 // Not a wall column the hanging hitbox only clips (a full block at the feet's own row): its top under the
                 // feet row is no floor (a hang beside a shaft wall with the feet on a row boundary read as landed).
-                if (g.Get(c, fr).IsSolid && !g.Get(c, fr).IsLowTop) continue;
+                if (g.Get(c, fr) is { IsSolid: true, IsLowTop: false, Slope: TileSlope.None }) continue;
                 if (g.Get(c, fr + 1).IsStandable && fr > _srcY) return RopeStatus.Landed;
             }
         }

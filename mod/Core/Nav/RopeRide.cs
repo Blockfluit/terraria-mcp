@@ -185,7 +185,7 @@ public sealed class RopeRide
             // A column the hitbox only clips (a full block at the feet's own row: a shaft wall the body hanging centred on
             // a rope overlaps by 2 px) holds nothing. Seen in the engine: a hang beside a wall with the feet on a row
             // boundary read as standing, and explore down / dig_shaft took the hang for a stand ("would drop 25 tiles").
-            if (own.IsSolid && !own.IsLowTop) continue;
+            if (own.IsSolid && !own.IsLowTop && own.Slope == TileSlope.None) continue; // (a ceiling slope leaves room under it)
             if (t.IsStandable && (frac < 0.06f || frac > 0.94f)) return true;
             // Feet sunk into a half block / slope's row.
             if (own.IsLowTop) return true;
