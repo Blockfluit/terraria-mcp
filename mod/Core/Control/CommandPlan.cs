@@ -735,7 +735,7 @@ public sealed class CommandPlan
         Secs((Done || Paused ? _endTick : _lastTick) - _startTick), IsRespawn ? true : null,
         _list.Any(o => o.Status == "skipped")
             ? _list.Where(o => o.Status == "skipped").Select(o => new SkippedStep(o.Step, o.Method, o.Reason ?? "skipped")).ToList()
-            : null);
+            : null, _startTick);
 
     /// <summary>The tick of the latest observation, for the running plan's elapsed time.</summary>
     public void Observe(long tick) => _lastTick = tick;
@@ -781,10 +781,11 @@ public sealed record PlanStepView(int Step, string Method, string Status, string
 /// "skip") and why.</summary>
 public sealed record SkippedStep(int Step, string Method, string Reason);
 
-/// <summary>get_plan / run_plan's report.result. <c>current</c> is 1-based.</summary>
+/// <summary>get_plan / run_plan's report.result. <c>current</c> is 1-based; <c>id</c> = the tick the plan began (the MCP
+/// server's compact views remember per plan what they showed).</summary>
 public sealed record PlanView(string Name, int Version, PlanState State, int Current, int Total, int Done, IReadOnlyList<PlanStepView> Steps,
     IReadOnlyList<string> StopOn, IReadOnlyList<string> PauseOn, string? StoppedBy, string? PausedBy, int? FailedStep, double Seconds,
-    bool? OnRespawn, IReadOnlyList<SkippedStep>? Skipped = null);
+    bool? OnRespawn, IReadOnlyList<SkippedStep>? Skipped = null, long Id = 0);
 
 /// <summary>Edge detector for the respawn plan: true on the first alive tick after being dead.</summary>
 public sealed class RespawnWatch

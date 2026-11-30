@@ -3,6 +3,7 @@ import { getPlaybook, listPlaybooks } from "./playbooks.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ModError, type ModEvent } from "./connection.js";
+import { PlanMemory, compactPlans } from "./compact.js";
 
 /** The subset of ModConnection the tools need (lets tests pass a fake). */
 export interface ModClient {
@@ -61,6 +62,9 @@ const wake = () =>
     .optional()
     .describe('When a wait on a RUNNING plan returns early: "steps_left:N" (once at most N steps are left to start; ' +
       'steps_left:0 = the last step started; if that already holds when the wait begins, after the next step finishes), "step_done" (after each finished step), "plan_paused" / "task_done" (default: only when it ends or pauses)');
+const COMPACT_DOC =
+  " Plan views come COMPACT by default: steps as one line each (\"3 done mine 4.2s: <short reason>\"), only the steps that changed since you last saw that plan (unchangedSteps counts the rest), results only for a newly finished last step and failed steps (results: {\"<step>\": ...}); " +
+  "verbose: true gives every step with its result.";
 const WAKE_DOC =
   ' THINK AHEAD: wake "steps_left:1" (or "step_done") returns while the plan still runs ({timed_out: false, woke: "<why>", plan_running: true, report: the running plan with its view, next: what to do}); ' +
   'decide the next steps then and edit_plan {if_version, append} before the queue runs dry: appended steps chain on with no stop (even onto the running last step), and the character never stands idle while you think. ' +
@@ -121,6 +125,8 @@ interface ToolDef {
   check?: (args: Record<string, unknown>) => string | undefined;
   /** Takes wake / wait_s: after the mod's reply, waits like wait_for_task in the same call (not sent to the mod). */
   waits?: boolean;
+  /** Plan views in the reply are compacted (compact.ts) unless verbose: true (not sent to the mod). */
+  compact?: boolean;
 }
 
 const TOOLS: ToolDef[] = [
@@ -186,6 +192,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "observe",
+    compact: true,
     description:
       "SEVERAL READS IN ONE CALL: one observe per turn instead of 3-5 separate reads (each round trip costs you seconds). " +
       "include picks the parts (default [\"state\", \"entities\", \"plan\", \"recent_events\"]), each in the same shape as its own tool: state = get_state (without recentEvents / task when those parts are included), entities = get_entities' list (radius, " +
@@ -196,6 +203,7 @@ const TOOLS: ToolDef[] = [
       "| inventoryChanges?, inventoryVersion?, plan?, task?, metricsFlags?, recentEvents?}. " +
       "Read-only: works while the user drives. For reads that are independent of each other (observe + get_map, or find for two categories), send the calls in ONE message instead of one per turn.",
     shape: {
+      verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"),
       include: z.array(z.enum(["state", "entities", "drops", "inventory", "plan", "task", "metrics_flags", "recent_events"])).optional().describe('Parts to return (default ["state", "entities", "plan", "recent_events"])'),
       radius: int().min(1).max(200).optional().describe("Entity radius in tiles (default 40)"),
       since_version: int().min(0).optional().describe("inventoryVersion of your last observe: the inventory comes as changes since then"),
@@ -380,11 +388,13 @@ const TOOLS: ToolDef[] = [
   // Tasks
   {
     name: "get_task",
+    compact: true,
     description:
       "Current task and the last finished one: {current, lastFinished}, each {name, status: running|succeeded|failed|cancelled|paused, reason, progress, result?}, plus instantActionSince (the name of an instant action called after lastFinished ended: lastFinished is then an earlier task's report, " +
       "not that action's); while a run_plan runs, current is the plan (name run_plan, progress \"step k/n: <method> (<its progress>)\") and lastFinished becomes the plan's report once it ends or pauses (result only for tasks that return data, e.g. " +
       "talk_to_npc, attack, explore). Use wait_for_task to block instead of polling.",
     readOnly: true,
+    shape: { verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"), },
   },
   {
     name: "cancel_task",
@@ -393,6 +403,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "run_plan",
+    compact: true,
     description:
       "Run several actions in a row with NO round trip to you between them: the mod sends each step the moment the previous one is done (a task-starting step runs until its task ends, an instant one runs at once). " +
       "Your think-act cycle takes seconds; a plan of obvious steps saves all of them, so batch every sequence whose next step does not depend on what you will see (max 20 steps; " +
@@ -427,6 +438,7 @@ const TOOLS: ToolDef[] = [
       "Fails with user_has_control unless the user pressed Insert to hand over control.",
     waits: true,
     shape: {
+      verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"),
       steps: z.array(planStep()).min(1).max(20).describe("The actions, in order"),
       stop_on: conditions("End the plan when one of these holds, e.g. [\"hit\", \"life_below:0.5\", \"hostile_near:10\"]"),
       pause_on: conditions("Pause the plan (resumable) when one of these holds, e.g. [\"life_below:0.5\", \"damage_above:80\"]"),
@@ -438,6 +450,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "edit_plan",
+    compact: true,
     description:
       "Change the running or paused plan without restarting it, e.g. " +
       "when what you see makes later steps stale. " +
@@ -458,6 +471,7 @@ const TOOLS: ToolDef[] = [
       INSTANT_ACTION,
     waits: true,
     shape: {
+      verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"),
       if_version: int().min(1).describe("The plan version your edit is based on"),
       replace_from: int().min(1).optional(),
       insert_at: int().min(1).optional(),
@@ -486,19 +500,23 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: "resume_plan",
+    compact: true,
     description:
       "Continue a paused plan from the step it paused at (that step runs again from its start; " +
       "the edge-triggered conditions such as hit start counting from now). " +
       "Cancels a task you started meanwhile. Follow with wait_for_task." +
       STARTS_TASK,
+    shape: { verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"), },
   },
   {
     name: "get_plan",
+    compact: true,
     description:
       "The running or paused plan (else the last one): {active, progress, plan: {name, version, state: running|paused|succeeded|failed|cancelled, current, total, done, steps: [{step, method, status, kind, reason, result, seconds, when, onGuardFail}], " +
       "stopOn, pauseOn, stoppedBy, pausedBy, failedStep, seconds}}. " +
       "Use version for edit_plan if_version.",
     readOnly: true,
+    shape: { verbose: z.boolean().optional().describe("Full plan views (every step with its result) instead of the compact ones"), },
   },
 
   // Movement
@@ -1971,8 +1989,7 @@ async function waitForTask(conn: ModClient, timeoutS: number, wake = "task_done"
           plan_running: true,
           report: current,
           next:
-            `the plan is still running: decide the next steps now and edit_plan {if_version: ${v ?? "<version>"}, append: [...], wake: "${wake}"} ` +
-            "before it runs dry (or wait_for_task again; cancel_plan / edit_plan replace_from to change course)",
+            `still running: edit_plan {if_version: ${v ?? "<version>"}, append: [...], wake: "${wake}"} before it runs dry`,
         };
       }
       const remaining = deadline - Date.now();
@@ -1998,25 +2015,28 @@ async function waitForTask(conn: ModClient, timeoutS: number, wake = "task_done"
 }
 
 export function registerTools(server: McpServer, conn: ModClient): void {
+  const plans = new PlanMemory(); // what this session has seen of each plan (compact plan views)
   for (const def of TOOLS) {
     server.registerTool(
       def.name,
       {
-        description: def.description,
+        description: def.description + (def.compact ? COMPACT_DOC : ""),
         inputSchema: def.shape ?? {},
         annotations: def.readOnly ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false },
       },
       async (args: Record<string, unknown>) => {
-        const params = stripUndefined(args ?? {});
-        const problem = def.check?.(params);
+        const all = stripUndefined(args ?? {});
+        const problem = def.check?.(all);
         if (problem) return fail(conn, "bad_params", problem);
+        const { verbose, ...params } = def.compact ? (all as { verbose?: boolean } & Record<string, unknown>) : { verbose: true, ...all };
+        const shape = (v: unknown) => compactPlans(v, plans, verbose === true);
         try {
-          if (!def.waits || (params.wake === undefined && params.wait_s === undefined)) return ok(conn, await conn.call(def.name, params));
+          if (!def.waits || (params.wake === undefined && params.wait_s === undefined)) return ok(conn, shape(await conn.call(def.name, params)));
           // run_plan / edit_plan with wake / wait_s: the call, then a wait_for_task in the same tool call.
           const { wake: w, wait_s, ...rest } = params as { wake?: string; wait_s?: number } & Record<string, unknown>;
           const reply = await conn.call(def.name, rest);
           const wait = await waitForTask(conn, wait_s ?? 60, w ?? "task_done");
-          return ok(conn, { ...(reply && typeof reply === "object" ? reply : { reply }), wait });
+          return ok(conn, shape({ ...(reply && typeof reply === "object" ? reply : { reply }), wait }));
         } catch (err) {
           return failFrom(conn, err);
         }
@@ -2050,17 +2070,19 @@ export function registerTools(server: McpServer, conn: ModClient): void {
       description:
         `Block until the current task (or run_plan) finishes (succeeded, failed or cancelled; a plan also returns when it pauses: status paused) or timeout_s passes (default 30, max ${MAX_WAIT_S}). Returns {timed_out, report: {name, status, reason, progress, result?}}; result carries data from tasks like talk_to_npc and attack. After an instant action (sell, craft, equip, drop_item, set_reflexes...: no task, the reply was the result) it returns {report: null, note: \"no task running: your last action (X) was instant...\", last_finished} instead of the earlier task's report. If timed_out, the task is still running: call again, or cancel_task. Call this after every task-starting action.` +
         WAKE_DOC +
+        COMPACT_DOC +
         ' Loop: run_plan -> wait_for_task {wake: "steps_left:1"} -> think -> edit_plan {if_version, append} -> wait_for_task {wake: "steps_left:1"} -> ... ' +
         '(waiting with the default task_done and thinking afterwards leaves the character standing idle for your whole think).',
       inputSchema: {
         timeout_s: z.number().min(0).max(MAX_WAIT_S).default(30).describe("Seconds to wait, default 30"),
         wake: wake(),
+        verbose: z.boolean().optional().describe("Full plan view (every step with its result) instead of the compact one"),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ timeout_s, wake: w }) => {
+    async ({ timeout_s, wake: w, verbose }) => {
       try {
-        return ok(conn, await waitForTask(conn, timeout_s, w));
+        return ok(conn, compactPlans(await waitForTask(conn, timeout_s, w), plans, verbose === true));
       } catch (err) {
         return failFrom(conn, err);
       }

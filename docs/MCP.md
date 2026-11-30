@@ -76,6 +76,11 @@ How every tool behaves:
   the current task is no longer running or `timeout_s` (default 30, max 300) passes, and returns
   `{timed_out, report}` (`report: null` with a note if no task has ever run). Task status arrives as a string
   (`running`, `succeeded`, `failed`, `cancelled`); a numeric enum from the mod is normalized.
+- **Compact plan views** (mcp-server/src/compact.ts): every plan view in a reply (wait_for_task, get_plan, edit_plan,
+  run_plan, resume_plan, get_task, observe) shows each step as one line (`3 done mine 4.2s: <reason, 100 chars>`), only
+  the steps that changed since this session last saw that plan (by its `id`; `unchangedSteps` counts the rest), and
+  results only for a newly finished last step or a failed one; `verbose: true` gives the full view. Measured on a test
+  instance, a 12-step plan with wait_for_task wake step_done: 4229 bytes per wake in full vs 1080 compact (12 wakes).
 - **`observe`** (read-only, also for read clients): several reads in one reply from the same readers as the separate
   tools (`include`: state, entities, drops, inventory, plan, task, metrics_flags, recent_events; default state +
   entities + plan + recent_events). The inventory comes as changes since the last observe when `since_version` names

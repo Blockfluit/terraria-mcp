@@ -17,6 +17,8 @@ rule below cost time or a life once. Read this before every play session, togeth
   wakes after every step. Wait for the end (default `task_done`) only when the next decision needs the outcome (a
   fight's result, a chest's contents). The character should never stand still waiting on you (idle was 12–22% of play
   time without this; engine test: 0.0 s gap vs 5.5 s).
+- **Plan replies are compact:** a wait shows only the steps that changed since you last saw the plan (one line each)
+  and the newest result; ask `verbose: true` only when you need every step's result.
 - **Check it:** `get_metrics` `gaps` — plan / task gaps (how often and how long the character waited for you; median
   and total seconds) and `chained` (appends that arrived in time). The `[metrics]` log line shows them too.
 - **Plan settings that work:** `stop_on: ["life_below:0.4"]`; at most `pause_on: ["hostile_near:4"]` or

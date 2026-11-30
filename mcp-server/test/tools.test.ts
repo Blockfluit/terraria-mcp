@@ -371,6 +371,22 @@ describe("registerTools", () => {
     expect(SERVER_INSTRUCTIONS).toContain("observe");
   });
 
+  it("plan views are compact by default (changed steps as lines), verbose: true gives the full view; verbose isn't sent to the mod", async () => {
+    const plan = { name: "p", id: 7, version: 1, state: "running", current: 2, total: 2, done: 1, stopOn: [], pauseOn: [], stoppedBy: null,
+      steps: [{ step: 1, method: "wait", status: "done", reason: null, result: { life: 1 }, seconds: 1 }, { step: 2, method: "wait", status: "running", reason: null, result: null, seconds: null }] };
+    const conn = new FakeConn(() => ({ active: true, plan }));
+    const client = await setup(conn);
+    const a = JSON.parse((await call(client, "get_plan", {})).content[0].text);
+    expect(a.plan.steps).toEqual(["1 done wait 1s", "2 running wait"]);
+    expect(a.plan.results).toEqual({ 1: { life: 1 } });
+    const b = JSON.parse((await call(client, "get_plan", {})).content[0].text);
+    expect(b.plan.steps).toEqual([]);
+    expect(b.plan.unchangedSteps).toBe(2);
+    const c = JSON.parse((await call(client, "get_plan", { verbose: true })).content[0].text);
+    expect(c.plan).toEqual(plan);
+    expect(conn.calls.map((x) => x.params)).toEqual([{}, {}, {}]);
+  });
+
   it("wait_for_task returns a paused plan's report", async () => {
     const conn = new FakeConn(() => ({ current: null, lastFinished: { name: "run_plan", status: "paused", reason: "paused: hit" } }));
     const client = await setup(conn);
