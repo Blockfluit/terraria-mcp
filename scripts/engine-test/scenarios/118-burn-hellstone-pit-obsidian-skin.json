@@ -125,8 +125,8 @@
  "settle_s": 1,
  "report": true,
  "print_result": true,
- "name": "mine_vein on the same Hellstone pit with an Obsidian Skin buff: no hot-stand rule, more of the vein",
- "why": "with fire-block and lava immunity (Obsidian Skin: fireWalk + lavaImmune) the hot-stand restriction lifts: the vein is mined from on and inside it (12 tiles without the buff). It still ends early ('5 tiles in a row failed') once the pit has flooded: wading the lava to the last rows is the old lava-walk limit, not this rule",
+ "name": "mine_vein on the same Hellstone pit with an Obsidian Skin buff: no hot-stand rule, (almost) the whole vein",
+ "why": "with fire-block and lava immunity (Obsidian Skin: fireWalk + lavaImmune, 10 min here) the hot-stand restriction lifts and the walks wade the lava the vein releases (lava read as air while the buff has time): 47 of 48 tiles; before the lava-dive rules it stopped at 20-36 with '5 tiles in a row failed' (every walk from inside lava was 'unreachable: searched 1 nodes')",
  "steps": [
   {
    "method": "mine_vein",
@@ -139,12 +139,13 @@
  ],
  "expect": {
   "alive": true,
+  "task": "succeeded",
   "god": {
    "burningTicks": 0,
    "hits": 0
   },
   "inventory": {
-   "Hellstone": ">=15"
+   "Hellstone": ">=40"
   }
  }
 }

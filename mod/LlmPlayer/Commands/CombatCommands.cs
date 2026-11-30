@@ -169,7 +169,7 @@ public static class CombatCommands
                 var v = p.GetProperty("emergency_item");
                 string? name = v.ValueKind == JsonValueKind.String ? v.GetString()?.Trim() : null;
                 if (v.ValueKind != JsonValueKind.Null && v.ValueKind != JsonValueKind.String)
-                    throw new CommandError(ErrorCodes.BadParams, "emergency_item must be an item name (e.g. \"Recall Potion\"), or null to clear it");
+                    throw new CommandError(ErrorCodes.BadParams, "emergency_item must be an item name (e.g. \"Recall Potion\"), or \"\" to clear it");
                 if (string.IsNullOrEmpty(name)) emergencyType = 0;
                 else
                 {

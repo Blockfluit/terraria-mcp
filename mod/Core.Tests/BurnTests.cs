@@ -307,4 +307,64 @@ public class BurnTests
             "XXXXXXXXXX");
         Assert.Empty(SafeSpot.Pick(g, m['S'], new List<(float X, float Y)> { (5f, 1f) }));
     }
+
+    // ---- LavaDive (lava immunity and its clock) ----------------------------------------------------------------
+
+    [Fact]
+    public void LavaDive_ReflexesStandDown_OnlyForTasksThatWorkInLava_WhileTheBuffHasTime()
+    {
+        int plenty = 3 * 60 * 60;
+        Assert.True(LavaDive.StandDown(immune: true, plenty, depth: 2, "mine_vein"));
+        Assert.True(LavaDive.StandDown(true, plenty, 0, "mine_area"));
+        Assert.False(LavaDive.StandDown(true, plenty, 2, "move_to"));      // in lava by accident: walk out
+        Assert.False(LavaDive.StandDown(true, plenty, 2, null));           // idle
+        Assert.False(LavaDive.StandDown(false, plenty, 2, "mine_vein"));   // not immune
+        Assert.False(LavaDive.StandDown(true, LavaDive.LeaveTicks - 1, 0, "mine_vein")); // the buff is ending
+    }
+
+    [Fact]
+    public void LavaDive_MustLeave_At30s_PlusTwoSecondsPerRowOfDepth_AndADiveNeedsAMarginOnTop()
+    {
+        Assert.False(LavaDive.MustLeave(inLava: true, immune: true, 31 * 60, depth: 0));
+        Assert.True(LavaDive.MustLeave(true, true, 29 * 60, 0));
+        Assert.True(LavaDive.MustLeave(true, true, 45 * 60, depth: 10));   // 30 + 20 s
+        Assert.False(LavaDive.MustLeave(false, true, 5 * 60, 0));          // not in lava: nothing to leave
+        Assert.False(LavaDive.MustLeave(true, true, int.MaxValue, 30));    // immunity without a clock
+        Assert.Equal(45 * 60, LavaDive.EnterTicks(0));
+        Assert.Equal((45 + 8) * 60, LavaDive.EnterTicks(4));
+        Assert.True(LavaDive.EnterTicks(3) > LavaDive.LeaveAt(3));
+    }
+
+    [Fact]
+    public void LavaDive_Depth_CountsTheLavaRowsOverTheHead()
+    {
+        var (g, m) = ArrayTileGrid.Parse(
+            "X.......X",
+            "XLLLLLLLX",
+            "XLLLLLLLX",
+            "XLLLLLLLX",
+            "XLLLLLLLX",
+            "XLLSLLLLX",
+            "XXXXXXXXX");
+        Assert.Equal(3, LavaDive.Depth(g, m['S']));          // body rows 3..5: the head row and two more are lava
+        Assert.True(LavaDive.InLava(g, new TilePoint(3, 3))); // waist-deep: feet row 3, body 1..3
+        Assert.Equal(0, LavaDive.Depth(g, new TilePoint(3, 2)));
+        Assert.False(LavaDive.InLava(g, new TilePoint(3, -2)));
+    }
+
+    [Fact]
+    public void RimGuard_ALavaPoolsRim_IsAnEdge_UnlessLavaImmune()
+    {
+        // Floor at row 3, a lava pool 2 deep from column 8 on.
+        var (g, m) = ArrayTileGrid.Parse(
+            "................",
+            "................",
+            "...S............",
+            "XXXXXXXXLLLLLLLL",
+            "XXXXXXXXLLLLLLLL",
+            "XXXXXXXXXXXXXXXX");
+        var s = m['S'];
+        Assert.Equal(3, RimGuard.EdgeDistance(g, s, 1, safeFall: 25));
+        Assert.Equal(int.MaxValue, RimGuard.EdgeDistance(g, s, 1, safeFall: 25, lavaIsEdge: false));
+    }
 }

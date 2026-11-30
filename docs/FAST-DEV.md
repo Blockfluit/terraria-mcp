@@ -149,7 +149,7 @@ client anyway, which is what a test instance with `render off` is.
 - `no_spawns: true|false`: no natural enemy spawns (a GlobalNPC sets maxSpawns 0, and a slime rain is ended; cleared on entering a world; the runner switches it off after a scenario that set it). For terrain scenarios in dangerous biomes (Underworld mining).
 - `god: true|false`: hits land as usual (knockback, immunity, the mod's damage events), but life and breath are
   refilled every tick and death is cancelled. `dev_status.god` = `{on, hits, damageTaken, worstHit, deathsPrevented,
-  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire, placeableBreakSwings}` (reset by any `god` value; the counters also
+  bossDamageDealt, seconds, kills, potionsUsed, defendDodges, hitsBy, underFire, placeableBreakSwings, burningTicks, onFireTicks, lavaTicks}` (reset by any `god` value; the counters also
   run with god mode off, so `god: false` starts a measurement that may end in a death; off again on entering a world).
   `damageDealt` (every hit on a non-town NPC), `hittableTicks` / `useTicks` / `uptime` (ticks with a visible attackable hostile hittable by the held weapon right now — melee: within reach, swing not blocked; ranged: line of sight within 20 tiles — and the share of them with the weapon in use; ~0.93 is the ceiling, the gaps between uses; test instances only); BENCH lines show `dealt` and `uptime`, tables a damage dealt / uptime % column, and `"bench_all_kills": true` counts every kill (god's counter) instead of the attack's own targets; `hitsBy` = "Eater of Souls 3, Devourer 1" (who hit the player); `underFire` = "1 alerts, 1 torches, 0 retreats" (the under-fire reflex, null if it never fired). For combat benchmarks.
 
@@ -482,6 +482,24 @@ water (min ≥ 97 %). `86-navwater-two-shafts-rope*` (instance 0: a trip from to
 went down a messy older shaft, ~10 min, "stuck at Fall", platforms used up): two known shafts (map revealed, no
 trail), the goal at the roped one's bottom 300 tiles away on the surface: move_to must ride the rope (`ropeRides ≥ 1`);
 before: down the other shaft (35 s, falls and a platform), after: walk to the rope's top and ride (33.5 s).
+`118-*` / `119-*` (pass/fail; the instance-0 death "Burnt to a crisp" at a Hellstone pit, and the reports that came
+with it): Underworld depth under a Lihzahrd Brick shell, 400 life, no armour. `118-burn-hellstone-pit-mine-vein`
+(mine_vein on a pit with Hellstone walls and floor, lava nearby, no immunity; before, 5 runs: 1 death with 309 Burning
+ticks and 4 lava touches, 79 Burning ticks in each of the other 4; after, 5 runs: 0 Burning ticks, 0 hits, 12 of 48
+tiles mined, the rest skipped with the remedy), `-pit-obsidian-skin` (the same with the buff: 47 of 48 tiles; before
+20-36 and "5 tiles in a row failed"), `118-burn-forced-start-idle` (placed on a Hellstone floor, wait 8 s; before: stood
+there, 400 → 125-160 life; after: off it in ~0.6 s, 35-80 Burning ticks, 17-40 life), `-forced-start-pit-task` (at the
+bottom of a Hellstone-lined pit while a mine task runs), `118-lowlife-attack-retreat-safe-spot` (attack at 60/400 life
+with Potion Sickness and a Demon in a pit; before "retreated" on the spot, after "retreated to (x,y)" 12 tiles away under
+a roof), `118-lowlife-emergency-recall` (set_reflexes emergency_item Recall Potion: used within ~1 s, task cancelled),
+`118-lava-dive-obsidian-skin-60s` (Hellstone on the floor of a 5-deep lava lake, 60 s of Obsidian Skin left, Grappling
+Hook equipped; before, 3 runs: 2 deaths when the buff ended in the lava, the third pulled out by lava_escape; after, 5
+runs: 27-28 tiles mined, out of the lava before the buff ends, 0 damage), `119-rim-loop-desert-antlion` (move_to to a
+spot 2 tiles from a desert cliff with an Antlion across the canyon and a sword: before, "backing off a fatal drop" 244
+times in 13 s with the task held; after, one give-up event and the walk goes on, auto-defend under 9 s).
+`expect.god: {"burningTicks": 0, "hits": 0, "lavaTicks": "<=5"}` compares `dev_status.god` counters at the end of the
+run (`burningTicks` / `onFireTicks` / `lavaTicks`: ticks with the Burning debuff, with On Fire!, with the body in lava;
+damage over time never shows as a hit); report scenarios print them when nonzero.
 They are regression tests: some may fail until the behaviour they describe is fixed.
 
 ## Play metrics (get_metrics) in engine scenarios

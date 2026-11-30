@@ -67,6 +67,8 @@ public sealed class MineTask : IGameTask<GameCtx>
         // Tiles left because no cold stand reaches them: what gets them (the LLM decides: potion, accessory, blocks).
         Hint = _skips.ByReason.ContainsKey(HotRisk.Reason)
             ? $"\"{HotRisk.Reason}\" tiles: every stand in reach touches a burning block (Hellstone / Meteorite, Burning 30 life/s): {HotRisk.Remedy}"
+            : _skips.ByReason.ContainsKey(TileWorker.LavaEndingPrefix)
+                ? $"\"{TileWorker.LavaEndingPrefix}\" tiles: the Obsidian Skin buff had too little time left for work in the lava (the player is taken out of the lava at {LavaDive.LeaveTicks / 60} s left): drink another potion and run it again"
             : _skips.ByReason.ContainsKey(TileWorker.LavaRiskReason)
                 ? $"\"{TileWorker.LavaRiskReason}\" tiles: no stand in reach is out of the lava's way and off the burning blocks: an Obsidian Skin Potion (lava and fire-block immunity) gets them, or mine from blocks placed above / beside"
                 : null,
@@ -146,6 +148,7 @@ public sealed class MineTask : IGameTask<GameCtx>
                 _lastFailure = _worker.Reason;
                 // A lava-risk skip is a decision, not a failure: it doesn't count toward giving up.
                 bool lava = _worker.Reason?.StartsWith(TileWorker.LavaRiskReason) == true
+                            || _worker.Reason?.StartsWith(TileWorker.LavaEndingPrefix) == true
                             || _worker.Reason?.StartsWith(HotRisk.Reason + ":") == true; // no cold stand: also a decision
                 if (!lava && ++_failsInARow >= MaxFailsInARow)
                     return StartSweep(ctx, GameTaskStatus.Failed, $"{MaxFailsInARow} tiles in a row failed; last: {_worker.Reason}");

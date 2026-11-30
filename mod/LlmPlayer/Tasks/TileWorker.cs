@@ -131,7 +131,9 @@ internal sealed class TileWorker
         // from a stand (the region is recomputed then; once swinging from a safe stand it stays safe). Lava-immune
         // (Obsidian Skin) still prefers a dry stand, since move_to never walks through lava and a flooded pit leaves
         // nowhere to stand (engine scenario 54), but works from a wet one when no dry stand is left.
-        bool immune = p.lavaImmune;
+        // The immunity's clock (LavaDive): with too little of the buff left for any dive, stands are chosen as without it.
+        int lavaLeft = Reflexes.LavaImmuneTicks(p);
+        bool immune = p.lavaImmune && lavaLeft >= LavaDive.EnterTicks(0);
         Func<TilePoint, bool>? lavaAvoid = null;
         if (LavaGuard && (!inReach || !_working))
         {
@@ -231,13 +233,26 @@ internal sealed class TileWorker
             if (stand == null && lavaAvoid != null)
             {
                 // Digging toward the tile itself would walk into the lava's way.
+                if (!immune && p.lavaImmune) return Fail(ctx, LavaEndingReason(_target, lavaLeft));
                 if (!immune)
                     return Fail(ctx, $"{LavaRiskReason}: lava from {_target} would reach every stand in reach, or the stand is over lava (mine it from above or beside with a block between, or drink an Obsidian Skin Potion for lava immunity)");
                 stand = FindStand(hotAvoid);
             }
             else if (stand == null && standAvoid != null && FindStand(hotAvoid) != null)
                 // Stands exist, but each is over lava (a platform over a pool, a pit's edge): no walking out there.
-                return Fail(ctx, $"{LavaRiskReason}: every stand in reach of {_target} is over lava (mine it from solid ground beside or above it, or drink an Obsidian Skin Potion for lava immunity)");
+                return Fail(ctx, p.lavaImmune ? LavaEndingReason(_target, lavaLeft) : $"{LavaRiskReason}: every stand in reach of {_target} is over lava (mine it from solid ground beside or above it, or drink an Obsidian Skin Potion for lava immunity)");
+            // Lava-immune: a dry stand still wins over one in the lava; a dive needs the time to get out again.
+            if (immune && stand is { } wet && LavaDive.InLava(hotGrid, wet))
+            {
+                if (FindStand(s => avoid(s) || LavaDive.InLava(hotGrid, s)) is { } dry) stand = dry;
+                else
+                {
+                    int depth = LavaDive.Depth(hotGrid, wet);
+                    if (lavaLeft < LavaDive.EnterTicks(depth))
+                        return Fail(ctx, $"{LavaEndingPrefix}: {_target} can only be worked from in the lava ({depth} rows over the head) and the lava immunity ends in {lavaLeft / 60} s " +
+                                         $"(a dive there needs {LavaDive.EnterTicks(depth) / 60} s to get out again): drink another Obsidian Skin Potion first");
+                }
+            }
             // A burning block with no stand at all (buried): digging up to it ends against it.
             if (stand == null && hotGrid.Get(_target).Hot) return Fail(ctx, HotReason(_target));
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
@@ -251,7 +266,8 @@ internal sealed class TileWorker
                 : new MoveToTask(_target, allowDig: true, allowBuild: true, tolerance: 1, name: _name) { DigToGoal = true, Torches = Torches };
         }
 
-        var status = _move.Tick(ctx);
+        // Lava-immune: the walk wades (lava read as air: along the bottom, jumps, a dug stair; nothing is built in lava).
+        var status = _move.Tick(immune ? new GameCtx { Player = p, Grid = new Observe.GameTileGrid(p, lavaAsAir: true) } : ctx);
         if (status == GameTaskStatus.Running) return GameTaskStatus.Running;
         string? why = _move.Reason;
         TorchesPlaced += _move.TorchesPlaced;
@@ -265,7 +281,16 @@ internal sealed class TileWorker
         // A non-swimmer can't use a spot with the head under water (move_to refuses it: it would drown).
         TilePoint? FindStand(Func<TilePoint, bool>? avoid)
         {
-            bool headUnderOk = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
+            bool breathes = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
+            // Lava takes no breath (wiki "Breath meter"): an immune player may stand with the head under it; water and
+            // honey over the head stay out for a non-swimmer.
+            bool headUnderOk = breathes || immune;
+            if (immune && !breathes)
+            {
+                var inner = avoid;
+                avoid = s => (inner != null && inner(s)) || hotGrid.Get(s.X, s.Y - 2).Kind is TileKind.Water or TileKind.Honey
+                             || hotGrid.Get(s.X + 1, s.Y - 2).Kind is TileKind.Water or TileKind.Honey;
+            }
             bool canBuild = HeldItemLease.BuildItemCount(p) > 0;
             float approach = _approachMargin + _closer;
             return StandFinder.Best(ctx.Grid, here, _target, reach, _pending, approach, headUnderOk: headUnderOk, avoid: avoid)
@@ -285,6 +310,12 @@ internal sealed class TileWorker
     public static bool ReleasesLava(TilePoint t) =>
         WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile && Main.tile[t.X, t.Y].TileType == Terraria.ID.TileID.Hellstone
         && t.Y >= Main.UnderworldLayer - 10;
+
+    /// <summary>Reason prefix of a tile given up because the lava immunity (Obsidian Skin) is about to end.</summary>
+    public const string LavaEndingPrefix = "lava immunity ending";
+
+    private static string LavaEndingReason(TilePoint target, int ticksLeft) =>
+        $"{LavaEndingPrefix}: {target} needs a stand in or beside lava and the lava immunity ends in {ticksLeft / 60} s (under {LavaDive.EnterTicks(0) / 60} s: no new work in lava): drink another Obsidian Skin Potion first";
 
     /// <summary>The reason a tile is given up because every stand in reach touches a burning block.</summary>
     public static string HotReason(TilePoint target) =>

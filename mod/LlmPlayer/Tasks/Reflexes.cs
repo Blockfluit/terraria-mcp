@@ -59,6 +59,19 @@ namespace LlmPlayer.Tasks;
 /// shooting from the dark): a torch toward the shooter (so fair vision sees it and the defence shoots), then backing
 /// off out of its reach; a sticky recent event tells the LLM. Ranged shots are aimed above far targets by the drop
 /// the player's own arrows were seen to have (<see cref="Ballistics"/>).</item>
+/// <item>Fire (<see cref="BurnReflex"/>, right after surfacing in the order, over every task): the Burning debuff or
+/// a hot block under or against the hitbox (Hellstone, Meteorite, without fire-block immunity), or lava without lava
+/// immunity: a walk to the nearest stand that touches nothing hot and isn't over lava (<see cref="HotRisk"/>);
+/// On Fire! alone goes to water within a few tiles. Emits <c>burn_escape</c> / <c>burn_escape_end</c>; a task that
+/// goes back three times in 20 s is cancelled. Instance 0 died "Burnt to a crisp" with nothing reacting.</item>
+/// <item>The emergency item (set_reflexes <c>emergency_item</c> / <c>emergency_below</c>, <see cref="EmergencyTrigger"/>):
+/// used like use_item when life is below the threshold after the quick-heal, above every other reflex while the use
+/// runs; teleports obey use_item's guard; a use cancels the task and plan (<c>emergency_item</c>).</item>
+/// <item>Lava immunity (Obsidian Skin, <see cref="LavaDive"/>): while the buff has time, the lava reflexes (grapple out
+/// of lava, lava escape, the rim back-off at a lava edge) stand down for a task that works in lava; with 30 s left
+/// (+2 s per row of depth) the lava escape runs over every task and stops such a task with the reason.</item>
+/// <item>A rim back-off that keeps holding a task is given up for a while (<see cref="RimLoopGuard"/>,
+/// <c>rim_back_off_give_up</c>).</item>
 /// <item>attack (and a use_item that already pressed "use") keeps the controls.</item>
 /// </list>
 /// Each firing emits <c>reflex {kind, …}</c> and is noted in get_state's recent events. Main thread only.
@@ -265,7 +278,7 @@ public static class Reflexes
         }
         // In a lava sea with lava immunity (knocked off the hellbridge): walk out (pillar up) onto dry ground.
         using (Observe.Perf.Measure("reflex.lava_escape"))
-            if (phase != TaskPhase.Busy && LavaEscapeTick(p, task)) return true;
+            if (LavaEscapeTick(p, task, phase)) return true;
         if (cfg.AutoDefend && phase != TaskPhase.Busy) CombatKit.ObserveOwnShots(p, DefendShots);
         // Under fire from a shooter it can't hit (UnderFire): light toward it, then back off out of its reach.
         // Not near a fatal drop: there the rim back-off and the defence come first. Seen in engine benchmark 46 (hellbridge
@@ -745,7 +758,9 @@ public static class Reflexes
         int l, r;
         if (p.velocity.Y == 0f)
         {
-            (l, r) = RimGuard.Edges(new Observe.GameTileGrid(p), new TilePoint(sx, sy), SafeFall(p));
+            // (Lava-immune with time on the buff: a lava pool's rim is no edge.)
+            (l, r) = RimGuard.Edges(new Observe.GameTileGrid(p), new TilePoint(sx, sy), SafeFall(p),
+                lavaIsEdge: !(p.lavaImmune && LavaImmuneTicks(p) >= LavaDive.LeaveTicks));
             _groundEdges = (l, r, sx, Main.GameUpdateCount);
         }
         else if (_groundEdges.Tick != 0 && Main.GameUpdateCount - _groundEdges.Tick <= AirEdgesTicks)
@@ -1215,7 +1230,9 @@ public static class Reflexes
             if (Rescue.State != GrappleRescue.Phase.Idle) Rescue.Reset();
             return false;
         }
-        bool inLava = p.lavaWet;
+        // Lava-immune with time on the buff: being in lava is no emergency (seen in instance 0: the hook pulled an
+        // immune miner out of the lake it was working in, back and forth). With the buff about to end the hook is a way out.
+        bool inLava = p.lavaWet && (!p.lavaImmune || LavaDive.MustLeave(true, true, LavaImmuneTicks(p), LavaDepth(p)));
         // A hook already latched or on its way (a walk's hook move: the pull toward a tile below the centre reads as
         // falling, and thrown from a hang the body does fall until the new hook latches): a rescue throw would call it
         // back. Seen in the engine: the rescue hooked the near plateau the moment a hook move pulled the body off its edge.
@@ -1413,7 +1430,7 @@ public static class Reflexes
     /// <summary>set_reflexes emergency_item / emergency_below (in memory only): <paramref name="type"/> 0 = none.</summary>
     public static void SetEmergency(int type, float below)
     {
-        if (type != _emergencyType) Emergency.Reset();
+        Emergency.Reset(); // set again by the LLM: armed again
         _emergencyType = type;
         _emergencyBelow = below;
     }
@@ -1490,22 +1507,51 @@ public static class Reflexes
         return true;
     }
 
+    /// <summary>Ticks of lava immunity left: the Obsidian Skin buff's time, <see cref="int.MaxValue"/> when the
+    /// immunity has no clock (not from that buff), 0 without immunity.</summary>
+    public static int LavaImmuneTicks(Player p)
+    {
+        if (!p.lavaImmune) return 0;
+        int i = p.FindBuffIndex(BuffID.ObsidianSkin);
+        return i >= 0 ? Math.Max(0, p.buffTime[i]) : int.MaxValue;
+    }
+
+    /// <summary>Rows of lava over the head right now (0 when the head is out).</summary>
+    private static int LavaDepth(Player p)
+    {
+        if (!p.lavaWet) return 0;
+        var g = new Observe.GameTileGrid(p);
+        return LavaDive.Depth(g, Standing(p, g));
+    }
+
+    /// <summary>The lava hazard reflexes stand down: immune with time to spare, and the task works in lava
+    /// (<see cref="LavaDive.StandDown"/>).</summary>
+    private static bool LavaStandDown(Player p, IGameTask<GameCtx>? task) =>
+        p.lavaImmune && LavaDive.StandDown(true, LavaImmuneTicks(p), LavaDepth(p), task?.Name);
+
     private static MoveToTask? _lavaEscape;
+    private static bool _lavaLeaving;
     private static int _lavaEscapeTicks, _lavaEscapeRetry;
     /// <summary>Lava escapes started / that reached dry ground since the game started.</summary>
     public static int LavaEscapes { get; private set; }
     public static int LavaEscapesSucceeded { get; private set; }
 
     /// <summary>In lava with lava immunity (Obsidian Skin): a walk to the nearest dry stand (<see cref="LavaEscape"/>),
-    /// planned with the lava read as air: wade along the bottom and jump out onto a shore or ledge in reach (no building: blocks can't be placed into lava). True while it owns the controls; the
-    /// paused task resumes once the player stands on dry ground.</summary>
-    private static bool LavaEscapeTick(Player p, IGameTask<GameCtx>? task)
+    /// planned with the lava read as air: wade along the bottom and jump out onto a shore or ledge, or dig a stair
+    /// through the bank (the pickaxe works in lava; nothing can be built in it). It stands down while a task that
+    /// works in lava runs and the buff has time left (<see cref="LavaDive"/>); with the buff about to end it runs
+    /// over every task and stops a task that works in lava, with the reason. True while it owns the controls; a paused
+    /// task resumes once the player stands on dry ground.</summary>
+    private static bool LavaEscapeTick(Player p, IGameTask<GameCtx>? task, TaskPhase phase)
     {
         if (_lavaEscapeRetry > 0) _lavaEscapeRetry--;
         bool inLava = p.lavaWet && p.lavaImmune;
         if (_lavaEscape == null)
         {
             if (!inLava || _lavaEscapeRetry > 0) return false;
+            int left = LavaImmuneTicks(p), depth = LavaDepth(p);
+            bool leaving = LavaDive.MustLeave(true, true, left, depth);
+            if (!leaving && (phase == TaskPhase.Busy || LavaDive.StandDown(true, left, depth, task?.Name))) return false;
             var real = new Observe.GameTileGrid(p);
             var k0 = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
             var body = NavMath.StandingTile(k0, real);
@@ -1517,14 +1563,24 @@ public static class Reflexes
             }
             LavaEscapes++;
             _lavaEscapeTicks = 0;
-            // No building: vanilla never places a block into lava (checked in the engine), so a pillar out of a lava
-            // sea is impossible; the walk wades along the bottom and jumps out where a shore or ledge is in reach.
-            _lavaEscape = new MoveToTask(goal, allowDig: false, allowBuild: false, tolerance: 0, name: "lava_escape")
+            _lavaLeaving = leaving;
+            string secs = left == int.MaxValue ? "" : $" ({left / 60} s of lava immunity left)";
+            if (leaving && LavaDive.WorksInLava(task?.Name))
+            {
+                string why = $"lava immunity ends in {left / 60} s: left the lava (drink another Obsidian Skin Potion to go on in the lava)";
+                RecentEvents.Add($"{task!.Name} was stopped - {why}", sticky: true);
+                TaskHost.Cancel(why);
+                task = null;
+            }
+            // No building: vanilla never places a block into lava (checked in the engine). The goal is any dry stand
+            // the walk reaches (GoalSet), by wading and jumping, or by digging a stair through the bank.
+            _lavaEscape = new MoveToTask(goal, allowDig: true, allowBuild: true, tolerance: 0, name: "lava_escape")
             {
                 GoalSet = stands, EscapeBreath = true, PlatformReserve = 0,
             };
-            Report(new { Kind = "lava_escape", Goal = new { goal.X, goal.Y }, Paused = task?.Name },
-                $"reflex: in the lava at ({body.X},{body.Y}) - wading out toward ({goal.X},{goal.Y})");
+            Report(new { Kind = "lava_escape", Goal = new { goal.X, goal.Y }, Leaving = leaving, SecondsLeft = left == int.MaxValue ? (int?)null : left / 60, Paused = task?.Name },
+                leaving ? $"reflex: lava immunity is about to end{secs} - leaving the lava at ({body.X},{body.Y}) toward ({goal.X},{goal.Y})"
+                    : $"reflex: in the lava at ({body.X},{body.Y}) - wading out toward ({goal.X},{goal.Y}){secs}");
         }
         var ctx = new GameCtx { Player = p, Grid = new Observe.GameTileGrid(p, lavaAsAir: true) };
         bool timedOut = ++_lavaEscapeTicks > LavaEscape.MaxTicks;
@@ -1535,6 +1591,8 @@ public static class Reflexes
         if (ok) LavaEscapesSucceeded++;
         else _lavaEscapeRetry = LavaEscape.RetryTicks;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "lava_escape_end", Ok = ok, Reason = _lavaEscape.Reason });
+        if (!ok && _lavaLeaving)
+            RecentEvents.Add($"IN LAVA with the immunity about to end and no way out found ({_lavaEscape.Reason}): drink an Obsidian Skin Potion or leave (Recall Potion / Magic Mirror) now", sticky: true);
         _lavaEscape = null;
         ControlState.Pending = default;
         return false;

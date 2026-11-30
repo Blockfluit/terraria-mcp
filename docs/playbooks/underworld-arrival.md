@@ -57,6 +57,41 @@ in the engine it shot nothing in 5 minutes, and Demon Sickles and Burning Sphere
 up, then go down (step 1). A side window (`left` / `right`) in an open cell sees a wider cone (not measured yet). Leave: mine a wall/roof block, or explore down
 (the rope goes down the open column).
 
+### Hellstone, Meteorite and lava: the rules
+
+Wiki facts ([Burning](https://terraria.wiki.gg/wiki/Burning), [Hellstone](https://terraria.wiki.gg/wiki/Hellstone),
+[On Fire!](https://terraria.wiki.gg/wiki/On_Fire!), [Lava](https://terraria.wiki.gg/wiki/Lava),
+[Obsidian Skin Potion](https://terraria.wiki.gg/wiki/Obsidian_Skin_Potion),
+[Breath meter](https://terraria.wiki.gg/wiki/Breath_meter)):
+
+- **Touching** Hellstone, Hellstone Brick or Meteorite (standing on it, pressing against it, bumping it from below)
+  gives **Burning**: 30 life a second for as long as the contact lasts, and slowed movement. Immune: an **Obsidian
+  Skull** (or an upgrade of it) or the **Obsidian Skin** buff (6 min). `get_state` → `fireImmunity.hotBlocks`.
+- **Mining** Hellstone in the Underworld leaves **half a tile of lava** per tile. Lava: 80 damage a touch, then
+  On Fire! (4 life a second for 7 s; water puts it out). Immune: the Obsidian Skin buff (`fireImmunity.lava`,
+  `lavaImmune.secondsLeft`). Lava never takes breath, and nothing can be placed into lava.
+- The real death this section comes from ("Burnt to a crisp", 400 life in ~25 s): `mine_vein` on a Hellstone pit worked
+  from stands on and against the vein, in the lava it released, with Potion Sickness on and a Demon about.
+
+What the tools do with that:
+
+| You have | mine / mine_vein / mine_area on Hellstone | Walks (move_to, …) |
+|---|---|---|
+| nothing | only from a **cold** stand within reach, out of the released lava's way; other tiles are skipped as `hot` / `lava risk` (`result.hint` names the remedy); a vein with no such stand fails with the reason | never onto, against or low over hot blocks; bridged over on platforms when building is allowed, else refused with the remedy |
+| Obsidian Skull | stands on the Hellstone are fine; the released lava still counts (`lava risk`) | hot blocks are plain rock |
+| Obsidian Skin (≥ 45 s left, + 2 s per row of lava over the head) | from in the lava too: the walks wade along the bottom (measured: 47 of 48 tiles of a pit vein, 27 of 52 on a lake floor with 60 s left) | as above; lava itself is still never a walk's way |
+| Obsidian Skin about to end | new work in lava is skipped as `lava immunity ending`; at **30 s left** (+ 2 s a row) a reflex takes you out of the lava (wading, jumping, digging a stair through the bank, or the hook) and stops the task with that reason | - |
+
+If you burn anyway (a knockback onto Hellstone, a jump that fell short): the **burn reflex** walks to the nearest safe
+stand at once, whatever task runs (a reflex event of kind "burn escape", measured: off a Hellstone floor in ~0.6 s, 17-40 life lost
+instead of 240 in 8 s); a task that goes back three times in 20 s is stopped. It gives up after three walks that found no
+way (sticky event "BURNING … no safe stand"): then place blocks, drink Obsidian Skin, or leave.
+
+**Low life with no heal** (Potion Sickness, no potions): `attack`'s retreat walks to the safest stand within 14
+tiles and fails with what to do next. Set your own way out before going down:
+`set_reflexes {emergency_item: "Recall Potion", emergency_below: 0.12}` uses it by itself below 12 % life (once per
+emergency, never while Horrified or with Queen Bee alive, and it cancels the task and plan).
+
 ### Signs you are under attrition
 
 A sticky recent event `attrition: N hits in a few minutes at (x,y) with nothing hit back (...)` means hits keep coming

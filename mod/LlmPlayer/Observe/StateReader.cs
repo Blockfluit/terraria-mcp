@@ -46,19 +46,34 @@ public static class StateReader
         // Underworld, with any immunity, or while burning.
         bool burning = p.HasBuff(BuffID.Burning), onFire = p.HasBuff(BuffID.OnFire) || p.HasBuff(BuffID.OnFire3);
         if (p.fireWalk || p.lavaImmune || p.lavaMax > 0 || burning || onFire || (int)(p.Center.Y / 16f) >= Main.UnderworldLayer - 40)
-            state["FireImmunity"] = new
+        {
+            var fire = new Dictionary<string, object?>
             {
                 // Hellstone / Meteorite / Hellstone Brick (the Burning debuff, 30 life a second while touching): Obsidian
                 // Skull and its upgrades, or the Obsidian Skin buff.
-                HotBlocks = p.fireWalk,
+                ["HotBlocks"] = p.fireWalk,
                 // Lava (80 damage a touch, then On Fire!): the Obsidian Skin buff.
-                Lava = p.lavaImmune,
-                // Seconds of lava a Lava Charm / Lava Waders give.
-                LavaSeconds = p.lavaMax > 0 ? Math.Round(p.lavaMax / 60.0, 1) : (double?)null,
-                Burning = burning ? "BURNING: touching a hot block, 30 life a second - get off it" : null,
-                OnFire = onFire ? "On Fire!: 4 life a second (water puts it out)" : null,
-                Note = p.fireWalk ? null : "without hotBlocks immunity Hellstone / Meteorite are never stood on or touched: mine them from a cold stand in reach (Obsidian Skin Potion or Obsidian Skull lifts this)",
+                ["Lava"] = p.lavaImmune,
             };
+            // Seconds of lava a Lava Charm / Lava Waders give.
+            if (p.lavaMax > 0) fire["LavaCharmSeconds"] = Math.Round(p.lavaMax / 60.0, 1);
+            if (burning) fire["Burning"] = "BURNING: touching a hot block, 30 life a second - get off it";
+            if (onFire) fire["OnFire"] = "On Fire!: 4 life a second (water puts it out)";
+            if (!p.fireWalk) fire["Note"] = "without hotBlocks immunity Hellstone / Meteorite are never stood on or touched: mine them from a cold stand in reach (Obsidian Skin Potion or Obsidian Skull lifts this)";
+            state["FireImmunity"] = fire;
+        }
+        // Lava immunity and its clock: tasks dive only with time to get out, and a reflex leaves the lava before it ends.
+        if (p.lavaImmune)
+        {
+            int left = LlmPlayer.Tasks.Reflexes.LavaImmuneTicks(p);
+            state["LavaImmune"] = new Dictionary<string, object?>
+            {
+                ["SecondsLeft"] = left == int.MaxValue ? null : left / 60,
+                ["InLava"] = p.lavaWet,
+                ["Note"] = left == int.MaxValue ? "no time limit"
+                    : $"mining in lava is allowed while it lasts; the player is taken out of the lava at {Core.Gather.LavaDive.LeaveTicks / 60} s left (+{Core.Gather.LavaDive.TicksPerRow / 60} s per row of depth) and tasks in lava stop then",
+            };
+        }
         // The game's jungle tile count here vs the biome threshold (check_biome has the details): only near a jungle.
         if (JungleCheck.GameCount > 0) state["JungleTiles"] = $"{JungleCheck.GameCount}/{JungleCheck.Threshold}";
         // Vanilla shows the breath bubbles only while breath is below max: same here.

@@ -78,7 +78,12 @@ be crafted: it stands in the Underworld's ruined houses. The bot never breaks st
   flood). No such stand in reach → the tile is skipped as `lava risk` (doesn't count toward "5 failures in a row").
 - Walks (move_to, explore, the miner's approach) never dig Underworld Hellstone (`TileInfo.LavaSource`), unless
   lava-immune. Lava at any depth now counts as lava in the grid (a film burns); a lava-immune player wades films.
-- With Obsidian Skin it still prefers dry stands and falls back to wet ones.
+- With Obsidian Skin it still prefers dry stands and falls back to wet ones, wading the lava (walks read lava as air)
+  while the buff has 45 s + 2 s per row of depth left; at 30 s left a reflex takes it out of the lava and the task
+  stops (`LavaDive`; scenario `118-lava-dive-obsidian-skin-60s`).
+- Without fire-block immunity (Obsidian Skull / Obsidian Skin) Hellstone itself is never a stand and never touched
+  (`HotRisk`, the instance-0 death "Burnt to a crisp"): tiles with no cold stand in reach are skipped as `hot`; see
+  [playbooks/underworld-arrival.md](playbooks/underworld-arrival.md), "Hellstone, Meteorite and lava: the rules".
 - Area mines end with a pick-up sweep of their own drops (ore that fell into the lava-filled pit): `result.sweptUp`.
 
 | Scenario (engine, test instance 3) | Before | Now |

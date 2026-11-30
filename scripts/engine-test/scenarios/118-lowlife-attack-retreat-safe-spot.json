@@ -131,7 +131,7 @@
     "auto_defend": true,
     "weapon": "Musket",
     "quick_heal_threshold": 0.5,
-    "emergency_item": null
+    "emergency_item": ""
    },
    "wait": false
   },

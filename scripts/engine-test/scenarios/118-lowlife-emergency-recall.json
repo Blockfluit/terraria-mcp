@@ -146,7 +146,7 @@
   {
    "method": "set_reflexes",
    "params": {
-    "emergency_item": null
+    "emergency_item": ""
    },
    "wait": false
   }
