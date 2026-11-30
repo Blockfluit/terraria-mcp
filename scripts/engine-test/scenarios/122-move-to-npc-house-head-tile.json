@@ -1,0 +1,130 @@
+{
+ "name": "move_to a tile one row above a housed NPC's feet inside a closed house",
+ "why": "player #12: move_to (4436,556) to the Arms Dealer was 'unreachable' while talk_to_npc/buy reached him; the house is protected (no digging), so the way in is the door",
+ "anchor": {
+  "dx": -2200
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "time": "noon",
+  "x": 175,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "place_tiles": [
+   {
+    "x1": 100,
+    "y1": -30,
+    "x2": 200,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 100,
+    "y1": 1,
+    "x2": 200,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 141,
+    "y2": 0,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 156,
+    "y1": -6,
+    "x2": 156,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 141,
+    "y1": -6,
+    "x2": 156,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 142,
+    "y1": -5,
+    "x2": 155,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 156,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 144,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": 147,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": 143,
+    "y1": -4,
+    "tile": "Torches"
+   }
+  ],
+  "despawn": [
+   "Arms Dealer",
+   "Merchant",
+   "Nurse",
+   "Guide"
+  ],
+  "spawn": [
+   {
+    "npc": "Arms Dealer",
+    "x": 148,
+    "y": 0,
+    "home": true
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 148,
+    "y": -1
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 148,
+   "y": 0,
+   "tol": 2
+  }
+ }
+}

@@ -34,6 +34,39 @@ public static class TaskCommands
         return (floor, 0, stands.Count > 0 ? stands : null, Explain);
     }
 
+    /// <summary>
+    /// move_to aimed into a housed town NPC's house (<see cref="Protection.RoomAt"/>; the room's tiles, walls, door or
+    /// furniture): the house is protected, so it is never dug into and the only way in is a door. With no standing spot
+    /// near the goal itself (a wall or furniture tile, a dark corner), any spot inside the room counts as arrived; a failed
+    /// walk names the house and its doors. Seen in play (player #12): move_to (4436,556) to the Arms Dealer failed
+    /// "unreachable" while talk_to_npc / buy reached him. Null for goals outside NPC houses.
+    /// </summary>
+    private static (IReadOnlySet<TilePoint>? Stands, Func<string?, string?> Explain)? HouseWalk(int x, int y)
+    {
+        if (LlmPlayer.Safety.Protection.RoomAt(x, y) is not { } room) return null;
+        var grid = new GameTileGrid(Main.LocalPlayer);
+        IReadOnlySet<TilePoint>? stands = null;
+        if (!Core.Interact.InteractStands.PlainGoalStandable(grid, new TilePoint(x, y)))
+        {
+            var set = room.Stands(t => Core.Interact.InteractStands.Standable(grid, t));
+            if (set.Count > 0) stands = set;
+        }
+        var doors = new SortedSet<(int, int)>();
+        foreach (var (fx, fy) in room.Fill)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int tx = fx + dx;
+                if (WorldGen.InWorld(tx, fy) && Main.tile[tx, fy].HasTile && TileClass.IsDoor(Main.tile[tx, fy].TileType) && Visibility.IsTileVisible(tx, fy))
+                    doors.Add((tx, fy));
+            }
+        var doorCols = doors.GroupBy(d => d.Item1).Select(g => $"({g.Key},{g.Max(d => d.Item2)})").ToList();
+        string? Explain(string? why) => why == null ? null
+            : $"{why} — ({x},{y}) is in {room.Describe()}: an NPC house is never dug into, so the way in is a door"
+              + (doorCols.Count > 0 ? $" (seen: {string.Join(", ", doorCols)}; move_to just outside it, then in)" : " (none seen: find its door with get_map / inspect)")
+              + "; talk_to_npc, buy and sell reach the NPC from outside the walls";
+        return (stands, Explain);
+    }
+
     public static void Register()
     {
         CommandRouter.Register("move_to", p =>
@@ -64,6 +97,12 @@ public static class TaskCommands
                     {
                         Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing,
                         AllowHook = hook, GoalSet = chest.Stands, DigToGoal = chest.Stands == null && dig, ExplainFailure = chest.Explain,
+                    }
+                    : HouseWalk(x, y) is { } house
+                    ? new MoveToTask(new TilePoint(x, y), dig, build)
+                    {
+                        Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing, AllowHook = hook,
+                        GoalSet = house.Stands, ExplainFailure = house.Explain,
                     }
                     : new MoveToTask(new TilePoint(x, y), dig, build) { Torches = torches, PlatformReserve = reserve, Defend = defend, PassingFire = passing, AllowHook = hook };
             }
