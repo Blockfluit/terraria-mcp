@@ -330,9 +330,9 @@ event). Time below the floor from the runner's position trace (`ENGINE_TRACE`, s
 | pits, Musket hold | 16.6% → 2.3% | 0 → 0 | 266 → 231 |
 | pits, Hellfire hold | 15.4% → 1.3% | 0 → 0 | 89 → 96 |
 | pits, Musket kite 12 | 3.8% → 0.9% | 0 → 0 | 298 → 369 |
-| lake, Musket hold | 12.4% → 9.8% | 0 → 0 | 320 → 274 |
-| lake, Hellfire hold | 8.8% → 5.9% | 0 → 0 | 111 → 71 |
-| lake, Musket kite 12 | 15.1% → 3.5% | 0 → 1 | 405 → 535 |
+| lake, Musket hold | 12.4% → 9.8% | 0 → 0 | 220 → 274 |
+| lake, Hellfire hold | 8.8% → 5.9% | 0 → 0 | 92 → 71 |
+| lake, Musket kite 12 | 15.1% → 3.5% | 0 → 1 | 317 → 535 |
 
 (The lake "before" rows are from a darker version of the scene, torches 20 tiles apart around the holes.) This scene
 killed nobody before either: the real nook was worse than these models. Knockback (25-45 Bee hits a fight) still
