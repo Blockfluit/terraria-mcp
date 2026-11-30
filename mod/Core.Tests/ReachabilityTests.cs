@@ -173,4 +173,156 @@ public class ReachabilityTests
         var slab = Grid((x, y) => y == 16 && x >= 26 && x <= 34 ? '#' : null);
         Assert.True(new Reachability().CanReach(slab, ReachMove.Walker, new CellRect(29, 17, 30, 19), new CellRect(30, 12, 31, 14), false));
     }
+
+    /// <summary>A grid with background walls where <paramref name="wall"/> says so.</summary>
+    private sealed class WallGrid(ITileGrid inner, Func<int, int, bool> wall) : ITileGrid
+    {
+        public TileInfo Get(int x, int y)
+        {
+            var t = inner.Get(x, y);
+            return t.Kind == TileKind.Unknown ? t : t with { Wall = wall(x, y) };
+        }
+    }
+
+    private static readonly CellRect Spider = new(20, 8, 21, 9);
+
+    [Fact]
+    public void Climber_CrawlsOverBackgroundWalls_ToThePlayer()
+    {
+        // A wall spider high up (rows 8-9) with background walls everywhere: it crawls down to the player.
+        var g = new WallGrid(Grid(), (_, _) => true);
+        var r = new Reachability();
+        Assert.True(r.CanReach(g, ReachMove.Climber, Spider, Player, false));
+        Assert.Equal(ReachWhy.Climb, r.LastWhy);
+    }
+
+    [Fact]
+    public void Climber_BehindASolidWall_Unreachable_EvenWithBackgroundWallsEverywhere()
+    {
+        // A solid wall at column 28 up to row 5 (the top 5 rows open, far above): background walls don't let it through.
+        var g = new WallGrid(Grid((x, y) => x == 28 && y >= 3 ? '#' : null), (_, _) => true);
+        // (Only over the top: rows 0-2 are inside the search box when the spider is high up; keep it low.)
+        Assert.False(new Reachability().CanReach(g, ReachMove.Climber, new CellRect(20, 16, 21, 17), Player, false));
+    }
+
+    [Fact]
+    public void Climber_ClosedPocketWithWalls_Unreachable()
+    {
+        // A spider in a closed stone pocket (columns 10-16, rows 10-15) full of background walls, the player outside.
+        var g = new WallGrid(Grid((x, y) => x >= 9 && x <= 17 && y >= 9 && y <= 16 && !(x >= 10 && x <= 16 && y >= 10 && y <= 15) ? '#' : null),
+            (_, _) => true);
+        Assert.False(new Reachability().CanReach(g, ReachMove.Climber, new CellRect(12, 12, 13, 13), Player, false));
+    }
+
+    [Fact]
+    public void Climber_WithoutBackgroundWalls_IsAWalker_CantCrossTheAir()
+    {
+        // The spider on a ledge (columns 14-20, row 10) high over a deep chasm (columns 10-25 open down to row 28);
+        // without walls it can only walk off, into the chasm: the player beyond the chasm is out of reach.
+        var g = Grid((x, y) => (y == 10 && x >= 14 && x <= 20) ? '#' : x >= 10 && x <= 25 && y >= 20 && y < 29 ? '.' : null);
+        var noWalls = new WallGrid(g, (_, _) => false);
+        var spider = new CellRect(16, 8, 17, 9);
+        var rim = new CellRect(27, 17, 28, 19);
+        Assert.False(new Reachability().CanReach(noWalls, ReachMove.Climber, spider, rim, false));
+        // With walls behind the air it crawls across.
+        var walls = new WallGrid(g, (_, _) => true);
+        Assert.True(new Reachability().CanReach(walls, ReachMove.Climber, spider, rim, false));
+    }
+
+    [Fact]
+    public void UnknownRock_BetweenTwoLitRooms_DoesNotLetTheSearchAround()
+    {
+        // Solid everywhere; two lit rooms (columns 10-16 and 26-34, rows 14-19) whose faces are seen; the rock between and
+        // around them never was (unknown). Before: every unknown cell open, the search went around through the rock.
+        var g = Grid((x, y) =>
+        {
+            bool roomA = x >= 10 && x <= 16 && y >= 14 && y <= 19, roomB = x >= 26 && x <= 34 && y >= 14 && y <= 19;
+            if (roomA || roomB) return '.';
+            bool faceA = x >= 9 && x <= 17 && y >= 13 && y <= 20, faceB = x >= 25 && x <= 35 && y >= 13 && y <= 20;
+            return faceA || faceB ? '#' : '?';
+        });
+        var r = new Reachability();
+        Assert.False(r.CanReach(g, ReachMove.Walker, Zombie(12), Player, false));
+        Assert.False(r.CanReach(g, ReachMove.Flyer, new CellRect(12, 15, 13, 16), Player, false));
+        Assert.False(r.CanReach(new WallGrid(g, (_, _) => true), ReachMove.Climber, new CellRect(12, 15, 13, 16), Player, false));
+    }
+
+    [Fact]
+    public void UnknownCells_NextToSeenOpenOnes_StillCountAsOpen_AndAreTheReason()
+    {
+        // The wall at column 28 has an unseen 3-cell gap at the player's feet: open (next to seen air), reason unknown-cells.
+        var g = Grid((x, y) => x == 28 && y >= 5 ? y >= 17 ? '?' : '#' : null);
+        var r = new Reachability();
+        Assert.True(r.CanReach(g, ReachMove.Walker, Zombie(24), Player, false));
+        Assert.Equal(ReachWhy.UnknownCells, r.LastWhy);
+        Assert.True(r.CanReach(Grid(), ReachMove.Walker, Zombie(20), Player, false));
+        Assert.Equal(ReachWhy.Walk, r.LastWhy);
+    }
+
+    [Fact]
+    public void UnknownDarkTunnel_LongerThanTheSpan_CountsAsClosed()
+    {
+        // Solid rock with the player's room (columns 28-34) seen, and an unseen tunnel (rows 17-19) from column 5 to 27:
+        // the zombie in a lit spot at its far end (columns 5-7, seen) can't be followed through 20 unseen cells.
+        var g = Grid((x, y) =>
+        {
+            if (x >= 28 && x <= 34 && y >= 14 && y <= 19) return '.';
+            if (x >= 4 && x <= 8 && y >= 16 && y <= 20) return x >= 5 && x <= 7 && y >= 17 && y <= 19 ? '.' : '#';
+            if (x >= 27 && x <= 35 && y >= 13 && y <= 20) return '#';
+            return y >= 17 && y <= 19 && x > 8 && x < 28 ? '?' : '?';
+        });
+        Assert.False(new Reachability().CanReach(g, ReachMove.Walker, Zombie(5), Player, false));
+    }
+
+    [Fact]
+    public void BigClosedCave_FlyerNextToIt_SearchedToTheEnd_NotABudgetYes()
+    {
+        // A 50x9 closed cave under the floor full of air (more positions than the old 2000-node budget allowed a flyer),
+        // the player on the floor above: the flyer in the cave is searched to the end and can't get out.
+        var rows = new List<string>();
+        for (int y = 0; y < 60; y++)
+        {
+            var row = new char[90];
+            for (int x = 0; x < 90; x++)
+                row[x] = y < 20 ? '.' : (y >= 22 && y <= 50 && x >= 4 && x <= 85) ? '.' : '#';
+            rows.Add(new string(row));
+        }
+        var g = ArrayTileGrid.Parse(rows.ToArray()).Grid;
+        var r = new Reachability();
+        Assert.False(r.CanReach(g, ReachMove.Flyer, new CellRect(30, 30, 31, 31), Player, false));
+        Assert.Equal(ReachWhy.None, r.LastWhy);
+    }
+
+    [Fact]
+    public void Why_NamesTheShortCircuitReasons()
+    {
+        ReachWhy Walk() => ReachWhy.Walk;
+        Assert.Equal(ReachWhy.Dig, Reachability.Why(true, false, false, false, false, Walk));
+        Assert.Equal(ReachWhy.Boss, Reachability.Why(false, true, false, false, false, Walk));
+        Assert.Equal(ReachWhy.Contact, Reachability.Why(false, false, true, false, false, Walk));
+        Assert.Equal(ReachWhy.Shot, Reachability.Why(false, false, false, true, false, Walk));
+        Assert.Equal(ReachWhy.Shot, Reachability.Why(false, false, false, false, true, Walk));
+        Assert.Equal(ReachWhy.Walk, Reachability.Why(false, false, false, false, false, Walk));
+    }
+
+    [Fact]
+    public void DarkChasm_ItsUnseenTopRow_IsNoBridge()
+    {
+        // An 8-wide chasm (columns 18-25) whose inside was never seen: before, its unseen top row counted as floor and the
+        // zombie walked straight across. Now it falls in and the unseen rock under the unseen cells is no floor.
+        var g = Grid((x, y) => x >= 18 && x <= 25 && y >= 20 ? '?' : null);
+        var r = new Reachability();
+        Assert.False(r.CanReach(g, ReachMove.Walker, Zombie(10), Player, false));
+        // A 3-wide dark hole is jumped.
+        var hole = Grid((x, y) => x >= 22 && x <= 24 && y >= 20 ? '?' : null);
+        Assert.True(r.CanReach(hole, ReachMove.Walker, Zombie(15), Player, false));
+    }
+
+    [Fact]
+    public void LitHostile_OnAnUnseenFloor_StillWalks()
+    {
+        // The floor under the zombie (columns 10-11, row 20) was never seen: it stands there, so it walks off it.
+        var g = Grid((x, y) => y == 20 && x >= 8 && x <= 13 ? '?' : null);
+        Assert.True(new Reachability().CanReach(g, ReachMove.Walker, Zombie(10), Player, false));
+    }
 }

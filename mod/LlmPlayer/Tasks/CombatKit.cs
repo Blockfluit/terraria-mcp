@@ -115,41 +115,80 @@ public static class CombatKit
     // ---- reachability ---------------------------------------------------------------------------------------------
 
     private static readonly Reachability Reach = new();
-    private static readonly (int Type, uint Tick, bool Reach)[] ReachCache = new (int, uint, bool)[Main.maxNPCs];
+    private static readonly (int Type, uint Tick, ReachWhy Why)[] ReachCache = new (int, uint, ReachWhy)[Main.maxNPCs];
 
     /// <summary>Checks worked out (not served from the cache) since the game started.</summary>
     public static int ReachChecks { get; private set; }
+
+    /// <summary>Checks whose search ran out of positions (counted as reachable) since the game started.</summary>
+    public static int ReachBudgetHits { get; private set; }
 
     /// <summary>
     /// Can this visible hostile get at the player soon (<see cref="Reachability.Threatens"/>)? Only those make
     /// auto-defend engage, dodge or back off: a Zombie pressing against a wall between it and the player doesn't (user
     /// report: "auto defense triggers even though the enemy can't physically reach me since there is a wall in between").
-    /// The walk is searched on the fair-vision grid (unknown cells count as open) and kept for
+    /// The walk is searched on the fair-vision grid (unknown cells open only next to seen open ones) and kept for
     /// <see cref="Reachability.CacheTicks"/> per NPC slot.
     /// </summary>
-    public static bool CanReach(Player p, NPC n)
+    public static bool CanReach(Player p, NPC n) => ReachReason(p, n) != ReachWhy.None;
+
+    /// <summary>Why <see cref="CanReach"/> says yes (<see cref="ReachWhy.None"/>: it can't get at the player), for the
+    /// line auto-defend logs when it engages.</summary>
+    public static ReachWhy ReachReason(Player p, NPC n)
     {
         bool shooter = IsShooter(n) || LosShooter(n);
-        return Reachability.Threatens(n.noTileCollide, n.boss, ThreatRules.ContactWithin(TicksSinceContact(n), ThreatRules.ReachContactTicks),
+        return Reachability.Why(n.noTileCollide, n.boss, ThreatRules.ContactWithin(TicksSinceContact(n), ThreatRules.ReachContactTicks),
             shooter && ShotsPassTiles(n), shooter && !ShotsPassTiles(n) && Collision.CanHit(n.position, n.width, n.height, p.position, p.width, p.height),
             () => WalkReach(p, n));
     }
 
-    private static bool WalkReach(Player p, NPC n)
+    private static ReachWhy WalkReach(Player p, NPC n)
     {
         int id = n.whoAmI;
-        if (id < 0 || id >= Main.maxNPCs) return true;
+        if (id < 0 || id >= Main.maxNPCs) return ReachWhy.Budget;
         var c = ReachCache[id];
         uint now = Main.GameUpdateCount;
-        if (c.Tick != 0 && c.Type == n.type && now >= c.Tick && now - c.Tick < Reachability.CacheTicks) return c.Reach;
+        if (c.Tick != 0 && c.Type == n.type && now >= c.Tick && now - c.Tick < Reachability.CacheTicks) return c.Why;
         using var perf = Observe.Perf.Measure("reflex.reach");
         ReachChecks++;
-        var move = n.noGravity ? ReachMove.Flyer
-            : n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? ReachMove.Hopper : ReachMove.Walker;
-        bool r = Reach.CanReach(new GameTileGrid(p), move, Cells(n.position, n.width, n.height), Cells(p.position, p.width, p.height), OpensDoors(n));
-        ReachCache[id] = (n.type, now == 0 ? 1u : now, r);
-        return r;
+        Reach.CanReach(new GameTileGrid(p), MoveOf(n), Body(n), Cells(p.position, p.width, p.height), OpensDoors(n));
+        var why = Reach.LastWhy;
+        if (why == ReachWhy.Budget) ReachBudgetHits++;
+        ReachCache[id] = (n.type, now == 0 ? 1u : now, why);
+        return why;
     }
+
+    /// <summary>How the hostile moves for the reach search: wall spiders climb (<see cref="IsWallClimber"/>), other
+    /// noGravity ones fly, slimes hop, the rest walk.</summary>
+    public static ReachMove MoveOf(NPC n) =>
+        IsWallClimber(n) ? ReachMove.Climber
+        : n.noGravity ? ReachMove.Flyer
+        : n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? ReachMove.Hopper : ReachMove.Walker;
+
+    /// <summary>Wall-climbing spiders: vanilla's spider AI (the forms on a background wall) and their walking forms,
+    /// which turn into the wall form wherever a wall is behind them (wiki: Wall Creeper, Black Recluse, Blood Crawler,
+    /// Jungle Creeper, Desert Scorpion). Solid tiles stop them.</summary>
+    public static bool IsWallClimber(NPC n) => !n.noTileCollide && (n.aiStyle == NPCAIStyleID.Spider || n.type is NPCID.WallCreeper
+        or NPCID.WallCreeperWall or NPCID.BlackRecluse or NPCID.BlackRecluseWall or NPCID.BloodCrawler or NPCID.BloodCrawlerWall
+        or NPCID.JungleCreeper or NPCID.JungleCreeperWall or NPCID.DesertScorpionWalk or NPCID.DesertScorpionWall);
+
+    /// <summary>The hostile's body cells for the reach search: as many cells as its hitbox is wide / tall (rounded up)
+    /// from the cell its top-left corner is in, so a 22 px bat counts 2 cells wide wherever it is (it fits a 2-wide gap,
+    /// not a 1-wide one, as in vanilla).</summary>
+    private static CellRect Body(NPC n)
+    {
+        int x0 = (int)MathF.Floor(n.position.X / 16f), y1 = (int)MathF.Floor((n.position.Y + Math.Max(1, n.height) - 1) / 16f);
+        int w = Math.Max(1, (int)MathF.Ceiling(n.width / 16f)), h = Math.Max(1, (int)MathF.Ceiling(n.height / 16f));
+        return new CellRect(x0, y1 - h + 1, x0 + w - 1, y1);
+    }
+
+    /// <summary>Short name of a reach reason for logs: walk, fly, climb, dig, contact, boss, shot, budget, far,
+    /// unknown-cells, touching.</summary>
+    public static string ReachName(ReachWhy why) => why switch
+    {
+        ReachWhy.UnknownCells => "unknown-cells",
+        _ => why.ToString().ToLowerInvariant(),
+    };
 
     private static CellRect Cells(Vector2 pos, int w, int h) =>
         new((int)MathF.Floor(pos.X / 16f), (int)MathF.Floor(pos.Y / 16f),

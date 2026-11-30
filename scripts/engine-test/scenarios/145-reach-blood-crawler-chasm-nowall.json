@@ -1,0 +1,169 @@
+{
+ "name": "reach kinds: Blood Crawler on the far side of a 9-wide chasm, LOS to the player, Musket - background walls only on its side (wall spiders can't cross wall-less air; the dark chasm is no bridge): no engagement",
+ "why": "user report (again, after the first reachability fix): 'the bot still sometimes thinks it's being attacked even though the enemy can't reach him because of, for example, a wall' (real: auto-defend vs Wall Creeper, paused move_to, in a cavern): wall spiders climb background walls only, unseen rock is not open, the search never gives up into 'reachable'",
+ "anchor": {
+  "dx": 3000
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 40,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -34,
+    "y1": -20,
+    "x2": 34,
+    "y2": 14,
+    "tile": "Stone"
+   },
+   {
+    "x1": -30,
+    "y1": -16,
+    "x2": 30,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 1,
+    "x2": 8,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -30,
+    "y1": -16,
+    "x2": -1,
+    "y2": 0,
+    "wall": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": -4,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 24,
+    "y1": 0,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 16,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 500
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "Blood Crawler",
+    "x": -8,
+    "y": 0
+   },
+   {
+    "npc": "Blood Crawler",
+    "x": -14,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 0,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 4
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 26,
+    "y": 0,
+    "allow_dig": false,
+    "allow_build": false
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 12,
+    "y": 0,
+    "allow_dig": false,
+    "allow_build": false
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 10
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "recent_excludes": [
+   "auto-defend vs",
+   "paused"
+  ],
+  "metrics": {
+   "auto-defend.ticks": "<=0"
+  }
+ }
+}
