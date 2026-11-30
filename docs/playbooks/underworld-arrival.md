@@ -45,8 +45,9 @@ Sources: terraria.wiki.gg [The Underworld](https://terraria.wiki.gg/wiki/The_Und
 2. **Read the result.** `rope descent ... stopped at (x,y): lava ...` = you stand on 2 platforms over lava: look at
    `get_map`, then `explore left/right` or `build_platforms` toward the nearest dry ground (never fight on the
    platforms: knockback into lava). `succeeded` = on the cavern floor: step away from lava edges onto wide ground.
-3. **Fight in the open** with auto-defend (or `attack {target: "all"}` once several are on screen). Kill Demons first
-   (their sickles are most of the damage); Voodoo Demons only over solid ground.
+3. **Fight in the open** with auto-defend (or `attack {target: "all"}` once several are on screen); against the mixed
+   crowd the Platinum Bow with Hellfire Arrows takes a quarter of the Musket's damage (Bone Serpents die 3x faster,
+   "The Underworld's hostiles" below). Fire Imps are shot first; Voodoo Demons only over solid ground.
 4. **Note** the shaft's x and the rope column (the result's `note`); `move_to` the shaft bottom later rides the rope up.
 
 ### If you must wait at the roof (e.g. low life, no rope)
@@ -108,6 +109,55 @@ tiles and fails with what to do next. Set your own way out before going down:
 emergency, never while Horrified or with Queen Bee alive, and it cancels the task and plan). It is the last resort,
 not the way out: the walk-out reflexes (burn escape, lava escape, the retreat) come first and cost nothing; the item is
 only spent at the life threshold. Recall Potions are few: check `inInventory` in the reply.
+
+### The Underworld's hostiles (what they do, what auto-defend does, what you choose)
+
+Wiki facts ([Fire Imp](https://terraria.wiki.gg/wiki/Fire_Imp), [Burning Sphere](https://terraria.wiki.gg/wiki/Burning_Sphere),
+[Demon](https://terraria.wiki.gg/wiki/Demon), [Demon Sickle](https://terraria.wiki.gg/wiki/Demon_Sickle),
+[Hellbat](https://terraria.wiki.gg/wiki/Hellbat), [Bone Serpent](https://terraria.wiki.gg/wiki/Bone_Serpent)), checked
+in the engine where it matters:
+
+| Hostile | Life / defense | How it hurts | Notes |
+|---|---|---|---|
+| **Fire Imp** | 70 / 16 | 3 Burning Spheres a volley (2 s wind-up, then every 1.67 s), contact 30 | Teleports every ~11 s onto a solid tile with 3x4 free above, 5-20 tiles from you; **a hit stops its volley** until the next teleport. The Burning Sphere is an NPC, not a projectile: 16 px, a straight line at 5 px/tick, **through blocks**, 20-26 a hit, On Fire! 1 in 3; any weapon destroys one. |
+| **Demon** / Voodoo Demon | 120 / 8 | Demon Sickles (42 base, 25-40 through 18 defense), contact 32 | Swoops at you and away (bat AI). A sickle is big (43 px), flies a straight line and speeds up ×1.06 a tick from 0.2 to ~12 px/tick; **it is stopped by blocks** and a Demon doesn't fire while blocked (a shelter works against Demons). Voodoo Demon: never kill it over lava (its doll summons the Wall of Flesh); over the bridge or ground it is shot. |
+| **Hellbat** | 46 / 8 | contact 35 | Fast, erratic; a Musket ball nearly kills one (2 hits). |
+| **Bone Serpent** | 300 (shared by 14-20 segments) / head 12, body 18 | contact 13-36 | Digs through blocks and flies. A weapon that hits several segments at once kills it fastest (wiki): Hellfire Arrows' blast. |
+
+What auto-defend does about them (engine, `145-hellmobs-*`): Burning Spheres are dodged as shots (before, the dodge
+read only projectiles and saw them only within 6 tiles); every shot is forecast as it really flies (a sickle's
+speed-up, not mistaken for a fall), the dodge hop is timed for when the shot arrives and held to its full height; no
+dodge hops within 5 tiles of a fatal drop (a hit mid-hop at a bridge's tip was a knock-off into the lava); Fire Imps
+are shot first (a hit stops the volley); a dodge step from a standstill no longer starts with a hop.
+
+Measured (real kit: 400 life, 18 defense, Hermes Boots, Cloud in a Bottle, Grappling Hook, Musket auto-defend; a
+Lihzahrd arena at Underworld depth with stalactites, ash hills and an overhang; waves at 0/30/60 s, 90 s a run, imps
+0/40/80 s, 130 s; 5 runs each; before = feat/v1 b436b38):
+
+| Scene | Damage / hits a run, before → after | Hits by source (a run), before → after |
+|---|---|---|
+| 2-3 Fire Imps, standing on a 1-row bridge over lava | 35 / 1.6 → **4 / 0.2** | Burning Sphere 1.6 → 0.2 (1 of 24 near the body hit) |
+| Fire Imps, building the bridge (`build_platforms`) | 31 / 1.4 → **14 / 0.6** | Burning Sphere 1.4 → 0.6 |
+| Demons + a Voodoo Demon, open floor | 49 / 1.4 → 56 / 1.6 | Demon Sickle 1.4 → 1.6 (unchanged) |
+| Demons + a Voodoo Demon, building the bridge | 175 / 5.4 → **18 / 0.6** | Demon Sickle 4.2 → 0.6 (hit / came near: 88 % → 20 %), Demon 1.0 → 0 |
+| Hellbats, bridge | 60 / 2.2 → **0 / 0** | Hellbat 2.2 → 0 |
+| Mixed (Imps, Demons, Hellbats, a Bone Serpent), open floor | 175 / 7.0 → 138 / 5.8 | Burning Sphere 2.4 → **0**, Hellbat 1.4 → 0.2, Bone Serpent 2.8 → 3.6, Demon 0 → 1.4 |
+| Mixed, bridge | 141 / 5.8 → 113 / 4.0 | Burning Sphere 1.8 → 0, Bone Serpent 2.2 → 3.0, Demon 0.2 → 1.0 |
+| Mixed, building the bridge | 211 / 8.4 → 167 / 5.6 | Bone Serpent 3.0 → 2.2, Burning Sphere 2.2 → 1.0, Demon Sickle 2.0 → 0.6, Hellbat 1.0 → 1.0 |
+| Mixed, open floor, **Platinum Bow + Hellfire Arrow** (after) | **36 / 1.4** | Bone Serpent 0.8 (dead in 8.9 s instead of 23 s with the Musket) |
+
+No deaths before or after; one knock-off into the lava in 25 bridge runs after (the grapple took the player back).
+A Fire Imp lives 5.6-8.6 s from first seen (before 8.3-13.2 s). Kills: all of each wave in every scene (~6 a minute).
+
+So:
+- **Against the mixed Underworld crowd, set auto-defend to the Platinum Bow with Hellfire Arrows** (fallback the
+  Musket): a quarter of the damage the Musket takes, because the Bone Serpent (now most of what still hits) dies in a
+  third of the time (measured on the mixed waves only). Keep 300+ Hellfire Arrows.
+- What still hits is contact: the Bone Serpent and swooping Demons. Building a bridge tip-first over lava is where
+  knock-offs happen: with Fire Imps or Demons about, clear them before extending the bridge, keep the Grappling Hook
+  equipped, and don't stand at the tip to fight.
+- A Demon behind a block can't hurt you; a Fire Imp behind one can (its spheres pass): kill Imps first, and a box with
+  a window doesn't keep Burning Spheres out.
 
 ### Signs you are under attrition
 
