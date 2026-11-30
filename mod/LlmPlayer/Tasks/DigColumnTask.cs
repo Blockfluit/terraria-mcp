@@ -124,6 +124,14 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         if (_bail != null) return TickBail(ctx, here);
         if (_lidQueue != null) return TickLid(ctx);
 
+        if (_hopTicks > 0)
+        {
+            RopeLeaveUntil = Main.GameUpdateCount + 8;
+            ControlState.Pending = new ControlIntent { Jump = _hopTicks > 38 };
+            _hopTicks--;
+            if (_hopTicks < 30 && !p.pulley && p.velocity.Y == 0f) _hopTicks = 0;
+            return GameTaskStatus.Running;
+        }
         if (_letGoTicks > 0)
         {
             _letGoTicks--;
@@ -164,12 +172,16 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         var profile = ProfileBuilder.From(p);
         int safeFall = profile.NoFallDamage ? 1000 : profile.SafeFallTiles;
         // In the water: blocks were put into the rows right below. Cells there that are out of view get one too.
+        // Rows a block reaches from this stand (vanilla: 3 under the feet; one less when the body rests a hair high).
+        int placeRows = 3;
+        while (placeRows > 1 && !ReachMath.InItemRange(p.position.X, p.position.Y, p.width, p.height, Player.tileRangeX, Player.tileRangeY, 0, _x, here.Y + placeRows)) placeRows--;
         bool inWater = _placed.Any(t => t.Y >= here.Y + 1 && t.Y <= here.Y + 3);
-        var spec = new ColumnSpec(_x, _w, _toY, power, safeFall, _lavaMargin, ExploreTask.TorchSlot(p) >= 0, false, _liquid, 3,
+        var spec = new ColumnSpec(_x, _w, _toY, power, safeFall, _lavaMargin, ExploreTask.TorchSlot(p) >= 0, false, _liquid, placeRows,
             BucketBailer.Count(p, ItemID.EmptyBucket) + BucketBailer.Count(p, ItemID.WaterBucket) >= 2 ? _maxDrain : 0, inWater,
             _idleBails >= 2 && _idleBailRow == here.Y);
         var grid = new OwnKnowledge(ctx.Grid, _ownSolid);
         var step = ColumnPlanner.Next(grid, spec, here);
+        if (Debug) LlmPlayerMod.Log($"[dig_column] at {here} {step.Kind} {step.Stop} at {step.At} tiles [{string.Join(" ", step.Tiles.Take(4))}] {step.Detail} inWater {inWater} rows {placeRows}");
         switch (step.Kind)
         {
             case ColumnStepKind.Done:
@@ -293,6 +305,14 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         _walk = new MoveToTask(to, allowDig: true, allowBuild: false, tolerance: 0, name: Name);
     }
 
+    public static bool Debug;
+
+    private string ColumnWater()
+    {
+        var here = Here(Main.LocalPlayer, new GameTileGrid(Main.LocalPlayer));
+        return string.Join(" | ", Enumerable.Range(here.Y - 3, 8).Select(y => $"{y}:" + string.Join(",", Enumerable.Range(_x - 1, _w + 2).Select(c => (Main.tile[c, y].HasTile && Main.tileSolid[Main.tile[c, y].TileType] ? "#" : "") + Main.tile[c, y].LiquidAmount))));
+    }
+    private int _hopTicks;
     private int _scoopSeen, _nudge, _idleBails, _idleBailRow;
     private bool _workBlind;
     private int _blocksBefore;
@@ -325,7 +345,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         if (t.X < _x || t.X > _x + _w - 1) return null;
         var tile = Main.tile[t.X, t.Y];
         // Under half a tile is left in it: released, it only adds to the puddle (a scoop would make a full bucket of it).
-        if (!tile.HasTile || tile.LiquidAmount < 128 || tile.LiquidType == LiquidID.Lava) return null;
+        if (!tile.HasTile || !Main.tileSolid[tile.TileType] || Main.tileSolidTop[tile.TileType] || tile.LiquidAmount < 128 || tile.LiquidType == LiquidID.Lava) return null;
         return tile.LiquidType;
     }
 
@@ -340,6 +360,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     private void StartBail(List<TilePoint> targets, int liquidId, bool refill, TilePoint at)
     {
         _bail = new BucketBailer(liquidId);
+        if (Debug) LlmPlayerMod.Log($"[dig_column] bail start targets [{string.Join(" ", targets.Select(t => $"{t}={Main.tile[t.X, t.Y].LiquidAmount}"))}] refill {refill} column {ColumnWater()}");
         _bailTargets = targets;
         _bailRefill = refill;
         _bailAt = at;
@@ -348,8 +369,13 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
 
     private GameTaskStatus TickBail(GameCtx ctx, TilePoint here)
     {
+        // The basin: the column's cells from the floor that holds water (under a platform stand the poured water falls
+        // through to the blocks below) up to the head, floor row first.
+        static bool Holds(int c, int y) => Main.tile[c, y] is var t && t.HasTile && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType];
+        int floorRow = here.Y;
+        while (floorRow < here.Y + 3 && !Enumerable.Range(_x, _w).All(c => Holds(c, floorRow + 1))) floorRow++;
         var basin = new List<TilePoint>();
-        for (int y = here.Y; y >= here.Y - 2; y--)
+        for (int y = floorRow; y >= here.Y - 2; y--)
             for (int c = _x; c < _x + _w; c++) basin.Add(new TilePoint(c, y));
         var st = _bail!.Tick(ctx, _bailTargets, basin, _bailRefill);
         _scooped = _bailScooped0 + _bail.Scooped;
@@ -368,6 +394,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             }
             return GameTaskStatus.Running;
         }
+        if (Debug) LlmPlayerMod.Log($"[dig_column] bail end {st} uses {_bail.Uses} scooped {_bail.Scooped} stuck {_bail.Stuck} column {ColumnWater()}");
         _bucketUses += _bail.Uses;
         // Bails that found nothing a bucket can take (thin water): after two at one stand the column's own water is left.
         if (_bail.Uses == 0 && st == BailStatus.Dry) { _idleBails = _idleBailRow == here.Y ? _idleBails + 1 : 1; _idleBailRow = here.Y; }
@@ -535,6 +562,9 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         switch (_workKind)
         {
             case "dig":
+                // What was dug is no longer a block of ours (own knowledge of cells out of view).
+                _ownSolid.RemoveWhere(t => t.X >= _x && t.X <= _x + _w - 1 && !(Main.tile[t.X, t.Y].HasTile && Main.tileSolid[Main.tile[t.X, t.Y].TileType]));
+                _placed.RemoveWhere(t => t.X >= _x && t.X <= _x + _w - 1 && !(Main.tile[t.X, t.Y].HasTile && Main.tileSolid[Main.tile[t.X, t.Y].TileType]));
                 if (st == GameTaskStatus.Succeeded) { _dug += _pendingDig; _workFailures = 0; if (_clear) _cleared += _pendingDig; }
                 else if (why?.StartsWith(TileWorker.LavaRiskReason) == true)
                 {
@@ -714,6 +744,11 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
 
     private int _ropesBefore;
 
+    /// <summary>Game tick until which the body is getting off its rope onto a stand right below it (the fall-rescue
+    /// reflexes leave that alone: in a dark cave the drop reads as fatal and the rope catch grabbed the rope again,
+    /// two rows higher each time).</summary>
+    public static uint RopeLeaveUntil { get; private set; }
+
     private GameTaskStatus TickRope(GameCtx ctx, TilePoint here)
     {
         var p = ctx.Player;
@@ -729,6 +764,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                     : HeldItemLease.RopeSlot(p);
                 if (slot < 0 || !_lease.HoldNow(p, slot) || (_rope.WantsPickaxe && p.HeldItem.pick <= 0)) intent.UseItem = false;
             }
+            if (_rope.Leaving) RopeLeaveUntil = Main.GameUpdateCount + 8;
             ControlState.Pending = intent;
             Progress = $"{_rope.Phase} from {_ropeFrom} (cave in the column)";
             return GameTaskStatus.Running;
@@ -737,11 +773,16 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         _lease.Restore(p);
         _ropes += Math.Max(0, _ropesBefore - HeldItemLease.RopeCount(p));
         string? why = _rope.Failure;
+        LlmPlayerMod.Log($"[dig_column] rope from {_ropeFrom} ended {st} at {here}: {why}");
         _rope = null;
         if (st == RopeStatus.Landed)
         {
             _ropeDescents++;
             _dug += 2;
+            // Still holding the rope with the feet on the floor (vanilla keeps the hang): a hop lets go, so the body
+            // falls with the floor when it is dug (it stayed hanging over the opened rows and poured its buckets
+            // down the hole).
+            if (p.pulley) _hopTicks = 40;
             return GameTaskStatus.Running;
         }
         // Hanging over water with nothing to stand on (a stand over liquid is two platforms hung beside the rope: blocks

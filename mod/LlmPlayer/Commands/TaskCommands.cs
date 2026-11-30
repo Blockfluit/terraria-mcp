@@ -129,6 +129,7 @@ public static class TaskCommands
                 "caisson" or "wall" or "drain" => LlmPlayer.Core.Gather.LiquidMode.Caisson,
                 _ => throw new CommandError(ErrorCodes.BadParams, "liquid must be \"stop\" or \"caisson\""),
             };
+            DigColumnTask.Debug = Params.Bool(p, "debug", false);
             int maxDrain = Params.Int(p, "max_drain_tiles", 40);
             if (maxDrain is < 0 or > 200) throw new CommandError(ErrorCodes.BadParams, "max_drain_tiles must be 0..200");
             var task = new DigColumnTask(x, width, fromY, toY, every, mode, drops == "rope", ropeBottom, margin, maxDrain);

@@ -257,7 +257,7 @@ public static class ColumnPlanner
         // The body's rows: side cells first (they pour in right now), then the column's own water.
         for (int r = f - 2; r <= f; r++)
             foreach (int c in new[] { x0 - 1, x1 + 1 })
-                if (Wetting(g.Get(c, r).Kind) && !Film(g, new TilePoint(c, r)) && !Puddle(g, s, new TilePoint(c, r), f)) plugs.Add(new TilePoint(c, r));
+                if (SurfaceRow(g, c, r, c < x0 ? -1 : 1) || Wetting(g.Get(c, r).Kind) && !Film(g, new TilePoint(c, r)) && !Puddle(g, s, new TilePoint(c, r), f)) plugs.Add(new TilePoint(c, r));
         for (int r = f - 2; r <= f; r++)
             for (int c = x0; c <= x1; c++)
                 if (Wetting(g.Get(c, r).Kind) && !Puddle(g, s, new TilePoint(c, r), f) && !Film(g, new TilePoint(c, r)))
@@ -275,6 +275,9 @@ public static class ColumnPlanner
             {
                 var at = new TilePoint(c, r);
                 if (g.Get(at).Kind == TileKind.Unknown && s.BlindPlug) { plugs.Add(at); continue; }
+                // A lake's top row under half full reads as air, but it is the lake: walled like the rows below it
+                // (left open, it keeps running into the column in a thin sheet no bucket can take).
+                if (SurfaceRow(g, c, r, c < x0 ? -1 : 1)) { plugs.Add(at); continue; }
                 if (!Wetting(g.Get(at).Kind) || Film(g, at)) continue;
                 // A closed pocket wholly within reach from here: scooped away once the column cell beside it is
                 // solid (rock or a plug), so nothing flows meanwhile. Anything deeper or open-edged is walled: the
@@ -294,6 +297,21 @@ public static class ColumnPlanner
             return ColumnStep.Halt(ColumnStop.Liquid, plugs[0], $"{body?.Describe() ?? "liquid"}: nothing to attach a block to at {plugs[0]} (no tile beside, above or below it)", body);
         }
         return null;
+    }
+
+    /// <summary>A side cell holding water under half full (it reads as air) that belongs to a body: liquid right
+    /// under it or beside it on the far side.</summary>
+    private static bool SurfaceRow(ITileGrid g, int c, int r, int outward)
+    {
+        var t = g.Get(c, r);
+        if (t.Kind != TileKind.Air || t.Rope) return false;
+        // A sheet of water in the side cell (a lake's top row, what was poured onto it): it runs into the column as
+        // soon as the row is open, and no bucket can take it.
+        if (t.ThinLiquid) return true;
+        // Freeboard: the open cell on top of the shaft wall with the lake beyond the wall one row down (seen, or out
+        // of view in a dark cave). Water on the lake's top runs over a wall that ends level with it.
+        var beyond = g.Get(c + outward, r + 1).Kind;
+        return g.Get(c, r + 1).IsSolid && (Wetting(beyond) || beyond == TileKind.Unknown) && g.Get(c + outward, r).Kind is TileKind.Air or TileKind.Unknown;
     }
 
     private static bool Anchored(ITileGrid g, TilePoint p)

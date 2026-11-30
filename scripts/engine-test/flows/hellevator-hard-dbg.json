@@ -1,0 +1,368 @@
+{
+ "name": "hard hellevator column: 640 rows; lakes of 95-230 tiles across and beside the column, two open-edged ones (406 and 1170 tiles), films, stalactites, three caves (13, 36, 51 rows; one over a lake), sand and silt, lava touching and 2 away near the bottom",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -62,
+   "y1": -16,
+   "x2": 62,
+   "y2": 662,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -60,
+   "y1": -14,
+   "x2": 60,
+   "y2": 660,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 0,
+   "x2": 60,
+   "y2": 658,
+   "tile": "Stone"
+  },
+  {
+   "x1": 2,
+   "y1": 18,
+   "x2": 10,
+   "y2": 20,
+   "clear": true
+  },
+  {
+   "x1": 1,
+   "y1": 30,
+   "x2": 1,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": 1,
+   "y1": 30,
+   "x2": 1,
+   "y2": 30,
+   "liquid": "water"
+  },
+  {
+   "x1": -1,
+   "y1": 36,
+   "x2": -1,
+   "y2": 36,
+   "clear": true
+  },
+  {
+   "x1": -1,
+   "y1": 36,
+   "x2": -1,
+   "y2": 36,
+   "liquid": "water"
+  },
+  {
+   "x1": 2,
+   "y1": 50,
+   "x2": 25,
+   "y2": 57,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": 50,
+   "x2": 25,
+   "y2": 57,
+   "liquid": "water"
+  },
+  {
+   "x1": -15,
+   "y1": 80,
+   "x2": 15,
+   "y2": 92,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": 110,
+   "x2": 12,
+   "y2": 119,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": 110,
+   "x2": 12,
+   "y2": 119,
+   "liquid": "water"
+  },
+  {
+   "x1": 0,
+   "y1": 150,
+   "x2": 1,
+   "y2": 151,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 151,
+   "x2": 0,
+   "y2": 151,
+   "liquid": "water"
+  },
+  {
+   "x1": 0,
+   "y1": 150,
+   "x2": 0,
+   "y2": 150,
+   "tile": "Stalactite"
+  },
+  {
+   "x1": -20,
+   "y1": 180,
+   "x2": 20,
+   "y2": 215,
+   "clear": true
+  },
+  {
+   "x1": -25,
+   "y1": 240,
+   "x2": 25,
+   "y2": 290,
+   "clear": true
+  },
+  {
+   "x1": -58,
+   "y1": 281,
+   "x2": 58,
+   "y2": 290,
+   "clear": true
+  },
+  {
+   "x1": -58,
+   "y1": 281,
+   "x2": 58,
+   "y2": 290,
+   "liquid": "water"
+  },
+  {
+   "x1": -58,
+   "y1": 320,
+   "x2": -1,
+   "y2": 326,
+   "clear": true
+  },
+  {
+   "x1": -58,
+   "y1": 320,
+   "x2": -1,
+   "y2": 326,
+   "liquid": "water"
+  },
+  {
+   "x1": -10,
+   "y1": 350,
+   "x2": 10,
+   "y2": 362,
+   "tile": "Sand"
+  },
+  {
+   "x1": -3,
+   "y1": 370,
+   "x2": 4,
+   "y2": 376,
+   "tile": "Silt"
+  },
+  {
+   "x1": -6,
+   "y1": 400,
+   "x2": 8,
+   "y2": 407,
+   "clear": true
+  },
+  {
+   "x1": -6,
+   "y1": 400,
+   "x2": 8,
+   "y2": 407,
+   "liquid": "water"
+  },
+  {
+   "x1": 0,
+   "y1": 400,
+   "x2": 1,
+   "y2": 400,
+   "tile": "Stalactite"
+  },
+  {
+   "x1": -1,
+   "y1": 400,
+   "x2": -1,
+   "y2": 400,
+   "tile": "Stalactite"
+  },
+  {
+   "x1": -18,
+   "y1": 440,
+   "x2": 18,
+   "y2": 475,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 500,
+   "x2": 0,
+   "y2": 500,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 500,
+   "x2": 0,
+   "y2": 500,
+   "liquid": "water"
+  },
+  {
+   "x1": 2,
+   "y1": 505,
+   "x2": 2,
+   "y2": 505,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": 505,
+   "x2": 2,
+   "y2": 505,
+   "liquid": "water"
+  },
+  {
+   "x1": -1,
+   "y1": 510,
+   "x2": -1,
+   "y2": 510,
+   "clear": true
+  },
+  {
+   "x1": -1,
+   "y1": 510,
+   "x2": -1,
+   "y2": 510,
+   "liquid": "water"
+  },
+  {
+   "x1": -9,
+   "y1": 520,
+   "x2": 9,
+   "y2": 524,
+   "clear": true
+  },
+  {
+   "x1": -9,
+   "y1": 520,
+   "x2": 9,
+   "y2": 524,
+   "liquid": "water"
+  },
+  {
+   "x1": 2,
+   "y1": 545,
+   "x2": 3,
+   "y2": 546,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": 545,
+   "x2": 3,
+   "y2": 546,
+   "liquid": "lava"
+  },
+  {
+   "x1": 3,
+   "y1": 570,
+   "x2": 8,
+   "y2": 574,
+   "clear": true
+  },
+  {
+   "x1": 3,
+   "y1": 570,
+   "x2": 8,
+   "y2": 574,
+   "liquid": "lava"
+  },
+  {
+   "x1": -14,
+   "y1": 595,
+   "x2": -3,
+   "y2": 602,
+   "clear": true
+  },
+  {
+   "x1": -14,
+   "y1": 595,
+   "x2": -3,
+   "y2": 602,
+   "liquid": "lava"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 200
+   },
+   {
+    "name": "Stone Block",
+    "count": 60
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 6
+   },
+   {
+    "name": "Wood Platform",
+    "count": 10
+   },
+   {
+    "name": "Recall Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "column": {
+  "x": 0,
+  "width": 2,
+  "top": -1,
+  "to_y": 640
+ },
+ "params": {
+  "liquid": "caisson",
+  "drops": "rope",
+  "debug": true
+ },
+ "side_entry": {
+  "x": 7,
+  "y": 20
+ }
+}
