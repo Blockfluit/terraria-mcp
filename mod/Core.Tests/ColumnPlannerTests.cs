@@ -68,7 +68,7 @@ public class ColumnPlannerTests
     [Fact]
     public void WaterBesideTheColumn_StopsOrIsWalled()
     {
-        var g = Rock((x, y) => x is 7 or 8 or 9 && y >= 10 && y <= 11 ? '~' : null);
+        var g = Rock((x, y) => x is 6 or 7 or 8 or 9 && y >= 10 && y <= 11 ? '~' : null);
         var s = ColumnPlanner.Next(g, Spec(), Feet);
         Assert.Equal(ColumnStop.Liquid, s.Stop);
         Assert.Contains("from the left", s.Detail);
@@ -153,5 +153,89 @@ public class ColumnPlannerTests
         var s = ColumnPlanner.Next(g, Spec(), Feet);
         Assert.Equal(ColumnStop.Liquid, s.Stop);
         Assert.Contains("drop into", s.Detail);
+    }
+
+    // ---- caisson (liquid: "caisson"): blocks into the wet cells of the rows ahead, from the stand above ----------
+
+    private static ColumnSpec Caisson(int drain = 0, bool blind = false) =>
+        new(10, 2, 70, 100, 20, 2, true, false, LiquidMode.Caisson, 3, drain, blind);
+
+    [Fact]
+    public void Caisson_ALakeAcrossTheColumn_IsPluggedCellByCellBeforeAnythingIsOpened()
+    {
+        // A lake over rows 11-20 across the column (the floor row 10 is rock).
+        var cells = new HashSet<TilePoint>();
+        Func<int, int, char?> lake = (x, y) => y >= 11 && y <= 20 && x >= 4 && x <= 18 && !cells.Contains(new TilePoint(x, y)) ? '~' : cells.Contains(new TilePoint(x, y)) ? '#' : null;
+        var placed = new List<TilePoint>();
+        for (int i = 0; i < 20; i++)
+        {
+            var s = ColumnPlanner.Next(Rock(lake), Caisson(), Feet);
+            if (s.Kind != ColumnStepKind.Wall) { Assert.Equal(ColumnStepKind.Dig, s.Kind); break; }
+            cells.Add(s.Tiles.Single());
+            placed.Add(s.Tiles.Single());
+        }
+        // Rows 11 and 12 (in reach: 3 rows under the feet), the column's two cells and both side cells of each.
+        Assert.Equal(8, placed.Count);
+        Assert.All(placed, t => Assert.InRange(t.Y, 11, 12));
+        Assert.All(placed, t => Assert.InRange(t.X, 9, 12));
+        // Then the floor is dug: only the row whose next row is solid (a plug).
+        var dig = ColumnPlanner.Next(Rock(lake), Caisson(), Feet);
+        Assert.Equal(new[] { 10, 10, 11, 11 }, dig.Tiles.Select(t => t.Y).ToArray());
+    }
+
+    [Fact]
+    public void Caisson_AnOpenCellOverWater_GetsABlockToo_TheFloorOverACaveLake()
+    {
+        // Standing on a platform row over 1 row of air, then water (a cave lake's surface).
+        var g = Rock((x, y) => y == 10 && x is 10 or 11 ? '=' : y == 11 && x is >= 5 and <= 17 ? '.' : y >= 12 && y <= 16 && x is >= 5 and <= 17 ? '~' : null);
+        var s = ColumnPlanner.Next(g, Caisson(), Feet);
+        Assert.Equal(ColumnStepKind.Wall, s.Kind);
+        Assert.Equal(new TilePoint(10, 11), s.Tiles.Single()); // anchored on the platform above it
+    }
+
+    [Fact]
+    public void AFilm_NeverStops_AndThePuddleAtTheFeetIsLeftAlone()
+    {
+        // One water cell in the column two rows down, one beside it: dug through (they fall and join the puddle).
+        var film = Rock((x, y) => (x == 11 && y == 11) || (x == 9 && y == 12) ? '~' : null);
+        Assert.Equal(ColumnStepKind.Dig, ColumnPlanner.Next(film, Spec(), Feet).Kind);
+        // A puddle at the feet row (2 cells) is no reason to stop either.
+        var puddle = Rock((x, y) => (x is 10 or 11) && y == 9 ? '~' : null);
+        Assert.Equal(ColumnStepKind.Dig, ColumnPlanner.Next(puddle, Spec(), Feet).Kind);
+        // Water up to the head is.
+        var deep = Rock((x, y) => (x is 10 or 11) && y >= 7 && y <= 9 ? '~' : null);
+        Assert.Equal(ColumnStop.Liquid, ColumnPlanner.Next(deep, Spec(), Feet).Stop);
+    }
+
+    [Fact]
+    public void Caisson_ASmallClosedPocketInReach_IsScoopedWithBuckets_NotWalled()
+    {
+        // 3 tiles beside the column at row 11, wholly within reach; the column cell beside it is rock.
+        var g = Rock((x, y) => y == 11 && x is 7 or 8 or 9 ? '~' : null);
+        var walled = ColumnPlanner.Next(g, Caisson(drain: 0), Feet);
+        Assert.Equal(ColumnStepKind.Wall, walled.Kind);
+        var scooped = ColumnPlanner.Next(g, Caisson(drain: 40), Feet);
+        Assert.Equal(ColumnStepKind.Scoop, scooped.Kind);
+        Assert.Equal(new TilePoint(9, 11), scooped.Tiles.Single());
+    }
+
+    [Fact]
+    public void Caisson_InTheDark_CellsOutOfViewUnderItsBlocksGetABlock()
+    {
+        var g = Rock((x, y) => y >= 11 && y <= 12 && x is >= 9 and <= 12 ? '?' : null);
+        // Without the water context the unseen row asks for light.
+        Assert.Equal(ColumnStepKind.Light, ColumnPlanner.Next(g, Caisson(), Feet).Kind);
+        var s = ColumnPlanner.Next(g, Caisson(blind: true), Feet);
+        Assert.Equal(ColumnStepKind.Wall, s.Kind);
+        Assert.Equal(new TilePoint(10, 11), s.Tiles.Single());
+    }
+
+    [Fact]
+    public void HangingARowAboveTheFloor_AnUnseenRowBelowAsksForLight_NotNoWayDown()
+    {
+        // Feet at 9 but the column is open one more row (hanging on a rope's end); the floor row 11 is solid, row 12 unseen.
+        var g = Rock((x, y) => (x is 10 or 11) && y == 10 ? '.' : y == 12 && x is >= 9 and <= 12 ? '?' : null);
+        var s = ColumnPlanner.Next(g, Spec(), Feet);
+        Assert.NotEqual(ColumnStepKind.Stop, s.Kind);
     }
 }

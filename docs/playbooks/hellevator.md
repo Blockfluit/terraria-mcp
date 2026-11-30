@@ -29,49 +29,74 @@ Sources: terraria.wiki.gg [Guide:Practical tips](https://terraria.wiki.gg/wiki/G
 
 | Tool | What it does |
 |---|---|
-| `dig_column {x, width, to_y, from_y?, torches_every?, wall_liquid?, drops?, rope_bottom?, lava_margin?}` | Mines a strictly straight column x..x+width-1 (never sidesteps), descending inside it, and **stops before anything that needs a decision** with `result.stopped {kind, x, y, detail, liquidTiles?, floorY?, next}`. Call it again with the same x/width/to_y to resume. |
-| `drain {x, y, method?: auto\|channel\|bucket, column_x?, column_width?, max_tiles?, dump_x?, dump_y?}` | Removes the liquid body holding (x,y): **channel** (gravity: a 1-wide channel from the body's low end into a seen open space below that holds it, away from the column) or **bucket** (Empty Buckets scoop it through rock; filled buckets stack and are carried or poured at dump). auto: lava → bucket, under 10 tiles → bucket, else channel. |
-| `place` | Blocks to wall off a side, a rope, a torch by hand. |
-| `use_item {item: "Recall Potion"}` / Magic Mirror | Back home from the bottom. |
-| `move_to` | From beside the column's mouth (up to 3 columns aside, or on its edge) to its bottom: steps in, falls the whole column and grabs the bottom rope (no fall damage; ropes higher up, e.g. a cave crossing, are fallen past). Needs the column known (you dug it: it is on your map) and a rope of 3+ rows whose bottom is within a safe fall of the floor (or water at the bottom). |
+| `dig_column {x, width, to_y, from_y?, liquid?, drops?, rope_bottom?, torches_every?, lava_margin?, max_drain_tiles?}` | Mines a strictly straight column x..x+width-1 (never sidesteps), descending inside it. With `liquid: "caisson"` it walls water out itself and with `drops: "rope"` it ropes across deep caves; otherwise (and for lava, protected tiles, missing gear) it **stops before anything that needs a decision** with `result.stopped {kind, x, y, detail, liquidTiles?, estimate?, floorY?, next}`. Call it again with the same x/width/to_y to resume. |
+| `clear_column {x, width, from_y, to_y, keep_rope_bottom?}` | An old shaft made fallable again: removes the platforms, blocks and reachable rope pieces left inside it. |
+| `drain {x, y, method?: auto\|channel\|bucket, column_x?, column_width?, max_tiles?, dump_x?, dump_y?}` | Removes a liquid body for good: **channel** (gravity, into a seen cave below it, away from the column) or **bucket** (Empty Buckets scoop it through rock; the way for **lava**). |
+| `place` / `use_item` | A block, a rope, a torch by hand; Recall Potion / Magic Mirror back home. |
+| `move_to` | From beside the column's mouth, or from a side tunnel that meets it, to its bottom: steps in, falls the whole column and grabs the bottom rope (no fall damage; ropes higher up are fallen past). It never builds platforms or blocks inside a known column. |
+
+## The rule: ONE column
+
+Never start a second shaft because of water, lava or a cave. Everything in the way is handled **in** the column:
+
+| In the way | What happens | Needs |
+|---|---|---|
+| A film (1-2 cells of water) | Ignored: it falls down the column and joins the puddle at your feet. | nothing |
+| Water in or beside the column, any size, also open-edged lakes | **Caisson** (`liquid: "caisson"`): from the stand above, a block goes into every wet cell of the next rows — the two side cells and the column's own cells — before any of them is opened. A block placed into water keeps the water inside it, so nothing ever flows. The column's blocks are scooped dry *through the block* with a bucket and mined again; the side blocks stay as the shaft wall (2 per row, plus one row of freeboard above the lake). The scooped water is evaporated at your feet (a bucket poured into a cell that is less than 4/5 full sets it full and loses what was there: ~4 bucket uses delete a tile). Costs ~4 game s per row of lake depth, whatever its width. | blocks (the dug stone does), **2 Empty Buckets** when the water crosses the column (none for a lake only beside it) |
+| A small closed pocket within reach below you (up to `max_drain_tiles`, default 40) | Scooped away with the buckets instead of walled. | 2 Empty Buckets |
+| A stalactite, pot or rubble in a wet cell | Broken first, then the block. | - |
+| A dark lake (torches don't burn in water) | Blocks also go into the cells it cannot see; into rock the game refuses them at once. | - |
+| A cave deeper than a safe fall | `drops: "rope"`: a rope hung in the column from the floor you stand on (no wall needed), climbed down; the column goes on below the cave. | rope for the cave's height |
+| A cave with a lake on its floor | The rope stops above the water on two platforms; the caisson goes on from there; the platforms are mined again. | rope, **2 platforms** |
+| Lava touching the column | **Stops** (`kind: "lava"`): blocks can't be placed into lava. `drain {x, y, method: "bucket"}` scoops it through the rock from above (one Empty Bucket per tile; keep the Lava Buckets or pour them far away), or a Water Bucket onto it (obsidian). | Empty Buckets |
+| Lava 2 columns away behind rock | **Stops** once: call again with `lava_margin: 1`. | - |
+| Sand / silt | Mined on the way (it only falls straight down). | - |
+
+Never bulk-mine ahead of the column (`mine_area`, `mine` below your feet): unseen rock can hold a lake that then pours
+in. `dig_column` looks ahead itself, a few rows at a time (torches; where none can be placed it feels for the floor
+with a block).
 
 ## Procedure
 
-0. **Prepare**: a pickaxe, ~99 torches, ~50 blocks (dirt/stone), ~20 rope, 5-10 Empty Buckets (2 Iron/Lead Bars each),
-   Recall Potions or a Magic Mirror, healing potions. Note `x` in your notes.
+0. **Prepare**: a pickaxe, ~99 torches, ~50 blocks (dirt/stone), 100-200 rope, **2+ Empty Buckets** (3 Iron/Lead Bars
+   each at an Anvil; 6 if you expect lava), **2+ platforms**, Recall Potions or a Magic Mirror, healing potions. Note `x`.
 1. **Pick x** on the surface, away from the Jungle, NPC houses and the spawn point, on flat ground. width 2 (3 if you
    want an evil-spread barrier).
-2. `dig_column {x, width: 2, to_y: <Underworld top - 20>, rope_bottom: 12, torches_every: 25}` in one call; it runs
-   until done or a stop. Then `wait_for_task` (long timeouts) and read `result`.
-3. On `result.stopped`, decide by `kind`:
-   - **liquid** (water/honey):
-     - `liquidTiles` small (< ~10): `drain {x, y, method: "bucket"}` (or just `auto`).
-     - big, and **outside the column** (a lake beside it): wall it: `dig_column ... wall_liquid: true` (blocks go into
-       the side cells; the column stays dry), or `drain {x, y, column_x, column_width}` if a cave is in view below.
-     - big and **in the column**: `drain {x, y, column_x: x, column_width: width}` (channel); if it says "no drain
-       channel" (no seen space below), use buckets in a few rounds (pour them out with dump_x/dump_y somewhere dry far
-       from the shaft, or keep them), or choose another x.
-     - `liquidOpenEdge: true` = it runs on into unseen tiles (a lake): wall it, don't drain it.
-   - **lava**: never stand next to it. `drain {x, y, method: "bucket"}` scoops it through the rock (keep the lava
-     buckets or pour them into a pit far away); or pour a Water Bucket onto it (obsidian). Lava 2 columns away behind
-     a 1-tile rock wall is fine: call again with `lava_margin: 1`.
-   - **drop** (a cave deeper than a safe fall, floor at `floorY`): `dig_column ... drops: "rope"` hangs a rope down
-     the column's left column and climbs down to the floor; the column then goes on straight below the cave. (One
-     rope per cave crossing: the later fall is caught by the bottom rope.)
-   - **dark**: get torches. **protected / too_hard / hazard**: choose another x (or a better pickaxe).
+2. `dig_column {x, width: 2, to_y: <Underworld top - 20>, liquid: "caisson", drops: "rope", rope_bottom: 12,
+   torches_every: 25}` in ONE call; it runs until done or a stop. Then `wait_for_task` (long timeouts) and read `result`.
+3. On `result.stopped`, do what `next` says, by `kind`:
+   - **liquid**: only when something is missing or went wrong. `next` names it: no/one bucket (get 2 Empty Buckets),
+     no blocks, no platforms for the stand over a cave lake, "still flows in" (look with get_map where; place a block
+     there by hand). Without `liquid: "caisson"` the stop carries the numbers (`liquidTiles`, `liquidOpenEdge`,
+     `estimate {rows, caissonBlocks, caissonSeconds, emptyBuckets, blocks}`): answer with `liquid: "caisson"`; use
+     `drain ... column_x column_width` (channel) only when a cave below the water is in view and you want it gone.
+   - **lava**: touching the column or in it: `drain {x, y, method: "bucket"}` from where you stand (above it, rock
+     between), then resume; 2 columns away: resume with `lava_margin: 1`. Never stand next to lava.
+   - **drop**: without `drops: "rope"`: pass it. With it: `next` says what the rope lacks (rope count for the known
+     depth, a free cell, platforms over water).
+   - **dark**: carry torches. **protected / too_hard / hazard**: only these mean another x (or a better pickaxe).
    - **inventory_full**: trash/deposit stone, then resume.
    Then call `dig_column` again with the same arguments.
-4. At `to_y`: the last `rope_bottom` rows hold a rope (in column x). Write down x, top and bottom.
-5. **Return**: `use_item {item: "Recall Potion"}` (or Magic Mirror). **Next trips**: stand beside the mouth and
-   `move_to {x, y: bottom}`: it falls the column and grabs the rope (300 rows in ~10 s, no fall damage). Don't place
+4. At `to_y`: the last `rope_bottom` rows hold a rope. `result.leftInColumn` must be 0. Write down x, top and bottom.
+   You may carry 1-2 Water Buckets now (the puddle): pour them out anywhere outside the column, or keep them for lava.
+5. **Return**: `use_item {item: "Recall Potion"}` (or Magic Mirror). **Next trips**: stand beside the mouth (or in a
+   side tunnel that meets the column) and `move_to {x, y: bottom}`: it falls the column and grabs the rope. Don't place
    platforms or blocks in the column afterwards: they stop the fall.
+
+## An old shaft (platforms, plugs, several ropes in it)
+
+`clear_column {x, width, from_y: <its top>, to_y: <its floor>}` goes down it and removes what stops a fall. A shaft
+that is not straight (segments joined by tunnels) stays that way: dig a new straight column beside it with the
+procedure above (the old segments it crosses are just caves to it).
+Until it is cleared, `move_to` drops through a stack of platforms in one go (Down held across them while the whole
+drop is a safe fall) instead of landing on each.
 
 ## Checks while digging
 
 - The column's straightness: `result.bodyMinX..bodyMaxX` must stay inside x..x+width-1.
+- `result.leftInColumn` must be 0; `result.wallBlocks` are the caisson's side blocks (never mine them: they hold lakes).
 - `result.maxFallRows` > 20 with no rope or water below means the cave rule failed: report it.
-- Hostiles falling in: the column gets a lid of two blocks over your head (a reflex); that lid is mined on the next
-  trip down only by `move_to` (it digs), so prefer resuming right away.
+- Hostiles falling in: the column gets a lid of two blocks over your head (a reflex); the next call digs through it.
 
 ## Measured (engine, `scripts/engine-test/flows/hellevator.mjs`, 3 runs each)
 

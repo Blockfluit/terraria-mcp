@@ -178,7 +178,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         bool inWater = _placed.Any(t => t.Y >= here.Y + 1 && t.Y <= here.Y + 3);
         var spec = new ColumnSpec(_x, _w, _toY, power, safeFall, _lavaMargin, ExploreTask.TorchSlot(p) >= 0, false, _liquid, placeRows,
             BucketBailer.Count(p, ItemID.EmptyBucket) + BucketBailer.Count(p, ItemID.WaterBucket) >= 2 ? _maxDrain : 0, inWater,
-            _idleBails >= 2 && _idleBailRow == here.Y);
+            _idleBails >= 2 && _idleBailRow == here.Y, _wetWalls);
         var grid = new OwnKnowledge(ctx.Grid, _ownSolid);
         var step = ColumnPlanner.Next(grid, spec, here);
         if (Debug) LlmPlayerMod.Log($"[dig_column] at {here} {step.Kind} {step.Stop} at {step.At} tiles [{string.Join(" ", step.Tiles.Take(4))}] {step.Detail} inWater {inWater} rows {placeRows}");
@@ -266,6 +266,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                 }
                 _work = new PlaceTask(p, slot, at);
                 _workBlind = ctx.Grid.Get(at).Kind == TileKind.Unknown;
+                _workWet = ctx.Grid.Get(at) is { Kind: TileKind.Water or TileKind.Honey } or { ThinLiquid: true };
                 _blocksBefore = HeldItemLease.BlockCount(p);
                 _workKind = "wall";
                 Progress = $"walling out the liquid: a block into {at}";
@@ -314,7 +315,8 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
     }
     private int _hopTicks;
     private int _scoopSeen, _nudge, _idleBails, _idleBailRow;
-    private bool _workBlind;
+    private bool _workBlind, _workWet;
+    private readonly HashSet<TilePoint> _wetWalls = new();
     private int _blocksBefore;
     /// <summary>Blocks this task placed (the caisson), and cells it knows to be solid without seeing them (its own
     /// blocks; cells where the game refused a block).</summary>
@@ -597,7 +599,12 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
                     _blocks++;
                     _placed.Add(_workAt);
                     _ownSolid.Add(_workAt);
-                    if (_workAt.X < _x || _workAt.X > _x + _w - 1) { _wallBlocks++; ExploreCavesTask.Memory.Sealed(_workAt); }
+                    if (_workAt.X < _x || _workAt.X > _x + _w - 1)
+                    {
+                        _wallBlocks++;
+                        ExploreCavesTask.Memory.Sealed(_workAt);
+                        if (_workWet) _wetWalls.Add(_workAt);
+                    }
                 }
                 // A block into a cell out of view that the game refused because something is there: rock.
                 else if (_workBlind && (already || solidNow)) _ownSolid.Add(_workAt);

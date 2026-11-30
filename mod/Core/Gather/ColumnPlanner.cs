@@ -26,11 +26,13 @@ public enum ColumnStop { Liquid, Lava, Drop, Protected, TooHard, Hazard, Dark }
 /// (a dark lake: torches don't burn in water and light barely passes the blocks) gets a block too. Into rock the game
 /// refuses it at once, into water or air it becomes part of the caisson; either way the cell is known afterwards
 /// (the glue remembers both).</param>
+/// <param name="WetWalls">Side cells where a block went into water (the caisson's wall so far): the open cell right
+/// above the topmost one gets a block too (one row of freeboard).</param>
 /// <param name="NoScoop">Water standing in the column that the buckets can't take (too thin to fill one) is left.</param>
 /// <param name="DrainTiles">Caisson: closed pockets up to this size wholly within reach are scooped away (0: never;
 /// the glue gives it when 2+ Empty Buckets are carried).</param>
 public readonly record struct ColumnSpec(int X, int Width, int ToY, int PickPower, int SafeFall, int LavaMargin = 2,
-    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, int DrainTiles = 0, bool BlindPlug = false, bool NoScoop = false)
+    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, int DrainTiles = 0, bool BlindPlug = false, bool NoScoop = false, IReadOnlySet<TilePoint>? WetWalls = null)
 {
     public LiquidMode Mode => Liquid != LiquidMode.Stop ? Liquid : WallLiquid ? LiquidMode.Caisson : LiquidMode.Stop;
 }
@@ -113,7 +115,12 @@ public static class ColumnPlanner
             tiles.AddRange(rowTiles);
             // Where the body lands once this row is open.
             int bx = here.X;
-            if (Standable(g.Get(bx, r + 1)) || Standable(g.Get(bx + 1, r + 1))) continue; // one row down
+            if (Standable(g.Get(bx, r + 1)) || Standable(g.Get(bx + 1, r + 1)))
+            {
+                // The first row is open already and its floor is right there (hanging one row over it): let go.
+                if (first && rowTiles.Count == 0) fallsFree = true;
+                continue; // one row down
+            }
             var land = Landing(g, bx, r + 1);
             if (land.Unknown is { } hz && g.Get(hz).Kind == TileKind.Hazard)
             {
@@ -210,7 +217,7 @@ public static class ColumnPlanner
             if (k == TileKind.Lava) return LavaStop(g, at, "touching the column");
             if (k is TileKind.Water or TileKind.Honey)
             {
-                if (Film(g, at) || Puddle(g, s, at, f)) continue;
+                if (Film(g, at) || (r <= f && Puddle(g, s, at, f))) continue;
                 if (s.Mode != LiquidMode.Stop) { (walls ??= new()).Add(at); continue; }
                 return LiquidStop(g, at, c < s.X ? "flows in from the left" : "flows in from the right");
             }
@@ -257,7 +264,7 @@ public static class ColumnPlanner
         // The body's rows: side cells first (they pour in right now), then the column's own water.
         for (int r = f - 2; r <= f; r++)
             foreach (int c in new[] { x0 - 1, x1 + 1 })
-                if (SurfaceRow(g, c, r, c < x0 ? -1 : 1) || Wetting(g.Get(c, r).Kind) && !Film(g, new TilePoint(c, r)) && !Puddle(g, s, new TilePoint(c, r), f)) plugs.Add(new TilePoint(c, r));
+                if (SurfaceRow(g, s, c, r) || Wetting(g.Get(c, r).Kind) && !Film(g, new TilePoint(c, r)) && !Puddle(g, s, new TilePoint(c, r), f)) plugs.Add(new TilePoint(c, r));
         for (int r = f - 2; r <= f; r++)
             for (int c = x0; c <= x1; c++)
                 if (Wetting(g.Get(c, r).Kind) && !Puddle(g, s, new TilePoint(c, r), f) && !Film(g, new TilePoint(c, r)))
@@ -277,7 +284,7 @@ public static class ColumnPlanner
                 if (g.Get(at).Kind == TileKind.Unknown && s.BlindPlug) { plugs.Add(at); continue; }
                 // A lake's top row under half full reads as air, but it is the lake: walled like the rows below it
                 // (left open, it keeps running into the column in a thin sheet no bucket can take).
-                if (SurfaceRow(g, c, r, c < x0 ? -1 : 1)) { plugs.Add(at); continue; }
+                if (SurfaceRow(g, s, c, r)) { plugs.Add(at); continue; }
                 if (!Wetting(g.Get(at).Kind) || Film(g, at)) continue;
                 // A closed pocket wholly within reach from here: scooped away once the column cell beside it is
                 // solid (rock or a plug), so nothing flows meanwhile. Anything deeper or open-edged is walled: the
@@ -301,17 +308,16 @@ public static class ColumnPlanner
 
     /// <summary>A side cell holding water under half full (it reads as air) that belongs to a body: liquid right
     /// under it or beside it on the far side.</summary>
-    private static bool SurfaceRow(ITileGrid g, int c, int r, int outward)
+    private static bool SurfaceRow(ITileGrid g, ColumnSpec s, int c, int r)
     {
         var t = g.Get(c, r);
         if (t.Kind != TileKind.Air || t.Rope) return false;
         // A sheet of water in the side cell (a lake's top row, what was poured onto it): it runs into the column as
         // soon as the row is open, and no bucket can take it.
         if (t.ThinLiquid) return true;
-        // Freeboard: the open cell on top of the shaft wall with the lake beyond the wall one row down (seen, or out
-        // of view in a dark cave). Water on the lake's top runs over a wall that ends level with it.
-        var beyond = g.Get(c + outward, r + 1).Kind;
-        return g.Get(c, r + 1).IsSolid && (Wetting(beyond) || beyond == TileKind.Unknown) && g.Get(c + outward, r).Kind is TileKind.Air or TileKind.Unknown;
+        // Freeboard: the open cell on top of the caisson's wall. Water on the lake's top (its last thin row, what the
+        // buckets poured) runs over a wall that ends level with it.
+        return s.WetWalls != null && s.WetWalls.Contains(new TilePoint(c, r + 1)) && g.Get(c, r + 1).IsSolid;
     }
 
     private static bool Anchored(ITileGrid g, TilePoint p)

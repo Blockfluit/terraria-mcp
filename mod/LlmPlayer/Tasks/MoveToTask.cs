@@ -677,6 +677,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (TryShaftFall(p, here)) return;
         // At (or next to) the rope shaft's stand and the ride didn't start from here: plan to the goal itself.
         if (_ropeWay is { } way && Chebyshev(here, way) <= 2) SetRopeWay(null);
+        if (!periodic && _follower == null && TryColumnWay(p, here)) return;
         if (!periodic && _follower == null && TryStartRopeScan(p, here)) return;
         _job?.Cancel();
         _goalAtPlan = _goal;
@@ -726,6 +727,39 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (HookGear.State(p).Tile is { } latched)
             options = options with { StartHook = latched, StartLeftPx = p.position.X, StartTopPx = p.position.Y };
         _job = new PlanJob(here, target, profile, options, hint);
+    }
+
+    // ---- a known hellevator column that the goal lies down: walk to its edge first, then fall it ---------------------
+
+    private bool _columnWayTried;
+
+    /// <summary>The goal is far down a known open column (one dig_column made, or open on the map at the goal's x) and
+    /// the stand is not at its edge (a side tunnel that meets it, a cave it crosses): walk to the stand right beside the
+    /// column on this level first; from there the shaft fall starts (<see cref="TryShaftFall"/>). Without this the plan
+    /// went looking for a way down window by window (seen in the engine: 90-130 s wandering instead of a 20 s fall).</summary>
+    private bool TryColumnWay(Player p, TilePoint here)
+    {
+        if (_columnWayTried || _entityId != null || EscapeBreath || _goalSet != null || _ropeWay != null) return false;
+        if (_goal.Y - here.Y < ShaftFall.MinGoalRows || Math.Abs(_goal.X - here.X) > 60) return false;
+        _columnWayTried = true;
+        var grid = new GameTileGrid(p);
+        TileRect? col = null;
+        foreach (var r in ShaftColumns.All)
+            if (_goal.X >= r.X0 - 1 && _goal.X <= r.X1 + 1 && r.Y0 <= here.Y && r.Y1 >= here.Y + ShaftFall.MinGoalRows) col = r;
+        col ??= ShaftFall.OpenColumn(grid, new TilePoint(_goal.X, here.Y));
+        if (col is not { } c || (here.X >= c.X0 - ShaftFall.MaxAside && here.X <= c.X0 + ShaftFall.MaxAside)) return false;
+        bool right = here.X > c.X0;
+        for (int d = 0; d <= 4; d++)
+            foreach (int dy in d == 0 ? new[] { 0 } : new[] { -d, d })
+                foreach (int x in right ? new[] { c.X1 + 1, c.X1 + 2 } : new[] { c.X0 - 2, c.X0 - 3 })
+                {
+                    var stand = new TilePoint(x, here.Y + dy);
+                    if (!Pathfinder.CanStand(grid, stand)) continue;
+                    SetRopeWay(stand);
+                    LlmPlayerMod.Log($"[move] column: walking to {stand} beside the column x={c.X0}..{c.X1} to fall it toward {_goal}");
+                    return false; // the plan below goes there
+                }
+        return false;
     }
 
     // ---- long trips: walk to a known rope shaft and ride it (RopeShaftScan) ------------------------------------------
@@ -896,6 +930,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (ShaftFall.Pick(new GameTileGrid(p), here, _goal, profile.SafeFallTiles, out string why) is not { } f)
         {
             if (why != "" && _shaftFallTried.Count == 1) RecentEvents.Add($"move_to: no shaft fall from {here}: {why}");
+            if (why != "") LlmPlayerMod.Log($"[move] no shaft fall from {here} toward {_goal}: {why}");
             return false;
         }
         _job?.Cancel();
