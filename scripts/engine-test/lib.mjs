@@ -124,6 +124,11 @@ export function check(expect = {}, seen) {
     const got = (report?.result?.steps ?? []).map((st) => `${st.status}:${st.method}`);
     if (JSON.stringify(got) !== JSON.stringify(expect.plan_steps)) f.push(`plan steps ${JSON.stringify(got)}, expected ${JSON.stringify(expect.plan_steps)}`);
   }
+  for (const [k, spec] of Object.entries(expect.plan_gaps ?? {})) {
+    // plan_gaps: {"3": "<=0.2"} = game seconds between plan step 3's end and step 4's start (the queue running dry).
+    const gap = planGapAfter(report?.result?.steps ?? [], Number(k));
+    if (gap === undefined || !compare(spec, gap)) f.push(`plan gap after step ${k} = ${gap ?? "unknown (a step didn't run)"} s, expected ${spec}`);
+  }
   if (expect.reason_contains !== undefined && !(report?.reason ?? "").includes(expect.reason_contains))
     f.push(`reason '${report?.reason ?? ""}' does not contain '${expect.reason_contains}'`);
   // breath_full: the scenario ended with the player breathing (get_state.breath only shows while below max).
@@ -210,7 +215,8 @@ export function validate(sc) {
   else
     sc.steps.forEach((s, i) => {
       if (s.await !== undefined) {
-        if (!["boss_visible", "plan_step", "plan_paused", "task_done", "time"].includes(s.await)) p.push(`steps[${i}].await must be boss_visible, plan_step, plan_paused, task_done or time`);
+        if (!["boss_visible", "plan_step", "plan_paused", "task_done", "plan_wake", "time"].includes(s.await)) p.push(`steps[${i}].await must be boss_visible, plan_step, plan_paused, task_done, plan_wake or time`);
+        if (s.await === "plan_wake" && typeof s.wake !== "string") p.push(`steps[${i}].wake (e.g. "steps_left:1") missing`);
         if (s.await === "plan_step" && !(Number.isInteger(s.step) && s.step >= 1)) p.push(`steps[${i}].step (plan step number) missing`);
       } else if (typeof s.method !== "string") p.push(`steps[${i}].method missing`);
       if (s.run_s !== undefined && !(s.run_s > 0)) p.push(`steps[${i}].run_s must be > 0`);
@@ -225,8 +231,19 @@ export function validate(sc) {
 }
 
 /**
+ * Game seconds between plan step k's end and step k+1's start, from the plan view's steps ({at, seconds}); undefined
+ * when either step didn't run. Rounded to 0.1 s like the view.
+ */
+export function planGapAfter(steps, k) {
+  const a = steps[k - 1], b = steps[k];
+  if (a?.at == null || a?.seconds == null || b?.at == null) return undefined;
+  return Math.round((b.at - (a.at + a.seconds)) * 10) / 10;
+}
+
+/**
  * Failures of `expect.metrics` / `expect.no_flags` against get_metrics (window session, reset when the steps began):
- * metrics keys are "kind.field" ("move_to.slowPct", "attack.uptimePct", "total.deadSwings"); a counter missing from the
+ * metrics keys are "kind.field" ("move_to.slowPct", "attack.uptimePct", "total.deadSwings") or "gaps.<path>" ("gaps.plan.count",
+ * "gaps.chained"); a counter missing from the
  * reply is 0 (zero counters are left out). no_flags: substrings no flag may contain ("cobwebs", "half speed").
  */
 export function checkMetrics(expect = {}, play) {
@@ -236,8 +253,9 @@ export function checkMetrics(expect = {}, play) {
   for (const [key, spec] of Object.entries(expect.metrics ?? {})) {
     const dot = key.indexOf(".");
     const kind = key.slice(0, dot), field = key.slice(dot + 1);
-    const src = kind === "total" ? play.total : play.kinds?.[kind];
-    const v = src?.[field] ?? 0;
+    // "gaps.plan.count" / "gaps.task.medianS" / "gaps.chained": the gap stats (a dotted path into play.gaps).
+    const v = kind === "gaps" ? (field.split(".").reduce((o, k) => (o == null ? undefined : o[k]), play.gaps) ?? 0)
+      : ((kind === "total" ? play.total : play.kinds?.[kind])?.[field] ?? 0);
     if (!compare(spec, v)) f.push(`metrics ${key} = ${v}, expected ${spec}`);
   }
   for (const s of [].concat(expect.no_flags ?? [])) {
@@ -285,6 +303,11 @@ export function formatPlay(play) {
       if (v[f] !== undefined && v[f] !== 0) bits.push(`${label} ${v[f]}`);
     parts.push(`${k} ${bits.join(" ")}`);
   }
+  // Gaps (no task between a plan's / a task's end and the next task start) only when there were any.
+  const g = play.gaps;
+  const gap = (n, x) => (x?.count ? `${n} ${x.count} (median ${x.medianS} s, total ${x.totalS} s)` : "");
+  const gaps = g ? [gap("plan", g.plan), gap("task", g.task), g.chained ? `chained ${g.chained}` : ""].filter(Boolean).join(", ") : "";
+  if (gaps) parts.push(`gaps: ${gaps}`);
   return `${parts.join("; ")}${play.flags?.length ? `
   flags: ${play.flags.join(" | ")}` : ""}`;
 }

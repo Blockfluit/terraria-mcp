@@ -73,6 +73,9 @@ public enum Metric
     LeftBehind,
     /// <summary>Crafted items dropped at the feet (inventory full).</summary>
     CraftDropped,
+    /// <summary>Blocks a build placed off its row (above it: the body's rows / the clear_above corridor) and mined
+    /// again (user: "it often places a block too high, which it then has to destroy").</summary>
+    Misplaced,
 
     /// <summary>Hits taken with walls on both sides of the body (a shaft or a 2-3 wide tunnel down).</summary>
     ShaftHits,
@@ -186,6 +189,9 @@ public sealed class PlayMetrics
         Array.Fill(_ringBucket, -1);
         Array.Clear(_exTick);
         _deaths.Clear();
+        _gaps.Clear();
+        _chained.Clear();
+        _gapStart = -1;
         _sessionStart = _now;
         _runKind = -1;
         _runId = 0;
@@ -317,7 +323,58 @@ public sealed class PlayMetrics
 
     public void NoteCraftDropped(int count) => Add(KindIndex("craft"), Metric.CraftDropped, count, example: true);
 
+    /// <summary>A build mined (or left) a block of its own above its row.</summary>
+    public void NoteMisplaced(int count = 1) => Add(RunOrLast(), Metric.Misplaced, count, example: true);
+
     private int RunOrLast() => _runKind >= 0 ? _runKind : Math.Max(0, _lastKind);
+
+    // ---- gaps: no task between the end of what the LLM asked for and its next task (the LLM thinking) -------------
+
+    /// <summary>Gaps shorter than this are a task replaced by the next call, not a wait for the LLM.</summary>
+    public const int MinGapTicks = 3;
+    private const int MaxGaps = 4000;
+    private readonly List<(long Tick, int Ticks, bool Plan)> _gaps = new();
+    private readonly List<long> _chained = new();
+    private long _gapStart = -1;
+    private bool _gapAfterPlan;
+
+    /// <summary>What the LLM asked for ended or paused with nothing queued after it: a plan (<paramref name="plan"/>) or
+    /// a task called on its own (not a plan step). The gap runs until the next task starts (<see cref="NoteTaskActive"/>).</summary>
+    public void NoteTopLevelEnd(bool plan, long tick)
+    {
+        _gapStart = tick;
+        _gapAfterPlan = plan;
+    }
+
+    /// <summary>A task runs this tick: an open gap ends here.</summary>
+    public void NoteTaskActive(long tick)
+    {
+        if (_gapStart < 0) return;
+        long ticks = tick - _gapStart;
+        _gapStart = -1;
+        if (ticks < MinGapTicks) return;
+        if (_gaps.Count >= MaxGaps) _gaps.RemoveRange(0, MaxGaps / 4);
+        _gaps.Add((tick, (int)Math.Min(int.MaxValue, ticks), _gapAfterPlan));
+    }
+
+    /// <summary>The open gap doesn't count: the player died (the respawn wait is no thinking) or the user took control.</summary>
+    public void NoteGapAbort() => _gapStart = -1;
+
+    /// <summary>edit_plan added steps while the plan was still running: the queue never ran dry (thinking ahead worked).</summary>
+    public void NotePlanChained(long tick)
+    {
+        if (_chained.Count >= MaxGaps) _chained.RemoveRange(0, MaxGaps / 4);
+        _chained.Add(tick);
+    }
+
+    /// <summary>The gaps of a window: after plans and after single tasks, and the appends that chained on in time.</summary>
+    public GapStats Gaps(bool recent)
+    {
+        long since = recent ? _now - (long)WindowBuckets * BucketTicks : long.MinValue;
+        var g = _gaps.Where(x => x.Tick >= since).ToList();
+        return new GapStats(GapSeries.Of(g.Where(x => x.Plan).Select(x => x.Ticks)), GapSeries.Of(g.Where(x => !x.Plan).Select(x => x.Ticks)),
+            _chained.Count(t => t >= since));
+    }
 
     // ---- the tick sample --------------------------------------------------------------------------------------------
 
@@ -570,6 +627,7 @@ public sealed class PlayMetrics
             flags.OrderByDescending(f => f.Score).Take(10).Select(f => f.Text).ToList(), View(total), kinds, _deaths.ToList())
         {
             StopCauses = StopCauses(-1, recent).ToDictionary(c => c.Cause, c => c.Count),
+            Gaps = Gaps(recent),
         };
     }
 
@@ -581,6 +639,7 @@ public sealed class PlayMetrics
         sb.Append(CultureInfo.InvariantCulture, $"[metrics] {window}: {r.Total.GetValueOrDefault("seconds"):0} s under AI control");
         foreach (var (kind, v) in r.Kinds.OrderByDescending(kv => kv.Value.GetValueOrDefault("ticks")).Take(6))
             sb.Append(CultureInfo.InvariantCulture, $"; {kind} {v.GetValueOrDefault("seconds"):0}s");
+        sb.Append(" | gaps: ").Append(r.Gaps.LogText());
         sb.Append(" | flags: ").Append(r.Flags.Count == 0 ? "none" : string.Join(" | ", r.Flags));
         return sb.ToString();
     }
@@ -688,6 +747,8 @@ public sealed class PlayMetrics
         if (left >= 2) F(left / 2.0, $"{kind}: {left} task(s) ended with notable drops left lying near", Metric.LeftBehind);
         long cd = V(Metric.CraftDropped);
         if (cd >= 1) F(1 + cd, $"{kind}: {cd} crafted result(s) dropped (inventory full)", Metric.CraftDropped);
+        long mp = V(Metric.Misplaced);
+        if (mp >= 1) F(1 + mp, $"{kind}: {mp} block(s) placed above the row and mined again", Metric.Misplaced);
     }
 
     private string Example(int k, Metric m)
@@ -715,6 +776,31 @@ public sealed record MetricsReport(string Window, double GameSeconds, double Wal
     /// "before BuildPlatform" / ... (the next steps work a tile, a door, a rope, a hook), "Walk→Jump" (the step it
     /// stopped in and the next move of another kind), "path end" (the last steps of the path).</summary>
     public Dictionary<string, int> StopCauses { get; init; } = new();
+
+    /// <summary>Gaps with no task between the end (or pause) of a plan / a single task and the next task start: the
+    /// character waiting while the LLM thinks. chained = edit_plan appends that arrived while the plan still ran.</summary>
+    public GapStats Gaps { get; init; } = new(new(0, 0, 0), new(0, 0, 0), 0);
+}
+
+/// <summary>Plan gaps (after a plan ended or paused), task gaps (after a task called on its own) and chained appends.</summary>
+public sealed record GapStats(GapSeries Plan, GapSeries Task, int Chained)
+{
+    /// <summary>"plan 3 (median 4.2 s, total 13.1 s), task 20 (median 6.0 s, total 130.0 s), chained 5".</summary>
+    public string LogText() => $"plan {Plan.Text()}, task {Task.Text()}, chained {Chained}";
+}
+
+/// <summary>A set of gaps: how many, their median and their total, in game seconds.</summary>
+public sealed record GapSeries(int Count, double MedianS, double TotalS)
+{
+    public static GapSeries Of(IEnumerable<int> ticks)
+    {
+        var t = ticks.OrderBy(x => x).ToList();
+        if (t.Count == 0) return new GapSeries(0, 0, 0);
+        double median = t.Count % 2 == 1 ? t[t.Count / 2] : (t[t.Count / 2 - 1] + t[t.Count / 2]) / 2.0;
+        return new GapSeries(t.Count, Math.Round(median / 60.0, 1), Math.Round(t.Sum(x => (long)x) / 60.0, 1));
+    }
+
+    public string Text() => Count == 0 ? "0" : string.Create(CultureInfo.InvariantCulture, $"{Count} (median {MedianS:0.0} s, total {TotalS:0.0} s)");
 }
 
 /// <summary>Stops the walk has to make (not counted as full stops mid-path).</summary>

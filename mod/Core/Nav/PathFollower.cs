@@ -193,6 +193,13 @@ public sealed class PathFollower
     /// rope rides never let the body drop further (<see cref="RopeRide.SafeFall"/>).</summary>
     public int? SafeFall { get; init; } = 20;
 
+    /// <summary>Rope items carried (<see cref="MovementProfile.RopeCount"/>): a Climb step fills a gap in an old rope on the
+    /// way down (<see cref="RopeRide.RopeItems"/>).</summary>
+    public int RopeItems { get; init; }
+
+    /// <summary>The running Climb step hangs rope into a gap right now: hold a rope item.</summary>
+    public bool RideWantsRope => _ride?.WantsRope == true;
+
     public int RemainingSteps => _steps.Count - _index;
 
     /// <summary>The step being followed (null when done) and where the path ends (play metrics: planned waits, braking
@@ -286,7 +293,7 @@ public sealed class PathFollower
         int limit = (SafeFall ?? 1000) - 1;
         int j = i;
         while (j + 1 < _steps.Count && _steps[j + 1].Kind == MoveKind.DropThrough && _steps[j + 1].Pos.X == _steps[j].Pos.X
-               && _steps[j + 1].Pos.Y - _steps[j].Pos.Y >= 2 && _steps[j + 1].Pos.Y - fromY <= limit)
+               && _steps[j + 1].Pos.Y - _steps[j].Pos.Y >= 1 && _steps[j + 1].Pos.Y - fromY <= limit)
             j++;
         return j;
     }
@@ -506,8 +513,11 @@ public sealed class PathFollower
                     if (Aligned(Tx(prev), k)) intent.Down = true;
                     else Steer(Tx(prev), k, ref intent);
                 }
-                else if (_index < _chainEnd && !k.OnGround)
+                else if (_index < _chainEnd)
                 {
+                    // Vanilla lands on every platform even with Down held (measured in the engine: a stack 1-3 rows apart,
+                    // velocity 0 for a tick on each) and drops on through with Down still held: keep it held on the
+                    // landing too, so the next row starts at once.
                     intent.Down = true;
                     Steer(Tx(step.Pos), k, ref intent);
                 }
@@ -821,7 +831,7 @@ public sealed class PathFollower
     private FollowerStatus? Climb(PathStep step, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
     {
         if (step.WorkTile is not { } w) return FollowerStatus.NeedsReplan;
-        _ride ??= new RopeRide(RopeRide.RopeColumn(grid, w.X, w.Y), w.X, w.Y, step.Pos) { SafeFall = SafeFall };
+        _ride ??= new RopeRide(RopeRide.RopeColumn(grid, w.X, w.Y), w.X, w.Y, step.Pos) { SafeFall = SafeFall, RopeItems = RopeItems, RopeReach = _ropeReach };
         var st = _ride.Tick(k, grid, ref intent);
         switch (st)
         {

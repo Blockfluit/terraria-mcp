@@ -26,7 +26,7 @@ public static class ClientPolicy
     public static readonly IReadOnlySet<string> ReadMethods = new HashSet<string>(StringComparer.Ordinal)
     {
         "ping", "get_control", "get_state", "get_map", "get_entities", "find", "inspect", "get_inventory", "get_task",
-        "get_metrics", "get_perf", "list_recipes", "get_boss_info", "get_plan", "dev_status", "dev_dump",
+        "get_metrics", "get_perf", "list_recipes", "get_boss_info", "get_plan", "observe", "dev_status", "dev_dump",
     };
 
     public static bool IsRead(string method) => ReadMethods.Contains(method) || method.StartsWith("check_", StringComparison.Ordinal);

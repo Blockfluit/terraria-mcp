@@ -81,7 +81,13 @@ public static class PlayMetricsHost
     /// (velocity, the controls that were applied, the task and reflex that applied them).</summary>
     public static void Sample(Player p, IGameTask<GameCtx>? task, bool reflexOwned)
     {
-        try { SampleCore(p, task, reflexOwned); }
+        try
+        {
+            // Gaps (the character waiting for the LLM): a task running ends one; a death doesn't count as one.
+            if (p.dead) M.NoteGapAbort();
+            else if (task != null) M.NoteTaskActive(Main.GameUpdateCount);
+            SampleCore(p, task, reflexOwned);
+        }
         catch (Exception e)
         {
             // Never break play over a metric.
@@ -133,7 +139,10 @@ public static class PlayMetricsHost
             var step = follower!.CurrentStep;
             plannedWait = p.itemAnimation > 0
                 || step is { } st && (st.Kind is not (MoveKind.Walk or MoveKind.Jump or MoveKind.StepUp or MoveKind.Fall or MoveKind.DropThrough)
-                                      || st.Pos.X == tx && st.Pos.Y != ty) // straight up / down
+                                      || st.Pos.X == tx && st.Pos.Y != ty // straight up / down
+                                      // a drop through a platform stack lands on each platform (vanilla, even with Down
+                                      // held): instance 0 counted 84-106 "full stops" (DropThrough) down one shaft
+                                      || st.Kind == MoveKind.DropThrough && st.Pos.X == tx)
                 || follower.FinalPos is { } end && Math.Max(Math.Abs(end.X - tx), Math.Abs(end.Y - ty)) <= 3
                 || PlannedStop.BeforeWork(follower.Remaining, tx, ty)
                 || _sinceWork <= PlannedStop.AfterWorkTicks;

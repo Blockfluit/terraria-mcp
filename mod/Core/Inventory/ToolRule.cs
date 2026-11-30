@@ -14,8 +14,9 @@ public static class ToolRule
     /// <summary>The item a path step's use needs: Dig a pickaxe (an axe for a cactus), BuildPlatform / BuildDown the
     /// build item, RopeDown the rope, except while the rope climb mines a floor tile (<paramref name="ropeWantsPickaxe"/>:
     /// <see cref="RopeClimb.WantsPickaxe"/>), which takes the pickaxe. Other steps use nothing.</summary>
-    public static ToolNeed ForStep(MoveKind kind, bool workIsCactus, bool ropeWantsPickaxe) => kind switch
+    public static ToolNeed ForStep(MoveKind kind, bool workIsCactus, bool ropeWantsPickaxe, bool rideWantsRope = false) => kind switch
     {
+        MoveKind.Climb => rideWantsRope ? ToolNeed.Rope : ToolNeed.None,
         MoveKind.Dig => workIsCactus ? ToolNeed.Axe : ToolNeed.Pickaxe,
         MoveKind.BuildPlatform or MoveKind.BuildDown => ToolNeed.Build,
         MoveKind.RopeDown => ropeWantsPickaxe ? ToolNeed.Pickaxe : ToolNeed.Rope,

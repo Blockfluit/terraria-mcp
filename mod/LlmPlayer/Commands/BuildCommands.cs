@@ -62,7 +62,8 @@ public static class BuildCommands
             if (overLiquid > 0 && overLiquid == count)
                 throw new CommandError(ErrorCodes.BadParams, $"every tile of the row is right above liquid: {name} would seal its surface "
                     + "(no swimming up through it). Use platforms, or seal_liquid: true to close it on purpose");
-            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing, clearAbove, Params.Bool(p, "tip_guard", false), sealLiquid);
+            var task = new BuildPlatformsTask(type, anyPlatform, name, x1, x2, y, rows, spacing, clearAbove, Params.Bool(p, "tip_guard", false), sealLiquid,
+                Params.Bool(p, "run", true));
             TaskHost.Start(task);
             long toPlace = count - visibleBlocked;
             return new

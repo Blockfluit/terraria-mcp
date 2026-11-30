@@ -1,0 +1,136 @@
+{
+ "name": "control for think ahead: wait_for_task until the plan ends, think 5 s, then the next run_plan: the character stands idle meanwhile",
+ "why": "what the LLM does today: compare idle ticks and the plan gap with 140-plan-think-ahead-append",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      }
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 60
+  },
+  {
+   "method": "run_plan",
+   "think_s": 5,
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "plan_steps": [
+   "done:wait",
+   "done:wait",
+   "done:wait"
+  ],
+  "metrics": {
+   "gaps.plan.count": 1,
+   "gaps.plan.medianS": ">=4.5",
+   "gaps.chained": 0,
+   "idle.ticks": ">=270"
+  }
+ },
+ "print_result": true
+}

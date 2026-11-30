@@ -176,6 +176,25 @@ async function runScenario(b, sc) {
       if (step.await === "plan_paused") { const t = await b.ok("get_task"); report = t.lastFinished; }
       continue;
     }
+    if (step.await === "plan_wake") {
+      // wait_for_task {wake} as the MCP server does it: get_task {wake, since} until the wake fires on the running plan
+      // (e.g. steps_left:1) or nothing runs any more. since = the marks of the first poll.
+      let since;
+      let woke = null;
+      const until = async () => {
+        const r = await b.call("get_task", since ? { wake: step.wake, since } : { wake: step.wake });
+        if (r.error?.code === "closed") throw new Error("connection closed");
+        if (r.error) throw new Error(`get_task wake: ${r.error.code}: ${r.error.message}`);
+        since ??= r.result.wake?.marks ?? undefined;
+        if (r.result.wake?.early) { woke = r.result.wake.why; return true; }
+        return !r.result.current || r.result.current.status !== "running";
+      };
+      const how = await waitGame(b, step.timeout_s ?? 60, until);
+      if (how !== "done") return { failures: [`step ${i} await plan_wake ${step.wake}: not within ${step.timeout_s ?? 60} game s`] };
+      if (step.expect_early && !woke) return { failures: [`step ${i} await plan_wake ${step.wake}: the plan ended before the wake fired`] };
+      if (step.print_reply) console.log(`  step ${i} plan_wake ${step.wake}: ${woke ?? "task done"}`);
+      continue;
+    }
     if (step.await) {
       // Runner-side wait, no bridge action: e.g. until a summoned boss comes into view (it spawns off screen).
       const seen = async () => { if (step.await !== "boss_visible") return false; const r = await b.call("get_state"); if (r.error?.code === "closed") throw new Error("get_state: connection closed"); return !r.error && (r.result.boss ?? []).some((x) => x.x !== undefined); };
@@ -328,6 +347,7 @@ await Promise.all(ports.map(async (port) => {
       }
       results.push({ name: sc.name, port, ...r });
       if (!asJson && r.bench) console.log(`BENCH ${sc.name}: ${r.bench.killed ? "killed" : r.bench.bossLeftPct != null ? `boss ${r.bench.bossLeftPct}% left` : "no boss"}${r.bench.died ? ", DIED" : ""}, ${r.bench.timeS ?? "?"} s, damage ${r.bench.damage}${r.bench.hits != null ? ` (${r.bench.hits} hits)` : ""}${r.bench.life != null ? `, life ${r.bench.life}` : ""}, potions ${r.bench.potions}, dodges ${r.bench.dodges}${r.bench.kills != null ? `, kills ${r.bench.kills}` : ""}${r.bench.damageDealt != null ? `, dealt ${r.bench.damageDealt}` : ""}${r.bench.uptime != null ? `, uptime ${(r.bench.uptime * 100).toFixed(0)}%` : ""}${r.bench.travelled != null ? `, travelled ${r.bench.travelled} tiles` : ""}${r.bench.ammoLeft != null ? `, ammo left ${r.bench.ammoLeft}` : ""}${r.bench.enragedS ? `, ENRAGED ${r.bench.enragedS} s` : ""}${r.bench.shieldLeft != null ? `, shield ${r.bench.shieldLeft} kills left` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.invasionLeftPct != null ? `, invasion ${r.bench.invasionLeftPct}% left` : ""}${r.bench.items ? `, gained ${Object.entries(r.bench.items).map(([n, v]) => `${v} ${n}`).join(", ")}` : ""}${r.bench.hitsBy ? ` [hit by: ${r.bench.hitsBy}]` : ""}${r.bench.underFire ? ` [under fire: ${r.bench.underFire}]` : ""}${r.bench.killTimes ? ` [seen→dead: ${r.bench.killTimes}]` : ""}${r.bench.shotsNear ? ` [shots hit/near: ${r.bench.shotsNear}]` : ""}${r.bench.lavaEntries ? ` [lava entries ${r.bench.lavaEntries}]` : ""}${r.bench.projKinds ? ` [projectiles: ${r.bench.projKinds}]` : ""}${r.bench.hitCtx ? ` [hits while: ${r.bench.hitCtx}]` : ""}${r.bench.notes?.length ? ` {${r.bench.notes.join("; ")}}` : ""}${r.bench.reason ? ` (${r.bench.reason})` : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}${r.playLine ? "\n  play: " + r.playLine : ""}`);
+      if (!asJson && r.bench && sc.print_result && r.report?.result) console.log(`  result: ${JSON.stringify(r.report.result)}`);
       else if (!asJson) console.log(`${r.failures.length ? "FAIL" : "PASS"} ${sc.name} (port ${port}, ${r.wallS?.toFixed(1) ?? "?"} s wall, ${r.gameS?.toFixed(1) ?? "?"} s game)${r.failures.length ? "\n  - " + r.failures.join("\n  - ") : ""}${r.metrics ? "\n  metrics: " + formatMetrics(r.metrics) : ""}${sc.print_result && r.report?.result ? "\n  result: " + JSON.stringify(r.report.result) : ""}${r.playLine ? "\n  play: " + r.playLine : ""}`);
     }
   } finally { b.close(); }

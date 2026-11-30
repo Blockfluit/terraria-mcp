@@ -130,6 +130,9 @@ public sealed class ArrayTileGrid : ITileGrid
             TileKind.Lava => 'L',
             TileKind.Hazard => t.Cactus ? 'Y' : '^',
             TileKind.Unknown => '?',
+            // A rope (vanilla Rope / Vine / Silk / Web Rope). It used to come out as '.': the capture of old roped shafts
+            // in instance 0 (Fixtures/RealTerrain/rope_shaft_real.txt) had no ropes at all.
+            _ when t.Rope => '!',
             _ when t.Web => '*',
             _ when t.ThinLiquid => ',',
             _ => '.',

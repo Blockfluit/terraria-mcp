@@ -108,4 +108,41 @@ public class RopeShaftScanTests
         Assert.True(calls > 10);
         Assert.NotNull(scan.Best);
     }
+
+    /// <summary>Instance 0: at (or below) the exit of a ride, far from the goal still, the scan picked the same ride again
+    /// (the walk back up to its stand fitted the detour allowance) nine times in eleven minutes. A ride must end much
+    /// closer to the goal than the player is now.</summary>
+    [Fact]
+    public void AtTheRidesExit_NotChosenAgain()
+    {
+        // Shaft A roped from row 3 to 100 only; the goal 500 rows below its end (in a cave).
+        var g = new GridBuilder(420, 640).Fill(0, 6, 419, 639, '#').Fill(300, 6, 301, 103, '.').Fill(290, 101, 320, 103, '.')
+            .Fill(300, 3, 300, 100, '!').Fill(300, 600, 330, 603, '.').Parse().Grid;
+        var goal = new TilePoint(320, 603);
+        var top = Run(g, new TilePoint(296, 5), goal);
+        var best = Assert.IsType<RopeWaypoint>(top.Best);
+        Assert.InRange(best.Ride.Exit.Y, 100, 103);
+        Assert.Null(Run(g, best.Ride.Exit, goal).Best);
+        Assert.Null(Run(g, new TilePoint(312, 103), goal).Best);
+    }
+
+    [Fact]
+    public void SkippedRides_NotChosen()
+    {
+        var g = TwoShafts();
+        var scan = new RopeShaftScan(new TilePoint(10, 5), new TilePoint(300, 200), FallBreak.SafeFallRows(0)) { Skip = (col, _) => col == 300 };
+        for (int i = 0; i < 10000 && !scan.Step(g, double.PositiveInfinity); i++) { }
+        Assert.Null(scan.Best);
+    }
+
+    [Fact]
+    public void RideMemory_ForgetsAfterTenMinutes()
+    {
+        var m = new RopeRideMemory();
+        m.Failed(4137, new TilePoint(4136, 1668), 1000);
+        Assert.True(m.RecentlyFailed(4137, new TilePoint(4136, 1668), 2000));
+        Assert.True(m.RecentlyFailed(4137, new TilePoint(4137, 1667), 2000)); // a tile aside: the same ride
+        Assert.False(m.RecentlyFailed(4140, new TilePoint(4136, 1668), 2000));
+        Assert.False(m.RecentlyFailed(4137, new TilePoint(4136, 1668), 1000 + RopeRideMemory.ForgetAfterTicks + 1));
+    }
 }

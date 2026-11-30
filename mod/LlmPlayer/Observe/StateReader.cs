@@ -13,7 +13,9 @@ public static class StateReader
     public static (int X, int Y) StandingTile(Player p) =>
         ((int)Math.Floor(p.position.X / 16f), (int)Math.Floor((p.Bottom.Y - 1f) / 16f));
 
-    public static object Read()
+    /// <param name="recentEvents">Drain the recent events into recentEvents (observe takes them as their own part).</param>
+    /// <param name="task">Include the running task (observe has a task part).</param>
+    public static Dictionary<string, object?> Read(bool recentEvents = true, bool task = true)
     {
         var p = Main.LocalPlayer;
         var (x, y) = StandingTile(p);
@@ -100,8 +102,8 @@ public static class StateReader
         // Auto-defend's chosen ammo running low / out (it never fires other ammo by itself).
         if (LlmPlayer.Tasks.Reflexes.StatusView() is { } defend) state["AutoDefend"] = defend;
         state["Driver"] = LlmPlayer.Control.ControlState.Driver.WireName();
-        using (Perf.Measure("state.task")) state["Task"] = LlmPlayer.Tasks.TaskHost.CurrentReport;
-        state["RecentEvents"] = RecentEvents.Log.Drain();
+        if (task) using (Perf.Measure("state.task")) state["Task"] = LlmPlayer.Tasks.TaskHost.CurrentReport;
+        if (recentEvents) state["RecentEvents"] = RecentEvents.Log.Drain();
         var deaths = RecentEvents.DeathsView();
         if (deaths.Count > 0) state["LastDeaths"] = deaths;
         return state;

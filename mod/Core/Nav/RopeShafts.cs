@@ -53,6 +53,13 @@ public sealed class RopeShaftScan
     public static bool Wanted(TilePoint here, TilePoint goal) =>
         Math.Abs(goal.Y - here.Y) >= RopeExpress.MinGoalRows && TrailTravel.BeyondWindow(here, goal);
 
+    /// <summary>Rides not to choose (column, exit): rides this walk took already or that failed recently
+    /// (<see cref="RopeRideMemory"/>). Seen in play: the same ride (column 4137 to (4136,1668)) was chosen nine times in
+    /// eleven minutes, each time walking back up to its stand.</summary>
+    public Func<int, TilePoint, bool>? Skip { get; init; }
+    /// <summary>Rope carried: rides may cross gaps they fill (<see cref="RopeExpress.Pick"/>).</summary>
+    public int Ropes { get; init; }
+
     public RopeShaftScan(TilePoint here, TilePoint goal, int safeFall)
     {
         _here = here;
@@ -125,15 +132,54 @@ public sealed class RopeShaftScan
             {
                 var s = new TilePoint(x, y);
                 if (!Pathfinder.CanStand(g, s)) continue;
-                if (RopeExpress.Pick(g, s, _goal, _safeFall) is not { } ride) continue;
+                if (RopeExpress.Pick(g, s, _goal, _safeFall, Ropes) is not { } ride) continue;
                 double cost = Euclid(_here, s) + RideCost * ride.Rows + Euclid(ride.Exit, _goal);
                 if (cost > MaxDetour * straight + DetourSlack) continue;
                 // Riding must get much closer than walking there does: the exit nearer the goal than the stand.
                 if (Euclid(ride.Exit, _goal) > Euclid(s, _goal) - RopeExpress.MinGain) continue;
+                // ... and much closer than the player is now. Seen in play: standing at the exit of a ride (or below it),
+                // the scan picked that same ride again (the walk back up to its stand fitted the detour allowance), ride
+                // after ride, nine times in eleven minutes.
+                if (Euclid(ride.Exit, _goal) > straight - RopeExpress.MinGain) continue;
+                if (Skip != null && Skip(ride.Col, ride.Exit)) continue;
                 if (Best == null || cost < Best.Cost) Best = new RopeWaypoint(s, ride, cost);
             }
     }
 
     private static double Euclid(TilePoint a, TilePoint b) =>
         Math.Sqrt((double)(a.X - b.X) * (a.X - b.X) + (double)(a.Y - b.Y) * (a.Y - b.Y));
+}
+
+/// <summary>
+/// Rope rides that failed lately (column + exit), across move_to calls: a ride that failed is not chosen again by the
+/// shaft scan or the express for <see cref="ForgetAfterTicks"/> (the LLM's next move_to toward the same goal used to start
+/// with the same scan, pick the same ride and fail the same way). Ticks are game ticks (the caller's clock).
+/// </summary>
+public sealed class RopeRideMemory
+{
+    public const long ForgetAfterTicks = 60 * 60 * 10; // 10 minutes
+    public const int MaxEntries = 64;
+    private readonly Dictionary<(int Col, TilePoint Exit), (long Tick, int Count)> _failed = new();
+
+    /// <summary>The world's memory (the mod: one per session, cleared on entering a world).</summary>
+    public static RopeRideMemory Current { get; set; } = new();
+
+    public void Failed(int col, TilePoint exit, long now)
+    {
+        if (_failed.Count >= MaxEntries)
+            foreach (var old in _failed.Where(e => now - e.Value.Tick > ForgetAfterTicks).Select(e => e.Key).ToList())
+                _failed.Remove(old);
+        if (_failed.Count >= MaxEntries) _failed.Remove(_failed.MinBy(e => e.Value.Tick).Key);
+        _failed[(col, exit)] = (now, _failed.TryGetValue((col, exit), out var v) ? v.Count + 1 : 1);
+    }
+
+    /// <summary>The ride (column, exit within a tile) failed within <see cref="ForgetAfterTicks"/>.</summary>
+    public bool RecentlyFailed(int col, TilePoint exit, long now)
+    {
+        foreach (var ((c, e), v) in _failed)
+            if (c == col && Math.Abs(e.X - exit.X) <= 1 && Math.Abs(e.Y - exit.Y) <= 2 && now - v.Tick <= ForgetAfterTicks) return true;
+        return false;
+    }
+
+    public void Clear() => _failed.Clear();
 }

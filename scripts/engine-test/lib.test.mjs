@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, parseCounts, meanCounts, meanRatios, meanKillTimes, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay, checkPerf, formatPerf } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay, checkPerf, formatPerf, planGapAfter, parseCounts, meanCounts, meanRatios, meanKillTimes } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -242,4 +242,19 @@ test("hellmobs bench detail: hits by source, shots hit/near, seen-to-dead times"
   const rows = [benchRow("v", { god: { hits: 2, hitsBy: "Hellbat 1, projectile Burning Sphere 1", shotsNear: "Burning Sphere 1/3", killTimes: "Hellbat 1 x 2.0 s", lavaEntries: 1 }, deathsBefore: 0, deathsAfter: 0 })];
   const t = summaryTable(summarize(rows));
   assert.match(t, /- v: hits\/run by Hellbat 1\.0, Burning Sphere 1\.0; shots hit\/near Burning Sphere 1\/3 \(33%\); seen→dead Hellbat 1 x 2\.0 s; lava entries\/run 1\.0/);
+});
+
+test("planGapAfter / expect.plan_gaps / gaps metrics: the queue running dry between two plan steps", () => {
+  const steps = [{ at: 0, seconds: 1 }, { at: 1.1, seconds: 2 }, { at: 3.1, seconds: 1 }, { at: 9.2, seconds: 1 }, { at: null, seconds: null }];
+  assert.equal(planGapAfter(steps, 1), 0.1);
+  assert.equal(planGapAfter(steps, 2), 0);
+  assert.equal(planGapAfter(steps, 3), 5.1);
+  assert.equal(planGapAfter(steps, 4), undefined);
+  const report = { status: "succeeded", result: { steps } };
+  assert.deepEqual(check({ plan_gaps: { 2: "<=0.2" } }, { report, state: {}, inventory: [] }), []);
+  assert.equal(check({ plan_gaps: { 3: "<=0.2" } }, { report, state: {}, inventory: [] }).length, 1);
+  const play = { total: {}, kinds: {}, flags: [], gaps: { plan: { count: 1, medianS: 5, totalS: 5 }, task: { count: 0 }, chained: 2 } };
+  assert.deepEqual(checkMetrics({ metrics: { "gaps.plan.count": "<=1", "gaps.chained": ">=1", "gaps.task.totalS": 0 } }, play), []);
+  assert.deepEqual(checkMetrics({ metrics: { "gaps.plan.count": 0 } }, play), ["metrics gaps.plan.count = 1, expected 0"]);
+  assert.equal(formatPlay(play), "gaps: plan 1 (median 5 s, total 5 s), chained 2");
 });

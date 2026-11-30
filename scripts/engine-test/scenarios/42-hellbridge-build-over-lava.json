@@ -176,7 +176,8 @@
     "task": "succeeded",
     "result": {
       "placed": ">=180",
-      "tunnelMined": ">=20"
+      "tunnelMined": ">=20",
+      "misplaced": "<=0"
     }
   },
   "print_result": true,

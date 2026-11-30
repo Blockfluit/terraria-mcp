@@ -53,6 +53,21 @@ namespace LlmPlayer.Tasks;
 public sealed class AttackTask : IGameTask<GameCtx>
 {
     public const int LostSightTicks = 300, AllLostSightTicks = 60, MaxMoveFailures = 3;
+    /// <summary>Target all: a target neither hittable from here nor able to get at the player this long is skipped.</summary>
+    public const int AllUnengageableTicks = 90;
+    private int _unengageable, _unreachableSkips;
+
+    /// <summary>Target all: can the weapon hit it from here (a clear line within range), or can its body get to the
+    /// player (CombatKit's reach search, shots not counted)? Else attack all never picks or keeps it.</summary>
+    private bool Engageable(Player p, NPC n)
+    {
+        if (n.noTileCollide || EntityReader.IsBoss(n)) return true;
+        var w = _weapon;
+        float d = CombatKit.Offset(p, n).Length();
+        if (w != null && d <= Math.Max(ThreatRules.Range(w.Style, w.Reach, int.MaxValue), w.Style == WeaponStyle.Melee ? 3f : 0f) + 1f
+            && CombatKit.ClearHit(p, n, w.Style)) return true;
+        return CombatKit.BodyCanReach(p, n);
+    }
     public const int RetreatMaxTicks = 180;
     public const float RetreatClearTiles = 15f, NpcGravityPx = 0.3f;
     private const int RangedPathTolerance = 10;
@@ -318,6 +333,19 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         if (!TargetRules.IsAttackable(CombatKit.Traits(npc)))
             return _all ? Skip(ctx) : Finish(ctx, GameTaskStatus.Failed, $"{_targetName} is no longer a valid target");
+        // Target all: one that can neither be hit from here nor get at the player (a Demon behind the terrain 25 tiles
+        // away) is skipped after a moment instead of being walked at until the watchdog calls the task stuck (seen in
+        // instance 0: "stuck" cancelled a run_plan with an unreachable Demon as the only hostile).
+        if (_all && !_retargeting)
+        {
+            _unengageable = Engageable(p, npc) ? 0 : _unengageable + 1;
+            if (_unengageable > AllUnengageableTicks)
+            {
+                _unengageable = 0;
+                _unreachableSkips++;
+                return Skip(ctx);
+            }
+        }
 
         // A worm (a Wyvern): it is in sight while any segment is; the shot goes at the segment worth most.
         if (!_isWorm && !_isWall && HasSegments(_id)) _isWorm = true; // its segments appear on the head's first tick
@@ -1536,13 +1564,19 @@ public sealed class AttackTask : IGameTask<GameCtx>
         ControlState.Pending = default;
         var p = ctx.Player;
         var c = p.Center / 16f;
+        int unreachable = 0;
         var candidates = CombatKit.VisibleNpcs(p).Where(n => !_skipped.Contains(n.Id)
-            && !_skipped.Contains(SegmentLinks.HeadOf(n.Id, Main.npc[n.Id].realLife)));
+            && !_skipped.Contains(SegmentLinks.HeadOf(n.Id, Main.npc[n.Id].realLife))).ToList();
+        // Never one that can't be hit from here and can't get at the player (it would be walked at for nothing).
+        unreachable = candidates.RemoveAll(n => !Engageable(p, Main.npc[n.Id]));
+        _unengageable = 0;
         if (TargetRules.PickNearest(candidates, c.X, c.Y, _radius) is not { } next)
         {
             int n = _stats.Kills.Count;
             string skipped = _skipped.Count > 0 ? $", skipped {_skipped.Count} out of reach/sight" : "";
-            return Finish(ctx, GameTaskStatus.Succeeded, $"no hostiles left within {_radius:0} tiles: killed {n}{skipped}");
+            unreachable += _unreachableSkips;
+            string left = unreachable > 0 ? $"no reachable hostiles left within {_radius:0} tiles ({unreachable} in sight can't be hit from here or get at you)" : $"no hostiles left within {_radius:0} tiles";
+            return Finish(ctx, GameTaskStatus.Succeeded, $"{left}: killed {n}{skipped}");
         }
         SetTarget(Main.npc[next.Id]);
         return GameTaskStatus.Running;

@@ -21,7 +21,7 @@ public sealed class DevGodPlayer : ModPlayer
     private static int _hits, _saves;
     private static long _damageTaken, _bossDamage, _ticks, _damageDealt, _hittableTicks, _useTicks, _burningTicks, _onFireTicks, _lavaTicks;
     private static bool? _testInstance;
-    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt;
+    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt, _reachChecksAt, _reachBudgetAt;
     private static readonly Dictionary<string, int> HitsBy = new();
     // Kill time per hostile type: the tick each NPC slot was first seen (fair vision) and the seconds from then to its
     // death; the hostile projectiles that came near the body (per type, distinct projectiles) and how many hit; lava entries.
@@ -64,6 +64,8 @@ public sealed class DevGodPlayer : ModPlayer
         _fireRetreatsAt = LlmPlayer.Tasks.Reflexes.FireRetreats;
         _blindAt = LlmPlayer.Tasks.Reflexes.BlindShots;
         _placeableAt = LlmPlayer.Control.AiModPlayer.PlaceableBreakSwings;
+        _reachChecksAt = LlmPlayer.Tasks.CombatKit.ReachChecks;
+        _reachBudgetAt = LlmPlayer.Tasks.CombatKit.ReachBudgetHits;
         _lastHits.Clear();
     }
 
@@ -95,6 +97,9 @@ public sealed class DevGodPlayer : ModPlayer
         BurningTicks = _burningTicks,
         OnFireTicks = _onFireTicks,
         LavaTicks = _lavaTicks,
+        // Reach searches worked out (auto-defend's CombatKit.CanReach) and how many ran out of positions (counted reachable).
+        ReachChecks = LlmPlayer.Tasks.CombatKit.ReachChecks - _reachChecksAt,
+        ReachBudgetHits = LlmPlayer.Tasks.CombatKit.ReachBudgetHits - _reachBudgetAt,
         LastHits = _lastHits.ToArray(),
         // "Fire Imp 3 x 4.2 s" = 3 killed, a mean 4.2 s from first seen to dead (still alive and seen: "+1 alive").
         KillTimes = _killSeconds.Count == 0 && !AnySeenAlive() ? null : string.Join(", ", KillTimeParts()),

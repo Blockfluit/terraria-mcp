@@ -1,3 +1,4 @@
+using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
 
 namespace LlmPlayer.Core.Nav;
@@ -105,19 +106,98 @@ public sealed class RopeRide
     /// gap and the grab row catches the rope again below it.</summary>
     public const int MaxGap = 2;
 
+    /// <summary>Most missing rope rows a ride down hangs rope into itself (<see cref="RopeItems"/>): a longer gap in an old
+    /// rope than a slide crosses, with the rope going on below it. Seen in play: a 3-row gap at row 1697 of a shaft's rope
+    /// ended every ride there ("the rope-gap stall"); move_to sat on the rope's end until the LLM walked it past by hand.</summary>
+    public const int MaxRepairGap = 8;
+
     /// <summary>The bottom of the rope through <paramref name="rb"/> (its contiguous bottom) for a ride DOWN: gaps of at
-    /// most <see cref="MaxGap"/> rows followed by more rope are crossed. Up a rope a gap ends the climb.</summary>
-    public static int BottomAcrossGaps(Func<int, bool> ropeAt, int rb, int maxRows = 4096)
+    /// most <see cref="MaxGap"/> rows followed by more rope are crossed. Up a rope a gap ends the climb. With
+    /// <paramref name="fillable"/> (rope carried: the row is plain air a rope tile can go into), gaps of up to
+    /// <see cref="MaxRepairGap"/> rows are crossed too (the ride hangs rope into them), at most <paramref name="maxFill"/>
+    /// rows in all.</summary>
+    public static int BottomAcrossGaps(Func<int, bool> ropeAt, int rb, int maxRows = 4096, Func<int, bool>? fillable = null, int maxFill = 0)
     {
-        int start = rb;
+        int start = rb, filled = 0;
         for (;;)
         {
             int gap = 1; // offset of the next rope tile: gap - 1 rows missing
-            while (gap <= MaxGap + 1 && !ropeAt(rb + gap)) gap++;
-            if (gap > MaxGap + 1 || gap == 1 || rb - start > maxRows) return rb;
+            int far = fillable != null ? MaxRepairGap + 1 : MaxGap + 1;
+            while (gap <= far && !ropeAt(rb + gap)) gap++;
+            if (gap > far || gap == 1 || rb - start > maxRows) return rb;
+            if (gap > MaxGap + 1)
+            {
+                // Only a gap of plain air, and only while the rope carried lasts.
+                bool ok = filled + gap - 1 <= maxFill;
+                for (int r = rb + 1; r < rb + gap && ok; r++) ok = fillable!(r);
+                if (!ok) return rb;
+                filled += gap - 1;
+            }
             rb += gap;
             while (ropeAt(rb + 1) && rb - start <= maxRows) rb++;
         }
+    }
+
+    /// <summary>The top of the rope through <paramref name="rt"/> for a ride UP with rope carried: gaps of plain air of up
+    /// to <see cref="MaxRepairGap"/> rows with more rope above are crossed (the ride hangs rope into them from below, each
+    /// new tile held by the one under it), at most <paramref name="maxFill"/> rows in all. Without rope a gap ends the
+    /// climb (seen in the fixture: 33 platforms built up beside a rope with a 3-row gap).</summary>
+    public static int TopAcrossGaps(Func<int, bool> ropeAt, int rt, Func<int, bool> fillable, int maxFill, int maxRows = 4096)
+    {
+        int start = rt, filled = 0;
+        for (;;)
+        {
+            int gap = 1;
+            while (gap <= MaxRepairGap + 1 && !ropeAt(rt - gap)) gap++;
+            if (gap > MaxRepairGap + 1 || gap == 1 || start - rt > maxRows) return rt;
+            bool ok = filled + gap - 1 <= maxFill;
+            for (int r = rt - 1; r > rt - gap && ok; r--) ok = fillable(r);
+            if (!ok) return rt;
+            filled += gap - 1;
+            rt -= gap;
+            while (ropeAt(rt - 1) && start - rt <= maxRows) rt--;
+        }
+    }
+
+    /// <summary>Rope in the inventory (and the reach to hang it): a gap of up to <see cref="MaxRepairGap"/> rows on the
+    /// way down is filled (<see cref="WantsRope"/>: the glue holds a rope item while the cursor points at the cell).</summary>
+    public int RopeItems { get; init; }
+    public ReachSpec RopeReach { get; init; } = ReachSpec.Vanilla(0);
+    /// <summary>The cursor points at a gap cell to hang rope into: hold a rope item.</summary>
+    public bool WantsRope { get; private set; }
+    private int _filled, _fillEnd = int.MinValue, _fillTicks;
+
+    private static bool FillableCell(TileInfo t) => t.Kind == TileKind.Air && !t.Rope && !t.Occupied && !t.Web;
+
+    /// <summary>A gap above the rope's top <paramref name="top"/> the ride fills on the way up (more rope within
+    /// <see cref="MaxRepairGap"/> + 1 rows above, all plain air between, rope enough).</summary>
+    private bool GapAbove(ITileGrid g, int top)
+    {
+        if (RopeItems - _filled <= 0) return false;
+        int next = 0;
+        for (int r = top - 2; r >= top - MaxRepairGap - 1; r--)
+            if (g.Get(_col, r).Rope) { next = r; break; }
+        if (next == 0 || top - next - 1 > RopeItems - _filled) return false;
+        for (int r = top - 1; r > next; r--)
+            if (!FillableCell(g.Get(_col, r))) return false;
+        return true;
+    }
+
+    /// <summary>The bottom of the contiguous rope through <paramref name="row"/> when a gap the ride fills follows it
+    /// (more rope within <see cref="MaxRepairGap"/> + 1 rows, all plain air between, rope enough); null otherwise.</summary>
+    private int? GapToFill(ITileGrid g, int row)
+    {
+        if (RopeItems - _filled <= 0 || !g.Get(_col, row).Rope) return null;
+        int end = row;
+        while (g.Get(_col, end + 1).Rope && end - row < 4096) end++;
+        if (RopeResumes(g, _col, end)) return null; // short: slid across
+        int next = 0;
+        for (int r = end + MaxGap + 2; r <= end + MaxRepairGap + 1; r++)
+            if (g.Get(_col, r).Rope) { next = r; break; }
+        if (next == 0 || next - end - 1 > RopeItems - _filled) return null;
+        for (int r = end + 1; r < next; r++)
+            if (!FillableCell(g.Get(_col, r))) return null;
+        return end;
     }
 
     /// <summary>Rope in column <paramref name="col"/> within <see cref="MaxGap"/> + 1 rows below <paramref name="row"/>.</summary>
@@ -159,8 +239,21 @@ public sealed class RopeRide
     {
         for (int r = feet - 3; r <= feet; r++)
             if (g.Get(hang + 1, r).Rope) return hang + 1;
+        for (int r = feet - 3; r <= feet; r++)
+            if (g.Get(hang, r).Rope) return hang;
+        // An exit off the rope's bottom: the step's feet row is the landing, below the rope. The nearest rope above it in
+        // either column is the one ridden (seen in the fixture: off the end of a rope in the body's right column the ride
+        // took the left column, standing on a platform stop beside the rope: "couldn't grab", three times).
+        for (int r = feet - 4; r >= feet - OffBottomSearch; r--)
+        {
+            if (g.Get(hang + 1, r).Rope) return hang + 1;
+            if (g.Get(hang, r).Rope) return hang;
+        }
         return hang;
     }
+
+    /// <summary>Rows above an off-the-bottom exit's landing searched for the rope's end (more than any safe fall).</summary>
+    public const int OffBottomSearch = 128;
 
     /// <summary>On the rope: the centre over its column and rope at the grab row (no floor holds the body).</summary>
     public static bool OnRope(PlayerKinematics k, ITileGrid g, int col) =>
@@ -198,10 +291,23 @@ public sealed class RopeRide
     public RideStatus Tick(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
     {
         intent = default;
+        WantsRope = false;
         if (Failure != null) return RideStatus.Failed;
         _ticks++;
         bool floored = Floored(k, g);
-        if (floored && _phase > 0 && _ticks > 2)
+        // Still on the rope (the centre over its column, rope at the grab row) resting on a floor beside the rope's end
+        // (a chamber floor next to the shaft the rope hangs in): Left / Right only lean on the rope, so walking to a side
+        // exit from here goes nowhere; the ride gets off with its jump as from any hang. Seen in the fixture: hanging at a
+        // rope's end over the chamber floor, the "walk the rest" steering held Left for 120 ticks, then "landed elsewhere".
+        bool onRopeStill = _phase is 1 or 2 && OnRopeColumn(k, g);
+        if (floored && _phase > 0 && _ticks > 2 && onRopeStill && AtExit(k))
+        {
+            // At the exit (the floor beside the rope's end) but still hanging on the rope: the next step's walk would only
+            // lean on it. Hop off (a jump from the rope lets go of it) and land on the exit.
+            if (_phase != 2) { _phase = 2; _jumpTicks = 0; }
+            return GetOff(k, g, ref intent);
+        }
+        if (floored && _phase > 0 && _ticks > 2 && !onRopeStill)
         {
             if (AtExit(k)) return RideStatus.Arrived;
             // On the floor under the exit's columns but not centred yet (a jump landing): walk the rest.
@@ -254,11 +360,19 @@ public sealed class RopeRide
         // With the rope at the grab row the key is held on the way too: vanilla grabs the moment the centre reaches the
         // rope's column, before the body leaves the stand's edge (seen in the engine: walking over a shaft's rim, the
         // centre crossed the rope column while still on the rim and the body fell in a column past it).
-        if (!centred) Steer(HangLeft(_col, _hang), k, ref intent);
+        // Centred but still on the stand with the rope's top below the grab row: walk on to the hang spot, off the edge
+        // (Down on a floor does nothing). Instance 0, a 2-wide shaft's lip (4141,1418) with its rope starting a row under
+        // the grab row: the centre was over the rope column standing on the lip, the body never moved and the grab timed
+        // out five times ("couldn't grab the rope in column 4142").
+        if (!centred || (floored && !ropeAtGrab)) Steer(HangLeft(_col, _hang), k, ref intent);
+        // Grabbed on the stand's edge: the hitbox snaps centred on the rope (left edge col - 0.125), 2 px over the lip's
+        // column, and rests on the lip: Down can't slide it past (the same stand, rope at the grab row). Lean onto the hang
+        // side, off the lip, then the slide starts.
+        else if (centred && ropeAtGrab && floored && Math.Abs(k.VelX) < 0.01f && _stall > 1) Lean(ref intent);
         bool onPlatform = floored && OnPlatform(k, g);
         bool goDown = _hangFeet > k.Y + 0.3f || (SlideDown(g) && _exit.Y > k.Y + 0.3f);
         if (ropeAtGrab) intent.Up = !(intent.Down = goDown && !onPlatform);
-        else if (centred || !floored) intent.Down = !onPlatform;
+        else if (centred || !floored) intent.Down = !onPlatform && !RopeClimb.OtherRopeAtCentre(k, g, _col);
         return RideStatus.Running;
     }
 
@@ -293,6 +407,10 @@ public sealed class RopeRide
     private RideStatus Ride(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
     {
         Lean(ref intent);
+        // A gap in the rope on the way down, too long to slide across (rope carried): hang above it and fill it.
+        if (RopeItems > 0 && GoingDown(k, g) && OnRopeColumn(k, g) && GapToFill(g, RopeClimb.GrabRow(k)) is int end
+            && (SlideDown(g) ? _exit.Y : _hangFeet) > end + 3)
+            return FillGap(k, end, ref intent);
         if (!k.OnGround && !OnRopeColumn(k, g) && k.VelY > 0.05f && GoingDown(k, g) && RopeClimb.CentreColumn(k) == _col
             && RopeResumes(g, _col, RopeClimb.GrabRow(k)))
         {
@@ -316,6 +434,27 @@ public sealed class RopeRide
         float target = _hangFeet;
         // Can't climb past the rope's top: the feet stop TopFeet under it.
         int top = RopeTop(g, (int)MathF.Floor(k.Y) - 3);
+        // A gap above the top on the way up (rope carried): at the top, hang rope into the row above it.
+        if (RopeItems > 0 && top != int.MinValue && _hangFeet < top + TopFeet - 0.3f && GapAbove(g, top)
+            && Math.Abs(k.Y - (top + TopFeet)) < 0.6f && Math.Abs(k.VelY) < 0.12f)
+        {
+            if (top != _fillEnd)
+            {
+                if (_fillEnd != int.MinValue && top < _fillEnd) _filled += _fillEnd - top;
+                _fillEnd = top;
+                _fillTicks = 0;
+            }
+            if (++_fillTicks > StallTicks) return Fail($"couldn't hang rope into the gap over row {top} in column {_col}");
+            var cell = new TilePoint(_col, top - 1);
+            if (Reach.FromKinematics(k, cell, RopeReach))
+            {
+                intent.UseItem = true;
+                intent.CursorTile = cell;
+                WantsRope = true;
+                _stall = 0;
+                return RideStatus.Running;
+            }
+        }
         if (top != int.MinValue && target < top + TopFeet) target = top + TopFeet;
         float dy = target - k.Y, v = k.VelY;
         float stop = Math.Abs(v) * StopFactor;
@@ -329,7 +468,8 @@ public sealed class RopeRide
         }
         Progress(Math.Abs(dy));
         bool still = Math.Abs(v) < 0.02f;
-        bool atTop = top != int.MinValue && target <= top + TopFeet + 0.01f && Math.Abs(k.Y - (top + TopFeet)) < 0.3f && still;
+        bool atTop = top != int.MinValue && target <= top + TopFeet + 0.01f && Math.Abs(k.Y - (top + TopFeet)) < 0.3f && still
+                     && !(RopeItems > 0 && _hangFeet < top + TopFeet - 0.3f && GapAbove(g, top));
         if ((Math.Abs(dy) <= 0.25f && still) || atTop)
         {
             _phase = 2;
@@ -338,6 +478,29 @@ public sealed class RopeRide
             return RideStatus.Running;
         }
         return Stalled(k) ? Fail($"stopped riding the rope at row {(int)k.Y} (wanted {_hangFeet})") : RideStatus.Running;
+    }
+
+    private RideStatus FillGap(PlayerKinematics k, int end, ref ControlIntent intent)
+    {
+        if (end != _fillEnd)
+        {
+            if (_fillEnd != int.MinValue && end > _fillEnd) _filled += end - _fillEnd;
+            _fillEnd = end;
+            _fillTicks = 0;
+        }
+        if (++_fillTicks > StallTicks) return Fail($"couldn't hang rope into the gap under row {end} in column {_col}");
+        var cell = new TilePoint(_col, end + 1);
+        if (Reach.FromKinematics(k, cell, RopeReach) && Math.Abs(k.VelY) < 0.12f)
+        {
+            intent.UseItem = true;
+            intent.CursorTile = cell;
+            WantsRope = true;
+            return RideStatus.Running;
+        }
+        // Slide toward the rope's end, slowly, never past it (the grab row must stay on rope).
+        float grabAhead = k.Y + 1f - PlayerPhysics.HitboxHeightPx / 16f - 0.5f + Math.Max(0f, k.VelY) * 6f;
+        intent.Down = k.VelY < 0.2f && grabAhead < end + 0.4f;
+        return RideStatus.Running;
     }
 
     /// <summary>Sliding on would run off the rope's end (or into a gap in it) within the stopping distance, above a drop

@@ -76,12 +76,32 @@ How every tool behaves:
   the current task is no longer running or `timeout_s` (default 30, max 300) passes, and returns
   `{timed_out, report}` (`report: null` with a note if no task has ever run). Task status arrives as a string
   (`running`, `succeeded`, `failed`, `cancelled`); a numeric enum from the mod is normalized.
+- **Compact plan views** (mcp-server/src/compact.ts): every plan view in a reply (wait_for_task, get_plan, edit_plan,
+  run_plan, resume_plan, get_task, observe) shows each step as one line (`3 done mine 4.2s: <reason, 100 chars>`), only
+  the steps that changed since this session last saw that plan (by its `id`; `unchangedSteps` counts the rest), and
+  results only for a newly finished last step or a failed one; `verbose: true` gives the full view. Measured on a test
+  instance, a 12-step plan with wait_for_task wake step_done: 4229 bytes per wake in full vs 1080 compact (12 wakes).
+- **`observe`** (read-only, also for read clients): several reads in one reply from the same readers as the separate
+  tools (`include`: state, entities, drops, inventory, plan, task, metrics_flags, recent_events; default state +
+  entities + plan + recent_events). The inventory comes as changes since the last observe when `since_version` names
+  its `inventoryVersion`. Measured on a test instance (idle scene, 20 runs): one observe of state + entities + plan +
+  task 14 ms / 492 bytes vs the 4 separate bridge calls 58 ms / 585 bytes; game thread ~2 ms per observe; inventory
+  1273 bytes in full vs 122 bytes as an empty change set. The bigger saving is the LLM's turns: one call instead of 3-5.
+- **Think ahead** (`wake`): `wait_for_task {wake: "steps_left:N" | "step_done" | "plan_paused" | "task_done"}` returns
+  early while a plan still runs (`{woke, plan_running: true, report, next}`), so the LLM thinks while the last steps
+  run and appends the next ones (`edit_plan {if_version, append}`) before the queue runs dry; appended steps chain on
+  with no stop, and an append within 5 s after the plan ran to its end (nothing started since) still continues it as
+  the same plan. The server sends `get_task {wake, since}` (Core `PlanWake`: the mod decides; `since` = the marks of
+  the wait's first poll, so a repeated wait never spins); a mod without it just waits for the end. `run_plan` and
+  `edit_plan` take `wake` / `wait_s` too: the call, then that wait in the same tool call (not sent to the mod).
+  `get_metrics` `gaps` measures what it saves: plan / task gaps (no task between a plan's / a task's end and the next
+  task start: count, median, total s) and chained appends; the `[metrics]` log line shows them.
 
 The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-63 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+64 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -95,6 +115,7 @@ The index below is generated; do not edit between the markers.
 
 | Tool | Kind | Purpose |
 |---|---|---|
+| [`observe`](MCP-tools.md#observe) | read-only | Several reads in one call: state, entities, drops, inventory (or its changes since the last observe), plan, task, metrics flags, recent events. |
 | [`get_state`](MCP-tools.md#get_state) | read-only | Player status (position, life, buffs, time, biome, bosses, housing, last deaths) plus recent events. Start every decision here. |
 | [`get_map`](MCP-tools.md#get_map) | read-only | Fair-vision ASCII map around the player with a legend ('?' = never seen). |
 | [`get_entities`](MCP-tools.md#get_entities) | read-only | Visible enemies, town NPCs, critters, dropped items and hostile projectiles, bosses first. |
@@ -113,11 +134,11 @@ The index below is generated; do not edit between the markers.
 | Tool | Kind | Purpose |
 |---|---|---|
 | [`get_task`](MCP-tools.md#get_task) | read-only | The running task and the last finished one, with status, reason, progress and result. |
-| [`wait_for_task`](MCP-tools.md#wait_for_task) | read-only, blocks | Block until the current task ends or timeout_s passes (MCP-server side, polls get_task). |
+| [`wait_for_task`](MCP-tools.md#wait_for_task) | read-only, blocks | Block until the current task ends or timeout_s passes, or earlier on a running plan with wake (steps_left:N, step_done) to think ahead (MCP-server side, polls get_task). |
 | [`cancel_task`](MCP-tools.md#cancel_task) | instant action | Stop the running task. |
 | [`wait`](MCP-tools.md#wait) | async task | Stand still for up to 60 s with reflexes active. |
 | [`run_plan`](MCP-tools.md#run_plan) | async task (a plan of steps) | Run up to 20 actions in a row with no LLM round trip between them; stop_on / pause_on conditions, per-step guards. |
-| [`edit_plan`](MCP-tools.md#edit_plan) | instant action | Change the running or paused plan's pending steps or conditions (version-checked). |
+| [`edit_plan`](MCP-tools.md#edit_plan) | instant action | Change the running or paused plan's pending steps or conditions (version-checked); append chains on while it runs (or within 5 s after its end). |
 | [`cancel_plan`](MCP-tools.md#cancel_plan) | instant action | End the plan now or after the current step. |
 | [`resume_plan`](MCP-tools.md#resume_plan) | async task | Continue a paused plan from its paused step. |
 | [`get_plan`](MCP-tools.md#get_plan) | read-only | The plan's steps with status and results, its version and what stopped or paused it. |
@@ -214,14 +235,16 @@ playing LLM can read one itself; dig_column and drain point to it. Files are rea
 
 Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged":true}}`.
 
-5 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
+7 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
 
 | Prompt | Arguments | Purpose |
 |---|---|---|
 | [`play`](MCP-tools.md#prompt-play) | `goal`, `time_budget` (optional) | Play the character toward a goal with the standard loop, fair-play rules and control etiquette. |
 | [`prepare_boss`](MCP-tools.md#prompt-prepare_boss) | `boss` | Checklist to get ready for a boss (gear, potions, arena, summon) and then fight it with attack. |
 | [`after_death`](MCP-tools.md#prompt-after_death) | none | Read what killed the player, recover dropped coins/items fairly and adjust the plan before retrying. |
+| [`playbook-guide-voodoo-doll`](MCP-tools.md#prompt-playbook-guide-voodoo-doll) | none | Playbook "Getting a Guide Voodoo Doll (Wall of Flesh summon)": how players do it and the decision procedure with the tools (docs/playbooks/guide-voodoo-doll.md; also the get_playbook tool). |
 | [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool). |
+| [`playbook-playing-efficiently`](MCP-tools.md#prompt-playbook-playing-efficiently) | none | Playbook "Playing efficiently — rules for the playing LLM": how players do it and the decision procedure with the tools (docs/playbooks/playing-efficiently.md; also the get_playbook tool). |
 | [`playbook-underworld-arrival`](MCP-tools.md#prompt-playbook-underworld-arrival) | none | Playbook "underworld-arrival (from the shaft's end into the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/underworld-arrival.md; also the get_playbook tool). |
 
 <!-- END GENERATED PROMPT INDEX -->
@@ -259,7 +282,7 @@ since the previous call. Events the mod sends:
 | `control_changed` | `driver: "user"\|"ai", reason` | Insert pressed, `request_control`, leaving the world |
 | `player_died` | `text, killer, x, y` | The player died (the running task is cancelled; control stays with the AI) |
 | `took_damage` | `amount, source, life, lifeMax` | Each hit taken |
-| `reflex` | `kind: "auto_defend"` (`target, name, paused`), `"auto_defend_end"` (`resumed`), `"auto_defend_released"` (`hostiles, nearest, resumed, releases`: a defence that could not hit or be hit for ~4 s let the paused task run; the first per episode is also a sticky recent event), `"auto_defend_reengaged"` (`name, distance, paused`), `"under_fire"` (`source, from, x, y, seen, action, paused`: repeated projectile hits with nothing hit back; `action` light = placing a torch toward the shooter, shoot = shooting back blind, retreat = backing off, none = auto-defend is shooting it; also a sticky recent event), `"under_fire_retreat"` (`source, from, dir, retreats, paused`) / `"under_fire_retreat_end"` (`retreats`), `"rim_back_off"` (`dir, edgeLeft, edgeRight, paused`: walking away from a fatal drop before fighting), `"rim_recover"` (`dir, paused`: steering against knockback over a fatal drop, or one that would land on its rim), `"rim_escape"` (`how: "over"|"through", dir, edgeLeft, edgeRight, paused`: pinned between a fatal drop and walking attackers: a jump over them, or a run through them while immune after a hit, to the land side, where a hit's knockback goes inland), `"quick_heal"` (`item, lifeBefore, life, lifeMax`), `"surface"` / `"surface_end"` (`breath, breathMax, paused`/…), `"surface_escape"` (`goal, breath, breathMax, paused`: no swim/wade way to air, walking out by building/digging) / `"surface_escape_end"` (`ok, reason, breath, breathMax`), `"surface_dig"` (`tiles`: digging straight up through a ceiling) / `"surface_dig_end"` (`ok, reason`), `"auto_trash"` (`trashed, count, slot, for`), `"burn_escape"` (`cause: HotBlock|Lava|OnFire, at, hot, goal, life, paused`: burning — touching Hellstone / Meteorite without fire-block immunity, or in lava — and walking to the nearest safe stand, over every task) / `"burn_escape_end"` (`ok, x, y, life, resumed`) / `"burn_escape_failed"` (`reason`), `"emergency_item"` (`item, ok, lifeBefore, life, from, to, cancelled` or `reason`: set_reflexes emergency_item was used, or why not), `"rim_back_off_give_up"` (`edgeLeft, edgeRight, seconds, paused`: the rim back-off kept holding a task; the rim is ignored for a while), `"lava_escape"` (`goal, leaving, secondsLeft, paused`: lava-immune and in lava with no task that works there, or `leaving`: the immunity is about to end) / `"lava_escape_end"` (`ok, reason`) | A reflex fired |
+| `reflex` | `kind: "auto_defend"` (`target, name, paused, reach`: `reach` = why the hostile counts as able to get at the player: `walk`, `fly`, `climb` (wall spiders over background walls), `dig` (passes through tiles: worms, ghosts), `contact` (touched the player within 2 s), `boss`, `shot` (its projectiles get through), `touching`, `unknown-cells` (the route runs through unseen cells next to seen open ones), `far` / `budget` (unsure); the client log gets a `[reach] engaged …` line too), `"auto_defend_end"` (`resumed`), `"auto_defend_released"` (`hostiles, nearest, resumed, releases`: a defence that could not hit or be hit for ~4 s let the paused task run; the first per episode is also a sticky recent event), `"auto_defend_reengaged"` (`name, distance, paused`), `"under_fire"` (`source, from, x, y, seen, action, paused`: repeated projectile hits with nothing hit back; `action` light = placing a torch toward the shooter, shoot = shooting back blind, retreat = backing off, none = auto-defend is shooting it; also a sticky recent event), `"under_fire_retreat"` (`source, from, dir, retreats, paused`) / `"under_fire_retreat_end"` (`retreats`), `"rim_back_off"` (`dir, edgeLeft, edgeRight, paused`: walking away from a fatal drop before fighting), `"rim_recover"` (`dir, paused`: steering against knockback over a fatal drop, or one that would land on its rim), `"rim_escape"` (`how: "over"|"through", dir, edgeLeft, edgeRight, paused`: pinned between a fatal drop and walking attackers: a jump over them, or a run through them while immune after a hit, to the land side, where a hit's knockback goes inland), `"quick_heal"` (`item, lifeBefore, life, lifeMax`), `"surface"` / `"surface_end"` (`breath, breathMax, paused`/…), `"surface_escape"` (`goal, breath, breathMax, paused`: no swim/wade way to air, walking out by building/digging) / `"surface_escape_end"` (`ok, reason, breath, breathMax`), `"surface_dig"` (`tiles`: digging straight up through a ceiling) / `"surface_dig_end"` (`ok, reason`), `"auto_trash"` (`trashed, count, slot, for`), `"burn_escape"` (`cause: HotBlock|Lava|OnFire, at, hot, goal, life, paused`: burning — touching Hellstone / Meteorite without fire-block immunity, or in lava — and walking to the nearest safe stand, over every task) / `"burn_escape_end"` (`ok, x, y, life, resumed`) / `"burn_escape_failed"` (`reason`), `"emergency_item"` (`item, ok, lifeBefore, life, from, to, cancelled` or `reason`: set_reflexes emergency_item was used, or why not), `"rim_back_off_give_up"` (`edgeLeft, edgeRight, seconds, paused`: the rim back-off kept holding a task; the rim is ignored for a while), `"grapple"` (`target, inLava, anchor, paused`: knocked off over lava / a fatal drop, or in lava, with a grappling hook: hooking a stand (the bridge) to get pulled up; `anchor` true = in lava with no stand in reach, hooking a wall tile high up to hang out of the lava, then throwing again at a stand as soon as one is in reach from the hang) / `"grapple_end"` (`ok, x, y`) / `"grapple_phase"` (`from, to, attached, x, y, vy, inLava`: each step of the hook rescue, Idle → Firing → Pulled → Climbing / Hanging, for traces), `"lava_climb"` (`x, y, life, dir, blocks, paused`: in lava without immunity and neither the hook nor the burn walk getting out: swimming up (toward a dry stand or under the bridge) and placing a block under the feet at the top of a jump to stand on out of the lava; it owns the controls while in lava, so the defence never fights from the lava) / `"lava_climb_end"` (`ok, x, y, life`), `"lava_escape"` (`goal, leaving, secondsLeft, paused`: lava-immune and in lava with no task that works there, or `leaving`: the immunity is about to end) / `"lava_escape_end"` (`ok, reason`) | A reflex fired |
 | `weapon_switch` | `by, from, to, message` | The chosen weapon/ammo became unusable (fallback) or works again |
 | `inventory_full` | `item, stack, x, y, freeSlots, suggestion` | A drop could not be picked up |
 
