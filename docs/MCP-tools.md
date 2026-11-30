@@ -992,7 +992,11 @@ Don't pause between stretches — keep walking. Turn back at lava you can't cros
 ## Keep the doll safe
 - Never carry it near lava you might fall into, never `drop_item` it except for the summon, and leave it unfavorited
   only for the throw. Remove it from any `trash_when_full` list.
-- The Guide must be alive when you throw it (`check_housing`). Throwing it kills the Guide (he returns later).
+- The Guide must be alive AT THE MOMENT you throw it. Check right before the throw, standing on the tip — not only in
+  town: `get_state` `housing.canMoveIn` must NOT contain "Guide" (if it does, he is dead and the doll burns for nothing —
+  a real doll was lost this way after a Goblin Army killed him while the player was in the Underworld). A dead Guide
+  returns by day when a free valid house exists; wait for him before throwing. Throwing it kills the Guide.
+- Keep the throw tile clear: a stray block on the tip makes the doll drop at your feet; stand exactly on the tip tile.
 - A lost Wall of Flesh fight costs the doll: get one, then make sure the bridge and kit are ready before the throw.
 
 ```
