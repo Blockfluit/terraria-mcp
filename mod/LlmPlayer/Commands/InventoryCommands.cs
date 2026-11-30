@@ -82,6 +82,15 @@ public static class InventoryCommands
                 if (it.stack <= 0) it.TurnToAir();
                 return new { Trashed = name, Count = count, Slot = slot };
             }
+            // Voodoo dolls (vanilla rules, VoodooDollGuard): a Guide Voodoo Doll thrown while the Guide is dead, outside the
+            // Underworld or with the Wall already alive burns for nothing (a real doll was lost after a Goblin Army killed
+            // the Guide). The Guide being alive is what the housing menu shows a player.
+            bool force = Params.Has(p, "force") && Params.Bool(p, "force");
+            string doll = it.type == ItemID.GuideVoodooDoll ? LlmPlayer.Core.Inventory.VoodooDollGuard.GuideDoll
+                : it.type == ItemID.ClothierVoodooDoll ? LlmPlayer.Core.Inventory.VoodooDollGuard.ClothierDoll : name;
+            if (!force && LlmPlayer.Core.Inventory.VoodooDollGuard.Refusal(doll, NPC.AnyNPCs(NPCID.Guide), NPC.AnyNPCs(NPCID.Clothier),
+                    pl.ZoneUnderworldHeight, Main.wofNPCIndex >= 0 && Main.npc[Main.wofNPCIndex].active) is { } refusal)
+                throw new CommandError(ErrorCodes.BadParams, $"refusing to throw the {name}: {refusal}");
             // direction: turn that way first (the player faces where it throws), e.g. toward lava to summon the Wall of
             // Flesh with a Guide Voodoo Doll from the edge of a bridge. Like vanilla's throw: 4 px/tick forward plus the
             // player's own motion, 2 px/tick up, so it lands a few tiles ahead.
@@ -106,7 +115,8 @@ public static class InventoryCommands
             return new
             {
                 Dropped = name, Count = count, Slot = slot, Direction = pl.direction > 0 ? "right" : "left",
-                Warning = dropped.type == ItemID.EncumberingStone ? LlmPlayer.Inventory.PickupBlock.DropWarning : null,
+                Warning = dropped.type == ItemID.EncumberingStone ? LlmPlayer.Inventory.PickupBlock.DropWarning
+                    : LlmPlayer.Core.Inventory.VoodooDollGuard.Warning(doll),
             };
         }, isAction: true);
 

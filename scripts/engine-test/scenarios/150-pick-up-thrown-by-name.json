@@ -1,0 +1,91 @@
+{
+ "name": "pick_up_items {items: [name]} fetches an item the AI threw away on purpose; a sweep leaves it",
+ "why": "seen in play: pick_up_items {items: [\"Guide Voodoo Doll\"]} ignored the doll the player had dropped (drop_item marks thrown items so sweeps leave them); it came back only by walking onto it. A Lens thrown right, the player walks away left, a plain sweep leaves it, the named pickup fetches it.",
+ "anchor": {
+  "dx": 3100
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -20,
+    "x2": 30,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 28,
+    "y2": 8,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "x": 2,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Lens"
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "drop_item",
+   "params": {
+    "item": "Lens",
+    "direction": "right"
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 2
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -6,
+    "y": -1
+   },
+   "timeout_s": 20
+  },
+  {
+   "method": "pick_up_items",
+   "params": {},
+   "timeout_s": 30
+  },
+  {
+   "method": "get_inventory",
+   "params": {},
+   "wait": false,
+   "print_reply": false
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "items": [
+     "Lens"
+    ]
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "inventory": {
+   "Lens": 1
+  }
+ }
+}

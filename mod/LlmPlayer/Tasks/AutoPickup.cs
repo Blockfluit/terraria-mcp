@@ -64,6 +64,7 @@ public static class AutoPickup
             _secondsUsed = 0;
             Picked.Clear();
             Skipped.Clear();
+            _skipCount = 0;
             SkipMemory.Clear();
             _checkIn = CheckEveryTicks;
         }
@@ -212,6 +213,7 @@ public static class AutoPickup
     {
         string line = $"{name} at ({x},{y}): {why}";
         if (Skipped.Count < 8) Skipped.Add(line);
+        _skipCount++;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_pickup_skip", Item = name, X = x, Y = y, Why = why });
         RecentEvents.Add($"auto-pickup skipped {line}");
     }
@@ -243,19 +245,26 @@ public static class AutoPickup
         _task = null;
         Picked.Clear();
         Skipped.Clear();
+        _skipCount = 0;
         SkipMemory.Clear();
     }
 
-    /// <summary>The finished task's note: "auto-picked up: …; auto-pickup skipped: …". Null when nothing happened.</summary>
-    public static string? FinishNote()
+    /// <summary>The finished task's note: "auto-picked up: …; auto-pickup skipped: …". Null when nothing happened.
+    /// <paramref name="skips"/>: how many skips there were (a run_plan step folds them into one short drop line and
+    /// passes <paramref name="listSkips"/> false).</summary>
+    public static string? FinishNote(out int skips, bool listSkips = true)
     {
         var parts = new List<string>();
+        skips = _skipCount;
         if (Picked.Count > 0) parts.Add($"auto-picked up: {string.Join(", ", Picked)} ({_secondsUsed:0.#} s of detours)");
-        if (Skipped.Count > 0) parts.Add($"auto-pickup skipped: {string.Join("; ", Skipped.Take(4))}");
+        if (listSkips && Skipped.Count > 0) parts.Add($"auto-pickup skipped: {string.Join("; ", Skipped.Take(4))}");
         Picked.Clear();
         Skipped.Clear();
+        _skipCount = 0;
         return parts.Count == 0 ? null : string.Join("; ", parts);
     }
+
+    private static int _skipCount;
 
     /// <summary>The paused task's progress while a detour runs.</summary>
     public static string? ProgressView(string? progress) =>

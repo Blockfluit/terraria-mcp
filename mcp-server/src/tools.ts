@@ -38,7 +38,10 @@ const FULL_INVENTORY =
   "see freeSlots in get_state / get_inventory) stay on the ground, and the task's reason ends with \"inventory full: <item> at (x,y) not picked up — drop/trash something (e.g. " +
   "Ebonstone Block 250) with drop_item and pick_up_items again\" (plus an inventory_full event per item). " +
   "set_reflexes trash_when_full makes room for valuables automatically. " +
-  "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. ";
+  "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. " +
+  "Inside a run_plan each step gets one short line instead (\"drops left: N within 12 tiles, top <2 most valuable> at (x,y); " +
+  "K auto-pickup skips\"), shown only on the last finished step of a compact plan view; " +
+  "get_state nearbyDrops lists them all. ";
 
 const TOGGLE_HINT =
   "The user is driving. Call request_control to take control; " +
@@ -177,14 +180,17 @@ const TOOLS: ToolDef[] = [
       "'blood moon', 'goblin army (62% left)' (an invasion with its progress bar: the share of its points still to kill), 'slime rain', 'rain'), openChest {x, y, name} (the container open right now; " +
       "see open_chest), jungleTiles 'N/140' (the game's jungle tile count around you vs the biome threshold, only when N > 0; " +
       "check_biome explains it), housing {homeless?: [names], canMoveIn?: [names]} (town NPCs without a house, and NPCs whose move-in conditions are met: they arrive during the day once a free valid house exists; " +
-      "see check_housing / build_house), autoDefend {off, note} while auto-defend is switched OFF (nothing fights back or dodges: turn it on with set_reflexes unless you mean it), or {ammo, ammoLeft, ammoLow?, ammoOut?, using, note} (only while auto-defend's chosen ammo (set_reflexes ammo) is below 50 or gone: it never fires other ammo by itself; " +
+      "see check_housing / build_house), guideAlive (true/false, only while a Guide Voodoo Doll is in the inventory: whether the Guide lives, as the housing menu shows; " +
+      "throw the doll only while true: thrown while he is dead it burns without summoning the Wall of Flesh, and drop_item refuses), autoDefend {off, note} while auto-defend is switched OFF (nothing fights back or dodges: turn it on with set_reflexes unless you mean it), " +
+      "or {ammo, ammoLeft, ammoLow?, ammoOut?, using, note} (only while auto-defend's chosen ammo (set_reflexes ammo) is below 50 or gone: it never fires other ammo by itself; " +
       "using = the weapon it fights with now), pickupsBlocked (text, only while an Encumbering Stone is in the inventory: vanilla then picks up NO item; " +
       "trash it with drop_item trash:true or put it in a chest), lastDeaths [{text, killer, x, y, time, secondsAgo}] (the last 5 deaths in this world, newest first, never drained: what killed you and where), nearbyDrops [{id, name, stack, value, valueText, " +
       "x, y, distance, fits, route, thrown?}] (up to 8 visible dropped items within 20 tiles, most valuable first: value = what a merchant pays for the stack, in copper; " +
       "fits = \"stacks\" (onto a stack you carry, or coins), \"needs a free slot\", \"no room\" (inventory full), \"pickup\" (hearts/mana stars, no slot) or \"blocked: Encumbering Stone in inventory stops all item pickups\"; " +
       "route = \"in reach\" (vanilla grabs it as you pass), \"safe ~N s there and back\" (a walk with no digging/building, no lava, drowning or deadly falls, and a way back), \"none: <why>\" (e.g. " +
       "in lava, down a drop with no way back), \"checking\" (being worked out in the background without slowing the game: ask again in a moment) or \"unchecked\" (beyond the first 6); " +
-      "thrown = you threw it away). The mod does NOT fetch drops by itself: you decide what is worth it (its value, whether your goals need it, e.g. " +
+      "thrown = you threw it away: sweeps leave it, pick_up_items {items: [its id or name]} still fetches it). " +
+      "The mod does NOT fetch drops by itself: you decide what is worth it (its value, whether your goals need it, e.g. " +
       "ore for the next craft or Lenses for a summon, free slots, time) and fetch it with pick_up_items {items: [ids or names]}. " +
       "Start every decision here." +
       COORDS,
@@ -309,8 +315,11 @@ const TOOLS: ToolDef[] = [
       "Throw items out of the inventory onto the ground at your feet, like the vanilla throw key: {item (name or inventory slot), count? " +
       "(default the whole stack)}. Use it to free slots when the inventory is full (crafted items otherwise drop at your feet), or with direction to throw something somewhere (a Guide Voodoo Doll into Underworld lava summons the Wall of Flesh); " +
       "trash: true deletes junk for good (thrown items get picked back up when walked over). " +
-      "pick_up_items ignores items you threw away. " +
-      "Favorited items are refused." +
+      "Sweeps (pick_up_items without items, auto-pickup) ignore items you threw away; pick_up_items {items: [name or id]} fetches one anyway. " +
+      "Favorited items are refused. " +
+      "Voodoo doll guard (vanilla rules): a Guide Voodoo Doll is refused while the Guide is dead (it would burn without summoning the Wall of Flesh: wait for him to move back in, get_state guideAlive), outside the Underworld (it only summons there) or while the Wall of Flesh is alive; " +
+      "a Clothier Voodoo Doll is refused while the Clothier is dead (dropped it summons nothing anyway); " +
+      "force: true skips the guard." +
       INSTANT_ACTION,
     shape: {
       item: z
@@ -319,6 +328,7 @@ const TOOLS: ToolDef[] = [
       count: int().min(1).optional().describe("How many, default the whole stack"),
       trash: z.boolean().optional().describe("Put it in the trash slot instead (gone for good; thrown items get picked up again when you walk over them)"),
       direction: z.enum(["left", "right"]).optional().describe("Face this way first and throw it that way (lands ~3-5 tiles ahead); e.g. a Guide Voodoo Doll into Underworld lava from the end of a bridge summons the Wall of Flesh"),
+      force: z.boolean().optional().describe("Throw a voodoo doll even though the guard refuses (the Guide dead, not in the Underworld, the Wall alive): it burns for nothing"),
     },
   },
   {
@@ -907,7 +917,8 @@ const TOOLS: ToolDef[] = [
         .array(z.union([z.string().min(1), int().min(1000)]))
         .min(1)
         .optional()
-        .describe("Only these drops: entity ids (1000+, from nearbyDrops / get_entities) and/or names (any part, ignoring case)"),
+        .describe("Only these drops: entity ids (1000+, from nearbyDrops / get_entities) and/or names (any part, ignoring case); " +
+          "named or listed drops are fetched even if you threw them away (drop_item)"),
       max_detour_s: z.number().positive().max(120).optional().describe("Skip drops whose safe walk there and back is estimated longer than this (seconds)"),
       trash: z
         .array(z.string().min(1))

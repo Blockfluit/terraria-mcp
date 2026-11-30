@@ -4,6 +4,8 @@ import type { ModEvent } from "./connection.js";
 export const MAX_EVENTS = 25;
 /** Up to this many hits are listed one by one; more are folded into one took_damage summary. */
 export const DAMAGE_DETAIL_LIMIT = 3;
+/** Up to this many plan_step events are listed one by one; more fold their succeeded steps into one summary. */
+export const PLAN_STEP_DETAIL_LIMIT = 2;
 
 /** Events that change what the LLM should do next: never folded or dropped by the cap. */
 const MUST_KEEP = new Set(["control_changed", "task_finished", "player_died", "died", "respawned", "weapon_switch"]);
@@ -42,6 +44,11 @@ const isAutoDefend = (e: ModEvent) =>
  * - More than DAMAGE_DETAIL_LIMIT took_damage events become one
  *   `{event:"took_damage", hits, total, sources, minLife, life, lifeMax}` summary at the first hit's position.
  * - Several auto_trash reflex events become one `{event:"reflex", kind:"auto_trash", trashed: {name: {times, items}}}`.
+ * - Several auto_pickup_skip reflex events become one `{event:"reflex", kind:"auto_pickup_skip", skips, items: {name: times}}`.
+ * - More than PLAN_STEP_DETAIL_LIMIT plan_step events: the succeeded ones become one
+ *   `{event:"plan_step", plan, steps: [numbers], status:"succeeded"}` (no reasons: the plan view in the same reply has
+ *   them); other statuses stay as they are. Seen in real play: coin notes in every step's reason made a run_plan
+ *   reply ~2.5k tokens.
  * - task_finished events lose their `result` payload (e.g. a whole shop list): wait_for_task / get_task already
  *   return it in the report, so it was sent twice.
  * - Everything else is kept in order. Then, past MAX_EVENTS, the oldest events not in MUST_KEEP are dropped and an
@@ -60,7 +67,34 @@ export function compactEvents(events: ModEvent[]): ModEvent[] {
   const foldTrash = trashes.length > 1;
   let trashPlaced = false;
 
+  const skips = events.filter(isPickupSkip);
+  const foldSkips = skips.length > 1;
+  let skipsPlaced = false;
+
+  const okSteps = events.filter(isOkStep);
+  const foldSteps = events.filter((e) => e.event === "plan_step").length > PLAN_STEP_DETAIL_LIMIT && okSteps.length > 1;
+  let stepsPlaced = false;
+
   for (const e of events) {
+    if (isPickupSkip(e) && foldSkips) {
+      if (!skipsPlaced) {
+        skipsPlaced = true;
+        const items: Record<string, number> = {};
+        for (const k of skips) {
+          const name = typeof k.item === "string" ? k.item : "unknown";
+          items[name] = (items[name] ?? 0) + 1;
+        }
+        out.push({ event: "reflex", kind: "auto_pickup_skip", skips: skips.length, items });
+      }
+      continue;
+    }
+    if (isOkStep(e) && foldSteps) {
+      if (!stepsPlaced) {
+        stepsPlaced = true;
+        out.push({ event: "plan_step", plan: e.plan, steps: okSteps.map((k) => k.step), status: "succeeded" });
+      }
+      continue;
+    }
     if (isAutoTrash(e) && foldTrash) {
       if (!trashPlaced) {
         trashPlaced = true;
@@ -111,6 +145,9 @@ export function compactEvents(events: ModEvent[]): ModEvent[] {
   }
   return omitted > 0 ? [{ event: "omitted", count: omitted, note: "older events dropped" }, ...kept] : kept;
 }
+
+const isPickupSkip = (e: ModEvent) => e.event === "reflex" && e.kind === "auto_pickup_skip";
+const isOkStep = (e: ModEvent) => e.event === "plan_step" && e.status === "succeeded";
 
 const isAutoTrash = (e: ModEvent) => e.event === "reflex" && e.kind === "auto_trash";
 

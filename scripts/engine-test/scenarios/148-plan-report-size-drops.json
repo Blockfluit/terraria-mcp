@@ -1,0 +1,199 @@
+{
+ "name": "run_plan report size: 10 steps with coins lying around (left behind / auto-pickup skipped folded)",
+ "why": "real play: coin \"left behind\" and \"auto-pickup skipped\" notes repeated in every step of a run_plan made each report ~2.5k tokens and used up the player context. Coins and loot lie 5-14 tiles from a back-and-forth walk, auto_pickup always coins with a detour limit too small to fetch them. Each step report now carries one short drop line; trace with ENGINE_TRACE and measure with scripts/engine-test/plan-report-bytes.mjs.",
+ "anchor": {
+  "dx": 3000
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "x": 20,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   }
+  ],
+  "drop_items": [
+   {
+    "name": "Gold Coin",
+    "count": 3,
+    "x": 8,
+    "y": -1
+   },
+   {
+    "name": "Silver Coin",
+    "count": 40,
+    "x": 10,
+    "y": -1
+   },
+   {
+    "name": "Lens",
+    "count": 2,
+    "x": 12,
+    "y": -1
+   },
+   {
+    "name": "Silver Coin",
+    "count": 12,
+    "x": 34,
+    "y": -1
+   },
+   {
+    "name": "Copper Coin",
+    "count": 60,
+    "x": 36,
+    "y": -1
+   },
+   {
+    "name": "Gold Coin",
+    "count": 1,
+    "x": 38,
+    "y": -1
+   }
+  ],
+  "life": 200,
+  "life_max": 200,
+  "clear_buffs": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_pickup": {
+     "enabled": true,
+     "always": [
+      "coins"
+     ],
+     "never": [],
+     "radius": 12,
+     "max_detour_s": 0.5
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "name": "ten",
+    "steps": [
+     {
+      "method": "move_to",
+      "params": {
+       "x": 24,
+       "y": -1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 20,
+       "y": -1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 24,
+       "y": -1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 20,
+       "y": -1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 24,
+       "y": -1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 20,
+       "y": -1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 24,
+       "y": -1
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 20,
+       "y": -1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 20,
+   "y": -1,
+   "tol": 1
+  },
+  "alive": true,
+  "plan_steps": [
+   "done:move_to",
+   "done:move_to",
+   "done:move_to",
+   "done:move_to",
+   "done:wait",
+   "done:move_to",
+   "done:move_to",
+   "done:move_to",
+   "done:move_to",
+   "done:wait"
+  ]
+ },
+ "print_result": false
+}

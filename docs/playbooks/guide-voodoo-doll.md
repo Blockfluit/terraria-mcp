@@ -42,8 +42,15 @@ Don't pause between stretches — keep walking. Turn back at lava you can't cros
 - Never carry it near lava you might fall into, never `drop_item` it except for the summon, and leave it unfavorited
   only for the throw. Remove it from any `trash_when_full` list.
 - The Guide must be alive AT THE MOMENT you throw it. Check right before the throw, standing on the tip — not only in
-  town: `get_state` `housing.canMoveIn` must NOT contain "Guide" (if it does, he is dead and the doll burns for nothing —
-  a real doll was lost this way after a Goblin Army killed him while the player was in the Underworld). A dead Guide
-  returns by day when a free valid house exists; wait for him before throwing. Throwing it kills the Guide.
+  town: `get_state` `guideAlive` must be true (shown while you carry the doll; `housing.canMoveIn` containing "Guide"
+  also means he is dead). Thrown while he is dead the doll burns for nothing — a real doll was lost this way after a
+  Goblin Army killed him while the player was in the Underworld. A dead Guide returns by day when a free valid house
+  exists; wait for him before throwing. Throwing it kills the Guide.
+- `drop_item` guards the doll (vanilla rules): it refuses to throw a Guide Voodoo Doll while the Guide is dead, outside
+  the Underworld (the doll only summons the wall in Underworld lava; elsewhere it burns and only kills the Guide) and
+  while a Wall of Flesh is alive. The refusal says why; don't reach for `force: true` (it throws the doll anyway, to
+  burn) — wait for the Guide instead.
+- A doll you dropped on purpose is left alone by sweeps and auto-pickup; `pick_up_items {items: ["Guide Voodoo Doll"]}`
+  fetches it back.
 - Keep the throw tile clear: a stray block on the tip makes the doll drop at your feet; stand exactly on the tip tile.
 - A lost Wall of Flesh fight costs the doll: get one, then make sure the bridge and kit are ready before the throw.

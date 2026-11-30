@@ -76,6 +76,12 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     /// <summary>Skip an item whose there-and-back route is estimated longer than this (seconds); null = no limit.</summary>
     public double? MaxDetourSeconds { get; init; }
 
+    /// <summary>Also take items the AI threw away on purpose (<see cref="Ignore"/>): pick_up_items with items named or listed
+    /// by id. Sweeps (no items, a task's own collect) leave them.</summary>
+    public bool IncludeThrown { get; init; }
+
+    private bool Skips(int i) => !IncludeThrown && IsIgnored(i);
+
     /// <summary>Item names the LLM allows trashing to make room for a chosen item (largest stack first).</summary>
     public IReadOnlyList<string> Trash { get; init; } = Array.Empty<string>();
 
@@ -277,7 +283,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         for (int i = 0; i < Main.maxItems; i++)
         {
             var it = Main.item[i];
-            if (!it.active || it.IsAir || IsIgnored(i) || it.playerIndexTheItemIsReservedFor != p.whoAmI) continue;
+            if (!it.active || it.IsAir || Skips(i) || it.playerIndexTheItemIsReservedFor != p.whoAmI) continue;
             if (_filter != null && !_filter(i)) continue;
             var (x, y) = EntityReader.TileOf(it);
             long dx = x - c.X, dy = y - c.Y;
@@ -297,7 +303,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         for (int i = 0; i < Main.maxItems; i++)
         {
             var it = Main.item[i];
-            if (!it.active || it.IsAir || _skipped.Contains(i) || IsIgnored(i)) continue;
+            if (!it.active || it.IsAir || _skipped.Contains(i) || Skips(i)) continue;
             if (_filter != null && !_filter(i)) continue;
             if (it.playerIndexTheItemIsReservedFor != p.whoAmI) continue;
             bool takes = p.CanAcceptItemIntoInventory(it) && p.CanPullItem(it, p.ItemSpace(it));

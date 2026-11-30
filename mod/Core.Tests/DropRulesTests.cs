@@ -132,6 +132,19 @@ public class DropRulesTests
         Assert.Null(DropRules.LeftBehindNote(new List<DropFacts>()));
     }
 
+    [Fact]
+    public void StepDropLine_CountsAndTheTopTwo_OneShortLine()
+    {
+        var n = DropRules.Notable(new[]
+        {
+            Drop("Lens", 60, stack: 2), Drop("Gold Coin", 30000, coin: true, stack: 3), Drop("Silver Coin", 4000, coin: true, stack: 40),
+        });
+        Assert.Equal("drops left: 3 within 12 tiles, top Gold Coin x3 (3 g) at (10,10), Silver Coin x40 (40 s) at (10,10); 2 auto-pickup skips",
+            DropRules.StepDropLine(n, 2));
+        Assert.Equal("1 auto-pickup skip", DropRules.StepDropLine(new List<DropFacts>(), 1));
+        Assert.Null(DropRules.StepDropLine(new List<DropFacts>(), 0));
+    }
+
     [Theory]
     [InlineData(0, "0 c")]
     [InlineData(35, "35 c")]
