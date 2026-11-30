@@ -56,7 +56,7 @@ describe("registerTools", () => {
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
         "build_house", "check_housing", "shelter", "check_biome", "plant", "get_metrics",
-        "dig_column", "drain", "get_playbook",
+        "dig_column", "clear_column", "drain", "get_playbook",
         "run_plan", "edit_plan", "cancel_plan", "resume_plan", "get_plan",
       ].sort(),
     );
@@ -188,7 +188,7 @@ describe("registerTools", () => {
     expect(list.playbooks).toContainEqual({ name: "hellevator", title: expect.stringContaining("hellevator") });
     const pb = JSON.parse((await call(client, "get_playbook", { name: "Hellevator" })).content[0].text);
     expect(pb.name).toBe("hellevator");
-    for (const w of ["dig_column", "drain", "Recall Potion", "wall_liquid", "rope_bottom"]) expect(pb.text).toContain(w);
+    for (const w of ["dig_column", "drain", "Recall Potion", "caisson", "clear_column", "rope_bottom"]) expect(pb.text).toContain(w);
     const bad = await call(client, "get_playbook", { name: "nope" });
     expect(bad.isError).toBe(true);
     expect(bad.content[0].text).toContain("hellevator");
@@ -200,8 +200,10 @@ describe("registerTools", () => {
     const client = await setup(conn);
     const tools = (await client.listTools()).tools;
     for (const n of ["dig_column", "drain"]) expect(tools.find((t) => t.name === n)!.description).toContain("get_playbook");
-    await call(client, "dig_column", { x: 100, to_y: 900, width: 3, drops: "rope" });
-    expect(conn.calls.at(-1)).toEqual({ method: "dig_column", params: { x: 100, to_y: 900, width: 3, drops: "rope" } });
+    await call(client, "dig_column", { x: 100, to_y: 900, width: 3, drops: "rope", liquid: "caisson" });
+    expect(conn.calls.at(-1)).toEqual({ method: "dig_column", params: { x: 100, to_y: 900, width: 3, drops: "rope", liquid: "caisson" } });
+    await call(client, "clear_column", { x: 100, from_y: 500, to_y: 900 });
+    expect(conn.calls.at(-1)).toEqual({ method: "clear_column", params: { x: 100, from_y: 500, to_y: 900 } });
     const half = await call(client, "drain", { x: 1, y: 2, dump_x: 5 });
     expect(half.isError).toBe(true);
     await call(client, "drain", { x: 1, y: 2, method: "channel", column_x: 100 });

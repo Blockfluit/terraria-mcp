@@ -106,7 +106,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 platforms, _reserveReleased,
                 _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null,
                 RopeRides > 0 ? RopeRides : null, ShaftFalls > 0 ? ShaftFalls : null, HooksUsed > 0 ? HooksUsed : null,
-                Math.Max(0, _startRopes - HeldItemLease.RopeCount(p)));
+                Math.Max(0, _startRopes - HeldItemLease.RopeCount(p)),
+                _chained + (_follower?.ChainedDrops ?? 0) is > 0 and var ch ? ch : null);
         }
     }
 
@@ -470,6 +471,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     {
         var step = _follower!.Remaining.Select(s => (PathStep?)s).FirstOrDefault();
         if (step?.Kind == MoveKind.Dig) _dug = true;
+        // Dropping down a known shaft (through the platforms left in it): no torch stops, the column is on the map and
+        // every torch pause drops the path and lands the body on the next platform.
+        if (step?.Kind is MoveKind.DropThrough or MoveKind.Fall && _keptColumns is { Count: > 0 } kept
+            && kept.Any(r => r.Contains(here.X, here.Y) || r.Contains(here.X + 1, here.Y))) return false;
         if (!_torchPacer.Due()) return false;
         var p = ctx.Player;
         int slot = ExploreTask.TorchSlot(p);
@@ -618,6 +623,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         // The search started from the normalized start (FindPath): the follower's first "previous position" must match.
         _hooksDone += _follower?.HookThrows ?? 0;
+        _chained += _follower?.ChainedDrops ?? 0;
         _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(ctx.Grid, job.Start), physics: ProfileBuilder.Physics(ctx.Player),
             canSwim: ProfileBuilder.CanSwim(ctx.Player), waterWalk: job.Profile.WaterWalk, lavaWalk: job.Profile.LavaWalk,
             digReach: ToolReach.Of(ctx.Player, HeldItemLease.BestPickaxe(ctx.Player)),
@@ -677,6 +683,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (TryShaftFall(p, here)) return;
         // At (or next to) the rope shaft's stand and the ride didn't start from here: plan to the goal itself.
         if (_ropeWay is { } way && Chebyshev(here, way) <= 2) SetRopeWay(null);
+        if (!periodic && _follower == null && TryColumnWay(p, here)) return;
         if (!periodic && _follower == null && TryStartRopeScan(p, here)) return;
         _job?.Cancel();
         _goalAtPlan = _goal;
@@ -715,10 +722,54 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
         options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook };
+        // Nothing is built inside a hellevator column (the ones dig_column made, and an open column under the stand).
+        if (_allowBuild && !EscapeBreath)
+        {
+            var keep = new List<TileRect>(ShaftColumns.All);
+            if (_goal.Y - here.Y >= ShaftFall.MinGoalRows && ShaftFall.OpenColumn(new GameTileGrid(p), here) is { } col) keep.Add(col);
+            _keptColumns = keep;
+            if (keep.Count > 0) options = options with { NoBuild = keep };
+        }
         // Hanging on the hook (a hook move that latched somewhere else than planned): the plan goes on from the hang.
         if (HookGear.State(p).Tile is { } latched)
             options = options with { StartHook = latched, StartLeftPx = p.position.X, StartTopPx = p.position.Y };
         _job = new PlanJob(here, target, profile, options, hint);
+    }
+
+    // ---- a known hellevator column that the goal lies down: walk to its edge first, then fall it ---------------------
+
+    private bool _columnWayTried;
+    private List<TileRect>? _keptColumns;
+
+    /// <summary>The goal is far down a known open column (one dig_column made, or open on the map at the goal's x) and
+    /// the stand is not at its edge (a side tunnel that meets it, a cave it crosses): walk to the stand right beside the
+    /// column on this level first; from there the shaft fall starts (<see cref="TryShaftFall"/>). Without this the plan
+    /// went looking for a way down window by window (seen in the engine: 90-130 s wandering instead of a 20 s fall).</summary>
+    private bool TryColumnWay(Player p, TilePoint here)
+    {
+        if (_columnWayTried || _entityId != null || EscapeBreath || _goalSet != null || _ropeWay != null) return false;
+        if (_goal.Y - here.Y < ShaftFall.MinGoalRows || Math.Abs(_goal.X - here.X) > 60) return false;
+        _columnWayTried = true;
+        var grid = new GameTileGrid(p);
+        TileRect? col = null;
+        foreach (var r in ShaftColumns.All)
+            if (_goal.X >= r.X0 - 1 && _goal.X <= r.X1 + 1 && r.Y0 <= here.Y && r.Y1 >= here.Y + ShaftFall.MinGoalRows) col = r;
+        col ??= ShaftFall.OpenColumn(grid, new TilePoint(_goal.X, here.Y));
+        if (col is not { } c || (here.X >= c.X0 - ShaftFall.MaxAside && here.X <= c.X0 + ShaftFall.MaxAside)) return false;
+        bool right = here.X > c.X0;
+        for (int d = 0; d <= 4; d++)
+            foreach (int dy in d == 0 ? new[] { 0 } : new[] { -d, d })
+                foreach (int x in right ? new[] { c.X1 + 1, c.X1 + 2 } : new[] { c.X0 - 2, c.X0 - 3 })
+                {
+                    var stand = new TilePoint(x, here.Y + dy);
+                    if (!Pathfinder.CanStand(grid, stand)) continue;
+                    // Only when the fall really starts from there (a rope to ride from the top is the planner's way).
+                    if (ShaftFall.Pick(grid, stand, _goal, ProfileBuilder.From(p).SafeFallTiles) == null) return false;
+                    SetRopeWay(stand);
+                    LlmPlayerMod.Log($"[move] column: walking to {stand} beside the column x={c.X0}..{c.X1} to fall it toward {_goal}");
+                    return false; // the plan below goes there
+                }
+        return false;
     }
 
     // ---- long trips: walk to a known rope shaft and ride it (RopeShaftScan) ------------------------------------------
@@ -804,7 +855,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     public bool AllowHook { get; init; } = true;
     /// <summary>Hooks thrown by this walk's hook moves.</summary>
     public int HooksUsed => _hooksDone + (_follower?.HookThrows ?? 0);
-    private int _hooksDone;
+    private int _hooksDone, _chained;
 
     /// <summary>Not following anything: the goal is far above / below and a rope here leads much closer to it (a main
     /// shaft): ride it in one go instead of planning window by window (<see cref="RopeExpress"/>). Once per stand.</summary>
@@ -889,6 +940,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (ShaftFall.Pick(new GameTileGrid(p), here, _goal, profile.SafeFallTiles, out string why) is not { } f)
         {
             if (why != "" && _shaftFallTried.Count == 1) RecentEvents.Add($"move_to: no shaft fall from {here}: {why}");
+            if (why != "") LlmPlayerMod.Log($"[move] no shaft fall from {here} toward {_goal}: {why}");
             return false;
         }
         _job?.Cancel();
@@ -957,6 +1009,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private void DropFollower()
     {
         _hooksDone += _follower?.HookThrows ?? 0;
+        _chained += _follower?.ChainedDrops ?? 0;
         _follower = null;
         PathOverlayState.Clear();
     }

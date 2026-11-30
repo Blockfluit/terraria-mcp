@@ -1,0 +1,104 @@
+{
+ "name": "dig_column drops rope from a cave floor with no wall beside the column: a 12-row cave (fallen), then a 40-row cave under its floor",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -22,
+   "y1": -16,
+   "x2": 22,
+   "y2": 92,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -20,
+   "y1": -14,
+   "x2": 20,
+   "y2": 90,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": 0,
+   "x2": 20,
+   "y2": 88,
+   "tile": "Stone"
+  },
+  {
+   "x1": -15,
+   "y1": 10,
+   "x2": 15,
+   "y2": 21,
+   "clear": true
+  },
+  {
+   "x1": -15,
+   "y1": 25,
+   "x2": 15,
+   "y2": 64,
+   "clear": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dig_column",
+   "params": {
+    "x": 0,
+    "to_y": 66,
+    "drops": "rope"
+   },
+   "timeout_s": 600
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 66,
+   "tol": 1
+  },
+  "result": {
+   "reached": true,
+   "leftInColumn": "<=0",
+   "ropeDescents": ">=1"
+  }
+ },
+ "why": "real game: drops:rope never fired in caves (it wanted solid at x-1) and stopped kind=drop five times"
+}
