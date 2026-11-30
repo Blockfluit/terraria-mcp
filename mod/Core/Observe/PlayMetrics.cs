@@ -73,6 +73,9 @@ public enum Metric
     LeftBehind,
     /// <summary>Crafted items dropped at the feet (inventory full).</summary>
     CraftDropped,
+    /// <summary>Blocks a build placed off its row (above it: the body's rows / the clear_above corridor) and mined
+    /// again (user: "it often places a block too high, which it then has to destroy").</summary>
+    Misplaced,
 
     /// <summary>Hits taken with walls on both sides of the body (a shaft or a 2-3 wide tunnel down).</summary>
     ShaftHits,
@@ -316,6 +319,9 @@ public sealed class PlayMetrics
     public void NoteLeftBehind() => Add(RunOrLast(), Metric.LeftBehind, 1, example: true);
 
     public void NoteCraftDropped(int count) => Add(KindIndex("craft"), Metric.CraftDropped, count, example: true);
+
+    /// <summary>A build mined (or left) a block of its own above its row.</summary>
+    public void NoteMisplaced(int count = 1) => Add(RunOrLast(), Metric.Misplaced, count, example: true);
 
     private int RunOrLast() => _runKind >= 0 ? _runKind : Math.Max(0, _lastKind);
 
@@ -688,6 +694,8 @@ public sealed class PlayMetrics
         if (left >= 2) F(left / 2.0, $"{kind}: {left} task(s) ended with notable drops left lying near", Metric.LeftBehind);
         long cd = V(Metric.CraftDropped);
         if (cd >= 1) F(1 + cd, $"{kind}: {cd} crafted result(s) dropped (inventory full)", Metric.CraftDropped);
+        long mp = V(Metric.Misplaced);
+        if (mp >= 1) F(1 + mp, $"{kind}: {mp} block(s) placed above the row and mined again", Metric.Misplaced);
     }
 
     private string Example(int k, Metric m)

@@ -18,7 +18,8 @@ public sealed record BuildResult(string Item, int Placed, int Remaining, int Ski
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? TunnelMined = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ProtectedAbove = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? TipRetreats = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? GuardsPlaced = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? GuardsPlaced = null,
+    int Misplaced = 0, int PlacedRunning = 0);
 
 /// <summary>
 /// build_platforms: place one or more horizontal rows of platforms (or blocks) — bridges, floors, stairs-free
@@ -31,8 +32,15 @@ public sealed record BuildResult(string Item, int Placed, int Remaining, int Ski
 /// tile and the most of the following ones (it walks on what it just built), via a <see cref="MoveToTask"/> with
 /// digging and building allowed. No such spot (start of a bridge over a chasm, an upper row) → it walks toward the
 /// tile itself and lets the pathfinder build its way up.</item>
-/// <item>Every tile within reach is placed before moving on: after a placement, the next tile is aimed at in the same
-/// tick, still holding "use".</item>
+/// <item>A single row the body stands on is built RUNNING (<see cref="BridgeRun"/>, <c>run</c> default true): the
+/// player keeps moving along the row, the cursor on the front tile, a block every item use, and only slows where the
+/// body would step past what is built (over danger it trails the front by as much as reach allows); clear_above mines
+/// the corridor ahead in the same flow. User: "usually a player is able to place and walk at the same time" (it took
+/// 72 game s per 200 tiles in the open, stopping every 3 tiles; now ~33).</item>
+/// <item>Otherwise every tile within reach is placed before moving on: after a placement, the next tile is aimed at in
+/// the same tick, still holding "use".</item>
+/// <item>Nothing is ever built in the rows above a single row (<see cref="AboveZone"/>: the walks' NoBuild zone);
+/// blocks of ours found there are reported as <c>misplaced</c> and in the play metrics.</item>
 /// <item>A row with nothing to attach to anywhere (an upper row in the open sky) gets a support column first: from the
 /// row's end nearest the player straight down to the first tile (the row below, the ground; at most
 /// <see cref="MaxSupport"/> tiles), placed bottom-up with the same item, the way a player pillars up to it. Reported as
@@ -93,6 +101,23 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private MineTask? _unguard;
     private int _guardsPlaced;
 
+    /// <summary>Running build (<see cref="BridgeRun"/>): the pickaxe was used last tick (a mining batch), the corridor tile
+    /// aimed at, the stall watch (no tile placed or mined and no headway for <see cref="FlowPatience"/> ticks hands the
+    /// next few tiles to the stop-and-place way), and how many tiles were placed while running.</summary>
+    private bool _flowMining;
+    private TilePoint? _flowDig;
+    private int _flowIdle, _flowSig = -1, _flowOffUntil = -1, _flowPlaced;
+    private float _flowBest = float.MinValue;
+    private readonly bool _run;
+    /// <summary>Blocks of ours found above a single row (its body rows / clear_above corridor) where none stood at the
+    /// start: placed off the row (user: "it often places a block too high, which it then has to destroy"). Guard
+    /// blocks (tip_guard) are meant to be there and don't count.</summary>
+    private readonly HashSet<TilePoint> _misplaced = new();
+    private HashSet<TilePoint>? _preAbove;
+    private readonly HashSet<TilePoint> _guardTiles = new();
+    public const int AboveRows = 3;
+    public const int FlowPatience = 90, FlowOffTiles = 4, MaxFlowApproach = 30;
+
     /// <summary>seal_liquid: solid blocks may go on tiles right above water or honey (default: skipped).</summary>
     private readonly bool _sealLiquid;
 
@@ -120,14 +145,15 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     public object? Result => new BuildResult(_itemName, _placed, Math.Max(0, _total - _placed - _skips.Count), _skips.Count,
         _skips.ByReason, _skips.Examples, _supportPlaced, _clearAbove > 0 ? _cleared : null,
         _protectedAbove.Count > 0 ? _protectedAbove.Count : null, _tipRetreats > 0 ? _tipRetreats : null,
-        _guardsPlaced > 0 ? _guardsPlaced : null);
+        _guardsPlaced > 0 ? _guardsPlaced : null, _misplaced.Count, _flowPlaced);
 
     /// <param name="anyPlatform">Use any platform item (the first found) rather than only <paramref name="itemType"/>.</param>
     /// <param name="clearAbove">Tunnel through: mine the known terrain in this many rows above the (single) row before
     /// building each column, and replace hot row tiles (hellstone) (<see cref="BridgeCorridor"/>); 0 = off.</param>
     public BuildPlatformsTask(int itemType, bool anyPlatform, string itemName, int x1, int x2, int y, int rows, int spacing,
-        int clearAbove = 0, bool tipGuard = false, bool sealLiquid = false)
+        int clearAbove = 0, bool tipGuard = false, bool sealLiquid = false, bool run = true)
     {
+        _run = run;
         _sealLiquid = sealLiquid;
         _tipGuard = tipGuard && rows == 1;
         _clearAbove = rows == 1 ? Math.Clamp(clearAbove, 0, BridgeCorridor.MaxRows) : 0;
@@ -151,7 +177,14 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
             foreach (int ry in _rowYs)
                 for (int x = _x1; x <= _x2; x++)
                     if (WorldGen.InWorld(x, ry, 10) && Main.tile[x, ry].HasTile && !Main.tileCut[Main.tile[x, ry].TileType]) _preOccupied.Add(new TilePoint(x, ry));
+            _preAbove = new HashSet<TilePoint>();
+            if (_rowYs.Count == 1)
+                for (int y = _rowYs[0] - Math.Max(AboveRows, _clearAbove); y < _rowYs[0]; y++)
+                    for (int x = _x1 - 3; x <= _x2 + 3; x++)
+                        if (WorldGen.InWorld(x, y, 10) && Main.tile[x, y].HasTile) _preAbove.Add(new TilePoint(x, y));
         }
+
+        WatchAbove();
 
         // A few passes per tick: a placement (or skip) moves straight on to the next tile.
         for (int pass = 0; pass < 4; pass++)
@@ -188,10 +221,14 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
             }
             var t = _target!.Value;
 
-            if (_clearAbove > 0 && !_targetIsSupport && !_targetIsGuard && ClearCorridor(ctx, p, t) is { } clearing) return clearing;
+            // A long single row is built running (BridgeRun); anything else (support columns, upper rows, the first
+            // approach from off the row, a stall) the stop-and-place way below.
+            int flowDir = FlowDir(ctx, p, t);
+            if (flowDir == 0 && _clearAbove > 0 && !_targetIsSupport && !_targetIsGuard && ClearCorridor(ctx, p, t) is { } clearing) return clearing;
+            bool hotFront = flowDir != 0 && _clearAbove > 0 && IsHot(p, t.X, t.Y);
 
             var tile = Main.tile[t.X, t.Y];
-            if (tile.HasTile && !Main.tileCut[tile.TileType])
+            if (tile.HasTile && !Main.tileCut[tile.TileType] && !hotFront)
             {
                 if (_targetIsGuard)
                 {
@@ -201,6 +238,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 else if (PlacedByUs(t, tile.TileType))
                 {
                     _placed++;
+                    if (_flowPlacing) _flowPlaced++;
                     if (_tipGuard && !_anyPlatform && TileSolidBlock(_itemType) && TipGap(ctx, p, t) > 0 && SkipReason(t.X, t.Y - 1) == null) _guardNext = new TilePoint(t.X, t.Y - 1);
                 }
                 else _skips.Add(t, "occupied");
@@ -213,6 +251,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                 return Finish(ctx, GameTaskStatus.Failed, $"out of {_itemName}: " + Summary("stopped"));
             var item = p.inventory[slot];
             bool solid = item.createTile >= 0 && Main.tileSolid[item.createTile] && !Main.tileSolidTop[item.createTile];
+
+            if (flowDir != 0) return FlowTick(ctx, p, t, flowDir, slot, item);
 
             if (_move != null)
             {
@@ -291,6 +331,123 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         return GameTaskStatus.Running;
     }
 
+    // ---- running build (BridgeRun) ------------------------------------------------------------------------------
+
+    /// <summary>The direction to build <paramref name="t"/> running (+1 / -1), or 0 for the stop-and-place way: a single
+    /// row (no tip guard), a row tile (not a support or guard tile), the body at the row's level (standing on it, or in
+    /// the air above it), ahead of it at least a body's width, and every row tile from under the body up to the one
+    /// before <paramref name="t"/> already standable (fair grid): the body runs on what is built.</summary>
+    private int FlowDir(GameCtx ctx, Player p, TilePoint t)
+    {
+        if (!_run || _rowYs.Count != 1 || _targetIsSupport || _targetIsGuard || _tipGuard || _placed < _flowOffUntil) return 0;
+        var k = Kin(p);
+        int rowY = _rowYs[0];
+        float feet = rowY - 1;
+        if (k.OnGround ? Math.Abs(k.Y - feet) > 0.2f : k.Y > feet + 0.1f || k.Y < feet - 4f) return 0;
+        float centre = k.X + PlayerPhysics.HitboxWidth / 2f;
+        float ahead = t.X + 0.5f - centre;
+        if (Math.Abs(ahead) < 1.5f) return 0;
+        int dir = ahead > 0 ? 1 : -1;
+        int rear = dir > 0 ? (int)MathF.Floor(k.X) : (int)MathF.Floor(k.X + PlayerPhysics.HitboxWidth - 0.001f);
+        if (Math.Abs(t.X - rear) > MaxFlowApproach) return 0;
+        for (int x = rear; x != t.X; x += dir)
+            if (!ctx.Grid.Get(x, rowY).IsStandable) return 0;
+        return dir;
+    }
+
+    /// <summary>One tick of the running build at front tile <paramref name="t"/>: move toward the stop line, place the
+    /// front tile whenever it is in reach, mine the corridor ahead (clear_above) in batches (<see cref="BridgeRun"/>).</summary>
+    private GameTaskStatus FlowTick(GameCtx ctx, Player p, TilePoint t, int dir, int slot, Item item)
+    {
+        _move?.OnCancel(ctx);
+        _move = null;
+        _clear?.OnCancel(ctx);
+        _clear = null;
+        var k = Kin(p);
+        // Over danger: never past BridgeTip's margin, and trail the front by as much as reach allows (BridgeRun.TrailX).
+        int margin = TipGap(ctx, p, t) > 0 ? BridgeTip.Margin : 0;
+        int pick = _clearAbove > 0 ? HeldItemLease.BestPickaxe(p) : -1;
+        if (_flowDig is { } fd && !Main.tile[fd.X, fd.Y].HasTile)
+        {
+            _cleared++;
+            _flowDig = null;
+        }
+        var s = BridgeRun.Decide(ctx.Grid, k, t.Y, t.X, dir, margin, _clearAbove, Reach(p, item),
+            pick >= 0 ? Reach(p, p.inventory[pick]) : Reach(p, item), _flowMining, pick >= 0,
+            Math.Max(0.05f, p.runSlowdown) / PlayerPhysics.TilePx, (x, y) => IsHot(p, x, y), trail: margin > 0);
+        if (s.Blocked is { } bx)
+            foreach (var pt in BridgeCorridor.Column(ctx.Grid, bx, t.Y, _clearAbove, (_, _) => false).Protected) _protectedAbove.Add(pt);
+
+        // Stall watch: nothing placed or mined and no headway → the next few tiles go the stop-and-place way.
+        int sig = _placed + _cleared + _skips.Count;
+        float along = k.X * dir;
+        if (sig != _flowSig || along > _flowBest + 0.25f)
+        {
+            _flowSig = sig;
+            _flowBest = Math.Max(_flowBest, along);
+            _flowIdle = 0;
+        }
+        else if (++_flowIdle > FlowPatience && p.itemAnimation == 0)
+        {
+            _flowIdle = 0;
+            _flowOffUntil = _placed + FlowOffTiles;
+            _flowMining = false;
+            ControlState.Pending = default;
+            Progress = $"placed {_placed}/{_total}, stopped running (no headway): placing the next tiles from a stand";
+            return GameTaskStatus.Running;
+        }
+
+        if (s.Act == BridgeAct.Mine && s.Tile is { } dig)
+        {
+            if (!_lease.HoldNow(p, pick))
+            {
+                if (++_holdTicks > HoldTimeoutTicks) return Finish(ctx, GameTaskStatus.Failed, "couldn't switch to the pickaxe (busy using another item)");
+                return Aim(dig, use: false, s.Key);
+            }
+            _holdTicks = 0;
+            _flowMining = true;
+            _flowDig = dig;
+            NoteIfMisplaced(dig);
+            Progress = $"placed {_placed}/{_total}, running, tunnelling ahead ({s.ToMine} tiles to mine in view)";
+            return Aim(dig, use: true, s.Key);
+        }
+        if (s.Act != BridgeAct.Place)
+        {
+            Progress = $"placed {_placed}/{_total}, running to {t}";
+            return Aim(t, use: false, s.Key);
+        }
+        if (!_lease.HoldNow(p, slot))
+        {
+            if (++_holdTicks > HoldTimeoutTicks) return Finish(ctx, GameTaskStatus.Failed, "couldn't switch to the building item (busy using another item)");
+            Progress = "waiting to switch items";
+            return Aim(t, use: false, s.Key);
+        }
+        _holdTicks = 0;
+        _flowMining = false;
+        _attempting = true;
+        if (_attemptTick >= AttemptTicks)
+        {
+            _attemptTick = 0;
+            if (++_attempts >= MaxAttempts)
+            {
+                _skips.Add(t, "game refused to place");
+                NextTarget(ctx);
+                return Aim(t, use: false, s.Key);
+            }
+            return Aim(t, use: false, s.Key);
+        }
+        _attemptTick++;
+        _unreachableInARow = 0;
+        _flowPlacing = true;
+        Progress = $"placed {_placed}/{_total}, running" + (_skips.Count > 0 ? $" (skipped {_skips.Count})" : "");
+        return Aim(t, use: true, s.Key);
+    }
+
+    private bool _flowPlacing;
+
+    private static PlayerKinematics Kin(Player p) =>
+        NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+
     public void OnCancel(GameCtx ctx)
     {
         _clear?.OnCancel(ctx);
@@ -329,11 +486,12 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
             foreach (var pt in c.Protected) _protectedAbove.Add(pt);
         }
         _lastClearedX = t.X;
+        foreach (var m in mine) NoteIfMisplaced(m);
         if (mine.Count == 0) return null;
         _cleared += mine.Count;
         _move?.OnCancel(ctx);
         _move = null;
-        _clear = new MineTask(mine, Name);
+        _clear = new MineTask(mine, Name, noBuildZones: AboveZone());
         Progress = $"placed {_placed}/{_total}, tunnelling {mine.Count} tiles";
         return GameTaskStatus.Running;
     }
@@ -447,6 +605,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     private void GuardPlaced(GameCtx ctx, TilePoint g)
     {
         _guardsPlaced++;
+        _guardTiles.Add(g);
         var old = _guard;
         _guard = g;
         if (old is { } o && o != g && Main.tile[o.X, o.Y].HasTile && IsOurTile(Main.tile[o.X, o.Y].TileType))
@@ -474,6 +633,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         _target = null;
         _targetIsGuard = false;
         _attempting = false;
+        _flowPlacing = false;
     }
 
     private void StartMove(GameCtx ctx, Player p, TilePoint t, Item item, bool solid)
@@ -485,7 +645,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
             StartMoveTo(safe, tolerance: 0);
             return;
         }
-        var stand = PlatformPlan.BestStand(ctx.Grid, StandingAt(ctx, p), Upcoming(t), Reach(p, item), solid);
+        var stand = PlatformPlan.BestStand(ctx.Grid, StandingAt(ctx, p), Upcoming(t), Reach(p, item), solid, preferFeetY: RowFeet);
         if (stand is { } s) StartMoveTo(s, tolerance: 1);
         else StartMoveTo(t, tolerance: 3);
     }
@@ -495,7 +655,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         // The walk builds with the requested item only, so where it bridges along the row the row is that item.
         bool platforms = _anyPlatform || TileID.Sets.Platforms[Math.Max(0, new Item(_itemType).createTile)];
         _move = new MoveToTask(goal, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name)
-            { BuildOnly = Qualifies, BuildOnlyPlatforms = platforms, SealLiquid = _sealLiquid };
+            { BuildOnly = Qualifies, BuildOnlyPlatforms = platforms, SealLiquid = _sealLiquid,
+              NoBuildZones = AboveZone() };
         ControlState.Pending = default;
     }
 
@@ -522,12 +683,81 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         !_targetIsSupport && !_targetIsGuard && !p.noFallDmg && BridgeTip.Dangerous(ctx.Grid, t.X, t.Y, FallBreak.SafeFallRows(p.extraFall) - 4) ? BridgeTip.Margin : 0;
 
     private TilePoint? MarginStand(GameCtx ctx, Player p, TilePoint t, Item item, bool solid, int minGap) =>
-        PlatformPlan.BestStand(ctx.Grid, StandingAt(ctx, p), Upcoming(t), Reach(p, item), solid, minGap: minGap);
+        PlatformPlan.BestStand(ctx.Grid, StandingAt(ctx, p), Upcoming(t), Reach(p, item), solid, minGap: minGap, preferFeetY: RowFeet);
 
-    private GameTaskStatus Aim(TilePoint t, bool use)
+    /// <summary>A single row's standing level (feet on the row) for row tiles; null for support / guard tiles and floors.</summary>
+    private int? RowFeet => _rowYs.Count == 1 && !_targetIsSupport && !_targetIsGuard ? _rowYs[0] - 1 : null;
+
+    private GameTaskStatus Aim(TilePoint t, bool use, int key = 0)
     {
-        ControlState.Pending = default(ControlIntent) with { UseItem = use, CursorTile = t };
+        ControlState.Pending = default(ControlIntent) with { UseItem = use, CursorTile = t, Left = key < 0, Right = key > 0 };
         return GameTaskStatus.Running;
+    }
+
+    /// <summary>A tile about to be mined above the row: one of ours that wasn't there at the start → misplaced.</summary>
+    private void NoteIfMisplaced(TilePoint t)
+    {
+        if (_preAbove == null || _rowYs.Count != 1 || t.Y >= _rowYs[0] || _preAbove.Contains(t) || _guardTiles.Contains(t)) return;
+        var tile = Main.tile[t.X, t.Y];
+        if (!tile.HasTile || !IsOurTile(tile.TileType)) return;
+        if (_misplaced.Add(t))
+        {
+            Observe.PlayMetricsHost.M.NoteMisplaced();
+            LlmPlayerMod.Log($"build_platforms: a block of ours above the row at {t} (row {_rowYs[0]}), mined again");
+        }
+    }
+
+    /// <summary>Every 10 ticks: blocks of ours that appeared above the row (by a walk's climb, a stray aim) are watched;
+    /// one that disappears was mined again (by a walk's dig too) → misplaced.</summary>
+    private void WatchAbove(bool final = false)
+    {
+        if (_preAbove == null || _rowYs.Count != 1) return;
+        if (!final && ++_watchTick % 10 != 0) return;
+        var now = new HashSet<TilePoint>();
+        for (int y = _rowYs[0] - Math.Max(AboveRows, _clearAbove); y < _rowYs[0]; y++)
+            for (int x = _x1 - 3; x <= _x2 + 3; x++)
+            {
+                var pt = new TilePoint(x, y);
+                if (!WorldGen.InWorld(x, y, 10) || _preAbove.Contains(pt) || _guardTiles.Contains(pt)) continue;
+                var tile = Main.tile[x, y];
+                if (tile.HasTile && IsOurTile(tile.TileType)) now.Add(pt);
+            }
+        foreach (var pt in _oursAbove)
+            if (!now.Contains(pt) && _misplaced.Add(pt))
+            {
+                Observe.PlayMetricsHost.M.NoteMisplaced();
+                LlmPlayerMod.Log($"build_platforms: a block of ours above the row at {pt} (row {_rowYs[0]}) was mined again");
+            }
+        _oursAbove.Clear();
+        _oursAbove.UnionWith(now);
+    }
+
+    private int _watchTick;
+
+    /// <summary>The rows above a single row (the body's rows / the clear_above corridor) over the row's span: no walk of
+    /// this task (its own, or a corridor-mining one) ever builds there. Seen in play: "it often places a block too high,
+    /// which it then has to destroy" (a walk's climb with the bridge item; clear_above then mined it).</summary>
+    private TileRect[]? AboveZone() => _rowYs.Count == 1
+        ? new[] { new TileRect(_x1 - 3, _rowYs[0] - Math.Max(AboveRows, _clearAbove), _x2 + 3, _rowYs[0] - 1) } : null;
+    private readonly HashSet<TilePoint> _oursAbove = new();
+
+    /// <summary>At the end: blocks of ours left standing above the row also count as misplaced.</summary>
+    private void ScanAbove()
+    {
+        WatchAbove(final: true);
+        if (_preAbove == null || _rowYs.Count != 1) return;
+        for (int y = _rowYs[0] - Math.Max(AboveRows, _clearAbove); y < _rowYs[0]; y++)
+            for (int x = _x1 - 3; x <= _x2 + 3; x++)
+            {
+                var pt = new TilePoint(x, y);
+                if (!WorldGen.InWorld(x, y, 10) || _preAbove.Contains(pt) || _guardTiles.Contains(pt)) continue;
+                var tile = Main.tile[x, y];
+                if (tile.HasTile && IsOurTile(tile.TileType) && _misplaced.Add(pt))
+                {
+                    Observe.PlayMetricsHost.M.NoteMisplaced();
+                    LlmPlayerMod.Log($"build_platforms: a block of ours left above the row at {pt} (row {_rowYs[0]})");
+                }
+            }
     }
 
     private string Summary(string verb) =>
@@ -537,6 +767,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
 
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string reason)
     {
+        ScanAbove();
         Reason = reason;
         Progress = $"placed {_placed}/{_total}";
         OnCancel(ctx);

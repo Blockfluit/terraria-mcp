@@ -1,0 +1,144 @@
+{
+  "name": "bridge pieces leftward: 3 x build_platforms 200 Stone Block clear_above 3 from an ash pillar out over lava, toward the left, no spawns",
+  "why": "46 builds its pieces leftward from a pillar, each piece starting from the previous one's tip; the speed scenarios (42, 143, 144) all build rightward. Every piece must finish, nothing misplaced.",
+  "anchor": {
+    "dx": 0,
+    "above_bottom": 110
+  },
+  "terrain": [
+    {
+      "x1": -160,
+      "y1": -85,
+      "x2": 330,
+      "y2": 21,
+      "clear": true
+    },
+    {
+      "x1": -160,
+      "y1": 36,
+      "x2": 330,
+      "y2": 45,
+      "tile": "Ash"
+    },
+    {
+      "x1": -160,
+      "y1": 22,
+      "x2": 330,
+      "y2": 35,
+      "liquid": "lava"
+    },
+    {
+      "x1": 300,
+      "y1": 0,
+      "x2": 310,
+      "y2": 35,
+      "tile": "Ash"
+    }
+  ],
+  "setup": {
+    "x": 305,
+    "y": -1,
+    "clear_inventory": true,
+    "life_max": 200,
+    "life": 200,
+    "items": [
+      {
+        "name": "Nightmare Pickaxe"
+      },
+      {
+        "name": "Musket"
+      },
+      {
+        "name": "Musket Ball",
+        "count": 500
+      },
+      {
+        "name": "Stone Block",
+        "count": 999
+      },
+      {
+        "name": "Wood",
+        "count": 300
+      },
+      {
+        "name": "Torch",
+        "count": 99
+      },
+      {
+        "name": "Lesser Healing Potion",
+        "count": 22
+      },
+      {
+        "name": "Healing Potion",
+        "count": 4
+      },
+      {
+        "name": "Ironskin Potion",
+        "count": 2
+      },
+      {
+        "name": "Wood Helmet"
+      },
+      {
+        "name": "Ancient Shadow Scalemail"
+      },
+      {
+        "name": "Ancient Shadow Greaves"
+      },
+      {
+        "name": "Shackle"
+      }
+    ],
+    "buffs": [
+      {
+        "name": "Obsidian Skin",
+        "seconds": 480
+      }
+    ],
+    "god": false,
+    "hardmode": false,
+    "no_spawns": true
+  },
+  "settle_s": 1,
+  "steps": [
+    {
+      "method": "build_platforms",
+      "params": {
+        "x1": 100,
+        "x2": 299,
+        "y": 0,
+        "item": "Stone Block",
+        "clear_above": 3
+      },
+      "timeout_s": 300,
+      "stop_unless_succeeded": true
+    },
+    {
+      "method": "use_item",
+      "params": {
+        "item": "Ironskin Potion"
+      },
+      "timeout_s": 30
+    },
+    {
+      "method": "build_platforms",
+      "params": {
+        "x1": -100,
+        "x2": 99,
+        "y": 0,
+        "item": "Stone Block",
+        "clear_above": 3
+      },
+      "timeout_s": 300
+    }
+  ],
+  "expect": {
+    "alive": true,
+    "task": "succeeded",
+    "result": {
+      "placed": ">=195",
+      "misplaced": "<=0"
+    }
+  },
+  "print_result": true
+}

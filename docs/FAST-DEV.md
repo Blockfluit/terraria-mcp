@@ -592,6 +592,13 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   (zigzag climbs: no sideways speed to keep), turns, drops whose landing has no room to run on.
   `114-cave-mix-course-bench` (dark corridor with plugs, pits, torches and a rope underground) does not reproduce it
   (0-4 stops a run): a flat corridor has no landings.
+- Bridge speed (bridgerun): `143-bridge-speed-open`, `143-bridge-speed-rock`, `144-bridge-uneven-ash` (benchmarks,
+  variants `running` vs `run: false`) and `146-bridge-pieces-leftward` (pass/fail) measure build_platforms on a 200-tile
+  Stone Block row with `clear_above 3`; every one expects `result.misplaced` 0 (our blocks found above the row, the
+  user's "placed too high, then destroyed"; also the `Misplaced` play metric). Open air: 72.6 → ~33 game s of build
+  (2.75 → 6 tiles/s, the item's use time); 360 tiles of ash to tunnel: 162 → ~126 s (mining-bound); see
+  [bosses/wall-of-flesh.md](bosses/wall-of-flesh.md) for the spawns A/B. Bench runs with `print_result` now print the
+  task result under the BENCH line.
 - Flow and hook scenarios: `110-flow-chain-course(-bench)` (landings followed by another jump, a step-up, a drop, a
   turn; `allow_hook: false`): move_to 13.7-13.8 s on feat/v1 e6f3992 → 12.1-12.2 s (3 runs each).
   `111-hook-cliff20`, `112-hook-gap12`, `113-hook-shaft60` (+ `-bench` with the `allow_hook false` variant): see

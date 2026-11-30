@@ -59,8 +59,9 @@ were measured at 200 life without boots).
    less far), 3 free rows above it. **Start at the arrival point (the shaft's foot) and build toward the NEARER
    world edge** (left if you are left of the world's middle, x 4200): the last piece then ends at the summon spot, and
    the fight runs back toward the shaft. Before it: `set_reflexes {auto_defend: true, weapon: "Musket", ammo:
-   "Musket Ball", quick_heal_threshold: 0.75}`, Grappling Hook equipped. One piece takes ~105-120 game s, the whole
-   build 12-14 game minutes; 1400 Stone Block, no platforms; ~250-470 Musket Balls and 1-10 potions. With the Magic
+   "Musket Ball", quick_heal_threshold: 0.75}`, Grappling Hook equipped. One piece takes ~50-60 game s through open lava air with a few
+   enemies (it builds running: ~6 tiles/s with nothing about; was ~105-120 s stopping every 3 tiles), longer where
+   ash has to be tunnelled (~4 tiles/s of mining with the Nightmare Pickaxe), the whole build ~7-10 game minutes; 1400 Stone Block, no platforms; ~250-470 Musket Balls and 1-10 potions. With the Magic
    Mirror the build can be split over trips (heal at the Nurse, restock): it need not be one session.
 3. **Guide Voodoo Doll**: stand on the finished bridge at least 40 tiles from either end with auto-defend on and
    `wait {seconds: 60}` in a loop. Voodoo Demons are rare; over the bridge only stone is under one, so auto-defend
@@ -237,6 +238,13 @@ Wiki ([Wall of Flesh](https://terraria.wiki.gg/wiki/Wall_of_Flesh), [The Hungry]
 - **Hot blocks in walks** (Pathfinder): without fire immunity (`fireWalk`: Obsidian Skull, Obsidian Skin) every
   position touching Hellstone or Meteorite costs extra (`HotTouchPenalty`), so walks tunnel through ash or detour
   instead of walking a hellstone hill (engine scenario 58: 57 life burnt walking over before, 0 now).
+- **Building running** (`BridgeRun`, single row, default `run: true`): the player keeps moving along the row with the
+  cursor on the front tile and places a block every item use, the way a player bridges (it used to walk to a stand,
+  stop, place ~3 tiles, walk again: 72 game s per 200 tiles with nothing about, now 33). Over danger the body never
+  goes past BridgeTip's margin and trails the front by as much as reach allows (~3.5 tiles back). clear_above mines
+  the corridor ahead in the same flow (pickaxe reach, hand swaps batched). No walk of build_platforms builds in the
+  rows above a single row any more (the user saw blocks "placed too high, then destroyed"): result `misplaced`
+  counts our blocks found above the row (0 in every scenario), a play metric flags it. `run: false` = the old way.
 - **build_platforms `clear_above N`** (`BridgeCorridor`, single row): before building each column it mines the known
   blocks in the N rows above the row (an ash hill becomes a tunnel instead of a climb) and replaces hot row tiles
   (hellstone, burns without fire immunity) with the item. Result `tunnelMined`, `protectedAbove`.
@@ -320,6 +328,24 @@ Voodoo Demons near lava never targeted), 3 runs a row unless noted:
 | **plan + Calm** (Calming Potion) | 3 | 0 | **98-118** | **66** | 2.3 | 1.0 |
 | plan + Regeneration | 3 | 0 | 118-170 | 220 | 8.3 | 1.3 |
 | plan in Molten armour | 3 | 0 | 104-160 | 174 | 10.3 | 1.7 |
+
+Building running (`BridgeRun`, wt/bridgerun; times are whole scenarios, ~2 s of set-up included; the old way is
+the same build with `run: false`, measured in the same session):
+
+| Scene (200 tiles, Stone Block, clear_above 3) | Runs | Running | Old (stop and place) |
+|---|---|---|---|
+| `143-bridge-speed-open`: open lava air, no spawns | 3+3 | **35 s** (~6 tiles/s: the item's use time) | 74 s (2.7 tiles/s) |
+| `143-bridge-speed-rock`: 120-wide ash ceiling, 360 tiles to mine | 3+3 | **126-129 s** (mining-bound) | 164 s |
+| `144-bridge-uneven-ash`: hills, shelf, hellstone, lower shore | 3+3 | **55 s** | 90 s |
+| `42` A/B (natural spawns, plan loadout): finished pieces | 7+6 | **50-61 s** | 99-124 s |
+| `42` A/B: knocked off into the lava (deaths) | 10+10 | 3 (2) | 4 (2) |
+| `46` end to end (7 pieces, Calm, hook): walls killed / knocked off in a piece | 6+4 | 2 / 4 | 2 / 2 |
+
+Misplaced blocks (ours above the row): 0 in every run of every scene. Running straight up to the stop line (one
+finished tile ahead of the body) was knocked off more often (4 deaths in 6 in one batch); trailing the front by as
+much as reach allows brought it back to the old way's rate. Knock-offs are Demon sickles and Bone Serpents either way;
+this session's spawns knocked the old way off far more often than the earlier rounds above (46: 2 of 4 runs), so the
+knock-off rate, not the build speed, is now what limits the hellbridge.
 
 Tried on the way: no margin (stand on the newest tile; before this round): 2 deaths in 6; a 2-tile margin: 2 in 6 and 50%
 slower; holding back 10 tiles from the tip while anything was about: 5 of 5 died (2.5 times slower, the damage keeps
