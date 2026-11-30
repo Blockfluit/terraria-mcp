@@ -227,6 +227,10 @@ public enum PlanState { Running, Paused, Succeeded, Failed, Cancelled }
 public sealed class CommandPlan
 {
     public const int MaxSteps = 20, MaxTotalSteps = 40, MaxStops = 8;
+    /// <summary>A plan that just ran to its end still takes edit_plan append for this long (5 game s): it continues as
+    /// the same plan (<see cref="Continue"/>) instead of failing with "no plan", for an append that was on its way while
+    /// the last step finished.</summary>
+    public const int GraceTicks = 300;
     public const string DefaultName = "run_plan";
 
     /// <summary>Methods a plan may use: actions with real controls. No dev commands, no control switching, no reads
@@ -273,6 +277,19 @@ public sealed class CommandPlan
     public string? PausedBy { get; private set; }
     /// <summary>How many times the plan has paused (tells two pauses with the same reason apart).</summary>
     public int PauseCount { get; private set; }
+    /// <summary>The tick the plan began (identifies it in <see cref="PlanMarks"/>).</summary>
+    public long StartTick => _startTick;
+    /// <summary>The tick the plan last ended or paused.</summary>
+    public long EndTick => _endTick;
+    /// <summary>How many times an append continued the plan after it had run to its end (<see cref="Continue"/>).</summary>
+    public int Continued { get; private set; }
+
+    /// <summary>Where the plan stands for wait_for_task's wake (<see cref="PlanWake"/>).</summary>
+    public PlanMarks Marks() => new(_startTick, _list.Count(o => o.Status is "done" or "skipped" or "failed"),
+        _list.Count(o => o.Status == "pending"));
+
+    /// <summary>The plan ran to its end at most <see cref="GraceTicks"/> ago: an append may still continue it.</summary>
+    public bool CanContinue(long tick) => State == PlanState.Succeeded && tick - _endTick <= GraceTicks;
 
     public GameTaskStatus Status => State switch
     {
@@ -667,6 +684,32 @@ public sealed class CommandPlan
         return null;
     }
 
+    /// <summary>
+    /// edit_plan on a plan that ran to its end within <see cref="GraceTicks"/>: it runs again from the steps the edit adds
+    /// (append, or insert_at total+1), as the same plan with the same version, as if the edit had come while its last step
+    /// ran; <paramref name="baseline"/> is the new baseline of the edge-triggered conditions (as resume_plan). An edit
+    /// that adds no step is refused and leaves the plan ended.
+    /// </summary>
+    public string? Continue(PlanEdit e, long tick, PlanSignals baseline)
+    {
+        if (!CanContinue(tick)) return State == PlanState.Succeeded ? $"the plan ended {Secs(tick - _endTick)} s ago (append continues it within {GraceTicks / 60} s)" : "the plan has ended";
+        if ((e.Append?.Count ?? 0) + (e.Steps?.Count ?? 0) == 0) return "the plan has ended (only an edit that adds steps continues it)";
+        var (reason, end) = (Reason, _endTick);
+        State = PlanState.Running;
+        Reason = null;
+        if (Edit(e, tick, out _) is { } why)
+        {
+            State = PlanState.Succeeded;
+            Reason = reason;
+            _endTick = end;
+            return why;
+        }
+        _baseline = baseline;
+        _lastTick = tick;
+        Continued++;
+        return null;
+    }
+
     /// <summary>Progress line: "step 2/6: move_to (walking: 30 tiles remaining)"; a named plan is prefixed with its name.</summary>
     public string Progress(string? taskProgress)
     {
@@ -685,13 +728,14 @@ public sealed class CommandPlan
         _list.Count(o => o.Status == "done"),
         _list.Select(o => new PlanStepView(o.Step, o.Method, o.Status, o.Kind, o.Reason, brief != null ? brief(o.Result) : o.Result, o.Seconds,
             o.Source.When, o.Source.When != null ? (o.Source.SkipOnGuardFail ? "skip" : "pause") : null,
-            o.Source.OnFail == StepFail.Stop ? null : o.Source.OnFail.ToString().ToLowerInvariant())).ToList(),
+            o.Source.OnFail == StepFail.Stop ? null : o.Source.OnFail.ToString().ToLowerInvariant(),
+            o.Kind != null || o.Status == "running" ? Secs(o.StartTick - _startTick) : null)).ToList(),
         Stops.Select(s => s.ToString()).ToList(), Pauses.Select(s => s.ToString()).ToList(), StoppedBy, PausedBy,
         State == PlanState.Failed ? _list.FirstOrDefault(o => o.Status == "failed")?.Step : null,
         Secs((Done || Paused ? _endTick : _lastTick) - _startTick), IsRespawn ? true : null,
         _list.Any(o => o.Status == "skipped")
             ? _list.Where(o => o.Status == "skipped").Select(o => new SkippedStep(o.Step, o.Method, o.Reason ?? "skipped")).ToList()
-            : null);
+            : null, _startTick);
 
     /// <summary>The tick of the latest observation, for the running plan's elapsed time.</summary>
     public void Observe(long tick) => _lastTick = tick;
@@ -728,17 +772,20 @@ public sealed class CommandPlan
     private static double Secs(long ticks) => Math.Round(Math.Max(0, ticks) / 60.0, 1);
 }
 
+/// <param name="At">Seconds after the plan began when the step started (null before it ran): the gap between two steps is
+/// the next step's at minus this step's at + seconds.</param>
 public sealed record PlanStepView(int Step, string Method, string Status, string? Kind, string? Reason, object? Result, double? Seconds,
-    StepGuard? When, string? OnGuardFail, string? OnFail = null);
+    StepGuard? When, string? OnGuardFail, string? OnFail = null, double? At = null);
 
 /// <summary>A step the plan skipped (a failed guard with on_guard_fail "skip", or a refusal / failed task with on_fail
 /// "skip") and why.</summary>
 public sealed record SkippedStep(int Step, string Method, string Reason);
 
-/// <summary>get_plan / run_plan's report.result. <c>current</c> is 1-based.</summary>
+/// <summary>get_plan / run_plan's report.result. <c>current</c> is 1-based; <c>id</c> = the tick the plan began (the MCP
+/// server's compact views remember per plan what they showed).</summary>
 public sealed record PlanView(string Name, int Version, PlanState State, int Current, int Total, int Done, IReadOnlyList<PlanStepView> Steps,
     IReadOnlyList<string> StopOn, IReadOnlyList<string> PauseOn, string? StoppedBy, string? PausedBy, int? FailedStep, double Seconds,
-    bool? OnRespawn, IReadOnlyList<SkippedStep>? Skipped = null);
+    bool? OnRespawn, IReadOnlyList<SkippedStep>? Skipped = null, long Id = 0);
 
 /// <summary>Edge detector for the respawn plan: true on the first alive tick after being dead.</summary>
 public sealed class RespawnWatch

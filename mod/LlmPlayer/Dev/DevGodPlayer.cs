@@ -20,7 +20,7 @@ public sealed class DevGodPlayer : ModPlayer
     private static int _hits, _saves;
     private static long _damageTaken, _bossDamage, _ticks, _damageDealt, _hittableTicks, _useTicks, _burningTicks, _onFireTicks, _lavaTicks;
     private static bool? _testInstance;
-    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt;
+    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt, _reachChecksAt, _reachBudgetAt;
     private static readonly Dictionary<string, int> HitsBy = new();
     /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
     private static readonly List<object> _lastHits = new();
@@ -39,6 +39,8 @@ public sealed class DevGodPlayer : ModPlayer
         _fireRetreatsAt = LlmPlayer.Tasks.Reflexes.FireRetreats;
         _blindAt = LlmPlayer.Tasks.Reflexes.BlindShots;
         _placeableAt = LlmPlayer.Control.AiModPlayer.PlaceableBreakSwings;
+        _reachChecksAt = LlmPlayer.Tasks.CombatKit.ReachChecks;
+        _reachBudgetAt = LlmPlayer.Tasks.CombatKit.ReachBudgetHits;
         _lastHits.Clear();
     }
 
@@ -70,6 +72,9 @@ public sealed class DevGodPlayer : ModPlayer
         BurningTicks = _burningTicks,
         OnFireTicks = _onFireTicks,
         LavaTicks = _lavaTicks,
+        // Reach searches worked out (auto-defend's CombatKit.CanReach) and how many ran out of positions (counted reachable).
+        ReachChecks = LlmPlayer.Tasks.CombatKit.ReachChecks - _reachChecksAt,
+        ReachBudgetHits = LlmPlayer.Tasks.CombatKit.ReachBudgetHits - _reachBudgetAt,
         LastHits = _lastHits.ToArray(),
     };
 

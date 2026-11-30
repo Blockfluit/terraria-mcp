@@ -1,0 +1,148 @@
+{
+ "name": "think ahead: wait_for_task wake steps_left:1, a 5 s think while the plan runs, then edit_plan append: the queue never runs dry",
+ "why": "the real player waited for task_done, then thought while the character stood still (idle 12-22% of every 10 minutes). Waking at steps_left:1 and appending while the last step runs must chain the new steps on with no gap (control: 140-plan-think-after-end-control)",
+ "anchor": {
+  "dx": 2600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   },
+   {
+    "x1": 33,
+    "y1": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Gel",
+    "count": 10
+   },
+   {
+    "name": "Stone Block",
+    "count": 10
+   }
+  ],
+  "no_spawns": true
+ },
+ "steps": [
+  {
+   "method": "run_plan",
+   "params": {
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      }
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "plan_wake",
+   "wake": "steps_left:1",
+   "expect_early": true,
+   "print_reply": true,
+   "timeout_s": 30
+  },
+  {
+   "method": "edit_plan",
+   "think_s": 5,
+   "params": {
+    "if_version": 1,
+    "append": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "expect_reply": {
+    "version": "==2"
+   },
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "plan_steps": [
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait"
+  ],
+  "plan_gaps": {
+   "3": "<=0.2"
+  },
+  "metrics": {
+   "gaps.plan.count": 0,
+   "gaps.chained": 1,
+   "idle.ticks": "<=200"
+  }
+ },
+ "print_result": true
+}

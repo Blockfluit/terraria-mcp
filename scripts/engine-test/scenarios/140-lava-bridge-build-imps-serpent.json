@@ -1,0 +1,197 @@
+{
+ "name": "building a stone bridge 16 rows over a lava pit with Fire Imps and a Bone Serpent about (natural Underworld spawns): no knock-off into the lava, no death",
+ "why": "instance-0 death 'Bot likes to play in magma': hits by a Bone Serpent, a Burning Sphere and a Fire Imp, then 5 lava touches",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -64,
+   "y1": -42,
+   "x2": 124,
+   "y2": -40,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -64,
+   "y1": 44,
+   "x2": 124,
+   "y2": 46,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -64,
+   "y1": -39,
+   "x2": -62,
+   "y2": 43,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 122,
+   "y1": -39,
+   "x2": 124,
+   "y2": 43,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -61,
+   "y1": -39,
+   "x2": 121,
+   "y2": 43,
+   "clear": true
+  },
+  {
+   "x1": -61,
+   "y1": 36,
+   "x2": 121,
+   "y2": 43,
+   "tile": "Ash"
+  },
+  {
+   "x1": -61,
+   "y1": 16,
+   "x2": 121,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": 90,
+   "y1": 0,
+   "x2": 121,
+   "y2": 35,
+   "tile": "Ash"
+  },
+  {
+   "x1": -61,
+   "y1": 0,
+   "x2": -30,
+   "y2": 35,
+   "tile": "Ash"
+  },
+  {
+   "x1": 30,
+   "y1": 0,
+   "x2": 89,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": false,
+  "forget_map": true,
+  "x": 32,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 30
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet",
+   "Cloud in a Bottle"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "hardmode": false,
+  "despawn": [
+   "Guide",
+   "Wall of Flesh"
+  ],
+  "spawn": [
+   {
+    "npc": "Fire Imp",
+    "x": 10,
+    "y": -8
+   },
+   {
+    "npc": "Fire Imp",
+    "x": 50,
+    "y": -10
+   },
+   {
+    "npc": "BoneSerpentHead",
+    "x": 20,
+    "y": 25
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "quick_heal_threshold": 0.75,
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "build_platforms",
+   "params": {
+    "x1": -29,
+    "x2": 29,
+    "y": 0,
+    "item": "Stone Block",
+    "clear_above": 3
+   },
+   "timeout_s": 150
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 10
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "hook"
+   },
+   {
+    "label": "no hook",
+    "setup": {
+     "hook": "none"
+    }
+   }
+  ]
+ }
+}

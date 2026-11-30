@@ -27,8 +27,22 @@ next step when the current one is done. Fix or add tools when play shows a real 
   runs all checks, commits and pushes.
 - Worktrees install their own MCP dependencies (`cd mcp-server && npm ci`); never symlink node_modules (a symlink
   made in the wrong folder looped the main checkout's node_modules onto itself and broke its tests).
-- Checks before every commit: `scripts/check-all.sh [checkmod-name]` (Core tests with one flake retry, MCP tests,
-  build and generated-docs check, engine-test lib tests, script tests, mod compile, merge-conflict marker scan).
+- Checks before every commit: `scripts/check-all.sh [checkmod-name]` (Core tests, MCP tests, build and generated-docs
+  check, engine-test lib tests, script tests, mod compile, merge-conflict marker scan). A passing run records the checked
+  content in the shared git folder, so a later check-all of the same tree (e.g. the coordinator's check of a merge equal
+  to what the agent checked) returns at once; `--force` reruns. A Core flake reruns only the failed tests. While
+  iterating, agents run targeted tests (`dotnet test --filter …`, the scenarios they touched) or
+  `scripts/check-all.sh --quick <name>` (~45 s, skips the slow suites, not a merge gate); one full check-all on the final
+  commit after merging feat/v1.
+- Merges: `scripts/setup-git.sh` once per clone (`docs/MCP-tools.md` keeps our side; run `npm run docs` if check-all says
+  the docs are stale). Tool descriptions in tools.ts are one sentence per line
+  (`node scripts/split-long-strings.mjs mcp-server/src/tools.ts`), so parallel edits merge.
+- Trivial fixes: one engine run per scenario (3 only for timing-sensitive borderline results), no wide regression set
+  unless Pathfinder/MoveToTask/Reflexes changed; report within ~30 min. Bundle small issues into one agent; run engine
+  scenarios on several instances when an agent owns more than one (`engine-test.sh -i 1,2`).
+- Token budget = wall clock: the 5-hour usage limit stalled every agent 5 times in 2 days. The coordinator keeps its
+  context small and does merge + check + push in one foreground command where possible; agents cut output with
+  tail/grep and wait on background work via notifications, not sleep-polling loops.
 - Deploy to the game: `scripts/dev-reload.sh` (saves and exits the running game, builds, relaunches through Steam,
   auto-loads the same character and world, takes control; ~25 s). Needs `DevCommands` on in the mod config.
 - Logs: `C:\Program Files (x86)\Steam\steamapps\common\tModLoader\tModLoader-Logs\client.log` (with test instances

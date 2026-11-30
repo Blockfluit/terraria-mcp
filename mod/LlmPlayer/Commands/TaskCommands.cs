@@ -234,12 +234,31 @@ public static class TaskCommands
             return new { Cancelled = name != null, Task = name };
         }, isAction: true);
 
-        CommandRouter.Register("get_task", _ => new
+        CommandRouter.Register("get_task", p =>
         {
-            Current = TaskHost.CurrentReport,
-            LastFinished = TaskHost.LastFinished,
+            var current = TaskHost.CurrentReport;
             // An instant action (no task) came after lastFinished: that report is an EARLIER task's, not the action's.
-            InstantActionSince = TaskHost.CurrentReport == null ? TaskHost.InstantSinceFinished : null,
+            var instant = current == null ? TaskHost.InstantSinceFinished : null;
+            if (!Params.Has(p, "wake")) return new { Current = current, LastFinished = TaskHost.LastFinished, InstantActionSince = instant };
+            // wait_for_task's wake (Core PlanWake): should a wait on the running plan return now? since = the marks the
+            // first poll of the wait returned (absent: now).
+            var wake = Core.Control.PlanWake.Parse(Params.StringOrNull(p, "wake"), out var bad) ?? throw new CommandError(ErrorCodes.BadParams, bad!);
+            var marks = PlanRunner.Marks;
+            Core.Control.PlanMarks? since = Params.Has(p, "since") ? MarksOf(p.GetProperty("since")) : marks;
+            string? why = marks is { } m && since is { } s ? wake.Check(m, s) : null;
+            return new
+            {
+                Current = current, LastFinished = TaskHost.LastFinished, InstantActionSince = instant,
+                Wake = new { Wake = wake.ToString(), Early = why != null, Why = why, Marks = marks },
+            };
         }, isAction: false);
+    }
+
+    /// <summary>get_task's since: the wake.marks {plan, finished, pending} of an earlier get_task {wake} reply.</summary>
+    private static Core.Control.PlanMarks MarksOf(System.Text.Json.JsonElement v)
+    {
+        if (v.ValueKind != System.Text.Json.JsonValueKind.Object || !v.TryGetProperty("plan", out var pl) || pl.ValueKind != System.Text.Json.JsonValueKind.Number || !pl.TryGetInt64(out long plan))
+            throw new CommandError(ErrorCodes.BadParams, "since must be the wake.marks object {plan, finished, pending} of an earlier get_task {wake} reply");
+        return new Core.Control.PlanMarks(plan, Params.Int(v, "finished", 0), Params.Int(v, "pending", 0));
     }
 }

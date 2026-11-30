@@ -30,12 +30,17 @@ public static class PlanRunner
     private static CommandPlan? _plan;   // running or paused
     private static CommandPlan? _last;   // the last plan that ended (get_plan when none is active)
     private static bool _stopping;
+    /// <summary>The last plan ran to its end and nothing started since: edit_plan append may continue it
+    /// (<see cref="CommandPlan.GraceTicks"/>).</summary>
+    private static bool _graceOpen;
     private static readonly RespawnWatch Watch = new();
 
     /// <summary>set_reflexes on_respawn: the steps run on every respawn ([] = none).</summary>
     public static IReadOnlyList<PlanStep> RespawnSteps { get; set; } = Array.Empty<PlanStep>();
 
     /// <summary>A plan is running (not paused).</summary>
+    /// <summary>The running or paused plan (null when none): the on-screen queue list reads it.</summary>
+    public static CommandPlan? Active => _plan;
     public static bool Running => _plan is { Running: true };
     public static bool Paused => _plan is { Paused: true };
 
@@ -43,6 +48,9 @@ public static class PlanRunner
     public static bool Dispatching { get; private set; }
 
     private static long Now => Main.GameUpdateCount;
+
+    /// <summary>Where the running plan stands (wait_for_task's wake), or null when no plan runs.</summary>
+    public static PlanMarks? Marks => _plan is { Running: true } a ? a.Marks() : null;
 
     /// <summary>The running plan as a task report (get_task current), or null.</summary>
     public static TaskReport? Report => _plan is { Running: true } a ? ReportOf(a) : null;
@@ -60,6 +68,7 @@ public static class PlanRunner
     public static TaskReport? Start(CommandPlan plan, Player p)
     {
         if (_plan != null) Stop($"replaced by a new {plan.Name}");
+        _graceOpen = false;
         if (!TaskHost.Runner.IsIdle) TaskHost.Cancel($"replaced by {CommandPlan.DefaultName}");
         plan.Begin(Signals(p, plan), Now);
         _plan = plan;
@@ -132,10 +141,17 @@ public static class PlanRunner
         return new { Resumed = true, Task = CommandPlan.DefaultName, a.Version, Report = _plan is { Running: true } ? null : ReportOf(a) };
     }
 
-    /// <summary>edit_plan on the active plan. A dropped running step's task is cancelled and the plan goes on.</summary>
+    /// <summary>edit_plan on the active plan. A dropped running step's task is cancelled and the plan goes on. A plan
+    /// that ran to its end within <see cref="CommandPlan.GraceTicks"/> with nothing started since is continued by an
+    /// edit that adds steps (an append that was on its way while the last step finished).</summary>
     public static object Edit(PlanEdit edit, Player p)
     {
-        if (_plan is not { } a) throw new CommandError("no_plan", "no plan is running or paused (get_plan shows the last one)");
+        if (_plan == null && _graceOpen && _last is { } ended && ended.CanContinue(Now))
+            return Continue(ended, edit, p);
+        if (_plan is not { } a)
+            throw new CommandError("no_plan", "no plan is running or paused (get_plan shows the last one)"
+                + (_last is { State: PlanState.Succeeded } l ? $"; the last one ended {Math.Round((Now - l.EndTick) / 60.0, 1)} s ago: start a new run_plan (append continues a plan only within {CommandPlan.GraceTicks / 60} s of its end, with no task started since)" : ""));
+        bool chained = a.Running && (edit.Append?.Count > 0 || edit.Steps?.Count > 0);
         if (a.Edit(edit, Now, out bool dropped) is { } why)
         {
             if (why.StartsWith("version_conflict", StringComparison.Ordinal))
@@ -143,6 +159,7 @@ public static class PlanRunner
             throw new CommandError(ErrorCodes.BadParams, $"edit_plan: {why}");
         }
         LlmPlayerMod.Log($"plan {a.Name} edited -> version {a.Version}: {string.Join(", ", a.Outcomes.Select(o => $"{o.Method}:{o.Status}"))}");
+        if (chained) PlayMetricsHost.M.NotePlanChained(Now); // steps queued before the plan ran dry (get_metrics gaps.chained)
         if (dropped)
         {
             CancelStepTask(a, $"edit_plan replaced step {a.Current + 1}", force: true);
@@ -151,9 +168,30 @@ public static class PlanRunner
         return new { Edited = true, a.Version, View = a.View(Brief) };
     }
 
+    /// <summary>edit_plan on a plan that just ran to its end: it runs on as the same plan from the added steps.</summary>
+    private static object Continue(CommandPlan a, PlanEdit edit, Player p)
+    {
+        long endedAgo = Now - a.EndTick;
+        if (a.Continue(edit, Now, Signals(p, a)) is { } why)
+        {
+            if (why.StartsWith("version_conflict", StringComparison.Ordinal))
+                throw new CommandError("version_conflict", $"{why}; the plan now: {WireProtocol.Serialize(ViewOf(a, false))}");
+            throw new CommandError(ErrorCodes.BadParams, $"edit_plan: {why}");
+        }
+        if (!TaskHost.Runner.IsIdle) TaskHost.Cancel($"replaced by {CommandPlan.DefaultName} (edit_plan continued it)");
+        _plan = a;
+        _last = null;
+        _graceOpen = false;
+        string note = $"the plan had ended {Math.Round(endedAgo / 60.0, 1)} s ago: continued with the added steps";
+        LlmPlayerMod.Log($"plan {a.Name} continued -> version {a.Version} ({note}): {string.Join(", ", a.Outcomes.Select(o => $"{o.Method}:{o.Status}"))}");
+        Advance(p);
+        return new { Edited = true, a.Version, Continued = note, View = a.View(Brief) };
+    }
+
     /// <summary>A client started a task (not a plan step): a running plan gives way to it (a paused one stays).</summary>
     internal static void OnNewTask(string taskName)
     {
+        if (!Dispatching) _graceOpen = false; // a task of its own: the ended plan is history
         if (!Running || Dispatching) return;
         // The new task replaces the step's task itself (TaskRunner.Start: "replaced"); end the plan first so that
         // report isn't taken as the step's outcome.
@@ -180,7 +218,7 @@ public static class PlanRunner
     internal static void Reset()
     {
         _plan = null;
-        Dispatching = _stopping = false;
+        Dispatching = _stopping = _graceOpen = false;
     }
 
     private static void CancelStepTask(CommandPlan a, string reason, bool force = false)
@@ -272,6 +310,7 @@ public static class PlanRunner
         if (!ReferenceEquals(_plan, a)) return;
         _plan = null;
         _last = a;
+        _graceOpen = a.Status == GameTaskStatus.Succeeded && !a.IsRespawn;
         RestoreAutoDefend(a);
         var report = ReportOf(a);
         LlmPlayerMod.Log($"plan {a.Name} {a.Status.ToString().ToLowerInvariant()}: {a.Reason}");

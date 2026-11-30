@@ -307,7 +307,13 @@ instances in parallel. A scenario:
   `100-plan-six-steps-separate-think3` vs `100-plan-six-steps` measures what `run_plan` saves); runner-side waits
   `{"await": "plan_step", "step": 2}` (until that plan step runs), `{"await": "plan_paused"}` and `{"await": "task_done"}`
   (the report is then the plan's); `expect.plan_steps: ["done:move_to", "skipped:mine", ...]` checks each step's
-  status:method; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
+  status:method; `{"await": "plan_wake", "wake": "steps_left:1", "expect_early": true}` waits like
+  `wait_for_task {wake}` (get_task {wake, since}); `expect.plan_gaps: {"3": "<=0.2"}` = game seconds between plan step
+  3's end and step 4's start (the steps' `at` + `seconds`); `expect.metrics` keys `gaps.plan.count`, `gaps.chained`, ...
+  read get_metrics `gaps`. Think ahead (`140-plan-think-ahead-append` vs `140-plan-think-after-end-control`, and
+  `140-plan-grace-append-after-end`): a 3-step plan, wake at steps_left:1, a 5 s think, append 3 steps: gap after step 3
+  0.0 s, no plan gap, idle 0.4-0.8 s (the runner noticing the end), vs 5.5 s plan gap and 6.1 s idle when the LLM
+  waits for the end first; a scenario `"probe": {"method": "get_state", "every_s": 0.2}` runs a read-only second client polling
   during the steps and fails the scenario if a poll fails or the main connection drops. Polls
   that time out (the game paused for a moment at max speed) are retried, not failed.
 - Plan polish (scenarios `109`-`117`, from a real session's notes): `109-move-to-cave-crowd-uptime` (benchmark: move_to
@@ -453,6 +459,38 @@ contain "auto-defend vs" / "can't reach them" / "paused" (`expect.recent_exclude
 the `-control` files (a 3-tall opening at the wall's foot, the doorway open, a 3-wide hole they jump) must engage
 (`auto-defend.ticks >= 60`). Before the fix (feat/v1 3d49279) all 8 non-control scenarios failed (auto-defend
 211-568 ticks); after, 0. Core: `Reachability` (bounded search, `CombatKit.CanReach`, cached 12 ticks per NPC).
+`145-reach-*` (pass/fail, the same report again after that fix, "auto-defend vs Wall Creeper (paused move_to)" in a cavern):
+Wall Creeper, Black Recluse, Blood Crawler, Cave Bat, Blue Slime and Zombie in a lit pocket behind 7 tiles of unlit
+rock (wait, move_to), behind a 1-thick wall, in a closed cave under the floor (wait, move_to), and with an opening
+(controls); `-chasm-nowall`: two spiders (or zombies) on their background-wall patch across a 9-wide wall-less chasm
+with a line of sight to the player (Musket), wait + move_to: no engagement; `-chasm-walls-control`: walls over the
+chasm too, they crawl across and must engage. feat/v1 b436b38 failed the three spider `-chasm-nowall` files (146-168
+ticks of auto-defend, "auto-defend vs Wall Creeper (paused wait)": the wall forms counted as flyers); after: all 42
+pass. Model changes (`Reachability`): `ReachMove.Climber` (flyer moves only where a background wall is behind the
+body's centre, walker moves elsewhere), unknown cells open only within 2 cells of a seen open cell (else rock nobody
+enters or stands on; an unseen cell is no floor, so a dark chasm is no bridge), the node budget covers the whole box
+(never a budget "yes"). Every engagement logs `[reach] engaged X at (x,y): reachable by walk|fly|climb|dig|contact|boss|shot|unknown-cells|far|budget`
+in the client log (and `reach` on the reflex event); `dev_status.god.reachChecks / reachBudgetHits`.
+`146-attack-all-unreachable-demon` (pass/fail): attack all with the only hostile a Demon in a closed box 25 tiles
+away ends succeeded "no reachable hostiles left" (was "stuck" in instance 0; target all skips a target it can't hit
+from where it is and whose body can't get to the player after 1.5 s, and never picks one).
+`140-lava-bridge-*` (benchmarks, the instance-0 death "Bot likes to play in magma": knocked off near the tip of the
+Wall of Flesh bridge by a Fire Imp, ~19 rows into a lava pool, the hook rescue aimed at (3957,2271) at the pool's
+surface): the player is teleported 9+ tiles past the tip of a 1-row stone bridge while build_platforms runs (400 life,
+the real kit, no Obsidian Skin). `-fall-pit` (lava 16 rows down, sheer banks): feat/v1 with a Grappling Hook 3 of 5
+died (the climb steered under the bridge's end and the body fell into the lava and sank; `attached` read empty
+`grappling[]`), after 0 of 10 (one throw, back on the bridge, 0 lava ticks); `-fall-pit-19` (19 rows, an ash bank level
+with the lava's surface beside the pool): 0 of 5, one throw each. Without a hook the pit is a dead end either way (5 of
+5: vanilla has no swimming, a body sinks and jumps ~6 rows off the bottom, no block goes into lava), as is the 7-row
+`-fall-shallow` pool without a shore in a jump's reach: carry the hook. `-build-imps-serpent` (2 Fire Imps, a Bone
+Serpent, natural spawns, a 59-tile build): 0 deaths and 0 lava ticks in 10 runs; one knock-off was hooked back.
+GrappleRescue: in lava never a target at the lava's surface (`SurfaceLimit`, `NearLava`), else a wall tile high up to
+hang from and climb by throws; the climb rises straight while beside the end and below its top, jumps again on the way
+down, and throws again at once when it falls back out from under the bridge. `LavaClimbOut` (in lava, nothing else
+getting out): walks the bottom toward a shore in a jump's reach, jumps, places a block under the feet when out; it owns
+the controls in lava, so the defence never fights from it. Burn reflex: a hot-block episode needs the Burning debuff
+(vanilla's own touch test); the hitbox test with its pixel of slack alone started walks past a Hellstone Brick beside
+the bridge in instance 0.
 `99-pickup-under-attack-{sword,bow}` (pass/fail) / `-bench` (instance 0, user watching: pick_up_items went on
 collecting with "attack uptime 0% (hittable 1091 ticks, weapon used 0)"): 8 drops on a sky floor, 4 zombies + 2
 Goblin Archers arriving; auto-defend must take over (`auto-defend.ticks >= 60`) and the pickups finish. The game's
@@ -593,7 +631,7 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
   `114-cave-mix-course-bench` (dark corridor with plugs, pits, torches and a rope underground) does not reproduce it
   (0-4 stops a run): a flat corridor has no landings.
 - Bridge speed (bridgerun): `143-bridge-speed-open`, `143-bridge-speed-rock`, `144-bridge-uneven-ash` (benchmarks,
-  variants `running` vs `run: false`) and `146-bridge-pieces-leftward` (pass/fail) measure build_platforms on a 200-tile
+  variants `running` vs `run: false`) and `147-bridge-pieces-leftward` (pass/fail) measure build_platforms on a 200-tile
   Stone Block row with `clear_above 3`; every one expects `result.misplaced` 0 (our blocks found above the row, the
   user's "placed too high, then destroyed"; also the `Misplaced` play metric). Open air: 72.6 → ~33 game s of build
   (2.75 → 6 tiles/s, the item's use time); 360 tiles of ash to tunnel: 162 → ~126 s (mining-bound); see

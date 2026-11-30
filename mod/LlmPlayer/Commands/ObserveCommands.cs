@@ -3,6 +3,7 @@ using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Map;
 using LlmPlayer.Observe;
+using LlmPlayer.Tasks;
 using Terraria;
 
 namespace LlmPlayer.Commands;
@@ -120,6 +121,66 @@ public static class ObserveCommands
         }, isAction: false);
 
         CommandRouter.Register("get_inventory", _ => InventoryReader.Read(Main.LocalPlayer), isAction: false);
+
+        CommandRouter.Register("observe", p => Observe(p), isAction: false);
+    }
+
+    private static readonly Core.Observe.InventoryDelta InvDelta = new();
+
+    /// <summary>
+    /// observe: several reads in one reply, from the same readers as the separate tools (get_state, get_entities, the
+    /// state's drops, get_inventory, get_plan, get_task, get_metrics flags, the recent events). The inventory comes as
+    /// changes since the last observe when since_version names it. Read-only (ClientPolicy): safe from a read client.
+    /// </summary>
+    private static object Observe(System.Text.Json.JsonElement p)
+    {
+        using var _ = Perf.Measure("observe");
+        List<string>? include = null;
+        if (Params.Has(p, "include"))
+        {
+            var v = p.GetProperty("include");
+            if (v.ValueKind != System.Text.Json.JsonValueKind.Array || v.EnumerateArray().Any(e => e.ValueKind != System.Text.Json.JsonValueKind.String))
+                throw new CommandError(ErrorCodes.BadParams, "include must be an array of part names, e.g. [\"state\", \"plan\"]");
+            include = v.EnumerateArray().Select(e => e.GetString()!).ToList();
+        }
+        var parts = Core.Observe.ObserveParts.Parse(include, out var bad) ?? throw new CommandError(ErrorCodes.BadParams, bad!);
+        int radius = Math.Clamp(Params.Int(p, "radius", EntityReader.DefaultRadius), 1, EntityReader.MaxRadius);
+        int? since = Params.Has(p, "since_version") ? Params.Int(p, "since_version") : null;
+        var player = Main.LocalPlayer;
+        var o = new Dictionary<string, object?>();
+        bool has(string part) => parts.Contains(part);
+        if (has(Core.Observe.ObserveParts.State))
+            using (Perf.Measure("observe.state"))
+                o["State"] = StateReader.Read(recentEvents: !has(Core.Observe.ObserveParts.RecentEvents), task: !has(Core.Observe.ObserveParts.Task));
+        if (has(Core.Observe.ObserveParts.Entities))
+            using (Perf.Measure("observe.entities")) o["Entities"] = EntityReader.Read(player, radius);
+        if (has(Core.Observe.ObserveParts.Drops))
+            using (Perf.Measure("observe.drops")) o["Drops"] = LlmPlayer.Inventory.Drops.StateView(player) ?? new List<object>();
+        if (has(Core.Observe.ObserveParts.Inventory))
+            using (Perf.Measure("observe.inventory")) InventoryPart(player, since, o);
+        if (has(Core.Observe.ObserveParts.Plan)) o["Plan"] = PlanRunner.View();
+        if (has(Core.Observe.ObserveParts.Task))
+            o["Task"] = new { Current = TaskHost.CurrentReport, LastFinished = TaskHost.LastFinished,
+                InstantActionSince = TaskHost.CurrentReport == null ? TaskHost.InstantSinceFinished : null };
+        if (has(Core.Observe.ObserveParts.MetricsFlags))
+            using (Perf.Measure("observe.metrics")) o["MetricsFlags"] = PlayMetricsHost.Report("10m", false).Flags;
+        if (has(Core.Observe.ObserveParts.RecentEvents)) o["RecentEvents"] = RecentEvents.Log.Drain();
+        return o;
+    }
+
+    /// <summary>The full inventory (get_inventory's shape) and a version; with since_version = the last observe's
+    /// version only the changed slots ({where, slot, name, stack, wasName, wasStack}) and the coin change in copper.</summary>
+    private static void InventoryPart(Player player, int? since, Dictionary<string, object?> o)
+    {
+        var inv = InventoryReader.Read(player);
+        var now = new Dictionary<Core.Observe.SlotKey, (string, int)>();
+        foreach (var s in inv.Hotbar.Concat(inv.Inventory).Concat(inv.Ammo)) now[new("inventory", s.Slot)] = (s.Name, s.Stack);
+        foreach (var s in inv.Armor.Concat(inv.Accessories)) now[new("armor", s.Slot)] = (s.Name, s.Stack);
+        long coins = inv.Coins.Copper + inv.Coins.Silver * 100L + inv.Coins.Gold * 10_000L + inv.Coins.Platinum * 1_000_000L;
+        var (changes, coinDelta) = InvDelta.Update(now, coins, since);
+        o["InventoryVersion"] = InvDelta.Version;
+        if (changes == null) o["Inventory"] = inv;
+        else o["InventoryChanges"] = new { Slots = changes, CoinsCopper = coinDelta, inv.FreeSlots, inv.SelectedSlot };
     }
 
     /// <summary>Visible hostiles 'E', town NPCs 'N', dropped items 'i'. Critters aren't marked.

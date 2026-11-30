@@ -176,6 +176,25 @@ async function runScenario(b, sc) {
       if (step.await === "plan_paused") { const t = await b.ok("get_task"); report = t.lastFinished; }
       continue;
     }
+    if (step.await === "plan_wake") {
+      // wait_for_task {wake} as the MCP server does it: get_task {wake, since} until the wake fires on the running plan
+      // (e.g. steps_left:1) or nothing runs any more. since = the marks of the first poll.
+      let since;
+      let woke = null;
+      const until = async () => {
+        const r = await b.call("get_task", since ? { wake: step.wake, since } : { wake: step.wake });
+        if (r.error?.code === "closed") throw new Error("connection closed");
+        if (r.error) throw new Error(`get_task wake: ${r.error.code}: ${r.error.message}`);
+        since ??= r.result.wake?.marks ?? undefined;
+        if (r.result.wake?.early) { woke = r.result.wake.why; return true; }
+        return !r.result.current || r.result.current.status !== "running";
+      };
+      const how = await waitGame(b, step.timeout_s ?? 60, until);
+      if (how !== "done") return { failures: [`step ${i} await plan_wake ${step.wake}: not within ${step.timeout_s ?? 60} game s`] };
+      if (step.expect_early && !woke) return { failures: [`step ${i} await plan_wake ${step.wake}: the plan ended before the wake fired`] };
+      if (step.print_reply) console.log(`  step ${i} plan_wake ${step.wake}: ${woke ?? "task done"}`);
+      continue;
+    }
     if (step.await) {
       // Runner-side wait, no bridge action: e.g. until a summoned boss comes into view (it spawns off screen).
       const seen = async () => { if (step.await !== "boss_visible") return false; const r = await b.call("get_state"); if (r.error?.code === "closed") throw new Error("get_state: connection closed"); return !r.error && (r.result.boss ?? []).some((x) => x.x !== undefined); };
