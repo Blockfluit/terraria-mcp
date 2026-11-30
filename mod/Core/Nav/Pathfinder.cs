@@ -1564,11 +1564,17 @@ public static class Pathfinder
                     if (HasSupport(x, f)) { ly = f; break; }
                 }
                 if (ly == int.MinValue || ly <= rb) continue; // no known floor / the rope reaches it (Climb rides it)
-                if (ly - rb > _p.RopeCount) continue;
+                // Rows that already hold rope (an old rope below a gap: the rope-gap stall seen in play at row 1699, a
+                // 3-row gap in a shaft's rope ended every ride there) need none: only the missing ones are hung.
+                int need = 0;
                 bool free = true;
                 for (int r = rb + 1; r <= ly && free; r++)
+                {
+                    if (RopeCell(col, r)) continue;
                     free = (_t.F(col, r) & (TileCache.Plat | TileCache.Occupied)) == 0;
-                if (!free) continue;
+                    need++;
+                }
+                if (!free || need > _p.RopeCount) continue;
                 Add(ni, x, ly, builds, false, RopeBase + RopePerRow * (ly - y), MoveKind.RopeDown, wx: col, wy: ly, hasWork: true);
                 return;
             }
@@ -1642,7 +1648,11 @@ public static class Pathfinder
                 while (rb - rt < MaxClimbRun && RopeCell(col, rb + 1)) rb++;
                 // Down an old, broken rope: short gaps are slid across (RopeRide keeps Down held, it catches again).
                 int c0 = col;
-                rb = RopeRide.BottomAcrossGaps(r => RopeCell(c0, r), rb, MaxClimbRun);
+                // With rope carried, longer gaps of plain air are filled on the way (RopeRide.RopeItems).
+                Func<int, bool>? fill = _p.RopeCount > 0 && _o.AllowBuild
+                    ? r => (_t.F(c0, r) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown | TileCache.Plat | TileCache.Occupied)) == 0
+                    : null;
+                rb = RopeRide.BottomAcrossGaps(r => RopeCell(c0, r), rb, MaxClimbRun, fill, _p.RopeCount);
                 for (int h = col - 1; h <= col; h++)
                 {
                     // Hanging: the body's column is read from a hitbox that may sit between two columns (centred on the
@@ -1712,7 +1722,15 @@ public static class Pathfinder
                         int tx = h + sgn * d;
                         if (!RideCell(tx, f)) break; // the way across is blocked from here on
                         if (tx == x && f == y) continue;
-                        if (!HasSupport(tx, f)) continue;
+                        if (!HasSupport(tx, f))
+                        {
+                            // The hang rests on a floor here (the rope ends over the ground beside a hole): the way off is
+                            // a hop and a walk, and a hole between it and a farther stand is fallen into (seen in the
+                            // fixture: a side exit 3 columns over across the next shaft's mouth; the body fell in and hung
+                            // on that shaft's rope). Hanging in the shaft itself, the jump off clears it as before.
+                            if (HasSupport(h, f)) break;
+                            continue;
+                        }
                         Add(ni, tx, f, builds, false, Ride(he) + d * ClimbSidePerColumn, MoveKind.Climb, wx: h, wy: he, hasWork: true);
                     }
             }

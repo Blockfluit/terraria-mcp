@@ -46,7 +46,9 @@ public static class RopeExpress
     private static bool Supported(ITileGrid g, int x, int y) => g.Get(x, y + 1).IsStandable || g.Get(x + 1, y + 1).IsStandable;
 
     /// <param name="safeFall">Rows the player falls without damage (off the rope's bottom).</param>
-    public static ExpressRide? Pick(ITileGrid g, TilePoint here, TilePoint goal, int safeFall)
+    /// <param name="ropes">Rope carried: gaps of plain air up to <see cref="RopeRide.MaxRepairGap"/> rows are crossed (the
+    /// ride fills them, <see cref="RopeRide.RopeItems"/>).</param>
+    public static ExpressRide? Pick(ITileGrid g, TilePoint here, TilePoint goal, int safeFall, int ropes = 0)
     {
         if (Math.Abs(goal.Y - here.Y) < MinGoalRows) return null;
         int dir = Math.Sign(goal.Y - here.Y);
@@ -54,21 +56,28 @@ public static class RopeExpress
         for (int col = here.X - 1; col <= here.X + 2; col++)
         {
             // Grabbable from here: rope at the grab row (feet - 3), or starting a little lower beside the stand (walked
-            // off holding Down, the grab row meets it on the way down).
+            // off holding Down, the grab row meets it on the way down), down to the row under the feet (a rope that
+            // starts in the shaft's mouth below the floor, as dig_shaft hangs it: the planner's Climb grabs such a rope,
+            // the express never did: in the fixture's chamber over a 220-row roped shaft no ride was found).
             int probe = int.MinValue;
-            for (int r = here.Y - 3; r <= here.Y; r++)
+            for (int r = here.Y - 3; r <= here.Y + 1; r++)
                 if (g.Get(col, r).Rope) { probe = r; break; }
             if (probe == int.MinValue) continue;
             int rt = probe, rb = probe;
             while (here.Y - rt < MaxRows && g.Get(col, rt - 1).Rope) rt--;
             while (rb - here.Y < MaxRows && g.Get(col, rb + 1).Rope) rb++;
             int c0 = col;
-            if (dir > 0) rb = RopeRide.BottomAcrossGaps(r => g.Get(c0, r).Rope, rb, MaxRows); // short gaps slid across
+            // Short gaps slid across; longer ones of plain air filled on the way with rope carried.
+            if (dir > 0)
+                rb = RopeRide.BottomAcrossGaps(r => g.Get(c0, r).Rope, rb, MaxRows,
+                    ropes > 0 ? r => g.Get(c0, r) is { Kind: TileKind.Air, Rope: false, Occupied: false, Web: false } : null, ropes);
             for (int h = col - 1; h <= col; h++)
             {
                 if (Math.Abs(h - here.X) > 2 || !BodyOpen(g, h, here.Y)) continue;
                 if (h - here.X == 2 * Math.Sign(h - here.X) && !BodyOpen(g, here.X + Math.Sign(h - here.X), here.Y)) continue;
                 if (h == col && g.Get(col + 1, probe).Rope) continue; // RopeRide.RopeColumn would read col + 1
+                // The rope starts below the grab row: grabbed only by falling onto it, never from a floor under the hang.
+                if (probe > here.Y - 3 && Supported(g, h, here.Y)) continue;
                 // No floor under the hanging body and a miss is fatal: the centre must reach the rope's column before the
                 // body leaves the edge (a little steering in the air allowed).
                 if (!Supported(g, h, here.Y) && RopeRide.DropRows(g, h, here.Y, safeFall) > safeFall)

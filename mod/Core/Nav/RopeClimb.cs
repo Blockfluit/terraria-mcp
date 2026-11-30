@@ -85,6 +85,11 @@ public sealed class RopeClimb
 
     public static int CentreColumn(PlayerKinematics k) => (int)MathF.Floor(k.X + PlayerPhysics.HitboxWidth / 2f);
 
+    /// <summary>The hitbox centre is over a rope at the grab row in a column other than <paramref name="col"/>: Up or Down
+    /// would grab that one.</summary>
+    public static bool OtherRopeAtCentre(PlayerKinematics k, ITileGrid g, int col) =>
+        CentreColumn(k) != col && g.Get(CentreColumn(k), GrabRow(k)).Rope;
+
     /// <summary>The hanging body's hitbox left edge for a rope in column <paramref name="col"/> reached moving in
     /// direction <paramref name="dir"/> (measured: from the left col + 0.25, from the right col - 0.5).</summary>
     public static float HangLeft(int col, int dir) => dir > 0 ? col + 0.25f : col - 0.5f;
@@ -181,8 +186,12 @@ public sealed class RopeClimb
     private RopeStatus Grab(PlayerKinematics k, ITileGrid g, ref ControlIntent intent)
     {
         SteerTo(_hangX, k, ref intent);
-        if (_grabWithUp) intent.Up = true;
-        else intent.Down = true;
+        // Never while the centre is over another rope at the grab row: Up / Down grabs whatever rope is there (seen in
+        // the fixture: at the foot of one rope, a descent down the next shaft's rope beside it pressed Down on the stand
+        // and hung on the old rope's end again, 90 ticks, "stuck at RopeDown").
+        bool other = OtherRopeAtCentre(k, g, _col);
+        if (_grabWithUp) intent.Up = !other;
+        else intent.Down = !other;
         bool onRopeColumn = CentreColumn(k) == _col && g.Get(_col, GrabRow(k)).Rope;
         bool hanging = onRopeColumn && Math.Abs(k.VelX) < 0.01f && Math.Abs(k.X - _hangX) < 0.6f;
         if (_grabWithUp ? hanging && ++_grabTicks >= 8 : onRopeColumn && (k.Y > _srcY + 0.05f || !k.OnGround))
@@ -289,6 +298,17 @@ public sealed class RopeClimb
         if (!slideAll && nt.IsStandable) slideAll = true; // the rope reaches the floor
         if (slideAll)
         {
+            // A landing on a platform (a stop left in an old shaft): Down would drop through it and slide on past the
+            // planned stand (seen in the fixture: a RopeDown to a platform stop 80 rows down went on to the rope's end).
+            // Slide to just above it, then hang still there: the stand the next step starts from.
+            if (_landY is int pl && PlatformUnder(g, x0, x1, pl))
+            {
+                float stop = Math.Max(0f, k.VelY) * (0.7f / 0.3f);
+                if (Math.Abs(k.Y - pl) < 0.3f && Math.Abs(k.VelY) < 0.02f) return RopeStatus.Landed;
+                if (k.Y > pl + 0.25f) intent.Up = true;
+                else if (k.Y + stop < pl - 0.05f) intent.Down = true;
+                return RopeStatus.Running;
+            }
             intent.Down = true;
             return RopeStatus.Running;
         }
@@ -324,6 +344,19 @@ public sealed class RopeClimb
         float grabAhead = k.Y + 1f - PlayerPhysics.HitboxHeightPx / 16f - 0.5f + Math.Max(0f, k.VelY) * 6f;
         intent.Down = k.VelY < SlowSlide && grabAhead < rb + 0.4f;
         return RopeStatus.Running;
+    }
+
+    /// <summary>The body columns' floor under feet row <paramref name="y"/> is a platform (no block).</summary>
+    private static bool PlatformUnder(ITileGrid g, int x0, int x1, int y)
+    {
+        bool plat = false;
+        for (int c = x0; c <= x1; c++)
+        {
+            var t = g.Get(c, y + 1);
+            if (t.IsSolid) return false;
+            plat |= t.Kind == TileKind.Platform;
+        }
+        return plat;
     }
 
     /// <summary>

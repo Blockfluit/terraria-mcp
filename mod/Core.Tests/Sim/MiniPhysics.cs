@@ -4,7 +4,7 @@ using LlmPlayer.Core.Nav;
 namespace LlmPlayer.Core.Tests.Sim;
 
 /// <summary>What the player holds while UseItem is pressed (the task picks it from the follower's current step).</summary>
-public enum SimTool { None, Pickaxe, Platform, Block, Axe }
+public enum SimTool { None, Pickaxe, Platform, Block, Axe, Rope }
 
 /// <summary>
 /// A small deterministic stand-in for vanilla player movement, written independently of the follower and of
@@ -80,7 +80,7 @@ public sealed class MiniPhysics
 
     /// <summary>Hitbox top-left (px) and velocity (px/tick).</summary>
     public float X, Y, VX, VY;
-    public int PickPower = 35, DigTicks = 30, Platforms = 100, Blocks = 0, PlatformUseTime = 10, TileBoost = -1;
+    public int PickPower = 35, DigTicks = 30, Platforms = 100, Blocks = 0, Ropes = 0, PlatformUseTime = 10, TileBoost = -1;
     /// <summary>Wood Platforms have no tileBoost (reach 3 rows below the feet); <see cref="TileBoost"/> is the pickaxe's.</summary>
     public int PlatformTileBoost = 0;
     public int Ticks { get; private set; }
@@ -702,7 +702,7 @@ public sealed class MiniPhysics
             }
             return;
         }
-        if (!c.UseItem || c.CursorTile is not { } t || !InReach(t, tool is SimTool.Platform or SimTool.Block ? PlatformTileBoost : TileBoost)) return;
+        if (!c.UseItem || c.CursorTile is not { } t || !InReach(t, tool is SimTool.Platform or SimTool.Block or SimTool.Rope ? PlatformTileBoost : TileBoost)) return;
         var info = _g.Get(t);
         switch (tool)
         {
@@ -754,6 +754,24 @@ public sealed class MiniPhysics
                 Blocks--;
                 Placed.Add(t);
                 _itemTime = PlatformUseTime;
+                return;
+            case SimTool.Rope:
+                // Vanilla: a rope tile goes into an empty cell with a block, platform or rope beside, above or below it
+                // (it isn't solid: into the body's cells too).
+                if (info.Kind != TileKind.Air || info.Occupied || info.Rope)
+                {
+                    if (!info.Rope) Misuse++;
+                    return;
+                }
+                if (_itemTime > 0 || Ropes <= 0) return;
+                bool held = false;
+                foreach (var (ax, ay) in new[] { (t.X - 1, t.Y), (t.X + 1, t.Y), (t.X, t.Y - 1), (t.X, t.Y + 1) })
+                    held |= _g.Get(ax, ay).IsStandable || _g.Get(ax, ay).Rope;
+                if (!held) return;
+                _g.Set(t.X, t.Y, new TileInfo(TileKind.Air, Occupied: true, Rope: true));
+                Ropes--;
+                Placed.Add(t);
+                _itemTime = 2;
                 return;
             default:
                 Misuse++;

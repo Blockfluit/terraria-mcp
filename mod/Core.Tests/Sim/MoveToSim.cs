@@ -328,6 +328,8 @@ public sealed class MoveToSim
             MoveKind.Dig => o.Current?.WorkTile is { } w && _g.Get(w).IsCactus ? SimTool.Axe : SimTool.Pickaxe,
             // Like BuildReserve.Pick (no reserve here): platforms first, then blocks.
             MoveKind.BuildPlatform or MoveKind.BuildDown => _sim.Platforms > 0 || _sim.Blocks <= 0 ? SimTool.Platform : SimTool.Block,
+            MoveKind.RopeDown => _follower.RopeWantsPickaxe ? SimTool.Pickaxe : SimTool.Rope,
+            MoveKind.Climb when _follower.RideWantsRope => SimTool.Rope,
             _ => SimTool.None,
         };
         Step(o.Intent, tool);
@@ -423,7 +425,7 @@ public sealed class MoveToSim
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         PlanLog.Add((job.Start, job.PlannedGoal, _partial));
         _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(_view, job.Start),
-            waterWalk: profile.WaterWalk, lavaWalk: profile.LavaWalk, hook: profile.Hook);
+            waterWalk: profile.WaterWalk, lavaWalk: profile.LavaWalk, hook: profile.Hook) { RopeItems = _options.AllowBuild ? profile.RopeCount : 0 };
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(_view, r.Steps);
         _ticksSincePlan = 0;

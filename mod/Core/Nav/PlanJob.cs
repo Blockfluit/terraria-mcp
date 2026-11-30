@@ -35,6 +35,8 @@ public sealed class PlanJob
     public TilePoint Start { get; }
     /// <summary>The movement profile this job plans with (the follower uses its water-walk flags).</summary>
     public MovementProfile Profile => _profile;
+    /// <summary>The options this job plans with (the follower: may it hang rope, build).</summary>
+    public PathOptions Options => _options;
     public TilePoint RequestedGoal { get; }
 
     /// <summary>Where the result's path ends up heading (the requested goal, or a partial target). Valid once done.</summary>

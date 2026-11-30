@@ -171,6 +171,7 @@ public static class DevSetupCommands
             Tasks.ExploreCavesTask.Memory.Clear(); // failed walks/shafts/tunnels remembered by explore/explore_caves
             Nav.TravelMemory.ForgetAll();
             Nav.ShaftColumns.Clear();
+            LlmPlayer.Core.Nav.RopeRideMemory.Current.Clear(); // rope rides that failed lately
         }
 
         // Reveal a rectangle of the map as if the player had seen it (a shaft dug in an earlier session: the game keeps
