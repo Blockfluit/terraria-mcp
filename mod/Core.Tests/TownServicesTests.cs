@@ -98,6 +98,32 @@ public class TownServicesTests
     }
 
     [Fact]
+    public void Sleep_TargetJustPassedIsNotASleepToTheNextCycle()
+    {
+        Assert.True(SleepRules.TryParseTarget("5:23", out int at523));
+        // 5:23 AM, until dawn: dawn was 53 min ago -> no sleep (the player #12 bug slept 5:23 AM -> 3:39 PM).
+        Assert.Equal(53 * 60, SleepRules.JustPassed(at523, 0));
+        Assert.Equal(0, SleepRules.TicksToSleep(at523, 0, next: false));
+        // next: true asks for the next dawn on purpose.
+        Assert.Equal(SleepRules.CycleTicks - 53 * 60, SleepRules.TicksToSleep(at523, 0, next: true));
+        // Exactly at the target: 0, or a full cycle with next.
+        Assert.Equal(0, SleepRules.TicksToSleep(0, 0, next: false));
+        Assert.Equal(SleepRules.CycleTicks, SleepRules.TicksToSleep(0, 0, next: true));
+        // 3:00 AM -> dawn is ahead: 1.5 h either way.
+        Assert.True(SleepRules.TryParseTarget("3:00", out int at3));
+        Assert.Null(SleepRules.JustPassed(at3, 0));
+        Assert.Equal(5400, SleepRules.TicksToSleep(at3, 0, next: false));
+        // Noon until dawn: dawn was 7.5 h ago -> a real sleep to the next dawn.
+        Assert.Equal(SleepRules.CycleTicks - 27000, SleepRules.TicksToSleep(27000, 0, next: false));
+        // Dusk + 2 h until dusk: just passed; until midnight from 9:30 PM: ahead.
+        Assert.Equal(0, SleepRules.TicksToSleep(SleepRules.DayTicks + 7200, SleepRules.DayTicks, next: false));
+        Assert.True(SleepRules.TryParseTarget("midnight", out int mid));
+        Assert.Equal(mid - (SleepRules.DayTicks + 7200), SleepRules.TicksToSleep(SleepRules.DayTicks + 7200, mid, next: false));
+        Assert.Equal("53 in-game minutes", SleepRules.Span(53 * 60));
+        Assert.Equal("1.5 in-game hours", SleepRules.Span(5400));
+    }
+
+    [Fact]
     public void Sleep_NoFastTimeReasons()
     {
         Assert.Null(SleepRules.NoFastTime(default));

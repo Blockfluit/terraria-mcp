@@ -1,0 +1,72 @@
+{
+ "name": "sleep: use_bed until dawn at 5:23 AM (dawn just passed) succeeds at once, no day-long sleep",
+ "why": "player #12: a run_plan retry of use_bed until dawn at 5:23 AM slept until 3:39 PM (to the NEXT dawn). Within 3 in-game hours after the target it must succeed at once with 'already past dawn'.",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "tile": "Beds"
+   }
+  ],
+  "time": "5:23",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   }
+  ],
+  "despawn": [
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false,
+  "invasion": "none"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 12,
+    "y": -1,
+    "sleep": true,
+    "until": "dawn"
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "result": {
+   "sleptSeconds": "<=0.5",
+   "targetReached": true
+  },
+  "alive": true,
+  "reason_contains": "already past dawn"
+ },
+ "print_result": true
+}
