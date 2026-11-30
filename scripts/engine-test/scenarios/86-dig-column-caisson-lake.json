@@ -1,0 +1,108 @@
+{
+ "name": "dig_column caisson: a 341-tile lake across the column (rows 20-30) is walled out with blocks, the column's water scooped with 2 buckets",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -22,
+   "y1": -16,
+   "x2": 22,
+   "y2": 72,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -20,
+   "y1": -14,
+   "x2": 20,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": 0,
+   "x2": 20,
+   "y2": 68,
+   "tile": "Stone"
+  },
+  {
+   "x1": -15,
+   "y1": 20,
+   "x2": 15,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -15,
+   "y1": 20,
+   "x2": 15,
+   "y2": 30,
+   "liquid": "water"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 2
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dig_column",
+   "params": {
+    "x": 0,
+    "to_y": 50,
+    "liquid": "caisson"
+   },
+   "timeout_s": 600
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 50,
+   "tol": 1
+  },
+  "result": {
+   "reached": true,
+   "bodyMinX": ">=0",
+   "wallBlocks": ">=20",
+   "leftInColumn": "<=0"
+  }
+ }
+}
