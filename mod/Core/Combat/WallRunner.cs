@@ -30,7 +30,10 @@ public sealed class WallRunner
     public const float LeadTicks = 60f;
 
     /// <summary>The player's top run speed without accessories (tiles/tick, 3 px/tick): a wall at least this fast
-    /// (below 10% life, 17 mph) gains on the player anyway, so it runs all the time.</summary>
+    /// (below 10% life, 17 mph) gains on the player anyway, so it runs all the time. With run boots (Hermes Boots:
+    /// 6 px/tick) the caller passes the real top speed: such a player still outruns the wall at 17 mph and must keep
+    /// stopping to shoot (seen in the engine with the real kit: below 10% it ran the whole bridge, 350 tiles ahead and
+    /// out of sight, never shooting, and died at the bridge's end).</summary>
     public const float PlayerRunSpeed = 3f / 16f;
 
     private bool _running;
@@ -77,13 +80,15 @@ public sealed class WallRunner
     /// is down to the start gap again, so the player is never a standing target (eye lasers fly at where the player
     /// is when they are fired).</param>
     /// <param name="canToward">A step toward the wall is allowed (kite only).</param>
-    public int Plan(in EnemyMotion wall, float playerCx, bool canAway, bool keepMoving = false, bool canToward = true)
+    /// <param name="playerSpeed">The player's top ground speed (tiles/tick, run boots included).</param>
+    public int Plan(in EnemyMotion wall, float playerCx, bool canAway, bool keepMoving = false, bool canToward = true,
+        float playerSpeed = PlayerRunSpeed)
     {
         int dir = Direction(wall, playerCx);
         if (dir == 0) return 0;
         float gap = GapOf(wall, dir, playerCx), speed = MathF.Abs(wall.VX);
         float start = StartGap(speed);
-        if (gap < start || speed >= PlayerRunSpeed * 0.95f) _running = true;
+        if (gap < start || speed >= MathF.Max(playerSpeed, PlayerRunSpeed) * 0.95f) _running = true;
         else if (gap >= start + Band) _running = false;
         if (_running) return canAway ? dir : 0;
         return keepMoving && canToward && gap > start + 1f ? -dir : 0;
