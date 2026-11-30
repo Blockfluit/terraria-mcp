@@ -1,4 +1,5 @@
 using LlmPlayer.Observe;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ModLoader;
@@ -22,6 +23,14 @@ public sealed class DevGodPlayer : ModPlayer
     private static bool? _testInstance;
     private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt;
     private static readonly Dictionary<string, int> HitsBy = new();
+    // Kill time per hostile type: the tick each NPC slot was first seen (fair vision) and the seconds from then to its
+    // death; the hostile projectiles that came near the body (per type, distinct projectiles) and how many hit; lava entries.
+    private static readonly (int Type, uint Tick)[] _firstSeen = new (int, uint)[Main.maxNPCs];
+    private static readonly Dictionary<string, List<double>> _killSeconds = new();
+    private static readonly Dictionary<string, HashSet<int>> _shotsNear = new();
+    private static readonly Dictionary<string, int> _shotHits = new();
+    private static int _lavaEntries;
+    private static bool _wasInLava;
     /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
     private static readonly List<object> _lastHits = new();
 
@@ -32,6 +41,12 @@ public sealed class DevGodPlayer : ModPlayer
         _hits = _saves = _worstHit = _kills = 0;
         _damageTaken = _bossDamage = _ticks = _damageDealt = _hittableTicks = _useTicks = _burningTicks = _onFireTicks = _lavaTicks = 0;
         HitsBy.Clear();
+        Array.Clear(_firstSeen);
+        _killSeconds.Clear();
+        _shotsNear.Clear();
+        _shotHits.Clear();
+        _lavaEntries = 0;
+        _wasInLava = false;
         _potionsAtReset = LlmPlayer.Tasks.Reflexes.PotionsUsed;
         _dodgesAtReset = LlmPlayer.Tasks.Reflexes.Dodges;
         _fireAlertsAt = LlmPlayer.Tasks.Reflexes.FireAlerts;
@@ -71,7 +86,74 @@ public sealed class DevGodPlayer : ModPlayer
         OnFireTicks = _onFireTicks,
         LavaTicks = _lavaTicks,
         LastHits = _lastHits.ToArray(),
+        // "Fire Imp 3 x 4.2 s" = 3 killed, a mean 4.2 s from first seen to dead (still alive and seen: "+1 alive").
+        KillTimes = _killSeconds.Count == 0 && !AnySeenAlive() ? null : string.Join(", ", KillTimeParts()),
+        // "Burning Sphere 5/12" = 5 of the 12 that came within 4 tiles of the body hit it.
+        ShotsNear = _shotsNear.Count == 0 ? null
+            : string.Join(", ", _shotsNear.OrderByDescending(kv => kv.Value.Count).Select(kv => $"{kv.Key} {_shotHits.GetValueOrDefault(kv.Key)}/{kv.Value.Count}")),
+        LavaEntries = _lavaEntries,
     };
+
+    private static bool AnySeenAlive()
+    {
+        for (int i = 0; i < Main.maxNPCs; i++)
+            if (_firstSeen[i].Tick != 0 && Main.npc[i].active && Main.npc[i].type == _firstSeen[i].Type) return true;
+        return false;
+    }
+
+    private static IEnumerable<string> KillTimeParts()
+    {
+        var alive = new Dictionary<string, int>();
+        for (int i = 0; i < Main.maxNPCs; i++)
+            if (_firstSeen[i].Tick != 0 && Main.npc[i].active && Main.npc[i].type == _firstSeen[i].Type)
+                alive[Main.npc[i].TypeName] = alive.GetValueOrDefault(Main.npc[i].TypeName) + 1;
+        foreach (var name in _killSeconds.Keys.Union(alive.Keys).OrderBy(n => n))
+        {
+            var ks = _killSeconds.GetValueOrDefault(name);
+            string part = ks is { Count: > 0 } ? $"{name} {ks.Count} x {Math.Round(ks.Average(), 1)} s" : $"{name} 0";
+            if (alive.GetValueOrDefault(name) is var a and > 0) part += $" +{a} alive";
+            yield return part;
+        }
+    }
+
+    /// <summary>An NPC died (any killer): its time from first seen to death, if it was seen.</summary>
+    public static void NoteDeath(NPC npc)
+    {
+        if (npc.whoAmI < 0 || npc.whoAmI >= Main.maxNPCs) return;
+        var (type, tick) = _firstSeen[npc.whoAmI];
+        _firstSeen[npc.whoAmI] = default;
+        if (tick == 0 || type != npc.type || npc.townNPC || npc.friendly || Main.GameUpdateCount < tick) return;
+        // A worm's body/tail segment dies with its head: only the head (or a lone NPC) counts.
+        if (npc.realLife >= 0 && npc.realLife != npc.whoAmI) return;
+        if (!_killSeconds.TryGetValue(npc.TypeName, out var l)) _killSeconds[npc.TypeName] = l = new List<double>();
+        l.Add((Main.GameUpdateCount - tick) / 60.0);
+    }
+
+    private static void TrackSight(Player p)
+    {
+        var screen = Visibility.Screen;
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            var n = Main.npc[i];
+            if (!n.active) { _firstSeen[i] = default; continue; }
+            if (n.friendly || n.townNPC || n.lifeMax <= 5) continue;
+            if (n.realLife >= 0 && n.realLife != i) continue;
+            if (_firstSeen[i].Tick != 0 && _firstSeen[i].Type == n.type) continue;
+            if (Visibility.IsEntityVisible(n, screen, p)) _firstSeen[i] = (n.type, Main.GameUpdateCount == 0 ? 1u : Main.GameUpdateCount);
+        }
+        var c = p.Center;
+        foreach (var pr in Main.projectile)
+        {
+            if (!pr.active || !pr.hostile || pr.damage <= 0) continue;
+            if (Vector2.Distance(pr.Center, c) > 4f * 16f) continue;
+            string name = Lang.GetProjectileName(pr.type).Value;
+            if (!_shotsNear.TryGetValue(name, out var set)) _shotsNear[name] = set = new HashSet<int>();
+            set.Add(pr.identity);
+        }
+        bool lava = p.lavaWet;
+        if (lava && !_wasInLava) _lavaEntries++;
+        _wasInLava = lava;
+    }
 
     public override void OnEnterWorld()
     {
@@ -113,6 +195,14 @@ public sealed class DevGodPlayer : ModPlayer
             : src.SourceProjectileType > 0 ? "projectile " + Lang.GetProjectileName(src.SourceProjectileType).Value
             : "other";
         HitsBy[by] = HitsBy.GetValueOrDefault(by) + 1;
+        if (src.SourceProjectileType > 0)
+        {
+            string pn = Lang.GetProjectileName(src.SourceProjectileType).Value;
+            _shotHits[pn] = _shotHits.GetValueOrDefault(pn) + 1;
+            // A hit by a shot never seen near (spawned inside the body): count it as near too.
+            if (!_shotsNear.TryGetValue(pn, out var set)) _shotsNear[pn] = set = new HashSet<int>();
+            if (src.SourceProjectileLocalIndex >= 0 && src.SourceProjectileLocalIndex < Main.maxProjectiles) set.Add(Main.projectile[src.SourceProjectileLocalIndex].identity);
+        }
         if (_lastHits.Count >= 10) _lastHits.RemoveAt(0);
         _lastHits.Add(new
         {
@@ -143,6 +233,7 @@ public sealed class DevGodPlayer : ModPlayer
         }
         // Uptime (test instances only: it scans every NPC each tick): an independent "could a hit land now" check.
         _testInstance ??= FastDevSystem.Gate().Allowed;
+        if (_testInstance == true && !Player.dead) TrackSight(Player);
         if (_testInstance == true && HittableNow(Player))
         {
             _hittableTicks++;

@@ -784,5 +784,9 @@ public sealed class CombatContactTracker : ModPlayer
 /// <summary>Records NPC deaths so an attack can tell "killed" from "despawned".</summary>
 public sealed class CombatKillTracker : GlobalNPC
 {
-    public override void OnKill(NPC npc) => CombatKit.RecordKill(npc);
+    public override void OnKill(NPC npc)
+    {
+        CombatKit.RecordKill(npc);
+        Dev.DevGodPlayer.NoteDeath(npc);
+    }
 }
