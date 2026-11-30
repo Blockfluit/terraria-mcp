@@ -477,8 +477,10 @@ public sealed class BossMovement
                 crossing, flying: true, hover: fd.Hover);
         }
 
+        // The ceiling and walls around the body: under a low ceiling a jump gains nothing, so the forecast must not
+        // count on it (seen: Queen Bee fought from a 4-tall nook, 20 of 44 dodges still ended in a hit).
         var d = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, climb, floor,
-            safeL, safeR, dropFloor, i.Others, leftOk, rightOk));
+            safeL, safeR, dropFloor, i.Others, leftOk, rightOk, Space: BodySpace.Scan(i.Grid, me)));
 
         return d.Evading
             ? Finish(i, me, d.Dir, d.Jump, d.Drop, true, d.Started, fire, dist, cornered, crossing)

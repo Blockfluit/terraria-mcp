@@ -225,6 +225,33 @@ public class BossMovementTests
     }
 
     [Fact]
+    public void Hold_JumpsALevelCharge_ButNotUnderALowCeiling()
+    {
+        // Queen Bee's charge: level with the player, 12 px/tick. Open air: the dodge is a jump.
+        var boss = new EnemyMotion(58f, 23.7f, 2f, 2f, -12f / 16f, 0f);
+        var open = new BossMovement().Tick(new BossMoveInputs(Standing(40, 24), Flat(), null, boss, null, WeaponStyle.Ranged, 15f, true, true,
+            Strategy: AttackStrategy.Hold));
+        Assert.True(open.Evading && open.Jump, $"{open}");
+        // A 4-tall nook (ceiling 1 row above the head): a jump only bumps the head, so the forecast doesn't count on it.
+        var low = new GridBuilder(80, 30).Fill(0, 25, 79, 29, '#').Fill(0, 0, 79, 20, '#').Parse().Grid;
+        var d = new BossMovement().Tick(new BossMoveInputs(Standing(40, 24), low, null, boss, null, WeaponStyle.Ranged, 15f, true, true,
+            Strategy: AttackStrategy.Hold));
+        Assert.False(d.Jump, $"{d}");
+        Assert.InRange(BodySpace.Scan(low, Standing(40, 24)).Headroom(25f)!.Value, 1f, 1.5f);
+        Assert.Null(BodySpace.Scan(Flat(), Standing(40, 24)).Headroom(25f));
+    }
+
+    [Fact]
+    public void CrampedSpot_WarnsUnderALowCeilingWithoutADropPlatform()
+    {
+        Assert.Null(BossFacts.CrampedSpot(null, false));          // open air above
+        Assert.Null(BossFacts.CrampedSpot(5.4f, false));          // room for a full jump
+        Assert.Null(BossFacts.CrampedSpot(1.4f, true));           // a platform to drop through
+        Assert.Contains("CRAMPED", BossFacts.CrampedSpot(1.4f, false));
+        Assert.Contains("1 rows above", BossFacts.CrampedSpot(1.4f, false));
+    }
+
+    [Fact]
     public void Brakes_BeforeSlidingPastAnArenaEdge()
     {
         var a = new ArenaBounds(10, 40);

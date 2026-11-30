@@ -69,6 +69,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private int _id, _type;
     private string _targetName = "";
     private bool _enrageNoted;
+    private bool _crampedNoted;
+    private string? _cramped;
     private uint _targetSince, _lastSeen;
     private MoveToTask? _move;
     private int _moveFailures;
@@ -847,7 +849,18 @@ public sealed class AttackTask : IGameTask<GameCtx>
             _enrageNoted = true;
             RecentEvents.Add("attack: " + enrage);
         }
+        // A spot too low to jump her level charges (the two instance-0 losses were fought from a nook under the hive).
+        if (npc.type == NPCID.QueenBee && k.OnGround)
+        {
+            _cramped = BossFacts.CrampedSpot(BodySpace.Scan(ctx.Grid, k).Headroom(k.Y + 1f), float.IsFinite(DropThrough.FloorBelow(ctx.Grid, k)));
+            if (_cramped != null && !_crampedNoted)
+            {
+                _crampedNoted = true;
+                RecentEvents.Add("attack: " + _cramped);
+            }
+        }
         Progress = (enrage != null ? "ENRAGED (not in the Underground Jungle)! " : "")
+            + (_cramped != null ? "CRAMPED (low ceiling, her charges can't be jumped here)! " : "")
             + $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax}), {d.DistTiles:0} tiles"
             + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)")
             + $", {_loadout.Label(p)}" + (ammo is { } a ? $" ({a} ammo)" : "") + $", {Strategies.Name(strategy)}"

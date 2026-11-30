@@ -238,6 +238,11 @@ public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxR
     public float MinLeftOrOpen => Known ? MinLeft : float.NegativeInfinity;
     public float MaxRightOrOpen => Known ? MaxRight : float.PositiveInfinity;
 
+    /// <summary>Free rows between the top of a body whose feet are at <paramref name="bottom"/> (tiles) and the
+    /// ceiling; null when no ceiling is known within <see cref="ScanUp"/> rows.</summary>
+    public float? Headroom(float bottom) =>
+        Known && float.IsFinite(Ceiling) ? bottom - PlayerPhysics.HitboxHeightPx / 16f - Ceiling : null;
+
     public static readonly BodySpace Open = new(float.NegativeInfinity, float.NegativeInfinity, float.PositiveInfinity);
 
     /// <summary>Head room (up to <see cref="ScanUp"/> rows above the head, over the hitbox's columns) and the nearest
