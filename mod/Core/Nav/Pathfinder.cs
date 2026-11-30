@@ -1170,6 +1170,9 @@ public static class Pathfinder
             if ((f & TileCache.Block) == 0) return 0;
             if (_recentDigs.Count > 0 && RecentlyDug(x, y)) return 0; // mined earlier on this path
             if (!_canDig || (f & TileCache.Diggable) == 0) return -1;
+            // Never dig a block above the own head that holds sand/silt/slush: the stack on it falls onto the body and
+            // buries it (Suffocation, 20 life/s; a death in play). Beside the body the stack only refills the hole.
+            if (y < _sy - 2 && x >= _sx && x <= _sx + 1 && _t.Falling(x, y - 1)) return -1;
             var p = new TilePoint(x, y);
             if (!_digs.Contains(p)) _digs.Add(p);
             return 1;
@@ -1228,6 +1231,7 @@ public static class Pathfinder
                 // Mid-air (e.g. the start while jumping): the only thing that can happen is falling. A start hanging on a
                 // rope (a ride that was interrupted) may also ride on; a body hanging on its hook may hook on.
                 if (ni == 0) Climb(ni, x, y, builds, hanging: true);
+                if (ni == 0) RopeExtend(ni, x, y, builds);
                 if (ni == 0 ? _o.StartHook != null : n.Kind == MoveKind.HookHang) Hooks(ni, x, y, builds, hanging: true);
                 if (FallScan(x, y, out int ly, out bool lq) && (lq || FallOk(ly - y)))
                     Add(ni, x, ly, builds, false, FallCost(ly - y), MoveKind.Fall);
@@ -1467,7 +1471,20 @@ public static class Pathfinder
                 if ((af & TileCache.Stand) == 0 || (af & TileCache.Surface) != 0) continue;
                 if (!FallScan(tx, y, out int ly, out bool lq) || lq) continue;
                 int d = ly - y;
-                if (FallOk(d) || d + 3 > _p.RopeCount) continue; // the plain fall covers it / not enough rope
+                if (FallOk(d)) continue; // the plain fall covers it
+                // A rope already hanging in one of the drop's two columns is this drop's rope: hang on to it (above its
+                // top, below its end), never a new one beside it. The far column only when its rope starts near enough
+                // to be rigged up from (each new tile held by the one below).
+                int far = dx > 0 ? tx + 1 : tx;
+                if (!RopeIn(col, y - 2, ly) && RopeTopIn(far, y - 2, ly) is int ft && ft <= y + RigFarRows) col = far;
+                // A rope one column further across the same hole (a 3-wide hole's far column) is the drop's rope too: no
+                // new one here (a Climb rides it).
+                int beyond = dx > 0 ? tx + 2 : tx - 1;
+                if (!RopeIn(col, y - 2, ly) && (_t.F(beyond, y + 1) & TileCache.Block) == 0 && RopeIn(beyond, y - 2, ly)) continue;
+                int need = 0;
+                for (int r = y - 2; r <= ly; r++)
+                    if (!_t.Rope(col, r)) need++;
+                if (need > _p.RopeCount) continue; // not enough rope
                 bool ok = true;
                 for (int r = y - 2; r <= ly && ok; r++)
                 {
@@ -1481,6 +1498,52 @@ public static class Pathfinder
                 if (!ok) continue;
                 Add(ni, tx, ly, builds, false, RopeBase + RopePerRow * d, MoveKind.RopeDown, wx: col, wy: ly, hasWork: true);
             }
+        }
+
+        /// <summary>
+        /// The start hangs on a rope that ends over a drop (a ride that stopped there; seen in play: a rope ending 25+ rows
+        /// over the floor was a dead end): with rope in the inventory, hang it on below the rope's end down to the known
+        /// dry floor under the hanging body and slide down (a RopeDown step the follower starts from the hang). Every
+        /// cell on the way known plain air; one rope per row from the rope's end to the landing's feet row.
+        /// </summary>
+        private void RopeExtend(int ni, int x, int y, int builds)
+        {
+            if (_p.RopeCount <= 0 || !_o.AllowBuild) return;
+            for (int col = x; col <= x + 1; col++)
+            {
+                int probe = int.MinValue;
+                for (int r = y - 3; r <= y - 2 && probe == int.MinValue; r++)
+                    if (RopeCell(col, r)) probe = r;
+                if (probe == int.MinValue) continue;
+                int rb = probe;
+                while (rb - probe < MaxClimbRun && RopeCell(col, rb + 1)) rb++;
+                int ly = int.MinValue;
+                for (int f = y + 1; f - y <= MaxClimbRun; f++)
+                {
+                    if (!RideCell(x, f)) break;
+                    if (HasSupport(x, f)) { ly = f; break; }
+                }
+                if (ly == int.MinValue || ly <= rb) continue; // no known floor / the rope reaches it (Climb rides it)
+                if (ly - rb > _p.RopeCount) continue;
+                bool free = true;
+                for (int r = rb + 1; r <= ly && free; r++)
+                    free = (_t.F(col, r) & (TileCache.Plat | TileCache.Occupied)) == 0;
+                if (!free) continue;
+                Add(ni, x, ly, builds, false, RopeBase + RopePerRow * (ly - y), MoveKind.RopeDown, wx: col, wy: ly, hasWork: true);
+                return;
+            }
+        }
+
+        /// <summary>Rows under the stand a rope in the drop's far column may start at and still be rigged up from.</summary>
+        private const int RigFarRows = 4;
+
+        private bool RopeIn(int col, int from, int to) => RopeTopIn(col, from, to) != null;
+
+        private int? RopeTopIn(int col, int from, int to)
+        {
+            for (int r = from; r <= to; r++)
+                if (_t.Rope(col, r)) return r;
+            return null;
         }
 
         /// <summary>Cost of a Climb step: grabbing and getting off, per row ridden up / down (vanilla: ~4-7 px/tick up,
@@ -1501,6 +1564,16 @@ public static class Pathfinder
                     if (InSource(c, r)) continue;
                     if ((_t.F(c, r) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown)) != 0) return false;
                 }
+            return true;
+        }
+
+        /// <summary><see cref="RideCell"/> without the start body's exemption: the cells of a hang column next to the one
+        /// the start was read as (which may be the wall beside the rope).</summary>
+        private bool HangCell(int x, int y)
+        {
+            for (int r = y - 2; r <= y; r++)
+                for (int c = x; c <= x + 1; c++)
+                    if ((_t.F(c, r) & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown)) != 0) return false;
             return true;
         }
 
@@ -1532,20 +1605,24 @@ public static class Pathfinder
                 rb = RopeRide.BottomAcrossGaps(r => RopeCell(c0, r), rb, MaxClimbRun);
                 for (int h = col - 1; h <= col; h++)
                 {
-                    if (hanging ? h != x : Math.Abs(h - x) > 2) continue;
+                    // Hanging: the body's column is read from a hitbox that may sit between two columns (centred on the
+                    // rope its left edge is at col - 0.125: it rounds to col or col - 1 by the column's parity), so both
+                    // hang columns are tried; one inside a wall is dropped in ClimbFrom.
+                    if (hanging ? Math.Abs(h - x) > 1 : Math.Abs(h - x) > 2) continue;
                     // The follower reads the rope's column back from the hanging body (RopeRide.RopeColumn): rope in the
                     // column right of the body means the body leans left onto it, so a body leaning right needs none there.
                     if (h == col && (RopeCell(col + 1, probe) || RopeCell(col + 1, probe - 1) || RopeCell(col + 1, probe + 1))) continue;
-                    ClimbFrom(ni, x, y, builds, col, h, rt, rb, built);
+                    ClimbFrom(ni, x, y, builds, col, h, rt, rb, built, hanging);
                 }
             }
         }
 
-        private void ClimbFrom(int ni, int x, int y, int builds, int col, int h, int rt, int rb, bool built)
+        private void ClimbFrom(int ni, int x, int y, int builds, int col, int h, int rt, int rb, bool built, bool hanging = false)
         {
-            // Walk over to the hanging spot at this height.
+            // Walk over to the hanging spot at this height (a hanging start is there already: its own cells must be open).
             int sd = Math.Sign(h - x);
-            for (int xx = x; xx != h; xx += sd)
+            if (hanging && !HangCell(h, y)) return;
+            for (int xx = x; !hanging && xx != h; xx += sd)
                 if (!RideCell(xx + sd, y)) return;
             // The grab: at once (the rope is at the grab row), or after falling until the grab row meets the rope's top.
             int enter = Math.Max(y, rt + 3);
@@ -1558,7 +1635,10 @@ public static class Pathfinder
             // A grab that needs a fall (the rope's top is below the grab row) can be missed (the centre must be over the
             // rope's column while falling): only where a miss still lands within a safe fall. Instance 0: a walk off a
             // shaft's rim onto such a rope missed it and fell to death at full life.
-            if (!HasSupport(h, y) && !SafeLanding(h, y))
+            // (Not for a start that already hangs on the rope: nothing to miss. Seen in the engine and in play: a body
+            // caught on a rope over a fatal drop, leaning a little off the hang spot, had no Climb at all and move_to
+            // sat there "stuck: no progress" - the hang read as a dead end.)
+            if (!hanging && !HasSupport(h, y) && !SafeLanding(h, y))
             {
                 // No floor under the hanging body and a miss is fatal: its centre must be over the rope's column before
                 // the body leaves the edge (vanilla grabs only there; a little steering in the air allowed).
@@ -2495,7 +2575,7 @@ public static class Pathfinder
         private readonly int _x0, _y0, _w, _h, _pick;
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly ushort[] _f;
-        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid.</summary>
+        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid, 8 = falling block.</summary>
         private readonly byte[] _extra;
         /// <summary>A cobweb was classified (<see cref="Web"/> can only be true then).</summary>
         public bool AnyWeb { get; private set; }
@@ -2531,6 +2611,14 @@ public static class Pathfinder
             if (!TryIndex(x, y, out int i)) return _g.Get(x, y).ThinLiquid;
             if (_f[i] == 0) F(x, y);
             return (_extra[i] & 4) != 0;
+        }
+
+        /// <summary>A falling block (<see cref="TileInfo.Falling"/>: sand, silt, slush). Cached like <see cref="Hot"/>.</summary>
+        public bool Falling(int x, int y)
+        {
+            if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Falling;
+            if (_f[i] == 0) F(x, y);
+            return (_extra[i] & 8) != 0;
         }
 
         public bool Hot(int x, int y)
@@ -2657,7 +2745,7 @@ public static class Pathfinder
             {
                 var t = _g.Get(x, y);
                 _f[i] = b = Classify(t, x, y);
-                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0));
+                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0) | (t.Falling ? 8 : 0));
                 if (t.Web) AnyWeb = true;
             }
             return b;

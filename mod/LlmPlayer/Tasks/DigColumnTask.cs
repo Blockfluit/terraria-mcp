@@ -277,7 +277,7 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         for (int y = here.Y + 1; y <= here.Y + 8; y++)
             for (int c = _x; c < _x + _w; c++) pending.Add(new TilePoint(c, y));
         var keep = new HashSet<TilePoint>();
-        for (int y = here.Y - 8; y <= here.Y + 8; y++) keep.Add(new TilePoint(_x, y));
+        for (int y = here.Y - 8; y <= here.Y + 8; y++) keep.Add(new TilePoint(RopeCol(ctx.Grid, here), y));
         var spot = TorchPlanner.BestSpot(ctx.Grid, TorchCellAt, here, reach, focus, pending, keep);
         if (spot is not { } s) return false;
         _work = new PlaceTask(p, slot, s);
@@ -287,9 +287,18 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
         return true;
     }
 
+    /// <summary>The column kept free for the rope: the one that already holds a rope (RopeLookup; an older shaft's rope in
+    /// the column's right half), else the left one. Torches never go there.</summary>
+    private int? _ropeCol;
+    private int RopeCol(ITileGrid g, TilePoint here)
+    {
+        if (RopeLookup.InBody(g, here) is { } f) _ropeCol = f.Col;
+        return _ropeCol ?? _x;
+    }
+
     private TorchCell TorchCellAt(TilePoint t)
     {
-        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorch.Contains(t) || t.X == _x) return new TorchCell(false, false);
+        if (!WorldGen.InWorld(t.X, t.Y, 2) || _badTorch.Contains(t) || t.X == (_ropeCol ?? _x)) return new TorchCell(false, false);
         var tile = Main.tile[t.X, t.Y];
         bool free = (!tile.HasTile || Main.tileCut[tile.TileType]) && tile.LiquidAmount == 0;
         return new TorchCell(free, tile.WallType != WallID.None);
@@ -344,13 +353,16 @@ public sealed class DigColumnTask : IGameTask<GameCtx>
             if (info.Kind == TileKind.Platform) continue;
             if (info.Kind != TileKind.Solid || info.Protected || info.PickPowerRequired > power) return false;
         }
-        if (!ctx.Grid.Get(here.X - 1, here.Y).IsSolid || !ctx.Grid.Get(here.X - 1, here.Y - 1).IsSolid) return false;
+        // A rope already in one of the column's two columns is the drop's rope (RopeLookup): never a new one beside it.
+        var found = RopeLookup.InBody(ctx.Grid, here);
+        int col = found?.Col ?? here.X;
+        if (found == null && (!ctx.Grid.Get(here.X - 1, here.Y).IsSolid || !ctx.Grid.Get(here.X - 1, here.Y - 1).IsSolid)) return false;
         bool Free(int x, int y) => ctx.Grid.Get(x, y) is { Kind: TileKind.Air, Occupied: false } or { Rope: true };
-        for (int y = here.Y - 2; y <= here.Y; y++) if (!Free(here.X, y)) return false;
-        int top = Free(here.X, here.Y - 3) ? here.Y - 3 : here.Y - 2;
+        for (int y = here.Y - 2; y <= here.Y; y++) if (!Free(col, y)) return false;
+        int top = Free(col, here.Y - 3) ? here.Y - 3 : here.Y - 2;
         int maxRows = Math.Min(ropes - (here.Y - top + 1), _toY - here.Y + 40);
         int slot = HeldItemLease.RopeSlot(p);
-        _rope = new RopeClimb(here.X, here.Y, top, here.Y, null, maxRows, here.X + 0.15f, grabWithUp: true,
+        _rope = new RopeClimb(col, here.Y, top, here.Y, null, maxRows, col == here.X ? here.X + 0.15f : here.X + 0.6f, grabWithUp: true,
             ToolReach.Of(p, slot) ?? ReachSpec.Vanilla(0), floor) { PlatformsOk = HeldItemLease.PlatformCount(p) >= 2 };
         _ropeFrom = here;
         _ropesBefore = ropes;

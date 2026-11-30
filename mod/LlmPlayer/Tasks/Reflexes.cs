@@ -222,7 +222,10 @@ public static class Reflexes
         if (d.QuickHeal) QuickHeal(p);
         if (d.DefendEnded) EndDefense(p);
         if (d.SurfaceEnded) EndSurfacing(p);
-        NotePause(task, d.Surface ? "surfacing for air" : Fire.Lighting || Fire.Retreating ? "under fire" : d.Defend ? "auto-defend" : null,
+        // Buried (sand/silt/slush in the body: Suffocation, 20 life/s): dig out and step clear, over every task.
+        bool buried;
+        using (Observe.Perf.Measure("reflex.unbury")) buried = UnburyTick(p, task, d.Surface);
+        NotePause(task, d.Surface ? "surfacing for air" : buried ? "digging out (buried)" : Fire.Lighting || Fire.Retreating ? "under fire" : d.Defend ? "auto-defend" : null,
             Fire.Lighting || Fire.Retreating ? CombatKit.LastShotHit.Name : threat?.GivenOrTypeName ?? nearestName);
         if (d.Surface)
         {
@@ -231,12 +234,20 @@ public static class Reflexes
             SurfaceFire(p, phase, threat);
             return true;
         }
+        if (buried)
+        {
+            StopFire();
+            return true;
+        }
+        // The two fall rescues are one decision (FallRescueChoice): the rope catch or the hook, never taking turns.
+        var rescueWay = FallRescueWay.None;
+        using (Observe.Perf.Measure("reflex.fall_rescue")) rescueWay = FallRescueDecide(p);
         // Falling to death past a rope (a missed grab, a rope that ended, knocked off): steer onto it and hold Up.
         using (Observe.Perf.Measure("reflex.rope_catch"))
-            if (RopeCatchTick(p, task)) return true;
+            if (RopeCatchTick(p, task, rescueWay != FallRescueWay.Hook)) return true;
         // Falling to death / into lava, or in lava, with a grappling hook equipped: hook the nearest bridge tile in reach.
         using (Observe.Perf.Measure("reflex.grapple"))
-            if (GrappleTick(p, task)) return true;
+            if (GrappleTick(p, task, rescueWay != FallRescueWay.Rope)) return true;
         // In a lava sea with lava immunity (knocked off the hellbridge): walk out (pillar up) onto dry ground.
         using (Observe.Perf.Measure("reflex.lava_escape"))
             if (phase != TaskPhase.Busy && LavaEscapeTick(p, task)) return true;
@@ -1091,6 +1102,136 @@ public static class Reflexes
             $"reflex: no way to swim up from ({body.X},{body.Y}): building/digging out toward ({goal.X},{goal.Y})");
     }
 
+    // ---- buried: dig out ---------------------------------------------------------------------------------------
+
+    private static bool _unburying;
+    private static int _unburyMined, _unburyDir, _unburyTicks, _unburyClear, _unburyLife, _rockTicks, _unburyLeft, _unburyRight;
+    private static TilePoint? _unburyTarget;
+    private static HeldItemLease _unburyLease = new();
+    /// <summary>Ticks a non-falling block has to sit in the body before it counts as buried (falling blocks: at once).</summary>
+    private const int RockTicks = 30;
+    /// <summary>Longest walk clear of the fallen columns once nothing is in the body any more.</summary>
+    private const int UnburyClearTicks = 90;
+    /// <summary>Dig-outs started / blocks mined out of the body since the game started.</summary>
+    public static int Unburies { get; private set; }
+    public static int UnburyTiles { get; private set; }
+
+    /// <summary>A full solid block inside the hitbox (raw read of the body's own tiles: the cheap per-tick check).</summary>
+    private static bool SolidInBody(BodyTiles b)
+    {
+        for (int y = b.Top; y <= b.Bottom; y++)
+            for (int x = b.Left; x <= b.Right; x++)
+                if (WorldGen.InWorld(x, y) && Main.tile[x, y] is { HasTile: true, IsActuated: false } t
+                    && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType]) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Buried (<see cref="Unbury"/>): sand, silt or slush came down into the body (Suffocation: 20 life/s while the hitbox
+    /// is in one; a death in play, 391 life in ~20 s with nothing reacting), or the body sits in other blocks for a
+    /// while. Mine the blocks in the body with the best pickaxe (the head's row first), walk out toward the open side
+    /// and on until clear of the columns that fell. Over every task and when idle; only surfacing comes first.
+    /// True while it owns the controls.
+    /// </summary>
+    private static bool UnburyTick(Player p, IGameTask<GameCtx>? task, bool surfacing)
+    {
+        if (surfacing || p.dead || p.mount.Active)
+        {
+            if (_unburying) EndUnbury(p, "interrupted");
+            _rockTicks = 0;
+            return false;
+        }
+        var b = Unbury.Body(p.position.X, p.position.Y, p.width, p.height);
+        if (!_unburying && !SolidInBody(b))
+        {
+            _rockTicks = 0;
+            return false;
+        }
+        var grid = new Observe.GameTileGrid(p);
+        int pick = HeldItemLease.PickPower(p);
+        _rockTicks = Unbury.Inside(grid, b, includeRock: true).Count > 0 ? Math.Min(_rockTicks + 1, RockTicks) : 0;
+        var step = Unbury.Decide(grid, b, pick, includeRock: _rockTicks >= RockTicks, _unburyMined, _unburyDir);
+        if (_unburyTarget is { } was && !(Main.tile[was.X, was.Y].HasTile && Main.tileSolid[Main.tile[was.X, was.Y].TileType]))
+        {
+            _unburyMined++;
+            UnburyTiles++;
+            _unburyTarget = null;
+        }
+        if (!step.Buried)
+        {
+            if (!_unburying) return false;
+            // Free: walk on until clear of the columns the blocks fell into (more may follow), on a floor only.
+            bool under = b.Left <= _unburyRight && b.Right >= _unburyLeft;
+            if (_unburyDir != 0 && under && ++_unburyClear <= UnburyClearTicks && SideWalkable(grid, b, _unburyDir, pick))
+            {
+                ControlState.Pending = new ControlIntent { Left = _unburyDir < 0, Right = _unburyDir > 0 };
+                return true;
+            }
+            EndUnbury(p, "free");
+            return false;
+        }
+        if (!_unburying)
+        {
+            _unburying = true;
+            _unburyMined = _unburyDir = _unburyTicks = _unburyClear = 0;
+            _unburyTarget = null;
+            _unburyLife = p.statLife;
+            _unburyLeft = b.Left;
+            _unburyRight = b.Right;
+            Unburies++;
+            Report(new { Kind = "unbury", Tiles = step.Inside, step.Suffocating, Life = p.statLife, X = b.Left, Y = b.Bottom, Paused = task?.Name },
+                $"reflex: buried ({step.Inside} block{(step.Inside == 1 ? "" : "s")} in the body{(step.Suffocating ? ", suffocating in sand/silt" : "")}): digging out"
+                + (task != null ? $" (paused {task.Name})" : ""));
+        }
+        _unburyTicks++;
+        _unburyClear = 0;
+        _unburyLeft = Math.Min(_unburyLeft, b.Left);
+        _unburyRight = Math.Max(_unburyRight, b.Right);
+        int walk = step.Walk != 0 && SideWalkable(grid, b, step.Walk, pick) ? step.Walk : 0;
+        if (walk != 0) _unburyDir = walk;
+        var intent = new ControlIntent { Left = walk < 0, Right = walk > 0 };
+        int slot = HeldItemLease.BestPickaxe(p);
+        if (step.Mine is { } m && slot >= 0 && !p.noBuilding)
+        {
+            // Hold the pickaxe (waits for a swing under way to end), then swing at the block.
+            if (_unburyLease.HoldNow(p, slot) && ReferenceEquals(p.HeldItem, p.inventory[slot]))
+            {
+                intent = intent with { UseItem = true, CursorTile = m };
+                _unburyTarget = m;
+            }
+        }
+        ControlState.Pending = intent;
+        return true;
+    }
+
+    /// <summary>The column beside the body on that side is open at body height and has something to stand on within a
+    /// few rows (never walk out of the sand over a drop).</summary>
+    private static bool SideWalkable(Observe.GameTileGrid grid, BodyTiles b, int dir, int pick)
+    {
+        if (Unbury.SideBlocks(grid, b, dir, pick) < 0) return false;
+        int x = dir < 0 ? b.Left - 1 : b.Right + 1;
+        for (int y = b.Bottom + 1; y <= b.Bottom + 4; y++)
+        {
+            var t = grid.Get(x, y);
+            if (t.IsStandable) return true;
+            if (t.Kind is not TileKind.Air) return false;
+        }
+        return false;
+    }
+
+    private static void EndUnbury(Player p, string how)
+    {
+        _unburying = false;
+        _unburyTarget = null;
+        _unburyLease.Restore(p);
+        ControlState.Pending = default;
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "unbury_end", How = how, Mined = _unburyMined, LifeLost = Math.Max(0, _unburyLife - p.statLife),
+            Life = p.statLife, Seconds = MathF.Round(_unburyTicks / 60f, 2), Resumed = TaskHost.Runner.Current?.Name });
+        if (how == "free")
+            RecentEvents.Add($"reflex: dug out ({_unburyMined} block{(_unburyMined == 1 ? "" : "s")} mined, {Math.Max(0, _unburyLife - p.statLife)} life lost)"
+                + " - sand/silt/slush falls when what holds it is mined or a block beside a hanging part changes: keep out from under it");
+    }
+
     // ---- grapple rescue ----------------------------------------------------------------------------------------
 
     private static readonly GrappleRescue Rescue = new();
@@ -1148,8 +1289,49 @@ public static class Reflexes
     /// (a missed grab from the rim). Runs until the body stops falling (on the rope, or landed). True while it owns the
     /// controls.
     /// </summary>
-    private static bool RopeCatchTick(Player p, IGameTask<GameCtx>? task)
+    private static readonly FallRescueChoice RescueChoice = new();
+
+    /// <summary>
+    /// Which fall rescue may act this tick (<see cref="FallRescueChoice"/>). Seen in play at a roped shaft's top with a
+    /// hook equipped: the hook rescue pulled the body back to the wall, it fell again past the rope, the rope catch
+    /// steered to the rope, the hook fired again, and move_to looped. A latched or flying hook keeps the rescue until
+    /// released; else a fatal fall past a catchable rope is the rope's and the hook stays in; the choice is kept while
+    /// in the air.
+    /// </summary>
+    private static FallRescueWay FallRescueDecide(Player p)
     {
+        bool airborne = p.velocity.Y != 0f && !p.pulley;
+        bool hookBusy = false, catchable = false, fatal = false;
+        if (HasHook(p))
+        {
+            var hook = LlmPlayer.Nav.HookGear.State(p);
+            hookBusy = hook.Latched || hook.Flying || Rescue.State != GrappleRescue.Phase.Idle;
+        }
+        if (airborne && p.velocity.Y > 0f && !p.mount.Active && !p.dead)
+        {
+            fatal = _ropeCatchCol != null || FatalFall(p, ignoreRope: true);
+            if (fatal)
+            {
+                var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+                catchable = _ropeCatchCol != null || RopeCatch.Column(new Observe.GameTileGrid(p), k) != null;
+            }
+        }
+        // move_to's hellevator fall is a fall onto a rope by design: while it runs within a few columns of its rope the
+        // hook stays in. Seen in the engine (7-wide roped shaft mouth): the hook rescue pulled the falling body back to
+        // the wall 56 times in a row ("stuck: no progress ... falling down the shaft").
+        if (airborne && MoveToTask.ActiveShaftFall is { } sf && Math.Abs(p.Center.X / 16f - (sf.RopeCol + 0.5f)) <= 4f)
+            fatal = catchable = true;
+        return RescueChoice.Decide(new FallRescueInputs(airborne, fatal, catchable, hookBusy, p.lavaWet));
+    }
+
+    private static bool RopeCatchTick(Player p, IGameTask<GameCtx>? task, bool allowed)
+    {
+        // The hook's turn (latched, flying, or kept for this fall): no steering to the rope.
+        if (!allowed)
+        {
+            _ropeCatchCol = null;
+            return false;
+        }
         if (p.velocity.Y <= 0f || p.mount.Active || p.dead || (_ropeCatchCol != null && p.pulley))
         {
             if (_ropeCatchCol != null)
@@ -1180,8 +1362,10 @@ public static class Reflexes
     /// <summary>Knocked off the bridge (a fall that ends in lava or fatally) or already in lava, with a grappling hook
     /// equipped (<see cref="GrappleRescue"/>): hook the nearest bridge tile in reach, get pulled up, jump onto it. Runs
     /// over every task (the fight too). True while it owns the controls.</summary>
-    private static bool GrappleTick(Player p, IGameTask<GameCtx>? task)
+    private static bool GrappleTick(Player p, IGameTask<GameCtx>? task, bool allowed)
     {
+        // The rope's turn (a rope to catch on this fall): no new throw; a rescue under way finishes.
+        if (!allowed && Rescue.State == GrappleRescue.Phase.Idle && !p.lavaWet) return false;
         if (!HasHook(p) || p.mount.Active)
         {
             if (Rescue.State != GrappleRescue.Phase.Idle) Rescue.Reset();
@@ -1297,12 +1481,18 @@ public static class Reflexes
         _lastTask = null;
         CancelEscape();
         Rescue.Reset();
+        RescueChoice.Reset();
         _ropeCatchCol = null;
         if (_lavaEscape != null && Main.LocalPlayer is { active: true }) _lavaEscape.OnCancel(GameCtx.ForLocalPlayer());
         _lavaEscape = null;
         _lavaEscapeRetry = 0;
         _trapped = false;
         _trappedCheckIn = 0;
+        if (_unburying && p != null) _unburyLease.Restore(p);
+        _unburying = false;
+        _unburyTarget = null;
+        _unburyLease = new HeldItemLease();
+        _rockTicks = 0;
         _surfaceArmed = false;
         Surfacer.Reset();
         _healOwner = null;

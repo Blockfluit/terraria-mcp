@@ -1,0 +1,113 @@
+{
+ "name": "rope end: explore down with no rope, platforms or blocks fails with the way out",
+ "why": "STUCK in play: hanging on a rope that ends 25+ rows over the floor, every movement tool failed ('no standable position' / 'stuck') and only a Recall Potion got the bot out. A rope hang is a valid start state for every tool.",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -14,
+   "y1": -72,
+   "x2": 14,
+   "y2": 52,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -12,
+   "y1": -70,
+   "x2": 12,
+   "y2": 50,
+   "tile": "Stone"
+  },
+  {
+   "x1": -12,
+   "y1": -70,
+   "x2": 12,
+   "y2": 50,
+   "wall": "Stone"
+  },
+  {
+   "x1": -6,
+   "y1": -64,
+   "x2": 6,
+   "y2": -61,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -60,
+   "x2": 1,
+   "y2": 40,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": -27,
+   "x2": 5,
+   "y2": -25,
+   "clear": true
+  },
+  {
+   "x1": -6,
+   "y1": 38,
+   "x2": 6,
+   "y2": 40,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -62,
+   "x2": 0,
+   "y2": 0,
+   "tile": "Rope"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "reveal_map": {
+   "x1": -7,
+   "y1": -66,
+   "x2": 7,
+   "y2": 42
+  },
+  "x": 0,
+  "y": -15,
+  "hang": true,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "down",
+    "distance": 40
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "failed",
+  "alive": true,
+  "life_min": 400,
+  "reason_contains": "hanging on the rope"
+ },
+ "print_result": true
+}

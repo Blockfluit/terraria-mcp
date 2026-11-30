@@ -75,7 +75,7 @@ public sealed class ShaftLining
         if (!inBody && g.Get(Col, here.Y).IsSolid && g.Get(Col, here.Y - 1).IsSolid)
         {
             // The shaft goes on in other columns (a sidestep): a new segment in the body's left column, from the head down.
-            Col = here.X;
+            Col = Nav.RopeLookup.Column(g, here, here.X); // a rope already hanging there: that one
             Top = here.Y - 2;
             Segments++;
             inBody = true;

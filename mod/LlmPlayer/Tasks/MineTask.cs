@@ -88,7 +88,7 @@ public sealed class MineTask : IGameTask<GameCtx>
         foreach (var t in tiles)
             if (WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
         Name = name;
-        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true, DryStands = dryStands, NoWalk = noWalk };
+        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true, DryStands = dryStands, NoWalk = noWalk, FallGuard = !noWalk };
         Progress = $"mined 0/{tiles.Count}";
         if (skips != null)
             for (int i = 0; i < Main.maxItems; i++)
