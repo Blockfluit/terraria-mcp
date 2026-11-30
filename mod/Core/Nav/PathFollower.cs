@@ -513,8 +513,11 @@ public sealed class PathFollower
                     if (Aligned(Tx(prev), k)) intent.Down = true;
                     else Steer(Tx(prev), k, ref intent);
                 }
-                else if (_index < _chainEnd && !k.OnGround)
+                else if (_index < _chainEnd)
                 {
+                    // Vanilla lands on every platform even with Down held (measured in the engine: a stack 1-3 rows apart,
+                    // velocity 0 for a tick on each) and drops on through with Down still held: keep it held on the
+                    // landing too, so the next row starts at once.
                     intent.Down = true;
                     Steer(Tx(step.Pos), k, ref intent);
                 }

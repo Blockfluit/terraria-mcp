@@ -231,7 +231,7 @@ public sealed class MoveToSim
             if (_stepPosWas is { } wp && o.Current?.Pos != wp && _stepKindWas is { } wk && LlmPlayer.Core.Observe.PlannedStop.IsWork(wk)) _sinceWork = 0; else _sinceWork++;
             _stepKindWas = o.Current?.Kind;
             _stepPosWas = o.Current?.Pos;
-            bool planned = o.Current is { } cs && cs.Pos.X == here.X && cs.Pos.Y != here.Y
+            bool planned = o.Current is { } cs && cs.Pos.X == here.X && (cs.Pos.Y != here.Y || cs.Kind == MoveKind.DropThrough)
                            || _follower.FinalPos is { } fin && Chebyshev(here, fin) <= 3
                            || LlmPlayer.Core.Observe.PlannedStop.BeforeWork(_follower.Remaining, here.X, here.Y)
                            || _sinceWork <= LlmPlayer.Core.Observe.PlannedStop.AfterWorkTicks;

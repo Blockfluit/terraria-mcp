@@ -133,7 +133,10 @@ public static class PlayMetricsHost
             var step = follower!.CurrentStep;
             plannedWait = p.itemAnimation > 0
                 || step is { } st && (st.Kind is not (MoveKind.Walk or MoveKind.Jump or MoveKind.StepUp or MoveKind.Fall or MoveKind.DropThrough)
-                                      || st.Pos.X == tx && st.Pos.Y != ty) // straight up / down
+                                      || st.Pos.X == tx && st.Pos.Y != ty // straight up / down
+                                      // a drop through a platform stack lands on each platform (vanilla, even with Down
+                                      // held): instance 0 counted 84-106 "full stops" (DropThrough) down one shaft
+                                      || st.Kind == MoveKind.DropThrough && st.Pos.X == tx)
                 || follower.FinalPos is { } end && Math.Max(Math.Abs(end.X - tx), Math.Abs(end.Y - ty)) <= 3
                 || PlannedStop.BeforeWork(follower.Remaining, tx, ty)
                 || _sinceWork <= PlannedStop.AfterWorkTicks;

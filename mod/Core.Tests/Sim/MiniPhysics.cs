@@ -19,7 +19,8 @@ public enum SimTool { None, Pickaxe, Platform, Block, Axe, Rope }
 /// <item>Auto step-up (Collision.StepUp, full blocks): moving into a 1-tile step with room above lifts the player
 /// ≤16 px when velocity.Y ≥ gravity and Down is not held. A platform step only while Up is held, and not when
 /// another platform is right above it.</item>
-/// <item>Platforms: solid from above only, ignored while Down is held (fallThrough = controlDown).</item>
+/// <item>Platforms: solid from above only, dropped through with Down held from a standstill on them (a falling body
+/// lands on the next one for a tick even with Down held: measured).</item>
 /// <item>Water: gravity 0.2, max fall 5, jump 6.01 x30, displacement halved (a component the tile collision changed moves in full, as Player.WaterCollision). No swimming without Flippers: a jump
 /// still needs velocity.Y == 0 (the bottom). Leaving water cuts the remaining jump to 30/5 ticks.</item>
 /// <item>Fall damage as vanilla: fallStart resets while jumping/wet/on ground; landing more than 25 tiles below it hurts.</item>
@@ -184,13 +185,16 @@ public sealed class MiniPhysics
         }
 
         bool jumping = VY < 0f;
+        _stillBefore = VY == 0f;
         if (glide) VY = Math.Min(VY + g / 3f, maxFall / 3f);
         else if (!flew) VY = Math.Min(VY + g, maxFall);
 
         Sticky();
         if (VY >= g && !c.Down) StepUp(c.Up);
 
-        bool fallThrough = c.Down;
+        // Vanilla (measured in the engine, a platform stack 1-3 rows apart, Down held all the way): platforms are only
+        // dropped through from a standstill on them; a falling body lands on the next one for a tick even with Down held.
+        bool fallThrough = c.Down && _stillBefore;
         float vxIn = VX, vyIn = VY;
         float vx = CollideX(VX);
         VX = vx;
@@ -313,6 +317,7 @@ public sealed class MiniPhysics
         return true;
     }
 
+    private bool _stillBefore = true;
     private int _ropeCol;
     /// <summary>Ticks spent on a rope.</summary>
     public int RopeTicks { get; private set; }

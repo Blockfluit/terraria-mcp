@@ -97,11 +97,14 @@ public class RopeShaftRealTests(ITestOutputHelper output)
         output.WriteLine($"{name}: {o} in {sim.Ticks} ticks ({sim.Ticks / 60.0:F1} s), stops {MoveToSim.StopsAll - stops0}, rope ticks {sim.RopeTicks}");
         Assert.Null(sim.Hurt);
         Assert.Equal(MoveOutcome.Arrived, o);
+        // No stuck steps: every grab, ride, gap fill and exit worked the first time.
+        Assert.DoesNotContain(run.Events, e => e.Contains("stuck"));
     }
 
     /// <summary>Instance 0: "move_to: 125-179 full stops mid-path (~182 per minute of walking; mostly DropThrough 84-106,
     /// DropThrough→Fall 45)" in the shaft whose column x4135 holds a platform in every row (left by older descents): one
-    /// DropThrough step per row, each a landing and a full stop. The stack is one fall with Down held.</summary>
+    /// DropThrough step per row. Vanilla lands on each platform even with Down held (measured: ~10 ticks a row from rest);
+    /// the walk keeps Down held through the stack (no wait on each landing) and the landings are not "full stops".</summary>
     [Fact]
     public void PlatformStack_OneFallNotAStopPerRow()
     {
@@ -111,6 +114,8 @@ public class RopeShaftRealTests(ITestOutputHelper output)
         output.WriteLine($"stops {stops} ticks {sim.Ticks} down ticks {sim.DownTicks}");
         Assert.Equal(MoveOutcome.Arrived, o);
         Assert.Null(sim.Hurt);
-        Assert.InRange(sim.Ticks, 0, 400);
+        Assert.Equal(0, stops);
+        Assert.InRange(sim.Ticks, 0, 51 * 11); // the physical floor is ~10 ticks a row
+        Assert.DoesNotContain(run.Events, e => e.Contains("stuck"));
     }
 }
