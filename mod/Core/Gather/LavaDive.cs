@@ -68,4 +68,65 @@ public static class LavaDive
                 if (g.Get(stand.X + dx, stand.Y - dy).Kind == TileKind.Lava) return true;
         return false;
     }
+
+    /// <summary>How far a way out is looked for around a stand in lava: dry ground this many tiles aside and at most
+    /// <see cref="MaxRise"/> rows up (wading along the bottom, jumps, a short dug stair).</summary>
+    public const int WayOutRadius = 20, MaxRise = 14;
+    /// <summary>Rows scanned down for a lake's floor under a stand with no block under it.</summary>
+    public const int MaxSink = 60;
+
+    /// <summary>Where a body working at <paramref name="stand"/> ends up: the stand itself when a block holds a foot,
+    /// else the floor under it (it sinks through lava, and a platform or a mined floor lets it through). Null when no
+    /// floor is known within <see cref="MaxSink"/> rows (unseen depth).</summary>
+    public static TilePoint? Bottom(ITileGrid g, TilePoint stand)
+    {
+        for (int y = stand.Y; y <= stand.Y + MaxSink; y++)
+        {
+            var a = g.Get(stand.X, y + 1);
+            var b = g.Get(stand.X + 1, y + 1);
+            if (a.Kind == TileKind.Unknown || b.Kind == TileKind.Unknown) return null;
+            if (a.BlocksBody || b.BlocksBody) return new TilePoint(stand.X, y);
+        }
+        return null;
+    }
+
+    /// <summary>A stand with no block under either foot (a platform, a floor still to be built) and lava somewhere
+    /// below it: whatever lets the body through (the platform's anchor mined, a drop through it) ends in that lava.
+    /// Unseen cells below count as lava (unknown depth).</summary>
+    public static bool OverLava(ITileGrid g, TilePoint stand)
+    {
+        if (g.Get(stand.X, stand.Y + 1).BlocksBody || g.Get(stand.X + 1, stand.Y + 1).BlocksBody) return false;
+        for (int dx = 0; dx < 2; dx++)
+            for (int y = stand.Y + 1; y <= stand.Y + MaxSink; y++)
+            {
+                var t = g.Get(stand.X + dx, y);
+                if (t.Kind is TileKind.Lava or TileKind.Unknown) return true;
+                if (t.BlocksBody) break;
+            }
+        return false;
+    }
+
+    /// <summary>Is there dry ground to get out to from a stand in lava: a stand with every body cell free of blocks,
+    /// liquid, hazards and unseen tiles, within <see cref="WayOutRadius"/> columns and no more than
+    /// <see cref="MaxRise"/> rows above it? Instance 0 ended on the floor of a lava lake about 40 rows under the vein
+    /// it was mining, and the lava-escape reflex found no way out.</summary>
+    public static bool WayOut(ITileGrid g, TilePoint stand)
+    {
+        for (int y = stand.Y - MaxRise; y <= stand.Y + 3; y++)
+            for (int x = stand.X - WayOutRadius; x <= stand.X + WayOutRadius; x++)
+                if (DryStand(g, new TilePoint(x, y))) return true;
+        return false;
+    }
+
+    private static bool DryStand(ITileGrid g, TilePoint s)
+    {
+        if (!g.Get(s.X, s.Y + 1).BlocksBody || !g.Get(s.X + 1, s.Y + 1).BlocksBody) return false;
+        for (int dy = 0; dy < 3; dy++)
+            for (int dx = 0; dx < 2; dx++)
+            {
+                var t = g.Get(s.X + dx, s.Y - dy);
+                if (t.BlocksBody || t.Kind is TileKind.Water or TileKind.Honey or TileKind.Lava or TileKind.Hazard or TileKind.Unknown) return false;
+            }
+        return true;
+    }
 }

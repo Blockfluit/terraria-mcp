@@ -241,15 +241,20 @@ internal sealed class TileWorker
             else if (stand == null && standAvoid != null && FindStand(hotAvoid) != null)
                 // Stands exist, but each is over lava (a platform over a pool, a pit's edge): no walking out there.
                 return Fail(ctx, p.lavaImmune ? LavaEndingReason(_target, lavaLeft) : $"{LavaRiskReason}: every stand in reach of {_target} is over lava (mine it from solid ground beside or above it, or drink an Obsidian Skin Potion for lava immunity)");
-            // Lava-immune: a dry stand still wins over one in the lava; a dive needs the time to get out again.
-            if (immune && stand is { } wet && LavaDive.InLava(hotGrid, wet))
+            // Lava-immune: a dry stand on blocks still wins over one in or over the lava. A dive needs the time to get out
+            // again and dry ground to get out to (LavaDive): instance 0 ended on the floor of a lava lake 40 rows under
+            // the vein it mined, with no way out.
+            if (immune && stand is { } wet && (LavaDive.InLava(hotGrid, wet) || LavaRisk.UnsafeStand(hotGrid, wet) || LavaDive.OverLava(hotGrid, wet)))
             {
-                if (FindStand(s => avoid(s) || LavaDive.InLava(hotGrid, s)) is { } dry) stand = dry;
+                if (FindStand(s => avoid(s) || LavaDive.InLava(hotGrid, s) || LavaRisk.UnsafeStand(hotGrid, s) || LavaDive.OverLava(hotGrid, s)) is { } dry) stand = dry;
                 else
                 {
-                    int depth = LavaDive.Depth(hotGrid, wet);
+                    if (LavaDive.Bottom(hotGrid, wet) is not { } bottom || !LavaDive.WayOut(hotGrid, bottom))
+                        return Fail(ctx, $"{LavaRiskReason}: {_target} can only be worked from in or over deep lava with no dry ground seen within {LavaDive.WayOutRadius} tiles and {LavaDive.MaxRise} rows of its floor " +
+                                         "(you would sink with no way out, also with Obsidian Skin): mine it from a platform row built over the lake (build_platforms), or leave it");
+                    int depth = LavaDive.Depth(hotGrid, bottom);
                     if (lavaLeft < LavaDive.EnterTicks(depth))
-                        return Fail(ctx, $"{LavaEndingPrefix}: {_target} can only be worked from in the lava ({depth} rows over the head) and the lava immunity ends in {lavaLeft / 60} s " +
+                        return Fail(ctx, $"{LavaEndingPrefix}: {_target} can only be worked from in the lava ({depth} rows deep) and the lava immunity ends in {lavaLeft / 60} s " +
                                          $"(a dive there needs {LavaDive.EnterTicks(depth) / 60} s to get out again): drink another Obsidian Skin Potion first");
                 }
             }

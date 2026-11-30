@@ -70,6 +70,11 @@ Wiki facts ([Burning](https://terraria.wiki.gg/wiki/Burning), [Hellstone](https:
 - **Mining** Hellstone in the Underworld leaves **half a tile of lava** per tile. Lava: 80 damage a touch, then
   On Fire! (4 life a second for 7 s; water puts it out). Immune: the Obsidian Skin buff (`fireImmunity.lava`,
   `lavaImmune.secondsLeft`). Lava never takes breath, and nothing can be placed into lava.
+- Which tiles burn (checked in the engine, 1.4.4): **Hellstone, Hellstone Brick, Ancient Hellstone Brick, Meteorite**
+  (the game's own list; Obsidian Brick, Ash and the rest of a Ruined House don't). The Underworld's ruined towers are
+  largely Hellstone Brick: never fight or stand on one without the immunity (a second real death, "reduced to
+  charcoal" on a tower's top: Hellbat + Demon + Burning, 400 life in ~15 s). Walks, work stands and the fight's own
+  steps (kite, dodge, retreat) keep off them.
 - The real death this section comes from ("Burnt to a crisp", 400 life in ~25 s): `mine_vein` on a Hellstone pit worked
   from stands on and against the vein, in the lava it released, with Potion Sickness on and a Demon about.
 
@@ -82,15 +87,26 @@ What the tools do with that:
 | Obsidian Skin (≥ 45 s left, + 2 s per row of lava over the head) | from in the lava too: the walks wade along the bottom (measured: 47 of 48 tiles of a pit vein, 27 of 52 on a lake floor with 60 s left) | as above; lava itself is still never a walk's way |
 | Obsidian Skin about to end | new work in lava is skipped as `lava immunity ending`; at **30 s left** (+ 2 s a row) a reflex takes you out of the lava (wading, jumping, digging a stair through the bank, or the hook) and stops the task with that reason | - |
 
+Lava lakes with Obsidian Skin: a stand in or over lava is used only when dry ground lies within 20 tiles and 14 rows
+of where the body would end up (its floor); tiles of a vein over a deep, steep lake are skipped as `lava risk`
+("deep lava with no dry ground …": build a platform row over the lake with `build_platforms` and mine from it). If you
+end up in lava anyway, the lava escape wades, jumps or **digs a stair** up the bank (digging works in lava, building
+doesn't); after three tries with no way it says so once and waits 15 s between tries.
+
 If you burn anyway (a knockback onto Hellstone, a jump that fell short): the **burn reflex** walks to the nearest safe
 stand at once, whatever task runs (a reflex event of kind "burn escape", measured: off a Hellstone floor in ~0.6 s, 17-40 life lost
 instead of 240 in 8 s); a task that goes back three times in 20 s is stopped. It gives up after three walks that found no
-way (sticky event "BURNING … no safe stand"): then place blocks, drink Obsidian Skin, or leave.
+way (sticky event "BURNING … no safe stand"): then place blocks, drink Obsidian Skin, or leave. **In a fight** (attack,
+or auto-defend with a target it can hit) it only steps off when a cold stand is within 4 tiles; otherwise the fight
+keeps the controls (measured: taking them away for a platform hop under fire cost more hits than the fire) and you get
+"BURNING in a fight …": end it fast or `move_to` off the hot blocks; it steps off by itself once the fight is over.
 
 **Low life with no heal** (Potion Sickness, no potions): `attack`'s retreat walks to the safest stand within 14
 tiles and fails with what to do next. Set your own way out before going down:
 `set_reflexes {emergency_item: "Recall Potion", emergency_below: 0.12}` uses it by itself below 12 % life (once per
-emergency, never while Horrified or with Queen Bee alive, and it cancels the task and plan).
+emergency, never while Horrified or with Queen Bee alive, and it cancels the task and plan). It is the last resort,
+not the way out: the walk-out reflexes (burn escape, lava escape, the retreat) come first and cost nothing; the item is
+only spent at the life threshold. Recall Potions are few: check `inInventory` in the reply.
 
 ### Signs you are under attrition
 

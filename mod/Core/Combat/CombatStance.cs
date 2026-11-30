@@ -60,8 +60,9 @@ public static class AimLead
 
 /// <summary>
 /// May the player take a couple of blind steps sideways (kiting / closing in without a path)? Checks the two columns
-/// ahead of the 2-wide body: no lava or hazard in body height, and a standable floor at most 3 tiles down whose first
-/// non-air tile isn't liquid, a hazard or unknown. Walls are fine (the walker jumps).
+/// ahead of the 2-wide body: no lava, hazard or hot block in body height, and a standable floor at most 3 tiles down
+/// whose first non-air tile isn't liquid, a hazard, unknown or hot (Hellstone, Hellstone Brick, Meteorite without
+/// fire-block immunity). Walls are fine (the walker jumps).
 /// </summary>
 public static class StepSafety
 {
@@ -94,12 +95,18 @@ public static class StepSafety
     public static bool ColumnSafe(ITileGrid g, int x, int y)
     {
         for (int by = y - 2; by <= y; by++)
-            if (g.Get(x, by).Kind is TileKind.Lava or TileKind.Hazard) return false;
+        {
+            var t = g.Get(x, by);
+            // (A hot block in body height: stepping there presses against it. Hot is only set without fire-block immunity.)
+            if (t.Kind is TileKind.Lava or TileKind.Hazard || t.Hot) return false;
+        }
         for (int fy = y + 1; fy <= y + MaxDrop; fy++)
         {
-            var k = g.Get(x, fy).Kind;
-            if (k == TileKind.Air) continue;
-            return k is TileKind.Solid or TileKind.Platform;
+            var t = g.Get(x, fy);
+            if (t.Kind == TileKind.Air) continue;
+            // Never onto a burning floor (Hellstone, Hellstone Brick, Meteorite: Burning, 30 life a second): instance 0
+            // died fighting a Hellbat and a Demon on top of a ruined Hellstone Brick tower, 400 life in 15 s.
+            return t.Kind is TileKind.Solid or TileKind.Platform && !t.Hot;
         }
         return false;
     }

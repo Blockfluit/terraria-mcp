@@ -176,7 +176,8 @@ public static class Reflexes
 
         NPC? threat = null;
         CombatKit.DefendView view = default;
-        if (cfg.AutoDefend && phase != TaskPhase.Busy)
+        // (Also while the burn walk runs over a fight: its passing fire keeps shooting at the scan's target.)
+        if (cfg.AutoDefend && (phase != TaskPhase.Busy || Burn.Active))
         {
             using var scan = Observe.Perf.Measure("reflex.defend_scan");
             _weapon = _loadout.Tick(p, 0, applyAmmo: false);
@@ -1270,7 +1271,8 @@ public static class Reflexes
 
     private static readonly BurnReflex Burn = new();
     private static MoveToTask? _burnWalk;
-    private static bool _burnWalkOk, _burnLavaGrid;
+    private static bool _burnWalkOk, _burnLavaGrid, _burnLanding;
+    private static int _burnLandTicks;
     private static (bool Near, uint Tick) _waterNear;
     private static readonly List<uint> _burnStarts = new();
     /// <summary>A task is cancelled after this many burn escapes within <see cref="BurnLoopTicks"/>.</summary>
@@ -1280,6 +1282,10 @@ public static class Reflexes
     public static int BurnEscapesOk { get; private set; }
     /// <summary>How far (tiles) a safe stand is looked for when burning.</summary>
     public const int BurnStandRadius = 12;
+    /// <summary>During attack the burn reflex only steps off to a cold stand this close (tiles, sideways + rows).</summary>
+    public const int FightStepOffTiles = 4;
+    private const int FightDeferTicks = 20;
+    private static uint _fightBurnNoted;
 
     private static TilePoint Standing(Player p, ITileGrid g) =>
         NavMath.StandingTile(NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height), g);
@@ -1297,7 +1303,7 @@ public static class Reflexes
         bool burning = p.HasBuff(BuffID.Burning);
         bool onFire = p.HasBuff(BuffID.OnFire) || p.HasBuff(BuffID.OnFire3);
         bool inLava = p.lavaWet && !p.lavaImmune;
-        bool walking = _burnWalk != null;
+        bool walking = _burnWalk != null || _burnLanding;
         if (!burning && !onFire && !inLava && !Burn.Active && p.fireWalk) return Burn.Tick(default);
         Observe.GameTileGrid? grid = null;
         // The hitbox itself against the hot blocks (vanilla's touch test: edges and corners count).
@@ -1319,14 +1325,16 @@ public static class Reflexes
 
     private static void BurnEnded(Player p, IGameTask<GameCtx>? task, BurnDecision d)
     {
+        string? walk = _burnWalk is { } w ? $"timed out: {w.Progress ?? w.Reason}" : null; // still running: dropped after BurnReflex.MaxTicks
         if (_burnWalk != null) CancelBurnWalk(p);
         if (d.Ok) BurnEscapesOk++;
         var (x, y) = StateReader.StandingTile(p);
-        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "burn_escape_end", d.Ok, X = x, Y = y, Life = p.statLife, Resumed = task?.Name });
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "burn_escape_end", d.Ok, X = x, Y = y, Life = p.statLife, Walk = walk, Resumed = task?.Name });
         if (d.GaveUp)
             RecentEvents.Add($"BURNING at ({x},{y}) and no safe stand could be reached ({BurnReflex.MaxTries} tries; life {p.statLife}/{p.statLifeMax2}, " +
                 $"{HotRisk.BurningLifePerSecond} life a second while touching Hellstone / Meteorite): get off it yourself - place blocks to stand on, " +
-                "drink an Obsidian Skin Potion, or leave (Recall Potion / Magic Mirror)", sticky: true);
+                "drink an Obsidian Skin Potion, or leave (move_to off the hot blocks; a Recall Potion / Magic Mirror as the last resort)"
+, sticky: true);
     }
 
     /// <summary>The walk off the hot blocks / out of the lava: to the nearest stand that touches nothing hot and isn't
@@ -1335,7 +1343,31 @@ public static class Reflexes
     /// True while it owns the controls.</summary>
     private static bool BurnWalkTick(Player p, IGameTask<GameCtx>? task, BurnDecision d)
     {
-        if (d.Start)
+        // A walk that "arrived" in the air over its stand (a hop whose platform wasn't placed yet) and came down on the hot
+        // floor again starts over from where the body is (seen in the engine on a Hellstone Brick roof under attack:
+        // two "ok" walks with the body still burning, 4.5 s lost).
+        bool again = false;
+        if (_burnLanding)
+        {
+            if (p.velocity.Y != 0f && ++_burnLandTicks < 60)
+            {
+                ControlState.Pending = default;
+                return true;
+            }
+            _burnLanding = false;
+            if (HotRisk.TouchesBox(new Observe.GameTileGrid(p), p.position.X, p.position.Y, p.width, p.height) && Burn.Cause == BurnCause.HotBlock)
+            {
+                again = true;
+                d = d with { Cause = BurnCause.HotBlock };
+            }
+            else
+            {
+                _burnWalkOk = true; // the next tick's decision ends the episode
+                ControlState.Pending = default;
+                return true;
+            }
+        }
+        if (d.Start || again)
         {
             if (_burnWalk != null) CancelBurnWalk(p);
             var real = new Observe.GameTileGrid(p);
@@ -1346,13 +1378,55 @@ public static class Reflexes
             if (d.Cause == BurnCause.HotBlock && !HotRisk.Touches(real, here, margin: true))
                 stands.RemoveWhere(s => Math.Abs(s.X - here.X) <= 1 && Math.Abs(s.Y - here.Y) <= 1);
             var hotTile = HotRisk.TouchedTile(real, p.position.X, p.position.Y, p.width, p.height);
-            string hotName = hotTile is { } ht ? $"{real.Get(ht).Name ?? "a hot block"} at ({ht.X},{ht.Y})" : "a hot block (Hellstone / Meteorite)";
+            // (A tile the body touches: its name is fair to tell.)
+            string hotName = hotTile is { } ht
+                ? $"{(WorldGen.InWorld(ht.X, ht.Y) && Main.tile[ht.X, ht.Y].HasTile ? Observe.TileClass.Name(Main.tile[ht.X, ht.Y].TileType) : "a hot block")} at ({ht.X},{ht.Y})"
+                : "a hot block (Hellstone / Hellstone Brick / Meteorite)";
             string cause = d.Cause switch
             {
                 BurnCause.Lava => "in lava (80 damage a touch)",
                 BurnCause.OnFire => "On Fire! with water near",
                 _ => $"Burning: touching {hotName} ({HotRisk.BurningLifePerSecond} life a second)",
             };
+            // A wide hot floor (a Hellstone Brick tower's top) with something to build with: a platform under the feet,
+            // one row up, is the nearest cold stand (seen in the engine: the walk toward a far stand took 5 s, -170 life).
+            // Every hot-floored stand nearby gets one, so a hit that throws the body along the roof mid-walk still
+            // leaves a hop right where it lands (the walk replans to the nearest member).
+            // In a fight of its own (attack) the reflex only steps off when a cold stand is close: measured on a Hellstone
+            // Brick roof with a Hellbat and a Demon (engine 118-burn-brick-tower-fight), the hop onto a platform was
+            // interrupted by every hit and nobody shot back meanwhile: 3 deaths in 14 runs against 1 in 6 when the fight
+            // just went on. Then the fight keeps the controls and the LLM is told (the give-up event).
+            // The same while auto-defend has a target it can hit: taking the controls for seconds lets the attackers hit freely.
+            bool fighting = d.Cause == BurnCause.HotBlock
+                && (PhaseOf(task) == TaskPhase.Busy || (_scanTick == Main.GameUpdateCount && _scanView.Target != null));
+            if (fighting && !(HotRisk.Nearest(stands, here) is { } close && Math.Abs(close.X - here.X) + Math.Abs(close.Y - here.Y) <= FightStepOffTiles))
+                stands.Clear();
+            else if (d.Cause == BurnCause.HotBlock && HeldItemLease.BuildItemCount(p) > 0
+                && !(HotRisk.Nearest(stands, here) is { } near && Math.Abs(near.X - here.X) + Math.Abs(near.Y - here.Y) <= 3))
+            {
+                for (int hx = here.X - 6; hx <= here.X + 6; hx++)
+                    for (int hy = here.Y - 2; hy <= here.Y + 2; hy++)
+                    {
+                        var on = new TilePoint(hx, hy);
+                        if (!Pathfinder.CanStand(real, on) || !(real.Get(hx, hy + 1).Hot || real.Get(hx + 1, hy + 1).Hot)) continue;
+                        var hop = new TilePoint(hx, hy - 1);
+                        if (!real.Get(hop.X, hop.Y - 2).BlocksBody && !real.Get(hop.X + 1, hop.Y - 2).BlocksBody && !HotRisk.Touches(real, hop))
+                            stands.Add(hop);
+                    }
+            }
+            if (fighting && stands.Count == 0)
+            {
+                // Not a failed try: look again shortly (the fight may end, or a knockback may put a cold stand in reach).
+                Burn.Defer(FightDeferTicks);
+                if (_fightBurnNoted == 0 || Main.GameUpdateCount - _fightBurnNoted > 10 * 60)
+                {
+                    _fightBurnNoted = Main.GameUpdateCount;
+                    Report(new { Kind = "burn_escape", Cause = d.Cause.ToString(), Goal = (object?)null, Fighting = true, Life = p.statLife, Paused = task?.Name },
+                        $"BURNING in a fight: {cause} at ({here.X},{here.Y}), no cold stand within {FightStepOffTiles} tiles - the fight goes on and the reflex steps off as soon as it is over " +
+                        "(or move_to off the hot blocks yourself)");
+                }
+                return false;
+            }
             if (HotRisk.Nearest(stands, here) is not { } goal)
             {
                 var no = Burn.NoWay();
@@ -1361,10 +1435,10 @@ public static class Reflexes
                 if (no.Ended) BurnEnded(p, task, no);
                 return false;
             }
-            BurnEscapes++;
+            if (!again) BurnEscapes++;
             // A task that keeps going back onto the hot blocks is stopped: three escapes in 20 s cost ~100 life.
             _burnStarts.RemoveAll(t => Main.GameUpdateCount - t > BurnLoopTicks);
-            _burnStarts.Add(Main.GameUpdateCount);
+            if (!again) _burnStarts.Add(Main.GameUpdateCount);
             if (task != null && d.Cause != BurnCause.OnFire && _burnStarts.Count >= BurnLoopTries)
             {
                 _burnStarts.Clear();
@@ -1379,25 +1453,50 @@ public static class Reflexes
             {
                 GoalSet = stands, PlatformReserve = 0,
             };
-            Report(new { Kind = "burn_escape", Cause = d.Cause.ToString(), At = new { here.X, here.Y }, Hot = hotTile is { } h2 ? new { h2.X, h2.Y } : null,
+            if (!again) Report(new { Kind = "burn_escape", Cause = d.Cause.ToString(), At = new { here.X, here.Y }, Hot = hotTile is { } h2 ? new { h2.X, h2.Y } : null,
                     Vel = new { X = MathF.Round(p.velocity.X, 1), Y = MathF.Round(p.velocity.Y, 1) }, Step = PathOverlayState.Follower?.CurrentStep is { } cs ? $"{cs.Kind} ({PathOverlayState.Follower.StepFrom?.X},{PathOverlayState.Follower.StepFrom?.Y})->({cs.Pos.X},{cs.Pos.Y})" : null,
                     Goal = new { goal.X, goal.Y }, Life = p.statLife, Paused = task?.Name },
                 $"reflex: {cause} at ({here.X},{here.Y}) - {(toWater ? "into the water" : "stepping off")} to ({goal.X},{goal.Y})"
                 + (task != null ? $" (paused {task.Name})" : ""));
         }
         if (_burnWalk == null) return false;
+        // A fight began (or its enemies came into view) while the walk runs and its goal isn't close: hand back to the
+        // fight (see the start rule). Seen in the engine: the hop started a moment before the attackers were targeted,
+        // then took 5-11 hits without an answer.
+        if (Burn.Cause == BurnCause.HotBlock && !d.Start
+            && (PhaseOf(task) == TaskPhase.Busy || (_scanTick == Main.GameUpdateCount && _scanView.Target != null)))
+        {
+            var g0 = new Observe.GameTileGrid(p);
+            var at = Standing(p, g0);
+            var goalNow = _burnWalk.Goal;
+            if (Math.Abs(goalNow.X - at.X) + Math.Abs(goalNow.Y - at.Y) > FightStepOffTiles || HeldItemLease.BuildItemCount(p) > 0 && !Pathfinder.CanStand(g0, goalNow))
+            {
+                CancelBurnWalk(p);
+                Burn.Defer(FightDeferTicks);
+                ControlState.Pending = default;
+                return false;
+            }
+        }
         var ctx = new GameCtx { Player = p, Grid = new Observe.GameTileGrid(p, lavaAsAir: _burnLavaGrid && p.lavaWet) };
         var st = _burnWalk.Tick(ctx);
         if (st == GameTaskStatus.Running) return true;
-        _burnWalkOk = st == GameTaskStatus.Succeeded;
-        if (!_burnWalkOk) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "burn_escape_failed", Reason = _burnWalk.Reason });
-        _burnWalk = null; // it cleaned up after itself; the next tick's decision ends the episode
+        bool arrived = st == GameTaskStatus.Succeeded;
+        if (!arrived) BridgeSystem.Emit(EventNames.Reflex, new { Kind = "burn_escape_failed", Reason = _burnWalk.Reason });
+        _burnWalk = null; // it cleaned up after itself
         ControlState.Pending = default;
+        if (arrived)
+        {
+            // Judged once the body has landed (see above); the reflex keeps the controls meanwhile.
+            _burnLanding = true;
+            _burnLandTicks = 0;
+        }
+        else _burnWalkOk = false;
         return true;
     }
 
     private static void CancelBurnWalk(Player p)
     {
+        _burnLanding = false;
         _burnWalk?.OnCancel(new GameCtx { Player = p, Grid = new Observe.GameTileGrid(p) });
         _burnWalk = null;
     }
@@ -1531,7 +1630,7 @@ public static class Reflexes
 
     private static MoveToTask? _lavaEscape;
     private static bool _lavaLeaving;
-    private static int _lavaEscapeTicks, _lavaEscapeRetry;
+    private static int _lavaEscapeTicks, _lavaEscapeRetry, _lavaEscapeFails;
     /// <summary>Lava escapes started / that reached dry ground since the game started.</summary>
     public static int LavaEscapes { get; private set; }
     public static int LavaEscapesSucceeded { get; private set; }
@@ -1588,9 +1687,20 @@ public static class Reflexes
         if (st == GameTaskStatus.Running) return true;
         if (timedOut) _lavaEscape.OnCancel(ctx);
         bool ok = st == GameTaskStatus.Succeeded;
-        if (ok) LavaEscapesSucceeded++;
-        else _lavaEscapeRetry = LavaEscape.RetryTicks;
+        if (ok) { LavaEscapesSucceeded++; _lavaEscapeFails = 0; }
+        else
+        {
+            // No loop of walks that fail the same way: after three, one clear message and a long pause between tries.
+            _lavaEscapeFails++;
+            _lavaEscapeRetry = _lavaEscapeFails >= 3 ? 15 * 60 : LavaEscape.RetryTicks;
+        }
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "lava_escape_end", Ok = ok, Reason = _lavaEscape.Reason });
+        if (!ok && _lavaEscapeFails == 3 && !_lavaLeaving)
+        {
+            int left = LavaImmuneTicks(p);
+            RecentEvents.Add($"in lava and no way out found after 3 tries ({_lavaEscape.Reason}){(left == int.MaxValue ? "" : $"; {left / 60} s of lava immunity left")}: " +
+                "dig out yourself (mine_area a stair up through the bank: digging works in lava, building doesn't), drink another Obsidian Skin Potion in time, or leave (Recall Potion / Magic Mirror)", sticky: true);
+        }
         if (!ok && _lavaLeaving)
             RecentEvents.Add($"IN LAVA with the immunity about to end and no way out found ({_lavaEscape.Reason}): drink an Obsidian Skin Potion or leave (Recall Potion / Magic Mirror) now", sticky: true);
         _lavaEscape = null;

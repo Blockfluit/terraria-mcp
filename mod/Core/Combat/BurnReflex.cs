@@ -108,6 +108,15 @@ public sealed class BurnReflex
         return Tick(new BurnInputs(false, false, false, false, false, WalkRunning: false, WalkOk: false));
     }
 
+    /// <summary>The walk isn't started now for a reason that isn't a failure (a fight goes on and no cold stand is
+    /// close): the episode ends without counting a try, and the next look is after <paramref name="ticks"/>.</summary>
+    public void Defer(int ticks)
+    {
+        _active = false;
+        Cause = BurnCause.None;
+        _wait = ticks;
+    }
+
     public void Reset()
     {
         _active = _doused = false;

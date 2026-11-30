@@ -497,6 +497,16 @@ Hook equipped; before, 3 runs: 2 deaths when the buff ended in the lava, the thi
 runs: 27-28 tiles mined, out of the lava before the buff ends, 0 damage), `119-rim-loop-desert-antlion` (move_to to a
 spot 2 tiles from a desert cliff with an Antlion across the canyon and a sword: before, "backing off a fatal drop" 244
 times in 13 s with the task held; after, one give-up event and the walk goes on, auto-defend under 9 s).
+`118-burn-tile-*` (which tiles burn in this game version: Hellstone Brick, Ancient Hellstone Brick and Meteorite do,
+Obsidian Brick doesn't; the reflex hops onto a platform one row up, 35 Burning ticks, 1 platform),
+`118-burn-brick-tower-fight` (attack all against a Hellbat and a Demon from the top of a Hellstone Brick tower, 400
+life; feat/v1, 6 runs: 1 death, survivors at 118-294 life after ~7 s of fighting in the fire; a reflex that took the
+controls from the fight to hop onto a platform was worse — the hop is interrupted by every hit and nobody shoots back:
+3 deaths in 14 runs, 5-9 hits instead of 1-3 — so in a fight it only steps off to a cold stand within 4 tiles and
+otherwise hands back to the fight, also one that begins mid-walk, and steps off when it is over: 5 runs, 0 deaths, 1-2 hits, 226-267 life left), `118-lava-deep-lake-vein-obsidian-skin` (Hellstone lining a shaft over a 15-deep lake with 20-row
+walls, potion on: 13 of 18 tiles from the ground, the rest skipped as lava risk, 0 ticks in lava; feat/v1 mined all 18
+from platforms in the shaft without falling in here — the rule trades those tiles for never working over a lake with no
+way out).
 `expect.god: {"burningTicks": 0, "hits": 0, "lavaTicks": "<=5"}` compares `dev_status.god` counters at the end of the
 run (`burningTicks` / `onFireTicks` / `lavaTicks`: ticks with the Burning debuff, with On Fire!, with the body in lava;
 damage over time never shows as a hit); report scenarios print them when nonzero.

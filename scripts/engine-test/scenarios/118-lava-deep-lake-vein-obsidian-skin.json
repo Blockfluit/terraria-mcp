@@ -1,0 +1,133 @@
+{
+ "name": "mine_vein with Obsidian Skin on Hellstone lining a shaft over a deep lava lake (steep walls, no dry ground near its floor): never ends in the lake",
+ "why": "instance 0, potion on: mine_vein on Hellstone beside a tower put the player into a lava lake about 40 rows down, lava_escape looped 'unreachable', only a Recall got it out. A stand in or over lava is used only with dry ground within 20 tiles and 14 rows of where the body would end up (LavaDive.WayOut); else those tiles are skipped with the reason",
+ "anchor": {
+  "above_bottom": 160
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 50,
+    "y2": 42,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -38,
+    "y1": -28,
+    "x2": 48,
+    "y2": 40,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 48,
+    "y2": 40,
+    "tile": "Ash"
+   },
+   {
+    "x1": 6,
+    "y1": 1,
+    "x2": 11,
+    "y2": 34,
+    "clear": true
+   },
+   {
+    "x1": 4,
+    "y1": 1,
+    "x2": 5,
+    "y2": 9,
+    "tile": "Hellstone"
+   },
+   {
+    "x1": 6,
+    "y1": 20,
+    "x2": 11,
+    "y2": 34,
+    "liquid": "lava"
+   },
+   {
+    "x1": -6,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 1,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Dirt Block",
+    "count": 100
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "wear": [],
+  "hook": "none",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Obsidian Skin",
+    "seconds": 300
+   }
+  ],
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 5,
+    "y": 1
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "god": {
+   "hits": 0,
+   "lavaTicks": 0
+  },
+  "inventory": {
+   "Hellstone": ">=4"
+  },
+  "near": {
+   "x": 0,
+   "y": 0,
+   "tol": 12
+  }
+ }
+}

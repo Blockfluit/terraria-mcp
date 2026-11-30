@@ -96,14 +96,12 @@
  ],
  "expect": {
   "alive": true,
-  "life_min": 330,
+  "life_min": 350,
   "god": {
-   "burningTicks": "<=140"
+   "burningTicks": "<=100"
   },
-  "moved": {
-   "x": 1,
-   "y": 0,
-   "min": 5
+  "metrics": {
+   "reflex.seconds": ">=0.1"
   }
  }
 }

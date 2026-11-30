@@ -1,0 +1,93 @@
+{
+ "name": "standing on AncientHellstoneBrick (no fire immunity), idle 8 s: burns and the reflex steps off",
+ "why": "which tiles give Burning in this game version (wiki Burning: Hellstone, Hellstone Brick, Ancient Hellstone Brick, Meteorite); the grid's hot flag is the game's own set (TileID.Sets.TouchDamageHot), so walks, stands and fight steps keep off exactly those. Instance 0 died on top of a ruined Hellstone Brick tower ('reduced to charcoal')",
+ "anchor": {
+  "above_bottom": 150
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 50,
+    "y2": 22,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -38,
+    "y1": -28,
+    "x2": 48,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 48,
+    "y2": 20,
+    "tile": "Ash"
+   },
+   {
+    "x1": -3,
+    "y1": 1,
+    "x2": 6,
+    "y2": 1,
+    "tile": "AncientHellstoneBrick"
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 10,
+    "y1": 0,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   }
+  ],
+  "wear": [],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 0,
+ "report": true,
+ "steps": [
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 8
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 350,
+  "god": {
+   "burningTicks": ">=1"
+  },
+  "metrics": {
+   "reflex.seconds": ">=0.1"
+  },
+  "life_below": 400
+ }
+}

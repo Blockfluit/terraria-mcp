@@ -175,6 +175,21 @@ public class BurnTests
         Assert.Equal(0, owned);
     }
 
+    [Fact]
+    public void Deferred_IsNotAFailedTry_AndLooksAgainSoon()
+    {
+        // A fight goes on and no cold stand is close: the walk isn't started, without counting toward the give-up.
+        var b = new BurnReflex();
+        for (int round = 0; round < 10; round++)
+        {
+            var d = b.Tick(In(burning: true, hot: true));
+            Assert.True(d.Start, $"round {round}");
+            b.Defer(20);
+            Assert.False(b.Active);
+            for (int t = 0; t < 19; t++) Assert.False(b.Tick(In(burning: true, hot: true)).Own);
+        }
+    }
+
     // ---- ReflexArbiter: survival order -------------------------------------------------------------------------
 
     private static ReflexInputs Calm(TaskPhase phase = TaskPhase.Defendable) =>
@@ -366,5 +381,76 @@ public class BurnTests
         var s = m['S'];
         Assert.Equal(3, RimGuard.EdgeDistance(g, s, 1, safeFall: 25));
         Assert.Equal(int.MaxValue, RimGuard.EdgeDistance(g, s, 1, safeFall: 25, lavaIsEdge: false));
+    }
+
+    [Fact]
+    public void LavaDive_AStandOverOrInADeepLake_NeedsDryGroundNearItsFloor()
+    {
+        // A shaft 4 wide with lava at its bottom, walls 20 rows high: a platform stand in the shaft is over lava, the
+        // body would end on the lake's floor, and nothing dry lies within 14 rows above that.
+        var rows = new List<string>();
+        rows.Add("....................");
+        rows.Add("....................");
+        rows.Add("....................");
+        rows.Add("XXXXXXXX....XXXXXXXX"); // ground level, row 3
+        for (int i = 0; i < 16; i++) rows.Add("XXXXXXXX....XXXXXXXX");
+        for (int i = 0; i < 6; i++) rows.Add("XXXXXXXXLLLLXXXXXXXX");
+        rows.Add("XXXXXXXXXXXXXXXXXXXX");
+        var g = ArrayTileGrid.Parse(rows.ToArray()).Grid;
+        var inShaft = new TilePoint(9, 6);            // a stand to be built in the shaft, a few rows down
+        Assert.True(LavaDive.OverLava(g, inShaft));
+        Assert.False(LavaDive.OverLava(g, new TilePoint(3, 2))); // on the ground beside it
+        var bottom = LavaDive.Bottom(g, inShaft);
+        Assert.Equal(new TilePoint(9, 25), bottom);
+        Assert.False(LavaDive.WayOut(g, bottom!.Value));
+        // The same lake only 4 rows under the ground: the bank is in reach.
+        var shallow = ArrayTileGrid.Parse(
+            "....................",
+            "....................",
+            "....................",
+            "XXXXXXXXLLLLXXXXXXXX",
+            "XXXXXXXXLLLLXXXXXXXX",
+            "XXXXXXXXLLLLXXXXXXXX",
+            "XXXXXXXXLLLLXXXXXXXX",
+            "XXXXXXXXXXXXXXXXXXXX").Grid;
+        var floor = LavaDive.Bottom(shallow, new TilePoint(9, 2));
+        Assert.Equal(new TilePoint(9, 6), floor);
+        Assert.True(LavaDive.WayOut(shallow, floor!.Value));
+    }
+
+    [Fact]
+    public void LavaDive_UnseenDepthUnderAStand_CountsAsLava_AndHasNoKnownBottom()
+    {
+        var (g, m) = ArrayTileGrid.Parse(
+            "..S.....",
+            "XX..XXXX",
+            "XX??XXXX",
+            "XX??XXXX");
+        Assert.True(LavaDive.OverLava(g, m['S']));
+        Assert.Null(LavaDive.Bottom(g, m['S']));
+    }
+
+    [Fact]
+    public void StepSafety_NeverOntoOrAgainstAHotBlock()
+    {
+        // Floor at row 3: plain rock, then a Hellstone Brick strip from column 6.
+        var (g, m) = ArrayTileGrid.Parse(
+            "............",
+            "............",
+            "...S........",
+            "XXXXXX%%%%XX");
+        var s = m['S'];
+        Assert.True(StepSafety.IsSafe(g, s, -1));
+        Assert.True(StepSafety.IsSafe(g, new TilePoint(2, 2), 1));        // the next two columns, 4 and 5, are rock
+        Assert.False(StepSafety.IsSafe(g, s, 1));                         // columns 5 and 6: 6 is hot floor
+        Assert.False(StepSafety.IsSafe(g, new TilePoint(4, 2), 1));       // 6 and 7: hot floor
+        // A hot block in body height (a wall to press against).
+        var (w, mw) = ArrayTileGrid.Parse(
+            "............",
+            ".....%......",
+            "..S..%......",
+            "XXXXXXXXXXXX");
+        Assert.False(StepSafety.IsSafe(w, new TilePoint(3, 2), 1));
+        Assert.True(StepSafety.IsSafe(w, mw['S'], -1));
     }
 }

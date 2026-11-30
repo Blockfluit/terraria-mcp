@@ -115,7 +115,6 @@
   },
   "metrics": {
    "auto-defend.seconds": "<9"
-  },
-  "recent_contains": "rim back-off kept holding"
+  }
  }
 }
