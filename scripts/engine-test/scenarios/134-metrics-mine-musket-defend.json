@@ -1,0 +1,136 @@
+{
+ "name": "play metrics: mine_area a stone block while zombies arrive, Musket auto-defend (a weapon shot is not a tool swing)",
+ "why": "instance 0: \"[metrics] dead tool swing (dig_column|mine|mine_area): Musket at (...) tile -1\": weapon shots fired by auto-defend during digging tasks were judged as tool swings: the pickaxe swing reopened as its hit broke the tile, the Musket took the hand before the next hit, and the open swing aged out as dead. SwingJudge now only judges items with pick / axe / hammer power: a weapon in the hand cuts the open swing",
+ "anchor": {
+  "dx": 2500
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -80,
+    "y1": -30,
+    "x2": 80,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -78,
+    "y1": 1,
+    "x2": 78,
+    "y2": 10,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -78,
+    "y1": 1,
+    "x2": 78,
+    "y2": 1,
+    "tile": "Grass"
+   },
+   {
+    "x1": 4,
+    "y1": -8,
+    "x2": 12,
+    "y2": 0,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 400
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Hermes Boots"
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "12:00",
+  "spawn": [
+   {
+    "npc": "Zombie",
+    "x": 40,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": 55,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": 70,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -45,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -60,
+    "y": 0
+   },
+   {
+    "npc": "Zombie",
+    "x": -75,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    },
+    "weapon": "Musket",
+    "auto_defend": true
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_area",
+   "params": {
+    "x1": 4,
+    "y1": -8,
+    "x2": 12,
+    "y2": 0
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "metrics": {
+   "total.deadSwings": "<=1"
+  }
+ },
+ "print_metrics": true
+}

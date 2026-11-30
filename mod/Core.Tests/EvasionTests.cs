@@ -187,6 +187,26 @@ public class EvasionTests
     }
 
     [Fact]
+    public void SixHighCorridor_StepsBackOrStands_AHopIsTheLastChoice()
+    {
+        // A 6-high cave corridor (3 free rows above the head): a hop ends at the ceiling and comes down among the rest of
+        // the crowd. With room behind the dodge is a step back, never a hop.
+        var low = new EnemyMotion(13f, Floor - 0.6f, 0.9f, 0.6f, -3f / 16f, 0f);
+        var corridor = new BodySpace(Floor - PlayerPhysics.HitboxHeightPx / 16f - 3f, float.NegativeInfinity, float.PositiveInfinity);
+        Assert.InRange(corridor.Headroom(Floor)!.Value, 2.9f, 3.1f);
+        Assert.True(corridor.Headroom(Floor) < Evasion.LowCeilingRows);
+        var back = new Evasion().Tick(In(Standing(10), low) with { Space = corridor });
+        Assert.True(back.Evading && !back.Jump && back.Dir == -1, $"{back}");
+        // Two crowd walkers closing in from both sides (every move ends in contact): in the open the pick may be a hop
+        // that touches a few ticks later; under the low ceiling it is not worth it unless it buys LowCeilingHopTicks.
+        var others = new[] { Walker(6.5f, 2f / 16f) };
+        var open = new Evasion().Tick(In(Standing(10), Walker(14f, -2f / 16f)) with { Others = others });
+        var d = new Evasion().Tick(In(Standing(10), Walker(14f, -2f / 16f)) with { Others = others, Space = corridor });
+        Assert.True(open.Evading && d.Evading);
+        Assert.False(d.Jump, $"open {open}, corridor {d}");
+    }
+
+    [Fact]
     public void LowFlyer_UnderLowCeiling_WithWallBehind_StandsInsteadOfJumping()
     {
         // Can't back off (wall), can't jump over (ceiling): the open-air pick would be a jump; here every move hits, and

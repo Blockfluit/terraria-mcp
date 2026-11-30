@@ -1,0 +1,816 @@
+{
+ "name": "queen bee kit, a platform floor with two holes (over dry pits / over the lake)",
+ "why": "Instance-0 Queen Bee attempt 2: stood on a platform floor with holes at x6036-38 and x6046-52, fell through into the nook / lake below and died there (21% left). Here: the 90x24 room of 126, holes 56-58 and 66-72 in the platform floor, the player starts between them; under each hole a dry pit 2 deep (5 and 9 wide), or (lake variants) the lake itself, 6 deep there. Boss fights now keep to the hole-free stretch of floor (ArenaFloor), never drop through a platform into such a spot, walk back up after a fall, and warn \"HOLES in the arena floor at x...\". Torches every 4-10 tiles (a hole in the dark is unknown to fair vision and can't be warned about). Read deaths, damage and (ENGINE_TRACE path, scripts in the docs) the time spent below the floor",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 80
+ },
+ "setup": {
+  "x": 61,
+  "y": -1,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "clear_hostiles": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 336
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 200
+   },
+   {
+    "name": "Flaming Arrow",
+    "count": 63
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 217
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 62
+   },
+   {
+    "name": "Healing Potion",
+    "count": 4
+   },
+   {
+    "name": "Titan Potion",
+    "count": 2
+   },
+   {
+    "name": "Wood Platform",
+    "count": 6
+   },
+   {
+    "name": "Bomb",
+    "count": 135
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "time": "noon",
+  "god": false,
+  "no_spawns": true,
+  "boss": "Queen Bee",
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -40,
+    "x2": 120,
+    "y2": 8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 0,
+    "y1": -24,
+    "x2": 90,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": 40,
+    "y1": -25,
+    "x2": 90,
+    "y2": -25,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 0,
+    "y1": 1,
+    "x2": 90,
+    "y2": 2,
+    "liquid": "water"
+   },
+   {
+    "x1": 0,
+    "y1": 0,
+    "x2": 90,
+    "y2": 0,
+    "tile": "Platforms"
+   },
+   {
+    "x1": 0,
+    "y1": 3,
+    "x2": 90,
+    "y2": 3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 91,
+    "y1": -24,
+    "x2": 104,
+    "y2": 3,
+    "tile": "Hive"
+   },
+   {
+    "x1": 54,
+    "y1": 1,
+    "x2": 74,
+    "y2": 2,
+    "tile": "Mud"
+   },
+   {
+    "x1": 55,
+    "y1": 1,
+    "x2": 59,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 65,
+    "y1": 1,
+    "x2": 73,
+    "y2": 2,
+    "clear": true
+   },
+   {
+    "x1": 56,
+    "y1": 0,
+    "x2": 58,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 66,
+    "y1": 0,
+    "x2": 72,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 2,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 38,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 44,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 50,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 54,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 60,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 64,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 74,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -1,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -1,
+    "tile": "Torches"
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "await": "boss_visible",
+   "timeout_s": 30
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "heal_below": 0.5,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 1,
+     "x2": 89
+    }
+   },
+   "run_s": 300,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "pits, musket hold",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "hold"
+    }
+   },
+   {
+    "label": "pits, bow hellfire hold",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Hellfire Arrow",
+     "strategy": "hold"
+    }
+   },
+   {
+    "label": "pits, musket kite12",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "kite",
+     "keep_distance": 12
+    }
+   },
+   {
+    "label": "lake, musket hold",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "hold"
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -15,
+       "y1": -40,
+       "x2": 120,
+       "y2": 8,
+       "tile": "Mud"
+      },
+      {
+       "x1": 0,
+       "y1": -24,
+       "x2": 90,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 40,
+       "y1": -25,
+       "x2": 90,
+       "y2": -25,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 2,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 90,
+       "y2": 2,
+       "liquid": "water"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 0,
+       "tile": "Platforms"
+      },
+      {
+       "x1": 0,
+       "y1": 3,
+       "x2": 90,
+       "y2": 3,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 91,
+       "y1": -24,
+       "x2": 104,
+       "y2": 3,
+       "tile": "Hive"
+      },
+      {
+       "x1": 50,
+       "y1": 3,
+       "x2": 80,
+       "y2": 6,
+       "clear": true
+      },
+      {
+       "x1": 50,
+       "y1": 3,
+       "x2": 80,
+       "y2": 6,
+       "liquid": "water"
+      },
+      {
+       "x1": 56,
+       "y1": 0,
+       "x2": 58,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": 66,
+       "y1": 0,
+       "x2": 72,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": 2,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 54,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 64,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -1,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "lake, bow hellfire hold",
+    "params": {
+     "weapon": "Platinum Bow",
+     "ammo": "Hellfire Arrow",
+     "strategy": "hold"
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -15,
+       "y1": -40,
+       "x2": 120,
+       "y2": 8,
+       "tile": "Mud"
+      },
+      {
+       "x1": 0,
+       "y1": -24,
+       "x2": 90,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 40,
+       "y1": -25,
+       "x2": 90,
+       "y2": -25,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 2,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 90,
+       "y2": 2,
+       "liquid": "water"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 0,
+       "tile": "Platforms"
+      },
+      {
+       "x1": 0,
+       "y1": 3,
+       "x2": 90,
+       "y2": 3,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 91,
+       "y1": -24,
+       "x2": 104,
+       "y2": 3,
+       "tile": "Hive"
+      },
+      {
+       "x1": 50,
+       "y1": 3,
+       "x2": 80,
+       "y2": 6,
+       "clear": true
+      },
+      {
+       "x1": 50,
+       "y1": 3,
+       "x2": 80,
+       "y2": 6,
+       "liquid": "water"
+      },
+      {
+       "x1": 56,
+       "y1": 0,
+       "x2": 58,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": 66,
+       "y1": 0,
+       "x2": 72,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": 2,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 54,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 64,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -1,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "lake, musket kite12",
+    "params": {
+     "weapon": "Musket",
+     "ammo": "Musket Ball",
+     "strategy": "kite",
+     "keep_distance": 12
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -15,
+       "y1": -40,
+       "x2": 120,
+       "y2": 8,
+       "tile": "Mud"
+      },
+      {
+       "x1": 0,
+       "y1": -24,
+       "x2": 90,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 40,
+       "y1": -25,
+       "x2": 90,
+       "y2": -25,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 2,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 90,
+       "y2": 2,
+       "liquid": "water"
+      },
+      {
+       "x1": 0,
+       "y1": 0,
+       "x2": 90,
+       "y2": 0,
+       "tile": "Platforms"
+      },
+      {
+       "x1": 0,
+       "y1": 3,
+       "x2": 90,
+       "y2": 3,
+       "tile": "JungleGrass"
+      },
+      {
+       "x1": 91,
+       "y1": -24,
+       "x2": 104,
+       "y2": 3,
+       "tile": "Hive"
+      },
+      {
+       "x1": 50,
+       "y1": 3,
+       "x2": 80,
+       "y2": 6,
+       "clear": true
+      },
+      {
+       "x1": 50,
+       "y1": 3,
+       "x2": 80,
+       "y2": 6,
+       "liquid": "water"
+      },
+      {
+       "x1": 56,
+       "y1": 0,
+       "x2": 58,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": 66,
+       "y1": 0,
+       "x2": 72,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": 2,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 8,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 14,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 20,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 26,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 32,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 38,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 44,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 50,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 54,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 60,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 64,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 74,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 80,
+       "y1": -1,
+       "tile": "Torches"
+      },
+      {
+       "x1": 86,
+       "y1": -1,
+       "tile": "Torches"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

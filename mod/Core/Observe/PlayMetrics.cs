@@ -790,7 +790,9 @@ public static class StopCause
 /// the cursor when the animation started is not the one to watch: seen in engine traces, a swing that started on the
 /// update that broke the tile above and then hit the tile below was counted dead, once per dug tile at that phase.
 /// A swing a reflex took over before it hit anything (auto-defend released "use", so vanilla's remaining hits never
-/// come) is cut, not dead: no verdict. A swing is counted for the kind that started it. Fed every tick. Pure.
+/// come) is cut, not dead: no verdict. So is one whose hand another item took before it hit (passing fire inside a
+/// digging task: a Musket shot is not a tool swing; instance 0: "dead tool swing (dig_column): Musket at (...) tile -1"):
+/// only items with pickaxe / axe / hammer power are judged. A swing is counted for the kind that started it. Fed every tick. Pure.
 /// </summary>
 public sealed class SwingJudge
 {
@@ -815,16 +817,20 @@ public sealed class SwingJudge
     /// <param name="reflex">A reflex (auto-defend, surfacing, ...) drives them, not a task.</param>
     /// <returns>The verdict of a swing that ended this tick (true = it did something), or null (none ended, or the
     /// one that ended was cut by a change of driver).</returns>
-    public bool? Observe(int itemAnimation, bool tool, TilePoint? target, bool landed, string? owner, bool reflex = false)
+    /// <param name="weapon">A weapon without tool power is in the hand now (auto-defend's or passing fire's Musket).</param>
+    public bool? Observe(int itemAnimation, bool tool, TilePoint? target, bool landed, string? owner, bool reflex = false,
+        bool weapon = false)
     {
         bool started = tool && target != null && itemAnimation > _prevAnim;
+        // Something that is not a tool was used (a weapon fired in passing): the tool swing under way was put away.
+        bool otherUse = !tool && (weapon || itemAnimation > _prevAnim);
         _prevAnim = itemAnimation;
         bool? verdict = null;
         if (_open)
         {
             // A change seen on the update that restarted the animation belongs to the swing that is ending.
             if (landed && target != null) _hit = true;
-            bool cut = !_hit && reflex && !string.Equals(owner, _owner, StringComparison.Ordinal);
+            bool cut = !_hit && (otherUse || (reflex && !string.Equals(owner, _owner, StringComparison.Ordinal)));
             if (cut || started || ++_age > JudgeTicks)
             {
                 _open = false;

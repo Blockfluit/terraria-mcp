@@ -13,6 +13,11 @@ real character's loadout; the scenario files are `scripts/engine-test/scenarios/
   90 x 24 room right beside it lost none of 40 `hold` runs, with no potion drunk and no extra prep. **Stand on the open
   room floor (free air above), Platinum Bow + Hellfire Arrow `hold`, then the Musket if the 200 Hellfire run out.**
   attack's progress now starts with `CRAMPED` under a low ceiling (and a recent event says so).
+- **Start the attack at once after the Abeemination, and stand on an unbroken floor.** The real fights took their first
+  hits while waiting 5-9 s for her to come on screen (`attack` refused a boss not in view); attack now takes her as
+  soon as she is alive and waits for her itself. Attempt 2 fell through a hole in the platform floor into the nook
+  below: attack now warns `HOLES in the arena floor at x...` and keeps to the unbroken stretch around you
+  ([fight start and floor holes](#fight-start-and-floor-holes-scenarios-131-132)).
 - **The instance-0 loss (300 life, ~15 defense, Platinum Bow + Wooden Arrows, Ironskin; dead after 67 s with her at
   82%) was most likely her ENRAGE, not the arrows.** Engine (scenario 75, same character and loadout): a 90x24 room
   dug in plain mud with a platform floor over water reads `get_state.biome` **caverns** (mining turns jungle grass
@@ -278,7 +283,7 @@ Reading it:
 
 Mod changes from this: boss fights now hand the ceiling and walls around the body to the dodge forecast
 (`BodySpace` in `BossMovement.Tick`: a jump under a low ceiling is no longer counted as a way out), and
-`BossFacts.CrampedSpot` warns in attack's progress (`CRAMPED ...`) and once in the recent events when Queen Bee is
+`BossFacts.CrampedSpot` warns in attack's progress (`CRAMPED ...`) and once in the recent events when a boss (first Queen Bee only, now any ground boss fight) is
 fought with fewer than 5 free rows above the head and no platform to drop through. It can't make a nook winnable
 (pocket after the fix: still 2 deaths in 10); the fix is to stand elsewhere.
 
@@ -292,6 +297,49 @@ fought with fewer than 5 free rows above the head and no platform to drop throug
 3. If that attack ends while she lives (Hellfire ran out): at once the same call with `"weapon": "Musket", "ammo":
    "Musket Ball"`. Progress starting with `CRAMPED` or `ENRAGED`: cancel, `move_to` the open floor nearer the hive,
    attack again.
+
+## Fight start and floor holes (scenarios 131-132)
+
+Instance 3, the 400-life kit of scenarios 126-130, 5 runs per row; before = feat/v1 c6a003d.
+
+**Fight start** (`131-queen-bee-summon-*`: Abeemination in a 90x24 jungle room, then attack). The real fights:
+"she arrived while I waited 5-9 s after use_item (attack said not_visible) and hit me twice before the attack
+started". `attack {target: "boss"}` only took a boss on screen. It now takes any living boss (the boss health bar /
+get_state's list): the reply has `waiting`, the fight stands ready (hold, dodging hostiles and shots in view, no
+knowledge of where she is) and starts when she comes into view; after 20 s without her it fails. So `use_item` and
+`attack` follow each other directly (two calls or one `run_plan`).
+
+| Flow | Hits taken in the first 7 s after the summon | Kills | Damage (Musket hold / Hellfire hold) |
+|---|---|---|---|
+| use_item, 7 s of waiting, attack (old) | 2-3 in 10 of 10 runs | 10/10 | 249 / 75 |
+| use_item, attack at once (new) | 0 in 10 of 10 runs | 10/10 | 280 / 118 |
+
+The whole-fight damage is the same within noise (Bees are most of it); what is gone are the hits before the first shot.
+
+**Floor holes** (`132-queen-bee-arena-floor-holes`: the room of 126 with holes at 56-58 and 66-72 in the platform
+floor, the player between them; under the holes dry pits 2 deep, or the lake). Attempt 2 stood like that (holes at
+x6036-38 and x6046-52) and died below the floor. A 2-3 tile drop onto solid ground is a "safe step" for
+`StepSafety`, and a dodge jump isn't checked against the floor at all. `ArenaFloor` now finds the holes (gaps 2-12
+wide in the floor's level whose landing is no open floor: a pit, water, the dark), cuts the fight's arena down to the
+unbroken stretch around the player, moves off a stretch under 16 columns to the widest one, never drops through a
+platform into a pit, walks back up after a fall, and warns (`HOLES in the arena floor at x...`, progress and a recent
+event). Time below the floor from the runner's position trace (`ENGINE_TRACE`, share of the fight):
+
+| Variant | Time below the floor before → after | Deaths | Damage before → after |
+|---|---|---|---|
+| pits, Musket hold | 16.6% → 2.3% | 0 → 0 | 266 → 231 |
+| pits, Hellfire hold | 15.4% → 1.3% | 0 → 0 | 89 → 96 |
+| pits, Musket kite 12 | 3.8% → 0.9% | 0 → 0 | 298 → 369 |
+| lake, Musket hold | 12.4% → 9.8% | 0 → 0 | 220 → 274 |
+| lake, Hellfire hold | 8.8% → 5.9% | 0 → 0 | 92 → 71 |
+| lake, Musket kite 12 | 15.1% → 3.5% | 0 → 1 | 317 → 535 |
+
+(The lake "before" rows are from a darker version of the scene, torches 20 tiles apart around the holes.) This scene
+killed nobody before either: the real nook was worse than these models. Knockback (25-45 Bee hits a fight) still
+throws the player into a hole now and then; with only 7 columns between the holes it happened so often (24% of a
+lake fight in the water) that the fight now leaves such a stretch. **Fill the holes or stand on unbroken floor.**
+The 126-130 rows were rerun on the new build (126, 127, 129, 130; 5 runs each): all `hold` runs in the open room
+won (126: 248 / 119 damage, 127: 267 / 144, 129: 271 / 59), the 4-tall pocket lost 4 of 10 as before (it warns CRAMPED).
 
 ## The summon, verified in the engine
 
@@ -380,7 +428,9 @@ summon (F = the feet row standing on the platform floor, `get_state.y` there, ~1
    ends checked as in 3b.
 2. `use_item "Ironskin Potion"`, `use_item "Regeneration Potion"`, `use_item "Archery Potion"` (queued), then
    `use_item "Abeemination"`.
-3. The attack (x1/x2 = the room's inner columns, 1 tile inside each wall):
+3. The attack, AT ONCE after the Abeemination (don't wait for her to show up: attack takes a living boss that is not
+   on screen yet and waits for it; as one `run_plan` the two calls follow each other without a pause)
+   (x1/x2 = the room's inner columns, 1 tile inside each wall):
 
 ```json
 attack {"target": "boss", "weapon": "Platinum Bow", "ammo": "Jester's Arrow", "strategy": "hold",

@@ -103,3 +103,60 @@ public class OpportunisticFireTests
         for (int i = 0; i < 200; i++) Assert.Null(s.Tick(false, 15f, null, (7, 10f)));
     }
 }
+
+public class TargetHoldTests
+{
+    [Fact]
+    public void KeepsTheTarget_WhileAnotherIsOnlySlightlyBetter()
+    {
+        var h = new TargetHold();
+        Assert.Equal(7, h.Tick(1, false, 0f, 7, 5f));
+        // Two melee enemies shuffling: the best score flips every few ticks; the target doesn't.
+        for (uint t = 2; t < 200; t++)
+            Assert.Equal(7, h.Tick(t, heldValid: true, heldScore: 5f + (t % 3), bestId: t % 2 == 0 ? 9 : 7, bestScore: 4.5f));
+    }
+
+    [Fact]
+    public void Switches_WhenTheTargetDiesOrLeavesReach_AtOnce()
+    {
+        var h = new TargetHold();
+        Assert.Equal(7, h.Tick(1, false, 0f, 7, 5f));
+        Assert.Equal(9, h.Tick(2, heldValid: false, heldScore: float.MaxValue, bestId: 9, bestScore: 8f));
+        Assert.Equal(9, h.HeldId);
+        Assert.Null(h.Tick(3, false, float.MaxValue, null, float.MaxValue));
+        Assert.Equal(-1, h.HeldId);
+    }
+
+    [Fact]
+    public void Switches_WhenAnotherIsClearlyMoreDangerousForAWhile()
+    {
+        var h = new TargetHold();
+        Assert.Equal(7, h.Tick(1, false, 0f, 7, 10f));
+        uint t = 2;
+        // A diving flyer / a caster: clearly better (by ClearlyTiles) for SwitchTicks in a row.
+        for (int i = 0; i < TargetHold.SwitchTicks - 1; i++) Assert.Equal(7, h.Tick(t++, true, 10f, 9, 10f - TargetHold.ClearlyTiles));
+        Assert.Equal(9, h.Tick(t++, true, 10f, 9, 10f - TargetHold.ClearlyTiles));
+        // A blip of a clearly better one doesn't switch: the count starts over.
+        for (int i = 0; i < TargetHold.SwitchTicks - 1; i++) Assert.Equal(9, h.Tick(t++, true, 10f, 7, 1f));
+        Assert.Equal(9, h.Tick(t++, true, 10f, 7, 9f));
+        for (int i = 0; i < TargetHold.SwitchTicks - 1; i++) Assert.Equal(9, h.Tick(t++, true, 10f, 7, 1f));
+    }
+
+    [Fact]
+    public void TheOneThatJustHitThePlayer_TakesOverAtOnce()
+    {
+        var h = new TargetHold();
+        Assert.Equal(7, h.Tick(1, false, 0f, 7, 5f));
+        Assert.Equal(9, h.Tick(2, heldValid: true, heldScore: 5f, bestId: 9, bestScore: 4f, bestHitUs: true));
+        Assert.Equal(9, h.Tick(3, true, 4f, 7, 3.5f)); // and is kept in turn
+    }
+
+    [Fact]
+    public void OneDecisionPerTick()
+    {
+        var h = new TargetHold();
+        Assert.Equal(7, h.Tick(5, false, 0f, 7, 5f));
+        Assert.Equal(7, h.Tick(5, false, 0f, 9, 1f)); // a second scan in the same tick gets the same answer
+    }
+}
+

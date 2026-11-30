@@ -87,8 +87,9 @@ Everything the MCP server exposes (tools, events, error codes, environment varia
   Melee becomes hit-and-run. `target: "all"` clears every visible hostile nearby in one call. Below a life
   threshold with no healing potion available, it retreats and reports "low life". The result reports kills,
   damage taken, duration and dodges. This movement is also tested against the physics simulation.
-- **Fight bosses.** When the target is a boss (`target: "boss"` picks the nearest one in sight; out of sight it goes by
-  the last sighting, never the real position), `attack` switches to arena mode. It never pathfinds and never leaves the arena
+- **Fight bosses.** When the target is a boss (`target: "boss"` picks the nearest one in sight, else a living boss that is not on screen yet, e.g.
+  right after the summon item: it then stands ready until the boss shows up; out of sight it goes by the last sighting,
+  never the real position), `attack` switches to arena mode. It never pathfinds and never leaves the arena
   (`arena: {x1, x2}`, by default the walkable ground or platform span around you, up to 50 tiles each way). With a bow
   it kites back and forth across the arena and shoots with lead aim. It dodges dashes sideways, by jumping, or by
   dropping through the platform under it to the row below. Servants and other minions about to reach you get shot

@@ -149,7 +149,8 @@ attack {"target": "boss", "weapon": "Venus Magnum", "ammo": "Crystal Bullet", "s
 wait_for_task {"timeout_s": 240}
 ```
 
-   The second call is refused until the Cultist is on screen (`no boss in sight`): repeat it after a second.
+   The second call is refused while no Cultist is alive yet (`no boss is alive`): repeat it after a second. Once it
+   is alive `attack` takes it even off screen and waits up to 20 s for it to come into view.
 6. **After the kill:** pick up the Ancient Manipulator; the pillars' icons appear on the map (`get_state.lunar`).
 7. **If it goes wrong:** the devotees come back ~12 in-game hours later. Before a retry: the full kit.
 
