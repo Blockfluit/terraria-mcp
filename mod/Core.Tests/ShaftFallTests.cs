@@ -93,4 +93,21 @@ public class ShaftFallTests
         Assert.Equal((false, true), ShaftFall.Steer(new PlayerKinematics(6f, 50, 0f, 0.6f, false), 8.1f));
         Assert.Equal((false, false), ShaftFall.Steer(new PlayerKinematics(8.1f, 50, 0f, 0.6f, false), 8.1f));
     }
+
+    [Fact]
+    public void OpenColumn_IsFoundWithOrWithoutACatch_AndNotInPlainRock()
+    {
+        // No rope at the bottom: no fall plan, but the column is known (walks never build inside it).
+        var bare = Shaft(bottomRope: false);
+        Assert.Null(ShaftFall.Pick(bare, new TilePoint(8, 4), new TilePoint(8, 199), 20));
+        var col = ShaftFall.OpenColumn(bare, new TilePoint(6, 4));
+        Assert.NotNull(col);
+        Assert.Equal((8, 9), (col!.Value.X0, col.Value.X1));
+        Assert.True(col.Value.Contains(8, 150) && col.Value.Contains(9, 199) && !col.Value.Contains(10, 150));
+        // Platforms left in it don't hide it.
+        var stairs = Shaft(bottomRope: false, edit: (x, y) => (x is 8 or 9) && y is > 5 and < 200 && y % 4 == 0 ? '=' : null);
+        Assert.NotNull(ShaftFall.OpenColumn(stairs, new TilePoint(8, 4)));
+        // Standing on plain ground: nothing.
+        Assert.Null(ShaftFall.OpenColumn(Shaft(), new TilePoint(14, 4)));
+    }
 }

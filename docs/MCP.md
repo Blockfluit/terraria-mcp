@@ -81,7 +81,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-62 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+63 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -130,7 +130,8 @@ The index below is generated; do not edit between the markers.
 | [`explore`](MCP-tools.md#explore) | async task | Travel a distance in a direction, digging a shaft or tunnel when nothing visible is walkable. |
 | [`explore_caves`](MCP-tools.md#explore_caves) | async task | Systematic cave exploration frontier by frontier; stops when loot such as a Life Crystal comes into view; direction/bias and x_min..y_max bounds steer it. |
 | [`dig_shaft`](MCP-tools.md#dig_shaft) | async task | Build or extend a main shaft lined with rope all the way (climbed both ways by move_to), optional platform stops, torches. |
-| [`dig_column`](MCP-tools.md#dig_column) | async task | Dig a strictly straight column (hellevator) down, stopping with a structured reason before liquid, lava, deep caves or darkness. |
+| [`dig_column`](MCP-tools.md#dig_column) | async task | Dig a strictly straight column (hellevator) down; walls water out (caisson) and ropes across caves when asked, else stops with a structured reason before liquid, lava, deep caves or darkness. |
+| [`clear_column`](MCP-tools.md#clear_column) | async task | Remove platforms, blocks and rope pieces left inside an existing shaft so it can be fallen again. |
 | [`door`](MCP-tools.md#door) | instant action | Open or close a door within reach. |
 
 **Gathering and mining**
@@ -204,8 +205,8 @@ Prompts are templates the **user** invokes (in Claude Code as slash commands, e.
 nothing and holds no game data. They live in `src/prompts.ts`.
 
 **Playbooks** ([docs/playbooks/](playbooks/), the single source): how-tos for multi-step jobs the LLM composes from the
-general tools, e.g. [hellevator.md](playbooks/hellevator.md) (dig_column → on each stop drain / wall_liquid /
-drops:"rope" / lava_margin → bottom rope → Recall; later trips: move_to falls the column and grabs the rope). Each file is
+general tools, e.g. [hellevator.md](playbooks/hellevator.md) (dig_column with liquid:"caisson" and drops:"rope" → on a lava stop drain bucket /
+lava_margin → bottom rope → Recall; later trips: move_to falls the column and grabs the rope). Each file is
 served as the prompt `playbook-<name>` and by the read-only tool `get_playbook {name?}` (lists them without a name), so a
 playing LLM can read one itself; dig_column and drain point to it. Files are read on every call (no rebuild needed).
 

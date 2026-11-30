@@ -134,7 +134,12 @@ public sealed class RopeClimb
         if (_phase == 0) return Rig(k, g, ref intent);
         if (_phase == 1) return Grab(k, g, ref intent);
         if (_phase == 2) return Dig(k, g, ref intent);
-        return Descend(k, g, ref intent);
+        var st = Descend(k, g, ref intent);
+        // Hanging on the rope's outer side (vanilla hangs on the side the player faces; a swing to the left turned
+        // it): face right again, so the body hangs inside the caller's columns (a shaft's own two).
+        if (st == RopeStatus.Running && StandCols is { } cols && _col == cols.From && k.X < cols.From - 0.2f && !intent.UseItem && !intent.Jump && _leaving == 0)
+            intent.Right = true;
+        return st;
     }
 
     private RopeStatus Fail(string why)
@@ -157,7 +162,8 @@ public sealed class RopeClimb
         {
             var p = new TilePoint(_col, r);
             var t = g.Get(p);
-            if (!FreeForRope(t)) continue;
+            // A puddle at the feet (dig_column's) takes a rope like air does.
+            if (!FreeForRope(t) && !(t.Kind is TileKind.Water or TileKind.Honey && !t.Rope && !t.Occupied)) continue;
             missing = true;
             if (!Anchored(g, p) || !Reach.FromKinematics(k, p, _reach)) continue;
             intent.UseItem = true;
@@ -236,6 +242,27 @@ public sealed class RopeClimb
         if (feet > _bestRow) { _bestRow = feet; _stall = 0; }
         else if (++_stall > StallTicks) return Fail($"stopped going down the rope at row {feet}");
 
+        // A platform across the column just below (left in a shaft): off the rope above it and onto it. Sliding on with
+        // Down would pass through it, off the rope's end and into whatever lies below.
+        if (_leaving > 0)
+        {
+            // Jumped off the rope over a platform: nothing held until it lands (Down or Up would grab the rope again).
+            _leaving--;
+            Working = true;
+            if (StandCols is { } onto) SteerTo(Math.Clamp(k.X, onto.From + 0.05f, onto.To + 1f - PlayerPhysics.HitboxWidth - 0.05f), k, ref intent);
+            return RopeStatus.Running;
+        }
+        if (LandOnPlatforms && _stopWhy == null)
+            for (int r = feet + 1; r <= feet + 2; r++)
+                for (int c = x0; c <= x1; c++)
+                    if (g.Get(c, r).Kind == TileKind.Platform)
+                    {
+                        intent.Jump = true;
+                        _leaving = 75;
+                        Working = true; // not a moment for the caller's own swings
+                        return RopeStatus.Running;
+                    }
+
         // Building the stand over lava already (StopAbove): keep at it until landed on it (the platforms just placed
         // would otherwise hide the lava from the check below and the rope went on into it).
         if (_stopWhy != null) return StopAbove(k, g, ref intent, x0, x1, feet, _stopWhy);
@@ -245,6 +272,9 @@ public sealed class RopeClimb
             {
                 var kind = g.Get(c, r).Kind;
                 if (kind is TileKind.Solid or TileKind.Platform) goto checkedLiquid;
+                // Never past a cell that is not in view: in a dark cave water glimpsed further down is not the
+                // surface (the rows between may hold water too); the surface is found by touch, a row at a time.
+                if (kind == TileKind.Unknown) goto checkedLiquid;
                 if (kind == TileKind.Lava) return StopAbove(k, g, ref intent, x0, x1, feet, $"lava at ({c},{r}) below the rope");
                 if (kind is TileKind.Water or TileKind.Honey) return StopAbove(k, g, ref intent, x0, x1, feet, $"liquid at ({c},{r}) below the rope");
                 if (kind == TileKind.Hazard) return StopAbove(k, g, ref intent, x0, x1, feet, $"hazard at ({c},{r}) below the rope");
@@ -273,6 +303,13 @@ public sealed class RopeClimb
         _darkTicks = 0;
         if (!FreeForRope(nt))
         {
+            // Liquid right under the rope's end: slide on to just above it (the check above then stops over it and
+            // builds the stand); the rope was hung ahead of the feet, so the feet may still be many rows up.
+            if (nt.Kind is TileKind.Water or TileKind.Honey or TileKind.Lava && PlatformsOk && feet + LiquidStopRows < next.Y)
+            {
+                intent.Down = k.VelY < SlowSlide && GrabRow(k) < rb;
+                return RopeStatus.Running;
+            }
             // Liquid, a hazard or furniture in the rope's column: hang here.
             return Fail($"can't hang the rope on through {next} ({nt.Kind})");
         }
@@ -299,38 +336,75 @@ public sealed class RopeClimb
         if (!PlatformsOk) return Fail(why);
         _stopWhy = why;
         _stall = 0;
-        if (++_stopTicks > StallTicks) return Fail(why + " (couldn't place platforms to stand on)");
-        // The rope ends above the feet (it is grabbed 8 px over the hitbox): hang it on down to the row under the feet
-        // first, so the platform beside it has something to attach to. Without that every stand failed "no spot for a
-        // platform" (engine 101-underworld-roof-deep-lava-sea: the rope stopped 3 rows above the lava sea).
+        if (++_stopTicks > StallTicks * 3) return Fail(why + " (couldn't place platforms to stand on)");
+        // The stand's columns: under the hanging body, or the caller's (a shaft's own columns: hanging on the rope's
+        // outer side in a cave, a stand under the body would be beside the column, over the lake).
+        if (StandCols is { } sc) { x0 = sc.From; x1 = sc.To; }
         int rb = RopeBottom(g, _rigTop);
-        if (rb != int.MinValue && rb < feet + 1)
+        if (_jumpTicks == 0)
         {
-            var ext = new TilePoint(_col, rb + 1);
-            if (FreeForRope(g.Get(ext)) && Reach.FromKinematics(k, ext, _reach))
+            // Everything from rest, on the cells touching the body (known in the dark too): the body slides a row or
+            // two after the stop begins, and a stand placed by where it was ended in the liquid or out of view
+            // ("no spot for a platform": dig_column over a dark cave lake).
+            if (Math.Abs(k.VelY) > 0.01f) return RopeStatus.Running;
+            // The row under the feet holds the liquid already (it was only seen on touching it): up a row.
+            for (int c = x0; c <= x1; c++)
+                if (g.Get(c, feet + 1).Kind is TileKind.Water or TileKind.Honey or TileKind.Lava or TileKind.Hazard)
+                {
+                    intent.Up = true;
+                    return RopeStatus.Running;
+                }
+            // The rope ends above the feet (it is grabbed 8 px over the hitbox): hang it on down to the row under the
+            // feet first, so the platform beside it has something to attach to (engine
+            // 101-underworld-roof-deep-lava-sea: the rope stopped 3 rows above the lava sea).
+            if (rb != int.MinValue && rb < feet + 1)
             {
+                var ext = new TilePoint(_col, rb + 1);
+                if (FreeForRope(g.Get(ext)) && Reach.FromKinematics(k, ext, _reach))
+                {
+                    intent.UseItem = true;
+                    intent.CursorTile = ext;
+                    Working = true;
+                    return RopeStatus.Running;
+                }
+            }
+            bool stand = false;
+            for (int c = x0; c <= x1; c++)
+            {
+                var cell = new TilePoint(c, feet + 1);
+                var t = g.Get(cell);
+                if (t.IsStandable) { stand = true; continue; }
+                if (!FreeForRope(t) || !Anchored(g, cell) && !(c != x0 && g.Get(x0, feet + 1).IsStandable)) continue;
                 intent.UseItem = true;
-                intent.CursorTile = ext;
+                intent.CursorTile = cell;
+                WantsPlatform = true;
                 Working = true;
                 return RopeStatus.Running;
             }
+            if (!stand)
+                return Fail(why + $" (no spot for a platform in row {feet + 1}: {string.Join(", ", Enumerable.Range(x0, x1 - x0 + 1).Select(c => $"{c}={g.Get(c, feet + 1).Kind}{(g.Get(c, feet + 1).Rope ? "/rope" : "")}"))}; rope to row {rb})");
         }
-        for (int c = x0; c <= x1; c++)
+        // Off the rope onto them: a fresh jump press, then nothing held (Down would drop through, and either key grabs
+        // the rope again); once more after a while if it still hangs.
+        intent.Jump = _jumpTicks++ % 90 < 2;
+        if (StandCols is { } into && _jumpTicks % 90 > 2)
         {
-            var t = g.Get(c, feet + 1);
-            if (t.IsStandable) continue;
-            if (!FreeForRope(t) || !Anchored(g, new TilePoint(c, feet + 1)) && !(c != x0 && g.Get(x0, feet + 1).IsStandable)) continue;
-            intent.UseItem = true;
-            intent.CursorTile = new TilePoint(c, feet + 1);
-            WantsPlatform = true;
-            Working = true;
-            return RopeStatus.Running;
+            // Over the stand: the hitbox inside the caller's columns.
+            float want = Math.Clamp(k.X, into.From + 0.05f, into.To + 1f - PlayerPhysics.HitboxWidth - 0.05f);
+            SteerTo(want, k, ref intent);
         }
-        if (!g.Get(x0, feet + 1).IsStandable && !g.Get(x1, feet + 1).IsStandable) return Fail(why + " (no spot for a platform)");
-        // Off the rope onto them: a fresh jump press, then nothing held (Down would drop through).
-        intent.Jump = _jumpTicks++ < 2;
         return RopeStatus.Running;
     }
+
+    /// <summary>A platform under the sliding body is a floor to get off the rope onto (dig_column / clear_column: it
+    /// is mined from there), not something to slide through.</summary>
+    public bool LandOnPlatforms { get; init; }
+    /// <summary>Jumping off the rope onto a stand right below (a platform across the shaft, the stand built over
+    /// liquid): a short drop by design, not a fall for a rescue reflex to catch.</summary>
+    public bool Leaving => _leaving > 0 || (_stopWhy != null && _jumpTicks > 0);
+    /// <summary>Columns the stand over liquid is built in and landed on (default: under the hanging body).</summary>
+    public (int From, int To)? StandCols { get; init; }
+    private int _leaving;
 
     /// <summary>The glue holds platforms: on lava / water below, <see cref="StopAbove"/> builds a stand.</summary>
     public bool PlatformsOk { get; init; }

@@ -1,0 +1,120 @@
+{
+ "name": "dig_column: a 30-row cave with a lake on its floor (10 rows deep) across the column: rope down to the water, blocks from there, through the lake",
+ "anchor": {
+  "dx": 1500,
+  "y": 900
+ },
+ "terrain": [
+  {
+   "x1": -22,
+   "y1": -16,
+   "x2": 22,
+   "y2": 72,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": -20,
+   "y1": -14,
+   "x2": 20,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": 0,
+   "x2": 20,
+   "y2": 68,
+   "tile": "Stone"
+  },
+  {
+   "x1": -15,
+   "y1": 15,
+   "x2": 15,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -15,
+   "y1": 36,
+   "x2": 15,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -15,
+   "y1": 36,
+   "x2": 15,
+   "y2": 45,
+   "liquid": "water"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Rope",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Empty Bucket",
+    "count": 2
+   },
+   {
+    "name": "Wood Platform",
+    "count": 10
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dig_column",
+   "params": {
+    "x": 0,
+    "to_y": 60,
+    "liquid": "caisson",
+    "drops": "rope"
+   },
+   "timeout_s": 600
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 400,
+  "near": {
+   "x": 0,
+   "y": 60,
+   "tol": 1
+  },
+  "result": {
+   "reached": true,
+   "leftInColumn": "<=0",
+   "ropeDescents": ">=1"
+  }
+ },
+ "why": "real game: open-edged cave lakes (x4125-4167 y1494-1510) in the way of the column"
+}
