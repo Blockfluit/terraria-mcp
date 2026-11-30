@@ -1,0 +1,269 @@
+{
+ "name": "voodoo doll farm: waiting on the middle of a finished 400-tile stone hellbridge over a lava sea with auto-defend (Musket), 10 game minutes",
+ "why": "How does instance 0 get the Guide Voodoo Doll (docs/bosses/wall-of-flesh.md, 'Plan with the real kit')? Voodoo Demons are rare (wiki: ~1 in 70 Underworld spawns) and fly over lava; VoodooGuard holds fire while lava is under one. On the bridge the only thing under a demon is the bridge row, so a kill above it drops the doll onto the stone. Real kit (400 life, 18 defense, 60 Lesser Healing Potions, Grappling Hook), the Guide alive (spawned on the bridge), natural spawns, 10 x wait 60 s in the bridge's middle; read: dolls gained, deaths, damage, and whether a Wall of Flesh came (boss left).",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -304,
+   "y1": -88,
+   "x2": 704,
+   "y2": -86,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -304,
+   "y1": 46,
+   "x2": 704,
+   "y2": 48,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -304,
+   "y1": -85,
+   "x2": -301,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 701,
+   "y1": -85,
+   "x2": 704,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -300,
+   "y1": -85,
+   "x2": 700,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -300,
+   "y1": 36,
+   "x2": 700,
+   "y2": 45,
+   "tile": "Ash"
+  },
+  {
+   "x1": -300,
+   "y1": 22,
+   "x2": 700,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 400,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "x": 200,
+  "y": -1,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 87
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 5
+   },
+   {
+    "name": "Beenade",
+    "count": 13
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 60
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 6
+   },
+   {
+    "name": "Titan Potion",
+    "count": 2
+   },
+   {
+    "name": "Obsidian Skin Potion"
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   },
+   {
+    "name": "Bomb",
+    "count": 135
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "god": false,
+  "hardmode": false,
+  "no_spawns": false,
+  "despawn": [
+   "Guide",
+   "Wall of Flesh"
+  ],
+  "spawn": [
+   {
+    "npc": "Guide",
+    "x": 220,
+    "y": -1
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "quick_heal_threshold": 0.6
+   },
+   "timeout_s": 2,
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 70
+  },
+  {
+   "method": "pick_up_items",
+   "params": {},
+   "timeout_s": 60,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "report": true,
+ "bench_all_kills": true,
+ "bench_items": [
+  "Guide Voodoo Doll",
+  "Musket Ball",
+  "Lesser Healing Potion",
+  "Bottled Honey",
+  "Demon Scythe"
+ ],
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "idle 10 min"
+   }
+  ]
+ }
+}

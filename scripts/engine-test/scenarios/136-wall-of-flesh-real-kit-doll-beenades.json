@@ -1,0 +1,332 @@
+{
+ "name": "wall of flesh, real kit, summoned with the doll from the bridge's end: Musket first, the Beenades once the wall is over the bridge",
+ "why": "The whole fight as instance 0 will run it (docs/bosses/wall-of-flesh.md, 'Plan with the real kit'): the Guide alive, the Guide Voodoo Doll thrown off the bridge's edge-side end (drop_item direction), attack with the Musket for 20 s, then attack again with weapon Beenade (attack falls back to the Musket by itself when they are gone). Why two calls: thrown at once the Beenades land in the lava beyond the bridge's end, where the wall still is, and a Beenade that explodes in lava releases no bees (13 thrown at the start took 3% of the wall's life; thrown once the wall is over the stone, ~30%). Real kit as scenario 135; variants 13 Beenades (in stock) and 32 (+19 from the Bee Wax and Grenades).",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -204,
+   "y1": -88,
+   "x2": 1764,
+   "y2": -86,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -204,
+   "y1": 46,
+   "x2": 1764,
+   "y2": 48,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -204,
+   "y1": -85,
+   "x2": -201,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 1761,
+   "y1": -85,
+   "x2": 1764,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -200,
+   "y1": -85,
+   "x2": 1760,
+   "y2": 21,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 22,
+   "x2": 1760,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 36,
+   "x2": 1760,
+   "y2": 45,
+   "tile": "Ash"
+  },
+  {
+   "x1": -200,
+   "y1": 22,
+   "x2": 1760,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": -120,
+   "y1": 0,
+   "x2": 1700,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "x": -120,
+  "y": -1,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 513
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 87
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 5
+   },
+   {
+    "name": "Beenade",
+    "count": 13
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 60
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 6
+   },
+   {
+    "name": "Titan Potion",
+    "count": 2
+   },
+   {
+    "name": "Obsidian Skin Potion"
+   },
+   {
+    "name": "Stone Block",
+    "count": 999
+   },
+   {
+    "name": "Bomb",
+    "count": 135
+   },
+   {
+    "name": "Guide Voodoo Doll"
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "god": false,
+  "hardmode": false,
+  "no_spawns": true,
+  "despawn": [
+   "Guide",
+   "Wall of Flesh"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": -120,
+    "y": -1,
+    "tolerance": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Guide",
+      "x": -100,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 1
+  },
+  {
+   "method": "drop_item",
+   "params": {
+    "item": "Guide Voodoo Doll",
+    "direction": "left"
+   },
+   "wait": false
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "strategy": "auto",
+    "kill_minions": true,
+    "heal_below": 0.75,
+    "retreat_below": 0,
+    "arena": {
+     "x1": -120,
+     "x2": 1700
+    },
+    "weapon": "Musket",
+    "ammo": "Musket Ball"
+   },
+   "run_s": 20
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "strategy": "auto",
+    "kill_minions": true,
+    "heal_below": 0.75,
+    "retreat_below": 0,
+    "arena": {
+     "x1": -120,
+     "x2": 1700
+    },
+    "weapon": "Beenade",
+    "ammo": "auto"
+   },
+   "run_s": 600,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "bench_items": [
+  "Musket Ball",
+  "Hellfire Arrow",
+  "Jester's Arrow",
+  "Beenade",
+  "Lesser Healing Potion",
+  "Bottled Honey"
+ ],
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "13 Beenades after 20 s"
+   },
+   {
+    "label": "32 Beenades after 20 s",
+    "setup": {
+     "items": [
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Platinum Bow"
+      },
+      {
+       "name": "Bee Keeper"
+      },
+      {
+       "name": "Light's Bane"
+      },
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Musket Ball",
+       "count": 513
+      },
+      {
+       "name": "Hellfire Arrow",
+       "count": 87
+      },
+      {
+       "name": "Jester's Arrow",
+       "count": 40
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 5
+      },
+      {
+       "name": "Beenade",
+       "count": 32
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 60
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 6
+      },
+      {
+       "name": "Titan Potion",
+       "count": 2
+      },
+      {
+       "name": "Obsidian Skin Potion"
+      },
+      {
+       "name": "Stone Block",
+       "count": 999
+      },
+      {
+       "name": "Bomb",
+       "count": 135
+      },
+      {
+       "name": "Guide Voodoo Doll"
+      }
+     ]
+    }
+   },
+   {
+    "label": "13 Beenades after 20 s, natural spawns on",
+    "setup": {
+     "no_spawns": false
+    }
+   }
+  ]
+ }
+}
