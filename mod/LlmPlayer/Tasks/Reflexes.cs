@@ -1316,6 +1316,11 @@ public static class Reflexes
                 catchable = _ropeCatchCol != null || RopeCatch.Column(new Observe.GameTileGrid(p), k) != null;
             }
         }
+        // move_to's hellevator fall is a fall onto a rope by design: while it runs within a few columns of its rope the
+        // hook stays in. Seen in the engine (7-wide roped shaft mouth): the hook rescue pulled the falling body back to
+        // the wall 56 times in a row ("stuck: no progress ... falling down the shaft").
+        if (airborne && MoveToTask.ActiveShaftFall is { } sf && Math.Abs(p.Center.X / 16f - (sf.RopeCol + 0.5f)) <= 4f)
+            fatal = catchable = true;
         return RescueChoice.Decide(new FallRescueInputs(airborne, fatal, catchable, hookBusy, p.lavaWet));
     }
 

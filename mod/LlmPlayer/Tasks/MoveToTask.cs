@@ -881,6 +881,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // Hanging on a rope (caught on it, a ride that stopped): the plan rides it. Seen in the engine: caught on the
         // shaft's rope at its top, the fall was picked again from the hang, over and over ("stuck: no progress").
         if (RopeRide.Hanging(NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height), new GameTileGrid(p))) return false;
+        // Hanging on a latched hook (a rescue's, a hook move's): the plan starts from the hook hang; a "fall" from it never
+        // starts (seen in the engine: the body hung on its hook while the shaft fall waited to fall, 20 s, "stuck").
+        if (HookGear.State(p) is { Latched: true } or { Flying: true }) return false;
         var profile = ProfileBuilder.From(p);
         if (profile.NoFallDamage) return false; // the planner falls freely then
         if (ShaftFall.Pick(new GameTileGrid(p), here, _goal, profile.SafeFallTiles, out string why) is not { } f)
@@ -911,13 +914,15 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // The catching rope may go on above the rows the plan saw (it starts above the hole's mouth): the same rope.
         // Seen in the engine: caught 2 rows above the planned top, the fall slid down (Down) and climbed back (Up) for good.
         int catchTop = f.RopeTop;
-        while (catchTop > f.RopeTop - 8 && ctx.Grid.Get(f.RopeCol, catchTop - 1).Rope) catchTop--;
+        while (catchTop > f.RopeTop - 4096 && ctx.Grid.Get(f.RopeCol, catchTop - 1).Rope) catchTop--;
         bool onCatch = _shaftFallen && RopeRide.OnRope(k, ctx.Grid, f.RopeCol) && grabRow >= catchTop - 1 && grabRow <= f.RopeBottom;
         _caughtTicks = onCatch && p.velocity.Y == 0f ? _caughtTicks + 1 : 0;
         bool caught = _caughtTicks >= 5;
         if (_shaftFallen && !onCatch && p.velocity.Y == 0f && RopeRide.Hanging(k, ctx.Grid) && ++_shaftFallTicks < 60 * 60) { ControlState.Pending = new ControlIntent { Down = true }; return GameTaskStatus.Running; } // a higher rope: slide on
         bool landed = _shaftFallen && !falling && !onCatch;
-        if (caught || landed || ++_shaftFallTicks > 60 * 60)
+        // Hooked on the way (a rescue throw latched): the fall is over; plan on from the hook hang.
+        bool hooked = HookGear.State(p).Latched;
+        if (caught || landed || hooked || ++_shaftFallTicks > 60 * 60)
         {
             _shaftFall = null;
             ControlState.Pending = default;
@@ -932,7 +937,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         var (left, right) = ShaftFall.Steer(k, target);
         intent.Left = left;
         intent.Right = right;
-        intent.Up = _shaftFallen && (ShaftFall.WantsUp(f, k) || onCatch);
+        // Up until vanilla has the body on the rope (pulley), then nothing: it hangs still and counts as caught. Up held
+        // on climbed the rope instead (a rope that goes on far above the catch rows: up it, out of the rows, Down, back).
+        intent.Up = _shaftFallen && (ShaftFall.WantsUp(f, k) || onCatch) && !(onCatch && p.pulley);
         intent.Down = !intent.Up && ShaftFall.WantsDown(f, k, ctx.Grid);
         Progress = $"falling down the shaft (row {here.Y}, rope at {f.RopeTop}..{f.RopeBottom})";
         ControlState.Pending = intent;

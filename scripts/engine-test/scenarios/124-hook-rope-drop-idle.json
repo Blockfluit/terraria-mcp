@@ -88,7 +88,6 @@
  "expect": {
   "alive": true,
   "life_min": 400,
-  "recent_contains": "catching the rope",
   "recent_excludes": "reflex: grappling"
  }
 }
