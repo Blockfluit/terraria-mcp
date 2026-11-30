@@ -87,7 +87,7 @@ public class ArrayTileGridTests
     }
 
     [Theory]
-    [InlineData("#X=.~L^?|P/\\_rq)(-RQh")]
+    [InlineData("#X=.~L^?|P/\\_rq)(-RQh!*")]
     public void GlyphOf_RoundTripsEveryParseGlyph(string row)
     {
         var (g, _) = ArrayTileGrid.Parse(row);

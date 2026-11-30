@@ -635,6 +635,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             ropeReach: ToolReach.Of(ctx.Player, HeldItemLease.RopeSlot(ctx.Player)), hook: job.Profile.Hook)
         {
             SafeFall = job.Profile.NoFallDamage ? null : job.Profile.SafeFallTiles,
+            RopeItems = job.Options.AllowBuild ? job.Profile.RopeCount : 0,
         };
         _swings.Reset();
         _stepsAtPlan = _follower.RemainingSteps;
@@ -781,6 +782,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     private RopeShaftScan? _ropeScan;
     private bool _ropeScanned;
+    /// <summary>Rope shaft rides this walk headed for already (column, exit): never chosen twice.</summary>
+    private readonly HashSet<(int Col, TilePoint Exit)> _waysTaken = new();
     private TilePoint? _ropeWay;
 
     /// <summary>The rope shaft stand this walk heads for first (null: none).</summary>
@@ -808,7 +811,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (!RopeShaftScan.Wanted(here, _goal)) return false;
         _job?.Cancel();
         _job = null;
-        _ropeScan = new RopeShaftScan(here, _goal, ProfileBuilder.From(p).SafeFallTiles);
+        long now = Main.GameUpdateCount;
+        _ropeScan = new RopeShaftScan(here, _goal, ProfileBuilder.From(p).SafeFallTiles)
+        {
+            Ropes = _allowBuild ? ProfileBuilder.From(p).RopeCount : 0,
+            // A rope shaft is walked to once per walk; rides that failed lately (this walk's or an earlier move_to's)
+            // are not chosen again (seen in play: the same ride chosen nine times in eleven minutes).
+            Skip = (col, exit) => _waysTaken.Contains((col, exit)) || RopeRideMemory.Current.RecentlyFailed(col, exit, now),
+        };
         Progress = "looking for a known rope shaft toward the goal";
         return true;
     }
@@ -823,6 +833,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _ropeScan = null;
         if (best != null)
         {
+            _waysTaken.Add((best.Ride.Col, best.Ride.Exit));
             SetRopeWay(best.Stand);
             LlmPlayerMod.Log($"[move] rope shaft: walking to {best.Stand} to ride column {best.Ride.Col} to {best.Ride.Exit} ({best.Ride.Rows} rows) toward {_goal}");
         }
@@ -869,12 +880,19 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_follower != null || _express != null || _entityId != null || p.velocity.Y != 0f) return false;
         if (Math.Abs(_goal.Y - here.Y) < RopeExpress.MinGoalRows || !_expressTried.Add(here)) return false;
         var grid = new GameTileGrid(p);
-        if (RopeExpress.Pick(grid, here, _goal, ProfileBuilder.From(p).SafeFallTiles) is not { } r) return false;
+        if (RopeExpress.Pick(grid, here, _goal, ProfileBuilder.From(p).SafeFallTiles, _allowBuild ? ProfileBuilder.From(p).RopeCount : 0) is not { } r) return false;
         if (_failedMoves.Penalties() is { } failed && failed.ContainsKey((here, r.Exit))) return false; // that ride failed before
+        if (RopeRideMemory.Current.RecentlyFailed(r.Col, r.Exit, Main.GameUpdateCount)) return false; // an earlier move_to's
         _job?.Cancel();
         _job = null;
         var profile = ProfileBuilder.From(p);
-        _express = new RopeRide(r.Col, r.Hang, r.HangFeet, r.Exit) { SafeFall = profile.NoFallDamage ? null : profile.SafeFallTiles };
+        _express = new RopeRide(r.Col, r.Hang, r.HangFeet, r.Exit)
+        {
+            SafeFall = profile.NoFallDamage ? null : profile.SafeFallTiles,
+            // Gaps in an old rope are filled on the way (RopeExpress.Pick counted on it with the same rope).
+            RopeItems = _allowBuild ? profile.RopeCount : 0,
+            RopeReach = ToolReach.Of(p, HeldItemLease.RopeSlot(p)) ?? LlmPlayer.Core.Gather.ReachSpec.Vanilla(0),
+        };
         SetRopeWay(null);
         _expressFrom = here;
         RopeRides++;
@@ -889,12 +907,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (st == RideStatus.Running)
         {
             Progress = $"{_express.Phase} to {_express.Exit} ({Math.Abs(_express.Exit.Y - here.Y)} rows left)";
+            if (_express.WantsRope && !HoldToolFor(ctx.Player, null)) intent.UseItem = false; // a gap in the rope: hang rope into it
             ControlState.Pending = intent;
             return GameTaskStatus.Running;
         }
         if (st == RideStatus.Failed)
         {
             _lastFailure = $"rope ride: {_express.Failure}";
+            RopeRideMemory.Current.Failed(_express.Column, _express.Exit, Main.GameUpdateCount);
             // Remembered like a stuck path step: later plans of this walk avoid that ride (RouteKeeper).
             if (_failedMoves.Record(_expressFrom, new PathStep(_express.Exit, MoveKind.Climb), _lastFailure, Trail.Distance(here, ProgressGoal)))
             {
@@ -1066,8 +1086,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // ToolRule: a breaking swing holds the tool for the tile (pickaxe; axe for a cactus), never a placeable; the
         // rope climb mining a floor tile takes the pickaxe too (it used to keep the rope in hand).
         var need = step is { } st0
-            ? ToolRule.ForStep(st0.Kind, st0.WorkTile is { } w0 && ChopTreeTask.IsCactusTile(w0.X, w0.Y), _follower?.RopeWantsPickaxe == true)
-            : ToolNeed.None;
+            ? ToolRule.ForStep(st0.Kind, st0.WorkTile is { } w0 && ChopTreeTask.IsCactusTile(w0.X, w0.Y), _follower?.RopeWantsPickaxe == true,
+                _follower?.RideWantsRope == true)
+            : _express?.WantsRope == true ? ToolNeed.Rope : ToolNeed.None;
         if (clearWeb) need = HeldItemLease.BestPickaxe(p) >= 0 ? ToolNeed.Pickaxe : ToolNeed.Axe;
         int slot = need switch
         {
