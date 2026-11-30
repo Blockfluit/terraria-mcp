@@ -242,9 +242,11 @@ public static class CombatKit
             var last = seen[pr.whoAmI];
             float vx = pr.velocity.X / 16f, vy = pr.velocity.Y / 16f;
             bool tracked = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity;
-            float g = tracked ? ProjectileThreats.EstimateGravity(vy, last.VY) : 0f;
-            // Speeding up along its line (a Demon Sickle: 0.2 → 12 px/tick): forecast the speed-up too.
-            float growth = tracked && g == 0f ? ProjectileThreats.EstimateGrowth(vx, vy, last.VX, last.VY) : 1f;
+            // Speeding up along its line (a Demon Sickle: 0.2 → 12 px/tick): forecast the speed-up. Checked before gravity:
+            // a sickle flying down speeds up its vertical speed too, and read as gravity it was forecast to curve down
+            // instead of coming on (engine: sickles from 60° above hit 3 of 4 times while the dodge ran the wrong way).
+            float growth = tracked ? ProjectileThreats.EstimateGrowth(vx, vy, last.VX, last.VY) : 1f;
+            float g = tracked && growth == 1f ? ProjectileThreats.EstimateGravity(vy, last.VY) : 0f;
             seen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vx, vy);
             shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
                 vx, vy, g, MaxFall: 1f, GroundFriction: 0f, Growth: growth));

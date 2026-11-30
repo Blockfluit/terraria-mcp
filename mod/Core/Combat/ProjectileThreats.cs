@@ -84,7 +84,8 @@ public static class ProjectileThreats
     public const float MaxGravity = 0.5f / 16f;
 
     /// <summary>A shot's speed-up factor per tick from its velocity now and one tick ago: the ratio of the speeds when it
-    /// keeps its heading (within ~8°) and speeds up by more than 0.5 % and at most <see cref="MaxGrowth"/>; else 1.
+    /// keeps its heading (within ~8°), both velocity components scale by the same factor (gravity only adds to the
+    /// vertical one) and it speeds up by more than 0.5 % and at most <see cref="MaxGrowth"/>; else 1.
     /// A Demon Sickle starts at 0.2 px/tick and speeds up to ~12 (measured in the engine): forecast as steady it looked
     /// harmless until it was too fast to dodge.</summary>
     public static float EstimateGrowth(float vx, float vy, float lastVx, float lastVy)
@@ -94,7 +95,10 @@ public static class ProjectileThreats
         float cos = (vx * lastVx + vy * lastVy) / (sp * last);
         if (cos < 0.99f) return 1f;
         float r = sp / last;
-        return r > 1.005f && r <= MaxGrowth ? r : 1f;
+        if (r <= 1.005f || r > MaxGrowth) return 1f;
+        // Both components scale by r (gravity only adds to the vertical one: an arrow's vx stays put).
+        const float tol = 0.02f / 16f;
+        return MathF.Abs(vx - lastVx * r) <= tol + MathF.Abs(vx) * 0.002f && MathF.Abs(vy - lastVy * r) <= tol + MathF.Abs(vy) * 0.002f ? r : 1f;
     }
 
     /// <summary>Speed-ups above this per tick are not a steady acceleration (a turn, a bounce, a fresh shot).</summary>

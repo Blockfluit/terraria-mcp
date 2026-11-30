@@ -83,6 +83,10 @@ public class ProjectileGrowthTests
         Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0f, 0.106f, 0.1f, 0f));     // turned
         Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0.2f, 0f, 0.1f, 0f));       // doubled: not a steady speed-up
         Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0.1f, 0f, 0f, 0f));         // fresh from rest
+        // Flying down at 60° and speeding up: growth, not gravity (both components scale).
+        Assert.Equal(1.06f, ProjectileThreats.EstimateGrowth(0.053f, 0.0918f, 0.05f, 0.0866f), 2);
+        // An arrow falling: vx unchanged, vy grows by gravity: not a speed-up along its line.
+        Assert.Equal(1f, ProjectileThreats.EstimateGrowth(0.5f, 0.1f + 0.2f / 16f, 0.5f, 0.1f));
     }
 
     [Fact]
