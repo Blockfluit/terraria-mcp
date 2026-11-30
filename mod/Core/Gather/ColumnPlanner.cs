@@ -22,10 +22,14 @@ public enum ColumnStop { Liquid, Lava, Drop, Protected, TooHard, Hazard, Dark }
 /// instead of stopping (a block placed into water keeps it inside; the side cells are never dug).</param>
 /// <param name="Liquid">See <see cref="LiquidMode"/> (WallLiquid alone = Caisson).</param>
 /// <param name="PlaceRows">Rows below the feet a block can be placed into from the stand (vanilla reach: 3).</param>
+/// <param name="BlindPlug">Caisson, standing on blocks it put into water: a cell of the rows ahead that is not in view
+/// (a dark lake: torches don't burn in water and light barely passes the blocks) gets a block too. Into rock the game
+/// refuses it at once, into water or air it becomes part of the caisson; either way the cell is known afterwards
+/// (the glue remembers both).</param>
 /// <param name="DrainTiles">Caisson: closed pockets up to this size wholly within reach are scooped away (0: never;
 /// the glue gives it when 2+ Empty Buckets are carried).</param>
 public readonly record struct ColumnSpec(int X, int Width, int ToY, int PickPower, int SafeFall, int LavaMargin = 2,
-    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, int DrainTiles = 0)
+    bool CanLight = true, bool WallLiquid = false, LiquidMode Liquid = LiquidMode.Stop, int PlaceRows = 3, int DrainTiles = 0, bool BlindPlug = false)
 {
     public LiquidMode Mode => Liquid != LiquidMode.Stop ? Liquid : WallLiquid ? LiquidMode.Caisson : LiquidMode.Stop;
 }
@@ -263,11 +267,13 @@ public static class ColumnPlanner
                 var t = g.Get(c, r);
                 if (Wetting(t.Kind)) { if (!Film(g, new TilePoint(c, r))) plugs.Add(new TilePoint(c, r)); }
                 else if (t.Kind == TileKind.Air && !t.Rope && r > f + 1 && WaterUnder(g, c, r)) plugs.Add(new TilePoint(c, r));
+                else if (t.Kind == TileKind.Unknown && s.BlindPlug) plugs.Add(new TilePoint(c, r));
             }
         for (int r = f + 1; r <= last; r++)
             foreach (int c in new[] { x0 - 1, x1 + 1 })
             {
                 var at = new TilePoint(c, r);
+                if (g.Get(at).Kind == TileKind.Unknown && s.BlindPlug) { plugs.Add(at); continue; }
                 if (!Wetting(g.Get(at).Kind) || Film(g, at)) continue;
                 // A closed pocket wholly within reach from here: scooped away once the column cell beside it is
                 // solid (rock or a plug), so nothing flows meanwhile. Anything deeper or open-edged is walled: the

@@ -3,8 +3,11 @@
 // the playbook gives (drain / wall_liquid / drops:"rope" / lava_margin), then the descent from the top (move_to).
 // Old mode (--old): dig_shaft (rope all the way) on the same scene, then the same descent.
 // Usage: node scripts/engine-test/flows/hellevator.mjs --port 7883 [--old] [--runs N] [flow.json]
+// A flow file may give "params" (dig_column options the playbook passes from the first call, e.g. liquid:"caisson",
+// drops:"rope") and "side_entry" {x,y} (a second descent that enters the column from a side tunnel).
 // Prints one BENCH line per run: straightness (columns the body used outside x..x+w-1, sampled every 250 ms), calls,
-// game seconds digging / descending, damage, rope / torches / blocks / buckets used.
+// game seconds digging / descending, damage, rope / torches / blocks / buckets used, and the finished column's scan
+// (dev_dump: tiles left inside it, rope pieces = "segments" of rope; one open column from top to bottom = 1 segment).
 import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
@@ -100,7 +103,7 @@ async function runOnce(n) {
     last = await act("dig_shaft", { to_y: col.toY }, 1800);
   } else {
     // The playbook: dig_column, and on each stop the decision it describes.
-    const base = { x: col.x, width: col.w, to_y: col.toY, rope_bottom: 12, torches_every: 25 };
+    const base = { x: col.x, width: col.w, to_y: col.toY, rope_bottom: 12, torches_every: 25, ...(flow.params ?? {}) };
     let extra = {};
     for (let i = 0; i < 30; i++) {
       last = await act("dig_column", { ...base, ...extra }, 1800);
@@ -111,6 +114,7 @@ async function runOnce(n) {
       let d;
       if (st.kind === "liquid") {
         const inCol = st.x >= col.x && st.x <= col.x + col.w - 1;
+        if (flow.params?.liquid === "caisson") { decisions.push(`stop liquid although caisson: ${st.detail} -> ${st.next}`); break; }
         if (st.liquidOpenEdge || (!inCol && (st.liquidTiles ?? 0) >= 10)) { d = "wall_liquid"; extra = { wall_liquid: true }; }
         else {
           d = `drain ${st.liquidTiles} tiles`;
@@ -141,8 +145,42 @@ async function runOnce(n) {
   const used = Object.fromEntries(Object.keys(inv0).map((k) => [k, inv0[k] - inv1[k]]).filter(([, v]) => v !== 0));
   const digOut = [...outside].sort((p, q) => p - q);
   const digCols = `${minX - col.x}..${maxX - col.x}`;
+  // The finished column as it is (dev_dump: test instance): anything solid or a platform inside it stops a fall.
+  let scan = "";
+  if (reached) {
+    let left = 0, water = 0, open = 0;
+    const leftAt = [];
+    for (let y0 = col.top - 2; y0 <= col.toY; y0 += 400) {
+      const d = await ok("dev_dump", { x1: col.x, y1: y0, x2: col.x + col.w - 1, y2: Math.min(col.toY, y0 + 399) });
+      d.rows.forEach((r, i) => {
+        for (const ch of r) {
+          if (ch === ".") open++; // air, rope, torches
+          else if (ch === "~" || ch === ",") water++;
+          else { left++; if (leftAt.length < 6) leftAt.push(`${ch}@${y0 + i - a.y}`); }
+        }
+      });
+    }
+    scan = `column scan: ${left} tiles left inside${leftAt.length ? ` (${leftAt.join(" ")})` : ""}, water cells ${water}; shaft segments 1 (x ${col.x - a.x}..${col.x - a.x + col.w - 1}, y ${col.top}..${col.toY})`;
+  }
   // Descent: back to the top (dev teleport: test instance), then move_to the bottom like a later trip.
   let desc = "";
+  const descend = async (from, label) => {
+    outside = new Set(); minX = Infinity; maxX = -Infinity;
+    await ok("dev_setup", { x: from.x, y: from.y, life: 400 });
+    const tw = await gameTick(); while ((await gameTick()) - tw < 60) await sleep(100);
+    const lifeTop = (await ok("get_state")).life;
+    const dmg0 = (await ok("dev_status")).god.damageTaken;
+    await call("get_metrics", { reset: true });
+    const inv = items(await ok("get_inventory"));
+    const td = await gameTick();
+    const mv = await act("move_to", { x: col.x, y: col.toY }, 300);
+    const descS = ((await gameTick()) - td) / 60;
+    const s2 = await ok("get_state");
+    const inv2 = items(await ok("get_inventory"));
+    const notes = (s2.recentEvents ?? []).filter((e) => /shaft fall/.test(e));
+    return `${label} ${mv?.status} ${descS.toFixed(1)} s, damage ${(await ok("dev_status")).god.damageTaken - dmg0} (life ${lifeTop}->${s2.life}), at y ${s2.y - a.y}, cols ${minX - col.x}..${maxX - col.x}, platforms placed ${inv["Wood Platform"] - inv2["Wood Platform"]}${mv?.status !== "succeeded" ? ` (${mv?.reason})` : ""}${notes.length ? ` [${notes.join("; ")}]` : ""}, shaftFalls ${mv?.result?.shaftFalls ?? "?"}`;
+  };
+  if (reached && !noDescent && flow.side_entry) desc = (await descend({ x: flow.side_entry.x + a.x, y: flow.side_entry.y + a.y }, "descent from the side tunnel")) + "\n  ";
   if (reached && !noDescent) {
     outside = new Set(); minX = Infinity; maxX = -Infinity;
     await ok("dev_setup", { x: col.x - 3, y: col.top, life: 400 }); // standing beside the mouth
@@ -154,9 +192,9 @@ async function runOnce(n) {
     const descS = ((await gameTick()) - td) / 60;
     const s2 = await ok("get_state");
     const notes = (s2.recentEvents ?? []).filter((e) => /shaft fall/.test(e));
-    desc = `descent ${mv?.status} ${descS.toFixed(1)} s, damage ${(await ok("dev_status")).god.damageTaken - dmg0} (life ${lifeTop}->${s2.life}), at y ${s2.y - a.y}, cols ${minX - col.x}..${maxX - col.x}${mv?.status !== "succeeded" ? ` (${mv?.reason})` : ""}${notes.length ? ` [${notes.join("; ")}]` : ""}, shaftFalls ${mv?.result?.shaftFalls ?? "?"}`;
+    desc += `descent ${mv?.status} ${descS.toFixed(1)} s, damage ${(await ok("dev_status")).god.damageTaken - dmg0} (life ${lifeTop}->${s2.life}), at y ${s2.y - a.y}, cols ${minX - col.x}..${maxX - col.x}${mv?.status !== "succeeded" ? ` (${mv?.reason})` : ""}${notes.length ? ` [${notes.join("; ")}]` : ""}, shaftFalls ${mv?.result?.shaftFalls ?? "?"}`;
   }
-  console.log(`BENCH ${old ? "dig_shaft(rope)" : "dig_column+playbook"} #${n}: ${last?.status}${reached ? " reached" : ` NOT reached (at y ${s1.y - a.y})`}, dig ${digS.toFixed(1)} game s (drain ${drainS.toFixed(1)} s), calls ${calls}, body cols ${digCols} (outside x..x+${col.w - 1}: ${digOut.length ? digOut.map((x) => x - col.x).join(",") : "none"}; drain walks: ${drainMin === Infinity ? "-" : `${drainMin - col.x}..${drainMax - col.x}`}), damage ${god1.damageTaken - god0.damageTaken} (life ${life0}->${s1.life}${hurts.length ? `; hits ${hurts.join(", ")}` : ""}), used ${JSON.stringify(used)}\n  decisions: ${decisions.join(" | ") || "-"}\n  result: ${JSON.stringify(last?.result ?? last?.reason)}\n  ${desc}`);
+  console.log(`BENCH ${old ? "dig_shaft(rope)" : "dig_column+playbook"} #${n}: ${last?.status}${reached ? " reached" : ` NOT reached (at y ${s1.y - a.y})`}, dig ${digS.toFixed(1)} game s (drain ${drainS.toFixed(1)} s), calls ${calls}, body cols ${digCols} (outside x..x+${col.w - 1}: ${digOut.length ? digOut.map((x) => x - col.x).join(",") : "none"}; drain walks: ${drainMin === Infinity ? "-" : `${drainMin - col.x}..${drainMax - col.x}`}), damage ${god1.damageTaken - god0.damageTaken} (life ${life0}->${s1.life}${hurts.length ? `; hits ${hurts.join(", ")}` : ""}), used ${JSON.stringify(used)}\n  decisions: ${decisions.join(" | ") || "-"}\n  result: ${JSON.stringify(last?.result ?? last?.reason)}\n  ${scan}\n  ${desc}`);
 }
 
 try { for (let i = 1; i <= runs; i++) await runOnce(i); }

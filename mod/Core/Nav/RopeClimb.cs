@@ -227,9 +227,10 @@ public sealed class RopeClimb
             // Jumped off the rope over a platform: nothing held until it lands (Down or Up would grab the rope again).
             _leaving--;
             Working = true;
+            if (StandCols is { } onto) SteerTo(Math.Clamp(k.X, onto.From + 0.05f, onto.To + 1f - PlayerPhysics.HitboxWidth - 0.05f), k, ref intent);
             return RopeStatus.Running;
         }
-        if (LandOnPlatforms)
+        if (LandOnPlatforms && _stopWhy == null)
             for (int r = feet + 1; r <= feet + 2; r++)
                 for (int c = x0; c <= x1; c++)
                     if (g.Get(c, r).Kind == TileKind.Platform)
@@ -335,6 +336,9 @@ public sealed class RopeClimb
                 return RopeStatus.Running;
             }
         }
+        // The stand's columns: under the hanging body, or the caller's (a shaft's own columns: hanging on the rope's
+        // outer side in a cave, a stand under the body would be beside the column, over the lake).
+        if (StandCols is { } sc) { x0 = sc.From; x1 = sc.To; }
         for (int c = x0; c <= x1; c++)
         {
             var t = g.Get(c, feet + 1);
@@ -349,12 +353,20 @@ public sealed class RopeClimb
         if (!g.Get(x0, feet + 1).IsStandable && !g.Get(x1, feet + 1).IsStandable) return Fail(why + " (no spot for a platform)");
         // Off the rope onto them: a fresh jump press, then nothing held (Down would drop through).
         intent.Jump = _jumpTicks++ < 2;
+        if (StandCols is { } into && _jumpTicks > 2)
+        {
+            // Over the stand: the hitbox inside the caller's columns.
+            float want = Math.Clamp(k.X, into.From + 0.05f, into.To + 1f - PlayerPhysics.HitboxWidth - 0.05f);
+            SteerTo(want, k, ref intent);
+        }
         return RopeStatus.Running;
     }
 
     /// <summary>A platform under the sliding body is a floor to get off the rope onto (dig_column / clear_column: it
     /// is mined from there), not something to slide through.</summary>
     public bool LandOnPlatforms { get; init; }
+    /// <summary>Columns the stand over liquid is built in and landed on (default: under the hanging body).</summary>
+    public (int From, int To)? StandCols { get; init; }
     private int _leaving;
 
     /// <summary>The glue holds platforms: on lava / water below, <see cref="StopAbove"/> builds a stand.</summary>

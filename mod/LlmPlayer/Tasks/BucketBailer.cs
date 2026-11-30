@@ -30,7 +30,26 @@ internal sealed class BucketBailer
 
     private readonly int _liquid, _filledItem;
     private UseItemTask? _use;
-    private int _kind, _countBefore, _fails, _dryTicks, _uses;
+    private int _kind, _countBefore, _fails, _dryTicks, _uses, _unpours;
+
+    /// <summary>The task is over: what is left at the feet goes into the empty buckets (carried; the next round pours
+    /// it out again), so the finished column's floor is dry. True while it is still at it.</summary>
+    public bool Mop(GameCtx ctx, IReadOnlyList<TilePoint> basin)
+    {
+        var p = ctx.Player;
+        if (_use != null)
+        {
+            if (_use.Tick(ctx) == GameTaskStatus.Running) return true;
+            _use = null;
+            ControlState.Pending = default;
+            if (Count(p, ItemID.EmptyBucket) >= _countBefore && ++_fails >= 2) return false;
+        }
+        if (Count(p, ItemID.EmptyBucket) == 0) return false;
+        var puddle = basin.Where(c => !SolidAt(c) && Amount(c) >= 64 && Scoopable(c) && InReach(p, c)).OrderByDescending(Amount).FirstOrDefault(new TilePoint(-1, -1));
+        if (puddle.X < 0) return false;
+        Use(p, Slot(p, ItemID.EmptyBucket), puddle, 2, $"scooping up the puddle at the feet {puddle}");
+        return true;
+    }
 
     /// <summary>Tiles scooped out of the targets (not counting the basin's own back-and-forth).</summary>
     public int Scooped { get; private set; }
@@ -141,6 +160,13 @@ internal sealed class BucketBailer
                 if (from.X >= 0) return Use(p, Slot(p, ItemID.EmptyBucket), from, 2, $"scooping the puddle at the feet {from}");
             }
             if (wet.Count == 0) return Done(refill); // carrying the last bucket: fine
+            // Every bucket full and the puddle full: one bucket is poured into the air over the puddle (nothing is
+            // lost, but the new top row is only part full, so the next pour into it loses that part).
+            if (empty == 0)
+            {
+                var over = basin.Where(c => !SolidAt(c) && InReach(p, c) && Main.tile[c.X, c.Y].LiquidAmount == 0).OrderByDescending(c => c.Y).FirstOrDefault(new TilePoint(-1, -1));
+                if (over.X >= 0 && ++_unpours <= 20) return Use(p, Slot(p, _filledItem), over, 1, $"pouring over the puddle {over}");
+            }
             Stuck = empty == 0
                 ? $"the puddle at the feet is full and every bucket holds liquid ({filled}): a second Empty Bucket is needed to go on (3 Iron/Lead Bars at an Anvil)"
                 : "nowhere to pour at the feet";
