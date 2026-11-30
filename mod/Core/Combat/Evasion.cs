@@ -35,8 +35,9 @@ public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float
 /// dropping through the platform underfoot (<see cref="Drop"/>: hold Down, fall to the next floor below).
 /// With flight (<see cref="PlayerPhysics.Flight"/> and a <see cref="FlightNow"/> given to the predictor) the jump key
 /// is held for the whole maneuver: <see cref="Jump"/> on the ground jumps and flies on, in the air it flies (or glides);
-/// <see cref="Hover"/> holds it only while falling (keeps the height); neither in the air = let go and fall.</summary>
-public readonly record struct Maneuver(int Dir, bool Jump, bool Drop = false, bool Hover = false);
+/// <see cref="Hover"/> holds it only while falling (keeps the height); neither in the air = let go and fall.
+/// <see cref="Delay"/>: stand still (no keys) this many ticks first, then do it (a jump timed for a shot still far off).</summary>
+public readonly record struct Maneuver(int Dir, bool Jump, bool Drop = false, bool Hover = false, int Delay = 0);
 
 /// <summary>How a maneuver turns out against an enemy: the first tick its hitbox touches ours (null = never within the
 /// horizon) and the smallest gap between the two boxes (tiles, negative = overlap).</summary>
@@ -96,8 +97,9 @@ public static class ContactPredictor
         bool enemyGrounded = clampEnemy && MathF.Abs(evy) < 0.001f && ey + e.HalfH >= floorBottom - 0.01f;
         for (int t = 1; t <= horizonTicks; t++)
         {
-            vx = Run(vx, m.Dir, onGround, accel, max, slow);
-            if (m.Jump && t == 1 && onGround)
+            bool waiting = t <= m.Delay;
+            vx = Run(vx, waiting ? 0 : m.Dir, onGround, accel, max, slow);
+            if (m.Jump && t == m.Delay + 1 && onGround)
             {
                 vy = -js;
                 jumpLeft = phys.JumpHeight;
@@ -290,12 +292,16 @@ public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxR
 /// platform it stands on, +∞ when it can't drop. <see cref="Others"/>: other hostiles to keep clear of (minions).
 /// <see cref="Flight"/>: flight left now (with <see cref="PlayerPhysics.Flight"/>): the maneuvers then hold the jump key
 /// throughout (<see cref="Maneuver"/>), and in the air flying up, hovering and letting go are all tried;
-/// <see cref="PlanHover"/> is the plan's hover (with <see cref="PlanJump"/> = hold).</summary>
+/// <see cref="PlanHover"/> is the plan's hover (with <see cref="PlanJump"/> = hold). <see cref="Shots"/>: hostile shots
+/// (projectiles, Burning Spheres) on their way in: forecast <see cref="Evasion.ShotExtraTicks"/> further than the
+/// hostiles (a dodge hop must still be clear when it lands), and with them a dodge may wait before it starts
+/// (<see cref="Evasion.ShotDelays"/>): a hop timed for when the shot arrives, not when it is first seen.</summary>
 public readonly record struct EvasionInputs(
     PlayerKinematics Me, EnemyMotion Enemy, WeaponStyle Style, int PlanDir, bool PlanJump, float FloorBottom,
     bool SafeLeft, bool SafeRight, float DropFloorBottom = float.PositiveInfinity,
     IReadOnlyList<EnemyMotion>? Others = null, bool LeftOk = true, bool RightOk = true,
-    FlightNow? Flight = null, bool PlanHover = false, BodySpace Space = default);
+    FlightNow? Flight = null, bool PlanHover = false, BodySpace Space = default,
+    IReadOnlyList<EnemyMotion>? Shots = null);
 
 /// <param name="Evading">True: move with <see cref="Dir"/>/<see cref="Jump"/>/<see cref="Drop"/> instead of the
 /// attack's plan.</param>
@@ -318,6 +324,15 @@ public readonly record struct EvasionDecision(bool Evading, int Dir, bool Jump, 
 public sealed class Evasion
 {
     public const int MeleeHorizon = 18, RangedHorizon = 36, ReleaseTicks = 8;
+
+    /// <summary>Shots are forecast this many ticks beyond the horizon: a hop takes ~40 ticks up and down, and a hop
+    /// that clears a shot only to land in it is no dodge. Measured in a closed-loop sim (SickleDodgeSimTests): a Demon
+    /// Sickle fired level hit 20 of 30 times, the dodge hopped as soon as it was seen and came down onto it.</summary>
+    public const int ShotExtraTicks = 30;
+
+    /// <summary>With shots coming, dodges are also tried after standing still this many ticks (the best one that waits
+    /// means: stand now).</summary>
+    public static readonly int[] ShotDelays = { 0, 4, 8, 12, 16, 20, 26 };
 
     /// <summary>Fewer free rows than this above the head (a known ceiling, <see cref="BodySpace"/>) make a dodge hop the
     /// last choice: it costs <see cref="LowCeilingHopCost"/> against contact-free ground moves (more than the "away"
@@ -365,6 +380,9 @@ public sealed class Evasion
         if (!planF.Contact)
         {
             if (!_evading) return new EvasionDecision(false, plan.Dir, plan.Jump, false, Hover: plan.Hover);
+            // Still rising in a dodge hop it started: keep the jump key held (the forecast assumed the full hop; letting
+            // go ends the rise early and came down into the shot in the closed-loop sim).
+            if (_jumpLeft > 0 && !flies) return new EvasionDecision(true, plan.Dir, true, false);
             if (++_clearTicks >= ReleaseTicks)
             {
                 _evading = false;
@@ -376,6 +394,8 @@ public sealed class Evasion
         bool started = !_evading;
         _evading = true;
         var best = Best(i, horizon);
+        // The best dodge starts later: stand still now (the next ticks decide again).
+        if (best.Delay > 0) return new EvasionDecision(true, 0, false, started);
         return new EvasionDecision(true, best.Dir, best.Jump, started, best.Drop, best.Hover);
     }
 
@@ -408,6 +428,9 @@ public sealed class Evasion
         bool lowCeiling = !flies && i.Me.OnGround && i.Space.Headroom(i.Me.Y + 1f) is { } headroom && headroom < LowCeilingRows;
         Maneuver best = default;
         double bestScore = double.NegativeInfinity;
+        // Timed dodges only on the ground, without flight, with shots coming.
+        var delays = i.Shots is { Count: > 0 } && i.Me.OnGround && !flies ? ShotDelays : NoDelay;
+        foreach (int delay in delays)
         foreach (int dir in new[] { away, 0, -away })
         {
             if (!Allowed(i, dir)) continue;
@@ -416,7 +439,8 @@ public sealed class Evasion
                 if (v == 1 && !i.Me.OnGround && !flies) continue;
                 if (v == 2 && !canDrop) continue;
                 if (v == 3 && (!flies || i.Me.OnGround)) continue;
-                var m = new Maneuver(dir, v == 1, v == 2, v == 3);
+                if (delay > 0 && (v == 2 || (dir == 0 && v == 0))) continue; // waiting to stand still is standing still
+                var m = new Maneuver(dir, v == 1, v == 2, v == 3, delay);
                 var f = Forecast(i, m, horizon);
                 // In the air with flight every vertical choice is free; the plan's is preferred.
                 bool planV = flies && !i.Me.OnGround && (v == 3 ? i.PlanHover : v == 1 ? i.PlanJump && !i.PlanHover : !i.PlanJump && !i.PlanHover);
@@ -425,7 +449,7 @@ public sealed class Evasion
                 if (lowHop) vCost = LowCeilingHopCost;
                 double score = f.Contact
                     ? -1000 + f.FirstContactTick!.Value + Math.Clamp(f.MinGap, -5f, 0f) - (lowHop ? LowCeilingHopTicks : 0)
-                    : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - vCost;
+                    : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - vCost - delay * 0.01;
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -436,21 +460,31 @@ public sealed class Evasion
         return best;
     }
 
-    /// <summary>The maneuver against the target and every other listed hostile: the earliest contact, the smallest gap.</summary>
+    private static readonly int[] NoDelay = { 0 };
+
+    /// <summary>The maneuver against the target, every other listed hostile and the shots (those
+    /// <see cref="ShotExtraTicks"/> further): the earliest contact, the smallest gap.</summary>
     private ContactForecast Forecast(in EvasionInputs i, Maneuver m, int horizon)
     {
         float floor = m.Drop ? i.DropFloorBottom : i.FloorBottom;
         var fl = Flies(i) ? i.Flight : null;
         var f = ContactPredictor.Forecast(i.Me, i.Enemy, m, floor, _phys, horizon, _jumpLeft, fl, i.Space);
-        if (i.Others is not { Count: > 0 } others) return f;
         int? first = f.FirstContactTick;
         float gap = f.MinGap;
-        foreach (var o in others)
-        {
-            var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon, _jumpLeft, fl, i.Space);
-            gap = Math.Min(gap, g.MinGap);
-            if (g.FirstContactTick is { } t && (first == null || t < first)) first = t;
-        }
+        if (i.Others is { Count: > 0 } others)
+            foreach (var o in others)
+            {
+                var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon, _jumpLeft, fl, i.Space);
+                gap = Math.Min(gap, g.MinGap);
+                if (g.FirstContactTick is { } t && (first == null || t < first)) first = t;
+            }
+        if (i.Shots is { Count: > 0 } shots)
+            foreach (var o in shots)
+            {
+                var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon + ShotExtraTicks, _jumpLeft, fl, i.Space);
+                gap = Math.Min(gap, g.MinGap);
+                if (g.FirstContactTick is { } t && (first == null || t < first)) first = t;
+            }
         return new ContactForecast(first, gap);
     }
 

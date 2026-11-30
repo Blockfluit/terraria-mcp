@@ -933,15 +933,15 @@ public static class Reflexes
         if (nearby != null)
             foreach (var n in nearby.OrderBy(n => CombatKit.Offset(p, n).LengthSquared()))
                 if (n.whoAmI != main?.whoAmI && others.Count < MaxDodgeOthers) others.Add(CombatKit.Motion(n));
-        // The soonest incoming shot stands in for the main threat when no hostile is near (a sickle from afar).
+        // The soonest incoming shot stands in for the main threat when no hostile is near (a sickle from afar). The shots
+        // go to the forecast as shots: looked at further ahead, and a dodge hop may wait for them (Evasion.Shots).
         var mainMotion = main != null ? CombatKit.Motion(main) : incoming![0];
-        if (incoming != null) others.AddRange(main != null ? incoming : incoming.Skip(1));
         var dodge = _evasion.Tick(new EvasionInputs(k, mainMotion, _weapon?.Style ?? WeaponStyle.Ranged, 0, false,
             ContactPredictor.FloorBelow(grid, k),
             StepSafety.IsSafe(grid, stand, -1) && RimGuard.DodgeAllowed(-1, rim.Left, rim.Right),
             StepSafety.IsSafe(grid, stand, 1) && RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
             Others: others, LeftOk: RimGuard.DodgeAllowed(-1, rim.Left, rim.Right), RightOk: RimGuard.DodgeAllowed(1, rim.Left, rim.Right),
-            Space: BodySpace.Scan(grid, k)));
+            Space: BodySpace.Scan(grid, k), Shots: incoming));
         if (dodge.Started) Dodges++;
         Observe.PlayMetricsHost.NoteEvasion(dodge.Started, dodge.Evading);
         if (!dodge.Evading)

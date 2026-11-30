@@ -33,6 +33,9 @@ public sealed class DevGodPlayer : ModPlayer
     private static readonly Dictionary<string, int> _hitCtx = new();
     // Every hostile projectile type seen on screen (dev measurement): tileCollide, aiStyle, slowest/fastest px/tick, count.
     private static readonly Dictionary<string, (bool TileCollide, int Ai, float Min, float Max, HashSet<int> Ids)> _projKinds = new();
+    // Per projectile kind: its size, the largest heading change in one tick (degrees; homing?) and speed-up per tick.
+    private static readonly Dictionary<string, (int W, int H, float Turn, float Growth)> _projMotion = new();
+    private static readonly Dictionary<int, (uint Tick, float VX, float VY)> _projLast = new();
     private static bool _wasInLava;
     /// <summary>The last hits: damage, what dealt it (the death text it would have given) and the feet tile.</summary>
     private static readonly List<object> _lastHits = new();
@@ -49,6 +52,8 @@ public sealed class DevGodPlayer : ModPlayer
         _shotsNear.Clear();
         _shotHits.Clear();
         _projKinds.Clear();
+        _projMotion.Clear();
+        _projLast.Clear();
         _hitCtx.Clear();
         _lavaEntries = 0;
         _wasInLava = false;
@@ -100,7 +105,8 @@ public sealed class DevGodPlayer : ModPlayer
         // "Burning Sphere: build_platforms defend dodge 2" = hits by source while doing what (task, defending, dodging).
         HitCtx = _hitCtx.Count == 0 ? null : string.Join(", ", _hitCtx.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
         ProjKinds = _projKinds.Count == 0 ? null : string.Join(", ", _projKinds.Select(kv =>
-            $"{kv.Key} x{kv.Value.Ids.Count} ai{kv.Value.Ai} {(kv.Value.TileCollide ? "stopped by tiles" : "through tiles")} {kv.Value.Min:0.0}-{kv.Value.Max:0.0} px/t")),
+            $"{kv.Key} x{kv.Value.Ids.Count} ai{kv.Value.Ai} {(kv.Value.TileCollide ? "stopped by tiles" : "through tiles")} {kv.Value.Min:0.0}-{kv.Value.Max:0.0} px/t"
+            + (_projMotion.TryGetValue(kv.Key, out var pm) ? $" {pm.W}x{pm.H} px, turn ≤{pm.Turn:0.0}°/t, speed-up ≤{pm.Growth:0.000}/t" : ""))),
     };
 
     private static bool AnySeenAlive()
@@ -123,6 +129,28 @@ public sealed class DevGodPlayer : ModPlayer
             if (alive.GetValueOrDefault(name) is var a and > 0) part += $" +{a} alive";
             yield return part;
         }
+    }
+
+    /// <summary>A shot NPC's kinematics into the projectile kinds (dev measurement), like a projectile's.</summary>
+    private static void NoteMotion(string kn, int key, bool tileCollide, int ai, int w, int h, Vector2 v)
+    {
+        float sp = v.Length();
+        (bool TileCollide, int Ai, float Min, float Max, HashSet<int> Ids) k = _projKinds.TryGetValue(kn, out var kk) ? kk : (tileCollide, ai, float.MaxValue, 0f, new HashSet<int>());
+        k.Ids.Add(key);
+        _projKinds[kn] = (k.TileCollide && tileCollide, ai, Math.Min(k.Min, sp), Math.Max(k.Max, sp), k.Ids);
+        var m = _projMotion.TryGetValue(kn, out var mm) ? mm : (w, h, 0f, 1f);
+        if (_projLast.TryGetValue(key, out var last) && last.Tick == Main.GameUpdateCount - 1)
+        {
+            float lsp = MathF.Sqrt(last.VX * last.VX + last.VY * last.VY);
+            if (lsp > 0.05f && sp > 0.05f)
+            {
+                float cos = Math.Clamp((v.X * last.VX + v.Y * last.VY) / (sp * lsp), -1f, 1f);
+                m.Item3 = Math.Max(m.Item3, MathF.Acos(cos) * 180f / MathF.PI);
+                m.Item4 = Math.Max(m.Item4, sp / lsp);
+            }
+        }
+        _projMotion[kn] = m;
+        _projLast[key] = (Main.GameUpdateCount, v.X, v.Y);
     }
 
     /// <summary>An NPC died (any killer): its time from first seen to death, if it was seen.</summary>
@@ -156,6 +184,7 @@ public sealed class DevGodPlayer : ModPlayer
         {
             var n = Main.npc[i];
             if (!n.active || !LlmPlayer.Tasks.CombatKit.IsShotNpc(n)) continue;
+            if (Visibility.IsEntityVisible(n, screen, p)) NoteMotion(n.TypeName, -(i + 1), !n.noTileCollide, n.aiStyle, n.width, n.height, n.velocity);
             if (Vector2.Distance(n.Center, c) > 4f * 16f) continue;
             if (!_shotsNear.TryGetValue(n.TypeName, out var set)) _shotsNear[n.TypeName] = set = new HashSet<int>();
             set.Add(i * 1_000_003 + (int)_firstSeen[i].Tick);
@@ -170,6 +199,19 @@ public sealed class DevGodPlayer : ModPlayer
                 (bool TileCollide, int Ai, float Min, float Max, HashSet<int> Ids) k = _projKinds.TryGetValue(kn, out var kk) ? kk : (pr.tileCollide, pr.aiStyle, float.MaxValue, 0f, new HashSet<int>());
                 k.Ids.Add(pr.identity);
                 _projKinds[kn] = (k.TileCollide && pr.tileCollide, pr.aiStyle, Math.Min(k.Min, sp), Math.Max(k.Max, sp), k.Ids);
+                var m = _projMotion.TryGetValue(kn, out var mm) ? mm : (pr.width, pr.height, 0f, 1f);
+                if (_projLast.TryGetValue(pr.identity, out var last) && last.Tick == Main.GameUpdateCount - 1)
+                {
+                    float lsp = MathF.Sqrt(last.VX * last.VX + last.VY * last.VY);
+                    if (lsp > 0.05f && sp > 0.05f)
+                    {
+                        float cos = Math.Clamp((pr.velocity.X * last.VX + pr.velocity.Y * last.VY) / (sp * lsp), -1f, 1f);
+                        m.Item3 = Math.Max(m.Item3, MathF.Acos(cos) * 180f / MathF.PI);
+                        m.Item4 = Math.Max(m.Item4, sp / lsp);
+                    }
+                }
+                _projMotion[kn] = m;
+                _projLast[pr.identity] = (Main.GameUpdateCount, pr.velocity.X, pr.velocity.Y);
             }
             if (Vector2.Distance(pr.Center, c) > 4f * 16f) continue;
             string name = Lang.GetProjectileName(pr.type).Value;
