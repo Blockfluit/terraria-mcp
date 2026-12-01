@@ -1,0 +1,121 @@
+{
+ "name": "planter box rows on a street: move_to off, onto and along 11 Planter Boxes, from a box to a goal 35 tiles away, up onto a raised row and down through it",
+ "why": "instance 0: a row of Planter Boxes on the town street (y542, x4361-4371) made every move_to from or along them fail 'stuck at Fall' (the grid read the boxes as air: vanilla gives them a solid top like platforms); the player Magic-Mirrored out twice",
+ "anchor": {
+  "dx": 700,
+  "y": 300
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -25,
+    "y1": -20,
+    "x2": 50,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": -25,
+    "y1": 0,
+    "x2": 50,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 0,
+    "y1": -1,
+    "x2": 10,
+    "y2": -1,
+    "tile": "PlanterBox"
+   },
+   {
+    "x1": 20,
+    "y1": -4,
+    "x2": 27,
+    "y2": -4,
+    "tile": "PlanterBox"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 5,
+  "y": -2,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   }
+  ],
+  "life": 100,
+  "time": "noon",
+  "god": true,
+  "invasion": "none",
+  "no_spawns": true
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 40,
+    "y": -1
+   },
+   "timeout_s": 60,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 6,
+    "y": -2
+   },
+   "timeout_s": 60,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 1,
+    "y": -2
+   },
+   "timeout_s": 60,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -15,
+    "y": -1
+   },
+   "timeout_s": 60,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 23,
+    "y": -5
+   },
+   "timeout_s": 60,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 24,
+    "y": -1
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {
+   "x": 24,
+   "y": -1,
+   "tol": 1
+  }
+ },
+ "report": true
+}

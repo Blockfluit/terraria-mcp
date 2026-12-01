@@ -158,7 +158,10 @@ public sealed class GameTileGrid : ITileGrid
             if (type is TileID.Boulder or TileID.RollingCactus)
                 return new TileInfo(TileKind.Solid, int.MaxValue, true, 'F', TileClass.Name(type));
 
-            if (TileID.Sets.Platforms[type] || (Main.tileSolidTop[type] && !Main.tileSolid[type]))
+            // Any solid-top tile stands and drops through like a platform (vanilla Collision.TileCollision), e.g. Planter
+            // Boxes (tileSolid + tileSolidTop, not in Sets.Platforms): read as air, a row on the town street made every
+            // move_to from it fail "stuck at Fall" (engine scenario 170).
+            if (TileID.Sets.Platforms[type] || Main.tileSolidTop[type])
                 return new TileInfo(TileKind.Platform, PickPower(type, x, y, tile), prot);
 
             if (Main.tileSolid[type] && !Main.tileSolidTop[type])

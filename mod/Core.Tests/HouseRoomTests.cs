@@ -41,6 +41,22 @@ public class HouseRoomTests
     }
 
     [Fact]
+    public void LooseTilesInsideTheRoomAreNotItsFrame()
+    {
+        // Room air x 0..9, y 0..2; floor blocks at y 3; a row of boxes on the floor at x 2..5 (y 3 is the floor under them).
+        var fill = new List<(int, int)>();
+        for (int x = 0; x <= 9; x++) for (int y = 0; y <= 2; y++) if (!(y == 2 && x is >= 2 and <= 5)) fill.Add((x, y));
+        var r = new HouseRoom("the Guide", 1, 2, fill);
+        bool Blocks(int x, int y) => y == 3 || (y == 2 && x is >= 2 and <= 5) || x is -1 or 10 || y == -1;
+        Assert.True(r.IsLoose(3, 2, Blocks));   // a box in the row: air above, boxes beside, floor under
+        Assert.True(r.IsLoose(2, 2, Blocks));   // the row's end: air on one side
+        Assert.False(r.IsLoose(4, 1, Blocks));  // room air
+        // A floor tile with open air under it (a platform floor) is the frame: mining it opens the room.
+        Assert.False(r.IsLoose(7, 3, (x, y) => y != 4 && Blocks(x, y)));
+        Assert.False(r.IsLoose(20, 20, Blocks)); // touches no room air
+    }
+
+    [Fact]
     public void StandsAreTheFillTilesTheBodyFits()
     {
         var stands = LRoom().Stands(t => t.Y == 3);
