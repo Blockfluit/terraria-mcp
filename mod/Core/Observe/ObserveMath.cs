@@ -39,6 +39,35 @@ public readonly record struct ScreenRect(int Left, int Top, int Right, int Botto
     }
 
     public bool Contains(int x, int y) => x >= Left && x <= Right && y >= Top && y <= Bottom;
+
+    /// <summary>The screen rect (plus margin) of a world view <paramref name="viewW"/> x <paramref name="viewH"/> pixels
+    /// centred on (<paramref name="cx"/>, <paramref name="cy"/>) (pixels).</summary>
+    public static ScreenRect Centered(float cx, float cy, float viewW, float viewH, int marginTiles) =>
+        FromPixels(cx - viewW / 2f, cy - viewH / 2f, (int)MathF.Round(viewW), (int)MathF.Round(viewH), marginTiles);
+}
+
+/// <summary>
+/// How much of the world the game window shows (1.4.4): the window's pixels divided by the game zoom, and the zoom is at
+/// least the forced minimum that keeps the world view within <see cref="MaxViewW"/> x <see cref="MaxViewH"/> pixels
+/// (unless the "remove forced minimum zoom" setting is on). Seen in instance 0: a 1363x1360 window is drawn at zoom
+/// 1360/1200 = 1.133, so the world view is ~1203 px = ±37.6 tiles wide, not the ±42.6 of its 1363 pixels; the dev
+/// instances ran at 1920x1080 (zoom 1, ±60 tiles), so every engine test saw the Wall of Flesh 44-60 tiles away while
+/// the real player saw nothing of it there.
+/// </summary>
+public static class ViewMath
+{
+    public const float MaxViewW = 1920f, MaxViewH = 1200f;
+
+    /// <summary>The forced minimum zoom for a window of <paramref name="w"/> x <paramref name="h"/> pixels.</summary>
+    public static float ForcedMinimumZoom(float w, float h) => MathF.Max(1f, MathF.Max(w / MaxViewW, h / MaxViewH));
+
+    /// <summary>The game zoom: the forced minimum (unless removed) times the player's zoom setting (1..2).</summary>
+    public static float Zoom(float w, float h, float zoomTarget, bool removeForced = false) =>
+        (removeForced ? 1f : ForcedMinimumZoom(w, h)) * Math.Clamp(float.IsFinite(zoomTarget) ? zoomTarget : 1f, 1f, 2f);
+
+    /// <summary>The world view in pixels for a window and zoom.</summary>
+    public static (float W, float H) WorldView(float w, float h, float zoom) =>
+        zoom > 0f && float.IsFinite(zoom) ? (w / zoom, h / zoom) : (w, h);
 }
 
 public static class Nearest

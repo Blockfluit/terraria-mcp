@@ -41,8 +41,11 @@ public static class CombatCommands
             bool killMinions = Params.Bool(p, "kill_minions", false);
             bool dodgeShots = Params.Bool(p, "dodge_projectiles", true);
             ArenaBounds? arena = ParseArena(p);
-            var chosen = ResolveWeapon(player, p);
-            var ammo = ResolveAmmo(player, p, chosen);
+            // weapons: an ordered list [{weapon, ammo?}, ...] used one after the other (each until it is gone or out of
+            // its ammo), instead of weapon/ammo.
+            var list = ResolveWeaponList(player, p);
+            var chosen = list?[0].Weapon ?? ResolveWeapon(player, p);
+            var ammo = list != null ? list[0].Ammo : ResolveAmmo(player, p, chosen);
             var strategy = AttackStrategy.Auto;
             if (Params.StringOrNull(p, "strategy") is { } sName && !Strategies.TryParse(sName, out strategy))
                 throw new CommandError(ErrorCodes.BadParams, $"strategy must be one of {string.Join(", ", Strategies.Names)}");
@@ -68,7 +71,7 @@ public static class CombatCommands
             var npc = pillar ?? (all ? Nearest(player, radius) : ResolveTarget(p, player));
             var weapon = chosen ?? CombatKit.BestWeapon(player, npc.defense, Strategies.RequiredStyle(strategy), ammo?.ammo ?? 0)?.Item
                 ?? throw new CommandError(ErrorCodes.MissingItem, "no usable weapon (need a damaging item with its ammo/mana)");
-            var loadout = new WeaponLoadout(chosen, ammo, fallback, strategy);
+            var loadout = list != null ? new WeaponLoadout(list, fallback, strategy) : new WeaponLoadout(chosen, ammo, fallback, strategy);
             var task = new AttackTask(npc, all, radius, retreat, arena, killMinions, healBelow, loadout, keep, targetPart, dodgeShots, pillar);
             TaskHost.Start(task);
             return new
@@ -78,7 +81,8 @@ public static class CombatCommands
                 Target = new { Id = npc.whoAmI, Name = npc.GivenOrTypeName },
                 All = all,
                 Weapon = weapon.Name,
-                WeaponChoice = chosen != null ? "chosen" : "auto",
+                WeaponChoice = list != null ? "list" : chosen != null ? "chosen" : "auto",
+                Weapons = list?.Select(e => e.Weapon.Name + (e.Ammo != null ? " + " + e.Ammo.Name : "")).ToArray(),
                 Ammo = ammo?.Name ?? (weapon.useAmmo > 0 ? player.ChooseAmmo(weapon)?.Name : null),
                 Strategy = Strategies.Name(strategy),
                 KeepDistance = strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot or AttackStrategy.FlyKite ? Strategies.Keep(keep) : (float?)null,
@@ -87,7 +91,9 @@ public static class CombatCommands
                 Boss = EntityReader.IsBoss(npc) ? true : (bool?)null,
                 // A boss that is alive but not on screen yet (just summoned): the fight stands ready and waits for it.
                 Waiting = EntityReader.IsBoss(npc) && pillar == null && !BossInSight(npc)
-                    ? $"{npc.GivenOrTypeName} is alive but not in view yet: standing ready (dodging what is in view), the fight starts when it shows up; fails after {AttackTask.AwaitBossTicks / 60} s without it" : null,
+                    ? npc.type == NPCID.WallofFlesh
+                        ? "Wall of Flesh is alive but not in view: going by where it was last seen (it comes at you); never seen yet: standing ready until it shows up"
+                        : $"{npc.GivenOrTypeName} is alive but not in view yet: standing ready (dodging what is in view), the fight starts when it shows up; fails after {AttackTask.AwaitBossTicks / 60} s without it" : null,
                 Pillar = pillar != null && PillarRules.PillarOf(pillar.type) is { } pk
                     ? new { Name = PillarRules.Name(pk), ShieldKillsLeft = AttackTask.PillarShield(pk), X = (int)(pillar.Center.X / 16f), Y = (int)(pillar.Center.Y / 16f) } : null,
                 Arena = arena is { } a ? new { a.X1, a.X2 } : null,
@@ -148,7 +154,9 @@ public static class CombatCommands
                     int type = e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString()) ? ItemLookup.TypeByName(e.GetString()!) : 0;
                     if (type <= 0) throw new CommandError(ErrorCodes.BadParams, $"reserve_ammo: {e} is not an item name");
                     var sample = ContentSamples.ItemsByType[type];
-                    if (sample.ammo <= 0) throw new CommandError(ErrorCodes.BadParams, $"reserve_ammo: {sample.Name} is not ammo");
+                    // Ammo, or a thrown weapon that is used up (Beenades, Grenades): auto-defend never fires / throws it.
+                    if (sample.ammo <= 0 && !(sample.consumable && CombatKit.IsWeapon(sample)))
+                        throw new CommandError(ErrorCodes.BadParams, $"reserve_ammo: {sample.Name} is neither ammo nor a thrown weapon");
                     reserveAmmo.Add(sample);
                 }
             }
@@ -315,6 +323,33 @@ public static class CombatCommands
         return it;
     }
 
+    /// <summary>attack <c>weapons</c>: [{weapon, ammo?}, ...] (1-6 entries, each checked like weapon/ammo; an entry whose
+    /// weapon is missing is refused). Null when absent; refused together with weapon / ammo.</summary>
+    private static List<(Item Weapon, Item? Ammo)>? ResolveWeaponList(Player pl, JsonElement p)
+    {
+        if (!Params.Has(p, "weapons")) return null;
+        var arr = p.GetProperty("weapons");
+        if (arr.ValueKind != JsonValueKind.Array || arr.GetArrayLength() is < 1 or > 6)
+            throw new CommandError(ErrorCodes.BadParams, "weapons must be a list of 1-6 {weapon, ammo?} entries");
+        if (Params.Has(p, "weapon") || Params.Has(p, "ammo"))
+            throw new CommandError(ErrorCodes.BadParams, "give either weapons (a list) or weapon/ammo, not both");
+        var list = new List<(Item, Item?)>();
+        int i = 0;
+        foreach (var e in arr.EnumerateArray())
+        {
+            if (e.ValueKind != JsonValueKind.Object || ItemParam(e, "weapon") == null)
+                throw new CommandError(ErrorCodes.BadParams, $"weapons[{i}] needs a weapon");
+            try
+            {
+                var w = ResolveWeapon(pl, e)!;
+                list.Add((w, ResolveAmmo(pl, e, w)));
+            }
+            catch (CommandError ce) { throw new CommandError(ce.Code, $"weapons[{i}]: {ce.Message}"); }
+            i++;
+        }
+        return list;
+    }
+
     /// <summary>set_reflexes <c>fallback_weapon</c>: any weapon the AI may use (it needn't be usable right now: it is used
     /// only while usable); "auto" = null (the best melee weapon).</summary>
     private static Item? ResolveFallbackWeapon(Player pl, JsonElement p)
@@ -383,7 +418,7 @@ public static class CombatCommands
     /// <summary>The living boss to fight: the nearest one in sight (not a segment if a real boss exists), else one that
     /// is alive but not on screen yet (vanilla shows every boss's health bar, and get_state lists them: right after a
     /// summon item the boss is on its way; attack then waits for it, <see cref="AttackTask.AwaitBossTicks"/>). Among
-    /// unseen ones the choice doesn't go by where they are (the player can't know). The Wall of Flesh must be in sight.
+    /// unseen ones the choice doesn't go by where they are (the player can't know).
     /// Null if no boss is alive.</summary>
     private static NPC? NearestBoss(Player player)
     {
@@ -396,8 +431,9 @@ public static class CombatCommands
             // can't be hurt for a while, but they are the boss (LongBosses).
             if (!TargetRules.IsAttackable(CombatKit.Traits(n)) && !LongBosses.StaysTarget(n.type)) continue;
             // fair vision: a boss the player can see first (the Wall of Flesh: its screen-tall flesh on screen)
+            // The Wall of Flesh too when it is off screen (its boss bar shows it is alive; seen in instance 0: every weapon
+            // switch while it was just off screen failed "no boss is alive"): the fight goes by its last sighting.
             bool seen = BossInSight(n);
-            if (!seen && n.type == NPCID.WallofFlesh) continue;
             float d = seen ? Vector2.Distance(n.Center, player.Center) + (n.boss ? 0f : 100000f)
                 : 1000000f + (n.boss ? 0f : 100000f) + n.whoAmI;
             if (d < bestD)

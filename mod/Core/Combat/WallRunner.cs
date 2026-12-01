@@ -81,21 +81,64 @@ public sealed class WallRunner
     /// is when they are fired).</param>
     /// <param name="canToward">A step toward the wall is allowed (kite only).</param>
     /// <param name="playerSpeed">The player's top ground speed (tiles/tick, run boots included).</param>
+    /// <param name="sight">How far behind the player (tiles from its centre, toward the wall) the screen reaches: the
+    /// gap at which the wall leaves fair vision. Null = no limit. The run then keeps the wall in sight
+    /// (<see cref="StartGapIn"/>): never runs it off the screen, and stops running before the stop would carry it off.</param>
+    /// <param name="playerVx">The player's horizontal speed (tiles/tick), for the stopping distance.</param>
+    /// <param name="seen">The wall is in sight now. Out of sight (only its last sighting carried along is known) the
+    /// player waits for it to come back into view instead of running on (seen in instance 0: the run kept the wall
+    /// 50-70 tiles behind, out of sight, for 80 s without a shot), unless the carried sighting is nearer than
+    /// <see cref="MinGap"/>.</param>
     public int Plan(in EnemyMotion wall, float playerCx, bool canAway, bool keepMoving = false, bool canToward = true,
-        float playerSpeed = PlayerRunSpeed)
+        float playerSpeed = PlayerRunSpeed, float? sight = null, float playerVx = 0f, bool seen = true)
     {
         int dir = Direction(wall, playerCx);
         if (dir == 0) return 0;
         float gap = GapOf(wall, dir, playerCx), speed = MathF.Abs(wall.VX);
-        float start = StartGap(speed);
-        if (gap < start || speed >= MathF.Max(playerSpeed, PlayerRunSpeed) * 0.95f) _running = true;
-        else if (gap >= start + Band) _running = false;
+        float start = StartGapIn(speed, sight), band = BandIn(speed, sight);
+        if (!seen && gap > MinGap) _running = false;
+        else if (gap < start || speed >= MathF.Max(playerSpeed, PlayerRunSpeed) * 0.95f) _running = true;
+        else if (gap >= start + band) _running = false;
+        // Keep it on screen: stop while the slide to a stop still ends inside the view.
+        if (_running && seen && sight is { } s && gap >= start && gap + StopTiles(playerVx * dir) >= s - SightMargin) _running = false;
         if (_running) return canAway ? dir : 0;
         return keepMoving && canToward && gap > start + 1f ? -dir : 0;
     }
 
     /// <summary>The gap below which it starts running: <see cref="Gap"/> plus <see cref="LeadTicks"/> of the wall's travel.</summary>
     public float StartGap(float wallSpeed) => Gap + MathF.Abs(wallSpeed) * LeadTicks;
+
+    /// <summary>Closest the wall may come before a run starts whatever else (tiles): the attached Hungry's reach.</summary>
+    public const float MinGap = 16f;
+
+    /// <summary>Tiles kept between the farthest gap and the edge of the view.</summary>
+    public const float SightMargin = 2f;
+
+    /// <summary>The band when the view limits the gap: smaller, so the run stops while the wall is still on screen.</summary>
+    public const float SightBand = 4f;
+
+    /// <summary>The start gap within a view of <paramref name="sight"/> tiles: <see cref="StartGap"/>, lowered so the
+    /// farthest point of the run (start + band + the slide to a stop) stays <see cref="SightMargin"/> inside the
+    /// view; never below <see cref="MinGap"/>.</summary>
+    public float StartGapIn(float wallSpeed, float? sight)
+    {
+        float start = StartGap(wallSpeed);
+        if (sight is not { } s) return start;
+        float cap = s - SightMargin - SightBand - StopTiles(TopSpeedGuess);
+        return MathF.Max(MinGap, MathF.Min(start, cap));
+    }
+
+    private float BandIn(float wallSpeed, float? sight) =>
+        sight is { } s && StartGap(wallSpeed) + Band > s - SightMargin ? SightBand : Band;
+
+    /// <summary>Ground deceleration with no key held (0.2 px/tick²... vanilla runSlowdown), tiles/tick².</summary>
+    public const float Slowdown = 0.2f / 16f;
+
+    /// <summary>A typical running speed for the cap (Hermes Boots ~6 px/tick ramp; the run rarely reaches it).</summary>
+    private const float TopSpeedGuess = 3f / 16f;
+
+    /// <summary>Tiles slid before standing when the keys are let go at <paramref name="vAway"/> (tiles/tick, away from the wall).</summary>
+    public static float StopTiles(float vAway) => vAway <= 0f ? 0f : vAway * vAway / (2f * Slowdown);
 
     /// <summary>Cornered: the arena ends less than <paramref name="needTiles"/> ahead of the player (in the wall's
     /// direction) while the wall is within <see cref="Gap"/> + <see cref="Band"/>.</summary>

@@ -504,13 +504,16 @@ public sealed class MinionFocus
 /// <see cref="PlayerPhysics.Flight"/>): evasion then dodges with flight maneuvers, and fly_kite flies.
 /// <see cref="Dashers"/>: bosses that dash at the player (the Twins): fly_kite anticipates their dashes
 /// (<see cref="DashThreat"/>). <see cref="Punchers"/>: parts that punch straight at the player from afar (Golem's
-/// fists): anticipated the same way with the punch's speed and reach (<see cref="DashThreat.Punch"/>).</summary>
+/// fists): anticipated the same way with the punch's speed and reach (<see cref="DashThreat.Punch"/>).
+/// <see cref="SightLeft"/> / <see cref="SightRight"/>: how far the screen reaches left / right of the player's centre
+/// (tiles): the Wall of Flesh run keeps the wall inside it (<see cref="WallRunner.Plan"/>).</summary>
 public readonly record struct BossMoveInputs(
     PlayerKinematics Me, ITileGrid Grid, ArenaBounds? Arena, EnemyMotion Boss, IReadOnlyList<EnemyMotion>? Others,
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
-    IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null);
+    IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null,
+    float? SightLeft = null, float? SightRight = null);
 
 /// <summary>A place the plan heads for instead of kiting (tiles, the player's centre): within <see cref="Within"/>
 /// tiles of (<see cref="X"/>, <see cref="Y"/>) vertically and 2 horizontally, flying up with wings when it is above
@@ -805,7 +808,9 @@ public sealed class BossMovement
         bool canToward = dir < 0 ? canR : dir > 0 ? canL : false;
         int plan = i.Strategy == AttackStrategy.Hold ? 0
             : _wall.Plan(b, pcx, canAway, keepMoving: i.Strategy == AttackStrategy.Kite, canToward,
-                playerSpeed: MathF.Max(_phys.MaxRunSpeed, _phys.Flight?.SprintSpeed ?? 0f) / PlayerPhysics.TilePx);
+                playerSpeed: MathF.Max(_phys.MaxRunSpeed, _phys.Flight?.SprintSpeed ?? 0f) / PlayerPhysics.TilePx,
+                // The wall comes from behind: the view's reach on that side (it travels right = it is on the left).
+                sight: dir > 0 ? i.SightLeft : dir < 0 ? i.SightRight : null, playerVx: me.VelX, seen: i.CanSeeBoss);
         bool fire = i.CanSeeBoss && i.LineOfSight && dist <= WallFireTiles;
         bool cornered = _wall.Cornered(i.Arena, b, pcx);
         // Never toward the wall: that side is closed for evasion (even in the air).

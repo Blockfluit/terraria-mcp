@@ -72,13 +72,13 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
     private const int Ground = 20, ImmunityTicks = 40;
 
     public sealed record Outcome(bool Killed, int WallHits, int HungryHits, int Ticks, float Travelled, bool Cornered,
-        float MinGap);
+        float MinGap, float InSight = 1f, float MaxGap = 0f);
 
     private static ArrayTileGrid Bridge(int width) =>
         new GridBuilder(width, Ground + 4).Fill(0, Ground, width - 1, Ground + 3, '#').Parse().Grid;
 
     private Outcome Fight(int bridge, AttackStrategy strategy = AttackStrategy.Auto, float keep = WallRunner.DefaultGap,
-        int startX = 100, int maxTicks = 60 * 400, bool hungry = true)
+        int startX = 100, int maxTicks = 60 * 400, bool hungry = true, float? sight = null)
     {
         var g = Bridge(bridge);
         var arena = new ArenaBounds(2, bridge - 3);
@@ -87,7 +87,8 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
         var m = new BossMovement();
         bool lastJump = false, cornered = false;
         int wallHits = 0, hungryHits = 0, immune = 0, t;
-        float minGap = float.MaxValue, x0 = sim.X;
+        float minGap = float.MaxValue, maxGap = 0f, x0 = sim.X;
+        int seenTicks = 0;
         for (t = 0; t < maxTicks && wall.Life > 0; t++)
         {
             var k = sim.Kinematics;
@@ -96,8 +97,12 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
             var h = wall.Hungry(pcy);
             if (hungry) others.Add(new EnemyMotion(h.X / 16f, h.Y / 16f, WallOfFleshSim.HungryHalf / 16f,
                 WallOfFleshSim.HungryHalf / 16f, h.VX / 16f, 0f, 0f, 0f, 0f));
-            var d = m.Tick(new BossMoveInputs(k, g, arena, wall.Motion, others, WeaponStyle.Ranged, 40f, true, true,
-                strategy, keep, Wall: true));
+            // With a view limit: the wall is in sight while its front edge is within it (the sim moves by its true
+            // position either way; the real task carries the last sighting, which is the same for a steady wall).
+            bool seen = sight is not { } sv || (pcx - wall.Front) / 16f <= sv;
+            if (seen) seenTicks++;
+            var d = m.Tick(new BossMoveInputs(k, g, arena, wall.Motion, others, WeaponStyle.Ranged, 40f, seen, true,
+                strategy, keep, Wall: true, SightLeft: sight, SightRight: sight));
             cornered |= d.Cornered;
             bool blocked = k.OnGround && d.Dir != 0 && MathF.Abs(k.VelX) < 0.005f && t > 0;
             bool jump = JumpPulse.Next(d.Jump || blocked, k.OnGround, k.VelY, ref lastJump);
@@ -105,6 +110,7 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
             pcx = sim.X + MiniPhysics.W / 2f;
             wall.Step(MathF.Abs(sim.VX) < 0.5f, pcx);
             minGap = MathF.Min(minGap, (pcx - wall.Front) / 16f);
+            if (seenTicks > 0) maxGap = MathF.Max(maxGap, (pcx - wall.Front) / 16f); // once it came into view
 
             if (immune > 0)
             {
@@ -126,7 +132,8 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
                 immune = ImmunityTicks;
             }
         }
-        var o = new Outcome(wall.Life <= 0, wallHits, hungryHits, t, (sim.X - x0) / 16f, cornered, minGap);
+        var o = new Outcome(wall.Life <= 0, wallHits, hungryHits, t, (sim.X - x0) / 16f, cornered, minGap,
+            t > 0 ? seenTicks / (float)t : 1f, maxGap);
         output.WriteLine($"bridge {bridge} {strategy} keep {keep}: {o}");
         return o;
     }
@@ -170,6 +177,17 @@ public class WallOfFleshSimTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void With_instance_0s_view_the_wall_stays_in_sight()
+    {
+        // 1363x1360 window at zoom 1.133: ±37.6 tiles + the 4-tile margin of fair vision.
+        var o = Fight(1500, sight: 41.6f, startX: 60);
+        Assert.True(o.Killed);
+        Assert.Equal(0, o.WallHits);
+        Assert.True(o.InSight > 0.95f, $"in sight {o.InSight:P0}");
+        Assert.True(o.MaxGap <= 41.6f, $"max gap {o.MaxGap}");
+    }
+
+    [Fact]
     public void A_gap_inside_the_hungry_reach_gets_bitten()
     {
         var o = Fight(1500, keep: 8f);
@@ -200,6 +218,24 @@ public class WallRunnerTests
         Assert.Equal(-1, k.Plan(Wall(100f, 0.1f), 160f, true, keepMoving: true)); // wide gap: walk back toward it
         Assert.Equal(0, k.Plan(Wall(100f, 0.1f), 160f, true, keepMoving: true, canToward: false));
         Assert.Equal(1, k.Plan(Wall(100f, 0.1f), 130f, true, keepMoving: true)); // short: run
+    }
+
+    [Fact]
+    public void Keeps_the_wall_inside_the_view_and_waits_for_it_out_of_sight()
+    {
+        var r = new WallRunner(44f); // without a view: starts below 44 + 6 = 50
+        Assert.Equal(1, r.Plan(Wall(100f, 0.1f), 148f, true)); // gap 44.25
+        var v = new WallRunner(44f);
+        // A view of 41.6 tiles: the start gap is capped (41.6 - 2 - 4 - slide 1.4 = ~34), so a gap of 36 stands.
+        Assert.InRange(v.StartGapIn(0.1f, 41.6f), 33f, 35f);
+        Assert.Equal(0, v.Plan(Wall(100f, 0.1f), 140f, true, sight: 41.6f));
+        Assert.Equal(1, v.Plan(Wall(100f, 0.1f), 130f, true, sight: 41.6f)); // 26: run
+        // Running fast near the view's edge: stop now, the slide carries the rest.
+        Assert.Equal(0, v.Plan(Wall(100f, 0.1f), 139f, true, sight: 41.6f, playerVx: 0.375f));
+        // Out of sight (its last sighting carried along): wait for it, unless it would be inside the Hungry's reach.
+        var o = new WallRunner(44f);
+        Assert.Equal(0, o.Plan(Wall(100f, 0.1f), 130f, true, sight: 41.6f, seen: false));
+        Assert.Equal(1, o.Plan(Wall(100f, 0.1f), 115f, true, sight: 41.6f, seen: false)); // 11 < 16
     }
 
     [Fact]

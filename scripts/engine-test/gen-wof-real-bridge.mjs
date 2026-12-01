@@ -159,6 +159,69 @@ function buildScenario() {
   };
 }
 
+/** Instance 0's window (client.log "Device Created ... Width: 1363, Height: 1360"): drawn at the forced minimum zoom
+ * 1.133, ~75 tiles across. Every earlier Wall of Flesh benchmark ran at 1920x1080 (120 tiles): it saw the wall 44-60
+ * tiles away where the real player saw nothing. */
+export const REAL_SCREEN = { width: 1363, height: 1360 };
+
+/** The second real fight's kit, with what the coordinator asked to compare: 1400 Musket Balls, 152 Hellfire Arrows,
+ * Beenades / Grenades as given. */
+const kit = ({ beenades = 0, grenades = 0, lesser = 72, healing = 11 } = {}) => [
+  { name: "Musket" }, { name: "Platinum Bow" }, { name: "Bee Keeper" }, { name: "Light's Bane" }, { name: "Nightmare Pickaxe" },
+  { name: "Musket Ball", count: 999 }, { name: "Musket Ball", count: 401 }, { name: "Hellfire Arrow", count: 152 },
+  { name: "Jester's Arrow", count: 40 }, ...(beenades ? [{ name: "Beenade", count: beenades }] : []),
+  ...(grenades ? [{ name: "Grenade", count: grenades }] : []),
+  ...(lesser ? [{ name: "Lesser Healing Potion", count: lesser }] : []), { name: "Bottled Honey", count: 6 },
+  ...(healing ? [{ name: "Healing Potion", count: healing }] : []),
+  { name: "Guide Voodoo Doll" },
+];
+
+const MUSKET = { weapon: "Musket", ammo: "Musket Ball" };
+const listAttack = (weapons) => ({
+  target: "boss", weapons, strategy: "auto", kill_minions: true, heal_below: 0.75, retreat_below: 0, arena: ARENA,
+});
+/** The doll, then the attacks: `fights` = [[params, run_s], ...], the last one runs to the end. */
+const flow = (fights) => [
+  ...steps(0).slice(0, 5),
+  ...fights.map(([params, run], i) => i === fights.length - 1
+    ? { method: "attack", params, run_s: 600, stop_when_done: true }
+    : { method: "attack", params, run_s: run }),
+];
+
+function sightScenario() {
+  const sc = scenario(
+    "wall of flesh on the repaired real bridge with instance 0's REAL screen (1363x1360): which weapon plan wins",
+    "The second real fight was lost at 23%: with keep_distance 44 the run kept the wall 50-70 tiles behind, out of the real window's sight (75 tiles across at zoom 1.133), for ~80 s without a shot; the dev instances ran at 1920x1080 and saw it all along. The runner now keeps the wall inside the view. This compares the weapon plans at the real screen size: the old plan (Musket 20 s, then 32 Beenades), Beenades first, the weapons list, Musket only, Hellfire Arrows, 16/19 Beenades, 40 Grenades.",
+    REPAIRS, []);
+  sc.setup = setup({ items: kit({ beenades: 32 }), screen: REAL_SCREEN });
+  const v = (label, fights, items, extra = {}) => ({ label, steps: flow(fights), setup: { items, screen: REAL_SCREEN, ...extra } });
+  const ironskin = { buffs: [{ name: "Ironskin", seconds: 480 }] };
+  const GRENADES = [{ weapon: "Grenade" }, MUSKET], GBOW = [{ weapon: "Grenade" }, { weapon: "Platinum Bow", ammo: "Hellfire Arrow" }, MUSKET];
+  sc.steps = flow([[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]]);
+  sc.bench_items = ["Musket Ball", "Beenade", "Grenade", "Hellfire Arrow", "Healing Potion", "Lesser Healing Potion", "Bottled Honey"];
+  sc.benchmark = {
+    repeat: 5, variants: [
+      v("(a) Musket 20 s, then 32 Beenades (the plan so far)", [[attack("Musket"), 20], [attack("Beenade"), 0]], kit({ beenades: 32 })),
+      v("(b) 32 Beenades first (attack weapon Beenade, fallback)", [[attack("Beenade"), 0]], kit({ beenades: 32 })),
+      v("(c) weapons list: 32 Beenades, then Musket", [[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]], kit({ beenades: 32 })),
+      v("(d) Musket only, 1400 balls", [[listAttack([MUSKET]), 0]], kit()),
+      v("(e) weapons list: Platinum Bow + 152 Hellfire, then Musket", [[listAttack([{ weapon: "Platinum Bow", ammo: "Hellfire Arrow" }, MUSKET]), 0]], kit()),
+      v("(f) weapons list: 19 Beenades, then Musket", [[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]], kit({ beenades: 19 })),
+      v("(f2) weapons list: 16 Beenades, then Musket", [[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]], kit({ beenades: 16 })),
+      v("(g) weapons list: 40 Grenades, then Musket", [[listAttack([{ weapon: "Grenade" }, MUSKET]), 0]], kit({ grenades: 40 })),
+      // No Beenades (the Queen Bee rematch failed): what helps then.
+      v("(i) weapons list: 40 Grenades, Platinum Bow + 152 Hellfire, then Musket", [[listAttack(GBOW), 0]], kit({ grenades: 40 })),
+      v("(i-IS) the same + Ironskin", [[listAttack(GBOW), 0]], kit({ grenades: 40 }), ironskin),
+      v("(g-IS) 40 Grenades, then Musket + Ironskin", [[listAttack(GRENADES), 0]], kit({ grenades: 40 }), ironskin),
+      v("(g-L) 40 Grenades, then Musket, only Lesser Healing Potions (72)", [[listAttack(GRENADES), 0]], kit({ grenades: 40, healing: 0 })),
+      v("(g-H) 40 Grenades, then Musket, only Healing Potions (20)", [[listAttack(GRENADES), 0]], kit({ grenades: 40, lesser: 0, healing: 20 })),
+      v("(d-IS) Musket only + Ironskin", [[listAttack([MUSKET]), 0]], kit(), ironskin),
+      v("(h) weapons list: 19 Beenades, 40 Grenades, then Musket", [[listAttack([{ weapon: "Beenade" }, { weapon: "Grenade" }, MUSKET]), 0]], kit({ beenades: 19, grenades: 40 })),
+    ],
+  };
+  return sc;
+}
+
 const out = (file, sc) => fs.writeFileSync(path.join(HERE, "scenarios", file), JSON.stringify(sc, null, 1) + "\n");
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -171,4 +234,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     "The same scene as 139-wof-real-bridge with the repair list of docs/bosses/wall-of-flesh.md applied (the houses at x2755-2783 and x2826-2856 cleared from the row up, the single blocks at x2788/2862/2884/2948 removed, the hole at x2933 and the half block at x2785 filled): what the next real attempt looks like.",
     REPAIRS, variants));
   out("139-wof-real-bridge-build-sweep.json", buildScenario());
+  out("140-wof-real-bridge-real-screen.json", sightScenario());
 }

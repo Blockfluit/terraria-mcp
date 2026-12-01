@@ -15,8 +15,38 @@ public static class Visibility
     public const int ScreenMarginTiles = 4;
     public const float MinBrightness = 0.05f;
 
-    public static ScreenRect Screen =>
-        ScreenRect.FromPixels(Main.screenPosition.X, Main.screenPosition.Y, Main.screenWidth, Main.screenHeight, ScreenMarginTiles);
+    /// <summary>The world area on screen (+<see cref="ScreenMarginTiles"/>): the window's pixels at the game zoom, centred
+    /// on the camera (<see cref="ViewMath"/>: a 1363x1360 window shows ±37.6 tiles across, not ±42.6).</summary>
+    public static ScreenRect Screen
+    {
+        get
+        {
+            var (w, h) = WorldViewPx;
+            return ScreenRect.Centered(Main.screenPosition.X + Main.screenWidth / 2f, Main.screenPosition.Y + Main.screenHeight / 2f,
+                w, h, ScreenMarginTiles);
+        }
+    }
+
+    /// <summary>Test instances only (dev_setup <c>screen</c>): the window size fair vision assumes instead of this
+    /// window's, so an engine test sees exactly what instance 0's window shows. Null = this window.</summary>
+    public static (int W, int H, float ZoomTarget)? ScreenOverride { get; set; }
+
+    /// <summary>The game zoom: what the last draw used, never less than vanilla's forced minimum for the window (a
+    /// headless test instance never draws, so its view matrix is never updated).</summary>
+    public static float Zoom
+    {
+        get
+        {
+            if (ScreenOverride is { } o) return ViewMath.Zoom(o.W, o.H, o.ZoomTarget);
+            float drawn = Main.GameViewMatrix?.Zoom.X ?? 1f;
+            float rule = ViewMath.Zoom(Main.screenWidth, Main.screenHeight, Main.GameZoomTarget);
+            return MathF.Max(float.IsFinite(drawn) ? drawn : 1f, rule);
+        }
+    }
+
+    /// <summary>The world view (pixels) the player sees: the window divided by the zoom.</summary>
+    public static (float W, float H) WorldViewPx =>
+        ScreenOverride is { } o ? ViewMath.WorldView(o.W, o.H, Zoom) : ViewMath.WorldView(Main.screenWidth, Main.screenHeight, Zoom);
 
     public static bool IsTileVisible(int x, int y) => IsTileVisible(x, y, Screen, Main.LocalPlayer);
 

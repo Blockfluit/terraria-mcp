@@ -1311,11 +1311,14 @@ const TOOLS: ToolDef[] = [
       "A boss that leaves the screen stays the target: you don't see where it is, so it keeps kiting by the last sighting (carried along its last motion) and shoots again once it is back in view. " +
       "Skeletron: it watches the head's spin (its sprite spinning); " +
       "while the head hovers, auto stays in the arena's middle moving back and forth (so a spin never starts near an end), and while it spins every strategy but hold runs straight away from it, keeping keep_distance (it is slower than you); " +
-      "progress says SPINS. Wall of Flesh (target \"boss\" once its screen-tall flesh is on screen): it keeps keep_distance (default 44) tiles between the wall's front edge and you along the bridge (arena = the bridge's ends, up to 3000 wide; " +
+      "progress says SPINS. Wall of Flesh (target \"boss\" as soon as get_state lists it, in view or not: not seen yet, it stands ready until the wall comes into view; " +
+      "off screen, it goes by the last sighting, also one seen by the attack before: switching weapons needs no retry): it keeps keep_distance (default 44) tiles between the wall's front edge and you along the bridge (arena = the bridge's ends, up to 3000 wide; " +
+      "the gap is capped so the wall never leaves the screen: a 1363x1360 window shows only ~37 tiles each way, and while it is out of sight the run waits for it instead of running on; " +
       "default scan 1500 each way): it runs ahead when the gap shrinks (sooner the faster the wall is), stands and shoots an eye (defense 0, else the mouth) when the gap is wide again (kite: walks back toward it instead of standing), never steps toward it while dodging, " +
       "leads with the wall's motion; progress shows the gap, the bridge left and END OF THE BRIDGE (and ON PLATFORMS: build the bridge of blocks, e.g. " +
       "Stone Block; eye lasers from below pass through platforms, benchmarked 4/6 kills vs 11/12 and ~200 more tiles used); " +
-      "result.travelledTiles. The bridge row must be clear (check_bridge before the doll is thrown): at the start a recent event 'attack: BRIDGE row ...' lists walls, blocks, low ceilings and gaps seen ahead on it; " +
+      "result.travelledTiles and outOfSightS (seconds the wall was out of view). " +
+      "The bridge row must be clear (check_bridge before the doll is thrown): at the start a recent event 'attack: BRIDGE row ...' lists walls, blocks, low ceilings and gaps seen ahead on it; " +
       "something the run can't pass within 30 tiles ahead is walked round at once (dug through or climbed over; " +
       "progress OBSTACLE on the bridge row), as is a run that got stuck. " +
       "The Destroyer (target \"boss\" = its head; " +
@@ -1392,6 +1395,17 @@ const TOOLS: ToolDef[] = [
         .optional()
         .describe('The weapon to fight with: item name or inventory slot 0-57 (get_inventory). ' +
           'Used exactly; omitted or "auto" = the mod picks (convenience only)'),
+      weapons: z
+        .array(z.object({
+          weapon: z.union([z.string().min(1), int().min(0).max(57)]),
+          ammo: z.string().min(1).optional(),
+        }))
+        .min(1)
+        .max(6)
+        .optional()
+        .describe('Instead of weapon/ammo: an ordered list, e.g. [{weapon: "Beenade"}, {weapon: "Musket", ammo: "Musket Ball"}]. ' +
+          "Each entry is used until it is gone or out of its ammo, then the next one takes over by itself (weapon_switch event, result.switches), never back; " +
+          "fallback applies after the last one; a Grenade (its blast hurts you) is never thrown at anything within 10 tiles: the next entry takes that shot"),
       ammo: z
         .string()
         .min(1)
@@ -1466,7 +1480,7 @@ const TOOLS: ToolDef[] = [
       "below 50 left a recent event \"auto-defend: only N Wooden Arrow left (below 50) …\" and reflex {kind: \"ammo_low\"} warn early, and while it is low or gone get_state has autoDefend {ammo, ammoLeft, ammoLow?, ammoOut?, using, note}; " +
       "a chosen weapon that becomes unusable falls back to fallback_weapon / the best melee weapon / the best other one, with a weapon_switch event, and comes back once usable), fallback_weapon (what auto-defend fights with when its weapon is unusable, " +
       "e.g. its ammo ran out: item name or slot, \"auto\" = the best melee weapon, the default; " +
-      "used only while usable), reserve_ammo (ammo names auto-defend never fires, e.g. " +
+      "used only while usable), reserve_ammo (ammo and thrown weapons such as Beenades or Grenades auto-defend never fires or throws, e.g. " +
       "[\"Jester's Arrow\", \"Unholy Arrow\"], default []: a weapon with only reserved ammo left counts as out of ammo for auto-defend (it falls back to another weapon); " +
       "attack fires reserved ammo only when you name it with ammo, or when nothing else of that class is left; " +
       "works for ammo you don't carry yet; [] = reserve nothing), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; " +
@@ -1510,7 +1524,7 @@ const TOOLS: ToolDef[] = [
       reserve_ammo: z
         .array(z.string().min(1))
         .optional()
-        .describe('Ammo auto-defend never fires (kept for attack with ammo), e.g. ["Jester\'s Arrow"]; [] = none (default)'),
+        .describe('Ammo and thrown weapons auto-defend never fires or throws (kept for attack), e.g. ["Jester\'s Arrow", "Beenade"]; [] = none (default)'),
       trash_when_full: z
         .array(z.string().min(1))
         .optional()

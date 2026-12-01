@@ -53,6 +53,22 @@ public class ScreenRectTests
     }
 
     [Fact]
+    public void The_world_view_is_the_window_at_the_forced_minimum_zoom()
+    {
+        // Instance 0's window: 1363x1360 is drawn at 1360/1200 = 1.133, ~1203 px = 75 tiles across.
+        float z = ViewMath.Zoom(1363, 1360, 1f);
+        Assert.Equal(1360f / 1200f, z, 3);
+        var (w, _) = ViewMath.WorldView(1363, 1360, z);
+        Assert.InRange(w / 16f, 75f, 75.3f);
+        Assert.Equal(1f, ViewMath.Zoom(1920, 1080, 1f));          // the old dev window: 120 tiles across
+        Assert.Equal(1.5f, ViewMath.Zoom(1920, 1080, 1.5f));      // the player's zoom setting
+        Assert.Equal(1f, ViewMath.Zoom(1363, 1360, 1f, removeForced: true));
+        var r = ScreenRect.Centered(1600f, 800f, w, 1200f, 4);    // centred on tile 100: ±37.6 + 4
+        Assert.InRange(r.Left, 58, 59);
+        Assert.InRange(r.Right, 141, 142);
+    }
+
+    [Fact]
     public void FromPixels_PartialTilesIncluded()
     {
         var r = ScreenRect.FromPixels(8, 8, 16, 16, marginTiles: 0);

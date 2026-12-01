@@ -662,6 +662,8 @@ public static class CombatKit
     {
         var it = p.inventory[slot];
         if (!IsWeapon(it)) return null;
+        // Auto-defend (spare set) never throws a reserved thrown weapon (set_reflexes reserve_ammo: Beenades kept for a boss).
+        if (spare != null && it.consumable && AmmoReserve.Types.Contains(it.type)) return null;
 
         Item? ammo = it.useAmmo <= 0 ? null : spare != null ? SparingAmmo(p, it, spare) ?? p.ChooseAmmo(it) : p.ChooseAmmo(it);
         if (ammo != null && IsExplosive(ammo.shoot) && !SafeRocket(ammo.type)) return null;
@@ -711,6 +713,10 @@ public static class CombatKit
     public static bool IsExplosive(int projType)
     {
         if (projType <= 0) return false;
+        // Grenades explode without breaking tiles (vanilla: only bombs, dynamite and some rockets do): thrown weapons
+        // like Beenades (seen: the second real Wall of Flesh fight had 40 Grenades that attack refused).
+        if (projType is ProjectileID.Grenade or ProjectileID.StickyGrenade or ProjectileID.BouncyGrenade
+            or ProjectileID.PartyGirlGrenade or ProjectileID.Beenade) return false;
         if (projType < ProjectileID.Sets.Explosive.Length && ProjectileID.Sets.Explosive[projType]) return true;
         return ContentSamples.ProjectilesByType.TryGetValue(projType, out var proj) && proj.aiStyle == ProjAIStyleID.Explosive;
     }

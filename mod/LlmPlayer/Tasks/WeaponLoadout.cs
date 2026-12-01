@@ -22,10 +22,14 @@ public sealed class WeaponLoadout
 {
     public const int RecheckTicks = 60;
 
-    private readonly Item? _chosen;
-    private readonly string? _chosenName;
-    private readonly int _ammoType, _ammoClass;
-    private readonly string? _ammoName;
+    private Item? _chosen;
+    private string? _chosenName;
+    private int _ammoType, _ammoClass;
+    private string? _ammoName;
+    /// <summary>attack <c>weapons</c>: the ordered list (weapon, ammo); <see cref="_entry"/> is the one in use. Each one
+    /// is used until it is gone or out of its ammo, then the next (never back).</summary>
+    private readonly IReadOnlyList<(Item Weapon, Item? Ammo)>? _list;
+    private int _entry;
     private readonly string _who;
     private readonly bool _defend;
     private readonly SwapJournal<Item> _ammoSwaps = new();
@@ -72,14 +76,58 @@ public sealed class WeaponLoadout
         _fallbackWeapon = fallbackWeapon;
         if (defend && ammo != null) Watch = new AmmoWatch();
         _defend = defend;
+        Use(weapon, ammo);
+        Fallback = fallback;
+        Strategy = strategy;
+        _who = who;
+    }
+
+    /// <summary>attack <c>weapons</c>: an ordered list; the first entry starts, each next one takes over when the one
+    /// before is gone or out of its ammo (<see cref="Fallback"/> applies to the last one only).</summary>
+    public WeaponLoadout(IReadOnlyList<(Item Weapon, Item? Ammo)> list, bool fallback, AttackStrategy strategy)
+        : this(list[0].Weapon, list[0].Ammo, fallback, strategy)
+    {
+        _list = list;
+    }
+
+    /// <summary>The weapon list's next usable entry, without switching to it (for a single shot the current one can't
+    /// take: a Grenade at a target too close), or null.</summary>
+    public Weapon? NextInList(Player p)
+    {
+        if (_list == null) return null;
+        for (int e = _entry + 1; e < _list.Count; e++)
+        {
+            int slot = CombatKit.Locate(p, _list[e].Weapon);
+            if (slot >= 0 && CombatKit.Candidate(p, slot) is { Usable: true } c) return new Weapon(slot, p.inventory[slot], c);
+        }
+        return null;
+    }
+
+    /// <summary>Entries of the weapon list still to come (0 without a list).</summary>
+    public int ListLeft => _list == null ? 0 : _list.Count - 1 - _entry;
+
+    private void Use(Item? weapon, Item? ammo)
+    {
         _chosen = weapon;
         _chosenName = weapon?.Name;
         _ammoType = ammo?.type ?? 0;
         _ammoClass = ammo?.ammo ?? 0;
         _ammoName = ammo?.Name;
-        Fallback = fallback;
-        Strategy = strategy;
-        _who = who;
+    }
+
+    /// <summary>The weapon list's next entry, when the current one can't go on (<paramref name="why"/>). False = none left.</summary>
+    private bool Advance(Player p, string why)
+    {
+        if (ListLeft <= 0) return false;
+        string from = _chosenName ?? "nothing";
+        _ammoSwaps.Restore(p.inventory);
+        _entry++;
+        var (w, a) = _list![_entry];
+        Use(w, a);
+        _fallbackIssue = WeaponIssue.None;
+        _current = null;
+        Switch($"{_who}: {from} {why}: next in the weapon list, {w.Name}" + (a != null ? $" + {a.Name}" : ""), from, w.Name);
+        return true;
     }
 
     /// <summary>The weapon to use this tick, or null (then <see cref="StopReason"/> says why, or nothing is usable).</summary>
@@ -92,7 +140,13 @@ public sealed class WeaponLoadout
         var ev = Watch?.Update(AmmoOrder.Count(_slots!, _ammoType)) ?? AmmoWatchEvent.None;
         var w = _chosen == null ? TickAuto(p, targetDefense) : TickChosen(p, targetDefense);
         if (ev != AmmoWatchEvent.None) Announce(ev, w);
-        if (w != null && applyAmmo && !ApplyAmmo(p)) return null;
+        if (w != null && applyAmmo && !ApplyAmmo(p))
+        {
+            if (!Advance(p, $"out of {_ammoName}")) return null;
+            StopReason = null;
+            w = TickChosen(p, targetDefense);
+            if (w != null && !ApplyAmmo(p)) return null;
+        }
         // Ammo order changes the shot's damage/speed (aim lead): refresh the stats.
         if (w != null) _current = w = CombatKit.Candidate(p, w.Slot, Spare) is { } c ? w with { Stats = c } : w;
         return w;
@@ -176,6 +230,10 @@ public sealed class WeaponLoadout
         var item = _chosen!;
         int slot = CombatKit.Locate(p, item);
         var issue = slot >= 0 ? Issue(p, p.inventory[slot]) : WeaponIssue.Gone;
+        // With a strict ammo, "out of ammo" also means that one ammo is gone (other ammo of its class doesn't count).
+        if (issue == WeaponIssue.None && _list != null && _ammoType != 0 && item.useAmmo == _ammoClass
+            && AmmoOrder.Count(CombatKit.AmmoSlots(p), _ammoType) == 0) issue = WeaponIssue.NoAmmo;
+        if (issue != WeaponIssue.None && Advance(p, WeaponFallback.Describe(issue))) return TickChosen(p, defense);
 
         if (_fallbackIssue != WeaponIssue.None)
         {
