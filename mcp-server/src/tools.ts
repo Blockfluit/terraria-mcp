@@ -982,6 +982,9 @@ const TOOLS: ToolDef[] = [
       "works in the Underworld too; then mine_vein the Obsidian; " +
       "pouring onto a tile holding a different liquid is refused by the game); " +
       "detail says \"scooped honey at (x,y)\" / \"poured water at (x,y)\", or why nothing happened. " +
+      "A pour is watched for about a second and the detail says whether the liquid stayed at the target: \"poured: yes\", \"poured: partly\" or \"poured: no\" (e.g. " +
+      "tile occupied by a Chair, or it drained away); " +
+      "liquid stays put in a 1-wide pit with solid sides and floor. " +
       "Pouring a Lava Bucket where it could run into your own stand is refused unless you are lava-immune. " +
       "Teleports away (Recall Potion, Potion of Return, Teleportation Potion, Magic / Ice Mirror, Cell Phone, Shellphone, Magic / Demon Conch) are refused while you are Horrified (the Wall of Flesh is alive: The Tongue drags you back, or the Wall kills Horrified players when it reaches the world's edge) or while Queen Bee is alive (she never despawns for distance and follows you home, " +
       "ENRAGED outside the Jungle); force: true uses them anyway." +
