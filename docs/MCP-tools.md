@@ -1002,6 +1002,13 @@ Batch it: a run_plan of move_to steps along the floor (stretches of 40–80 tile
 ground and along the bridge) covers ground while auto-defend fights; append more stretches before the plan runs dry.
 Don't pause between stretches — keep walking. Turn back at lava you can't cross on solid ground.
 
+**Use the WHOLE bridge, in hops** (from real play: two sessions that walked only x2900–3900 saw no Voodoo Demon for
+over an hour each; the doll came once the hunt covered more ground): move ~300 tiles along the bridge, stop about
+45 s while auto-defend clears what spawned there, move on to the next spot, end to end (x2682–4087 and the solid
+floor east of it), then back. Standing in one place gives many Demon fights for a few minutes, then the spawns dry up;
+constant walking without stops burns ammo on Bone Serpents (about 1000 Musket Balls in 1.5 h). Hops get both: fresh
+spawns at every spot and time to kill them.
+
 ## Keep the doll safe
 - Never carry it near lava you might fall into, never `drop_item` it except for the summon, and leave it unfavorited
   only for the throw. Remove it from any `trash_when_full` list.
