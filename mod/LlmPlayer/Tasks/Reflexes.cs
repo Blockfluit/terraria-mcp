@@ -65,8 +65,10 @@ namespace LlmPlayer.Tasks;
 /// On Fire! alone goes to water within a few tiles. Emits <c>burn_escape</c> / <c>burn_escape_end</c>; a task that
 /// goes back three times in 20 s is cancelled. Instance 0 died "Burnt to a crisp" with nothing reacting.</item>
 /// <item>The emergency item (set_reflexes <c>emergency_item</c> / <c>emergency_below</c>, <see cref="EmergencyTrigger"/>):
-/// used like use_item when life is below the threshold after the quick-heal, above every other reflex while the use
-/// runs; teleports obey use_item's guard; a use cancels the task and plan (<c>emergency_item</c>).</item>
+/// used like use_item when life is below the threshold after the quick-heal (or within two big hits of death with no
+/// heal possible), above every other reflex while the use runs (the other reflexes give their hand back first);
+/// teleports obey use_item's guard; a use cancels the task and plan (<c>emergency_item</c>). Heal and emergency
+/// decisions are written to client.log as "[heal]" lines.</item>
 /// <item>Lava immunity (Obsidian Skin, <see cref="LavaDive"/>): while the buff has time, the lava reflexes (grapple out
 /// of lava, lava escape, the rim back-off at a lava edge) stand down for a task that works in lava; with 30 s left
 /// (+2 s per row of depth) the lava escape runs over every task and stops such a task with the reason.</item>
@@ -282,6 +284,7 @@ public static partial class Reflexes
             Standing: p.velocity.Y == 0f, Burn: burn.Own, Emergency: _emergencyUse != null));
 
         if (d.QuickHeal) QuickHeal(p);
+        else LogHealSkip(p, low, healAt);
         if (d.DefendEnded) EndDefense(p);
         if (d.SurfaceEnded) EndSurfacing(p);
         // The emergency item (set_reflexes emergency_item): life is low even after the heal above.
@@ -1869,6 +1872,7 @@ public static partial class Reflexes
     private static float _emergencyBelow = EmergencyTrigger.DefaultBelow;
     private static uint _emergencyRefusedAt;
     private static (int X, int Y, int Life) _emergencyFrom;
+    private static uint _emergencyStart;
     /// <summary>Emergency items used since the game started.</summary>
     public static int EmergencyUses { get; private set; }
 
@@ -1894,11 +1898,39 @@ public static partial class Reflexes
         return -1;
     }
 
+    /// <summary>Hits the player took (damage per tick), for the emergency's early trigger.</summary>
+    private static readonly RecentHits Hits = new();
+
+    /// <summary>The local player took <paramref name="damage"/> (CombatKit's PostHurt).</summary>
+    public static void NoteHurt(int damage) => Hits.Note(Main.GameUpdateCount, damage);
+
+    /// <summary>Could a quick-heal raise life now (no Potion Sickness, a healing potion, not cursed/stunned)?</summary>
+    private static bool CanQuickHeal(Player p) =>
+        p.potionDelay <= 0 && !p.HasBuff(BuffID.PotionSickness) && !p.cursed && !p.CCed && p.QuickHeal_GetItemToUse() != null;
+
+    /// <summary>
+    /// The emergency use takes the hand: every other reflex that holds an item gives it back first (auto-defend, idle
+    /// fire, blind fire, an auto-pickup detour). Before, auto-defend ended on the tick after the emergency had swapped
+    /// its item in, and restoring the defence's hand reselected the old item under the pressed "use": "the game didn't
+    /// use Recall Potion" at 21 life in instance 0 (Basilisks, Potion Sickness on) and the next hit killed.
+    /// </summary>
+    private static void ReleaseHandsForEmergency(Player p)
+    {
+        if (Arbiter.StopDefense()) EndDefense(p);
+        _idleFiring = _blindHeld = false;
+        _lastUse = false;
+        _loadout.Restore(p);
+        _lease.Restore(p);
+        AutoPickup.Interrupt(p, "the emergency item");
+    }
+
     /// <summary>
     /// The LLM's emergency item: used (vanilla item use, like use_item) when life is below emergency_below × max after
-    /// the tick's quick-heal, whatever task runs. Teleporting items obey use_item's guard (never while Horrified or
-    /// with Queen Bee alive: <see cref="Core.Npc.TeleportGuard"/>). A use that worked cancels the running task and plan
-    /// (the player may be at home now: the LLM decides again). True while it owns the controls.
+    /// the tick's quick-heal, or when no quick-heal can help and life is within two of the biggest recent hits
+    /// (<see cref="EmergencyTrigger"/>), whatever task runs. Teleporting items obey use_item's guard (never while
+    /// Horrified or with Queen Bee alive: <see cref="Core.Npc.TeleportGuard"/>). A use that worked cancels the running
+    /// task and plan (the player may be at home now: the LLM decides again). True while it owns the controls.
+    /// Every decision (fired / skipped and why / result) goes to client.log as an "[heal] emergency" line.
     /// </summary>
     private static bool EmergencyTick(Player p, IGameTask<GameCtx>? task)
     {
@@ -1906,7 +1938,20 @@ public static partial class Reflexes
         {
             if (_emergencyType <= 0 || p.dead) return false;
             int slot = EmergencySlot(p);
-            if (!Emergency.Tick(p.statLife, p.statLifeMax2, _emergencyBelow, slot >= 0)) return false;
+            int maxHit = Hits.MaxSince(Main.GameUpdateCount, EmergencyTrigger.HitWindowTicks);
+            bool canHeal = maxHit <= 0 || CanQuickHeal(p);
+            var c = Emergency.Check(p.statLife, p.statLifeMax2, _emergencyBelow, slot >= 0, maxHit, canHeal);
+            if (!c.Danger)
+            {
+                Decisions.Clear("emergency");
+                return false;
+            }
+            if (!c.Fire)
+            {
+                if (Decisions.ShouldLog("emergency", c.Skip ?? "", Main.GameUpdateCount))
+                    LlmPlayerMod.Log($"[heal] emergency skipped: {c.Why}; not used: {c.Skip}");
+                return false;
+            }
             var item = p.inventory[slot];
             var bossesAlive = Main.npc.Where(n => n.active && Observe.EntityReader.IsBoss(n))
                 .Select(n => NPCID.Search.TryGetName(n.type, out var bn) ? bn : n.TypeName).ToList();
@@ -1915,7 +1960,8 @@ public static partial class Reflexes
             if (no == null && item.potion && p.potionDelay > 0) no = $"{item.Name}: Potion Sickness for another {(p.potionDelay + 59) / 60} s";
             if (no != null)
             {
-                Emergency.Used(false);
+                Emergency.Used(false, refused: true);
+                LlmPlayerMod.Log($"[heal] emergency refused: {c.Why}; {no}");
                 if (_emergencyRefusedAt == 0 || Main.GameUpdateCount - _emergencyRefusedAt > 30 * 60)
                 {
                     _emergencyRefusedAt = Main.GameUpdateCount;
@@ -1926,7 +1972,14 @@ public static partial class Reflexes
             }
             var (x, y) = StateReader.StandingTile(p);
             _emergencyFrom = (x, y, p.statLife);
+            _emergencyStart = Main.GameUpdateCount;
             if (Burn.Active || _burnWalk != null) CancelBurn(p);
+            ReleaseHandsForEmergency(p);
+            slot = EmergencySlot(p); // the restores may have moved it
+            if (slot < 0) return false;
+            LlmPlayerMod.Log($"[heal] emergency fired: {c.Why}; using {item.Name} (slot {slot}, holding {p.HeldItem?.Name ?? "nothing"}, " +
+                             $"itemAnimation {p.itemAnimation}, itemTime {p.itemTime}" + (task != null ? $", paused {task.Name}" : "") + ")");
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "emergency_item_start", Item = item.Name, Life = p.statLife, Why = c.Why });
             _emergencyUse = new UseItemTask(p, slot, null);
         }
         var ctx = GameCtx.ForLocalPlayer();
@@ -1939,9 +1992,11 @@ public static partial class Reflexes
         Emergency.Used(ok);
         ControlState.Pending = default;
         var (nx, ny) = StateReader.StandingTile(p);
+        uint took = Main.GameUpdateCount - _emergencyStart;
         if (ok)
         {
             EmergencyUses++;
+            LlmPlayerMod.Log($"[heal] emergency used {name} in {took} ticks at {_emergencyFrom.Life} life: ({_emergencyFrom.X},{_emergencyFrom.Y}) -> ({nx},{ny}), {p.statLife} life now");
             // Wherever the player is now, the old task's plan no longer fits: the LLM decides again.
             string? cancelled = task?.Name;
             PlanRunner.Stop("emergency_item");
@@ -1953,8 +2008,13 @@ public static partial class Reflexes
             RecentEvents.Add($"emergency item {name} was used at ({_emergencyFrom.X},{_emergencyFrom.Y}) with {_emergencyFrom.Life} life: decide again from ({nx},{ny})", sticky: true);
         }
         else
+        {
+            LlmPlayerMod.Log($"[heal] emergency FAILED after {took} ticks: {name}: {why} (life {p.statLife}/{p.statLifeMax2}; holding {p.HeldItem?.Name ?? "nothing"} " +
+                             $"in slot {p.selectedItem}, itemAnimation {p.itemAnimation}, itemTime {p.itemTime}, releaseUseItem {p.releaseUseItem}, " +
+                             $"cursed {p.cursed}, stunned {p.CCed}, noItems {p.noItems}); retrying in {EmergencyTrigger.FailRetryTicks} ticks");
             Report(new { Kind = "emergency_item", Item = name, Ok = false, Reason = why, Life = p.statLife },
-                $"reflex: the emergency item {name} could not be used ({why}); retrying in {EmergencyTrigger.RetryTicks / 60} s");
+                $"reflex: the emergency item {name} could not be used ({why}); retrying in {EmergencyTrigger.FailRetryTicks} ticks");
+        }
         return true;
     }
 
@@ -2219,9 +2279,36 @@ public static partial class Reflexes
         if (potion == null) return;
         int delayBefore = p.potionDelay;
         p.QuickHeal();
-        if (p.potionDelay > delayBefore || p.statLife > before) PotionsUsed++;
-        Report(new { Kind = "quick_heal", Item = potion, LifeBefore = before, Life = p.statLife, LifeMax = p.statLifeMax2 },
-            $"reflex: quick-heal with {potion} ({before} -> {p.statLife} life)");
+        bool drank = p.potionDelay > delayBefore || p.statLife > before;
+        if (drank) PotionsUsed++;
+        Decisions.Clear("heal");
+        LlmPlayerMod.Log(drank
+            ? $"[heal] quick-heal fired: {potion} at {before}/{p.statLifeMax2} -> {p.statLife} (threshold {HealThreshold:0.##}; Potion Sickness {(p.potionDelay + 59) / 60} s)"
+            : $"[heal] quick-heal fired but nothing was drunk: {potion} at {before}/{p.statLifeMax2} (cursed {p.cursed}, stunned {p.CCed}, potionDelay {p.potionDelay})");
+        Report(new { Kind = "quick_heal", Item = potion, LifeBefore = before, Life = p.statLife, LifeMax = p.statLifeMax2, Ok = drank },
+            drank ? $"reflex: quick-heal with {potion} ({before} -> {p.statLife} life)"
+                  : $"reflex: quick-heal with {potion} did nothing ({before} life; cursed or stunned?)");
+    }
+
+    /// <summary>Client-log lines of heal/emergency decisions (one per change, repeats every 10 s): the next death shows
+    /// in client.log whether the heal or the emergency item fired, and if not, why.</summary>
+    private static readonly DecisionThrottle Decisions = new();
+
+    /// <summary>Life is below the quick-heal threshold and no heal was drunk this tick: log why (rate-limited).</summary>
+    private static void LogHealSkip(Player p, bool low, float healAt)
+    {
+        if (!low)
+        {
+            Decisions.Clear("heal");
+            return;
+        }
+        string kind, why;
+        if (p.potionDelay > 0 || p.HasBuff(BuffID.PotionSickness)) (kind, why) = ("sick", $"Potion Sickness ({(p.potionDelay + 59) / 60} s left)");
+        else if (p.QuickHeal_GetItemToUse() == null) (kind, why) = ("none", "no healing potion in the inventory");
+        else if (p.cursed || p.CCed) (kind, why) = ("cc", $"cursed {p.cursed} / stunned {p.CCed}: vanilla quick-heal can't drink");
+        else return; // the arbiter's retry gap: the next try is a few ticks away
+        if (Decisions.ShouldLog("heal", kind, Main.GameUpdateCount))
+            LlmPlayerMod.Log($"[heal] quick-heal skipped at {p.statLife}/{p.statLifeMax2} (threshold {healAt:0.##}): {why}");
     }
 
     private static void Report(object payload, string recent)

@@ -21,6 +21,8 @@ namespace LlmPlayer.Tasks;
 /// Seen in game: three potions used in a row before a boss, the first call was replaced by the second before it
 /// pressed and its buff never came. The report lists every use; the task fails if any of them failed.</item>
 /// <item>Fails a use for potion sickness (a potion while <c>Player.potionDelay</c> &gt; 0).</item>
+/// <item>The hand switched away while "use" is pressed (before the game started the use): held again, at most
+/// <see cref="MaxReholds"/> times.</item>
 /// <item>Fails a use if the game doesn't start it within <see cref="StartTimeoutTicks"/> of pressing (another
 /// cooldown, an unmet condition, a target out of reach, …). Vanilla ItemCheck enforces reach, tool power and
 /// cooldowns; nothing here bypasses it.</item>
@@ -32,7 +34,7 @@ namespace LlmPlayer.Tasks;
 /// </summary>
 public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
 {
-    public const int StartTimeoutTicks = 60, MaxAnimationTicks = 600, HoldTimeoutTicks = 300, MaxQueued = 10;
+    public const int StartTimeoutTicks = 60, MaxAnimationTicks = 600, HoldTimeoutTicks = 300, MaxQueued = 10, MaxReholds = 5;
 
     private sealed class Use(int slot, Item item, TilePoint? aim)
     {
@@ -44,7 +46,7 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
         public readonly bool Potion = item.potion;
         public readonly int BuffType = item.buffType;
         public readonly TilePoint? Aim = aim;
-        public int PressTicks, AnimTicks, HoldTicks, GraceTicks, StackBefore, LifeBefore;
+        public int PressTicks, AnimTicks, HoldTicks, GraceTicks, StackBefore, LifeBefore, Reholds;
         /// <summary>A pickaxe/axe aimed at a tile that is there: the tile and its recorded damage at the press.</summary>
         public bool ToolOnTile;
         public int TileTypeBefore, DamageBefore;
@@ -164,6 +166,16 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
             return null;
         }
 
+        if (u.PressTicks > 0 && !_lease.IsHeld(p, u.Slot))
+        {
+            // Something switched the hand while "use" was pressed and before the game started the use (another
+            // reflex's or task's hand going back): pressing on would use the wrong item, or nothing, until the start
+            // timeout ("the game didn't use Recall Potion" at 21 life in instance 0). Hold it again.
+            if (++u.Reholds > MaxReholds)
+                return new UseResult(u.Name, false, $"the hand was switched away from {u.Name} {u.Reholds - 1} times before the use started");
+            u.PressTicks = 0;
+        }
+
         if (u.PressTicks == 0)
         {
             if (!TaskItems.StillHas(p, u.Item))
@@ -171,7 +183,7 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
                 // Merged into another stack or replaced: follow the same item type.
                 int slot = TaskItems.Track(p, u.Slot, u.Item, u.Type);
                 if (slot < 0) return new UseResult(u.Name, false, $"{u.Name} is no longer in the inventory");
-                _cur = new Use(slot, p.inventory[slot], u.Aim) { HoldTicks = u.HoldTicks };
+                _cur = new Use(slot, p.inventory[slot], u.Aim) { HoldTicks = u.HoldTicks, Reholds = u.Reholds };
                 return null;
             }
             if (u.Potion && p.potionDelay > 0)

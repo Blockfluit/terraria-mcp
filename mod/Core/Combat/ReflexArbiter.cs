@@ -178,6 +178,15 @@ public sealed class ReflexArbiter
         _healCooldown = 0;
     }
 
+    /// <summary>End a running defence now (the emergency item takes the hand): true when one ran. No DefendEnded is
+    /// reported for it later; the caller ends it.</summary>
+    public bool StopDefense()
+    {
+        bool was = Defending;
+        StopDefending();
+        return was;
+    }
+
     private void StopDefending()
     {
         Defending = false;

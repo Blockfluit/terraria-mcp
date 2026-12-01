@@ -948,7 +948,9 @@ public sealed class CombatContactTracker : ModPlayer
 
     public override void PostHurt(Player.HurtInfo info)
     {
-        if (Player.whoAmI == Main.myPlayer) CombatKit.LastHurtTick = Main.GameUpdateCount;
+        if (Player.whoAmI != Main.myPlayer) return;
+        CombatKit.LastHurtTick = Main.GameUpdateCount;
+        Reflexes.NoteHurt(info.Damage);
     }
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)

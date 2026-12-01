@@ -50,6 +50,8 @@ rule below cost time or a life once. Read this before every play session, togeth
 - **Boss strategy `hold`** beat `kite` for Queen Bee (kiting wandered out of the jungle and enraged her). Fight on an
   OPEN floor with head room: a cramped nook or a floor with holes lost two Queen Bee fights (dodge jumps blocked).
   Fill floor holes with blocks before summoning; `check_biome` at the fight spot before Queen Bee.
+- Boss fights you mean to finish: clear `emergency_item` first (`set_reflexes {emergency_item: ""}`) — with an
+  emergency item set, the reflex Recalls you out when no heal can work and the next hits could kill, which ends the fight.
 - Never raise `keep_distance` against the Wall of Flesh; never melee it. Follow `docs/bosses/*.md` "plan" sections.
 - Summon, then `attack` at once (it waits for the boss to arrive).
 - If a named ammo runs out, the attack ends while the boss lives: start the next attack (e.g. Musket) immediately.
@@ -71,7 +73,9 @@ rule below cost time or a life once. Read this before every play session, togeth
 ## Hardmode underground (from the first Hardmode sessions)
 - Pre-Hardmode defense (18) dies there: craft armor from the first Hardmode bars before long trips (Cobalt Helmet first).
 - Drink Ironskin before descents; set `emergency_item: "Recall Potion"` and `quick_heal_threshold` 0.7 (Potion Sickness
-  blocks the second heal).
+  blocks the second heal). With Potion Sickness on, the Recall is the only way out: keep `emergency_below` ≥ 0.25 in
+  Hardmode (hits of ~50 a second; it also fires early when two big hits would kill). The client log's `[heal]` lines
+  say after a death whether the heal / emergency fired and why not.
 - Skeleton Archers (Flaming Arrows 46–66) and Black Recluses (wall spiders, 73–106) line the shafts: stop and kill them
   with `attack {target: <id>}` instead of riding or exploring past them. If you are hit repeatedly and nothing hits
   back, leave the shooter's line of sight at once. Reflexes now do part of this: a seen shooter you can't shoot from
