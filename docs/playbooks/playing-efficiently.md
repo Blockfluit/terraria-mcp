@@ -50,6 +50,8 @@ rule below cost time or a life once. Read this before every play session, togeth
 - **Boss strategy `hold`** beat `kite` for Queen Bee (kiting wandered out of the jungle and enraged her). Fight on an
   OPEN floor with head room: a cramped nook or a floor with holes lost two Queen Bee fights (dodge jumps blocked).
   Fill floor holes with blocks before summoning; `check_biome` at the fight spot before Queen Bee.
+- Boss fights you mean to finish: clear `emergency_item` first (`set_reflexes {emergency_item: ""}`) — with an
+  emergency item set, the reflex Recalls you out when no heal can work and the next hits could kill, which ends the fight.
 - Never raise `keep_distance` against the Wall of Flesh; never melee it. Follow `docs/bosses/*.md` "plan" sections.
 - Summon, then `attack` at once (it waits for the boss to arrive).
 - If a named ammo runs out, the attack ends while the boss lives: start the next attack (e.g. Musket) immediately.
