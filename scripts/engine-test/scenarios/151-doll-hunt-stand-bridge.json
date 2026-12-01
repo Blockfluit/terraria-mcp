@@ -1,0 +1,385 @@
+{
+ "name": "doll hunt: standing mid-bridge (stone, 22 over lava), Musket, 30 game minutes",
+ "why": "The baseline of the doll farm (scenario 138 without a Guide beside the player). Natural spawns, 400 life, auto-defend; the Guide alive but 490 tiles away.",
+ "anchor": {
+  "dx": 0,
+  "above_bottom": 110
+ },
+ "terrain": [
+  {
+   "x1": -304,
+   "y1": -88,
+   "x2": 704,
+   "y2": -86,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -304,
+   "y1": 46,
+   "x2": 704,
+   "y2": 48,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -304,
+   "y1": -85,
+   "x2": -301,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 701,
+   "y1": -85,
+   "x2": 704,
+   "y2": 45,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -300,
+   "y1": -85,
+   "x2": 700,
+   "y2": 45,
+   "clear": true
+  },
+  {
+   "x1": -300,
+   "y1": 36,
+   "x2": 700,
+   "y2": 45,
+   "tile": "Ash"
+  },
+  {
+   "x1": -300,
+   "y1": 22,
+   "x2": 700,
+   "y2": 35,
+   "liquid": "lava"
+  },
+  {
+   "x1": -300,
+   "y1": 0,
+   "x2": 700,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "x": 200,
+  "y": -1,
+  "clear_hostiles": true,
+  "clear_items": true,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Light's Bane"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 3996
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 3996
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 150
+   },
+   {
+    "name": "Stone Block",
+    "count": 200
+   }
+  ],
+  "wear": [
+   "Ancient Gold Helmet",
+   "Ancient Shadow Scalemail",
+   "Ancient Shadow Greaves",
+   "Shackle",
+   "Hermes Boots",
+   "Aglet"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "god": false,
+  "hardmode": false,
+  "no_spawns": false,
+  "despawn": [
+   "Guide",
+   "Wall of Flesh"
+  ],
+  "spawn": [
+   {
+    "npc": "Guide",
+    "x": -290,
+    "y": -1
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "quick_heal_threshold": 0.6
+   },
+   "timeout_s": 2,
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 60
+   },
+   "timeout_s": 240
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "items": [
+     "Guide Voodoo Doll"
+    ]
+   },
+   "timeout_s": 60,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "report": true,
+ "bench_all_kills": true,
+ "bench_items": [
+  "Guide Voodoo Doll",
+  "Musket Ball",
+  "Hellfire Arrow",
+  "Lesser Healing Potion"
+ ],
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "stand-bridge"
+   }
+  ]
+ }
+}

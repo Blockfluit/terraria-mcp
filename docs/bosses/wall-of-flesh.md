@@ -67,10 +67,11 @@ were measured at 200 life without boots).
    ash has to be tunnelled (~4 tiles/s of mining with the Nightmare Pickaxe), the whole build ~7-10 game minutes; 1400 Stone Block, no platforms; ~250-470 Musket Balls and 1-10 potions. With the Magic
    Mirror the build can be split over trips (heal at the Nurse, restock): it need not be one session.
 3. **Guide Voodoo Doll**: stand on the finished bridge at least 40 tiles from either end with auto-defend on and
-   `wait {seconds: 60}` in a loop. Voodoo Demons are rare; over the bridge only stone is under one, so auto-defend
+   `wait {seconds: 60}` in a loop, where the bridge crosses open lava (no rock within ~85 tiles; in rock hop the bridge
+   in 300-tile moves with 45 s stops: playbooks/guide-voodoo-doll.md). Voodoo Demons are rare; over the bridge only stone is under one, so auto-defend
    shoots it (over lava it holds fire) and the doll falls onto the stone. When a recent event says
-   `killed Voodoo Demon`: `pick_up_items {items: ["Guide Voodoo Doll"]}`. Budget **30-60 game minutes** of waiting
-   (one doll per ~23 minutes on average), ~80 damage and ~30 Musket Balls a minute: go home with the Mirror when
+   `killed Voodoo Demon`: `pick_up_items {items: ["Guide Voodoo Doll"]}`. Budget **~8 game minutes per doll in the open, 20-60 where
+   rock surrounds the bridge**, ~300 Musket Balls per doll, 60 damage a minute in the open: go home with the Mirror when
    potions or balls run low and come back. A Voodoo Demon seen during the build counts too.
 4. **Check before the throw**: `check_bridge {x1, x2}` over the whole bridge says `clear` (the first real fight was
    lost to a house standing on the row); the Guide alive (`check_housing`), life full and no Potion Sickness, ≥ 300 Musket
@@ -159,6 +160,15 @@ no doll in 5 × 10 minutes (347 kills), then 1, 3 and 2 dolls in three 30-minute
 minutes**. Damage 40-110 a minute (Demon Sickles first), ~30 Musket Balls a minute; one 30-minute run died at minute
 29 with its 999 balls gone, so leave before that. No doll ever fell into the lava and no wall came. A Voodoo Demon
 spawned over the bridge: 6 of 6 killed by auto-defend with the doll left on the stone.
+
+Doll hunt methods (`151-doll-hunt-*`, generator `scripts/engine-test/gen-doll-hunt.py`, 3 × 30 game minutes each,
+the Guide alive but 490 tiles away; `138` has him 20 tiles away): 1 kill in 78 is a Voodoo Demon (236 in 18 331 kills),
+so the kills per minute decide. Over an open lava sea ~10 kills a minute standing, walking or hopping (**8-9 minutes
+per doll**, ~300 Musket Balls per doll); with rock around the bridge (ceiling, islands, closed caves: enemies spawn
+where they can't reach the player and fill the mob cap) 0.6-1.7 standing, 3.6-3.9 walking, 4.4 hopping 300 tiles with
+45 s stops (**18-130 minutes per doll**), 7.2 walking with a Battle Potion. Water Candle +30%, Battle Potion +75%,
+both ×2.1 but every run with both died. The real hunts (30 Demons in 45 minutes, ~12 balls a minute) match the rock
+numbers. Table and method: [playbooks/guide-voodoo-doll.md](../playbooks/guide-voodoo-doll.md).
 
 ### Risks
 
