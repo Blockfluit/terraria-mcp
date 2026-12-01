@@ -204,14 +204,19 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
     /// shoots at what auto-defend would shoot at while walking, as move_to does by default (passing fire; instance 0:
     /// "explore_caves: attack uptime 0% (hittable 553 ticks)").</summary>
     private MoveToTask Walk(TilePoint to, int tolerance, float digPenalty = 1f) =>
-        new(to, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name) { Budget = _budget, PreferBlocks = true, Torches = _torches, DigPenalty = digPenalty, PassingFire = true };
+        new(to, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name) { Budget = _budget, PreferBlocks = true, Torches = _torches, DigPenalty = digPenalty, PassingFire = true, NoGo = NoGo };
+
+    /// <summary>Cells every walk of this call keeps out of: the avoided biomes as the last survey saw them
+    /// (<see cref="BiomeMask"/>) and the lava the player touched (<see cref="NoteLava"/>).</summary>
+    private CellMask? NoGo => CellMask.Union(_avoidMask, _lavaMask);
+    private CellMask? _avoidMask, _lavaMask;
 
     /// <summary>Dig cost multiplier of the walks to openings (<see cref="PathOptions.DigPenalty"/>): around through the
     /// cave rather than through the rock (engine runs on real cave terrain: 45% of the time stood digging at 1).</summary>
     public const float LegDigPenalty = 3f;
 
     private ExploreTask Explore(ExploreDirection dir, int distance) =>
-        new(dir, distance, allowDig: true, torches: _torches) { Budget = _budget, PreferBlocks = true };
+        new(dir, distance, allowDig: true, torches: _torches) { Budget = _budget, PreferBlocks = true, NoGo = NoGo };
 
     /// <summary>direction/bias/bounds (<see cref="ExploreSteer"/>); <see cref="ExploreSteer.None"/>-like when not asked.</summary>
     private readonly ExploreSteer _steer;
@@ -281,6 +286,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         if (LlmPlayer.Inventory.InventorySpace.PauseReason is { } full && p.velocity.Y == 0f)
             return Finish(ctx, GameTaskStatus.Failed, $"paused at {here}: {full}");
         NoteWeb(p);
+        NoteLava(ctx, p, here);
         // Retreat rule: the damage taken during this call (seen in game: 365 damage in 3 minutes wandering on through
         // an Underground Desert).
         if (_lastLife >= 0 && p.statLife < _lastLife) _damage += _lastLife - p.statLife;
@@ -363,6 +369,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         var res = _survey.Result;
         _survey = null;
         _wantDeep = false;
+        if (res.Avoided != null || _avoidMask != null) NoteAvoided(res.Avoided, here);
         // Moved, lit a torch or broke a pot meanwhile: what was copied is out of date, look again.
         if (_surveyStale || CaveFrontier.Chebyshev(res.Request.Here, here) > 1 || res.Request.PickPower != power
             || res.Request.Origin != _origin!.Value || res.Request.Pick == _pocketExhausted)
@@ -446,6 +453,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         _legStallTicks = 0;
         _legChecked = false;
         _legDanger = false;
+        _legDangerWhy = null;
         _mode = $"walking to {pick.Stand}";
         return GameTaskStatus.Running;
     }
@@ -471,6 +479,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         var r = _reloc!;
         string? stop = null;
         if (BrokeThrough(ctx, here, c => CaveRelocate.Beyond(r, c))) stop = "reached unexplored caves";
+        else if (EnteredAvoided(here, r.Start)) stop = "reached an avoided biome";
         else
         {
             var st = _relocTask!.Tick(ctx);
@@ -542,6 +551,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
             using (Perf.Measure("caves.break_check")) done = _breakJob.Step(ctx.Grid, SurveyTilesPerTick);
             if (!done) return false;
             bool found = _breakJob.Result.Pick != null;
+            // What a tunnel uncovers counts for the avoided biomes too (EnteredAvoided reads it).
+            if (_breakJob.Result.Avoided is { } seen) _avoidMask = CellMask.Union(_avoidMask, seen);
             _breakJob = null;
             return found;
         }
@@ -579,6 +590,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         WorldSurface = Main.worldSurface,
         Steer = _steer.Snapshot(),
         KeepAway = _keepAway.ToArray(),
+        AvoidBiomes = BiomeMask.For(Avoid),
     };
 
     private void StartSurvey(TilePoint here, int power, bool deep)
@@ -693,6 +705,15 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
             BeginDigging(choice);
             return GameTaskStatus.Running;
         }
+        if (EnteredAvoided(here, choice.Start))
+        {
+            if (!_tally.Record(Dug(_tunnel!), Covered(_tunnel!))) Memory.TunnelFailed(choice.Dir, choice.Start, Now);
+            _lastTunnelStop = $"{DirName(choice.Dir)} from {choice.Start} stopped at {here}: reached an avoided biome";
+            _tunnel!.OnCancel(ctx);
+            _tunnel = null;
+            _tunnelChoice = null;
+            return Resume(here, "turning back from an avoided biome");
+        }
         if (BrokeThrough(ctx, here))
         {
             _tally.Record(Dug(_tunnel!), Covered(_tunnel!));
@@ -730,6 +751,11 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         ControlState.Pending = default;
         return GameTaskStatus.Running;
     }
+
+    /// <summary>A tunnel or relocation that started outside the avoided biomes has brought the player into one (a tunnel
+    /// down that met rock it can't dig goes sideways; seen in an engine run, 43 tiles into the avoided desert).</summary>
+    private bool EnteredAvoided(TilePoint here, TilePoint start) =>
+        _avoidMask is { } m && m.HasBody(here.X, here.Y) && !m.HasBody(start.X, start.Y);
 
     private static int Dug(ExploreTask t) => (t.Result as ExploreResult)?.Dug ?? 0;
     private static int Covered(ExploreTask t) => (t.Result as ExploreResult)?.Covered ?? 0;
@@ -812,7 +838,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
         _legPlanDigs = _leg!.PlannedDigs;
         _legPlanSteps = _leg.PlannedSteps;
-        _legWhy = _legDanger ? "its stand is too close to a trap or an avoided biome" : giveUp ? $"{_legBest} tiles away, {_leg!.Progress}; last failure: {_leg.LastFailure ?? "none"}" : _leg!.Reason;
+        _legWhy = _legDanger ? _legDangerWhy ?? "its stand is too close to a trap or an avoided biome" : giveUp ? $"{_legBest} tiles away, {_leg!.Progress}; last failure: {_leg.LastFailure ?? "none"}" : _leg!.Reason;
         if (giveUp) _leg!.OnCancel(ctx);
         _torchesPlaced += _leg!.TorchesPlaced;
         _leg = null;
@@ -1036,6 +1062,67 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
     }
 
     private bool _legDanger, _startChecked;
+    private string? _legDangerWhy;
+
+    /// <summary>Rows and columns around the spot where the player touched lava that <see cref="NoteLava"/> reads for
+    /// the lava it then keeps walks out of.</summary>
+    public const int LavaScan = 12;
+    /// <summary>Stands and openings within this many tiles of a spot where the player touched lava don't count for the
+    /// rest of the call.</summary>
+    public const int LavaKeepAway = 6;
+
+    /// <summary>
+    /// The player is in lava (a fall or a slip; seen in game: explore_caves fell into an unseen lava lake twice in one
+    /// call, the grapple reflex climbed out each time and the next walk went back to the same lake). The lava now in
+    /// view around that spot (and a tile around it) becomes a no-go for every walk of this call (<see cref="NoGo"/>),
+    /// stands and openings near the spot don't count any more, and the walk that led there is dropped (its stand and
+    /// opening rejected, as a failed walk).
+    /// </summary>
+    private void NoteLava(GameCtx ctx, Player p, TilePoint here)
+    {
+        if (!p.lavaWet || p.lavaImmune) return;
+        if (_keepAway.Any(k => k.Why == "lava" && CaveFrontier.Chebyshev(k.At, here) <= 2)) return;
+        _keepAway.Add(new KeepAway(here, LavaKeepAway, "lava"));
+        if (_hazards.Count < CaveHazards.MaxListed) _hazards.Add(new FoundThing("lava", "Lava", here.X, here.Y - 1));
+        var mask = new CellMask(here.X - LavaScan - 1, here.Y - LavaScan - 1, 2 * LavaScan + 4, 2 * LavaScan + 4);
+        int cells = 0;
+        for (int y = here.Y - LavaScan; y <= here.Y + LavaScan; y++)
+        for (int x = here.X - LavaScan; x <= here.X + LavaScan; x++)
+        {
+            if (ctx.Grid.Get(x, y).Kind != TileKind.Lava) continue;
+            cells++;
+            for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                mask.Set(x + dx, y + dy);
+        }
+        // The body's own cells too (a film the grid may not show as lava).
+        for (int y = here.Y - 2; y <= here.Y; y++) { mask.Set(here.X, y); mask.Set(here.X + 1, y); }
+        _lavaMask = CellMask.Union(_lavaMask, mask);
+        if (_leg != null)
+        {
+            _legDanger = true;
+            _legDangerWhy = $"touched lava at {here}";
+            _leg.NoGo = NoGo;
+        }
+        _surveyStale = true;
+        Note($"touched lava at {here} ({cells} lava tiles in view): kept out of it for the rest of the call");
+        RecentEvents.Add($"explore_caves: touched lava at {here}; that lava and the walk that led there are off limits for this call", sticky: true);
+    }
+
+    /// <summary>The last survey's avoided-biome cells become the walks' no-go (<see cref="NoGo"/>); a walk heading
+    /// into them is dropped (its stand inside, or the player only now finds itself at their edge).</summary>
+    private void NoteAvoided(CellMask? mask, TilePoint here)
+    {
+        bool first = _avoidMask == null && mask != null;
+        _avoidMask = mask;
+        if (first)
+        {
+            string names = string.Join(", ", Avoid);
+            bool inside = mask!.HasBody(here.X, here.Y);
+            _avoided.Add($"{names}: {mask.Count} cells seen around ({here.X},{here.Y})" + (inside ? " (standing in them: leading out)" : ""));
+            Note($"avoid {names}: {mask.Count} cells of it in view; walks keep out of them" + (inside ? " (standing in them: leading out)" : ""));
+        }
+    }
     private string? _leaving;
 
     private bool InKeepAway(TilePoint c) => _keepAway.Any(k => !k.FrontiersOnly && CaveFrontier.Chebyshev(k.At, c) <= k.Radius);

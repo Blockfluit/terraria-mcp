@@ -36,7 +36,11 @@ rule below cost time or a life once. Read this before every play session, togeth
   `trash_when_full` for Dirt/Mud/Clay/Silt/Cobweb/Sandstone/Ash (not Acorn, not boss items), `on_respawn` = ONE
   `move_to` step out of the spawn house with `defend:false` (never a plan that switches auto-defend off).
   Re-check after every death or reload.
-- Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`).
+- Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`). An "inventory full, not picked up" note
+  lists each left drop's value and rarity next to your cheapest stacks: trash one of those when the drop is worth more.
+  Digging trashes dug junk that takes a new slot once only 2 slots are free; keep one stack of Stone/Mud you build with so it keeps stacking.
+- `chop_tree` replants an Acorn after each tree (keep a few Acorns); herb seeds go with `place` on the tile above grass,
+  a Clay Pot or a Planter Box.
 - Carry torches, platforms, rope, a pickaxe, an axe (`chop_tree` needs one), potions.
 - Keep 30+ cheap ammo (Musket Balls / Wooden Arrows, not in `reserve_ammo`) with the gun or bow: move_to shoots web-hung
   shafts and the webs beside a rope clear before sinking through them (a pickaxe cuts one web per swing; result `webShots`).
@@ -67,8 +71,8 @@ rule below cost time or a life once. Read this before every play session, togeth
   that holds up sand above your own head.
 - **Traps:** Explosives and pressure plates in caves; Dead Man's Chests (trapped gold chests) — skip them.
 - **Encumbering Stone** blocks ALL pickups: trash it or put it in a chest.
-- Goblin Army: fight from open ground outside the protected house area, Musket + kite radius 40; a death respawns you
-  at the town bed.
+- Goblin Army: stand your ground in town with auto-defend (`wait` rounds, the bow), not attack-all or kite
+  (`get_playbook invasions`); a death respawns you at the town bed.
 
 ## Hardmode underground (from the first Hardmode sessions)
 - Pre-Hardmode defense (18) dies there: craft armor from the first Hardmode bars before long trips (Cobalt Helmet first).
@@ -94,9 +98,10 @@ rule below cost time or a life once. Read this before every play session, togeth
   surface east of town. Before dusk be underground or done for the day; if one spawns and you aren't ready, go deep
   underground (it leaves at dawn) — don't run home along the surface.
 - Invasions (Goblin Army, Pirates) camp the spawn bed: a Recall or a death lands you in the middle of them. Before
-  any emergency Recall, check `get_state worldEvents`; while an invasion runs, set `emergency_item: ""` and fight from
-  cover in town (a stone pillbox with shooting windows) or kite on open ground — and keep `on_respawn` empty or a
-  heal, not a walk into the camp.
+  any emergency Recall, check `get_state worldEvents`; while an invasion runs, set `emergency_item: ""` and keep
+  `on_respawn` empty. **Pirates: never fight in the open** (engine: 9 of 9 open-ground runs died within 1.2 game
+  minutes); build `shelter {mode: "box", window: "sides"}` on flat ground outside the protected area and let auto-defend
+  shoot through the windows (0 deaths, ~7.5 kills a game minute). Full procedure: `get_playbook invasions`.
 - `explore_caves` in the dark can fall into an unseen lava lake (underground desert x4470–4530 y1420–1490): keep an
   Obsidian Skin Potion active in lava areas, or avoid them.
 - Compare armor with real numbers (`inspect`/get_state defense) before selling: the Orichalcum Helmet (ranged) gave

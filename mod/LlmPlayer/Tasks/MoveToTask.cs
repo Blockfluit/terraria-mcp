@@ -53,8 +53,13 @@ namespace LlmPlayer.Tasks;
 /// call <see cref="OnCancel"/> if the parent is cancelled or abandons it. It finishes cleanly on its own
 /// (keys released, item restored) when it returns Succeeded/Failed.
 /// </summary>
-public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
+public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPlayer.Inventory.IFullInventoryPolicy
 {
+    /// <summary>A top-level move_to digs through blocks: its dug junk never takes the last free slots (ignore_junk).</summary>
+    public bool IgnoreJunk => true;
+    public bool PauseWhenFull => false;
+    string LlmPlayer.Inventory.IFullInventoryPolicy.TaskName => "move_to";
+
     /// <summary>false (move_to defend: false): auto-defend never pauses this walk to fight (a breakout through a crowd:
     /// in the Goblin Army engine scenario move_to with auto-defend on stalled 20+ s at the door, fighting each goblin).
     /// Quick-heal still works.</summary>
@@ -246,6 +251,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// <summary>Build steps (platforms/blocks to place) in the first plan, once it is made; null before.</summary>
     /// <summary>Multiplies the plan's cost per dug tile (<see cref="PathOptions.DigPenalty"/>); 1 = move_to's own.</summary>
     public float DigPenalty { get; init; } = 1f;
+    /// <summary>Cells the walk keeps out of (<see cref="PathOptions.NoGo"/>: explore_caves' avoided biomes and lava it
+    /// touched); a walk that starts inside leaves by the shortest way. Settable: the caller widens it as it learns more.</summary>
+    public CellMask? NoGo { get; set; }
 
     public int? PlannedBuilds { get; private set; }
 
@@ -806,6 +814,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         if (DigPenalty > 1f) options = options with { DigPenalty = DigPenalty };
+        if (NoGo != null) options = options with { NoGo = NoGo };
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
         options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook && !_failedMoves.HooksOff,
             AvoidLatches = _failedMoves.BadLatches() };

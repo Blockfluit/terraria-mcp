@@ -7,7 +7,7 @@ using Terraria;
 
 namespace LlmPlayer.Commands;
 
-/// <summary>shelter {mode: "auto"|"box"|"hole"|"pillbox", item?, window?: "none"|"down"|"left"|"right"|"up"}: block the player in where it stands (ShelterTask). Refuses at once
+/// <summary>shelter {mode: "auto"|"box"|"hole"|"pillbox", item?, window?: "none"|"down"|"left"|"right"|"up"|"sides"}: block the player in where it stands (ShelterTask). Refuses at once
 /// with the reason when it can't be done (no blocks, protected area, no floor, nothing to attach to, ...).</summary>
 [CommandGroup]
 public static class ShelterCommands
@@ -34,7 +34,8 @@ public static class ShelterCommands
                 "left" => ShelterWindow.Left,
                 "right" => ShelterWindow.Right,
                 "up" => ShelterWindow.Up,
-                _ => throw new CommandError(ErrorCodes.BadParams, "window must be none, down, left, right or up"),
+                "sides" => ShelterWindow.Sides,
+                _ => throw new CommandError(ErrorCodes.BadParams, "window must be none, down, left, right, up or sides"),
             };
             var pl = Main.LocalPlayer;
             var task = ShelterTask.Create(pl, new GameTileGrid(pl), mode, item, window);

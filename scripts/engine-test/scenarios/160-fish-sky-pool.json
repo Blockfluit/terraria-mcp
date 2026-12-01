@@ -1,0 +1,90 @@
+{
+ "name": "fish: a 100-tile sky pool, rod + Master Bait: catches within 60 s, stays dry",
+ "anchor": {
+  "dx": 620
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -15,
+    "x2": 35,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 5,
+    "x2": 30,
+    "y2": 7,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 5,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 26,
+    "y1": 0,
+    "x2": 30,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "x2": 25,
+    "y2": 4,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood Fishing Pole"
+   },
+   {
+    "name": "Master Bait",
+    "count": 30
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 3,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "fish",
+   "params": {
+    "max_seconds": 60,
+    "max_catches": 200
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {
+   "x": 2,
+   "y": -1,
+   "tol": 1
+  },
+  "result": {
+   "total": ">=1",
+   "casts": ">=1",
+   "poolTiles": ">=75"
+  }
+ },
+ "why": "fish tool: walks to the bank, casts, reels in on bites (bobber ai[1] < 0)"
+}

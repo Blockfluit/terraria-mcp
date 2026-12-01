@@ -7,8 +7,11 @@ public enum ShelterMode { Auto, Box, Hole, Pillbox }
 
 /// <summary>A one-tile gap left in a box shelter's shell (shelter <c>window</c>): bullets and arrows go out, a flyer the
 /// size of a Hellbat (18 px) or bigger can't come in. <c>Down</c>: in the floor under the body's left column (the body
-/// stands on the right one), the Underworld arrival's killing window over the cavern.</summary>
-public enum ShelterWindow { None, Down, Left, Right, Up }
+/// stands on the right one), the Underworld arrival's killing window over the cavern. <c>Sides</c>: both side windows
+/// at the body's middle row, the invasion bunker (vanilla shooters' Collision.CanHit treats a 1-tall gap as closed, so
+/// Pirate Deadeyes and Goblin Archers don't fire in, while the player's bullets fly out: engine 192-pirates-bunker-turret,
+/// 150 kills and no shot taken in 20 game minutes).</summary>
+public enum ShelterWindow { None, Down, Left, Right, Up, Sides }
 
 /// <summary>What <see cref="ShelterPlan.Enclose"/> found: the cavity the player stays in, the cells that still need a
 /// block (in an order where each one touches something to attach to once the earlier ones are placed), cells that
@@ -258,10 +261,15 @@ public static class ShelterPlan
         {
             ShelterWindow.Down => new TilePoint(stand.X, bottom + 1),
             ShelterWindow.Up => new TilePoint(stand.X, top - 1),
-            ShelterWindow.Left => new TilePoint(x1 - 1, stand.Y - 1),
+            ShelterWindow.Left or ShelterWindow.Sides => new TilePoint(x1 - 1, stand.Y - 1),
             _ => new TilePoint(x2 + 1, stand.Y - 1),
         };
     }
+
+    /// <summary>The single windows a <paramref name="window"/> opens (Sides = left and right, else itself).</summary>
+    public static ShelterWindow[] Openings(ShelterWindow window) =>
+        window == ShelterWindow.Sides ? new[] { ShelterWindow.Left, ShelterWindow.Right }
+        : window == ShelterWindow.None ? Array.Empty<ShelterWindow>() : new[] { window };
 
     /// <summary>Most cells a window is dug through: a roof 2-3 blocks thick still gets a hole to shoot through.</summary>
     public const int WindowDepth = 3;
@@ -273,6 +281,11 @@ public static class ShelterPlan
         int pickPower, Func<TilePoint, bool>? isProtected = null)
     {
         var list = new List<TilePoint>();
+        if (window == ShelterWindow.Sides)
+        {
+            foreach (var w in Openings(window)) list.AddRange(WindowCells(g, cavity, stand, w, pickPower, isProtected));
+            return list;
+        }
         if (WindowCell(cavity, stand, window) is not { } c) return list;
         var (dx, dy) = window switch { ShelterWindow.Down => (0, 1), ShelterWindow.Up => (0, -1), ShelterWindow.Left => (-1, 0), _ => (1, 0) };
         list.Add(c);

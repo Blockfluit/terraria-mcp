@@ -56,7 +56,7 @@ describe("registerTools", () => {
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
         "build_house", "check_housing", "shelter", "check_biome", "check_bridge", "plant", "get_metrics",
-        "dig_column", "clear_column", "drain", "get_playbook",
+        "dig_column", "clear_column", "drain", "get_playbook", "fish",
         "run_plan", "edit_plan", "cancel_plan", "resume_plan", "get_plan",
       ].sort(),
     );

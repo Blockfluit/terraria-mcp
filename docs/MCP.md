@@ -101,7 +101,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-65 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+66 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -175,6 +175,7 @@ The index below is generated; do not edit between the markers.
 |---|---|---|
 | [`place`](MCP-tools.md#place) | async task | Place one block, platform, torch or piece of furniture. |
 | [`plant`](MCP-tools.md#plant) | async task | Plant grass seeds (e.g. Jungle Grass Seeds on Mud) on every reachable exposed soil tile of an area. |
+| [`fish`](MCP-tools.md#fish) | async task | Fish a water pool with real clicks: walk to its edge, cast, reel in on each bite, until max catches/time or no bait. |
 | [`build_platforms`](MCP-tools.md#build_platforms) | async task | Lay rows of platforms or blocks (bridges, floors, boss arenas). |
 | [`build_house`](MCP-tools.md#build_house) | async task | Build a valid town-NPC house from your own materials, crafting what is missing. |
 | [`shelter`](MCP-tools.md#shelter) | async task | Wall yourself in where you stand (box), dig a covered hole or build a partial pillbox (auto picks), e.g. to wait out a night in the wild. |
@@ -236,7 +237,7 @@ playing LLM can read one itself; dig_column and drain point to it. Files are rea
 
 Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged":true}}`.
 
-7 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
+8 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
 
 | Prompt | Arguments | Purpose |
 |---|---|---|
@@ -245,6 +246,7 @@ Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged"
 | [`after_death`](MCP-tools.md#prompt-after_death) | none | Read what killed the player, recover dropped coins/items fairly and adjust the plan before retrying. |
 | [`playbook-guide-voodoo-doll`](MCP-tools.md#prompt-playbook-guide-voodoo-doll) | none | Playbook "Getting a Guide Voodoo Doll (Wall of Flesh summon)": how players do it and the decision procedure with the tools (docs/playbooks/guide-voodoo-doll.md; also the get_playbook tool). |
 | [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool). |
+| [`playbook-invasions`](MCP-tools.md#prompt-playbook-invasions) | none | Playbook "Invasions — Pirate Invasion and Goblin Army": how players do it and the decision procedure with the tools (docs/playbooks/invasions.md; also the get_playbook tool). |
 | [`playbook-playing-efficiently`](MCP-tools.md#prompt-playbook-playing-efficiently) | none | Playbook "Playing efficiently — rules for the playing LLM": how players do it and the decision procedure with the tools (docs/playbooks/playing-efficiently.md; also the get_playbook tool). |
 | [`playbook-underworld-arrival`](MCP-tools.md#prompt-playbook-underworld-arrival) | none | Playbook "underworld-arrival (from the shaft's end into the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/underworld-arrival.md; also the get_playbook tool). |
 

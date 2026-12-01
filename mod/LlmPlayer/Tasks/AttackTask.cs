@@ -1751,7 +1751,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Never one that can't be hit from here and can't get at the player (it would be walked at for nothing).
         unreachable = candidates.RemoveAll(n => !Engageable(p, Main.npc[n.Id]));
         _unengageable = 0;
-        if (TargetRules.PickNearest(candidates, c.X, c.Y, _radius) is not { } next)
+        // Shooters and casters first (they hurt from where they stand), as auto-defend ranks them.
+        if (TargetRules.PickFirst(candidates, c.X, c.Y, _radius, id => CombatKit.IsShooter(Main.npc[id])
+                ? ThreatRules.ShooterPriorityTiles + (CombatKit.IsCaster(Main.npc[id]) ? ThreatRules.CasterPriorityTiles : 0f) : 0f) is not { } next)
         {
             int n = _stats.Kills.Count;
             string skipped = _skipped.Count > 0 ? $", skipped {_skipped.Count} out of reach/sight" : "";

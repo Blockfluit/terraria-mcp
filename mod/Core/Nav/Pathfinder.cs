@@ -69,6 +69,15 @@ public static class Pathfinder
     private const float WalkCost = 1f, StepUpCost = 1.5f, JumpBase = 2f, DropCost = 1.5f;
     private const float FallBase = 1f, FallPerTile = 0.2f, DigPerTile = 3f, BuildCost = 4f;
     private const float SwimCost = 2f, SwimDiagCost = 2.5f, UnknownPenalty = 2f, DoorCost = 2f;
+    /// <summary>The longest fall (rows from the feet to the landing feet row) a plan may take through or onto unseen
+    /// cells: a longer one is a gamble on what is down there, and is never planned (falls from a body already in the air,
+    /// the start, excepted). Seen in game (Hardmode underground desert): explore_caves planned "Fall (4525,1441) ->
+    /// (4525,1482)" onto an off-screen floor that was a lava lake; life 400 -> 99. A lit drop is seen to its floor; a
+    /// dark one is lit, dug, roped or built down instead.</summary>
+    public const int BlindDropRows = 4;
+    /// <summary>Extra cost of each move between two positions in <see cref="PathOptions.NoGo"/> (a walk that starts in
+    /// one leaves it by the shortest way; a move into one from outside is never planned).</summary>
+    public const float NoGoPenalty = 25f;
     /// <summary>Extra cost of a step that cuts a cactus (<see cref="TileInfo.Cactus"/>), once per step: all the cactus
     /// tiles a step cuts are in one column (beside the body for walks and step-ups, anywhere in reach before a jump:
     /// ChopJumps), and cutting the lowest brings the whole column down (vanilla), so it is one cut, about a second of
@@ -806,6 +815,13 @@ public static class Pathfinder
             {
                 if (float.IsPositiveInfinity(missed)) return;
                 g += missed;
+            }
+            // Kept-out cells (PathOptions.NoGo: an avoided biome, lava the walk's caller touched): never moved into; a walk
+            // that starts inside leaves at a cost per move.
+            if (_o.NoGo is { } nogo && nogo.HasBody(x, y))
+            {
+                if (!nogo.HasBody(_nodes[parent].X, _nodes[parent].Y)) return;
+                g += NoGoPenalty;
             }
             if (BodyHas(x, y, TileCache.Unknown)) g += UnknownPenalty;
             int sub = 0;
@@ -2632,7 +2648,7 @@ public static class Pathfinder
 
             // Memoised per start cell: the result only depends on the tiles below it.
             int memoIdx = -1;
-            if (_t.TryIndex(x, y, out int wi) && !InSource(x, y))
+            if (_t.TryIndex(x, y, out int wi) && !InSource(x, y) && (x != _start.X || y != _start.Y))
             {
                 memoIdx = wi;
                 int m = _fallMemo[wi];
@@ -2645,21 +2661,28 @@ public static class Pathfinder
                 }
             }
 
-            bool ok = false;
+            bool ok = false, blind = false;
             for (int yy = y; yy - y <= _maxFallScan; yy++)
             {
                 // The row under the feet is both the support row and the next feet row.
                 int f = _t.F(x, yy + 1) | _t.F(x + 1, yy + 1);
+                if ((f & TileCache.Unknown) != 0) blind = true;
                 if ((f & TileCache.Stand) != 0) { landY = yy; ok = true; break; }
                 if ((f & TileCache.Deadly) != 0) break;
                 if ((f & TileCache.Liquid) != 0) { landY = yy + 1; liquid = true; ok = true; break; }
             }
+            // A blind drop: longer than BlindDropRows through or onto unseen cells (a dark shaft, an off-screen floor that
+            // may be a lava lake). Only from a body already in the air (the start) is there nothing else to plan.
+            if (ok && blind && landY - y > BlindDropRows && (x != _start.X || y != _start.Y)) ok = false;
             if (memoIdx >= 0)
                 _fallMemo[memoIdx] = !ok ? FallFails : (liquid ? -(landY - y + 1) : landY - y + 1);
             return ok;
         }
 
         private const int FallFails = int.MinValue;
+
+        /// <summary>The longest drop (rows) a fall may take through or onto unseen cells (see <see cref="Pathfinder.BlindDropRows"/>).</summary>
+        private const int BlindDropRows = Pathfinder.BlindDropRows;
 
         private bool FallOk(int d) => _p.NoFallDamage || d <= _p.SafeFallTiles;
         private static float FallCost(int d) => FallBase + FallPerTile * d;

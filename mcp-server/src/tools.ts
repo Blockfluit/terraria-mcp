@@ -35,9 +35,12 @@ const INSTANT_ACTION =
 /** How tasks that pick things up report a full inventory. */
 const FULL_INVENTORY =
   "Inventory full: drops that don't fit (all 50 main slots taken, nothing to stack onto; " +
-  "see freeSlots in get_state / get_inventory) stay on the ground, and the task's reason ends with \"inventory full: <item> at (x,y) not picked up — drop/trash something (e.g. " +
-  "Ebonstone Block 250) with drop_item and pick_up_items again\" (plus an inventory_full event per item). " +
-  "set_reflexes trash_when_full makes room for valuables automatically. " +
+  "see freeSlots in get_state / get_inventory) stay on the ground, and the task's reason ends with \"inventory full, not picked up (most valuable first): <item> (<sell value>, rarity N) at (x,y), …; " +
+  "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\" (plus an inventory_full event per item with value, rarity and the 2 cheapest stacks): if an item is worth more to you, drop_item {trash: true} a cheap stack and pick_up_items again. " +
+  "set_reflexes trash_when_full makes room for valuables automatically (and for any drop selling for at least 1 silver and twice the listed stack). " +
+  "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) trashes dug junk (Dirt/Mud/Stone/Silt/Ash… Block) that takes a new slot right after pickup while only 2 main slots are free (vanilla trash slot; " +
+  "junk stacking onto a stack you carry is kept; " +
+  "a recent event says so once, the reason lists it), and its sweeps leave such junk lying. " +
   "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. " +
   "Inside a run_plan each step gets one short line instead (\"drops left: N within 12 tiles, top <2 most valuable> at (x,y); " +
   "K auto-pickup skips\"), shown only on the last finished step of a compact plan view; " +
@@ -81,7 +84,7 @@ export const PLAN_METHODS = [
   "move_to", "explore", "explore_caves", "dig_shaft", "mine", "mine_area", "mine_vein", "chop_tree", "collect",
   "pick_up_items", "place", "plant", "blast", "build_platforms", "build_house", "shelter", "attack", "wait",
   "use_item", "craft", "equip", "unequip", "select_hotbar", "swap_slots", "drop_item", "open_chest", "close_chest",
-  "chest_deposit", "chest_withdraw", "loot_chest", "door", "use_bed", "talk_to_npc", "buy", "sell", "nurse_heal",
+  "chest_deposit", "chest_withdraw", "loot_chest", "door", "use_bed", "talk_to_npc", "buy", "sell", "nurse_heal", "fish",
   "set_reflexes", "cancel_task",
 ] as const;
 
@@ -683,7 +686,7 @@ const TOOLS: ToolDef[] = [
       "Needs a pickaxe, and Rope (1 per row; Vine/Silk/Web Rope too) unless rope:false. " +
       "Full inventory: digging never stops for junk. " +
       "set_reflexes trash_when_full keeps a slot free as in every task; " +
-      "ignore_junk (default true) leaves the shaft's own common blocks (Dirt/Mud/Sand/Silt/Slush/Ash/Stone/Clay/Snow/Ice/Sandstone/Ebonstone/Crimstone… Block, Cobweb) that don't fit lying, without an inventory-full note (the reason only ends with \"junk left on the ground (inventory full, " +
+      "ignore_junk (default true) leaves the shaft's own common blocks (Dirt/Mud/Sand/Silt/Slush/Ash/Stone/Clay/Snow/Ice/Sandstone/Ebonstone/Crimstone… Block, Cobweb) that don't fit lying, without an inventory-full note (the reason only ends with \"junk left on the ground (inventory (nearly) full, " +
       "ignore_junk): Mud Block x120, …\"); a valuable drop (ore, gems, coins, potions, crystals, anything above white rarity) that still doesn't fit pauses the shaft (the rope is finished down to you first) and fails with \"paused at (x,y), N rows down: inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); " +
       "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\": free a slot (drop_item trash, or trash_when_full), pick_up_items it, then dig_shaft again without x to go on. " +
       "Result: {x, top, bottom, ropeColumn, ropeTop, ropeBottom, ropesPlaced, platformsPlaced, dug, torchesPlaced, segments (rope pieces: 1 + sidesteps), reached, stoppedBecause?, note}." +
@@ -807,6 +810,33 @@ const TOOLS: ToolDef[] = [
 
   // Gathering
   {
+    name: "fish",
+    description:
+      "Fish with real clicks: walks to a dry stand at the pool's edge, holds your best fishing rod, casts at the water, clicks again when the bobber bites (vanilla bounces it), and repeats. " +
+      "Pool: the water body holding x,y, else the nearest visible water of 75+ tiles (vanilla catches nothing in less; " +
+      "300+ for full fishing power; 1000+ for the Ocean). " +
+      "Needs a rod (Wood Fishing Pole: 8 Wood at a Work Bench; " +
+      "Reinforced: 8 Iron/Lead Bars at an Anvil; " +
+      "Fisher of Souls / Fleshcatcher: 8 Demonite / Crimtane Bars) and bait in the inventory (worms, fireflies need a Bug Net; " +
+      "Apprentice/Journeyman/Master Bait from crates and Angler quests). " +
+      "Vanilla uses the first bait in the ammo slots, then the main inventory; bait puts the named one there. " +
+      "A Truffle Worm first in line is refused unless named (it summons Duke Fishron). " +
+      "Stops on max_catches, max_seconds, no bait left, or no free main slot (set_reflexes trash_when_full keeps one free for junk). " +
+      "Auto-defend pauses it for a hostile and it casts again afterwards; in a run_plan use stop_on hostile_near / life_below to stop instead. " +
+      "Catches depend on biome and depth: Armored Cavefish (Endurance) underground/caverns, Ebonkoi (Wrath) Corruption, Hemopiranha (Rage) Crimson, Prismite (Lifeforce, Hallow), Variegated Lardfish (Summoning) underground Jungle. " +
+      "Result: {catches: [{name, count}], total, casts, bites, escaped (got away: 1 in 7 without a Fishing Line), baitUsed, baitLeft, fishingPower, poolTiles}." +
+      COORDS +
+      STARTS_TASK,
+    shape: {
+      x: tileX().optional().describe("A water tile of the pool to fish (default: nearest visible pool of 75+ tiles)"),
+      y: tileY().optional(),
+      max_catches: int().min(1).max(200).optional().describe("Stop after this many catches, default 10"),
+      max_seconds: z.number().min(1).max(1800).optional().describe("Stop after this many seconds, default 120"),
+      bait: z.string().min(1).optional().describe("Bait item to use first (e.g. \"Master Bait\")"),
+    },
+    check: (a) => ((a.x === undefined) !== (a.y === undefined) ? "give both x and y, or neither" : undefined),
+  },
+  {
     name: "mine",
     description:
       "Mine one tile: walks within reach, picks the best pickaxe and digs it. " +
@@ -892,10 +922,12 @@ const TOOLS: ToolDef[] = [
       "Give the trunk's x,y, or omit both for the nearest visible tree that may be chopped: trees near spawn or in NPC houses (protected) and trees whose trunk base isn't visible are skipped (the reply says how many: skipped, skippedReasons), and if the chosen tree can't be reached it moves on to the next nearest (up to 3 trees; " +
       "the report names the unreachable ones). With x,y it also cuts a cactus (cutting it brings down the segments above; " +
       "it hurts on touch, so the walk stays beside it; find category tree lists visible cacti as 'Cactus'). " +
-      "A cactus is cut at its lowest segment some stand reaches: one in a sand pit is cut above the rim, and the reason names the stump left in the pit." +
+      "A cactus is cut at its lowest segment some stand reaches: one in a sand pit is cut above the rim, and the reason names the stump left in the pit. " +
+      "replant (default true): after a felled tree's wood is collected it plants an Acorn (trees drop them) on the stump's tile or the nearest grass tile within 3 columns that takes a sapling; " +
+      "the reason says where, or why not (no Acorn, no grass)." +
       COORDS +
       STARTS_TASK,
-    shape: { x: tileX().optional(), y: tileY().optional() },
+    shape: { x: tileX().optional(), y: tileY().optional(), replant: z.boolean().optional().describe("Plant an Acorn where the tree stood, default true") },
     check: (a) => ((a.x === undefined) === (a.y === undefined) ? undefined : "give both x and y, or neither"),
   },
   {
@@ -1509,9 +1541,11 @@ const TOOLS: ToolDef[] = [
       "attack fires reserved ammo only when you name it with ammo, or when nothing else of that class is left; " +
       "works for ammo you don't carry yet; [] = reserve nothing), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; " +
       "default 20, 0 = use all), trash_when_full (junk item names, default [] = never: while a task runs and fewer than 2 main slots are free, the largest listed stack is trashed at once so a slot stays free for the next drop; " +
-      "also, when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, " +
+      "also, when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops, or any drop selling for at least 1 silver and twice the listed stack — can't be picked up because the inventory is full, " +
+      "one stack of a listed item, earliest in the list first and smallest stack first, " +
       "never favorited, goes to the trash slot (gone for good) so it fits; " +
-      "at most 5 per task, each with a reflex {kind: \"auto_trash\"} event (repeats of one item within 60 s are one counted recent line, \"trashed Dirt Block 143 times (…) in the last 52 s\", and only every 25th sends the event again with times/windowItems); " +
+      "at most 5 per task (more only for a drop worth twice the stack and at least 1 silver), each with a reflex {kind: \"auto_trash\"} event (repeats of one item within 60 s are one counted recent line, \"trashed Dirt Block 143 times (…) in the last 52 s\", " +
+      "and only every 25th sends the event again with times/windowItems); " +
       "e.g. [\"Ebonstone Block\", \"Dirt Block\", \"Stone Block\", \"Mud Block\"]; " +
       "valuable names are refused), auto_pickup ({enabled, radius, max_detour_s, always, never, min_value}; " +
       "default OFF with empty lists: your standing order for drops always worth a short detour, e.g. " +
@@ -1585,6 +1619,7 @@ const TOOLS: ToolDef[] = [
     name: "wait",
     description:
       "Stand still for N seconds (max 60), with reflexes still active (auto-defend shoots and dodges, quick-heal heals). " +
+      "It ends when its time is up even while auto-defend is busy (a turret wait in a bunker). " +
       "report.result is {damageTaken, potionsUsed, life, lifeMax}: if a wait cost life, don't just wait again. " +
       "At night in the wild don't wait in the open (flyers such as Eaters of Souls and Demon Eyes keep coming): build a shelter first (shelter) or go home, then wait until morning (dawn = 4:30 AM)." +
       STARTS_TASK,
@@ -1623,12 +1658,15 @@ const TOOLS: ToolDef[] = [
           '"pillbox": as much of a box as can be built'),
       item: z.string().min(1).optional().describe("Block to build with, e.g. 'Dirt Block' (default: the cheapest plain block)"),
       window: z
-        .enum(["none", "down", "left", "right", "up"])
+        .enum(["none", "down", "left", "right", "up", "sides"])
         .optional()
         .describe('Box only (auto then builds a box): leave a 1-tile window in the shell, mined out last: "down" = the floor tile under your left column (you stand on the right one), dug up to 3 deep until it opens onto air, e.g. ' +
           'at the bottom of a shaft on the Underworld roof to shoot flyers in the cavern below; ' +
           '"left"/"right" = beside your middle row; ' +
-          '"up" = above your head. Bullets/arrows go out, Hellbats and bigger flyers cannot get in; ' +
+          '"up" = above your head; ' +
+          '"sides" = left and right (the invasion bunker: get_playbook invasions). ' +
+          'Bullets/arrows go out, Hellbats and bigger flyers cannot get in; ' +
+          'vanilla shooters (Pirate Deadeyes, Goblin Archers) treat a 1-tall gap as closed and do not fire in; ' +
           'Demon Sickles and Burning Spheres still pass blocks. ' +
           'Default "none"'),
     },
@@ -1960,6 +1998,10 @@ const TOOLS: ToolDef[] = [
       "a Dangersense Potion shows more); it never steps on a pressure plate or Land Mine, and its stands and openings keep 12 tiles away from visible Explosives (their blast; " +
       "any plate wired to them sets them off, also under an enemy) — walks may still pass closer. " +
       "avoid: biomes to keep out of (underground_desert, desert, jungle, corruption, crimson, hallow, snow, dungeon, glowing_mushroom, hive, underworld, meteorite, shimmer): on entering one it drops the walk, keeps 30 tiles away from that spot and goes elsewhere (result.avoided lists where); " +
+      "for desert/underground_desert (Hardened Sand, Sandstone), jungle (Mud, Jungle Grass), snow, corruption, crimson, hallow, dungeon and glowing_mushroom it also works out from the blocks you have seen where the biome lies, and no stand, opening, " +
+      "tunnel or relocation lies in or heads into it and no walk passes through it (a walk that starts inside leads out). " +
+      "Lava: a fall of more than 4 rows through or onto unseen tiles is never planned (it could end in an unseen lava lake); " +
+      "once the player touches lava, that lava and the openings near it are off limits for the rest of the call (result.hazards lists it as kind lava). " +
       "started inside one, it leads out: within 30 tiles of the start (and of each spot inside it on the way out) only openings leading out count (none deeper, none back toward where it started), and walks may cross the biome. " +
       "max_damage: fails with 'took N damage during this call …' once the life lost in this call reaches it (default 40% of max life; " +
       "0 = no limit) instead of wandering on — heal, leave or steer away, then call again. " +

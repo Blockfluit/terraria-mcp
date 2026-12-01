@@ -105,13 +105,64 @@ public static class GatherCommands
             };
         }, isAction: true);
 
+        // fish: the given water tile's pool, else the nearest visible water of at least 75 tiles (vanilla catches nothing below).
+        CommandRouter.Register("fish", p =>
+        {
+            var pl = Main.LocalPlayer;
+            int rodSlot = -1;
+            for (int i = 0; i < 58; i++)
+                if (!pl.inventory[i].IsAir && pl.inventory[i].fishingPole > (rodSlot < 0 ? 0 : pl.inventory[rodSlot].fishingPole)) rodSlot = i;
+            if (rodSlot < 0) throw new CommandError(ErrorCodes.BadParams, "no fishing rod in the inventory (craft a Wood Fishing Pole: 8 Wood at a Work Bench)");
+            if (Params.Has(p, "bait"))
+            {
+                int b = ItemLookup.FindSlot(pl, Params.String(p, "bait"));
+                if (pl.inventory[b].bait <= 0) throw new CommandError(ErrorCodes.BadParams, $"{pl.inventory[b].Name} is not bait");
+                int next = FishTask.NextBaitSlot(pl);
+                // Vanilla takes the first bait (ammo slots, then main): put the chosen stack there, as a player would.
+                if (next != b) Utils.Swap(ref pl.inventory[next], ref pl.inventory[b]);
+            }
+            int baitSlot = FishTask.NextBaitSlot(pl);
+            if (baitSlot < 0) throw new CommandError(ErrorCodes.BadParams, "no bait (worms, fireflies, Apprentice/Journeyman/Master Bait...)");
+            if (pl.inventory[baitSlot].type == ItemID.TruffleWorm && !Params.Has(p, "bait"))
+                throw new CommandError(ErrorCodes.BadParams, "the first bait is a Truffle Worm (summons Duke Fishron in the Ocean): move it away or pass bait:\"Truffle Worm\"");
+            int maxCatches = Params.Int(p, "max_catches", 10);
+            float maxSeconds = Params.Float(p, "max_seconds", 120f);
+            if (maxCatches is < 1 or > 200) throw new CommandError(ErrorCodes.BadParams, "max_catches must be 1..200");
+            if (!float.IsFinite(maxSeconds) || maxSeconds is < 1 or > 1800) throw new CommandError(ErrorCodes.BadParams, "max_seconds must be 1..1800");
+
+            var grid = new GameTileGrid(pl);
+            LiquidBody? pool;
+            if (Params.Has(p, "x") || Params.Has(p, "y"))
+            {
+                var t = new TilePoint(Params.Int(p, "x"), Params.Int(p, "y"));
+                pool = LiquidBody.Measure(grid, t, 2000);
+                if (pool == null || pool.Kind != TileKind.Water) throw new CommandError(ErrorCodes.BadParams, $"({t.X},{t.Y}) is not visible water");
+            }
+            else
+            {
+                pool = Finder.Find(pl, "liquid", null, Finder.MaxRadius).Where(f => f.Name.StartsWith("Water", StringComparison.Ordinal))
+                    .Select(f => LiquidBody.Measure(grid, new TilePoint(f.X, f.Y), 2000))
+                    .FirstOrDefault(b => b is { Kind: TileKind.Water, Tiles: >= 75 });
+                if (pool == null) throw new CommandError(ErrorCodes.BadParams, "no visible water pool of 75+ tiles nearby (vanilla catches nothing in smaller ones); give x,y of a water tile");
+            }
+            if (pool.Tiles < 75 && !pool.OpenEdge)
+                throw new CommandError(ErrorCodes.BadParams, $"{pool.Describe()}: vanilla needs 75+ water tiles to catch anything (300+ for full power)");
+            var (sx, sy) = StateReader.StandingTile(pl);
+            var spot = FishingSpot.Pick(grid, pool, new TilePoint(sx, sy))
+                ?? throw new CommandError(ErrorCodes.BadParams, $"no dry place to stand beside the {pool.Describe()}");
+            var task = new FishTask(pl, pl.inventory[rodSlot], spot.Stand, spot.Aim, pool.Tiles, maxCatches, maxSeconds);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Rod = pl.inventory[rodSlot].Name, Bait = pl.inventory[baitSlot].Name,
+                Pool = pool.Describe(), Stand = spot.Stand, Aim = spot.Aim, FishingPower = pl.GetFishingConditions().FinalFishingLevel };
+        }, isAction: true);
+
         CommandRouter.Register("chop_tree", p =>
         {
             bool hasX = Params.Has(p, "x"), hasY = Params.Has(p, "y");
             if (hasX != hasY) throw new CommandError(ErrorCodes.BadParams, "give both x and y, or neither (nearest tree)");
             TilePoint? at = hasX ? new TilePoint(Params.Int(p, "x"), Params.Int(p, "y")) : null;
             var target = ChopTreeTask.ResolveBase(Main.LocalPlayer, at);
-            var task = new ChopTreeTask(target);
+            var task = new ChopTreeTask(target) { Replant = Params.Bool(p, "replant", true) };
             TaskHost.Start(task);
             var trunk = target.Base;
             return new

@@ -488,6 +488,23 @@ public class ShelterPlanTests
     }
 
     [Fact]
+    public void WindowSides_OpensLeftAndRightAtTheMiddleRow()
+    {
+        var (g, s) = Scene(
+            "##..##",
+            "##..##",
+            "##S.##",
+            "######");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Equal(new TilePoint(1, 1), ShelterPlan.WindowCell(l.Cavity, s, ShelterWindow.Sides));
+        Assert.Equal(new[] { ShelterWindow.Left, ShelterWindow.Right }, ShelterPlan.Openings(ShelterWindow.Sides));
+        Assert.Empty(ShelterPlan.Openings(ShelterWindow.None));
+        // Each side is dug through the 2-thick wall: (1,1),(0,1) then (4,1),(5,1).
+        Assert.Equal(new[] { new TilePoint(1, 1), new TilePoint(0, 1), new TilePoint(4, 1), new TilePoint(5, 1) },
+            ShelterPlan.WindowCells(g, l.Cavity, s, ShelterWindow.Sides, 65));
+    }
+
+    [Fact]
     public void Window_OnAPlatformFloor_IsUnderThePlatformRow()
     {
         var (g, s) = Scene(

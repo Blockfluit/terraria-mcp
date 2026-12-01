@@ -46,6 +46,18 @@ public class LineOfFireTests
     }
 
     [Fact]
+    public void Clear_ThroughAOneTileBunkerWindow()
+    {
+        // A stone box's wall at column 2 with a 1-tile window at row 9 (the body's middle row, player centre 9.69):
+        // a level shot gets out to a pirate at the same height, a shot at one 6 rows lower hits the wall below.
+        var stand = new TilePoint(3, 10);
+        Func<int, int, bool> solid = (x, y) => x == 2 && y is >= 7 and <= 11 && y != 9;
+        var (cx, cy) = LineOfFire.Centre(stand);
+        Assert.True(LineOfFire.Clear(solid, cx, cy, -10f, 9.75f, stopTiles: 0.56f));
+        Assert.False(LineOfFire.Clear(solid, cx, cy, -10f, 15.75f, stopTiles: 0.56f));
+    }
+
+    [Fact]
     public void ShotStands_StepsPastTheBump_NearestFirst()
     {
         var (g, m) = Bump();

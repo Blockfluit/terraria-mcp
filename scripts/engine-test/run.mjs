@@ -138,13 +138,16 @@ async function runScenario(b, sc) {
 
   // "expect.min_breath_pct" (or ENGINE_TRACE): sample breath and position while the steps run (get_state per poll):
   // the lowest breath seen, and a path trace in the trace file.
-  const track = { minPct: 100, at: null, path: [] };
-  if (sc.expect?.min_breath_pct !== undefined || process.env.ENGINE_TRACE)
+  // "expect.x_range" too: the lowest and highest x the player stood at (anchor-relative).
+  const track = { minPct: 100, at: null, path: [], minX: null, maxX: null };
+  if (sc.expect?.min_breath_pct !== undefined || sc.expect?.x_range || process.env.ENGINE_TRACE)
     b.sample = async (tick) => {
       const r = await b.call("get_state");
       if (r.error) return;
       const s = r.result, pct = s.breath ? (100 * s.breath.now) / s.breath.max : 100;
       if (pct < track.minPct) { track.minPct = pct; track.at = { x: s.x - a.x, y: s.y - a.y }; }
+      track.minX = Math.min(track.minX ?? Infinity, s.x - a.x);
+      track.maxX = Math.max(track.maxX ?? -Infinity, s.x - a.x);
       const last = track.path[track.path.length - 1];
       if (!last || last.x !== s.x - a.x || last.y !== s.y - a.y || last.b !== Math.round(pct))
         if (track.path.length < 4000) track.path.push({ t: tick, x: s.x - a.x, y: s.y - a.y, b: Math.round(pct), ...(s.boss?.[0] ? { boss: s.boss[0].life } : {}),
@@ -284,7 +287,7 @@ async function runScenario(b, sc) {
   const endStatus = await b.ok("dev_status");
   // "expect.god": dev_status.god counters of the run ({"burningTicks": 0, "lavaTicks": "<=5"}; reset by the setup's `god`).
   const recentEvents = b.recent; b.recent = null;
-  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, recentEvents, minBreathPct: track.minPct, minBreathAt: track.at }), ...checkMetrics(sc.expect, play),
+  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, recentEvents, minBreathPct: track.minPct, minBreathAt: track.at, minX: track.minX, maxX: track.maxX }), ...checkMetrics(sc.expect, play),
     ...checkPerf(sc.expect, perf), ...checkReply(sc.expect?.god ?? {}, endStatus.god ?? {}).map((m) => `god.${m}`)];
   let playLine = sc.report || sc.print_metrics || sc.expect?.metrics || sc.expect?.no_flags ? formatPlay(play) : "";
   if (perf) playLine += `${playLine ? "\n  " : ""}perf: ${formatPerf(perf, [].concat(sc.print_perf && sc.print_perf !== true ? sc.print_perf : ["task:", "update.total", "update.jit"]))}`;

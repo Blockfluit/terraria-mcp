@@ -50,6 +50,18 @@ public class TargetRulesTests
         Assert.Null(TargetRules.PickNearest(npcs, 0, 0, maxRange: 4));
         Assert.Null(TargetRules.PickNearest(Array.Empty<NpcTraits>(), 0, 0, 20));
     }
+
+    [Fact]
+    public void PickFirst_ShooterCountsNearer_RangeStaysReal()
+    {
+        var npcs = new[] { Zombie(1, 6, 0), Zombie(2, 15, 0), Zombie(3, 30, 0) };
+        // 2 is a shooter worth 12 tiles: 15 - 12 = 3 beats the walker at 6.
+        float Bonus(int id) => id is 2 or 3 ? 12f : 0f;
+        Assert.Equal(2, TargetRules.PickFirst(npcs, 0, 0, 40, Bonus)?.Id);
+        // Out of range stays out, however big the bonus.
+        Assert.Equal(1, TargetRules.PickFirst(npcs, 0, 0, 10, id => id == 1 ? 0f : 100f)?.Id);
+        Assert.Equal(1, TargetRules.PickFirst(npcs, 0, 0, 40, null)?.Id);
+    }
 }
 
 public class WeaponScoringTests

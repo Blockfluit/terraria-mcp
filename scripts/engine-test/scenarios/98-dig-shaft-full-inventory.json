@@ -308,7 +308,7 @@
   "result": {
    "reached": true
   },
-  "reason_contains": "junk left on the ground (inventory full, ignore_junk)",
+  "reason_contains": "junk left on the ground (inventory (nearly) full, ignore_junk)",
   "no_flags": [
    "left on the ground"
   ]

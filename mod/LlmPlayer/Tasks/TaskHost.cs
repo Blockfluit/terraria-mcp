@@ -177,6 +177,9 @@ public sealed class TaskHost : ModSystem
             using var s = Perf.Measure(Perf.Name("task:", Runner.CurrentTask?.Name ?? "?"));
             Runner.Tick(GameCtx.ForLocalPlayer());
         }
+        // A wait whose time is up ends even while a reflex holds it (it touches no controls then): defending nonstop
+        // from a bunker kept a 30 s wait running for 10+ minutes.
+        else if (Runner.CurrentTask is WaitTask { Expired: true }) Runner.Tick(GameCtx.ForLocalPlayer());
         if (!reflexOwnsControls && !Runner.IsIdle) CutWebOnBody(p);
         using (Perf.Measure("host.inventory_space"))
             if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);
@@ -241,11 +244,11 @@ public sealed class TaskHost : ModSystem
 
     /// <summary>
     /// Stop a task that has made no progress for 20 s (<see cref="StallWatchdog"/>): no new progress message, no new
-    /// tile stood on, no inventory change. wait is exempt. The report's reason starts with "stuck:".
+    /// tile stood on, no inventory change. wait and fish are exempt. The report's reason starts with "stuck:".
     /// </summary>
     private static void CheckStalled(Player p, bool paused)
     {
-        if (Runner.CurrentTask is not { } task || task is WaitTask)
+        if (Runner.CurrentTask is not { } task || task is WaitTask or FishTask) // fish: bites can take 20+ s; max_seconds bounds it
         {
             Watchdog.Reset();
             return;

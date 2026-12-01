@@ -1,0 +1,580 @@
+{
+ "name": "Pirate Invasion, real kit, open floor: attack all (kite / hold / auto weapon)",
+ "why": "benchmark (a): the real character's kit against a Hardmode Pirate Invasion on open ground, 8 rounds of attack all (60 s each). In instance 0 the open-roof kite lost 440 life in 53 s to Deadeye volleys, Parrots and Crossbowers. Read deaths, invasion left %, damage taken.",
+ "anchor": {
+  "dx": 0
+ },
+ "terrain": [
+  {
+   "x1": -210,
+   "y1": -60,
+   "x2": 210,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 1,
+   "x2": 200,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "bench_items": [
+  "Musket Ball",
+  "Unholy Arrow",
+  "Lesser Healing Potion",
+  "Healing Potion",
+  "Bottled Honey"
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": false,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Cobalt Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 1800
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 152
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 76
+   },
+   {
+    "name": "Grenade",
+    "count": 12
+   },
+   {
+    "name": "Bomb",
+    "count": 36
+   },
+   {
+    "name": "Healing Potion",
+    "count": 7
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 67
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 15
+   },
+   {
+    "name": "Stone Block",
+    "count": 300
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Hermes Boots",
+   "Cloud in a Bottle",
+   "Star Cloak",
+   "Cross Necklace"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "8:00",
+  "god": false,
+  "hardmode": true,
+  "invasion": "pirates"
+ },
+ "settle_s": 1,
+ "expect": {
+  "alive": true
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "emergency_item": ""
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "strategy": "kite",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "radius": 40,
+    "heal_below": 0.5,
+    "retreat_below": 0
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "may_fail": true
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 3
+   },
+   "timeout_s": 60
+  }
+ ],
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "kite Musket"
+   },
+   {
+    "label": "hold Musket",
+    "params": {
+     "strategy": "hold"
+    }
+   },
+   {
+    "label": "kite auto weapon",
+    "params": {
+     "weapon": "auto",
+     "ammo": "auto"
+    }
+   },
+   {
+    "label": "kite Grenades then Musket",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Musket",
+       "ammo": "Musket Ball",
+       "emergency_item": ""
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "strategy": "kite",
+       "radius": 40,
+       "heal_below": 0.5,
+       "retreat_below": 0,
+       "weapons": [
+        {
+         "weapon": "Grenade"
+        },
+        {
+         "weapon": "Musket",
+         "ammo": "Musket Ball"
+        }
+       ]
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 3
+      },
+      "timeout_s": 60
+     }
+    ]
+   }
+  ]
+ }
+}

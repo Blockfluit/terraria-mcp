@@ -1,0 +1,234 @@
+{
+ "name": "chop_tree replants: 3 trees felled on a grass strip leave 3 saplings; Daybloom Seeds placed on a Clay Pot, a Planter Box and grass",
+ "why": "user: the bot only chops trees but never plants; vanilla: an Acorn on grass grows a new tree. Herb seeds go on the tile above grass / a pot / a planter",
+ "anchor": {
+  "dx": 3800
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -30,
+    "x2": 40,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 38,
+    "y2": 6,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 38,
+    "y2": 0,
+    "tile": "Grass"
+   },
+   {
+    "x1": 8,
+    "y1": -12,
+    "x2": 8,
+    "y2": -1,
+    "tile": "Trees"
+   },
+   {
+    "x1": 16,
+    "y1": -12,
+    "x2": 16,
+    "y2": -1,
+    "tile": "Trees"
+   },
+   {
+    "x1": 24,
+    "y1": -12,
+    "x2": 24,
+    "y2": -1,
+    "tile": "Trees"
+   },
+   {
+    "x1": 32,
+    "y1": -1,
+    "x2": 32,
+    "y2": -1,
+    "tile": "ClayPot"
+   },
+   {
+    "x1": 35,
+    "y1": -1,
+    "x2": 35,
+    "y2": -1,
+    "tile": "PlanterBox"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Axe"
+   },
+   {
+    "name": "Acorn",
+    "count": 3
+   },
+   {
+    "name": "Daybloom Seeds",
+    "count": 3
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "chop_tree",
+   "params": {
+    "x": 8,
+    "y": -1
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 8,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Sapling"
+   }
+  },
+  {
+   "method": "chop_tree",
+   "params": {
+    "x": 16,
+    "y": -1
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 16,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Sapling"
+   }
+  },
+  {
+   "method": "chop_tree",
+   "params": {
+    "x": 24,
+    "y": -1
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 24,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Sapling"
+   }
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Daybloom Seeds",
+    "x": 32,
+    "y": -2
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 32,
+    "y": -2
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Daybloom"
+   }
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Daybloom Seeds",
+    "x": 35,
+    "y": -2
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 35,
+    "y": -2
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Daybloom"
+   }
+  },
+  {
+   "method": "place",
+   "params": {
+    "item": "Daybloom Seeds",
+    "x": 28,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 28,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Daybloom"
+   }
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "inventory": {
+   
+   "Daybloom Seeds": 0
+  }
+ },
+ "print_result": true
+}

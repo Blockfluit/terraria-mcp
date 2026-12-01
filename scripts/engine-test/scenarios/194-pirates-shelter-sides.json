@@ -1,0 +1,144 @@
+{
+ "name": "shelter window sides: the invasion bunker on open ground",
+ "why": "pass/fail: shelter {mode: box, window: sides, item: Stone Block} on the 190 arena with a Pirate Invasion arriving: both windows open at the body's middle row (report.result.window.side sides, depth 1), at most 10 blocks; the runner's game seconds are the build time the playbook quotes.",
+ "anchor": {
+  "dx": 0
+ },
+ "terrain": [
+  {
+   "x1": -210,
+   "y1": -60,
+   "x2": 210,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 1,
+   "x2": 200,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": false,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": false,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Cobalt Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 1800
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 152
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 76
+   },
+   {
+    "name": "Grenade",
+    "count": 12
+   },
+   {
+    "name": "Bomb",
+    "count": 36
+   },
+   {
+    "name": "Healing Potion",
+    "count": 7
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 67
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 15
+   },
+   {
+    "name": "Stone Block",
+    "count": 300
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Hermes Boots",
+   "Cloud in a Bottle",
+   "Star Cloak",
+   "Cross Necklace"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "8:00",
+  "god": false,
+  "hardmode": true,
+  "invasion": "pirates"
+ },
+ "settle_s": 1,
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "result": {
+   "window.side": "sides",
+   "window.depth": 1,
+   "blocksUsed": "<=10"
+  }
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "emergency_item": ""
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "shelter",
+   "params": {
+    "mode": "box",
+    "window": "sides",
+    "item": "Stone Block"
+   },
+   "timeout_s": 60
+  }
+ ],
+ "print_result": true
+}

@@ -2,6 +2,16 @@ namespace LlmPlayer.Core.Grid;
 
 public enum TileKind { Air, Solid, Platform, Water, Lava, Honey, Hazard, Unknown }
 
+/// <summary>Which biomes a solid block is typical of (<see cref="TileInfo.Biome"/>; vanilla decides a player's biome by
+/// counting such blocks around it). Only blocks specific to a biome: Hardened Sand and Sandstone for the desert (plain
+/// sand lies in pockets all over the caverns), Mud and Jungle Grass, Snow and Ice, the evil and hallowed stones, grasses,
+/// sands and ices, Dungeon Brick, Mushroom Grass. Used for explore_caves' avoid (<see cref="Gather.BiomeMask"/>).</summary>
+[Flags]
+public enum BiomeTile : byte
+{
+    None = 0, Desert = 1, Jungle = 2, Snow = 4, Corrupt = 8, Crimson = 16, Hallow = 32, Dungeon = 64, Mushroom = 128,
+}
+
 /// <summary>A solid block's slope, as vanilla's <c>SlopeType</c> (same order and values). The name says which sides stay
 /// solid: DownLeft = bottom and left (a floor slope whose surface falls toward the right, high at the left), DownRight =
 /// bottom and right (high at the right); UpLeft / UpRight are ceiling slopes (top and left / top and right).</summary>
@@ -59,7 +69,8 @@ public readonly record struct TileInfo(
     bool Rope = false,
     bool Web = false,
     bool ThinLiquid = false,
-    bool Falling = false)
+    bool Falling = false,
+    BiomeTile Biome = BiomeTile.None)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);

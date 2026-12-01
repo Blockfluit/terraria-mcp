@@ -44,23 +44,33 @@ public static class DigJunk
         return pauseOnValuable && valuable ? FullDropAction.Pause : FullDropAction.Note;
     }
 
+    /// <summary>Free slots a digging task with ignore_junk keeps for drops worth having.</summary>
+    public const int KeepFree = 2;
+
+    /// <summary>Dug junk must not keep a new slot (it is trashed, or not fetched): ignore_junk, at most <see cref="KeepFree"/>
+    /// slots left and it doesn't stack onto a stack already carried (that one keeps growing, so a reserve of Stone, Mud…
+    /// stays). Seen in play: dug Mud/Stone/Dirt refilled every freed slot, then 60-70 drops per 10 min were left behind.</summary>
+    public static bool LeaveOnGround(ItemWorth item, bool ignoreJunk, int freeSlots, bool stacksOnto) =>
+        ignoreJunk && !stacksOnto && freeSlots <= KeepFree && IsJunk(item.Name) && !FullInventory.IsValuable(item);
+
     /// <summary>"inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); cheapest stacks: …; free a
     /// slot …, pick_up_items it, then dig_shaft again to go on".</summary>
     public static string PauseReason(LeftItem item, IReadOnlyList<string> cheapest, string task)
     {
-        string what = (item.Stack > 1 ? $"{item.Name} x{item.Stack}" : item.Name) + $" at ({item.X},{item.Y})";
+        string what = item.ToString();
         string stacks = cheapest.Count > 0 ? $"; cheapest stacks: {string.Join(", ", cheapest)}" : "";
         return $"inventory full: {what} not picked up (paused so it isn't lost){stacks}; free a slot (drop_item {{item, trash: true}}, " +
                $"or list junk in set_reflexes trash_when_full), pick_up_items it, then {task} again to go on";
     }
 
     /// <summary>"junk left on the ground (ignore_junk): Mud Block x120, Sand Block x40", biggest first; null when none.</summary>
-    public static string? IgnoredNote(IReadOnlyDictionary<string, int> ignored, int max = 4)
+    public static string? IgnoredNote(IReadOnlyDictionary<string, int> ignored, int max = 4,
+        string head = "junk left on the ground (inventory (nearly) full, ignore_junk): ")
     {
         if (ignored.Count == 0) return null;
         var parts = ignored.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(max)
             .Select(kv => kv.Value > 1 ? $"{kv.Key} x{kv.Value}" : kv.Key);
-        return "junk left on the ground (inventory full, ignore_junk): " + string.Join(", ", parts)
+        return head + string.Join(", ", parts)
                + (ignored.Count > max ? $" (+{ignored.Count - max} more)" : "");
     }
 }
