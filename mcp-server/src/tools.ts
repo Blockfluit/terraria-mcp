@@ -81,7 +81,7 @@ export const PLAN_METHODS = [
   "move_to", "explore", "explore_caves", "dig_shaft", "mine", "mine_area", "mine_vein", "chop_tree", "collect",
   "pick_up_items", "place", "plant", "blast", "build_platforms", "build_house", "shelter", "attack", "wait",
   "use_item", "craft", "equip", "unequip", "select_hotbar", "swap_slots", "drop_item", "open_chest", "close_chest",
-  "chest_deposit", "chest_withdraw", "loot_chest", "door", "use_bed", "talk_to_npc", "buy", "sell", "nurse_heal",
+  "chest_deposit", "chest_withdraw", "loot_chest", "door", "use_bed", "talk_to_npc", "buy", "sell", "nurse_heal", "fish",
   "set_reflexes", "cancel_task",
 ] as const;
 
@@ -806,6 +806,33 @@ const TOOLS: ToolDef[] = [
   },
 
   // Gathering
+  {
+    name: "fish",
+    description:
+      "Fish with real clicks: walks to a dry stand at the pool's edge, holds your best fishing rod, casts at the water, clicks again when the bobber bites (vanilla bounces it), and repeats. " +
+      "Pool: the water body holding x,y, else the nearest visible water of 75+ tiles (vanilla catches nothing in less; " +
+      "300+ for full fishing power; 1000+ for the Ocean). " +
+      "Needs a rod (Wood Fishing Pole: 8 Wood at a Work Bench; " +
+      "Reinforced: 8 Iron/Lead Bars at an Anvil; " +
+      "Fisher of Souls / Fleshcatcher: 8 Demonite / Crimtane Bars) and bait in the inventory (worms, fireflies need a Bug Net; " +
+      "Apprentice/Journeyman/Master Bait from crates and Angler quests). " +
+      "Vanilla uses the first bait in the ammo slots, then the main inventory; bait puts the named one there. " +
+      "A Truffle Worm first in line is refused unless named (it summons Duke Fishron). " +
+      "Stops on max_catches, max_seconds, no bait left, or no free main slot (set_reflexes trash_when_full keeps one free for junk). " +
+      "Auto-defend pauses it for a hostile and it casts again afterwards; in a run_plan use stop_on hostile_near / life_below to stop instead. " +
+      "Catches depend on biome and depth: Armored Cavefish (Endurance) underground/caverns, Ebonkoi (Wrath) Corruption, Hemopiranha (Rage) Crimson, Prismite (Lifeforce, Hallow), Variegated Lardfish (Summoning) underground Jungle. " +
+      "Result: {catches: [{name, count}], total, casts, bites, escaped (got away: 1 in 7 without a Fishing Line), baitUsed, baitLeft, fishingPower, poolTiles}." +
+      COORDS +
+      STARTS_TASK,
+    shape: {
+      x: tileX().optional().describe("A water tile of the pool to fish (default: nearest visible pool of 75+ tiles)"),
+      y: tileY().optional(),
+      max_catches: int().min(1).max(200).optional().describe("Stop after this many catches, default 10"),
+      max_seconds: z.number().min(1).max(1800).optional().describe("Stop after this many seconds, default 120"),
+      bait: z.string().min(1).optional().describe("Bait item to use first (e.g. \"Master Bait\")"),
+    },
+    check: (a) => ((a.x === undefined) !== (a.y === undefined) ? "give both x and y, or neither" : undefined),
+  },
   {
     name: "mine",
     description:

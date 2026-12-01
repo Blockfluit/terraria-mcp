@@ -98,6 +98,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
     tools: {
       place: "Place one block, platform, torch or piece of furniture.",
       plant: "Plant grass seeds (e.g. Jungle Grass Seeds on Mud) on every reachable exposed soil tile of an area.",
+      fish: "Fish a water pool with real clicks: walk to its edge, cast, reel in on each bite, until max catches/time or no bait.",
       build_platforms: "Lay rows of platforms or blocks (bridges, floors, boss arenas).",
       build_house: "Build a valid town-NPC house from your own materials, crafting what is missing.",
       shelter: "Wall yourself in where you stand (box), dig a covered hole or build a partial pillbox (auto picks), e.g. to wait out a night in the wild.",

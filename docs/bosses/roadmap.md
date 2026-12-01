@@ -43,7 +43,7 @@ during the mechanical bosses, so this step is mostly what is still missing after
 | **Pickaxe Axe / Drax** | 18 Hallowed Bars + 1 Soul of Fright, Might and Sight each ([Pickaxe Axe](https://terraria.wiki.gg/wiki/Pickaxe_Axe)) | `craft` | Pick power 200, the only way to mine Chlorophyte |
 | **Chlorophyte** | Chlorophyte Ore in the Underground Jungle's mud; 5 ore makes 1 bar at the Titanium Forge ([Chlorophyte Ore](https://terraria.wiki.gg/wiki/Chlorophyte_Ore)) | `explore_caves`, `find ore`, `mine_vein`, `craft` | Chlorophyte Bullets are homing: needed for Golem and Moon Lord |
 | **Greater Healing Potions** | 3 Bottled Water + 3 Pixie Dust + 1 Crystal Shard makes 3 | `craft` | 15+ per boss. The mechanical bosses and Plantera drop 5-15 each |
-| **Buff potions** | Ironskin, Regeneration, Archery, Swiftness: herbs and ores. **Endurance** (Armored Cavefish), **Wrath** (Ebonkoi), **Lifeforce** (Prismite) and **Rage** (Hemopiscis) need fish ([Endurance Potion](https://terraria.wiki.gg/wiki/Endurance_Potion), [Wrath Potion](https://terraria.wiki.gg/wiki/Wrath_Potion)) | `craft` at a Bottle; the fish only from chests | **No fishing tool exists**, see [the capability list](#capabilities-the-mod-will-need-ranked-by-when-they-are-needed) |
+| **Buff potions** | Ironskin, Regeneration, Archery, Swiftness: herbs and ores. **Endurance** (Armored Cavefish), **Wrath** (Ebonkoi), **Lifeforce** (Prismite) and **Rage** (Hemopiscis) need fish ([Endurance Potion](https://terraria.wiki.gg/wiki/Endurance_Potion), [Wrath Potion](https://terraria.wiki.gg/wiki/Wrath_Potion)) | `craft` at a Bottle; the fish from `fish` (or chests) | **`fish` exists; rod and bait still needed**, see [the capability list](#capabilities-the-mod-will-need-ranked-by-when-they-are-needed) |
 | **Lightning Boots** | Spectre Boots (Hermes + Rocket Boots) + Anklet of the Wind + Aglet, at a Tinkerer's Workshop | Free the **Goblin Tinkerer** (beat a Goblin Army, then find him in the caverns), `buy`, `craft` | Every post-Twins plan assumed them |
 | Ranger Emblem, Philosopher's Stone | Wall of Flesh, Mimics | `equip` if they dropped | Halved the damage taken at Plantera |
 | Heart Lantern, Campfire | Heart Lantern: Life Crystal + 4 Chains (Anvil); Campfire: wood + torches | `craft`, `place` in each arena | Cheap, and every late plan uses them |
@@ -159,9 +159,12 @@ Venus Magnum) is cheaper.
 1. **Flight outside fights.** `move_to` / `explore` plan jumps only; the flight model is used only in boss dodges
    ([../flight.md](../flight.md)). Wings would make every trip from now on faster: jungle shafts, the sky farm, the
    Dungeon, the pillars. Needed as soon as wings are equipped (before the Twins).
-2. **Fishing.** There is no tool for it. Endurance, Wrath, Lifeforce and Rage potions need fish, and every plan from
-   the Destroyer on assumes Endurance (the Destroyer lost 3 of 3 with Ironskin only). Fishing also gives Duke
-   Fishron. Needed now; until it exists, the fish only come from chests and crates.
+2. **Fishing.** The `fish` tool exists (engine scenarios 160-fish-*). Endurance, Wrath, Lifeforce and Rage potions need
+   fish, and every plan from the Destroyer on assumes Endurance (the Destroyer lost 3 of 3 with Ironskin only). The bot
+   still needs: a rod (Wood Fishing Pole: 8 Wood at a Work Bench; Reinforced: 8 Iron/Lead Bars), bait (Apprentice /
+   Journeyman / Master Bait from crates and Angler quests; worms and fireflies need a Bug Net, sold by the Merchant,
+   and no tool catches critters yet), and a pool of 300+ water tiles underground or in the caverns for the Armored
+   Cavefish (75 is the minimum for any catch). Fishing also gives Duke Fishron (needs critter catching).
 3. **The Goblin Tinkerer and Tinkerer's Workshop combos.** He isn't found yet. Lightning Boots (Twins onward) and
    the Charm of Myths (Moon Lord) depend on him. The tools exist (`find` npc, `talk_to_npc`, `craft`); what is missing
    is triggering or waiting for a Goblin Army and searching the caverns for him. Needed before the Twins.
