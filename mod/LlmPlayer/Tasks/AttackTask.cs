@@ -941,6 +941,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 NoteSideTarget(side);
             }
         }
+        // A Grenade's blast hurts its thrower (engine, Wall of Flesh: own Grenades hit the player 1-5 times in 19 of 25
+        // fights, one died at 75%): never thrown at something this close.
+        // The weapons list's next entry (the Musket) takes such a shot instead, so close minions are still shot.
+        if (fire && SelfHurtingGrenade(w.Item.shoot) && CombatKit.Offset(p, aimAt).Length() < GrenadeSafeTiles)
+        {
+            if (_loadout.NextInList(p) is { } alt) w = alt;
+            else fire = false;
+        }
         bool held = _lease.Hold(p, w.Slot);
         if (_isWorm && aimAt.realLife == npc.whoAmI && segs != null)
         {
@@ -1007,6 +1015,13 @@ public sealed class AttackTask : IGameTask<GameCtx>
     }
 
     private const int MaxOthers = 8, DropHoldTicks = 3;
+
+    /// <summary>Grenades (not Beenades) whose blast hurts the player; thrown only at targets at least
+    /// <see cref="GrenadeSafeTiles"/> away.</summary>
+    public const float GrenadeSafeTiles = 10f;
+
+    private static bool SelfHurtingGrenade(int proj) =>
+        proj is ProjectileID.Grenade or ProjectileID.StickyGrenade or ProjectileID.BouncyGrenade or ProjectileID.PartyGirlGrenade;
     /// <summary>A boss not seen yet stands in this far above the player for the movement plan (no contact, no shot).</summary>
     public const float UnseenBossTiles = 1000f;
 

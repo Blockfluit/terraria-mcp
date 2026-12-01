@@ -90,6 +90,19 @@ public sealed class WeaponLoadout
         _list = list;
     }
 
+    /// <summary>The weapon list's next usable entry, without switching to it (for a single shot the current one can't
+    /// take: a Grenade at a target too close), or null.</summary>
+    public Weapon? NextInList(Player p)
+    {
+        if (_list == null) return null;
+        for (int e = _entry + 1; e < _list.Count; e++)
+        {
+            int slot = CombatKit.Locate(p, _list[e].Weapon);
+            if (slot >= 0 && CombatKit.Candidate(p, slot) is { Usable: true } c) return new Weapon(slot, p.inventory[slot], c);
+        }
+        return null;
+    }
+
     /// <summary>Entries of the weapon list still to come (0 without a list).</summary>
     public int ListLeft => _list == null ? 0 : _list.Count - 1 - _entry;
 

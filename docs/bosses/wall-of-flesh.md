@@ -90,6 +90,14 @@ Balls, 400 life, no buff potion; bridge used counts from the tip):
 | (f2) the same, 16 Beenades | 4/5 (1 dead at 2% left, 951 tiles) | 121 | 851-1054 | 497 | 1.6 | 199 |
 | (g) `weapons: [Grenade, Musket]`, 40 Grenades | 5/5 | 141 | 1018-1095 | 430 | 1.8 | 191 |
 | **(h) `weapons: [Beenade, Grenade, Musket]`, 19 + 40** | **5/5** | **98** | **747-947** | 347 | 1.0 | 106 |
+| **No Beenades** (the Queen Bee rematch failed), Grenade guard on (below) | | | | | | |
+| **(g) `weapons: [Grenade, Musket]`, 40 Grenades** | **5/5** (+5/5 before the guard) | 150 | 1032-1295 | 379 | 1.2 | ~190 |
+| (g-IS) the same + Ironskin | 5/5 | 141 | 994-1178 | 330 | 0.8 | ~190 |
+| (g-L) the same, only 72 Lesser Healing Potions | 5/5 | 138 | 1026-1080 | 347 | 1.4 | ~190 |
+| (g-H) the same, only 20 Healing Potions | 5/5 | 143 | 1015-1218 | 383 | 1.0 | ~190 |
+| (i) `weapons: [Grenade, Platinum Bow + Hellfire, Musket]` (before the guard) | 5/5 | 152 | 1097-1222 | 391 | 1.2 | + 152 arrows |
+| (i-IS) the same + Ironskin (before the guard) | 5/5 | 158 | 1178-1247 | 365 | 1.0 | |
+| (d-IS) Musket only + Ironskin | **2/5** (3 dead at the bridge's end, 1-4% left) | 199 | 1388-1469 | 568 | 1.6 | ~340 |
 
 \* (a): the second attack's own travel was 803-922; the first 20 s add ~100.
 
@@ -97,6 +105,14 @@ Balls, 400 life, no buff potion; bridge used counts from the tip):
   in view, ~40 tiles), so the bees land; Beenades first beats Musket-first by ~20 s and ~150 tiles.
 - **Without Beenades the bridge is too short**: Musket only needs 1310-1434 of the 1405 tiles (1 of 5 died at the
   end, as the real fight did); Hellfire Arrows first is no better. 40 Grenades alone win with ~300 tiles to spare.
+- **No Beenades: `weapons: [Grenade, Musket]`** wins 15/15 with the guard (time ~140-150 s, up to **1295 of the 1405
+  tiles**: the margin is ~100 tiles, so the bridge must not be shorter). Musket only (6/10 over (d) and (d-IS)) and the bow
+  first (1297-1396 tiles) run out of bridge. Ironskin takes ~50 off the damage and changes nothing else; Healing vs Lesser
+  Healing Potions makes no difference here (quick heal at 0.75 drinks 1-1.4 per fight either way).
+- **Own Grenades hurt the player** (vanilla: a Grenade's blast hits its thrower; Beenades don't): 1-5 hits in 19 of 25
+  fights, one death at 75%. attack no longer throws a Grenade at anything within 10 tiles; the list's next weapon (the
+  Musket) takes that shot instead (holding fire instead let the Hungry kill the player in 11 of 14 fights): 4 self-hits in
+  15 fights since.
 - **How many Beenades**: 19 (one Queen Bee's Bee Wax) won 5/5 with 420+ tiles to spare; 16 won 4/5. **19 Beenades + the
   40 Grenades** is as good as 32 Beenades.
 
@@ -112,7 +128,9 @@ wait_for_task {"timeout_s": 300}
 
 `attack` right after the throw (the wall needs 1-3 s to appear: a "no boss is alive" then means wait 1 s and attack
 again; once it is listed, attack accepts it out of view and stands ready). No second attack, no keep_distance. Carry
-whatever Beenades there are (19+), the 40 Grenades and 300+ Musket Balls. With 0 Beenades: Grenades + Musket (g).
+whatever Beenades there are (19+), the 40 Grenades and 300+ Musket Balls. **With 0 Beenades**: `weapons: [{weapon:
+"Grenade"}, {weapon: "Musket", ammo: "Musket Ball"}]`, reserve_ammo ["Grenade"], Ironskin if there is one; the whole
+1405-tile bridge may be needed (up to 1295 used).
 
 Measured in test instance 1 with the character as it is after Queen Bee: 400 life, 18 defense (Ancient Gold Helmet,
 Ancient Shadow Scalemail + Greaves), Shackle, Hermes Boots, Aglet, Cloud in a Bottle, Grappling Hook; Musket,

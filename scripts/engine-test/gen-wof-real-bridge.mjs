@@ -166,12 +166,13 @@ export const REAL_SCREEN = { width: 1363, height: 1360 };
 
 /** The second real fight's kit, with what the coordinator asked to compare: 1400 Musket Balls, 152 Hellfire Arrows,
  * Beenades / Grenades as given. */
-const kit = ({ beenades = 0, grenades = 0 } = {}) => [
+const kit = ({ beenades = 0, grenades = 0, lesser = 72, healing = 11 } = {}) => [
   { name: "Musket" }, { name: "Platinum Bow" }, { name: "Bee Keeper" }, { name: "Light's Bane" }, { name: "Nightmare Pickaxe" },
   { name: "Musket Ball", count: 999 }, { name: "Musket Ball", count: 401 }, { name: "Hellfire Arrow", count: 152 },
   { name: "Jester's Arrow", count: 40 }, ...(beenades ? [{ name: "Beenade", count: beenades }] : []),
   ...(grenades ? [{ name: "Grenade", count: grenades }] : []),
-  { name: "Lesser Healing Potion", count: 72 }, { name: "Bottled Honey", count: 6 }, { name: "Healing Potion", count: 11 },
+  ...(lesser ? [{ name: "Lesser Healing Potion", count: lesser }] : []), { name: "Bottled Honey", count: 6 },
+  ...(healing ? [{ name: "Healing Potion", count: healing }] : []),
   { name: "Guide Voodoo Doll" },
 ];
 
@@ -193,7 +194,9 @@ function sightScenario() {
     "The second real fight was lost at 23%: with keep_distance 44 the run kept the wall 50-70 tiles behind, out of the real window's sight (75 tiles across at zoom 1.133), for ~80 s without a shot; the dev instances ran at 1920x1080 and saw it all along. The runner now keeps the wall inside the view. This compares the weapon plans at the real screen size: the old plan (Musket 20 s, then 32 Beenades), Beenades first, the weapons list, Musket only, Hellfire Arrows, 16/19 Beenades, 40 Grenades.",
     REPAIRS, []);
   sc.setup = setup({ items: kit({ beenades: 32 }), screen: REAL_SCREEN });
-  const v = (label, fights, items) => ({ label, steps: flow(fights), setup: { items, screen: REAL_SCREEN } });
+  const v = (label, fights, items, extra = {}) => ({ label, steps: flow(fights), setup: { items, screen: REAL_SCREEN, ...extra } });
+  const ironskin = { buffs: [{ name: "Ironskin", seconds: 480 }] };
+  const GRENADES = [{ weapon: "Grenade" }, MUSKET], GBOW = [{ weapon: "Grenade" }, { weapon: "Platinum Bow", ammo: "Hellfire Arrow" }, MUSKET];
   sc.steps = flow([[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]]);
   sc.bench_items = ["Musket Ball", "Beenade", "Grenade", "Hellfire Arrow", "Healing Potion", "Lesser Healing Potion", "Bottled Honey"];
   sc.benchmark = {
@@ -206,6 +209,13 @@ function sightScenario() {
       v("(f) weapons list: 19 Beenades, then Musket", [[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]], kit({ beenades: 19 })),
       v("(f2) weapons list: 16 Beenades, then Musket", [[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]], kit({ beenades: 16 })),
       v("(g) weapons list: 40 Grenades, then Musket", [[listAttack([{ weapon: "Grenade" }, MUSKET]), 0]], kit({ grenades: 40 })),
+      // No Beenades (the Queen Bee rematch failed): what helps then.
+      v("(i) weapons list: 40 Grenades, Platinum Bow + 152 Hellfire, then Musket", [[listAttack(GBOW), 0]], kit({ grenades: 40 })),
+      v("(i-IS) the same + Ironskin", [[listAttack(GBOW), 0]], kit({ grenades: 40 }), ironskin),
+      v("(g-IS) 40 Grenades, then Musket + Ironskin", [[listAttack(GRENADES), 0]], kit({ grenades: 40 }), ironskin),
+      v("(g-L) 40 Grenades, then Musket, only Lesser Healing Potions (72)", [[listAttack(GRENADES), 0]], kit({ grenades: 40, healing: 0 })),
+      v("(g-H) 40 Grenades, then Musket, only Healing Potions (20)", [[listAttack(GRENADES), 0]], kit({ grenades: 40, lesser: 0, healing: 20 })),
+      v("(d-IS) Musket only + Ironskin", [[listAttack([MUSKET]), 0]], kit(), ironskin),
       v("(h) weapons list: 19 Beenades, 40 Grenades, then Musket", [[listAttack([{ weapon: "Beenade" }, { weapon: "Grenade" }, MUSKET]), 0]], kit({ beenades: 19, grenades: 40 })),
     ],
   };

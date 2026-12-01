@@ -1400,7 +1400,7 @@ const TOOLS: ToolDef[] = [
         .optional()
         .describe('Instead of weapon/ammo: an ordered list, e.g. [{weapon: "Beenade"}, {weapon: "Musket", ammo: "Musket Ball"}]. ' +
           "Each entry is used until it is gone or out of its ammo, then the next one takes over by itself (weapon_switch event, result.switches), never back; " +
-          "fallback applies after the last one"),
+          "fallback applies after the last one; a Grenade (its blast hurts you) is never thrown at anything within 10 tiles: the next entry takes that shot"),
       ammo: z
         .string()
         .min(1)
