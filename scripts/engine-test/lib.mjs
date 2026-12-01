@@ -359,7 +359,8 @@ export function deathKey(d) {
 /**
  * Benchmark scenarios (`"benchmark": {"repeat": N, "step"?: i, "variants": [{"label", "params"?, "setup"?}]}`): one
  * run per variant × repeat. A variant's `params` are merged into every attack step's params (or only into steps[i]
- * when `step` is given), its `setup` into the setup (shallow). Without variants: one variant labelled with the scenario
+ * when `step` is given), its `setup` into the setup (shallow); its `anchor` / `terrain` replace the scenario's (arenas
+ * compared on one fight). Without variants: one variant labelled with the scenario
  * name. Non-benchmark scenarios: [one run].
  */
 export function expandRuns(sc) {
@@ -376,6 +377,8 @@ export function expandRuns(sc) {
         rep: r + 1,
         scenario: {
           ...sc,
+          ...(v.anchor ? { anchor: v.anchor } : {}),
+          ...(v.terrain ? { terrain: v.terrain } : {}),
           setup: { ...sc.setup, ...(v.setup ?? {}) },
           // A variant's own "steps" replace the scenario's (whole strategies compared on one scene); "pre_steps" run
           // before them (e.g. the scene's own set-up actions such as use_bed, shared by every variant).

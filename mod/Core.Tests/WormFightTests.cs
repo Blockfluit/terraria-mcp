@@ -1,4 +1,5 @@
 using LlmPlayer.Core.Combat;
+using LlmPlayer.Core.Grid;
 using Xunit;
 
 namespace LlmPlayer.Core.Tests;
@@ -113,7 +114,8 @@ public class WormFightTests
         Assert.Contains("Soul of Night", d.Recipe);
         Assert.Contains("80000", d.Stats);
         Assert.Contains(d.Tips, t => t.Contains("Daedalus Stormbow"));
-        Assert.Contains(d.Tips, t => t.Contains("No Stormbow") && t.Contains("Adamantite Repeater"));
+        Assert.Contains(d.Tips, t => t.Contains("ARENA HEIGHT") && t.Contains("75+ tiles above the ground"));
+        Assert.Contains(d.Tips, t => t.Contains("Cobalt Repeater") && t.Contains("Unholy Arrows") && t.Contains("Regeneration"));
         Assert.Same(d, BossFacts.Find("destroyer"));
         Assert.Same(d, BossFacts.Find("The Destroyer"));
         Assert.Same(d, BossFacts.Find("the_destroyer"));
@@ -143,5 +145,43 @@ public class WormFightTests
         Assert.Same(p, BossFacts.Find("mechanical skull"));
         Assert.NotSame(p, BossFacts.Find("skeletron"));
         Assert.Contains(p, BossFacts.All);
+    }
+
+    private static string[] Column(int platformRow, int groundRow, int height, bool unknownGap = false)
+    {
+        var rows = new string[height];
+        for (int y = 0; y < height; y++)
+            rows[y] = y == platformRow ? "====" : y >= groundRow ? "####" : unknownGap && y == groundRow - 3 ? "????" : "....";
+        return rows;
+    }
+
+    [Fact]
+    public void Arena_air_below_counts_open_rows_to_the_ground_through_platforms()
+    {
+        // Feet rest on the platform at row 3; a second platform row at 10 doesn't count as ground; ground from row 20.
+        var rows = Column(3, 20, 24);
+        rows[10] = "====";
+        var g = ArrayTileGrid.Parse(rows).Grid;
+        Assert.Equal(16, WormArena.AirBelow(g, 1, 3));
+        Assert.Contains("only 16 rows", WormArena.LowArena(WormArena.AirBelow(g, 1, 3)));
+    }
+
+    [Fact]
+    public void Arena_air_below_is_unknown_past_unseen_tiles_or_beyond_the_scan()
+    {
+        Assert.Null(WormArena.AirBelow(ArrayTileGrid.Parse(Column(3, 20, 24, unknownGap: true)).Grid, 1, 3));
+        Assert.Null(WormArena.AirBelow(ArrayTileGrid.Parse(Column(3, 23, 24)).Grid, 1, 3, maxDepth: 10));
+        Assert.Null(WormArena.LowArena(null));
+    }
+
+    [Fact]
+    public void Arena_high_enough_gives_no_warning()
+    {
+        Assert.Null(WormArena.LowArena(WormArena.MinAirBelow));
+        Assert.NotNull(WormArena.LowArena(13));
+        // One column of the body over a solid block is enough to call it ground.
+        var rows = Column(3, 40, 44);
+        rows[12] = "..#.";
+        Assert.Equal(8, WormArena.AirBelow(ArrayTileGrid.Parse(rows).Grid, 1, 3));
     }
 }
