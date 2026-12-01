@@ -41,11 +41,7 @@ public static class ChestCommands
             if (ChestAccess.Refusal(pl, c) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
             var task = new OpenChestTask(c);
             TaskHost.Start(task);
-            // Any tile of a 2x2 chest names the same chest: say which one (its origin, the top-left tile) was meant.
-            string? note = Params.Has(p, "x") && Params.Has(p, "y") && (Params.Int(p, "x") != c.X || Params.Int(p, "y") != c.Y)
-                ? $"({Params.Int(p, "x")},{Params.Int(p, "y")}) is a tile of the {ChestAccess.NameOf(c)} at ({c.X},{c.Y}) (its top-left tile, the origin every chest reply uses)"
-                : null;
-            return new { Started = true, Task = task.Name, Chest = (object?)new { c.X, c.Y, Name = ChestAccess.NameOf(c) }, SightFirst = false, Note = note };
+            return new { Started = true, Task = task.Name, Chest = (object?)new { c.X, c.Y, Name = ChestAccess.NameOf(c) }, SightFirst = false, Note = (string?)null };
         }, isAction: true);
 
         CommandRouter.Register("close_chest", _ =>
@@ -148,8 +144,6 @@ public static class ChestCommands
         }
 
         var before = ChestAccess.Snapshot(items);
-        var invBefore = deposit ? InventoryCounts(pl) : null;
-        string? query0 = hasItem ? Params.String(p, "item") : null;
         if (hasItem)
         {
             string query = Params.String(p, "item");
@@ -171,48 +165,6 @@ public static class ChestCommands
             .Select(d => new ItemDelta(d.Name, deposit ? d.Count : -d.Count))
             .Where(d => d.Count > 0)
             .ToList();
-        int free = items.Count(it => it == null || it.IsAir);
-        // What a deposit left behind for want of room (only when the container is full now): item = the rest of what was
-        // asked for; all = the main-inventory items still there (vanilla Deposit All takes slots 10-49, no favorites);
-        // quick_stack = items the container holds whose stacks there are full.
-        var notMoved = new List<ItemDelta>();
-        if (deposit && free == 0)
-        {
-            var invAfter = InventoryCounts(pl, hasItem ? 0 : 10);
-            if (hasItem)
-            {
-                foreach (var (name, had) in invBefore!)
-                {
-                    int left = invAfter.GetValueOrDefault(name);
-                    if (left == 0 || !InteractMath.MatchAll(new Core.Observe.ItemName?[] { new(name, name) }, query0!).Any()) continue;
-                    int want = count is { } c ? Math.Min(c, had) : had;
-                    int miss = want - (had - left);
-                    if (miss > 0) notMoved.Add(new ItemDelta(name, miss));
-                }
-            }
-            else
-                foreach (var (name, left) in invAfter)
-                    if (!quick || after.Any(a => a.Name == name)) notMoved.Add(new ItemDelta(name, left));
-        }
-        return new
-        {
-            Moved = moved, Chest = ChestAccess.OpenInfo(pl), FreeSlots = free,
-            NotMoved = notMoved.Count > 0 ? notMoved : null,
-            Note = notMoved.Count > 0 ? "the container is full: notMoved didn't fit (only stacks it already holds take more)" : null,
-            Items = after,
-        };
-    }
-
-    /// <summary>Depositable inventory items by name from slot <paramref name="from"/> to 49 (favorites, coin/ammo slots and the item in use left out).</summary>
-    private static Dictionary<string, int> InventoryCounts(Player pl, int from = 0)
-    {
-        var d = new Dictionary<string, int>();
-        for (int i = from; i < 50; i++)
-        {
-            var it = pl.inventory[i];
-            if (it.IsAir || it.favorited || (i == pl.selectedItem && (pl.itemAnimation > 0 || pl.channel))) continue;
-            d[it.Name] = d.GetValueOrDefault(it.Name) + it.stack;
-        }
-        return d;
+        return new { Moved = moved, Chest = ChestAccess.OpenInfo(pl), Items = after };
     }
 }

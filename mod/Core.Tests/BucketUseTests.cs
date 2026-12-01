@@ -39,28 +39,6 @@ public class BucketUseTests
     }
 
     [Fact]
-    public void Pour_SaysWhetherTheLiquidStayed()
-    {
-        // Seen in game: a Water Bucket poured onto a Chair in a house said "poured" and the water ran off.
-        var o = new LiquidOutcome(5, 6, BucketKind.Pour, 0, null, 255, "water");
-        var poured = BucketUse.Judge("Water Bucket", o, stackChanged: true);
-        var gone = BucketUse.Settled(poured, o, 0, "Chair");
-        Assert.True(gone.Ok); // the bucket was emptied
-        Assert.Contains("poured: no", gone.Detail);
-        Assert.Contains("occupied by Chair", gone.Detail);
-        Assert.Contains("1-wide pit", gone.Detail);
-        Assert.Contains("drained away", BucketUse.Settled(poured, o, 0, null).Detail);
-        Assert.Contains("partly, only 40/255", BucketUse.Settled(poured, o, 40, null).Detail);
-        Assert.Contains("poured: no, nothing stayed at (5,6) (a thin film, 3/255)", BucketUse.Settled(poured, o, 3, "Chair").Detail);
-        var kept = BucketUse.Settled(poured, o, 255, null);
-        Assert.Contains("poured: yes", kept.Detail);
-        Assert.StartsWith("used Water Bucket: poured water at (5,6)", kept.Detail);
-        // A scoop or a failed pour is left as it was.
-        var failed = BucketUse.Judge("Water Bucket", o with { AmountAfter = 0, TypeAfter = null }, stackChanged: false);
-        Assert.Same(failed, BucketUse.Settled(failed, o, 0, null));
-    }
-
-    [Fact]
     public void Larva_IsAValuable_NotLoot()
     {
         Assert.Equal(ValuableKind.Larva, Valuables.Classify(Valuables.Larva, 0, false));

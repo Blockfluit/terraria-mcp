@@ -2,7 +2,6 @@ using LlmPlayer.Bridge;
 using LlmPlayer.Core.Bridge;
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
-using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Observe;
 using LlmPlayer.Safety;
@@ -16,9 +15,7 @@ namespace LlmPlayer.Tasks;
 /// wood that dropped nearby (a <see cref="PickUpTask"/> limited to items that appeared during the chop, radius 12,
 /// 6 s). Progress: "walking to tree (N tiles remaining)" / "chopping (x,y)" / "collecting drops: …".
 /// Resolve and validate the base with <see cref="ResolveBase"/> before starting. With coordinates it also cuts a cactus
-/// (vanilla: an axe tile; cutting any segment brings down the ones above it); without, it only looks for trees. A cactus
-/// is cut at its lowest segment some stand reaches (<see cref="CactusCut"/>): one in a sand pit is cut above the rim
-/// when its base is out of reach, and the stump left in the pit is reported.
+/// (vanilla: an axe tile; cutting its bottom brings the rest down); without, it only looks for trees.
 /// </summary>
 public sealed class ChopTreeTask : IGameTask<GameCtx>
 {
@@ -39,11 +36,6 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
     private readonly bool[] _itemActiveAtStart = new bool[Main.maxItems];
     private PickUpTask? _collect;
     private bool _started;
-    /// <summary>A cactus: <see cref="_cut"/> is the segment being cut (the base when it is in reach).</summary>
-    private bool _cactus;
-    private TilePoint _cut;
-    private readonly HashSet<TilePoint> _cutTried = new();
-    private int _cuts;
 
     public string Name { get; }
     public string? Reason { get; private set; }
@@ -56,7 +48,7 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
     public ChopTreeTask(TreeTarget target, string name = "chop_tree")
     {
         var trunkBase = target.Base;
-        _base = _cut = trunkBase;
+        _base = trunkBase;
         _alternatives = new Queue<TilePoint>(target.Alternatives.Take(MaxTrees - 1));
         _skippedAtStart = target.Choice?.Skipped ?? 0;
         _skipText = target.Choice?.SkipText() ?? "";
@@ -71,9 +63,7 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
         {
             _started = true;
             for (int i = 0; i < Main.maxItems; i++) _itemActiveAtStart[i] = Main.item[i].active;
-            _cactus = !IsTreeTile(_base.X, _base.Y) && IsCactusTile(_base.X, _base.Y);
-            _cut = _cactus ? CactusTarget(ctx) ?? _base : _base;
-            _worker.Begin(ctx, _cut);
+            _worker.Begin(ctx, _base);
         }
 
         if (_collect != null)
@@ -82,10 +72,10 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
             Progress = $"tree felled; collecting drops: {_collect.Progress}";
             if (c == GameTaskStatus.Running) return GameTaskStatus.Running;
             _collect = null;
-            return Finish(ctx, GameTaskStatus.Succeeded, _cactus ? StumpNote() : SkipNote());
+            return Finish(ctx, GameTaskStatus.Succeeded, SkipNote());
         }
 
-        bool gone = _cactus ? !IsCactusTile(_cut.X, _cut.Y) : !IsTreeTile(_base.X, _base.Y) && !IsCactusTile(_base.X, _base.Y);
+        bool gone = !IsTreeTile(_base.X, _base.Y) && !IsCactusTile(_base.X, _base.Y);
         if (!gone && Protection.IsProtected(_base.X, _base.Y))
             return Finish(ctx, GameTaskStatus.Failed, $"{_base} became protected; stopped");
 
@@ -93,34 +83,11 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
         switch (s)
         {
             case GameTaskStatus.Running:
-                Progress = _worker.MoveProgress is { } mp ? $"walking to {(_cactus ? "cactus" : "tree")} ({mp})" : $"chopping {_cut}";
+                Progress = _worker.MoveProgress is { } mp ? $"walking to tree ({mp})" : $"chopping {_base}";
                 return GameTaskStatus.Running;
             case GameTaskStatus.Failed:
-                // A cactus segment out of reach after all: the next one up (cutting it still brings the rest down).
-                if (_cactus && TreePick.IsReachFailure(_worker.Reason))
-                {
-                    _cutTried.Add(_cut);
-                    if (CactusTarget(ctx) is { } up)
-                    {
-                        _cut = up;
-                        _worker.Begin(ctx, up);
-                        return GameTaskStatus.Running;
-                    }
-                    if (_cuts > 0) break; // the upper part is down; the stump left is reported
-                }
                 if (TreePick.IsReachFailure(_worker.Reason) && NextTree(ctx)) return GameTaskStatus.Running;
                 return Finish(ctx, GameTaskStatus.Failed, _worker.Reason + (SkipNote() is { } n ? $" ({n})" : ""));
-            case GameTaskStatus.Succeeded when _cactus:
-                // Cut above the base: what is left below may be in reach now (or from another stand).
-                _cuts++;
-                _cutTried.Add(_cut);
-                if (CactusTarget(ctx) is { } lower)
-                {
-                    _cut = lower;
-                    _worker.Begin(ctx, lower);
-                    return GameTaskStatus.Running;
-                }
-                break;
         }
         _lease.Restore(ctx.Player);
         _collect = new PickUpTask(CollectRadius, CollectTicks, i => !_itemActiveAtStart[i], Name);
@@ -136,36 +103,13 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
         {
             var next = _alternatives.Dequeue();
             if (!IsTreeTile(next.X, next.Y) || Protection.IsProtected(next.X, next.Y) || !Visibility.IsTileVisible(next.X, next.Y)) continue;
-            _base = _cut = next;
+            _base = next;
             for (int i = 0; i < Main.maxItems; i++) _itemActiveAtStart[i] = Main.item[i].active;
             _worker.Begin(ctx, next);
             Progress = $"tree at {_unreachable[^1]} unreachable; chopping {next}";
             return true;
         }
         return false;
-    }
-
-    /// <summary>The lowest segment of the cactus some stand reaches (not tried yet), or null.</summary>
-    private TilePoint? CactusTarget(GameCtx ctx)
-    {
-        var p = ctx.Player;
-        int slot = BestAxe(p);
-        if (slot < 0) return null;
-        var column = CactusCut.Column(IsCactusTile, _base);
-        if (column.Count == 0) return null;
-        var reach = new ReachSpec(Player.tileRangeX, Player.tileRangeY, p.inventory[slot].tileBoost);
-        var here = NavMath.StandingTile(NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height), ctx.Grid);
-        bool headUnderOk = Nav.ProfileBuilder.CanSwim(p) || Reflexes.CanBreatheInLiquid(p);
-        return CactusCut.LowestReachable(ctx.Grid, here, column, reach, _cutTried, headUnderOk: headUnderOk);
-    }
-
-    /// <summary>A cactus: "left a 2-tile stump at (x,y) …" when segments stay in the column, else <see cref="SkipNote"/>.</summary>
-    private string? StumpNote()
-    {
-        int left = CactusCut.Column(IsCactusTile, _base).Count;
-        if (left == 0) return SkipNote();
-        return $"cut the cactus above its base; left a {left}-tile stump at {_base} that no stand reaches (it stands in a pit: " +
-               "dig the rim beside it to stand next to it, or leave it)";
     }
 
     /// <summary>"skipped 4 protected …; 1 unreachable: (x,y)" or null.</summary>

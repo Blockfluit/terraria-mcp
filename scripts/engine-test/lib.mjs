@@ -115,11 +115,8 @@ export function check(expect = {}, seen) {
     // A dotted key walks into the result ("hazards.length": ">=2" = the list's length; a missing list is length 0).
     let v = key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), report?.result);
     if (v === undefined && key.endsWith(".length")) v = 0;
-    // A boolean spec must be equal (e.g. dig_shaft's "reached": true); a text field must contain the spec (e.g.
-    // "used.0.detail": "poured: no"); anything else is a numeric comparison.
-    const ok = typeof spec === "boolean" ? v === spec
-      : typeof v === "string" ? typeof spec === "string" && v.includes(spec)
-      : typeof v === "number" && compare(spec, v);
+    // A boolean spec must be equal (e.g. dig_shaft's "reached": true); anything else is a numeric comparison.
+    const ok = typeof spec === "boolean" ? v === spec : typeof v === "number" && compare(spec, v);
     if (!ok) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
   }
   if (expect.plan_steps) {

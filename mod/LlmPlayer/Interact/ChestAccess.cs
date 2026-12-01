@@ -394,16 +394,7 @@ public static class ChestAccess
             if (src.stack <= 0) src.TurnToAir();
             moved += done;
         }
-        if (moved == 0)
-        {
-            // Vanilla's shift-click (ChestUI.TryPlacingInChest) fills the container's stacks of the item first, then an
-            // empty slot: nothing moved = no empty slot and no stack of it with room.
-            var chest = OpenItems(p);
-            int free = chest?.Count(it => it == null || it.IsAir) ?? 0;
-            string name = p.inventory[slots[0]].Name;
-            error = $"chest_full: no empty slot ({free} of {chest?.Length ?? 0} free) and no stack of {name} with room in the container; " +
-                    "items the container already holds still go onto their stacks (quick_stack: true), the rest needs another chest";
-        }
+        if (moved == 0) error = "chest_full: no room in the container for that item";
         return moved;
     }
 

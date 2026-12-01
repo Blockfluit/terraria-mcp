@@ -33,39 +33,6 @@ public static class BucketUse
         _ => false,
     };
 
-    /// <summary>Ticks a pour is watched after it acted before saying whether the liquid stayed at the target (it
-    /// spreads to the sides or runs into a hole within about a second).</summary>
-    public const int SettleTicks = 60;
-
-    /// <summary>Less than this (of 255) left at the target counts as nothing: a film spread over a floor.</summary>
-    public const int FilmAmount = 32;
-
-    /// <summary>Hint for a pour whose liquid did not stay.</summary>
-    public const string HoldHint = "to keep liquid in one place pour it into a 1-wide pit with solid sides and floor (mine one tile out of the floor)";
-
-    /// <summary>
-    /// A successful pour, judged again once the liquid settled: does the target still hold it? Seen in game: a Water
-    /// Bucket poured onto a Chair inside a house reported "poured" while the water spread over the floor and ran off.
-    /// <paramref name="amountSettled"/> = the target's liquid <see cref="SettleTicks"/> after the pour;
-    /// <paramref name="occupant"/> = the non-solid tile there (a Chair), if any.
-    /// </summary>
-    public static UseResult Settled(UseResult poured, LiquidOutcome o, int amountSettled, string? occupant)
-    {
-        if (!poured.Ok || o.Kind != BucketKind.Pour) return poured;
-        string at = $"({o.X},{o.Y})";
-        if (amountSettled >= 200) return poured with { Detail = $"{poured.Detail}; poured: yes, it stays there ({amountSettled}/255)" };
-        string where = occupant != null ? $" (the tile holds a {occupant})" : "";
-        if (amountSettled >= o.AmountBefore + FilmAmount)
-            return poured with { Detail = $"{poured.Detail}; poured: partly, only {amountSettled}/255 stayed at {at}{where}, the rest spread out; {HoldHint}" };
-        string film = amountSettled > o.AmountBefore ? $" (a thin film, {amountSettled}/255)" : "";
-        return poured with
-        {
-            Detail = $"used {poured.Item}: poured: no, nothing stayed at {at}{film}: " +
-                     (occupant != null ? $"tile occupied by {occupant}, the liquid spread out or drained away" : "drained away (nothing holds it there)") +
-                     $"; {HoldHint}",
-        };
-    }
-
     /// <summary>Success detail or the reason it failed (vanilla's conditions, so the LLM can fix the aim).</summary>
     public static UseResult Judge(string item, LiquidOutcome o, bool stackChanged, bool becameBlock = false)
     {

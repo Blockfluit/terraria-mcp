@@ -4,7 +4,6 @@ using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Inventory;
 using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
-using LlmPlayer.Observe;
 using Terraria;
 
 namespace LlmPlayer.Tasks;
@@ -55,10 +54,6 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
         public int LiquidBefore;
         public string? LiquidTypeBefore;
         public bool SolidBefore;
-        /// <summary>A pour that acted: its result, held back <see cref="BucketUse.SettleTicks"/> to see whether the liquid stayed.</summary>
-        public UseResult? Poured;
-        public LiquidOutcome? PourOutcome;
-        public int SettleTicks;
     }
 
     private readonly Queue<Use> _queue = new();
@@ -112,25 +107,11 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
             if (u.Bucket != BucketKind.None && u.Aim is { } ba)
             {
                 var (after, typeAfter) = Buckets.Liquid(ba.X, ba.Y);
-                if (u.Poured is { } poured)
-                {
-                    if (++u.SettleTicks < BucketUse.SettleTicks && after > 0) return null;
-                    var t = Main.tile[ba.X, ba.Y];
-                    string? occupant = t.HasTile && !Main.tileSolid[t.TileType] ? TileClass.Name(t.TileType) : null;
-                    return BucketUse.Settled(poured, u.PourOutcome!, after, occupant);
-                }
                 var lo = new LiquidOutcome(ba.X, ba.Y, u.Bucket, u.LiquidBefore, u.LiquidTypeBefore, after, typeAfter);
                 bool stackChanged = u.Item.IsAir || u.Item.type != u.Type || u.Item.stack != u.StackBefore;
                 bool becameBlock = u.Bucket == BucketKind.Pour && !u.SolidBefore && Main.tile[ba.X, ba.Y].HasTile && Main.tileSolid[Main.tile[ba.X, ba.Y].TileType];
                 if (BucketUse.Changed(lo, becameBlock) || stackChanged || ++u.GraceTicks > UseOutcome.GraceTicks)
-                {
-                    var r = BucketUse.Judge(u.Name, lo, stackChanged, becameBlock);
-                    if (!r.Ok || u.Bucket != BucketKind.Pour || becameBlock) return r;
-                    u.Poured = r; // watch the target a moment: does the liquid stay there?
-                    u.PourOutcome = lo;
-                    Progress = tag + "watching the poured liquid";
-                    return null;
-                }
+                    return BucketUse.Judge(u.Name, lo, stackChanged, becameBlock);
                 return null;
             }
             var o = Observe(p, u);
