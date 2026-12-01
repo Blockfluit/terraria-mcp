@@ -16,8 +16,9 @@ function shaft(x1,x2,webCols,rope,depth=55,cl=clumps){
   return t;
 }
 function sc(file,name,why,terrain,start,extra,target,expectWeb,result){
+  const despawn = file.endsWith("-gun") ? { despawn: ["Bunny"] } : {};
   const s={name,why,anchor:{dx:-1300},terrain,setup:{clear_hostiles:true,clear_items:true,no_spawns:true,time:"noon",
-    reveal_map:{x1:-20,y1:-20,x2:30,y2:72},x:start.x,y:start.y,...(start.hang?{hang:true}:{}),clear_inventory:true,items:items(extra),life_max:400,life:400},
+    reveal_map:{x1:-20,y1:-20,x2:30,y2:72},...despawn,x:start.x,y:start.y,...(start.hang?{hang:true}:{}),clear_inventory:true,items:items(extra),life_max:400,life:400},
     settle_s:1,print_result:true,print_metrics:true,
     steps:[{method:"move_to",params:{x:target.x,y:target.y},timeout_s:180}],
     expect:{task:"succeeded",alive:true,near:{x:target.x,y:target.y,tol:2},metrics:{"move_to.webTicks":"<="+expectWeb},...(result?{result}:{})}};
@@ -29,6 +30,7 @@ sc("152-web-shaft-climb","cobweb shaft: move_to climbs a 2-wide shaft with web c
 sc("152-web-rope-down","cobweb rope: move_to rides an old rope down a 3-wide shaft with webs beside the rope at 3 depths",why,shaft(-1,1,[-1,1],0),{x:-6,y:-1},[],{x:0,y:55},100);
 sc("152-web-rope-up","cobweb rope: move_to climbs an old rope up a 3-wide shaft with webs beside the rope at 3 depths",why,shaft(-1,1,[-1,1],0),{x:0,y:55},[],{x:-6,y:-1},40);
 const gun=[{name:"Musket"},{name:"Musket Ball",count:100}];
+// (the critter scene's Bunny survives it: the gun scenes remove any left over, or it would block every shot)
 sc("152-web-shaft-fall-gun","cobweb shaft: move_to falls down a 2-wide shaft with web clumps at 3 depths, carrying a Musket (shoots the columns clear)",why,shaft(0,1,[0,1],undefined,23,[4,10,16]),{x:-6,y:-1},gun,{x:0,y:23},60,{webShots:">=1"});
 sc("152-web-rope-down-gun","cobweb rope: move_to rides an old rope down a 3-wide shaft with webs beside the rope at 3 depths, carrying a Musket",why,shaft(-1,1,[-1,1],0),{x:-6,y:-1},gun,{x:0,y:55},30,{webShots:">=1"});
 // corridor

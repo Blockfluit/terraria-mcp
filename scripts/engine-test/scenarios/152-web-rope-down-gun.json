@@ -101,6 +101,9 @@
    "x2": 30,
    "y2": 72
   },
+  "despawn": [
+   "Bunny"
+  ],
   "x": -6,
   "y": -1,
   "clear_inventory": true,
