@@ -125,4 +125,39 @@ public class CobwebTests(ITestOutputHelper output)
         if (down) Assert.True(cut.WebTicks < wade.WebTicks / 2, $"clearing {cut.WebTicks} web ticks vs wading {wade.WebTicks}");
         else Assert.True(cut.WebTicks <= wade.WebTicks, $"clearing {cut.WebTicks} web ticks vs wading {wade.WebTicks}");
     }
+
+    /// <summary>A pickaxe breaks one web per use and its arc never reaches below the feet, so a web-hung drop was waded
+    /// whatever was cut (engine 152-web-shaft-fall: ~210 web ticks with or without cutting). With a gun or bow
+    /// (<see cref="PathFollower.CanShootWebs"/>) the follower asks for one shot per web column of the drop, aimed at
+    /// the column's lowest web, and none at a column with fewer than <see cref="PathFollower.MinShotWebs"/> webs.</summary>
+    [Fact]
+    public void WebHungDrop_ShotDownEachColumn()
+    {
+        var b = new GridBuilder(30, 40).Fill(0, 6, 29, 39, '#').Fill(1, 3, 28, 5, '.').Fill(12, 6, 13, 21, '.');
+        foreach (int r in new[] { 9, 13, 17 }) b.Fill(12, r, 12, r + 2, '*');
+        b.Put(13, 9, '*'); // a single web in the other column: not worth a shot
+        var (g, _) = ArrayTileGrid.Parse(b.Rows);
+        TilePoint start = new(6, 5), goal = new(12, 21);
+        var plan = Pathfinder.FindPath(g, start, goal, Profile(), new PathOptions(AllowDig: false, AllowBuild: false));
+        Assert.True(plan.Success, plan.FailureReason);
+        var sim = new MiniPhysics(g, start);
+        var f = new PathFollower(plan.Steps, start: start, digReach: Gather.ReachSpec.Vanilla(sim.TileBoost)) { CanShootWebs = true };
+        var shots = new List<TilePoint>();
+        for (int t = 0; t < 600 && shots.Count == 0; t++)
+        {
+            var o = f.Tick(sim.Kinematics, g);
+            Assert.Equal(FollowerStatus.Running, o.Status);
+            if (o.Intent.ShootWeb)
+            {
+                Assert.True(o.Intent.UseItem);
+                shots.Add(o.Intent.CursorTile!.Value);
+                f.WebShotFired(o.Intent.CursorTile!.Value);
+            }
+            sim.Step(o.Intent with { UseItem = o.Intent.UseItem && !o.Intent.ShootWeb }, o.Intent.ClearWeb ? SimTool.Pickaxe : SimTool.None);
+        }
+        Assert.Equal(new TilePoint(12, 19), Assert.Single(shots));
+        // The same column isn't asked for again right away (the shot is still flying).
+        var next = f.Tick(sim.Kinematics, g);
+        Assert.False(next.Intent.ShootWeb);
+    }
 }

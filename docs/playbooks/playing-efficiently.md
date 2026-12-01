@@ -36,6 +36,8 @@ rule below cost time or a life once. Read this before every play session, togeth
   Re-check after every death or reload.
 - Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`).
 - Carry torches, platforms, rope, a pickaxe, an axe (`chop_tree` needs one), potions.
+- Keep 30+ cheap ammo (Musket Balls / Wooden Arrows, not in `reserve_ammo`) with the gun or bow: move_to shoots web-hung
+  shafts and the webs beside a rope clear before sinking through them (a pickaxe cuts one web per swing; result `webShots`).
 - Travel home with the Magic Mirror (`use_item "Magic Mirror"`) or a Recall Potion — not by climbing.
 
 ## Fighting

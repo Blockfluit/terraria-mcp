@@ -148,7 +148,7 @@
    "tol": 2
   },
   "metrics": {
-   "move_to.webTicks": "<=400"
+   "move_to.webTicks": "<=20"
   }
  }
 }

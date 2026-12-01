@@ -117,7 +117,9 @@ export function check(expect = {}, seen) {
     if (v === undefined && key.endsWith(".length")) v = 0;
     // A boolean spec must be equal (e.g. dig_shaft's "reached": true); a text field must contain the spec (e.g.
     // "used.0.detail": "poured: no"); anything else is a numeric comparison.
-    const ok = typeof spec === "boolean" ? v === spec
+    // null: the field must be missing or null (e.g. move_to's "webShots": null, no shot fired).
+    const ok = spec === null ? v == null
+      : typeof spec === "boolean" ? v === spec
       : typeof v === "string" ? typeof spec === "string" && v.includes(spec)
       : typeof v === "number" && compare(spec, v);
     if (!ok) f.push(`result.${key} = ${v ?? "missing"}, expected ${spec}`);
