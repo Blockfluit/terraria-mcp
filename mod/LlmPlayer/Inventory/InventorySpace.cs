@@ -18,11 +18,13 @@ namespace LlmPlayer.Inventory;
 /// listed item goes to vanilla's trash slot (as drop_item trash does), at most <see cref="FullInventory.MaxTrashesPerTask"/>
 /// per task, with a <c>reflex {kind: "auto_trash"}</c> event.</item>
 /// <item><see cref="FinishNote"/> (TaskRunner, when a task ends): the noticed items still lying there and still not
-/// fitting, as "inventory full: … not picked up — drop/trash something (e.g. …)". pick_up_items also notices the
+/// fitting, as "inventory full, not picked up (most valuable first): … (value, rarity) …; cheapest stacks: …". pick_up_items also notices the
 /// items in its whole radius.</item>
 /// <item>Digging tasks (<see cref="IFullInventoryPolicy"/>: dig_shaft, explore): with <c>ignore_junk</c> the common
 /// dug blocks (<see cref="DigJunk"/>) that don't fit are left lying without a note; dig_shaft / explore down pause
-/// (<see cref="PauseReason"/>) when a valuable drop still doesn't fit after the trash list had its go.</item>
+/// (<see cref="PauseReason"/>) when a valuable drop still doesn't fit after the trash list had its go. With
+/// <c>ignore_junk</c> they also leave dug junk lying that would take one of the last <see cref="DigJunk.KeepFree"/> free
+/// slots (<see cref="LeaveJunk"/>, via <see cref="DugJunkGuard"/>).</item>
 /// </list>
 /// </summary>
 public static class InventorySpace
@@ -35,6 +37,7 @@ public static class InventorySpace
     private static readonly Dictionary<int, int> Noticed = new(); // item index -> type
     private static readonly Dictionary<int, int> Ignored = new(); // item index -> type (ignore_junk)
     private static int _ticks, _trashes;
+    private static bool _junkSaid;
 
     /// <summary>Set when the running digging task should stop because a valuable drop doesn't fit (null otherwise);
     /// cleared when a task starts.</summary>
@@ -62,6 +65,7 @@ public static class InventorySpace
         PauseReason = null;
         _trashes = 0;
         _ticks = 0;
+        _junkSaid = false;
     }
 
     /// <summary>Dropped item <paramref name="i"/> is for this player and visible, but there's no room for it.</summary>
@@ -116,7 +120,7 @@ public static class InventorySpace
         if (action == FullDropAction.Pause && PauseReason == null)
         {
             var (px0, py0) = EntityReader.TileOf(it);
-            PauseReason = DigJunk.PauseReason(new LeftItem(it.Name, it.stack, px0, py0), FullInventory.Cheapest(Slots(p)), pol!.TaskName);
+            PauseReason = DigJunk.PauseReason(Left(it), FullInventory.Cheapest(Slots(p)), pol!.TaskName);
             FullDrops++;
             BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = px0, Y = py0, FreeSlots = FreeSlots(p), Paused = pol.TaskName });
             RecentEvents.Add($"inventory full: {it.Name}{(it.stack > 1 ? $" x{it.stack}" : "")} at ({px0},{py0}) doesn't fit: {pol.TaskName} paused so it isn't lost");
@@ -125,11 +129,11 @@ public static class InventorySpace
         }
         Noticed[i] = it.type;
         PlayMetricsHost.M.NoteDroppedFull();
-        var (x, y) = EntityReader.TileOf(it);
-        string? hint = Suggest(p);
+        var left = Left(it);
+        var cheapest = FullInventory.Cheapest(Slots(p), 2);
         FullDrops++;
-        BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, X = x, Y = y, FreeSlots = FreeSlots(p), Suggestion = hint });
-        RecentEvents.Add($"inventory full: {it.Name}{(it.stack > 1 ? $" x{it.stack}" : "")} not picked up at ({x},{y})");
+        BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, left.X, left.Y, left.Value, left.Rarity, FreeSlots = FreeSlots(p), Cheapest = cheapest });
+        RecentEvents.Add($"inventory full: {left} not picked up; cheapest stacks: {string.Join(", ", cheapest)}");
         return false;
     }
 
@@ -158,9 +162,12 @@ public static class InventorySpace
     /// <summary>The auto-junk policy for <paramref name="incoming"/>: trash one listed stack. True if one was trashed.</summary>
     public static bool TryMakeRoom(Player p, Item incoming)
     {
-        if (TrashWhenFull.Count == 0 || _trashes >= FullInventory.MaxTrashesPerTask) return false;
-        int slot = FullInventory.ChooseTrash(Slots(p), TrashWhenFull, Traits(incoming));
+        if (TrashWhenFull.Count == 0) return false;
+        long worth = Drops.Value(incoming);
+        var slots = Slots(p);
+        int slot = FullInventory.ChooseTrash(slots, TrashWhenFull, Traits(incoming), worth);
         if (slot < 0) return false;
+        if (_trashes >= FullInventory.MaxTrashesPerTask && !FullInventory.WorthMore(worth, slots.First(s => s.Slot == slot).Value)) return false;
         var it = p.inventory[slot];
         string name = it.Name;
         int count = it.stack;
@@ -203,10 +210,9 @@ public static class InventorySpace
             {
                 var it = Main.item[i];
                 if (!it.active || it.type != type || !Blocked(p, i)) continue;
-                var (x, y) = EntityReader.TileOf(it);
-                left.Add(new LeftItem(it.Name, it.stack, x, y));
+                left.Add(Left(it));
             }
-        string? note = left.Count > 0 && p != null ? FullInventory.Note(left, Suggest(p)) : null;
+        string? note = left.Count > 0 && p != null ? FullInventory.Note(left, FullInventory.Cheapest(Slots(p))) : null;
         var junk = new Dictionary<string, int>();
         foreach (var (i, type) in Ignored)
         {
@@ -219,7 +225,30 @@ public static class InventorySpace
         return note;
     }
 
-    private static string? Suggest(Player p) => FullInventory.Suggestion(Slots(p), TrashWhenFull);
+    private static LeftItem Left(Item it)
+    {
+        var (x, y) = EntityReader.TileOf(it);
+        return new LeftItem(it.Name, it.stack, x, y, Drops.Value(it), it.rare);
+    }
+
+    /// <summary>The running digging task (ignore_junk) leaves dropped item <paramref name="it"/> lying: dug junk that would
+    /// take one of the last <see cref="DigJunk.KeepFree"/> free slots (<see cref="DigJunk.LeaveOnGround"/>). Said once per task.</summary>
+    public static bool LeaveJunk(Player p, Item it)
+    {
+        if (Policy is not { IgnoreJunk: true } pol || !DigJunk.IsJunk(it.Name)) return false;
+        bool stacks = false;
+        for (int k = 0; k < FullInventory.MainSlots && !stacks; k++)
+            stacks = p.inventory[k] is { IsAir: false } s && s.type == it.type && s.stack < s.maxStack;
+        int free = FreeSlots(p);
+        if (!DigJunk.LeaveOnGround(Traits(it), true, free, stacks)) return false;
+        if (it.whoAmI >= 0 && it.whoAmI < Main.maxItems && ReferenceEquals(Main.item[it.whoAmI], it)) Ignored[it.whoAmI] = it.type;
+        if (!_junkSaid)
+        {
+            _junkSaid = true;
+            RecentEvents.Add($"{pol.TaskName}: only {free} free slot(s): leaving dug junk ({it.Name}…) on the ground so drops worth having fit (ignore_junk)");
+        }
+        return true;
+    }
 
     public static ItemWorth Traits(Item it) => new(it.Name, it.IsACoin,
         it.healLife > 0 || it.healMana > 0 || (it.buffType > 0 && it.consumable), it.rare,
@@ -254,4 +283,11 @@ public interface IFullInventoryPolicy
 
     /// <summary>The tool to call again to go on ("dig_shaft", "explore down").</summary>
     string TaskName { get; }
+}
+
+/// <summary>Vanilla's pickup asks this: dug junk the running digging task leaves lying (<see cref="InventorySpace.LeaveJunk"/>).</summary>
+public sealed class DugJunkGuard : Terraria.ModLoader.GlobalItem
+{
+    public override bool CanPickup(Item item, Player player) =>
+        player.whoAmI != Main.myPlayer || !InventorySpace.LeaveJunk(player, item);
 }

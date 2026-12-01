@@ -19,6 +19,10 @@ namespace LlmPlayer.Tasks;
 /// (vanilla: an axe tile; cutting any segment brings down the ones above it); without, it only looks for trees. A cactus
 /// is cut at its lowest segment some stand reaches (<see cref="CactusCut"/>): one in a sand pit is cut above the rim
 /// when its base is out of reach, and the stump left in the pit is reported.
+/// Replant (<see cref="Replant"/>, default on): after a felled tree's drops are collected, an Acorn from the inventory is
+/// planted (<see cref="PlaceTask"/>) on the stump's tile or the nearest tile within 3 columns where vanilla takes a
+/// sapling (grass under it); the reason says where, or why not. Seen in play: the bot only ever chopped, so the forest
+/// near the base thinned out.
 /// </summary>
 public sealed class ChopTreeTask : IGameTask<GameCtx>
 {
@@ -44,6 +48,11 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
     private TilePoint _cut;
     private readonly HashSet<TilePoint> _cutTried = new();
     private int _cuts;
+    private PlaceTask? _plant;
+    private string? _plantNote;
+
+    /// <summary>Plant an Acorn where the felled tree stood (chop_tree replant, default true).</summary>
+    public bool Replant { get; init; } = true;
 
     public string Name { get; }
     public string? Reason { get; private set; }
@@ -82,7 +91,18 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
             Progress = $"tree felled; collecting drops: {_collect.Progress}";
             if (c == GameTaskStatus.Running) return GameTaskStatus.Running;
             _collect = null;
-            return Finish(ctx, GameTaskStatus.Succeeded, _cactus ? StumpNote() : SkipNote());
+            if (!_cactus && Replant) StartReplant(ctx.Player);
+            if (_plant == null) return Done(ctx);
+        }
+
+        if (_plant != null)
+        {
+            var st = _plant.Tick(ctx);
+            Progress = $"tree felled; replanting: {_plant.Progress}";
+            if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
+            _plantNote = st == GameTaskStatus.Succeeded ? $"planted an Acorn at {_plantAt}" : $"replant at {_plantAt} failed: {_plant.Reason}";
+            _plant = null;
+            return Done(ctx);
         }
 
         bool gone = _cactus ? !IsCactusTile(_cut.X, _cut.Y) : !IsTreeTile(_base.X, _base.Y) && !IsCactusTile(_base.X, _base.Y);
@@ -126,6 +146,36 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
         _collect = new PickUpTask(CollectRadius, CollectTicks, i => !_itemActiveAtStart[i], Name);
         Progress = "tree felled; collecting drops";
         return GameTaskStatus.Running;
+    }
+
+    private TilePoint _plantAt;
+
+    private GameTaskStatus Done(GameCtx ctx)
+    {
+        string? note = _cactus ? StumpNote() : SkipNote();
+        if (_plantNote != null) note = note == null ? _plantNote : $"{_plantNote}; {note}";
+        return Finish(ctx, GameTaskStatus.Succeeded, note);
+    }
+
+    /// <summary>Start planting an Acorn on the stump's tile, else the nearest visible, unprotected tile within 3 columns
+    /// (rows ±1) where vanilla would place a sapling; sets <see cref="_plantNote"/> when there is none.</summary>
+    private void StartReplant(Player p)
+    {
+        int slot = -1;
+        for (int i = 0; i < 58 && slot < 0; i++) if (p.inventory[i] is { IsAir: false } a && a.type == Terraria.ID.ItemID.Acorn) slot = i;
+        if (slot < 0) { _plantNote = "no Acorn to replant"; return; }
+        var acorn = p.inventory[slot];
+        foreach (int dx in new[] { 0, -1, 1, -2, 2, -3, 3 })
+            foreach (int dy in new[] { 0, -1, 1 })
+            {
+                int x = _base.X + dx, y = _base.Y + dy;
+                if (!Visibility.IsTileVisible(x, y) || Protection.IsProtected(x, y) || !FurniturePlace.CanPlace(p, acorn, x, y)) continue;
+                _plantAt = new TilePoint(x, y);
+                _plant = new PlaceTask(p, slot, _plantAt);
+                Progress = $"tree felled; replanting at {_plantAt}";
+                return;
+            }
+        _plantNote = "no grass tile near the stump takes an Acorn";
     }
 
     /// <summary>The nearest tree couldn't be reached: go for the next one (still a tree, unprotected, visible).</summary>
@@ -181,6 +231,8 @@ public sealed class ChopTreeTask : IGameTask<GameCtx>
     {
         _collect?.OnCancel(ctx);
         _collect = null;
+        _plant?.OnCancel(ctx);
+        _plant = null;
         Cleanup(ctx);
     }
 

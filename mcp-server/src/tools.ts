@@ -35,9 +35,10 @@ const INSTANT_ACTION =
 /** How tasks that pick things up report a full inventory. */
 const FULL_INVENTORY =
   "Inventory full: drops that don't fit (all 50 main slots taken, nothing to stack onto; " +
-  "see freeSlots in get_state / get_inventory) stay on the ground, and the task's reason ends with \"inventory full: <item> at (x,y) not picked up — drop/trash something (e.g. " +
-  "Ebonstone Block 250) with drop_item and pick_up_items again\" (plus an inventory_full event per item). " +
-  "set_reflexes trash_when_full makes room for valuables automatically. " +
+  "see freeSlots in get_state / get_inventory) stay on the ground, and the task's reason ends with \"inventory full, not picked up (most valuable first): <item> (<sell value>, rarity N) at (x,y), …; " +
+  "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\" (plus an inventory_full event per item with value, rarity and the 2 cheapest stacks): if an item is worth more to you, drop_item {trash: true} a cheap stack and pick_up_items again. " +
+  "set_reflexes trash_when_full makes room for valuables automatically (and for any drop selling for at least 1 silver and twice the listed stack). " +
+  "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) leaves dug junk (Dirt/Mud/Stone/Silt/Ash… Block) lying once only 2 main slots are free, unless it stacks onto a stack you carry (a recent event says so once). " +
   "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. " +
   "Inside a run_plan each step gets one short line instead (\"drops left: N within 12 tiles, top <2 most valuable> at (x,y); " +
   "K auto-pickup skips\"), shown only on the last finished step of a compact plan view; " +
@@ -683,7 +684,7 @@ const TOOLS: ToolDef[] = [
       "Needs a pickaxe, and Rope (1 per row; Vine/Silk/Web Rope too) unless rope:false. " +
       "Full inventory: digging never stops for junk. " +
       "set_reflexes trash_when_full keeps a slot free as in every task; " +
-      "ignore_junk (default true) leaves the shaft's own common blocks (Dirt/Mud/Sand/Silt/Slush/Ash/Stone/Clay/Snow/Ice/Sandstone/Ebonstone/Crimstone… Block, Cobweb) that don't fit lying, without an inventory-full note (the reason only ends with \"junk left on the ground (inventory full, " +
+      "ignore_junk (default true) leaves the shaft's own common blocks (Dirt/Mud/Sand/Silt/Slush/Ash/Stone/Clay/Snow/Ice/Sandstone/Ebonstone/Crimstone… Block, Cobweb) that don't fit lying, without an inventory-full note (the reason only ends with \"junk left on the ground (inventory (nearly) full, " +
       "ignore_junk): Mud Block x120, …\"); a valuable drop (ore, gems, coins, potions, crystals, anything above white rarity) that still doesn't fit pauses the shaft (the rope is finished down to you first) and fails with \"paused at (x,y), N rows down: inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); " +
       "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\": free a slot (drop_item trash, or trash_when_full), pick_up_items it, then dig_shaft again without x to go on. " +
       "Result: {x, top, bottom, ropeColumn, ropeTop, ropeBottom, ropesPlaced, platformsPlaced, dug, torchesPlaced, segments (rope pieces: 1 + sidesteps), reached, stoppedBecause?, note}." +
@@ -892,10 +893,12 @@ const TOOLS: ToolDef[] = [
       "Give the trunk's x,y, or omit both for the nearest visible tree that may be chopped: trees near spawn or in NPC houses (protected) and trees whose trunk base isn't visible are skipped (the reply says how many: skipped, skippedReasons), and if the chosen tree can't be reached it moves on to the next nearest (up to 3 trees; " +
       "the report names the unreachable ones). With x,y it also cuts a cactus (cutting it brings down the segments above; " +
       "it hurts on touch, so the walk stays beside it; find category tree lists visible cacti as 'Cactus'). " +
-      "A cactus is cut at its lowest segment some stand reaches: one in a sand pit is cut above the rim, and the reason names the stump left in the pit." +
+      "A cactus is cut at its lowest segment some stand reaches: one in a sand pit is cut above the rim, and the reason names the stump left in the pit. " +
+      "replant (default true): after a felled tree's wood is collected it plants an Acorn (trees drop them) on the stump's tile or the nearest grass tile within 3 columns that takes a sapling; " +
+      "the reason says where, or why not (no Acorn, no grass)." +
       COORDS +
       STARTS_TASK,
-    shape: { x: tileX().optional(), y: tileY().optional() },
+    shape: { x: tileX().optional(), y: tileY().optional(), replant: z.boolean().optional().describe("Plant an Acorn where the tree stood, default true") },
     check: (a) => ((a.x === undefined) === (a.y === undefined) ? undefined : "give both x and y, or neither"),
   },
   {
@@ -1509,9 +1512,11 @@ const TOOLS: ToolDef[] = [
       "attack fires reserved ammo only when you name it with ammo, or when nothing else of that class is left; " +
       "works for ammo you don't carry yet; [] = reserve nothing), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; " +
       "default 20, 0 = use all), trash_when_full (junk item names, default [] = never: while a task runs and fewer than 2 main slots are free, the largest listed stack is trashed at once so a slot stays free for the next drop; " +
-      "also, when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops — can't be picked up because the inventory is full, one stack of a listed item, earliest in the list first and smallest stack first, " +
+      "also, when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops, or any drop selling for at least 1 silver and twice the listed stack — can't be picked up because the inventory is full, " +
+      "one stack of a listed item, earliest in the list first and smallest stack first, " +
       "never favorited, goes to the trash slot (gone for good) so it fits; " +
-      "at most 5 per task, each with a reflex {kind: \"auto_trash\"} event (repeats of one item within 60 s are one counted recent line, \"trashed Dirt Block 143 times (…) in the last 52 s\", and only every 25th sends the event again with times/windowItems); " +
+      "at most 5 per task (more only for a drop worth twice the stack and at least 1 silver), each with a reflex {kind: \"auto_trash\"} event (repeats of one item within 60 s are one counted recent line, \"trashed Dirt Block 143 times (…) in the last 52 s\", " +
+      "and only every 25th sends the event again with times/windowItems); " +
       "e.g. [\"Ebonstone Block\", \"Dirt Block\", \"Stone Block\", \"Mud Block\"]; " +
       "valuable names are refused), auto_pickup ({enabled, radius, max_detour_s, always, never, min_value}; " +
       "default OFF with empty lists: your standing order for drops always worth a short detour, e.g. " +

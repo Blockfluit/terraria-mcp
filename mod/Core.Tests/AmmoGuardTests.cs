@@ -144,8 +144,8 @@ public class DigJunkTests
     [Fact]
     public void PauseReason_NamesItem_CheapestStacks_AndHowToGoOn()
     {
-        string r = DigJunk.PauseReason(new LeftItem("Iron Ore", 3, 100, 400), new[] { "Dirt Block 250 (0 c, slot 12)" }, "dig_shaft");
-        Assert.Equal("inventory full: Iron Ore x3 at (100,400) not picked up (paused so it isn't lost); cheapest stacks: Dirt Block 250 (0 c, slot 12); " +
+        string r = DigJunk.PauseReason(new LeftItem("Iron Ore", 3, 100, 400, 30), new[] { "Dirt Block 250 (0 c, slot 12)" }, "dig_shaft");
+        Assert.Equal("inventory full: Iron Ore x3 (30 c, rarity 0) at (100,400) not picked up (paused so it isn't lost); cheapest stacks: Dirt Block 250 (0 c, slot 12); " +
                      "free a slot (drop_item {item, trash: true}, or list junk in set_reflexes trash_when_full), pick_up_items it, then dig_shaft again to go on", r);
     }
 
@@ -154,7 +154,18 @@ public class DigJunkTests
     {
         Assert.Null(DigJunk.IgnoredNote(new Dictionary<string, int>()));
         var d = new Dictionary<string, int> { ["Sand Block"] = 40, ["Mud Block"] = 120, ["Cobweb"] = 1, ["Ash Block"] = 5, ["Silt Block"] = 2 };
-        Assert.Equal("junk left on the ground (inventory full, ignore_junk): Mud Block x120, Sand Block x40, Ash Block x5, Silt Block x2 (+1 more)",
+        Assert.Equal("junk left on the ground (inventory (nearly) full, ignore_junk): Mud Block x120, Sand Block x40, Ash Block x5, Silt Block x2 (+1 more)",
             DigJunk.IgnoredNote(d));
+    }
+
+    [Fact]
+    public void LeaveOnGround_OnlyNewSlotJunk_WhenTwoOrFewerFree()
+    {
+        var mud = new ItemWorth("Mud Block");
+        Assert.True(DigJunk.LeaveOnGround(mud, true, 2, false));
+        Assert.False(DigJunk.LeaveOnGround(mud, true, 3, false));  // room to spare
+        Assert.False(DigJunk.LeaveOnGround(mud, true, 1, true));   // stacks onto the Mud carried
+        Assert.False(DigJunk.LeaveOnGround(mud, false, 0, false)); // ignore_junk off
+        Assert.False(DigJunk.LeaveOnGround(new ItemWorth("Gold Ore"), true, 0, false));
     }
 }

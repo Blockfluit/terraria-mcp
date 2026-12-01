@@ -53,8 +53,13 @@ namespace LlmPlayer.Tasks;
 /// call <see cref="OnCancel"/> if the parent is cancelled or abandons it. It finishes cleanly on its own
 /// (keys released, item restored) when it returns Succeeded/Failed.
 /// </summary>
-public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
+public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPlayer.Inventory.IFullInventoryPolicy
 {
+    /// <summary>A top-level move_to digs through blocks: its dug junk never takes the last free slots (ignore_junk).</summary>
+    public bool IgnoreJunk => true;
+    public bool PauseWhenFull => false;
+    string LlmPlayer.Inventory.IFullInventoryPolicy.TaskName => "move_to";
+
     /// <summary>false (move_to defend: false): auto-defend never pauses this walk to fight (a breakout through a crowd:
     /// in the Goblin Army engine scenario move_to with auto-defend on stalled 20+ s at the door, fighting each goblin).
     /// Quick-heal still works.</summary>

@@ -210,6 +210,9 @@ public static class InventoryCommands
             int slot = ItemLookup.FindSlot(pl, Params.ItemOrSlot(p, "item"));
             var item = pl.inventory[slot];
             int soil = LlmPlayer.Core.Observe.GrassSeeds.SoilFor(item.createTile);
+            if (soil < 0 && item.createTile is TileID.ImmatureHerbs or TileID.Saplings)
+                throw new CommandError(ErrorCodes.BadParams, $"{item.Name} goes on the empty tile ABOVE its anchor (herb seeds: Grass, a Clay Pot or a Planter Box; " +
+                    "Acorns: grass): place {item, x, y} one per tile (chop_tree replants Acorns by itself)");
             if (soil < 0) throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is not a grass seed (plant takes Jungle Grass Seeds, Grass Seeds, Mushroom Grass Seeds, ...)");
             int x1 = Params.Int(p, "x1"), y1 = Params.Int(p, "y1"), x2 = Params.Int(p, "x2"), y2 = Params.Int(p, "y2");
             if (Math.Abs(x2 - x1) + 1 > 200 || Math.Abs(y2 - y1) + 1 > 100) throw new CommandError(ErrorCodes.BadParams, "area is at most 200 wide x 100 tall");
