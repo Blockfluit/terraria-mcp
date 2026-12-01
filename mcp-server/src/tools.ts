@@ -603,7 +603,7 @@ const TOOLS: ToolDef[] = [
       defend: z.boolean().optional().describe("false: auto-defend never pauses this walk to fight (quick-heal still works): a breakout through a crowd, e.g. " +
         "out of a camped spawn house to where you may build (with auto-defend on, the walk stopped at each goblin at the door). " +
         "Default true"),
-      passing_fire: z.boolean().optional().describe("With auto-defend on, shoot (or swing) at a hostile auto-defend would fight while walking, without stopping the walk: also with defend false (a breakout still fires on the way). " +
+      passing_fire: z.boolean().optional().describe("With auto-defend on, shoot (or swing) at a hostile auto-defend would fight while walking, without stopping the walk (also while climbing a rope): also with defend false (a breakout still fires on the way). " +
         "false: the walk never uses a weapon. Default true"),
       torches: z.boolean().optional().describe("Light the walk: place torches from the inventory in the dark (underground or in a dug tunnel, about every 10 tiles), default true"),
       platform_reserve: int().min(0).max(9999).optional().describe("Platforms to keep for this walk unless no route fits without them (default: set_reflexes platform_reserve, 20)"),
@@ -1268,7 +1268,8 @@ const TOOLS: ToolDef[] = [
       "YOU choose the weapon, ammo and strategy (get_inventory shows damage, useTime, ammoType; " +
       "get_entities shows the enemy's defense): pass weapon (item name or slot), optionally ammo and strategy. " +
       "The mod then only does what must happen within a second: aiming, dodging, stepping. " +
-      "Omitting weapon/strategy is a convenience (auto: highest damage-per-second after the target's defense, by weapon style), not a plan; " +
+      "Omitting weapon/strategy is a convenience (auto: highest damage-per-second after the target's defense, by weapon style; " +
+      "never an explosive, a reserved stack or a magic weapon without mana for 4 shots), not a plan; " +
       "in a real boss fight auto once switched to a useless Wand of Sparking. " +
       "If the chosen weapon becomes unusable (gone, out of ammo/mana) it falls back to the best alternative and reports it (a weapon_switch event, a recent event and result.switches) and switches back once it works again; " +
       "fallback: false stops the task with the reason instead. " +
@@ -1480,7 +1481,10 @@ const TOOLS: ToolDef[] = [
       "\"\" clears it; nothing is set by default: you decide; " +
       "it is the last resort — the walk-out reflexes (burn escape, lava escape, attack's retreat) come first and spend nothing, so set the threshold low and mind how many you have, the reply shows inInventory), quick_heal_threshold (quick-heal below this life fraction), " +
       "pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; " +
-      "\"auto\" = the best weapon by damage per second, the default; " +
+      "\"auto\" = the best weapon by damage per second after the threat's defense, the default; " +
+      "auto never picks an explosive (Grenades, Beenades… hurt the thrower: only a weapon you name may be one), reserved stacks, or a magic weapon without mana for 4 shots (one in use keeps firing while a shot is left, then the next weapon takes over); " +
+      "a yoyo counts as melee with ~8 tiles reach, and a hostile out of a melee weapon's reach (a Fire Imp, a Skeleton Archer) gets a ranged weapon; " +
+      "idle (no task, wait) with a hostile the weapon can hit that the defence doesn't engage (it can't get at you: across a gap, on a roof), it is shot from where you stand (reflex {kind: \"idle_fire\"}); " +
       "without a chosen ammo auto-defend fires the CHEAPEST ammo of the class first (Wooden before Flaming before Jester's Arrows), so boss ammo isn't burned on zombies; " +
       "a chosen ammo is the ONLY ammo it fires: when it runs out it never moves on to other ammo of the class (seen: Wooden Arrows ran out and Flaming Arrows went 197 -> 40 in one trip) but fights with fallback_weapon, else your best melee weapon, " +
       "with a weapon_switch event and a recent event \"auto-defend: Wooden Arrow ran out, using Copper Broadsword\", and goes back to the ammo once you restock (\"… restocked (N), back to …\"); " +

@@ -136,6 +136,100 @@ public class WeaponScoringTests
     }
 }
 
+/// <summary>The automatic weapon choice with the real early-Hardmode kit (seen in real play: auto-defend took the
+/// Laser Rifle without the mana to fire it, then a Grenade that hit the bot for 56).</summary>
+public class AutoWeaponChoiceTests
+{
+    private const int Musket = 0, Laser = 1, HelFire = 2, BeeKeeper = 3, PlatinumBow = 4, Grenade = 5;
+
+    private static WeaponCandidate[] Kit(int mana, int manaMax = 60) => new WeaponCandidate[]
+    {
+        new(Musket, 31 + 7, 36, 36, 0, 4, AutoReuse: false, Channel: false, WeaponStyle.Ranged, 13f, 15f, true),
+        new(Laser, 33, 8, 8, 0, 4, AutoReuse: true, Channel: false, WeaponStyle.Ranged, 15f, 15f, Usable: mana >= 8,
+            ManaCost: 8, Mana: mana, ManaMax: manaMax),
+        new(HelFire, 34, 25, 25, 0, 4, AutoReuse: false, Channel: true, WeaponStyle.Melee, 16f, 8f, true, Yoyo: true),
+        new(BeeKeeper, 30, 20, 20, 0, 4, AutoReuse: true, Channel: false, WeaponStyle.Melee, 0f, 3f, true),
+        new(PlatinumBow, 11 + 13, 23, 23, 0, 4, AutoReuse: false, Channel: false, WeaponStyle.Ranged, 13f, 15f, true, Reserved: true),
+        new(Grenade, 60, 45, 45, 0, 4, AutoReuse: false, Channel: false, WeaponStyle.Ranged, 5.5f, 15f, true, SelfHarm: true),
+    };
+
+    [Fact]
+    public void NeverPicksAnExplosive_EvenAsTheOnlyRanged()
+    {
+        Assert.NotEqual(Grenade, WeaponScoring.Best(Kit(0))?.Slot);
+        Assert.NotEqual(Grenade, WeaponFallback.Pick(Kit(0), prefer: WeaponStyle.Ranged)?.Slot);
+        var onlyGrenade = Kit(0).Where(w => w.Slot == Grenade);
+        Assert.Null(WeaponScoring.Best(onlyGrenade));
+        Assert.False(WeaponScoring.AutoEligible(Kit(0)[Grenade]));
+    }
+
+    [Fact]
+    public void ReservedStacksAreNeverAutoChosen()
+    {
+        Assert.False(WeaponScoring.AutoEligible(Kit(60)[PlatinumBow]));
+        Assert.NotEqual(PlatinumBow, WeaponFallback.Pick(Kit(0).Where(w => w.Slot is PlatinumBow or Musket), prefer: WeaponStyle.Ranged)?.Slot);
+    }
+
+    [Fact]
+    public void NoMana_TakesTheYoyo_NotTheLaser()
+    {
+        Assert.Equal(HelFire, WeaponScoring.Best(Kit(5))?.Slot);
+        // A strategy that needs ranged: the Musket (never the Grenade).
+        Assert.Equal(Musket, WeaponFallback.Pick(Kit(5), prefer: WeaponStyle.Ranged)?.Slot);
+    }
+
+    [Fact]
+    public void MagicNeedsManaForSeveralShotsToBeSwitchedTo_ButKeepsGoingWhileOneShotIsLeft()
+    {
+        // 20 mana = 2 Laser shots: not worth switching to.
+        Assert.Equal(HelFire, WeaponScoring.Best(Kit(20))?.Slot);
+        // ...but the Laser already in use fires them before the switch.
+        Assert.Equal(Laser, WeaponScoring.Best(Kit(20), currentSlot: Laser)?.Slot);
+        // 32 mana (4 shots) or a full bar: the Laser's DPS wins.
+        Assert.Equal(Laser, WeaponScoring.Best(Kit(32))?.Slot);
+        Assert.Equal(Laser, WeaponScoring.Best(Kit(20, manaMax: 20))?.Slot);
+        // Dry: the current Laser can't fire, the next weapon takes over.
+        Assert.Equal(HelFire, WeaponScoring.Best(Kit(4), currentSlot: Laser)?.Slot);
+    }
+
+    [Fact]
+    public void Yoyo_HitsWhileOut_RanksAboveASwordOfTheSameDamage()
+    {
+        var kit = Kit(0);
+        Assert.Equal(34 * 1.04 * 60 / WeaponScoring.YoyoHitTicks, WeaponScoring.Dps(kit[HelFire]), 3);
+        Assert.True(WeaponScoring.Score(kit[HelFire]) > WeaponScoring.Score(kit[BeeKeeper]));
+        Assert.True(WeaponScoring.Score(kit[HelFire]) > WeaponScoring.Score(kit[Musket]));
+    }
+
+    [Fact]
+    public void FarThreat_TakesAWeaponThatReachesIt()
+    {
+        // A Fire Imp 12 tiles off: the yoyo (8 tiles) can't reach it, the Musket can (never the Grenade).
+        Assert.Equal(Musket, WeaponScoring.Best(Kit(0), targetTiles: 12f)?.Slot);
+        Assert.Equal(HelFire, WeaponScoring.Best(Kit(0), targetTiles: 6f)?.Slot);
+        // Nothing reaches: the best weapon anyway.
+        var melee = Kit(0).Where(w => w.Style == WeaponStyle.Melee);
+        Assert.Equal(HelFire, WeaponScoring.Best(melee, targetTiles: 20f)?.Slot);
+    }
+
+    [Fact]
+    public void ExplicitFallbackWeapon_MayStillBeAnExplosive()
+    {
+        // set_reflexes fallback_weapon is the LLM's choice: used as named.
+        Assert.Equal(Grenade, WeaponFallback.PickDefend(Kit(0), fallbackSlot: Grenade)?.Slot);
+        Assert.Equal(HelFire, WeaponFallback.PickDefend(Kit(0))?.Slot);
+    }
+
+    [Fact]
+    public void ArmouredTarget_RanksByDamageThatGetsThrough()
+    {
+        // 40 defense: the Musket's 38 → 18 per hit, the yoyo's 34 → 14; the Laser 33 → 13 but 7.5 shots a second.
+        var kit = Kit(60);
+        Assert.Equal(Laser, WeaponScoring.Best(kit, 40)?.Slot);
+        Assert.Equal(HelFire, WeaponScoring.Best(Kit(0), 40)?.Slot);
+    }
+}
+
 public class CombatStanceTests
 {
     [Theory]

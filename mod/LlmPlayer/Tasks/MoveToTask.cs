@@ -483,8 +483,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     {
         if (!PassingFire) return intent;
         if (intent.UseItem || intent.CursorTile != null || intent.Interact != null || intent.Hook) return intent;
+        // Climbing a rope leaves the hand free too (vanilla lets you use items on a rope): a Black Recluse or a Skeleton
+        // Archer on the way down a shaft is shot at (instance 0 died on a rope descent to both, never firing back).
         if (step is { } st && st.Kind is not (MoveKind.Walk or MoveKind.Jump or MoveKind.StepUp or MoveKind.Fall
-                or MoveKind.DropThrough or MoveKind.Swim)) return intent;
+                or MoveKind.DropThrough or MoveKind.Swim or MoveKind.Climb)) return intent;
         if (Reflexes.PassingTarget(p) is not { } t)
         {
             _passLastUse = false;

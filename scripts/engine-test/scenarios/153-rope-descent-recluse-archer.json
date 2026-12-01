@@ -1,0 +1,280 @@
+{
+ "name": "rope descent of a walled shaft at night with the real Hardmode kit: Black Recluse climbs the shaft wall, Skeleton Archer at the bottom (auto-defend weapon auto)",
+ "why": "instance 0 (Hardmode): Black Recluses (73-106 per hit) on the walls of the descent shaft and a Skeleton Archer (Flaming Arrows 63) killed the bot while move_to rode the rope down, never firing back; and 'idle: attack uptime 0% (hittable 156 ticks, weapon used 0)' in town with the Musket set. Engine before/after: auto-defend engages both (Recluse 'reachable by climb', Archer now a shooter: engaged from 28 tiles); with weapon Musket explicit 1 of 3 runs died (221-275 damage), weapon auto (Laser Rifle while mana lasts, then Musket / Hel-Fire) takes 1-2 hits.",
+ "anchor": {
+  "dx": 1800,
+  "y": 250
+ },
+ "terrain": [
+  {
+   "x1": -30,
+   "y1": -30,
+   "x2": 30,
+   "y2": 70,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 20,
+   "y2": 62,
+   "tile": "Stone"
+  },
+  {
+   "x1": -12,
+   "y1": 0,
+   "x2": 20,
+   "y2": 62,
+   "wall": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 2,
+   "y2": 56,
+   "clear": true
+  },
+  {
+   "x1": 3,
+   "y1": 50,
+   "x2": 16,
+   "y2": 56,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 2,
+   "y2": 56,
+   "wall": "Stone"
+  },
+  {
+   "x1": 3,
+   "y1": 50,
+   "x2": 16,
+   "y2": 56,
+   "wall": "Stone"
+  },
+  {
+   "x1": 3,
+   "y1": 25,
+   "x2": 6,
+   "y2": 28,
+   "clear": true
+  },
+  {
+   "x1": 3,
+   "y1": 25,
+   "x2": 6,
+   "y2": 28,
+   "wall": "Stone"
+  },
+  {
+   "x1": 1,
+   "y1": 0,
+   "x2": 1,
+   "y2": 55,
+   "tile": "Rope"
+  },
+  {
+   "x1": 2,
+   "y1": 4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": 11,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": 18,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": 25,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": 32,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": 39,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": 46,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": 53,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": 52,
+   "tile": "Torches"
+  },
+  {
+   "x1": 10,
+   "y1": 52,
+   "tile": "Torches"
+  },
+  {
+   "x1": 14,
+   "y1": 52,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": 26,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Laser Rifle"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Grenade",
+    "count": 20
+   },
+   {
+    "name": "Pwnhammer"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 200
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 100
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Rope",
+    "count": 100
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Gold Helmet",
+   "Gold Chainmail",
+   "Gold Greaves",
+   "Star Cloak",
+   "Sorcerer Emblem"
+  ],
+  "life_max": 400,
+  "life": 400,
+  "mana_max": 60,
+  "mana": 60,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "x": -4,
+  "y": -1
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "auto",
+    "ammo": "auto",
+    "reserve_ammo": [
+     "Hellfire Arrow"
+    ],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Black Recluse",
+      "x": 0,
+      "y": 40
+     },
+     {
+      "npc": "Skeleton Archer",
+      "x": 13,
+      "y": 56
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 4,
+    "y": 28,
+    "allow_dig": false
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 8,
+    "y": 56,
+    "allow_dig": false
+   },
+   "timeout_s": 90
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 25
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Grenade": 20,
+   "Musket Ball": "<200"
+  },
+  "life_min": 100
+ }
+}

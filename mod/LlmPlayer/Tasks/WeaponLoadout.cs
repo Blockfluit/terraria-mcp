@@ -133,12 +133,13 @@ public sealed class WeaponLoadout
     /// <summary>The weapon to use this tick, or null (then <see cref="StopReason"/> says why, or nothing is usable).</summary>
     /// <param name="applyAmmo">Also put the chosen ammo first now (auto-defend only does that once it fights:
     /// <see cref="ApplyAmmo"/>).</param>
-    public Weapon? Tick(Player p, int targetDefense, bool applyAmmo = true)
+    /// <param name="targetTiles">Auto only: how far the threat is (0 = unknown), so the pick reaches it.</param>
+    public Weapon? Tick(Player p, int targetDefense, bool applyAmmo = true, float targetTiles = 0f)
     {
         StopReason = null;
         Refresh(p);
         var ev = Watch?.Update(AmmoOrder.Count(_slots!, _ammoType)) ?? AmmoWatchEvent.None;
-        var w = _chosen == null ? TickAuto(p, targetDefense) : TickChosen(p, targetDefense);
+        var w = _chosen == null ? TickAuto(p, targetDefense, targetTiles) : TickChosen(p, targetDefense);
         if (ev != AmmoWatchEvent.None) Announce(ev, w);
         if (w != null && applyAmmo && !ApplyAmmo(p))
         {
@@ -206,18 +207,22 @@ public sealed class WeaponLoadout
     /// <summary>Auto-defend's chosen ammo is gone: the switch is announced by <see cref="Announce"/>.</summary>
     private bool AmmoOutAnnounced => Watch is { Out: true };
 
-    private Weapon? TickAuto(Player p, int defense)
+    private Weapon? TickAuto(Player p, int defense, float targetTiles)
     {
         bool unusable = _current != null && !CombatKit.StillUsable(p, _current, Spare);
-        if (_current != null && !unusable && --_age > 0) return Relocate(p, _current);
+        // A threat out of the weapon's reach (the yoyo while a Fire Imp shoots from 12 tiles): look again every few ticks,
+        // not only every second.
+        bool outOfReach = targetTiles > 0f && _current != null && !WeaponScoring.Reaches(_current.Stats, targetTiles) && _age % 10 == 0;
+        if (_current != null && !unusable && !outOfReach && --_age > 0) return Relocate(p, _current);
         var old = _current;
         if (AmmoOutAnnounced)
         {
             // The chosen ammo ran out: never another ammo of its class; the fallback weapon (or the best melee one).
-            var pick = WeaponFallback.PickDefend(CombatKit.Candidates(p, null, Spare), FallbackSlot(p), defense);
+            int cur = old != null ? CombatKit.Locate(p, old.Item) : -1;
+            var pick = WeaponFallback.PickDefend(CombatKit.Candidates(p, null, Spare), FallbackSlot(p), defense, cur);
             _current = pick is { } c ? new Weapon(c.Slot, p.inventory[c.Slot], c) : null;
         }
-        else _current = CombatKit.BestWeapon(p, defense, Strategies.RequiredStyle(Strategy), _ammoClass, spare: Spare);
+        else _current = CombatKit.BestWeapon(p, defense, Strategies.RequiredStyle(Strategy), _ammoClass, spare: Spare, current: old?.Item, targetTiles: targetTiles);
         _age = RecheckTicks;
         // (an item used up or trashed turns to air in place: no name left to report)
         if (unusable && !AmmoOutAnnounced && old != null && !old.Item.IsAir && _current != null && !ReferenceEquals(old.Item, _current.Item))

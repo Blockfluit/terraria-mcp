@@ -209,26 +209,29 @@ public static class WeaponFallback
             : new WeaponDecision(WeaponDecisionKind.Stop, Reason: why + ", and no other usable weapon");
     }
 
-    /// <summary>The best usable weapon of the <paramref name="prefer"/>red style, else the best of any style.</summary>
-    public static WeaponCandidate? Pick(IEnumerable<WeaponCandidate> weapons, int targetDefense = 0, WeaponStyle? prefer = null)
+    /// <summary>The best weapon an automatic choice may take (<see cref="WeaponScoring.AutoEligible"/>) of the
+    /// <paramref name="prefer"/>red style, else the best of any style. <paramref name="currentSlot"/>: the weapon in use.</summary>
+    public static WeaponCandidate? Pick(IEnumerable<WeaponCandidate> weapons, int targetDefense = 0, WeaponStyle? prefer = null,
+        int currentSlot = -1, float targetTiles = 0f)
     {
         var list = weapons as IReadOnlyCollection<WeaponCandidate> ?? weapons.ToList();
-        if (prefer is { } style && WeaponScoring.Best(list.Where(w => w.Style == style), targetDefense) is { } p) return p;
-        return WeaponScoring.Best(list, targetDefense);
+        if (prefer is { } style && WeaponScoring.Best(list.Where(w => w.Style == style), targetDefense, currentSlot, targetTiles) is { } p) return p;
+        return WeaponScoring.Best(list, targetDefense, currentSlot, targetTiles);
     }
 
     /// <summary>
     /// Auto-defend's fallback (its weapon unusable, e.g. the chosen ammo ran out): the LLM's <paramref name="fallbackSlot"/>
-    /// (set_reflexes <c>fallback_weapon</c>) when it is usable, else the best melee weapon (needs no ammo), else the best
-    /// of any style. Null = nothing usable.
+    /// (set_reflexes <c>fallback_weapon</c>, named by the LLM, so any weapon) when it is usable, else the best melee
+    /// weapon (needs no ammo), else the best of any style an automatic choice may take. Null = nothing usable.
     /// </summary>
-    public static WeaponCandidate? PickDefend(IEnumerable<WeaponCandidate> weapons, int fallbackSlot = -1, int targetDefense = 0)
+    public static WeaponCandidate? PickDefend(IEnumerable<WeaponCandidate> weapons, int fallbackSlot = -1, int targetDefense = 0,
+        int currentSlot = -1)
     {
         var list = weapons as IReadOnlyCollection<WeaponCandidate> ?? weapons.ToList();
         if (fallbackSlot >= 0)
             foreach (var w in list)
                 if (w.Slot == fallbackSlot && w.Usable) return w;
-        return Pick(list, targetDefense, WeaponStyle.Melee);
+        return Pick(list, targetDefense, WeaponStyle.Melee, currentSlot);
     }
 
     /// <param name="who">"attack" or "auto-defend": the start of the recent-event line.</param>

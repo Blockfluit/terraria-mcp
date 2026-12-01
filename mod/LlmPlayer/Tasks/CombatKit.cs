@@ -302,10 +302,11 @@ public static class CombatKit
 
     /// <summary>Hostiles that hurt from afar with projectiles (<see cref="ThreatRules.RangedShooterDefendTiles"/>): the
     /// Underworld's Demons and Voodoo Demons (sickles through blocks), Fire Imps (burning spheres), the Goblin Army's
-    /// Archers (arrows: most of the hits in the spawn-camp engine scenario) and the teleporting casters
+    /// Archers (arrows: most of the hits in the spawn-camp engine scenario), the Hardmode caverns' Skeleton Archers
+    /// (Flaming Arrows, 50-70 a hit: one killed the bot on a rope descent in instance 0) and the teleporting casters
     /// (<see cref="IsCaster"/>).</summary>
     public static bool IsShooter(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp or NPCID.GoblinArcher
-        || IsCaster(n);
+        or NPCID.SkeletonArcher || IsCaster(n);
 
     /// <summary>Casters that teleport next to the player and fire through blocks, frail and stopped by any hit: the Goblin
     /// Sorcerer (40 life; a hit cancels its Chaos Ball volley until its next teleport, wiki), the Dungeon's Dark Caster
@@ -320,6 +321,23 @@ public static class CombatKit
 
     /// <summary>Auto-defend's view of the visible hostiles (fair vision): which one to attack, whether one is close
     /// enough to dodge even without a shot, and the ones nearby for the contact forecast.</summary>
+    /// <summary>Distance (tiles) to the nearest visible hostile auto-defend could fight (within its ranged defend
+    /// range), or 0 when there is none: auto-defend's weapon choice takes a weapon that reaches it.</summary>
+    public static float NearestThreatTiles(Player p)
+    {
+        var screen = Visibility.Screen;
+        float best = float.MaxValue;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || IsShotNpc(n) || !TargetRules.IsAttackable(Traits(n))) continue;
+            float d = Offset(p, n).Length();
+            if (d >= best || d > (IsShooter(n) ? ThreatRules.RangedShooterDefendTiles : ThreatRules.RangedDefendTiles)) continue;
+            if (!Visibility.IsEntityVisible(n, screen, p)) continue;
+            best = d;
+        }
+        return best == float.MaxValue ? 0f : best;
+    }
+
     public static DefendView DefendScan(Player p, Weapon w)
     {
         var screen = Visibility.Screen;
@@ -570,14 +588,18 @@ public static class CombatKit
     /// <param name="exclude">Never pick this item (the chosen weapon that just became unusable).</param>
     /// <param name="spare">Auto-defend: ammo item types it must not fire (<see cref="AmmoReserve"/>); a weapon with
     /// nothing else left counts as unusable, and its damage is that of the ammo auto-defend would fire.</param>
+    /// <param name="targetTiles">How far the threat is (0 = unknown): melee that can't reach it loses to any weapon that can.</param>
+    /// <param name="current">The weapon in use (a magic one keeps going while it can fire one shot; switching to one
+    /// needs mana for several: <see cref="WeaponScoring.AutoEligible"/>).</param>
     public static Weapon? BestWeapon(Player p, int targetDefense = 0, WeaponStyle? prefer = null, int useAmmo = 0, Item? exclude = null,
-        IReadOnlyCollection<int>? spare = null)
+        IReadOnlyCollection<int>? spare = null, Item? current = null, float targetTiles = 0f)
     {
         var candidates = Candidates(p, exclude, spare);
+        int cur = current != null ? Locate(p, current) : -1;
         WeaponCandidate? best = null;
         if (useAmmo > 0)
-            best = WeaponFallback.Pick(candidates.Where(c => p.inventory[c.Slot].useAmmo == useAmmo), targetDefense, prefer);
-        best ??= WeaponFallback.Pick(candidates, targetDefense, prefer);
+            best = WeaponFallback.Pick(candidates.Where(c => p.inventory[c.Slot].useAmmo == useAmmo), targetDefense, prefer, cur, targetTiles);
+        best ??= WeaponFallback.Pick(candidates, targetDefense, prefer, cur, targetTiles);
         return best is { } b ? new Weapon(b.Slot, p.inventory[b.Slot], b) : null;
     }
 
@@ -674,10 +696,40 @@ public static class CombatKit
         bool usable = hasAmmo && (it.mana <= 0 || p.CheckMana(it, -1, false, true));
         int damage = p.GetWeaponDamage(it) + (ammo?.damage ?? 0);
         bool melee = it.CountsAsClass(DamageClass.Melee) || IsWhip(it);
-        float reach = melee ? MeleeReach(it) : CombatStance.RangedMaxTiles;
+        bool yoyo = melee && IsYoyo(it);
+        float reach = yoyo ? YoyoReach(it) : melee ? MeleeReach(it) : CombatStance.RangedMaxTiles;
+        // Reserved stacks an automatic choice must not use (auto-defend's spare already counts them out above).
+        var reserved = AmmoReserve.Types;
+        bool isReserved = spare == null && reserved.Count > 0 && hasAmmo
+                          && (it.consumable && reserved.Contains(it.type)
+                              || it.useAmmo > 0 && AmmoOrder.PickSparing(AmmoSlots(p), it.useAmmo, reserved, cheapest: false) < 0);
         return new WeaponCandidate(slot, damage, it.useTime, it.useAnimation, it.reuseDelay, p.GetWeaponCrit(it),
             it.autoReuse, it.channel, melee ? WeaponStyle.Melee : WeaponStyle.Ranged,
-            it.shootSpeed + (ammo?.shootSpeed ?? 0f), reach, usable);
+            it.shootSpeed + (ammo?.shootSpeed ?? 0f), reach, usable,
+            ManaCost: it.mana > 0 ? p.GetManaCost(it) : 0, Mana: p.statMana, ManaMax: p.statManaMax2,
+            SelfHarm: SelfHarming(it, ammo), Reserved: isReserved, Yoyo: yoyo);
+    }
+
+    /// <summary>Does the shot explode where it can hurt the user (thrown Grenades of every kind, Beenades, anything
+    /// in vanilla's explosive set)? Only a weapon the LLM names may be one (attack then keeps it 10+ tiles away).</summary>
+    public static bool SelfHarming(Item it, Item? ammo = null)
+    {
+        int proj = it.shoot;
+        if (proj is ProjectileID.Grenade or ProjectileID.StickyGrenade or ProjectileID.BouncyGrenade
+            or ProjectileID.PartyGirlGrenade or ProjectileID.Beenade) return true;
+        if (it.useAmmo == AmmoID.Rocket) return false; // only tile-safe rockets get this far (Candidate)
+        return IsExplosive(proj) || (ammo != null && IsExplosive(ammo.shoot));
+    }
+
+    private static bool IsYoyo(Item it) =>
+        it.channel && it.shoot > 0 && (ItemID.Sets.Yoyo[it.type]
+            || ContentSamples.ProjectilesByType.TryGetValue(it.shoot, out var proj) && proj.aiStyle == ProjAIStyleID.Yoyo);
+
+    /// <summary>How far a yoyo is fought from: half its string (it follows the cursor out to the full length), 4-8 tiles.</summary>
+    private static float YoyoReach(Item it)
+    {
+        float rangePx = it.shoot < ProjectileID.Sets.YoyosMaximumRange.Length ? ProjectileID.Sets.YoyosMaximumRange[it.shoot] : 0f;
+        return Math.Clamp(rangePx / 16f * 0.5f, 4f, 8f);
     }
 
     /// <summary>

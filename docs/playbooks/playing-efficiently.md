@@ -29,8 +29,10 @@ rule below cost time or a life once. Read this before every play session, togeth
 
 ## Before a trip
 - Put coins and valuables you don't need into a town chest: a death drops coins (Classic keeps items).
-- Check `set_reflexes`: auto-defend on, weapon "Musket", ammo "Musket Ball", `reserve_ammo` for boss ammo (Hellfire,
-  Jester's), `fallback_weapon`, `quick_heal_threshold` 0.5 (0.75 while bridge-building in the Underworld),
+- Check `set_reflexes`: auto-defend on, weapon "auto" from Hardmode on (it ranks by damage after the threat's defense,
+  never throws explosives, uses magic only with mana for 4 shots; the Musket alone lost 1 of 3 engine rope descents to a
+  Black Recluse, auto none), "Musket" + "Musket Ball" before; `reserve_ammo` for boss ammo and thrown boss weapons
+  (Hellfire, Jester's, Beenades, Grenades), `fallback_weapon`, `quick_heal_threshold` 0.5 (0.75 while bridge-building in the Underworld),
   `trash_when_full` for Dirt/Mud/Clay/Silt/Cobweb/Sandstone/Ash (not Acorn, not boss items), `on_respawn` = ONE
   `move_to` step out of the spawn house with `defend:false` (never a plan that switches auto-defend off).
   Re-check after every death or reload.

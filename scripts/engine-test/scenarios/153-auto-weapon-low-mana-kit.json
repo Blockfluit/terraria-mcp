@@ -1,0 +1,67 @@
+{
+ "name": "auto-defend weapon auto with the early-Hardmode kit: 5/60 mana, Grenades, Musket, Hel-Fire (Fire Imp at range + Zombies, 45 s)",
+ "why": "real play (Hardmode start): set_reflexes weapon auto took the Laser Rifle without the mana to fire it, then a Grenade that hit the bot for 56. Auto must never throw explosives, skip magic without mana for several shots, and shoot a far shooter with a weapon that reaches it (the Musket), the yoyo for close ones.",
+ "anchor": {
+  "dx": 1400,
+  "y": 250
+ },
+ "terrain": [
+  { "x1": -42, "y1": -30, "x2": 42, "y2": 10, "tile": "LihzahrdBrick" },
+  { "x1": -40, "y1": -28, "x2": 40, "y2": 8, "clear": true },
+  { "x1": -40, "y1": 1, "x2": 40, "y2": 8, "tile": "Stone" }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "items": [
+   { "name": "Musket" },
+   { "name": "Laser Rifle" },
+   { "name": "Hel-Fire" },
+   { "name": "Bee Keeper" },
+   { "name": "Platinum Bow" },
+   { "name": "Grenade", "count": 20 },
+   { "name": "Pwnhammer" },
+   { "name": "Nightmare Pickaxe" },
+   { "name": "Musket Ball", "count": 200 },
+   { "name": "Hellfire Arrow", "count": 100 },
+   { "name": "Lesser Healing Potion", "count": 10 }
+  ],
+  "wear": [ "Gold Helmet", "Gold Chainmail", "Gold Greaves", "Star Cloak", "Sorcerer Emblem" ],
+  "life_max": 400,
+  "life": 400,
+  "mana_max": 60,
+  "mana": 5,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "x": -1,
+  "y": 0
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": { "auto_defend": true, "quick_heal_threshold": 0.5, "weapon": "auto", "ammo": "auto", "reserve_ammo": ["Hellfire Arrow"] }
+  },
+  {
+   "method": "dev_setup",
+   "params": { "spawn": [ { "npc": "Fire Imp", "x": 14, "y": 0 } ] },
+   "wait": false
+  },
+  { "method": "wait", "params": { "seconds": 15 }, "timeout_s": 25 },
+  {
+   "method": "dev_setup",
+   "params": { "spawn": [ { "npc": "Zombie", "x": -24, "y": 0 }, { "npc": "Zombie", "x": 26, "y": 0 } ] },
+   "wait": false
+  },
+  { "method": "wait", "params": { "seconds": 30 }, "timeout_s": 40 }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": { "Grenade": 20, "Musket Ball": "<200", "Hellfire Arrow": 100 },
+  "recent_excludes": [ "Grenade" ]
+ }
+}
