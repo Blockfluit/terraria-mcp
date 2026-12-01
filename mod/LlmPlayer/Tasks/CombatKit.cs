@@ -662,6 +662,8 @@ public static class CombatKit
     {
         var it = p.inventory[slot];
         if (!IsWeapon(it)) return null;
+        // Auto-defend (spare set) never throws a reserved thrown weapon (set_reflexes reserve_ammo: Beenades kept for a boss).
+        if (spare != null && it.consumable && AmmoReserve.Types.Contains(it.type)) return null;
 
         Item? ammo = it.useAmmo <= 0 ? null : spare != null ? SparingAmmo(p, it, spare) ?? p.ChooseAmmo(it) : p.ChooseAmmo(it);
         if (ammo != null && IsExplosive(ammo.shoot) && !SafeRocket(ammo.type)) return null;

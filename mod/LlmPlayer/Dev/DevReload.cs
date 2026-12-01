@@ -30,6 +30,18 @@ public static class DevCommands
 {
     private static volatile bool _exiting;
 
+    private static object ViewStatus()
+    {
+        var (w, h) = Observe.Visibility.WorldViewPx;
+        var o = Observe.Visibility.ScreenOverride;
+        return new
+        {
+            Main.screenWidth, Main.screenHeight, DrawnZoom = Main.GameViewMatrix?.Zoom.X, Main.GameZoomTarget,
+            Zoom = Observe.Visibility.Zoom, WorldViewW = w, WorldViewH = h, TilesAcross = w / 16f,
+            Override = o is { } ov ? $"{ov.W}x{ov.H} zoom {ov.ZoomTarget}" : null,
+        };
+    }
+
     public static void Register()
     {
         CommandRouter.Register("dev_save_and_exit", SaveAndExit, isAction: false, requiresWorld: false);
@@ -49,6 +61,8 @@ public static class DevCommands
             World = InWorld && FastDevSystem.Gate().Allowed
                 ? new { SpawnX = Main.spawnTileX, SpawnY = Main.spawnTileY, Main.maxTilesX, Main.maxTilesY, WorldSurface = (int)Main.worldSurface }
                 : null,
+            // The window, the zoom and the world view fair vision uses (tiles across = WorldViewW / 16).
+            View = InWorld ? ViewStatus() : null,
             // Test instances only: the steps the running walk still has to follow (navigation debugging).
             Path = InWorld && FastDevSystem.Gate().Allowed && PathOverlayState.Follower is { } f
                 ? f.Remaining.Take(16).Select(s => $"{s.Kind}({s.Pos.X},{s.Pos.Y})" + (s.WorkTile is { } w ? $"w({w.X},{w.Y})" : "")).ToArray()

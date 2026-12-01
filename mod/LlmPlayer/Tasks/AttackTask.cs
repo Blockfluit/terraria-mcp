@@ -593,6 +593,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// </summary>
     private EnemyMotion? _bossSeen;
 
+    /// <summary>The Wall of Flesh's last sighting, kept across attacks (a weapon switch starts a new attack while the
+    /// wall may be just off screen): what the player remembers, never its real position.</summary>
+    internal static (int Id, int Type, uint Tick, EnemyMotion Motion)? WallSighting;
+
+    private const uint WallMemoryTicks = 60 * 60;
+
     private GameTaskStatus TickBoss(GameCtx ctx)
     {
         var p = ctx.Player;
@@ -632,11 +638,19 @@ public sealed class AttackTask : IGameTask<GameCtx>
             foreach (var seg in segs)
                 if (seg.D < best) { best = seg.D; nearestSeg = seg.M; }
         }
+        if (_isWall && !visible && _bossSeen == null && WallSighting is { } ws && ws.Id == _id && ws.Type == npc.type
+            && Main.GameUpdateCount - ws.Tick < WallMemoryTicks)
+        {
+            // The wall was seen by an earlier attack (a weapon switch): the player remembers where it was.
+            _bossSeen = ws.Motion;
+            _lastSeen = ws.Tick;
+        }
         if (visible)
         {
             _lastSeen = Main.GameUpdateCount;
             _headSeen = (EntityReader.TileOf(npc).X, EntityReader.TileOf(npc).Y, Main.GameUpdateCount);
             _bossSeen = WormMotion(npc);
+            if (_isWall) WallSighting = (_id, npc.type, Main.GameUpdateCount, _bossSeen.Value);
         }
         else if (nearestSeg is { } ns0)
         {
@@ -647,8 +661,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Fair vision: out of sight, use where it was last seen (carried along its velocity), never its real position.
         // Never seen yet (attack right after the summon item: it spawns off screen and flies in): nothing is known about
         // where it is, so the fight stands ready (hold, dodging the hostiles and shots in view) until it shows up.
-        bool awaiting = !visible && _bossSeen == null && !pillarKnown && !_isWall && nearestSeg == null;
-        if (awaiting && Main.GameUpdateCount - _targetSince > AwaitBossTicks)
+        // The Wall of Flesh never seen yet (attack right after the doll, or it left the screen before this attack): it
+        // comes at the player, so the fight stands ready until it shows up, however long that takes.
+        bool awaiting = !visible && _bossSeen == null && !pillarKnown && nearestSeg == null;
+        if (awaiting && !_isWall && Main.GameUpdateCount - _targetSince > AwaitBossTicks)
             return Finish(ctx, GameTaskStatus.Failed, $"{_targetName} did not come into view within {AwaitBossTicks / 60} s "
                 + "(it is alive: get_state lists it; it may be far away or behind terrain: go toward it, then attack again)");
         var bossMotion = visible || pillarKnown ? WormMotion(npc)
@@ -734,8 +750,17 @@ public sealed class AttackTask : IGameTask<GameCtx>
         float keep = _isWall ? Math.Clamp(_keepGiven ?? WallRunner.DefaultGap, Strategies.MinKeepTiles, WallMaxKeep) : _keep;
         // The Lunatic Cultist: to its ritual (the far side of the real one), or to look for it when it went out of sight.
         MoveGoal? goal = _isCultist ? CultistGoal(p, npc, visible) : null;
+        // The Wall of Flesh run keeps the wall inside the view: how far the screen reaches either side of the player.
+        float? sightL = null, sightR = null;
+        if (_isWall)
+        {
+            float pcxT = p.Center.X / 16f;
+            sightL = pcxT - screen.Left;
+            sightR = screen.Right + 1f - pcxT;
+        }
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, floorFight ? _fightArena ?? _arena : _arena, bossMotion, others, w.Style, w.Reach, visible, los,
-            awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal));
+            awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
+            SightLeft: sightL, SightRight: sightR));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
         PlayMetricsHost.NoteEvasion(d.DodgeStarted, d.Evading);
@@ -952,7 +977,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
             + (floorFight && _holesWarning != null ? $"HOLES in the arena floor (fighting on x{_fightArena?.X1}-{_fightArena?.X2} only)! " : "")
             + (climb != null ? _isWall ? $"OBSTACLE on the bridge row (going round it to {_bypassGoal})! " : $"OFF THE FLOOR (walking to {_climbGoal})! " : "")
             + $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax})"
-            + (awaiting ? $", not in view yet (ready; waiting up to {AwaitBossTicks / 60} s, {(Main.GameUpdateCount - _targetSince) / 60} s so far)"
+            + (awaiting && _isWall ? $", not in view yet (standing ready until it comes into view, {(Main.GameUpdateCount - _targetSince) / 60} s so far)"
+               : awaiting ? $", not in view yet (ready; waiting up to {AwaitBossTicks / 60} s, {(Main.GameUpdateCount - _targetSince) / 60} s so far)"
                : $", {d.DistTiles:0} tiles" + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)"))
             + $", {_loadout.Label(p)}" + (ammo is { } a ? $" ({a} ammo)" : "") + $", {Strategies.Name(strategy)}"
             + (_isWorm && aimAt.realLife == npc.whoAmI ? $", shooting a {SegmentName(aimAt)} ({segs?.Count ?? 0} segments in sight)"

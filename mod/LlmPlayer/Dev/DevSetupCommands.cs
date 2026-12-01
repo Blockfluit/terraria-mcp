@@ -188,6 +188,24 @@ public static class DevSetupCommands
             Main.refreshMap = true;
         }
 
+        // The window fair vision assumes (engine tests: instance 0's real window, so the Wall of Flesh leaves the screen
+        // where it does for the real player): {width, height, zoom?}, or "window" for this instance's own window.
+        if (Params.Has(p, "screen"))
+        {
+            var sc = p.GetProperty("screen");
+            if (sc.ValueKind == JsonValueKind.Object)
+            {
+                int sw = Params.Int(sc, "width"), sh = Params.Int(sc, "height");
+                float sz = Params.Has(sc, "zoom") ? Params.Float(sc, "zoom") : 1f;
+                if (sw < 320 || sh < 240 || sw > 8192 || sh > 8192 || !float.IsFinite(sz) || sz < 1f || sz > 2f)
+                    throw new CommandError(ErrorCodes.BadParams, "screen: width 320..8192, height 240..8192, zoom 1..2");
+                Observe.Visibility.ScreenOverride = (sw, sh, sz);
+            }
+            else if (sc.ValueKind is JsonValueKind.Null || sc.ValueKind == JsonValueKind.String && sc.GetString() == "window")
+                Observe.Visibility.ScreenOverride = null;
+            else throw new CommandError(ErrorCodes.BadParams, "screen must be {width, height, zoom?} or \"window\"");
+        }
+
         // Take a rectangle off the vanilla map again (what the session remembers having seen, SeenTiles, stays): a target
         // shown earlier that never got onto the map, for the "seen before, not in view" scenarios. After reveal_map.
         if (Params.Has(p, "unreveal_map") && p.GetProperty("unreveal_map") is { ValueKind: JsonValueKind.Object } uv)
@@ -412,6 +430,8 @@ public static class DevSetupCommands
             Invasion = Main.invasionType > 0 ? new { Main.invasionType, Main.invasionSize, Main.invasionSizeStart, Main.invasionX } : null,
             Position = new { X = sx, Y = sy },
             Life = pl.statLife,
+            // What fair vision sees: tiles across the world view (the window at the game zoom, or dev_setup screen).
+            ViewTilesAcross = MathF.Round(Observe.Visibility.WorldViewPx.W / 16f, 1),
         };
     }
 

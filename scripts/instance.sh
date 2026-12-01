@@ -218,8 +218,9 @@ copy_settings() {
   # the engine tests: at 1024x640 goals 40+ tiles away were off-screen and "goal_not_standable". With rendering off
   # the size costs nothing.
   if [[ -z "$RES" ]]; then
-    RES="$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1])); print(f"{c.get(\"DisplayWidth\",1920)}x{c.get(\"DisplayHeight\",1080)}")' "$MAIN_SAVE/config.json" 2>/dev/null || echo 1920x1080)"
+    RES="$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1],encoding="utf-8-sig")); print(f"{c.get(\"DisplayWidth\",1920)}x{c.get(\"DisplayHeight\",1080)}")' "$MAIN_SAVE/config.json" 2>/dev/null || echo 1920x1080)"
   fi
+  log "screen ${RES} (fair vision sees what a window of that size shows)"
   python3 -I - "$MAIN_SAVE/config.json" "$IDIR/config.json" "${RES%x*}" "${RES#*x}" <<'EOF'
 import json, os, sys
 src, dst, w, h = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
