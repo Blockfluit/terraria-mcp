@@ -86,8 +86,9 @@ const cases = [
 ];
 const terr = terrain();
 for (const c of cases) {
-  const expect = { task: c.task ?? "succeeded", alive: true, breath_full: true, recent_excludes: "searched 1 nodes" };
-  if (c.near) expect.near = { x: c.near.x, y: c.near.y, tol: 2 };
+  const expect = { task: c.task ?? "succeeded", alive: true, recent_excludes: "searched 1 nodes" };
+  // Walks end standing in air; a short mine/dig may end while the breath is still refilling (3 per tick).
+  if (c.near) Object.assign(expect, { near: { x: c.near.x, y: c.near.y, tol: 2 }, breath_full: true });
   const sc = {
     name: c.name, why, anchor: { dx: 1500, y: 300 }, terrain: terr,
     setup: c.dark ? { ...setup(BODY, c.items), reveal_map: undefined } : setup(BODY, c.items), settle_s: 2, print_result: true, print_metrics: true,
