@@ -1258,7 +1258,11 @@ rule below cost time or a life once. Read this before every play session, togeth
   `trash_when_full` for Dirt/Mud/Clay/Silt/Cobweb/Sandstone/Ash (not Acorn, not boss items), `on_respawn` = ONE
   `move_to` step out of the spawn house with `defend:false` (never a plan that switches auto-defend off).
   Re-check after every death or reload.
-- Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`).
+- Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`). An "inventory full, not picked up" note
+  lists each left drop's value and rarity next to your cheapest stacks: trash one of those when the drop is worth more.
+  Digging leaves dug junk lying once only 2 slots are free; keep one stack of Stone/Mud you build with so it keeps stacking.
+- `chop_tree` replants an Acorn after each tree (keep a few Acorns); herb seeds go with `place` on the tile above grass,
+  a Clay Pot or a Planter Box.
 - Carry torches, platforms, rope, a pickaxe, an axe (`chop_tree` needs one), potions.
 - Keep 30+ cheap ammo (Musket Balls / Wooden Arrows, not in `reserve_ammo`) with the gun or bow: move_to shoots web-hung
   shafts and the webs beside a rope clear before sinking through them (a pickaxe cuts one web per swing; result `webShots`).
