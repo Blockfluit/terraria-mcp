@@ -1425,6 +1425,7 @@ public static class Pathfinder
                 if (HookSim.Shoot(g, cx, cy, c.Aim, hook, out int flight, hanging ? _phys : null) is not { } latch) continue;
                 if (_hookSeen.Contains(latch)) continue;
                 _hookSeen.Add(latch);
+                if (_o.AvoidLatches is { } bad && bad.Contains(latch)) continue;
                 pulls++;
                 _hookSims++;
                 // Thrown from a hang the old latch lets go at once: the body falls while the new hook flies.
@@ -1435,6 +1436,15 @@ public static class Pathfinder
                     (px, py) = fell;
                 }
                 if (HookSim.Pull(g, px, py, latch, hook) is not { } rest) continue;
+                // From a planned hang (not the body's real one): the body will rest up to a pixel off it, and a shot that
+                // only holds from the exact spot is refused there ("the throw from this hang wouldn't hold", seen in
+                // game hanging at (4001,2147): the walk failed four such throws in a row). Keep only shots that still
+                // reach the same tile from there, with the aim the ride corrects to.
+                if (hanging && ni != 0)
+                {
+                    _hookSims += 4;
+                    if (!HookSim.HoldsFromSlackHang(g, sx, sy, c.Aim, latch, hook, _phys)) continue;
+                }
                 float ddx = latch.X * 16 + 8 - cx, ddy = latch.Y * 16 + 8 - cy, dist = MathF.Sqrt(ddx * ddx + ddy * ddy) / 16f;
                 bool added = false;
                 if (IsLip(latch.X, latch.Y, cx, out int ls))

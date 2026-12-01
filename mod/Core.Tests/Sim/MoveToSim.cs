@@ -298,7 +298,7 @@ public sealed class MoveToSim
             case FollowerStatus.NeedsReplan:
                 bool progressed = _stepsAtPlan - _follower.RemainingSteps > 0;
                 string what = o.Status == FollowerStatus.Stuck ? "stuck" : "path changed";
-                string failure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}";
+                string failure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}" + (_follower.RideFailure is { } ride ? $" ({ride})" : "") + (_follower.HookFailure is { } hf ? $" ({hf})" : "");
                 Events.Add($"{failure} (player {here})");
                 _log?.Invoke($"t={_sim.Ticks} {failure} from {here}");
                 var failedMove = FailedMoves.Of(_follower.StepFrom, _follower.Remaining);
@@ -400,7 +400,8 @@ public sealed class MoveToSim
             ? _options with { StartHook = latched, StartLeftPx = _sim.X, StartTopPx = _sim.Y } : _options;
         var job = new PlanJob(here, target, profile,
             opts with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet,
-                AvoidMoves = Keep ? _failedMoves.Penalties() : null, AvoidStands = Keep ? _failedMoves.StandPenalties() : null }, hint);
+                AvoidMoves = Keep ? _failedMoves.Penalties() : null, AvoidStands = Keep ? _failedMoves.StandPenalties() : null,
+                AvoidLatches = Keep ? _failedMoves.BadLatches() : null }, hint);
         Plans++;
         while (!job.Step(_view)) Thread.Yield();
         // In game the job copies its window over several ticks (the player holds still), then the result is picked up

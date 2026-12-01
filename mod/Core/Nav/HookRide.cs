@@ -10,11 +10,13 @@ public enum HookRideStatus { Riding, Done, Failed, Elsewhere }
 /// onto the stand (Hook). Pure: the game glue presses the grapple key (vanilla QuickGrapple throws the equipped hook at
 /// the cursor) and reports the hook's state.
 /// <list type="number">
-/// <item>Set: standing, centred and still at the step's source (the shot was planned from that stance); or hanging at
-/// rest on the hook the plan hooks on from.</item>
+/// <item>Set: standing, centred and still at the step's source (the shot was planned from that stance; standing with
+/// the hook still latched, it lets go first); or hanging at rest on the hook the plan hooks on from, the aim corrected
+/// for where the body really hangs (<see cref="HoldingAim"/>).</item>
 /// <item>Throw: the grapple key for a tick, the cursor on the tile. A single hook lets go of the old latch at once, so
 /// from a hang the body falls while the new hook flies (the planner counted that fall).</item>
-/// <item>Latched on another tile than planned: Elsewhere (the walk plans on from where it hangs). Hanging somewhere
+/// <item>Latched on another tile than planned: Elsewhere once the pull has left the body at rest (the walk plans on
+/// from where it hangs). Hanging somewhere
 /// else than planned at the pull's end, or (checked with <see cref="HookSim"/> from exactly where the body hangs) a
 /// throw or a jump off that wouldn't hold: Failed, still hanging (the move is remembered as failed and the walk plans
 /// on from the hang). It never lets go by itself. Not latched after the hook came back: one more
@@ -39,7 +41,7 @@ public sealed class HookRide
     private readonly HookStats? _stats;
     private Phase _phase = Phase.Set;
     private int _ticks, _throws, _still;
-    private bool _offHeld;
+    private bool _offHeld, _letGoHeld;
 
     public string? Failure { get; private set; }
     public int Throws => _throws;
@@ -67,14 +69,13 @@ public sealed class HookRide
         _brake = phys.RunSlowdown / PlayerPhysics.TilePx;
     }
 
-    /// <summary>Thrown from the hang at this hitbox, the hook latches the planned tile and the pull from where the body
-    /// has fallen to by then comes to rest.</summary>
-    private bool ThrowHolds(ITileGrid g, float x, float y)
-    {
-        float cx = x + PlayerPhysics.HitboxWidthPx / 2f, cy = y + PlayerPhysics.HitboxHeightPx / 2f;
-        if (HookSim.Shoot(g, cx, cy, _aim, _stats!, out int flight, _phys) != _latch) return false;
-        return HookSim.Drop(g, x, y, flight + 1, _phys) is { } fell && HookSim.Pull(g, fell.X, fell.Y, _latch, _stats!) != null;
-    }
+    /// <summary>An aim that, thrown from exactly where the body hangs, latches the planned tile and holds
+    /// (<see cref="HookSim.AimFromHang"/>). Null when none does.</summary>
+    public TilePoint? HoldingAim(ITileGrid g, float x, float y) => HookSim.AimFromHang(g, x, y, _aim, _latch, _stats!, _phys);
+
+    /// <summary>The hitbox at (x, y) px rests on a floor (a tick of free fall doesn't move it). Not
+    /// <see cref="PlayerKinematics.OnGround"/>: a body hanging at rest on its hook has no vertical speed either.</summary>
+    private bool Standing(ITileGrid g, float x, float y) => HookSim.Drop(g, x, y, 1, _phys) is { } d && d.Y - y < 0.01f;
 
     private HookRideStatus Fail(string why)
     {
@@ -90,19 +91,30 @@ public sealed class HookRide
         switch (_phase)
         {
             case Phase.Set:
-                if (hook.Latched)
+                if (hook.Latched && Standing(grid, leftPx, topPx))
+                {
+                    // Standing with the hook still out (a pull that ended on a floor or slope, a hook move that stopped
+                    // early): the shot was planned from the stand, and vanilla doesn't run while grappled. Let go (a
+                    // fresh jump press; at rest it also hops), then get set on the stand as usual.
+                    intent.Jump = !_letGoHeld;
+                    _letGoHeld = intent.Jump;
+                }
+                else if (hook.Latched)
                 {
                     if (still && ++_still >= 2)
                     {
                         // Letting go of this latch for the throw: only when, from exactly where the body hangs, the
                         // throw latches the planned tile and the pull (after the fall while it flies) ends well. A
-                        // body a few pixels off the planned hang could miss, and a miss here is a free fall.
-                        if (_stats == null || !ThrowHolds(grid, leftPx, topPx)) return Fail("the throw from this hang wouldn't hold");
+                        // body a few pixels off the planned hang aims a little differently (HoldingAim); a miss here
+                        // is a free fall.
+                        if (_stats == null || HoldingAim(grid, leftPx, topPx) is not { } aim) return Fail("the throw from this hang wouldn't hold");
+                        _aim = aim;
                         _phase = Phase.Throw;
                     }
                 }
                 else if (k.OnGround)
                 {
+                    _letGoHeld = false;
                     float tx = _from.X + PlayerPhysics.CenterOffset;
                     if (MathF.Abs(k.X - tx) <= SetTolerance && still) _phase = Phase.Throw;
                     else
@@ -136,7 +148,6 @@ public sealed class HookRide
                 intent.CursorTile = _aim;
                 if (hook.Latched)
                 {
-                    if (hook.Tile != _latch) return HookRideStatus.Elsewhere;
                     _phase = Phase.Pull;
                     _ticks = 0;
                     return HookRideStatus.Riding;
@@ -153,8 +164,14 @@ public sealed class HookRide
 
             case Phase.Pull:
                 if (!hook.Latched) return Fail("the hook let go during the pull");
-                if (hook.Tile != _latch) return HookRideStatus.Elsewhere;
                 _still = still ? _still + 1 : 0;
+                if (hook.Tile != _latch)
+                {
+                    // Latched another tile: the walk plans on from the hang, once the pull has left the body at rest
+                    // (a plan made from a body still on its way plans the next shot from where it isn't, and that
+                    // shot is then refused from where the body stops).
+                    return _still >= 2 || _ticks > HookSim.MaxPullTicks + 30 ? HookRideStatus.Elsewhere : HookRideStatus.Riding;
+                }
                 if (_still < 2)
                     return _ticks > HookSim.MaxPullTicks + 30 ? Fail("the pull never came to rest") : HookRideStatus.Riding;
                 if (!_toStand)

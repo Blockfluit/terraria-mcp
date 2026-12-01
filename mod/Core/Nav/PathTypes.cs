@@ -41,6 +41,8 @@ public readonly record struct PathStep(TilePoint Pos, MoveKind Kind, TilePoint? 
 /// <param name="StartHook">The start hangs on a hook latched to this tile (a replan in mid-climb), with its hitbox's
 /// top-left at (<paramref name="StartLeftPx"/>, <paramref name="StartTopPx"/>) px: the plan may hook on from there, or
 /// let go where the fall is safe.</param>
+/// <param name="AvoidLatches">Tiles a hook move latching them failed this walk (<see cref="FailedMoves"/>): no hook move
+/// latches them again.</param>
 /// <param name="DigPenalty">Multiplies the cost of digging a tile (>= 1): walks that would rather go around, e.g.
 /// explore_caves' legs (a tile takes ~10x as long to dig as to walk; at 1 its walks spent ~45% of the time digging).</param>
 /// <param name="DigUnknown">Unknown tiles count as rock the pickaxe can dig (and stand on): the worst case for cost, and
@@ -65,6 +67,7 @@ public sealed record PathOptions(
     IReadOnlyDictionary<TilePoint, float>? AvoidStands = null,
     bool AllowHook = true,
     TilePoint? StartHook = null,
+    IReadOnlySet<TilePoint>? AvoidLatches = null,
     float StartLeftPx = 0f,
     float StartTopPx = 0f,
     IReadOnlyList<TileRect>? NoBuild = null,
