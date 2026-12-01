@@ -240,14 +240,13 @@ public static class NearbyThreats
 /// ground close under the platforms lets the whole worm hunt the player from below. Engine, the real 400-life kit
 /// (Cobalt Repeater + Unholy Arrows, Ironskin/Regeneration/Endurance/Archery/Swiftness), 3 platform rows 360 wide, 5 runs
 /// each (scenario 169): rows ~13 tiles above the ground lost every fight (the bot ended up on the ground under them,
-/// dead within 60-360 s); a flat stone floor ~60 tiles below: no kill in 10 (9-47% left at dawn); ~72 tiles of open air
-/// below won 4 of 5 (~7 min, the fifth at 5% at dawn).
-/// A solid floor instead of the bottom row kept the bot alive all night but never killed it (31-53% left).
+/// dead within 60-360 s, 7-21 body hits a fight); ~43 tiles above: no death (21% left at dawn); ~72 above: no death
+/// (12% left; the Titanium Repeater killed it 4 of 5 there).
 /// </summary>
 public static class WormArena
 {
-    /// <summary>Open rows wanted under the stand: 13 and ~60 never killed it, ~72 won 4 of 5.</summary>
-    public const int MinAirBelow = 70;
+    /// <summary>Open rows wanted under the stand: 13 was fatal every time, 43 and 72 never.</summary>
+    public const int MinAirBelow = 40;
 
     /// <summary>How far down <see cref="AirBelow"/> looks.</summary>
     public const int ScanDepth = 80;
@@ -279,7 +278,7 @@ public static class WormArena
         airRows is { } r && r < MinAirBelow
             ? $"LOW ARENA for the Destroyer: the ground is only {r} rows under you. Its segments fly freely through blocks and "
               + "only fall through open air, so near the ground the whole worm hunts you from below (engine, same kit: rows ~13 "
-              + "above the ground lost 5 of 5, ~60 above a floor never killed it, ~72 above won 4 of 5). Build the platform rows 75+ "
-              + "tiles above the ground with open air under them, then summon there"
+              + "above the ground lost 5 of 5, 43 and 72 above no death in 10). Build the platform rows 50+ tiles above the "
+              + "ground with open air under them, then summon there"
             : null;
 }

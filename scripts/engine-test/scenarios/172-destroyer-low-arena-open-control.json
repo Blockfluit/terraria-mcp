@@ -1,0 +1,82 @@
+{
+ "name": "Destroyer low-arena warning: open air under the platform row (control)",
+ "why": "control for 172-destroyer-low-arena-warns: nothing solid seen under the row, so no LOW ARENA warning",
+ "anchor": {
+  "dx": -2300,
+  "below_surface": -320
+ },
+ "terrain": [
+  {
+   "x1": -20,
+   "y1": -40,
+   "x2": 140,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 120,
+   "y2": 0,
+   "tile": "Platforms"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 60,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Cobalt Repeater"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "wear": [
+   "Cobalt Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings"
+  ],
+  "clear_buffs": true,
+  "time": "19:45",
+  "hardmode": true,
+  "god": true,
+  "no_spawns": true,
+  "boss": "The Destroyer",
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  }
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Cobalt Repeater",
+    "ammo": "Unholy Arrow",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 118
+    }
+   },
+   "run_s": 6
+  }
+ ],
+ "expect": {
+  "recent_excludes": "LOW ARENA"
+ }
+}

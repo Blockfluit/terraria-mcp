@@ -5,6 +5,14 @@ Measured in test instance 2 (throwaway world copy, `dev_setup hardmode`, drawing
 `scripts/engine-test/scenarios/65-twins-flat-rows.json` (the file holds the last round's variants); the arena is
 built in the sky. Only one loadout has won so far, and it needs gear the character doesn't have yet (wings).
 
+## The real kit (2026-12): not yet
+
+Quick check at instance 0's window (1363x1360) with the real character (400 life, Cobalt Helmet + Titanium
+Breastplate/Leggings, Hermes Boots + Cloud in a Bottle, no wings, all five potion buffs), this arena, `kite 28,
+spazmatism_first`, 3 runs each (`scripts/engine-test/scenarios/170-twins-real-kit.json`): Cobalt Repeater + Unholy
+0 of 3 (dead after 124-153 s, Spazmatism at ~35%), Laser Rifle 0 of 3 (101-118 s, ~30%). Spazmatism's dashes did most
+of it. Wings first, as below; see [destroyer.md](destroyer.md) for the first mechanical boss with this kit.
+
 ## TL;DR
 
 - On foot the Twins kill this character in ~50 s whatever the weapon or strategy: **Spazmatism's dashes** (and

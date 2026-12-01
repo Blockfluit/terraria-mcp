@@ -21,7 +21,7 @@ Character going in (see [gear-plan.md](gear-plan.md)): ranged (Musket, Platinum 
 | 6 | **Adamantite or Titanium**: needs the tier-2 pick (Mythril Pickaxe 150 / Orichalcum); **Adamantite/Titanium Forge** = **a Hellforge item** + 30 ore (Mythril Anvil); bars 4 ore | the best pre-mech armour: Titanium ranged set 49 defense, Adamantite 36 (engine). The Hellforge comes from an Underworld ruin: `mine {x, y, allow_station: true}` then `pick_up_items` (pick power 65 down there) |
 | 7 | **Armour**: ranged helmet (Mask/Hat) + breastplate + leggings of the best tier | Cobalt 23, Mythril 27, Palladium 32, Adamantite 36, Titanium 49 defense (engine, set bonus included) |
 | 8 | **Souls of Night** (and Light) from underground Corruption (Hallow) enemies, hardmode | the summons; Soul of Night also Demon Wings |
-| 9 | **Daedalus Stormbow** (Hallowed Mimic, 1 in 5) if one shows up | the Destroyer weapon: in the engine nothing else the character can get before a mechanical boss came close ([bosses/destroyer.md](bosses/destroyer.md), "Without a Stormbow"); without one, do the Twins first |
+| 9 | **Daedalus Stormbow** (Hallowed Mimic, 1 in 5) if one shows up | the fastest Destroyer weapon; not required: the real kit's plan is a Titanium Repeater + Unholy Arrows (Arms Dealer, 40 copper in Hardmode) + potion buffs on sky rows 50+ tiles above the ground ([bosses/destroyer.md](bosses/destroyer.md)) |
 | 10 | **Wings**: **Fairy Wings** (20 Soul of Flight + 99 Pixie Dust; Angel/Demon = 10 Feather + 20 Soul of Flight + 15 Soul of Light/Night), Mythril Anvil; Souls of Flight from Wyverns on a sky floor at night | mobility: the Twins lost every fight on foot; [the route below](#wings-boots-hallowed-and-chlorophyte-gear-the-route) (sky staircase, Wyvern farm, Goblin Army for Rocket Boots) |
 | 11 | **Greater Healing Potions** (3 Bottled Water + 3 Pixie Dust + 1 Crystal Shard → 3, at a Bottle; Hallow) | 150 instead of 100 per potion, the same one-a-minute sickness |
 | 12 | **The Destroyer** (Mechanical Worm), then **the Twins** (Mechanical Eye), then **Skeletron Prime** (Mechanical Skull) | below |
@@ -89,11 +89,12 @@ Hallowed Bars from the first kill give Hallowed armour/Repeater, which makes the
 
 Readiness from the engine benchmarks:
 
-- **The Destroyer** ([bosses/destroyer.md](bosses/destroyer.md)): **without a Stormbow** an **Adamantite Repeater**
-  with Unholy or Hellfire Arrows in the open 3-row platform arena won 3 of 3 with Titanium or Adamantite armour,
-  Regeneration + Endurance + Archery + Ironskin and Greater Healing Potions (4.5-7 min; with Ironskin only 0 of 3;
-  Wooden Arrows, Onyx Blaster, Shotgun, Minishark, Clockwork Assault Rifle too weak; Star Cannon strong but ~600
-  Fallen Stars a kill). With a Daedalus Stormbow: the stone sky box (`shelter {mode: "box"}`), Titanium 3 of 3.
+- **The Destroyer** ([bosses/destroyer.md](bosses/destroyer.md), real kit at the real window, 2026-12): the arena must
+  hang **50+ tiles above the ground** (rows ~13 above it lost every fight); a **Titanium Repeater** (13 Titanium Bars)
+  with **Unholy Arrows bought from the Arms Dealer** (~1100 a fight) and **Ironskin + Regeneration + Endurance +
+  Archery** won 5 of 5 summoned at 7:30 PM (~7.4 min); the Cobalt Repeater survives the night but leaves it at 10-25%.
+  Without Regeneration every fight died; Musket, Laser Rifle, Hel-Fire, Platinum Bow too weak. With a Daedalus Stormbow: the stone sky box (`shelter {mode:
+  "box"}`).
 - **The Twins** ([bosses/twins.md](bosses/twins.md)): on foot they lost every fight (their dashes are 4x the run
   speed); with **wings** + Lightning Boots, Hallowed armour, 500 life and `kite keep_distance 28,
   target_part spazmatism_first` they won 7 of 9 (the dodges fly, [flight.md](flight.md)). So: wings before the Twins.

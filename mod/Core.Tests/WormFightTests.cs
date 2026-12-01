@@ -114,8 +114,8 @@ public class WormFightTests
         Assert.Contains("Soul of Night", d.Recipe);
         Assert.Contains("80000", d.Stats);
         Assert.Contains(d.Tips, t => t.Contains("Daedalus Stormbow"));
-        Assert.Contains(d.Tips, t => t.Contains("ARENA HEIGHT") && t.Contains("75+ tiles above the ground"));
-        Assert.Contains(d.Tips, t => t.Contains("Cobalt Repeater") && t.Contains("Unholy Arrows") && t.Contains("Regeneration"));
+        Assert.Contains(d.Tips, t => t.Contains("ARENA HEIGHT") && t.Contains("50+ tiles above the ground"));
+        Assert.Contains(d.Tips, t => t.Contains("Titanium Repeater") && t.Contains("Unholy Arrows") && t.Contains("Regeneration"));
         Assert.Same(d, BossFacts.Find("destroyer"));
         Assert.Same(d, BossFacts.Find("The Destroyer"));
         Assert.Same(d, BossFacts.Find("the_destroyer"));
