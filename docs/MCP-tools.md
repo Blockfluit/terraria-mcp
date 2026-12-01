@@ -1450,6 +1450,11 @@ rule below cost time or a life once. Read this before every play session, togeth
   shoot through the windows (0 deaths, ~7.5 kills a game minute). Full procedure: `get_playbook invasions`.
 - `explore_caves` in the dark can fall into an unseen lava lake (underground desert x4470–4530 y1420–1490): keep an
   Obsidian Skin Potion active in lava areas, or avoid them.
+- The Destroyer: fight it on platform rows hung 50+ tiles above the ground with open air below (near the ground its
+  body hunts you through the blocks: every engine fight there was lost); Titanium Repeater + Unholy Arrows (the Arms
+  Dealer sells them in Hardmode) + Regeneration/Endurance/Ironskin/Archery, summoned at 7:30 PM (a Cobalt Repeater
+  doesn't finish it before dawn). The Twins and Skeletron Prime kill the bot
+  on foot (0 of 12 with the current kit): no summon before wings. See docs/bosses/destroyer.md.
 - Compare armor with real numbers (`inspect`/get_state defense) before selling: the Orichalcum Helmet (ranged) gave
   less defense than the Cobalt Helmet (melee) — helmets differ per class.
 - Shops: `buy`/`talk_to_npc` need the NPC in view — walk outside the house first.
