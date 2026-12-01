@@ -227,7 +227,7 @@ instances in parallel. A scenario:
 - `expect.recent_contains` / `expect.recent_excludes`: text the final get_state's recent events must / must not
   include (a string or a list; e.g. a reflex that must not have fired).
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
-  `report.result`. `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
+  `report.result`. A text field must contain the spec (`"used.0.detail": "poured: no"`). `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
   `expect.min_breath_pct: ">=40"`: the lowest breath the runner saw while the steps ran (it polls get_state on every
   wait poll, about every 2 game s at max speed; with `ENGINE_TRACE` the trace file also gets `minBreathPct` and a `path`
   of anchor-relative positions with breath %).

@@ -169,6 +169,9 @@ test("check compares fields of the last task's result", () => {
   const shaft = { name: "dig_shaft", status: "succeeded", result: { reached: true, ropesPlaced: 300 } };
   assert.deepEqual(check({ result: { reached: true, ropesPlaced: ">=295" } }, { report: shaft, state: {}, inventory: {} }), []);
   assert.deepEqual(check({ result: { reached: false } }, { report: shaft, state: {}, inventory: {} }), ["result.reached = true, expected false"]);
+  const pour = { name: "use_item", status: "succeeded", result: { used: [{ detail: "used Water Bucket: poured: no, nothing stayed" }] } };
+  assert.deepEqual(check({ result: { "used.0.detail": "poured: no" } }, { report: pour, state: {}, inventory: {} }), []);
+  assert.equal(check({ result: { "used.0.detail": "poured: yes" } }, { report: pour, state: {}, inventory: {} }).length, 1);
 });
 
 test("checkReply compares dotted paths: booleans and strings equal, numbers by comparison", () => {

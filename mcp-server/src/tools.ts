@@ -264,7 +264,8 @@ const TOOLS: ToolDef[] = [
   {
     name: "find",
     description:
-      "Nearest visible things of a category (max 10, nearest first): ores, trees, chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, e.g. " +
+      "Nearest visible things of a category (max 10, nearest first): ores, trees (and cacti, named 'Cactus': chop_tree them), chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, " +
+      "e.g. " +
       "'Stone Block', 'Sand Block', 'Clay Block', 'Pink Brick', 'Gold Ore', or the tile name as inspect shows it, e.g. " +
       "'PinkDungeonBrick'; 'Dungeon Brick' / 'dungeon' = all three Dungeon brick colours; " +
       "get_map shows every solid tile as '#'; a block result has name = the item name and tile = the tile name when they differ), or valuable: cave loot and landmarks — 'Life Crystal' (collect it: +20 max life), 'Life Fruit', 'Pot' (collect: coins, " +
@@ -886,7 +887,8 @@ const TOOLS: ToolDef[] = [
       "Chop down a tree with the best axe and collect the wood. " +
       "Give the trunk's x,y, or omit both for the nearest visible tree that may be chopped: trees near spawn or in NPC houses (protected) and trees whose trunk base isn't visible are skipped (the reply says how many: skipped, skippedReasons), and if the chosen tree can't be reached it moves on to the next nearest (up to 3 trees; " +
       "the report names the unreachable ones). With x,y it also cuts a cactus (cutting it brings down the segments above; " +
-      "it hurts on touch, so the walk stays beside it)." +
+      "it hurts on touch, so the walk stays beside it; find category tree lists visible cacti as 'Cactus'). " +
+      "A cactus is cut at its lowest segment some stand reaches: one in a sand pit is cut above the rim, and the reason names the stump left in the pit." +
       COORDS +
       STARTS_TASK,
     shape: { x: tileX().optional(), y: tileY().optional() },
@@ -980,6 +982,9 @@ const TOOLS: ToolDef[] = [
       "works in the Underworld too; then mine_vein the Obsidian; " +
       "pouring onto a tile holding a different liquid is refused by the game); " +
       "detail says \"scooped honey at (x,y)\" / \"poured water at (x,y)\", or why nothing happened. " +
+      "A pour is watched for about a second and the detail says whether the liquid stayed at the target: \"poured: yes\", \"poured: partly\" or \"poured: no\" (e.g. " +
+      "tile occupied by a Chair, or it drained away); " +
+      "liquid stays put in a 1-wide pit with solid sides and floor. " +
       "Pouring a Lava Bucket where it could run into your own stand is refused unless you are lava-immune. " +
       "Teleports away (Recall Potion, Potion of Return, Teleportation Potion, Magic / Ice Mirror, Cell Phone, Shellphone, Magic / Demon Conch) are refused while you are Horrified (the Wall of Flesh is alive: The Tongue drags you back, or the Wall kills Horrified players when it reaches the world's edge) or while Queen Bee is alive (she never despawns for distance and follows you home, " +
       "ENRAGED outside the Jungle); force: true uses them anyway." +
@@ -1702,8 +1707,10 @@ const TOOLS: ToolDef[] = [
       "Put items into the open chest. Exactly one of: item (+ optional count, default the whole amount; " +
       "like shift-clicking stacks into the chest, fills partial stacks first; " +
       "favorited items are never moved), all: true (vanilla 'Deposit All': main inventory and coins, never the hotbar or favorites), quick_stack: true (vanilla 'Quick Stack': only items the chest already holds). " +
-      "Returns {moved: [{name, count}], chest: {x, y, name}, items: [{slot, name, stack}]}; " +
-      "what doesn't fit stays in the inventory (error chest_full if nothing fit)." +
+      "Returns {moved: [{name, count}], chest: {x, y, name} (x,y = the chest's origin, its top-left tile: any of its tiles names the same chest), freeSlots, notMoved?: [{name, count}] (what didn't fit once the chest is full), note?, items: [{slot, " +
+      "name, stack}]}; " +
+      "what doesn't fit stays in the inventory (error chest_full if nothing fit: no empty slot and no stack of it with room; " +
+      "it says how many slots are free)." +
       INSTANT_ACTION,
     shape: {
       item: z.string().min(1).optional().describe("Item name (case-insensitive)"),
