@@ -86,6 +86,34 @@ public static class CombatKit
     public static bool LineOfSight(Player p, NPC n) =>
         Collision.CanHitLine(p.position, p.width, p.height, n.position, n.width, n.height);
 
+    private static readonly (uint Tick, int Type, int Px, int Py, int Nx, int Ny, bool Clear)[] ShotCache =
+        new (uint, int, int, int, int, int, bool)[Main.maxNPCs];
+
+    /// <summary>
+    /// Does a straight shot (a Musket ball, a level arrow) from the player's centre get to <paramref name="n"/>'s centre
+    /// (<see cref="LineOfFire.Clear"/> on the fair-vision grid: a projectile-sized box swept against solid tiles)? Stricter
+    /// than <see cref="LineOfSight"/> (vanilla CanHitLine), which said yes past a ledge's corner the bullet hits (engine
+    /// probe: a Skeleton Archer on a shelf above, auto-defend fired 88 % of 30 s and dealt 0). Kept per NPC for 6 ticks
+    /// while neither moves a tile. Things that pass through blocks and bosses are not checked (true).
+    /// </summary>
+    public static bool ShotClear(Player p, NPC n)
+    {
+        if (n.noTileCollide || n.boss) return true;
+        int id = n.whoAmI;
+        int px = (int)(p.Center.X / 16f), py = (int)(p.Center.Y / 16f), nx = (int)(n.Center.X / 16f), ny = (int)(n.Center.Y / 16f);
+        uint now = Main.GameUpdateCount;
+        if (id >= 0 && id < Main.maxNPCs)
+        {
+            var c = ShotCache[id];
+            if (c.Tick != 0 && now >= c.Tick && now - c.Tick < 6 && c.Type == n.type && c.Px == px && c.Py == py && c.Nx == nx && c.Ny == ny)
+                return c.Clear;
+        }
+        bool clear = LineOfFire.Clear(LineOfFire.Solid(new GameTileGrid(p), unknownBlocks: false), p.Center.X / 16f, p.Center.Y / 16f,
+            n.Center.X / 16f, n.Center.Y / 16f, LineOfFire.ShotHalfTiles, Math.Min(n.width, n.height) / 32f);
+        if (id >= 0 && id < Main.maxNPCs) ShotCache[id] = (now == 0 ? 1u : now, n.type, px, py, nx, ny, clear);
+        return clear;
+    }
+
     /// <summary>
     /// Nearest visible attackable NPC the weapon can hit right now (<see cref="ThreatRules"/>): within melee reach, or
     /// within the ranged band's max with line of sight; an NPC that hurt the player by contact within the last second
@@ -375,7 +403,7 @@ public static class CombatKit
                 if (!attackable || CultistRules.NeverShoot(n.type) || d > range) continue;
                 if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
                 float ps = ThreatRules.Priority(d, 0f, IsShooter(n), IsCaster(n));
-                if (ps < passingScore && ClearHit(p, n, w.Style))
+                if (ps < passingScore && ClearHit(p, n, w.Style) && (w.Style != WeaponStyle.Ranged || ShotClear(p, n)))
                 {
                     passing = n;
                     passingScore = ps;
@@ -399,7 +427,9 @@ public static class CombatKit
             float score = ThreatRules.Priority(d, closing, shooter, IsCaster(n)) - (hitUs ? ThreatRules.AttackerPriorityTiles : 0f);
             bool held = n.whoAmI == heldId;
             if (score >= bestScore && !held) continue;
-            if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && !LineOfSight(p, n)) continue;
+            // A straight shot that would hit a ledge's corner or a lip on the way is no target either: the line-of-fire
+            // reflex steps to where one gets through (Reflexes.ShooterTick).
+            if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && (!LineOfSight(p, n) || !ShotClear(p, n))) continue;
             // A swing at a reachable hostile behind a block (around a corner) does nothing yet: it stays nearby (dodged)
             // and becomes the target once the swing gets through.
             if (w.Style == WeaponStyle.Melee && !ThreatRules.RecentContact(sinceContact) && !ClearHit(p, n, w.Style)) continue;

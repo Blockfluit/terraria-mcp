@@ -1,0 +1,363 @@
+{
+ "name": "Two Skeleton Archers 30-34 tiles off, never in view (screen 800x600: they shoot from beyond its edge, as from a dark cavern), while the bot mines / tunnels / explores; Hardmode, real kit (Musket auto-defend, 400 life)",
+ "why": "instance 0: a Skeleton Archer near (3482,1682) hit the bot 6 times (~340 life) in ~10 s while explore_caves kept tunnelling; fair vision never showed it, under-fire only placed a torch, the attrition warning didn't stop the task. Expect: the task stops, the bot steps behind cover and a sticky 'unseen shooter ... direction (dx,dy)' event tells the LLM. Engine (3 runs each), feat/v1 -> after: mining in place died 3/3 (466-524 damage) -> 0/3 (0-116, task stopped in 9-11 s); explore_caves died 2/3 (386-454) -> 0/3 (0-164, stopped in 7-12 s); tunnelling: move_to stuck 40 s paused by auto-defend 3/3 -> stopped with the reason in 10-20 s 3/3 (0-356 damage, 0 deaths).",
+ "anchor": {
+  "dx": 2200,
+  "y": 250
+ },
+ "terrain": [
+  {
+   "x1": -52,
+   "y1": -37,
+   "x2": 52,
+   "y2": 32,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "wall": "Stone"
+  },
+  {
+   "x1": -50,
+   "y1": 1,
+   "x2": 50,
+   "y2": 30,
+   "tile": "Stone"
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": -6,
+   "tile": "Stone"
+  },
+  {
+   "x1": -7,
+   "y1": -3,
+   "x2": -6,
+   "y2": 0,
+   "tile": "Stone"
+  },
+  {
+   "x1": -3,
+   "y1": -3,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Gold Chainmail",
+   "Gold Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "x": 0,
+  "y": 0,
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  }
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "benchmark": {
+  "repeat": 3,
+  "step": 2,
+  "variants": [
+   {
+    "label": "mining a vein in place",
+    "setup": {
+     "x": 0,
+     "y": 0,
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 1,
+       "y2": 8,
+       "tile": "Cobalt"
+      }
+     ],
+     "screen": {
+      "width": 800,
+      "height": 600
+     }
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Musket",
+       "ammo": "Musket Ball",
+       "auto_pickup": {
+        "enabled": false
+       }
+      },
+      "wait": false
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Skeleton Archer",
+         "x": 30,
+         "y": 0
+        },
+        {
+         "npc": "Skeleton Archer",
+         "x": 34,
+         "y": 0
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_vein",
+      "params": {
+       "x": 0,
+       "y": 1
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      },
+      "timeout_s": 30
+     }
+    ]
+   },
+   {
+    "label": "tunnelling toward them",
+    "setup": {
+     "x": 0,
+     "y": 0,
+     "place_tiles": [
+      {
+       "x1": 4,
+       "y1": -5,
+       "x2": 9,
+       "y2": 0,
+       "tile": "Stone"
+      }
+     ],
+     "screen": {
+      "width": 800,
+      "height": 600
+     }
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Musket",
+       "ammo": "Musket Ball",
+       "auto_pickup": {
+        "enabled": false
+       }
+      },
+      "wait": false
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Skeleton Archer",
+         "x": 30,
+         "y": 0
+        },
+        {
+         "npc": "Skeleton Archer",
+         "x": 34,
+         "y": 0
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 22,
+       "y": 0
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      },
+      "timeout_s": 30
+     }
+    ]
+   },
+   {
+    "label": "explore_caves right",
+    "setup": {
+     "x": 0,
+     "y": 0,
+     "screen": {
+      "width": 800,
+      "height": 600
+     }
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Musket",
+       "ammo": "Musket Ball",
+       "auto_pickup": {
+        "enabled": false
+       }
+      },
+      "wait": false
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Skeleton Archer",
+         "x": 30,
+         "y": 0
+        },
+        {
+         "npc": "Skeleton Archer",
+         "x": 34,
+         "y": 0
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "explore_caves",
+      "params": {
+       "direction": "right",
+       "torches": false,
+       "max_seconds": 30
+      },
+      "timeout_s": 60
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 5
+      },
+      "timeout_s": 30
+     }
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Skeleton Archer",
+      "x": 30,
+      "y": 0
+     },
+     {
+      "npc": "Skeleton Archer",
+      "x": 34,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 0,
+    "y": 1
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 5
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}
