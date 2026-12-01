@@ -53,7 +53,10 @@ public readonly record struct FireDecision(FireAction Action, int Dir, bool Aler
 public sealed class UnderFire
 {
     public const int HitsToReact = 2;
-    public const int WindowTicks = 8 * 60;
+    /// <summary>Two unanswered hits this close together start an episode. Was 8 s; a Skeleton Archer 25-33 tiles off
+    /// in instance 0 (Hardmode caverns) hit six times in ~6 minutes (46-66 each, arrows ~20-40 s apart) and nothing
+    /// reacted.</summary>
+    public const int WindowTicks = 40 * 60;
     public const int QuietEndTicks = 10 * 60;
     public const int DefendGraceTicks = 2 * 60;
     public const int LightTimeoutTicks = 2 * 60;

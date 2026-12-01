@@ -44,6 +44,18 @@ public class UnderFireTests
     }
 
     [Fact]
+    public void SparseArrows_HalfAMinuteApart_StillReact()
+    {
+        // A Skeleton Archer's Flaming Arrows every ~30 s (instance 0: six hits in ~6 minutes, nothing reacted).
+        var g = new UnderFire();
+        g.Tick(Spike() with { CanLight = false });
+        for (int t = 0; t < 30 * 60; t++) g.Tick(Calm() with { CanLight = false });
+        var d = g.Tick(Spike() with { CanLight = false });
+        Assert.True(d.Alert);
+        Assert.Equal(FireAction.Retreat, d.Action);
+    }
+
+    [Fact]
     public void WithoutATorch_RetreatsOnTheSecondHit()
     {
         var g = new UnderFire();
