@@ -49,23 +49,25 @@ public class FullInventoryTests
     }
 
     [Fact]
-    public void Suggestion_PrefersListedThenBiggestJunkBlock()
+    public void ChooseTrash_ByValue_WhenWorthNoticeablyMore()
     {
-        Assert.Equal("Ebonstone Block 250", FullInventory.Suggestion(Inv(), new[] { "Ebonstone Block" }));
-        Assert.Equal("Dirt Block 999", FullInventory.Suggestion(Inv(), Array.Empty<string>()));
-        Assert.Null(FullInventory.Suggestion(new List<InvSlot> { new(16, "Gold Ore", 30, Valuable: true) }, Array.Empty<string>()));
+        var gel = new ItemWorth("Stinger");
+        Assert.Equal(12, FullInventory.ChooseTrash(Inv(), new[] { "Dirt Block" }, gel, 100)); // 1 s vs a 0 c stack
+        Assert.Equal(-1, FullInventory.ChooseTrash(Inv(), new[] { "Dirt Block" }, gel, 99));
+        var dear = new List<InvSlot> { new(12, "Torch", 99, Value: 300) };
+        Assert.Equal(-1, FullInventory.ChooseTrash(dear, new[] { "Torch" }, gel, 500)); // not twice the stack's worth
     }
 
     [Fact]
-    public void Note_ListsItemsAndTheSuggestion()
+    public void Note_MostValuableFirst_WithValueRarityAndCheapestStacks()
     {
-        Assert.Null(FullInventory.Note(new List<LeftItem>(), "x"));
-        Assert.Equal("inventory full: Life Crystal at (4201,560) not picked up — drop/trash something (e.g. Ebonstone Block 250) with drop_item and pick_up_items again",
-            FullInventory.Note(new List<LeftItem> { new("Life Crystal", 1, 4201, 560) }, "Ebonstone Block 250"));
+        Assert.Null(FullInventory.Note(new List<LeftItem>(), new[] { "x" }));
+        var left = new List<LeftItem> { new("Gel", 2, 1, 1, 2), new("Life Crystal", 1, 4201, 560, 1500, 2) };
+        Assert.Equal("inventory full, not picked up (most valuable first): Life Crystal (15 s, rarity 2) at (4201,560), Gel x2 (2 c, rarity 0) at (1,1); " +
+                     "cheapest stacks: Mud Block 999 (0 c, slot 12) — if an item is worth more to you, drop_item {item, trash: true} a cheap stack " +
+                     "(or list junk in set_reflexes trash_when_full) and pick_up_items again",
+            FullInventory.Note(left, new[] { "Mud Block 999 (0 c, slot 12)" }));
         var many = Enumerable.Range(0, 6).Select(i => new LeftItem("Gold Ore", 3, i, 0)).ToList();
-        var note = FullInventory.Note(many, null)!;
-        Assert.Contains("Gold Ore x3 at (0,0)", note);
-        Assert.Contains("(+2 more)", note);
-        Assert.DoesNotContain("e.g.", note);
+        Assert.Contains("(+2 more)", FullInventory.Note(many, Array.Empty<string>())!);
     }
 }

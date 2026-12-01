@@ -162,7 +162,7 @@ public static class GatherCommands
             if (hasX != hasY) throw new CommandError(ErrorCodes.BadParams, "give both x and y, or neither (nearest tree)");
             TilePoint? at = hasX ? new TilePoint(Params.Int(p, "x"), Params.Int(p, "y")) : null;
             var target = ChopTreeTask.ResolveBase(Main.LocalPlayer, at);
-            var task = new ChopTreeTask(target);
+            var task = new ChopTreeTask(target) { Replant = Params.Bool(p, "replant", true) };
             TaskHost.Start(task);
             var trunk = target.Base;
             return new

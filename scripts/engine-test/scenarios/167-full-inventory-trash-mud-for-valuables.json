@@ -1,0 +1,303 @@
+{
+ "name": "full inventory, trash_when_full Mud Block: Gold Bar, Life Crystal and Shark Fin are picked up, the Mud goes",
+ "why": "user: the bot left valuable drops on the ground with a full inventory; listed junk must make room for them",
+ "anchor": {
+  "dx": 3500
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -30,
+    "x2": 34,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 32,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Mud Block",
+    "count": 20
+   },
+   {
+    "name": "Mud Block",
+    "count": 20
+   },
+   {
+    "name": "Mud Block",
+    "count": 20
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "drop_items": [
+   {
+    "name": "Gold Bar",
+    "count": 3,
+    "x": 8,
+    "y": -1
+   },
+   {
+    "name": "Life Crystal",
+    "x": 10,
+    "y": -1
+   },
+   {
+    "name": "Shark Fin",
+    "x": 12,
+    "y": -1
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "trash_when_full": [
+     "Mud Block"
+    ],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 16
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "trash_when_full": []
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Gold Bar": 3,
+   "Life Crystal": 1,
+   "Shark Fin": 1,
+   "Mud Block": 0,
+   "Dirt Block": 460
+  }
+ },
+ "print_result": true
+}

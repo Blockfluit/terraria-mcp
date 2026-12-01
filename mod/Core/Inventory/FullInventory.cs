@@ -12,7 +12,13 @@ public readonly record struct InvSlot(int Slot, string Name, int Stack, bool Fav
     bool Placeable = false, bool InUse = false, long Value = 0);
 
 /// <summary>A dropped item the player couldn't take because the inventory is full.</summary>
-public readonly record struct LeftItem(string Name, int Stack, int X, int Y);
+/// <param name="Value">Sell value of the stack in copper; <paramref name="Rarity"/> vanilla <c>rare</c>.</param>
+public readonly record struct LeftItem(string Name, int Stack, int X, int Y, long Value = 0, int Rarity = 0)
+{
+    /// <summary>"Gold Bar x3 (18 s, rarity 0) at (x,y)".</summary>
+    public override string ToString() =>
+        (Stack > 1 ? $"{Name} x{Stack}" : Name) + $" ({DropRules.Coins(Value)}, rarity {Rarity}) at ({X},{Y})";
+}
 
 /// <summary>
 /// Full inventory rules. Seen in game: with all 50 slots full, collect broke a Life Crystal and reported "picked up 0,
@@ -26,8 +32,17 @@ public static class FullInventory
     /// <summary>Main inventory slots (hotbar 0-9 + 10-49); coins and ammo have their own.</summary>
     public const int MainSlots = 50;
 
-    /// <summary>Trashes per task at most: the policy frees room for valuables, it doesn't sort the inventory.</summary>
+    /// <summary>Trashes per task at most: the policy frees room for valuables, it doesn't sort the inventory. An item
+    /// <see cref="WorthMore"/> than the stack it replaces is taken past the cap.</summary>
     public const int MaxTrashesPerTask = 5;
+
+    /// <summary>Copper a dropped stack must sell for at least to count as worth a listed junk stack by value alone.</summary>
+    public const long MinWorth = 100;
+
+    /// <summary>A dropped stack selling for <paramref name="incoming"/> copper is noticeably worth more than an inventory stack
+    /// selling for <paramref name="stack"/>: at least 1 silver and at least twice as much. Seen in play: Stingers, Vines and
+    /// other white-rarity drops worth silver were left lying while listed Mud filled the slots.</summary>
+    public static bool WorthMore(long incoming, long stack) => incoming >= Math.Max(MinWorth, 2 * stack);
 
     private static readonly HashSet<string> Precious = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -50,12 +65,14 @@ public static class FullInventory
 
     /// <summary>
     /// The slot to trash so <paramref name="incoming"/> fits, or -1: only when the trash list is non-empty, the incoming
-    /// item is valuable and not itself on the list; candidates are listed, non-favorited, not-in-use main slots; the
-    /// earliest name in the list wins, then the smallest stack (lose as little as possible).
+    /// item is not itself on the list and is valuable or <see cref="WorthMore"/> (<paramref name="incomingValue"/>, its
+    /// stack's sell value) than the slot; candidates are listed, non-favorited, not-in-use main slots; the earliest name in
+    /// the list wins, then the smallest stack (lose as little as possible).
     /// </summary>
-    public static int ChooseTrash(IReadOnlyList<InvSlot> slots, IReadOnlyList<string> trashList, ItemWorth incoming)
+    public static int ChooseTrash(IReadOnlyList<InvSlot> slots, IReadOnlyList<string> trashList, ItemWorth incoming, long incomingValue = 0)
     {
-        if (trashList.Count == 0 || !IsValuable(incoming) || Listed(trashList, incoming.Name)) return -1;
+        if (trashList.Count == 0 || Listed(trashList, incoming.Name)) return -1;
+        bool valuable = IsValuable(incoming);
         for (int k = 0; k < trashList.Count; k++)
         {
             int best = -1, stack = int.MaxValue;
@@ -63,22 +80,12 @@ public static class FullInventory
             {
                 if (s.Slot < 0 || s.Slot >= MainSlots || s.Favorited || s.InUse || s.Stack <= 0) continue;
                 if (!string.Equals(s.Name, trashList[k], StringComparison.OrdinalIgnoreCase)) continue;
+                if (!valuable && !WorthMore(incomingValue, s.Value)) continue;
                 if (s.Stack < stack) { best = s.Slot; stack = s.Stack; }
             }
             if (best >= 0) return best;
         }
         return -1;
-    }
-
-    /// <summary>What to suggest dropping: a listed item first, else the biggest stack of a non-valuable placeable (junk
-    /// blocks), else the biggest non-valuable stack; never favorited or in-use slots. "Name Stack", or null.</summary>
-    public static string? Suggestion(IReadOnlyList<InvSlot> slots, IReadOnlyList<string> trashList)
-    {
-        var ok = slots.Where(s => s.Slot is >= 0 and < MainSlots && !s.Favorited && !s.InUse && s.Stack > 0).ToList();
-        var pick = ok.Where(s => Listed(trashList, s.Name)).OrderByDescending(s => s.Stack).FirstOrDefault();
-        if (pick.Name == null) pick = ok.Where(s => !s.Valuable && s.Placeable).OrderByDescending(s => s.Stack).FirstOrDefault();
-        if (pick.Name == null) pick = ok.Where(s => !s.Valuable).OrderByDescending(s => s.Stack).FirstOrDefault();
-        return pick.Name == null ? null : $"{pick.Name} {pick.Stack}";
     }
 
     public const int MaxListed = 4;
@@ -91,15 +98,17 @@ public static class FullInventory
             .Select(s => $"{s.Name} {s.Stack} ({DropRules.Coins(s.Value)}, slot {s.Slot})").ToList();
 
     /// <summary>
-    /// "inventory full: Life Crystal not picked up at (x,y) — drop/trash something (e.g. Ebonstone Block 250) and
-    /// pick_up_items again". Several items: the first <see cref="MaxListed"/> then "+N more". Null when none.
+    /// "inventory full, not picked up (most valuable first): Life Crystal (15 s, rarity 2) at (x,y), …; cheapest stacks:
+    /// Dirt Block 250 (0 c, slot 12), … — drop_item {item, trash: true} one if the item is worth more to you, then
+    /// pick_up_items". Several items: the first <see cref="MaxListed"/> then "+N more". Null when none.
     /// </summary>
-    public static string? Note(IReadOnlyList<LeftItem> left, string? suggestion)
+    public static string? Note(IReadOnlyList<LeftItem> left, IReadOnlyList<string> cheapest)
     {
         if (left.Count == 0) return null;
-        var parts = left.Take(MaxListed).Select(i => (i.Stack > 1 ? $"{i.Name} x{i.Stack}" : i.Name) + $" at ({i.X},{i.Y})");
+        var parts = left.OrderByDescending(i => i.Value).ThenByDescending(i => i.Rarity).Take(MaxListed).Select(i => i.ToString());
         string items = string.Join(", ", parts) + (left.Count > MaxListed ? $" (+{left.Count - MaxListed} more)" : "");
-        string eg = suggestion != null ? $" (e.g. {suggestion})" : "";
-        return $"inventory full: {items} not picked up — drop/trash something{eg} with drop_item and pick_up_items again";
+        string stacks = cheapest.Count > 0 ? $"; cheapest stacks: {string.Join(", ", cheapest)}" : "";
+        return $"inventory full, not picked up (most valuable first): {items}{stacks} — if an item is worth more to you, " +
+               "drop_item {item, trash: true} a cheap stack (or list junk in set_reflexes trash_when_full) and pick_up_items again";
     }
 }
