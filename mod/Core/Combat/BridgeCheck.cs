@@ -75,6 +75,26 @@ public static class BridgeCheck
         return (null, 0, false);
     }
 
+    /// <summary>How far ahead (columns) a running jump carries while it rises: a roof or platform that near is hit or landed on.</summary>
+    public const int JumpCarry = 6;
+
+    /// <summary>
+    /// Room for a dodge jump from the stand (feet-left) at (<paramref name="x"/>, <paramref name="y"/>) moving in
+    /// <paramref name="dir"/>: nothing solid AND no platform in the <see cref="JumpRows"/> rows over the floor, over the
+    /// body and <see cref="JumpCarry"/> columns ahead. Under a roof a jump only bumps the head; under a platform it lands
+    /// on top of it. Seen in the engine on instance 0's bridge: a dodge jump inside a ruined house went up through the
+    /// platforms in its ceiling into the room above (closed doors either side), and the wall arrived while the run
+    /// bounced between them.
+    /// </summary>
+    public static bool JumpRoom(ITileGrid g, int x, int y, int dir)
+    {
+        int x1 = dir < 0 ? x - JumpCarry : dir > 0 ? x : x - 2, x2 = dir > 0 ? x + 1 + JumpCarry : dir < 0 ? x + 1 : x + 3;
+        for (int cx = x1; cx <= x2; cx++)
+            for (int r = 3; r < JumpRows; r++)
+                if (g.Get(cx, y - r).Kind is TileKind.Solid or TileKind.Platform) return false;
+        return true;
+    }
+
     /// <summary>A jump passes: not solid (platforms are jumped through), and seen.</summary>
     private static bool Free(ITileGrid g, int x, int y) => g.Get(x, y).Kind is not (TileKind.Solid or TileKind.Unknown);
 

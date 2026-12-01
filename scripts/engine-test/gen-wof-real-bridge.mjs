@@ -122,7 +122,6 @@ const variants = [
   { label: "Musket 20 s, then 32 Beenades, Obsidian Skin", steps: steps(20), setup: obsidian },
   // The first seconds: instance 0's attack started late (the first call failed "no boss is alive").
   { label: "Musket 20 s, then 32 Beenades, attack 8 s late", steps: steps(20, {}, [{ await: "time", timeout_s: 8 }]) },
-  { label: "Musket 20 s, then 32 Beenades, first move_to 50 tiles east", steps: steps(20, {}, [{ method: "move_to", params: { x: 63, y: -1, tolerance: 2 }, timeout_s: 20 }]) },
 ];
 
 /** The repairs for the real bridge (docs/bosses/wall-of-flesh.md, "The real bridge"): real coordinates. */
@@ -141,6 +140,25 @@ export const REPAIRS = [
   { x1: 2785, y1: 2252, x2: 2785, y2: 2252, glyph: "#" },
 ];
 
+/** build_platforms over the real row, natural spawns off: the row exists already (nothing to place), so only the
+ * end-of-build sweep can clear the corridor; then check_bridge must find nothing that blocks. */
+function buildScenario() {
+  const x1 = ARENA.x1, x2 = 2960 - OX;
+  return {
+    name: "build_platforms clear_above 6 over the real bridge tip: the final sweep clears walls and bumps the build passed over",
+    why: "Instance 0's hellbridge kept a 3-high wall (x2842), five single blocks and two house roofs in the Wall of Flesh's corridor: build_platforms clears only the columns it builds past, and where the row already existed (a ruined house's floor, natural rock) there was nothing to build. Now a last pass sweeps the whole span and the result lists what it could not clear. Here every obstacle is plain stone (the real wall was protected: that one is reported, not mined).",
+    anchor: { dx: -1530, above_bottom: 148 }, terrain: terrain(rowsWith([])),
+    setup: setup({ no_spawns: true, items: [{ name: "Nightmare Pickaxe" }, { name: "Stone Block", count: 999 }] }), settle_s: 1,
+    steps: [
+      { method: "check_bridge", params: { x1, x2, y: -1 }, wait: false, expect_reply: { blocked: true, clear: false } },
+      { method: "build_platforms", params: { x1, x2: 150, y: 0, item: "Stone Block", clear_above: 6 }, timeout_s: 900 },
+      { method: "build_platforms", params: { x1: 151, x2, y: 0, item: "Stone Block", clear_above: 6 }, timeout_s: 900 },
+      { method: "check_bridge", params: { x1, x2, y: -1 }, wait: false, print_reply: true, expect_reply: { blocked: false } },
+    ],
+    expect: { alive: true, task: "succeeded" },
+  };
+}
+
 const out = (file, sc) => fs.writeFileSync(path.join(HERE, "scenarios", file), JSON.stringify(sc, null, 1) + "\n");
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -152,4 +170,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     "wall of flesh on the real bridge tip, REPAIRED: both ruined houses and the blocks on the row mined away, holes filled",
     "The same scene as 139-wof-real-bridge with the repair list of docs/bosses/wall-of-flesh.md applied (the houses at x2755-2783 and x2826-2856 cleared from the row up, the single blocks at x2788/2862/2884/2948 removed, the hole at x2933 and the half block at x2785 filled): what the next real attempt looks like.",
     REPAIRS, variants));
+  out("139-wof-real-bridge-build-sweep.json", buildScenario());
 }

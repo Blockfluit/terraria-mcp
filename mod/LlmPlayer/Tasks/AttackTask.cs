@@ -756,6 +756,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         else intent.Jump = JumpPulse.Next(d.Jump || blocked, k.OnGround, p.velocity.Y, ref _lastJump);
         if (d.CutJump && !k.OnGround) intent.Jump = _lastJump = false;
+        // Wall of Flesh, on the bridge row under a roof or a platform: a jump bumps the head or lands in the room above.
+        if (_isWall && k.OnGround && _wallRow == bsy && !BridgeCheck.JumpRoom(ctx.Grid, bsx, bsy, d.Dir)) intent.Jump = _lastJump = false;
         if (!k.OnGround && !intent.Jump) _rocketArmed = true; // rocket boots light only after a release in the air
         if (d.Drop) _dropTicks = DropHoldTicks;
         if (_dropTicks > 0)
@@ -1079,10 +1081,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 _stallTicks = planDir == wallDir ? 1 : 0;
             }
             else _stallTicks++;
-            if (!k.OnGround || Main.GameUpdateCount < _bypassRetryTick) return null;
+            if (Main.GameUpdateCount < _bypassRetryTick) return null;
             TilePoint? goal = null;
             string why = "";
-            if (sy == row && BridgeCheck.NextBlock(ctx.Grid, new TilePoint(sx, sy), wallDir, BypassLook) is { } o)
+            if (k.OnGround && sy == row && BridgeCheck.NextBlock(ctx.Grid, new TilePoint(sx, sy), wallDir, BypassLook) is { } o)
             {
                 goal = BridgeCheck.ClearStand(ctx.Grid, row, wallDir > 0 ? o.X2 + 1 : o.X1 - 1, wallDir);
                 why = o.Kind == BridgeIssue.Gap ? $"a gap at x{o.X1}-{o.X2}" : $"x{o.X1}{(o.X2 != o.X1 ? $"-{o.X2}" : "")} is blocked ({o.Rows} high)";

@@ -134,4 +134,16 @@ public class BridgeCheckTests
         Assert.Contains(six.Mine, t => t.X + OX == 2840 && t.Y + OY == 2248);
         Assert.Equal("x5 (2), x7-8 (2)", LlmPlayer.Core.Build.BridgeCorridor.Ranges(new[] { new TilePoint(5, 1), new TilePoint(5, 2), new TilePoint(7, 1), new TilePoint(8, 1) }));
     }
+
+    [Fact]
+    public void RealBridge_NoJumpRoomInsideTheHouses()
+    {
+        var g = Real();
+        Assert.True(BridgeCheck.JumpRoom(g, 2700 - OX, Row, 1));
+        // Under the first house's platforms (x2761-2763 in its ceiling) and approaching it.
+        Assert.False(BridgeCheck.JumpRoom(g, 2761 - OX, Row, 1));
+        Assert.False(BridgeCheck.JumpRoom(g, 2753 - OX, Row, 1));
+        Assert.False(BridgeCheck.JumpRoom(g, 2836 - OX, Row, 1));
+        Assert.True(BridgeCheck.JumpRoom(g, 2800 - OX, Row, 1));
+    }
 }

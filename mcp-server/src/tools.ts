@@ -1110,7 +1110,8 @@ const TOOLS: ToolDef[] = [
         .max(6)
         .optional()
         .describe("Single row only: tunnel through terrain standing on the row: mine the known blocks in this many rows above it (3 = room for the body, 6 = room to jump: use 6 for the hellbridge) before building each column, and replace hot row tiles (hellstone) with the item; " +
-          "when the row is done one more pass clears what is left over the whole x1..x2 (stretches whose row already existed), and result.corridorLeft / the reason's CORRIDOR NOT CLEAR lists what could not be cleared (protected tiles: doors, furniture); " +
+          "when the row is done one more pass clears what is left over the whole x1..x2 (stretches whose row already existed; " +
+          "a row that exists everywhere is accepted with clear_above and only swept), and result.corridorLeft / the reason's CORRIDOR NOT CLEAR lists what could not be cleared (protected tiles: doors, furniture); " +
           "for a Wall of Flesh hellbridge you can run along without stopping. " +
           "Default 0"),
       tip_guard: z
