@@ -66,6 +66,18 @@ rule below cost time or a life once. Read this before every play session, togeth
 - Goblin Army: fight from open ground outside the protected house area, Musket + kite radius 40; a death respawns you
   at the town bed.
 
+## Hardmode underground (from the first Hardmode sessions)
+- Pre-Hardmode defense (18) dies there: craft armor from the first Hardmode bars before long trips (Cobalt Helmet first).
+- Drink Ironskin before descents; set `emergency_item: "Recall Potion"` and `quick_heal_threshold` 0.7 (Potion Sickness
+  blocks the second heal).
+- Skeleton Archers (Flaming Arrows 46–66) and Black Recluses (wall spiders, 73–106) line the shafts: stop and kill them
+  with `attack {target: <id>}` instead of riding or exploring past them. If you are hit repeatedly and nothing hits
+  back, leave the shooter's line of sight at once.
+- `explore_caves` with `stop_on: ["ore"]` stops on Copper too: use `stop_on: []` and `find {category:"ore"}` after.
+- Hardmode ores need pickaxe power: Cobalt/Palladium 100, Mythril/Orichalcum 110, Adamantite/Titanium 150; they
+  can't be blown up. Each smashed altar adds one ore tier.
+- Shops: `buy`/`talk_to_npc` need the NPC in view — walk outside the house first.
+
 ## Reporting
 - Log every inefficiency or bug (what you called, what happened, where, how long) to the coordinator's issues file,
   and copy the full `get_metrics` flags list there every ~20 minutes.
