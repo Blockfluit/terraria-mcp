@@ -72,6 +72,8 @@ rule below cost time or a life once. Read this before every play session, togeth
 
 ## Hardmode underground (from the first Hardmode sessions)
 - Pre-Hardmode defense (18) dies there: craft armor from the first Hardmode bars before long trips (Cobalt Helmet first).
+- Ore hunting with `explore_caves`: `stop_on: ["ore:hardmode"]` (or `"ore:Cobalt,Palladium"`) stops only on those ores;
+  plain `"ore"` stops on every Copper/Iron vein. Started inside a biome it should avoid (e.g. the Glowing Mushroom one), it leads out.
 - Drink Ironskin before descents; set `emergency_item: "Recall Potion"` and `quick_heal_threshold` 0.7 (Potion Sickness
   blocks the second heal). With Potion Sickness on, the Recall is the only way out: keep `emergency_below` ≥ 0.25 in
   Hardmode (hits of ~50 a second; it also fires early when two big hits would kill). The client log's `[heal]` lines

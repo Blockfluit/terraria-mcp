@@ -167,7 +167,7 @@ public sealed class SnapshotJob<T>
             _task = Task.Run(_work);
             return false;
         }
-        if (!_task.IsCompleted) return false;
+        if (!BackgroundWait.Done(_task)) return false;
         Result = _task.GetAwaiter().GetResult(); // a failed search throws here, on the game thread, like inline work would
         Done = true;
         return true;

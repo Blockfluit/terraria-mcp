@@ -198,6 +198,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// replan (unseen tiles on the path): its path is only taken when clearly better (<see cref="ReplanPolicy"/>).</summary>
     private TilePoint _planTarget, _goalAtPlan;
     private bool _jobPeriodic;
+    /// <summary>The replan in flight was started because a step ahead stopped working (<see cref="PathFollower.AheadInvalid"/>):
+    /// its path replaces the current one whatever <see cref="ReplanPolicy"/> says (the old one leads into rock).</summary>
+    private bool _jobMustAdopt;
+    private int _softReplanWait;
+    /// <summary>Ticks between two replans for a step ahead that stopped working, when one finds no way.</summary>
+    private const int SoftReplanGapTicks = 20;
     private int _ticksSincePlan, _retryIn, _failures, _stepsAtPlan, _adopted;
     private string? _lastFailure;
 
@@ -225,6 +231,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     public TilePoint Goal => _goal;
 
+    /// <summary>A plan is being made with no path to follow meanwhile (the player holds still).</summary>
+    public bool PlanningStill => _follower == null;
+    /// <summary>Dig steps / steps of all plans this walk adopted (diagnostics).</summary>
+    public int PlannedDigs { get; private set; }
+    public int PlannedSteps { get; private set; }
+
     /// <summary>Why the last plan or path of this walk failed (null: none did).</summary>
     public string? LastFailure => _lastFailure;
 
@@ -232,7 +244,14 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     public MoveKind? CurrentStep => _follower?.Remaining.Select(st => (MoveKind?)st.Kind).FirstOrDefault();
 
     /// <summary>Build steps (platforms/blocks to place) in the first plan, once it is made; null before.</summary>
+    /// <summary>Multiplies the plan's cost per dug tile (<see cref="PathOptions.DigPenalty"/>); 1 = move_to's own.</summary>
+    public float DigPenalty { get; init; } = 1f;
+
     public int? PlannedBuilds { get; private set; }
+
+    /// <summary>Known solid tiles the first adopted plan digs (null until then), e.g. for explore_caves to put off walks that
+    /// tunnel.</summary>
+    public int? PlannedDigTiles { get; private set; }
 
     private IReadOnlySet<TilePoint>? _goalSet;
     private bool _retarget;
@@ -422,6 +441,16 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 return GameTaskStatus.Running;
         }
 
+        // A step farther ahead stopped working (tiles came into view): plan again while walking the steps before it.
+        if (_follower.AheadInvalid && !onRope && _job == null)
+        {
+            if (_softReplanWait > 0) _softReplanWait--;
+            else
+            {
+                _softReplanWait = SoftReplanGapTicks;
+                StartPlan(p, here, periodic: true, mustAdopt: true);
+            }
+        }
         var intent = o.Intent;
         if (intent.ShootWeb) intent = ShootWeb(p, intent);
         else if (!HoldToolFor(p, o.Current, intent.ClearWeb)) intent.UseItem = false; // wait for the right item before swinging
@@ -593,7 +622,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return GameTaskStatus.Running;
         }
         // An entity walk's replan (the goal moved): the same way extended, or clearly better (ReplanPolicy.AdoptMovedGoal).
-        if (periodic && (_entityId != null
+        if (periodic && !_jobMustAdopt && (_entityId != null
                 ? !ReplanPolicy.AdoptMovedGoal(ctx.Grid, here, _follower!.Remaining.ToList(), r.Steps, _goal)
                 : !ReplanPolicy.Adopt(ctx.Grid, here, _follower!.Remaining, _planTarget, _partial, r.Steps, job.PlannedGoal,
                     job.IsPartial || job.RequestedGoal != _goal)))
@@ -662,6 +691,11 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return GameTaskStatus.Running;
         }
         PlannedBuilds ??= r.Steps.Count(st => st.Kind is MoveKind.BuildPlatform or MoveKind.BuildDown);
+        // Known rock only: a plan through unseen tiles (the DigUnknown fallback) "digs" every one of them, most of them air.
+        PlannedDigTiles ??= r.Steps.Where(st => st.Kind == MoveKind.Dig && st.WorkTile != null).Select(st => st.WorkTile!.Value).Distinct()
+            .Count(w => ctx.Grid.Get(w).Kind != TileKind.Unknown);
+        PlannedDigs += r.Steps.Count(st => st.Kind == MoveKind.Dig);
+        PlannedSteps += r.Steps.Count;
         _partial = job.IsPartial || job.RequestedGoal != _goal; // a trail waypoint is an intermediate target too
         _planTarget = job.PlannedGoal;
         _resolvedGoal = r.ResolvedGoal;
@@ -677,7 +711,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         {
             SafeFall = job.Profile.NoFallDamage ? null : job.Profile.SafeFallTiles,
             RopeItems = job.Options.AllowBuild ? job.Profile.RopeCount : 0,
+            SoftInvalidation = true,
         };
+        _softReplanWait = 0;
         _swings.Reset();
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(ctx.Grid, r.Steps);
@@ -725,7 +761,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         ControlState.Pending = PassFire(ctx.Player, intent, o.Current);
     }
 
-    private void StartPlan(Player p, TilePoint here, bool periodic = false)
+    private void StartPlan(Player p, TilePoint here, bool periodic = false, bool mustAdopt = false)
     {
         if (TryExpress(p, here)) return;
         if (TryShaftFall(p, here)) return;
@@ -736,6 +772,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _job?.Cancel();
         _goalAtPlan = _goal;
         _jobPeriodic = periodic;
+        _jobMustAdopt = periodic && mustAdopt;
         var profile = ProfileBuilder.From(p, _allowDig, _allowBuild, EffectiveReserve,
             BuildOnly != null ? (OnlyCount(p), BuildOnlyPlatforms) : null);
         if (EscapeBreath) profile = profile with { MaxSubmergedSteps = BreathMath.MaxSteps };
@@ -768,6 +805,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 MaxNodes: EscapeBreath ? EscapeMaxNodes : 20000);
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
+        if (DigPenalty > 1f) options = options with { DigPenalty = DigPenalty };
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
         options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook };
         // Nothing is built inside a hellevator column (the ones dig_column made, and an open column under the stand).

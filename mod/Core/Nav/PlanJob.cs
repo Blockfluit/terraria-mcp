@@ -175,7 +175,7 @@ public sealed class PlanJob
             _search = Task.Run(() => Search(snapshot, options));
             return false;
         }
-        if (!_search.IsCompleted) return false;
+        if (!BackgroundWait.Done(_search)) return false;
 
         if (_cancelled) Result = new PathResult(false, Array.Empty<PathStep>(), "cancelled", 0);
         else if (_search.IsFaulted)

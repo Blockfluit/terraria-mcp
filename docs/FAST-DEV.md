@@ -171,6 +171,11 @@ client anyway, which is what a test instance with `render off` is.
   Army that has already reached the world spawn (`Main.StartInvasion`, then `invasionX = spawnTileX`, no delay), or ends
   any invasion; the reply's `invasion` shows type, size and x. The runner ends it after a scenario that set it.
   get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
+- `sync_jobs: true|false`: the game thread waits for background searches (path plans, explore_caves surveys;
+  `Core.Grid.BackgroundWait`, up to 2 s per poll) instead of polling them next tick. At max time scale a 50 ms search
+  otherwise costs ~60 game ticks of standing still where instance 0 loses ~3, which swamps walk metrics (still time,
+  full stops, distance per minute). The engine runner resets it to false for every scenario; the 159-explore-wobble
+  scenarios set it.
 - `hardmode: true|false`: sets `Main.hardMode` in the throwaway world (hardmode spawns and boss behaviour; no world
   conversion). The runner switches it off after a scenario that set it.
 - `hang: true` (with `x`, `y`): the player hangs still on the rope in column `x` with the feet on row `y` (vanilla's

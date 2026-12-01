@@ -489,4 +489,42 @@ public class PathFollowerTests
         Assert.Equal(FollowerStatus.Running, o.Status);
         Assert.Equal(MoveKind.OpenDoor, o.Current!.Value.Kind);
     }
+
+    // ---- soft invalidation: a step far ahead that stops working doesn't stop the walk -----------------------------
+
+    private static ArrayTileGrid LongFlat() => ArrayTileGrid.Parse(
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "##############################").Grid;
+
+    [Theory]
+    [InlineData(false, 20, FollowerStatus.NeedsReplan, false)] // default: any broken step within the window stops the walk
+    [InlineData(true, 20, FollowerStatus.Running, true)]       // soft: walks on, flags it for a replan
+    [InlineData(true, 5, FollowerStatus.NeedsReplan, false)]   // soft, but the broken step is close: stops
+    public void BrokenStepAhead_SoftInvalidation(bool soft, int rockX, FollowerStatus want, bool aheadInvalid)
+    {
+        var g = LongFlat();
+        var f = new PathFollower(WalkTo(1, 26, 4), start: new TilePoint(1, 4)) { SoftInvalidation = soft };
+        Assert.Equal(FollowerStatus.Running, f.Tick(At(1, 4), g).Status);
+        g.Set(rockX, 3, new TileInfo(TileKind.Solid)); // came into view as rock in the body's way
+        var o = f.Tick(At(1, 4, vx: 0.2f), g);
+        Assert.Equal(want, o.Status);
+        Assert.Equal(aheadInvalid, f.AheadInvalid);
+    }
+
+    [Fact]
+    public void BrokenStepAhead_Soft_StopsOnceItIsNear()
+    {
+        var g = LongFlat();
+        var f = new PathFollower(WalkTo(1, 26, 4), start: new TilePoint(1, 4)) { SoftInvalidation = true };
+        f.Tick(At(1, 4), g);
+        g.Set(14, 3, new TileInfo(TileKind.Solid));
+        Assert.Equal(FollowerStatus.Running, f.Tick(At(1, 4, vx: 0.2f), g).Status);
+        FollowerStatus last = FollowerStatus.Running;
+        for (int x = 2; x <= 10 && last == FollowerStatus.Running; x++) last = f.Tick(At(x, 4, vx: 0.3f), g).Status;
+        Assert.Equal(FollowerStatus.NeedsReplan, last);
+    }
 }

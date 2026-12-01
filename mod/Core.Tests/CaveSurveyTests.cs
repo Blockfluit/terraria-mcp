@@ -142,6 +142,39 @@ public class CaveSurveyTests
     }
 
     [Fact]
+    public void AFrontiersOnlyKeepAway_SkipsOpeningsButNotStands()
+    {
+        // The avoided biome the call started in: openings near the start don't count, stands there still do (the walk
+        // out crosses it).
+        var (g, s) = Parse();
+        var first = CaveSurvey.Run(g, new SurveyRequest(s, s, 60, 0)).Pick!;
+        // The area's centre a little beside the opening, the player farther out: the opening lies back toward the centre.
+        var area = new KeepAway(new TilePoint(first.Frontier.X + 2, first.Frontier.Y), 6, "biome:glowing_mushroom", FrontiersOnly: true);
+        var q = new SurveyRequest(new TilePoint(first.Frontier.X + 7, s.Y), s, 60, 0) { KeepAway = new[] { area } };
+        Assert.True(q.InKeepAway(first.Frontier));
+        Assert.False(q.InKeepAway(new TilePoint(area.At.X - 6, area.At.Y)));  // as far out as the player: counts
+        Assert.True(q.InKeepAway(new TilePoint(area.At.X, area.At.Y + 5)));  // deeper: doesn't
+        q = q with { Here = s };
+        Assert.False(q.InKeepAway(first.Frontier, stand: true));
+        Assert.False(q.StandRejected(first.Stand));
+        var res = CaveSurvey.Run(g, q);
+        Assert.NotNull(res.Pick);
+        Assert.True(CaveFrontier.Chebyshev(res.Pick!.Frontier, first.Frontier) > 6);
+    }
+
+    [Fact]
+    public void AnOpeningAWalkFailedToReachDoesntCountAgain()
+    {
+        // A neighbouring stand of the same opening failed the same way (engine runs: 2-3 long walks in a row there).
+        var (g, s) = Parse();
+        var q = new SurveyRequest(s, s, 60, 0);
+        var first = CaveSurvey.Run(g, q).Pick!;
+        var next = CaveSurvey.Run(g, q with { Rejected = new[] { first.Stand }, FailedFrontiers = new[] { first.Frontier } }).Pick;
+        Assert.NotNull(next);
+        Assert.True(CaveFrontier.Chebyshev(next!.Frontier, first.Frontier) > SurveyRequest.DeferRadius, $"{first.Frontier} then {next.Frontier}");
+    }
+
+    [Fact]
     public void ADeepSurveyOfAnExhaustedPocketChoosesATunnelFromTheSnapshot()
     {
         // A closed room in rock with unknown country below.

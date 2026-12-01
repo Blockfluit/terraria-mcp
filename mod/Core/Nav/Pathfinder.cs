@@ -368,7 +368,11 @@ public static class Pathfinder
             _waterRise = Math.Clamp(p.MaxWaterJumpUp, 0, 64);
             _honeyRise = Math.Clamp(Math.Min(p.MaxHoneyJumpUp, p.MaxWaterJumpUp), 0, 64);
             _hw = o.DigUnknown && _canDig ? DigUnknownHeuristicWeight : 1f;
+            _digPerTile = DigPerTile * Math.Max(1f, o.DigPenalty);
         }
+
+        /// <summary>Cost of digging one tile: <see cref="DigPerTile"/> x <see cref="PathOptions.DigPenalty"/>.</summary>
+        private readonly float _digPerTile;
 
         /// <summary>Weight on the heuristic (weighted A*): 1 = the cheapest path. See <see cref="DigUnknownHeuristicWeight"/>.</summary>
         private readonly float _hw;
@@ -1850,7 +1854,7 @@ public static class Pathfinder
 
         /// <summary>Cost of the work in <see cref="_digs"/>, <paramref name="chops"/> of them cactus tiles (one cut,
         /// <see cref="CactusChopCost"/>), the rest mined (<see cref="DigPerTile"/> each).</summary>
-        private float DigCost(int chops) => DigPerTile * (_digs.Count - chops) + (chops > 0 ? CactusChopCost : 0f);
+        private float DigCost(int chops) => _digPerTile * (_digs.Count - chops) + (chops > 0 ? CactusChopCost : 0f);
 
         /// <summary>The cactus tiles among <see cref="_digs"/>: counted, and put bottom first in the slots they hold
         /// (cutting a cactus segment brings down every segment above it). Returns how many there are.</summary>
@@ -2229,7 +2233,7 @@ public static class Pathfinder
             _digs.Clear();
             if (Classify(x, y + 1) < 0 || Classify(x + 1, y + 1) < 0 || _digs.Count == 0) return;
             if (!HasSupport(x, y + 1) || BodyHas(x, y + 1, TileCache.Liquid)) return;
-            Add(ni, x, y + 1, builds, false, FallCost(1) + DigPerTile * _digs.Count, MoveKind.Fall, withDigs: true);
+            Add(ni, x, y + 1, builds, false, FallCost(1) + _digPerTile * _digs.Count, MoveKind.Fall, withDigs: true);
         }
 
         /// <summary>Climb straight up by jumping and placing a platform under the feet.</summary>
@@ -2318,7 +2322,7 @@ public static class Pathfinder
             bool anchored = AnchoredFrom(ni, x, wy);
             if (!clear || !anchored) return;
             if (HasSupport(x, ty) || (!wet && BodyHas(x, ty, TileCache.Liquid))) return;
-            Add(ni, x, ty, builds + 1, true, BuildCost + DigPerTile * _digs.Count + (wet ? WetBuildPenalty : 0f), MoveKind.BuildPlatform,
+            Add(ni, x, ty, builds + 1, true, BuildCost + _digPerTile * _digs.Count + (wet ? WetBuildPenalty : 0f), MoveKind.BuildPlatform,
                 withDigs: true, wx: x, wy: wy, hasWork: true);
         }
 
@@ -2366,7 +2370,7 @@ public static class Pathfinder
                 {
                     int wy = ty + 1;
                     if (!PlainAir(wx, wy) || !AnchoredFrom(ni, wx, wy)) continue;
-                    Add(ni, tx, ty, builds + 1, true, BuildCost + FallCost(k) + DigPerTile * _digs.Count, MoveKind.BuildDown,
+                    Add(ni, tx, ty, builds + 1, true, BuildCost + FallCost(k) + _digPerTile * _digs.Count, MoveKind.BuildDown,
                         withDigs: true, wx: wx, wy: wy, hasWork: true);
                     break;
                 }
