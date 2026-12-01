@@ -31,8 +31,9 @@ public sealed record MemoryView(TilePoint[] Stands, TilePoint[] Frontiers, (Tunn
 }
 
 /// <summary>A place explore_caves keeps away from: <see cref="Why"/> is a trap kind (<see cref="CaveHazards"/>) or
-/// "biome:name". <see cref="FrontiersOnly"/>: only openings inside it don't count, stands (and walks through it) are fine:
-/// the avoided biome the call started in, which the walks have to cross to get out.</summary>
+/// "biome:name". <see cref="FrontiersOnly"/>: the avoided biome the call started in, which the walks have to cross to get
+/// out: stands (and walks through it) are fine, and of the openings inside it only those leading out count: not deeper
+/// than <see cref="At"/> (+<see cref="CaveSurvey.LeaveSlack"/>) and not nearer to it than the player is.</summary>
 public readonly record struct KeepAway(TilePoint At, int Radius, string Why, bool FrontiersOnly = false);
 
 /// <summary>
@@ -83,7 +84,13 @@ public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius,
     public bool InKeepAway(TilePoint c, bool stand = false)
     {
         foreach (var k in KeepAway)
-            if (!(stand && k.FrontiersOnly) && CaveFrontier.Chebyshev(k.At, c) <= k.Radius) return true;
+        {
+            if (CaveFrontier.Chebyshev(k.At, c) > k.Radius) continue;
+            if (!k.FrontiersOnly) return true;
+            if (stand) continue;
+            // Leading out of the biome the call started in: no opening deeper down or back toward where it started.
+            if (c.Y > k.At.Y + CaveSurvey.LeaveSlack || CaveFrontier.Chebyshev(k.At, c) < CaveFrontier.Chebyshev(k.At, Here)) return true;
+        }
         return false;
     }
     public MemoryView Memory { get; init; } = MemoryView.None;
@@ -148,6 +155,10 @@ public sealed record SurveyResult(SurveyRequest Request, FrontierPick? Pick, Til
 /// </summary>
 public static class CaveSurvey
 {
+    /// <summary>Rows below a <see cref="KeepAway.FrontiersOnly"/> area's centre an opening may lie and still count as
+    /// leading out (a cave floor dips a little).</summary>
+    public const int LeaveSlack = 4;
+
     /// <summary>Tiles past the radius the frontier search reads (unknown counts, lava margins, stand checks).</summary>
     public const int Margin = 8;
     /// <summary>Tiles past the radius a tunnel evaluation reads (its length, the unknown mass beyond, lava margins).</summary>

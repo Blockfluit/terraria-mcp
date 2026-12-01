@@ -249,7 +249,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     public int? PlannedBuilds { get; private set; }
 
-    /// <summary>Tiles the first adopted plan digs (null until then), e.g. for explore_caves to put off walks that tunnel.</summary>
+    /// <summary>Known solid tiles the first adopted plan digs (null until then), e.g. for explore_caves to put off walks that
+    /// tunnel.</summary>
     public int? PlannedDigTiles { get; private set; }
 
     private IReadOnlySet<TilePoint>? _goalSet;
@@ -690,7 +691,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return GameTaskStatus.Running;
         }
         PlannedBuilds ??= r.Steps.Count(st => st.Kind is MoveKind.BuildPlatform or MoveKind.BuildDown);
-        PlannedDigTiles ??= r.Steps.Where(st => st.Kind == MoveKind.Dig && st.WorkTile != null).Select(st => st.WorkTile!.Value).Distinct().Count();
+        // Known rock only: a plan through unseen tiles (the DigUnknown fallback) "digs" every one of them, most of them air.
+        PlannedDigTiles ??= r.Steps.Where(st => st.Kind == MoveKind.Dig && st.WorkTile != null).Select(st => st.WorkTile!.Value).Distinct()
+            .Count(w => ctx.Grid.Get(w).Kind != TileKind.Unknown);
         PlannedDigs += r.Steps.Count(st => st.Kind == MoveKind.Dig);
         PlannedSteps += r.Steps.Count;
         _partial = job.IsPartial || job.RequestedGoal != _goal; // a trail waypoint is an intermediate target too

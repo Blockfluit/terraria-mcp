@@ -377,6 +377,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         }
         if (pick == null)
         {
+            if (!_pocketExhausted)
+                Note($"no opening to walk to (nearest frontier {res.Nearest?.ToString() ?? "none"}, put off {_deferred.Count}, failed {_failedFrontiers.Count}, visited {_visited.Count}, rejected {_rejected.Count})");
             // Nothing known to walk to: light up where we stand once (toward the nearest dark opening, if any), then
             // look again.
             var focus = _torches && !_pocketExhausted && _darkFixAt != here ? res.Nearest : null;
@@ -1005,16 +1007,16 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         }
         if (!_startChecked)
         {
-            // Started inside a biome the call avoids: lead out. Openings near the start don't count, but the walks may
-            // cross the biome (a keep-away on stands too would leave nothing to walk to); no more keep-aways for it
-            // until the player has left it.
+            // Started inside a biome the call avoids: lead out. Of the openings near the start only those leading out
+            // count (not deeper, not back toward the start: KeepAway.FrontiersOnly); the walks may cross the biome (a
+            // keep-away on stands too would leave nothing to walk to); no ordinary keep-aways for it until it is left.
             _startChecked = true;
             if (Avoid.Contains(biome))
             {
                 _leaving = biome;
                 _keepAway.Add(new KeepAway(here, AvoidRadius, "biome:" + biome, FrontiersOnly: true));
                 _avoided.Add($"{biome} at ({here.X},{here.Y}) (started inside: leading out)");
-                Note($"started inside the {biome} (avoid): openings within {AvoidRadius} tiles don't count, leading out");
+                Note($"started inside the {biome} (avoid): leading out (no openings deeper or back toward {here})");
             }
         }
         else if (biome == _leaving && !_keepAway.Any(k => k.FrontiersOnly && CaveFrontier.Chebyshev(k.At, here) <= AvoidRadius / 2))

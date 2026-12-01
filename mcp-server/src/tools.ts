@@ -1954,7 +1954,7 @@ const TOOLS: ToolDef[] = [
       "a Dangersense Potion shows more); it never steps on a pressure plate or Land Mine, and its stands and openings keep 12 tiles away from visible Explosives (their blast; " +
       "any plate wired to them sets them off, also under an enemy) — walks may still pass closer. " +
       "avoid: biomes to keep out of (underground_desert, desert, jungle, corruption, crimson, hallow, snow, dungeon, glowing_mushroom, hive, underworld, meteorite, shimmer): on entering one it drops the walk, keeps 30 tiles away from that spot and goes elsewhere (result.avoided lists where); " +
-      "started inside one, it leads out: openings within 30 tiles of the start (and of each spot inside it on the way out) don't count, while walks may still cross it. " +
+      "started inside one, it leads out: within 30 tiles of the start (and of each spot inside it on the way out) only openings leading out count (none deeper, none back toward where it started), and walks may cross the biome. " +
       "max_damage: fails with 'took N damage during this call …' once the life lost in this call reaches it (default 40% of max life; " +
       "0 = no limit) instead of wandering on — heal, leave or steer away, then call again. " +
       "Full inventory: set_reflexes trash_when_full keeps a slot free as in every task (listed junk goes first); " +

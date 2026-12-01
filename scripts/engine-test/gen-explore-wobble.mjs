@@ -225,3 +225,32 @@ for (const [file, name, crop] of [
   ["159-explore-wobble-real-west-a.json", "explore_caves in real cave terrain (west_caves crop 0,0 200x120: slopes, half blocks, water pockets)", ["west_caves", 0, 0, 200, 120]],
   ["159-explore-wobble-real-west-b.json", "explore_caves in real cave terrain (west_caves crop 100,90 200x120)", ["west_caves", 100, 90, 200, 120]],
 ]) realScenario(file, name, crop, standNear(crop));
+
+// ---- stop_on "ore:<names>" and avoid when the call starts inside the biome --------------------------------------------
+// A stone box (Lihzahrd shell: no pickaxe here digs out) with one long corridor (rows 18-20) and rooms off it; the
+// right half Mushroom Grass (a Glowing Mushroom biome, which the biome order puts before the copy world's own).
+function corridorBox({ mushroom = false, ores = [], pit = true } = {}) {
+  const t = [{ x1: -6, y1: -6, x2: 126, y2: 46, clear: true }, { x1: -3, y1: -3, x2: 123, y2: 43, tile: "LihzahrdBrick" }, { x1: 0, y1: 0, x2: 120, y2: 40, tile: "Stone" }];
+  if (mushroom) t.push({ x1: 62, y1: 0, x2: 120, y2: 40, tile: "MushroomGrass" });
+  t.push({ x1: 4, y1: 18, x2: 116, y2: 20, clear: true }, { x1: 4, y1: 8, x2: 18, y2: 20, clear: true }, { x1: 100, y1: 8, x2: 116, y2: 20, clear: true });
+  if (pit) t.push({ x1: 30, y1: 21, x2: 33, y2: 32, clear: true }, { x1: 20, y1: 30, x2: 45, y2: 33, clear: true });
+  for (const o of ores) t.push({ x1: o.x, y1: o.y, x2: o.x + 1, y2: o.y, tile: o.tile });
+  return t;
+}
+function smallScenario(file, name, why, tiles, start, params, expect) {
+  const sc = { name, why, anchor: { dx: -1100, below_surface: 60 }, terrain: tiles,
+    setup: { clear_hostiles: true, clear_items: true, time: "noon", x: start.x, y: start.y, clear_inventory: true, life_max: 400, life: 400, forget_map: true,
+      no_spawns: true, god: true, hardmode: true, items: kit, sync_jobs: true },
+    settle_s: 2, steps: [{ method: "explore_caves", params: { radius: 100, max_seconds: 90, ...params }, timeout_s: 160 }],
+    print_result: true, print_metrics: true, expect };
+  fs.writeFileSync(path.join(HERE, "scenarios", file), JSON.stringify(sc) + "\n");
+  console.log(`${file}: ${tiles.length} terrain entries`);
+}
+smallScenario("159-explore-wobble-ore-filter.json", "explore_caves stop_on [\"ore:Cobalt\"] passes Copper and Tin veins and stops at the Cobalt one",
+  "instance 0 (Hardmode ore hunting): stop_on [\"ore\"] stopped on every Copper/Iron/Tungsten vein",
+  corridorBox({ ores: [{ x: 58, y: 17, tile: "Copper" }, { x: 64, y: 21, tile: "Tin" }, { x: 96, y: 17, tile: "Cobalt" }], pit: false }), { x: 40, y: 20 },
+  { stop_on: ["ore:Cobalt"] }, { task: "succeeded", alive: true, reason_contains: "Cobalt" });
+smallScenario("159-explore-wobble-avoid-inside.json", "explore_caves avoid [\"glowing_mushroom\"] started inside the mushroom half: leads out and explores the stone half",
+  "instance 0: avoid [\"glowing_mushroom\"] was refused because the bot stood inside that biome; it should lead out instead",
+  corridorBox({ mushroom: true }), { x: 100, y: 20 },
+  { stop_on: [], avoid: ["glowing_mushroom"] }, { alive: true, result: { "avoided.length": ">=1" }, near: { x: 30, y: 20, tol: 31 } });
