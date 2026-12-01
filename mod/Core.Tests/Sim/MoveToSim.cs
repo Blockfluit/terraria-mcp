@@ -401,7 +401,7 @@ public sealed class MoveToSim
         var job = new PlanJob(here, target, profile,
             opts with { GoalTolerance = onTrail ? TrailTravel.ReachedRadius : _tolerance, GoalSet = onTrail ? null : _options.GoalSet,
                 AvoidMoves = Keep ? _failedMoves.Penalties() : null, AvoidStands = Keep ? _failedMoves.StandPenalties() : null,
-                AvoidLatches = Keep ? _failedMoves.BadLatches() : null }, hint);
+                AvoidLatches = Keep ? _failedMoves.BadLatches() : null, AllowHook = _options.AllowHook && !(Keep && _failedMoves.HooksOff) }, hint);
         Plans++;
         while (!job.Step(_view)) Thread.Yield();
         // In game the job copies its window over several ticks (the player holds still), then the result is picked up

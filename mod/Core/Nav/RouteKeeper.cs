@@ -167,10 +167,11 @@ public static class ReplanPolicy
 /// <item>a stand that moves from <see cref="ExcludeAfter"/> different starts failed to reach costs <see cref="Penalty"/>
 /// to enter whatever the move (<see cref="PathOptions.AvoidStands"/>), and is never planned after one more (seen in the
 /// fixture: falls into the same narrow gap from five different tiles);</item>
-/// <item>hook moves (Hook / HookHang) latching the same tile that failed <see cref="ExcludeAfter"/> times (from any
-/// start) rule that tile out for the rest of the walk (<see cref="PathOptions.AvoidLatches"/>): seen in game, a move_to
-/// hanging at (4001,2147) failed four throws from four different hangs and stands, each a "new" move to the planner,
-/// two of them at the same wall tile;</item>
+/// <item>a failed hook move (Hook / HookHang) rules the tile it latches out for the rest of the walk
+/// (<see cref="PathOptions.AvoidLatches"/>), and after <see cref="HookGiveUp"/> failed hook moves the walk plans without
+/// the hook (<see cref="HooksOff"/>: walk, dig, build instead). A failed hook move never ends the walk by itself
+/// ("again"): seen in game, a move_to hanging at (4001,2147) failed four throws from four hangs and stands, and
+/// another threw at (4404,1390) 19 times over two move_to calls, visibly flailing;</item>
 /// <item>give up at once, with the moves and why they failed (<see cref="Summary"/>), when a move fails again without the
 /// walk getting <see cref="ProgressTiles"/> closer to the goal since its last failure (the plans went round to it again:
 /// A, B, A), when a stand is failed to reach <see cref="StandGiveUp"/> times without such progress, or after
@@ -187,6 +188,12 @@ public sealed class FailedMoves
     private readonly Dictionary<(TilePoint From, TilePoint To), (int Count, MoveKind Kind, string Why, int Epoch)> _moves = new();
     private readonly Dictionary<TilePoint, (int Count, int SinceProgress, int Epoch)> _stands = new();
     private readonly Dictionary<TilePoint, int> _latches = new();
+    private int _hookFailures;
+    /// <summary>Failed hook moves after which the walk plans without the hook.</summary>
+    public const int HookGiveUp = 2;
+
+    /// <summary>Hook moves failed <see cref="HookGiveUp"/> times this walk: plan without the hook from now on.</summary>
+    public bool HooksOff => _hookFailures >= HookGiveUp;
     private int _best = int.MaxValue, _sinceProgress, _epoch;
 
     public int Count => _moves.Count;
@@ -209,14 +216,8 @@ public sealed class FailedMoves
         return d;
     }
 
-    /// <summary>Tiles failed hook moves latched <see cref="ExcludeAfter"/> times (the planner's <see cref="PathOptions.AvoidLatches"/>; a copy). Null when none.</summary>
-    public IReadOnlySet<TilePoint>? BadLatches()
-    {
-        HashSet<TilePoint>? bad = null;
-        foreach (var (t, n) in _latches)
-            if (n >= ExcludeAfter) (bad ??= new()).Add(t);
-        return bad;
-    }
+    /// <summary>Tiles failed hook moves latched (the planner's <see cref="PathOptions.AvoidLatches"/>; a copy). Null when none.</summary>
+    public IReadOnlySet<TilePoint>? BadLatches() => _latches.Count == 0 ? null : new HashSet<TilePoint>(_latches.Keys);
 
     /// <summary>The planner's stand penalties: stand → extra cost of any move into it, infinite = never. Null when none.</summary>
     public IReadOnlyDictionary<TilePoint, float>? StandPenalties()
@@ -234,6 +235,7 @@ public sealed class FailedMoves
     /// give-up counts start afresh.</summary>
     public void NewGoal()
     {
+        _hookFailures = 0; // a new leg may try the hook again (the failed latches stay avoided)
         _best = int.MaxValue;
         _sinceProgress = 0;
         _epoch++;
@@ -253,8 +255,13 @@ public sealed class FailedMoves
     public bool Record(TilePoint from, PathStep move, string why, int distanceToGoal)
     {
         Progress(distanceToGoal);
-        if (move.Kind is MoveKind.Hook or MoveKind.HookHang && move.WorkTile is { } latch && (_latches.ContainsKey(latch) || _latches.Count < MaxTracked))
-            _latches[latch] = _latches.GetValueOrDefault(latch) + 1;
+        bool hookMove = move.Kind is MoveKind.Hook or MoveKind.HookHang;
+        if (hookMove)
+        {
+            _hookFailures++;
+            if (move.WorkTile is { } latch && (_latches.ContainsKey(latch) || _latches.Count < MaxTracked))
+                _latches[latch] = _latches.GetValueOrDefault(latch) + 1;
+        }
         var key = (from, move.Pos);
         bool again = false;
         if (_moves.TryGetValue(key, out var old))
@@ -270,7 +277,8 @@ public sealed class FailedMoves
             if (since >= StandGiveUp) again = true;
         }
         else if (_stands.Count < MaxTracked) _stands[move.Pos] = (1, 1, _epoch);
-        return ++_sinceProgress >= MaxFailures || again;
+        // (A hook move failing again is handled by AvoidLatches / HooksOff: the next plans go without it.)
+        return ++_sinceProgress >= MaxFailures || (again && !hookMove);
     }
 
     /// <summary>"Jump (3,4)->(6,2) failed 2x (stuck at Jump (6, 2)); …", worst first.</summary>

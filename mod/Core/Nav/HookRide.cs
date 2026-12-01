@@ -116,7 +116,19 @@ public sealed class HookRide
                 {
                     _letGoHeld = false;
                     float tx = _from.X + PlayerPhysics.CenterOffset;
-                    if (MathF.Abs(k.X - tx) <= SetTolerance && still) _phase = Phase.Throw;
+                    if (MathF.Abs(k.X - tx) <= SetTolerance && still)
+                    {
+                        // The shot was planned from the centred stand's exact height; on a slope or half block the body
+                        // stands a few pixels lower (seen in game at (4400,1399), a floor slope: every throw latched
+                        // another tile, "path changed at HookHang (4404,1390) (repeatedly)"). Aim from where it stands.
+                        if (_stats != null)
+                        {
+                            if (HookSim.AimFromStand(grid, leftPx, topPx, _aim, _latch, _stats) is not { } aim)
+                                return Fail("the throw from this stand wouldn't hold");
+                            _aim = aim;
+                        }
+                        _phase = Phase.Throw;
+                    }
                     else
                     {
                         int key = PathFollower.SteerKey(tx, k.X, k.VelX, _brake);
