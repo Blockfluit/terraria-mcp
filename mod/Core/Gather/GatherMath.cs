@@ -162,7 +162,7 @@ public static class StandFinder
                 if (!Reach.FromStand(s, target, reach, margin)) continue;
                 if (avoid != null && avoid(s)) continue;
                 if (!headUnderOk && (InLiquid(grid.Get(x, y - 2)) || InLiquid(grid.Get(x + 1, y - 2)))) continue;
-                if (BodyInHazard(grid, s)) continue;
+                if (BodyInCactus(grid, s)) continue;
                 bool built = false;
                 if (!Pathfinder.CanStand(grid, s))
                 {
@@ -179,15 +179,16 @@ public static class StandFinder
         return best;
     }
 
-    /// <summary>A hazard (cactus, spikes, thorns) in the 2x3 body: <see cref="Pathfinder.CanStand(ITileGrid, TilePoint)"/>
-    /// lets it pass (only solid blocks the body), but move_to never ends there, so the spot is useless. Seen in game: a
-    /// cactus in a sand pit got the stand in the pit overlapping the cactus itself, and every chop_tree failed with
-    /// "goal_not_standable: no standable position within 3 tiles".</summary>
-    private static bool BodyInHazard(ITileGrid grid, TilePoint s)
+    /// <summary>A cactus in the 2x3 body: <see cref="Pathfinder.CanStand(ITileGrid, TilePoint)"/> lets it pass (only
+    /// solid blocks the body), but move_to never ends inside one, so the spot is useless. Seen in game: a cactus in a
+    /// sand pit got the stand in the pit overlapping the cactus itself, and every chop_tree failed with
+    /// "goal_not_standable: no standable position within 3 tiles". Only cacti: other cells a job may stand in (lava with
+    /// Obsidian Skin: mine_vein in a lava lake, engine scenarios 118-lava-*) follow the callers' own rules.</summary>
+    private static bool BodyInCactus(ITileGrid grid, TilePoint s)
     {
         for (int dy = 0; dy < 3; dy++)
             for (int dx = 0; dx < 2; dx++)
-                if (grid.Get(s.X + dx, s.Y - dy).Kind == TileKind.Hazard) return true;
+                if (grid.Get(s.X + dx, s.Y - dy).IsCactus) return true;
         return false;
     }
 
