@@ -51,12 +51,30 @@ public static class ObserveCommands
             string? text = Core.Combat.BridgeCheck.Describe(found, y, out int? seenTo);
             var shown = found.Where(o => o.Kind != Core.Combat.BridgeIssue.Unknown).ToList();
             int unseen = found.Where(o => o.Kind == Core.Combat.BridgeIssue.Unknown).Sum(o => o.X2 - o.X1 + 1);
+            // doll: "left" / "right" = the end the Guide Voodoo Doll is thrown from (and the way it is thrown): is there
+            // lava under the columns past that tip, or rock that catches it?
+            object? doll = null;
+            string? dollText = null;
+            bool dollBad = false;
+            if (Params.StringOrNull(p, "doll") is { } side)
+            {
+                int dir = side switch { "left" => -1, "right" => 1, _ => throw new CommandError(ErrorCodes.BadParams, "doll must be \"left\" or \"right\"") };
+                int tip = dir < 0 ? Math.Min(x1, x2) : Math.Max(x1, x2);
+                var (rock, unk) = Core.Combat.BridgeCheck.DollColumn(new GameTileGrid(player), tip, y, dir);
+                dollBad = rock.Count > 0 || unk.Count > 0;
+                dollText = rock.Count > 0
+                    ? $"DOLL COLUMN: rock under the throw at {string.Join(", ", rock.Select(r => $"({r.X},{r.Y})"))}: the doll lands on it instead of the lava (mine it, or throw from where only lava is below)"
+                    : unk.Count > 0 ? $"doll column: x{string.Join(", x", unk)} not seen down to the lava: look below the tip first"
+                    : $"doll column: lava under x{tip + dir}..x{tip + dir * Core.Combat.BridgeCheck.DollColumns}";
+                doll = new { Side = side, Tip = tip, Ok = !dollBad, Rock = rock.Select(r => new { r.X, r.Y }).ToList(), Unseen = unk.Count > 0 ? unk : null, Summary = dollText };
+            }
             return new
             {
                 Y = y,
                 X1 = Math.Min(x1, x2),
                 X2 = Math.Max(x1, x2),
-                Clear = shown.Count == 0 && unseen == 0,
+                Clear = shown.Count == 0 && unseen == 0 && !dollBad,
+                Doll = doll,
                 Blocked = shown.Any(o => o.Blocks),
                 Obstacles = shown.Take(60).Select(o => new
                 {
@@ -80,7 +98,8 @@ public static class ObserveCommands
                 UnseenFrom = seenTo,
                 Summary = (text ?? (unseen == 0 ? $"clear: nothing on row y{y} from x{Math.Min(x1, x2)} to x{Math.Max(x1, x2)} stops the run, hides the wall or lowers the ceiling"
                               : "nothing wrong in the columns seen so far"))
-                          + (unseen > 0 ? $"; {unseen} columns not seen yet (from x{seenTo}): walk the bridge once and check again" : ""),
+                          + (unseen > 0 ? $"; {unseen} columns not seen yet (from x{seenTo}): walk the bridge once and check again" : "")
+                          + (dollText != null ? "; " + dollText : ""),
             };
         }, isAction: false);
 

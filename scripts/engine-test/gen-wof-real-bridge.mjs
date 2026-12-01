@@ -166,8 +166,12 @@ export const REAL_SCREEN = { width: 1363, height: 1360 };
 
 /** The second real fight's kit, with what the coordinator asked to compare: 1400 Musket Balls, 152 Hellfire Arrows,
  * Beenades / Grenades as given. */
-const kit = ({ beenades = 0, grenades = 0, lesser = 72, healing = 11 } = {}) => [
+/** pad: five stacks before the thrown weapons, so they sit in the main inventory (slot 10+) as in instance 0: holding
+ * one swaps it into the held hotbar slot, which parks the Musket in its place (the third real fight's silent Musket). */
+const kit = ({ beenades = 0, grenades = 0, lesser = 72, healing = 11, pad = false } = {}) => [
   { name: "Musket" }, { name: "Platinum Bow" }, { name: "Bee Keeper" }, { name: "Light's Bane" }, { name: "Nightmare Pickaxe" },
+  ...(pad ? [{ name: "Torch", count: 99 }, { name: "Rope", count: 99 }, { name: "Wood", count: 99 }, { name: "Gel", count: 99 },
+    { name: "Mushroom", count: 5 }] : []),
   { name: "Musket Ball", count: 999 }, { name: "Musket Ball", count: 401 }, { name: "Hellfire Arrow", count: 152 },
   { name: "Jester's Arrow", count: 40 }, ...(beenades ? [{ name: "Beenade", count: beenades }] : []),
   ...(grenades ? [{ name: "Grenade", count: grenades }] : []),
@@ -180,8 +184,16 @@ const MUSKET = { weapon: "Musket", ammo: "Musket Ball" };
 const listAttack = (weapons) => ({
   target: "boss", weapons, strategy: "auto", kill_minions: true, heal_below: 0.75, retreat_below: 0, arena: ARENA,
 });
-/** The doll, then the attacks: `fights` = [[params, run_s], ...], the last one runs to the end. */
-const flow = (fights) => [
+/** As instance 0 plays it: the boss items reserved from auto-defend, the Musket held. */
+const REAL_PREP = [
+  { method: "set_reflexes", params: { auto_defend: true, weapon: "Musket", ammo: "Musket Ball", quick_heal_threshold: 0.75,
+    reserve_ammo: ["Beenade", "Grenade", "Hellfire Arrow", "Jester's Arrow"] }, wait: false },
+  { method: "select_hotbar", params: { slot: 0 }, wait: false },
+];
+
+/** The doll, then the attacks: `fights` = [[params, run_s], ...], the last one runs to the end. `prep`: steps first. */
+const flow = (fights, prep = []) => [
+  ...prep,
   ...steps(0).slice(0, 5),
   ...fights.map(([params, run], i) => i === fights.length - 1
     ? { method: "attack", params, run_s: 600, stop_when_done: true }
@@ -196,6 +208,7 @@ function sightScenario() {
   sc.setup = setup({ items: kit({ beenades: 32 }), screen: REAL_SCREEN });
   const v = (label, fights, items, extra = {}) => ({ label, steps: flow(fights), setup: { items, screen: REAL_SCREEN, ...extra } });
   const ironskin = { buffs: [{ name: "Ironskin", seconds: 480 }] };
+  const vr = (label, fights, items, extra = {}) => ({ label, steps: flow(fights, REAL_PREP), setup: { items, screen: REAL_SCREEN, ...extra } });
   const GRENADES = [{ weapon: "Grenade" }, MUSKET], GBOW = [{ weapon: "Grenade" }, { weapon: "Platinum Bow", ammo: "Hellfire Arrow" }, MUSKET];
   sc.steps = flow([[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]]);
   sc.bench_items = ["Musket Ball", "Beenade", "Grenade", "Hellfire Arrow", "Healing Potion", "Lesser Healing Potion", "Bottled Honey"];
@@ -216,9 +229,29 @@ function sightScenario() {
       v("(g-L) 40 Grenades, then Musket, only Lesser Healing Potions (72)", [[listAttack(GRENADES), 0]], kit({ grenades: 40, healing: 0 })),
       v("(g-H) 40 Grenades, then Musket, only Healing Potions (20)", [[listAttack(GRENADES), 0]], kit({ grenades: 40, lesser: 0, healing: 20 })),
       v("(d-IS) Musket only + Ironskin", [[listAttack([MUSKET]), 0]], kit(), ironskin),
+      // The third real fight: thrown weapons in the main inventory, the Musket held, reserve_ammo as instance 0.
+      vr("(r0) as instance 0: 40 Grenades, then Musket", [[listAttack(GRENADES), 0]], kit({ grenades: 40, pad: true }), ironskin),
+      vr("(r21) as instance 0: 21 Beenades, 40 Grenades, then Musket", [[listAttack([{ weapon: "Beenade" }, { weapon: "Grenade" }, MUSKET]), 0]],
+        kit({ beenades: 21, grenades: 40, pad: true }), ironskin),
       v("(h) weapons list: 19 Beenades, 40 Grenades, then Musket", [[listAttack([{ weapon: "Beenade" }, { weapon: "Grenade" }, MUSKET]), 0]], kit({ beenades: 19, grenades: 40 })),
     ],
   };
+  return sc;
+}
+
+/** Each entry of a weapons list fires: 3 Beenades, 3 Grenades in the main inventory, the Musket held, god mode (the
+ * fight only has to run 40 s): afterwards both stacks are gone and Musket Balls were spent. */
+function listFiresScenario() {
+  const sc = scenario(
+    "attack weapons list: every entry fires (thrown stacks in the main inventory, the Musket held)",
+    "Instance 0's third Wall of Flesh fight: after the Beenades and Grenades (swapped in from the main inventory) ran out, the list went on with the Musket but it never fired for 100+ s (ammo unchanged): the held-item lease took the Musket's new slot for the Grenades' old one and answered 'held' for the empty hand. A fresh attack fired at once.",
+    REPAIRS, []);
+  delete sc.benchmark;
+  delete sc.bench_items;
+  sc.setup = setup({ items: kit({ beenades: 3, grenades: 3, pad: true }), screen: REAL_SCREEN, god: true });
+  sc.steps = [...flow([[listAttack([{ weapon: "Beenade" }, { weapon: "Grenade" }, MUSKET]), 0]], REAL_PREP).slice(0, -1),
+    { method: "attack", params: listAttack([{ weapon: "Beenade" }, { weapon: "Grenade" }, MUSKET]), run_s: 40 }];
+  sc.expect = { inventory: { Beenade: 0, Grenade: 0, "Musket Ball": "<1380" } };
   return sc;
 }
 
@@ -235,4 +268,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     REPAIRS, variants));
   out("139-wof-real-bridge-build-sweep.json", buildScenario());
   out("140-wof-real-bridge-real-screen.json", sightScenario());
+  out("141-attack-weapons-list-every-entry-fires.json", listFiresScenario());
 }

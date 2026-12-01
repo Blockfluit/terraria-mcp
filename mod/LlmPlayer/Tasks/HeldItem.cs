@@ -30,6 +30,17 @@ public sealed class HeldItemLease
     /// (<see cref="Core.Inventory.SlotLease{T}.HoldNow"/>: a walk swung a placed block at the tile it meant to dig).</summary>
     public bool HoldNow(Player p, int slot) => _lease.HoldNow(Inv(p), ref p.selectedItem, slot, Busy(p), Empty);
 
+    /// <summary>Hold this very item wherever it is now (a weapon: its slot changes when this lease swaps something else
+    /// into the hotbar). Seen in instance 0's third Wall of Flesh fight: the Grenades were swapped into the selected slot,
+    /// which parked the Musket in their main slot; when the Grenades ran out, Hold(the Musket's new slot) read that slot
+    /// as "the Grenades' original slot", answered "held" for the empty hand, and the Musket never fired for 100+ s.</summary>
+    public bool HoldItem(Player p, Item item)
+    {
+        for (int i = 0; i < 58; i++)
+            if (ReferenceEquals(p.inventory[i], item)) return !item.IsAir && HoldNow(p, i);
+        return false;
+    }
+
     /// <summary>Is the item that was in <paramref name="slot"/> (before any swap of ours) the held item?</summary>
     public bool IsHeld(Player p, int slot) => _lease.IsHeld(Inv(p), p.selectedItem, slot);
 
