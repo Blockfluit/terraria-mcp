@@ -114,6 +114,22 @@ public static class CombatKit
         return clear;
     }
 
+    /// <summary>Stands a walk reaches within <see cref="LineOfFire.SearchTiles"/> (no digging or building, safe, off rims)
+    /// with a clear straight shot at <paramref name="n"/> (<see cref="LineOfFire.ShotStands"/>, and vanilla's raw-tile
+    /// CanHitLine from there, as the defence's own target test), nearest first.</summary>
+    public static List<TilePoint> FireStands(Player p, NPC n, GameTileGrid grid, TilePoint here, int safeFall, float range)
+    {
+        var fire = LineOfFire.ShotStands(grid, here, n.Center.X / 16f, n.Center.Y / 16f, range, safeFall, LineOfFire.SearchTiles,
+            Math.Min(n.width, n.height) / 32f);
+        fire.RemoveAll(st =>
+        {
+            var (cx, cy) = LineOfFire.Centre(st);
+            var pos = new Vector2(cx * 16f - p.width / 2f, cy * 16f - p.height / 2f);
+            return !Collision.CanHitLine(pos, p.width, p.height, n.position, n.width, n.height);
+        });
+        return fire;
+    }
+
     /// <summary>
     /// Nearest visible attackable NPC the weapon can hit right now (<see cref="ThreatRules"/>): within melee reach, or
     /// within the ranged band's max with line of sight; an NPC that hurt the player by contact within the last second
@@ -227,7 +243,7 @@ public static class CombatKit
 
     /// <summary>Shooters whose shots pass through tiles: Fire Imps' Burning Spheres, Goblin Sorcerers' Chaos Balls,
     /// Dark Casters' Water Spheres (all three are 1-life NPCs flying through blocks, <see cref="IsShotNpc"/>).</summary>
-    public static bool ShotsPassTiles(NPC n) => n.type is NPCID.FireImp or NPCID.GoblinSorcerer or NPCID.DarkCaster;
+    public static bool ShotsPassTiles(NPC n) => n.type is NPCID.FireImp or NPCID.GoblinSorcerer or NPCID.DarkCaster or NPCID.RuneWizard;
 
     /// <summary>Shooters of tile-bound shots: a threat with a clear line to the player (Collision.CanHit). Demons and
     /// Voodoo Demons too: their Demon Sickles are stopped by any block and a Demon doesn't fire while blocked (wiki;
@@ -342,7 +358,7 @@ public static class CombatKit
     /// Burning Spheres through blocks, 2 s wind-up then one every 1.67 s; a hit stops the volley until its next
     /// teleport, wiki). They come first (<see cref="ThreatRules.CasterPriorityTiles"/>): in the engine scenario a box
     /// beside a goblin crowd died to Chaos Balls (42-56 hits) while the sword only reached the melee goblins.</summary>
-    public static bool IsCaster(NPC n) => n.type is NPCID.GoblinSorcerer or NPCID.DarkCaster or NPCID.FireImp;
+    public static bool IsCaster(NPC n) => n.type is NPCID.GoblinSorcerer or NPCID.DarkCaster or NPCID.FireImp or NPCID.RuneWizard;
 
     /// <summary>Hostiles this close (tiles) are forecast by auto-defend's evasion.</summary>
     public const float DodgeTiles = 16f;
@@ -580,7 +596,21 @@ public static class CombatKit
     public static ShotHit LastShotHit { get; private set; } = new(0, "", 0, 0, 0, 0f, 0f);
 
     /// <param name="VX">The projectile's velocity at impact (px/tick).</param>
-    public readonly record struct ShotHit(uint Tick, string Name, int FromDir, int X, int Y, float VX, float VY);
+    /// <param name="PassesTiles">The shot flies through blocks (a Rune Wizard's Rune Blast, a Burning Sphere): no block
+    /// covers from it.</param>
+    public readonly record struct ShotHit(uint Tick, string Name, int FromDir, int X, int Y, float VX, float VY, bool PassesTiles = false);
+
+    /// <summary>
+    /// A hostile projectile that is somebody's shot. Not falling blocks (Sand / Ebonsand / Crimsand / Pearlsand / Silt /
+    /// Slush balls … falling on the body: vanilla's falling-tile AI; instance 0 took them for an unseen shooter and took
+    /// cover from sand) and not traps and boulders (they don't aim at the player: the trap rules decide about them).
+    /// </summary>
+    public static bool IsShot(Projectile pr) => pr.hostile && pr.aiStyle != ProjAIStyleID.FallingTile && !IsTrapShot(pr.type);
+
+    private static bool IsTrapShot(int type) => type is ProjectileID.Boulder or ProjectileID.BouncyBoulder or ProjectileID.LifeCrystalBoulder
+        or ProjectileID.MiniBoulder or ProjectileID.RollingCactus or ProjectileID.RollingCactusSpike or ProjectileID.PoisonDartTrap
+        or ProjectileID.SpikyBallTrap or ProjectileID.SpearTrap or ProjectileID.FlamethrowerTrap or ProjectileID.FlamesTrap
+        or ProjectileID.GeyserTrap or ProjectileID.VenomDartTrap or ProjectileID.Explosives;
 
     /// <summary>A shot NPC (<see cref="IsShotNpc"/>: a Burning Sphere) hit the player: counts as a ranged hit for
     /// <see cref="UnderFire"/>, like a projectile's.</summary>
@@ -588,14 +618,15 @@ public static class CombatKit
     {
         int from = n.velocity.X > 0.5f ? -1 : n.velocity.X < -0.5f ? 1 : 0;
         LastShotHit = new ShotHit(Main.GameUpdateCount, n.GivenOrTypeName, from, (int)(n.Center.X / 16f), (int)(n.Center.Y / 16f),
-            n.velocity.X, n.velocity.Y);
+            n.velocity.X, n.velocity.Y, PassesTiles: true);
     }
 
     internal static void RecordShotHit(Projectile pr)
     {
+        if (!IsShot(pr)) return; // falling sand, a trap's dart, a boulder: nobody to answer
         int from = pr.velocity.X > 0.5f ? -1 : pr.velocity.X < -0.5f ? 1 : 0;
         LastShotHit = new ShotHit(Main.GameUpdateCount, Lang.GetProjectileName(pr.type).Value, from, (int)(pr.Center.X / 16f),
-            (int)(pr.Center.Y / 16f), pr.velocity.X, pr.velocity.Y);
+            (int)(pr.Center.Y / 16f), pr.velocity.X, pr.velocity.Y, PassesTiles: !pr.tileCollide);
     }
 
     /// <summary>Ticks since this NPC last hurt the local player by touching it, or int.MaxValue if it never did.</summary>

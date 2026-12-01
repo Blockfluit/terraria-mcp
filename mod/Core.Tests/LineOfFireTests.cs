@@ -170,4 +170,29 @@ public class LineOfFireTests
         Assert.DoesNotContain(new TilePoint(3, 7), w); // past the 4-tall pillar on the left
         Assert.DoesNotContain(new TilePoint(22, 7), w); // nor the one on the right
     }
+
+    [Fact]
+    public void ShooterAnswer_LoopCount_ForgottenForANewTask_AndWhenQuiet()
+    {
+        var a = new ShooterAnswer();
+        a.Tick(new ShooterInputs(true, true, false));
+        for (int k = 1; k < ShooterAnswer.LoopTries; k++) Assert.False(a.Started());
+        a.ForgetLoop(); // the LLM started another task
+        for (int k = 1; k < ShooterAnswer.LoopTries; k++) Assert.False(a.Started());
+        // Quiet (no hit, no blocked shooter) for longer than the hit memory: the count starts over too.
+        for (int t = 0; t <= ShooterAnswer.HitMemoryTicks + 1; t++) a.Tick(new ShooterInputs(false, false, false));
+        for (int k = 1; k < ShooterAnswer.LoopTries; k++) Assert.False(a.Started());
+        Assert.True(a.Started());
+    }
+
+    [Fact]
+    public void ShooterAnswer_NothingToDo_WaitsLonger()
+    {
+        var a = new ShooterAnswer();
+        Assert.True(a.Tick(new ShooterInputs(true, true, false)));
+        a.Ended(nothing: true);
+        for (int t = 0; t < ShooterAnswer.CooldownTicks + 5; t++) Assert.False(a.Tick(new ShooterInputs(true, true, false)));
+        for (int t = 0; t < ShooterAnswer.NothingCooldownTicks; t++) a.Tick(new ShooterInputs(true, true, false));
+        Assert.True(a.Tick(new ShooterInputs(true, true, false)));
+    }
 }

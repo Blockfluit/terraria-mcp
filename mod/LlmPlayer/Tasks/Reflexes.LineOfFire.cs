@@ -21,6 +21,30 @@ public static partial class Reflexes
     private static bool _shotAtLast;
     private static (uint Tick, int Id) _fireArrived = (0, -1);
     private const int FireArrivedTicks = 5 * 60;
+    /// <summary>The task the loop count belongs to: a new task (the LLM's next decision) starts from zero.</summary>
+    private static object? _loopTask;
+    /// <summary>After a give-up the reflex leaves that shooter alone for <see cref="GiveUpQuietTicks"/> while a task runs
+    /// (the LLM decided what to do next: in instance 0 every new move_to / explore_caves / mine was cancelled at once);
+    /// idle or waiting it still steps to a shot or out of the line (engine: idle in its fire after the give-up, 552 damage, dead).</summary>
+    private static (uint Tick, int Id, int Type) _gaveUp = (0, -1, -1);
+    private const int GiveUpQuietTicks = 30 * 60;
+    private static readonly Dictionary<string, uint> _lofEmitted = new();
+    private const int EmitRepeatTicks = 5 * 60;
+
+    /// <summary>Line-of-fire / cover events on a change only: the same kind, move and shooter at most once per
+    /// <see cref="EmitRepeatTicks"/> (instance 0 got one every tick). False = suppressed.</summary>
+    private static bool LofEmit(string key, object payload)
+    {
+        uint now = Main.GameUpdateCount;
+        if (_lofEmitted.TryGetValue(key, out var t) && now - t < EmitRepeatTicks) return false;
+        if (_lofEmitted.Count > 64) _lofEmitted.Clear();
+        _lofEmitted[key] = now;
+        BridgeSystem.Emit(EventNames.Reflex, payload);
+        return true;
+    }
+
+    private static bool GaveUpOn(NPC n) =>
+        _gaveUp.Id == n.whoAmI && _gaveUp.Type == n.type && Main.GameUpdateCount - _gaveUp.Tick < GiveUpQuietTicks;
 
     /// <summary>Line-of-fire walks since the game started: to a stand with a straight shot / out of the shooter's line.</summary>
     public static int LineOfFireSteps { get; private set; }
@@ -47,10 +71,17 @@ public static partial class Reflexes
         if (hit) _shooterSeenShot = shot.Tick;
         bool realHit = hit;
         // A hostile shot on its way in counts too (it may miss: the next one may not).
+        // Only somebody's shot (not falling sand, a trap's dart or a boulder).
+        shotAt = shotAt && IncomingAsShot() is { Tick: > 0 } inc && inc.Tick == Main.GameUpdateCount;
         bool newShotAt = shotAt && !_shotAtLast;
         _shotAtLast = shotAt;
         if (shotAt) { hit = true; _shotAtTick = Main.GameUpdateCount; }
         if (CombatKit.TicksSinceHitNpc <= 1) Shooter.Answered();
+        if (task != null && !ReferenceEquals(task, _loopTask) && !ReferenceEquals(task, _shooterWalk))
+        {
+            _loopTask = task;
+            Shooter.ForgetLoop();
+        }
         if (!allowed || p.dead)
         {
             if (_shooterWalk != null) EndShooterWalk(p, "interrupted");
@@ -92,7 +123,7 @@ public static partial class Reflexes
         // The cheap gate first: no projectile hit in a while, nothing to do.
         bool recent = (shot.Tick != 0 && Main.GameUpdateCount - shot.Tick <= ShooterAnswer.HitMemoryTicks)
             || (_shotAtTick != 0 && Main.GameUpdateCount - _shotAtTick <= ShooterAnswer.HitMemoryTicks);
-        NPC? s = recent && threat == null && _weapon is { Style: WeaponStyle.Ranged } ? BlockedShooter(p, shot) : null;
+        NPC? s = recent && threat == null && _weapon is { Style: WeaponStyle.Ranged } ? BlockedShooter(p, shot, task != null && PhaseOf(task) == TaskPhase.Defendable) : null;
         bool start = Shooter.Tick(new ShooterInputs(hit, s != null, false));
         // Hits keep coming from a shooter nobody sees (a Skeleton Archer in a dark cavern: instance 0 took 6 hits, ~340
         // life, in ~10 s while explore_caves kept tunnelling): stop the task and get behind cover at once.
@@ -117,13 +148,14 @@ public static partial class Reflexes
         float bd = float.MaxValue;
         foreach (var pr in Main.projectile)
         {
-            if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
+            if (!pr.active || pr.damage <= 0 || !CombatKit.IsShot(pr) || !Visibility.IsEntityVisible(pr, screen, p)) continue;
             float d = (pr.Center - p.Center).Length();
+            if (d > 40f * 16f) continue;
             if (d < bd) { bd = d; best = pr; }
         }
         if (best == null) return CombatKit.LastShotHit;
         return new CombatKit.ShotHit(Main.GameUpdateCount, Terraria.Lang.GetProjectileName(best.type).Value, 0,
-            (int)(best.Center.X / 16f), (int)(best.Center.Y / 16f), best.velocity.X, best.velocity.Y);
+            (int)(best.Center.X / 16f), (int)(best.Center.Y / 16f), best.velocity.X, best.velocity.Y, PassesTiles: !best.tileCollide);
     }
 
     /// <summary>A visible hostile shooter within the shooter range (the defence or the line-of-fire walk answers it).</summary>
@@ -154,7 +186,11 @@ public static partial class Reflexes
         float cx = p.Center.X / 16f, cy = p.Center.Y / 16f;
         var (sx, sy) = LineOfFire.GuessSource(cx, cy, shot.VX, shot.VY);
         int dx = (int)MathF.Round(sx - cx), dy = (int)MathF.Round(sy - cy);
-        var cover = LineOfFire.CoverStands(grid, here, sx, sy, SafeFall(p));
+        // Shots that fly through blocks (a Rune Wizard's Rune Blasts): no block covers; get away from where they come
+        // from instead (instance 0 took cover "in the same line" and kept being hit until the Magic Mirror).
+        bool through = shot.PassesTiles;
+        var cover = through ? SafeSpot.Pick(grid, here, new List<(float X, float Y)> { (sx, sy) })
+            : LineOfFire.CoverStands(grid, here, sx, sy, SafeFall(p));
         string stopped = "";
         if (task != null && PhaseOf(task) == TaskPhase.Defendable)
         {
@@ -163,15 +199,19 @@ public static partial class Reflexes
             task = null;
         }
         UnseenCovers++;
-        string where = cover.Count > 0 ? $"taking cover at ({cover[0].X},{cover[0].Y})" : $"no cover within {LineOfFire.SearchTiles} tiles";
-        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "unseen_shooter", Source = shot.Name, Dx = dx, Dy = dy, X = here.X, Y = here.Y,
-            Cover = cover.Count > 0 ? new { cover[0].X, cover[0].Y } : null, Stopped = stopped.Length > 0 });
-        RecentEvents.Add($"unseen shooter: {shot.Name}s keep coming (hits or dodged shots) at ({here.X},{here.Y}), " +
-            $"coming from direction ({dx},{dy}) and nothing in view to shoot back{stopped}; {where} - light toward it (place a torch that way), " +
-            "go around, or leave this area", sticky: true);
+        string where = through
+            ? (cover.Count > 0 ? $"its shots pass through blocks, no cover helps: moving away to ({cover[0].X},{cover[0].Y}) - leave its range"
+                : "its shots pass through blocks and there is no stand farther from it nearby - leave its range (or a Magic Mirror)")
+            : cover.Count > 0 ? $"taking cover at ({cover[0].X},{cover[0].Y})" : $"no cover within {LineOfFire.SearchTiles} tiles";
+        if (LofEmit($"unseen:{shot.Name}", new { Kind = "unseen_shooter", Source = shot.Name, Dx = dx, Dy = dy, X = here.X, Y = here.Y,
+                Cover = cover.Count > 0 ? new { cover[0].X, cover[0].Y } : null, Through = through, Stopped = stopped.Length > 0 })
+            || stopped.Length > 0)
+            RecentEvents.Add($"unseen shooter: {shot.Name}s keep coming (hits or dodged shots) at ({here.X},{here.Y}), " +
+                $"coming from direction ({dx},{dy}) and nothing in view to shoot back{stopped}; {where}" +
+                (through ? "" : " - light toward it (place a torch that way), go around, or leave this area"), sticky: true);
         LlmPlayerMod.Log($"[reach] unseen shooter {shot.Name} from ({dx},{dy}) at ({here.X},{here.Y}): {where}{stopped}");
         if (cover.Count == 0) return false;
-        _shooterWalk = new MoveToTask(cover[0], allowDig: false, allowBuild: false, tolerance: 0, name: "take_cover")
+        _shooterWalk = new MoveToTask(cover[0], allowDig: false, allowBuild: false, tolerance: 0, name: through ? "leave_range" : "take_cover")
         {
             GoalSet = new HashSet<TilePoint>(cover), PlatformReserve = 0,
         };
@@ -185,14 +225,14 @@ public static partial class Reflexes
     /// <summary>The visible shooter (<see cref="CombatKit.IsShooter"/> / <see cref="CombatKit.LosShooter"/>) within the
     /// shooter range that can shoot the player (vanilla's Collision.CanHit, or it is on the side the last shot came from)
     /// but the player's straight shot can't reach (<see cref="CombatKit.ShotClear"/>); nearest first. Null if none.</summary>
-    private static NPC? BlockedShooter(Player p, CombatKit.ShotHit shot)
+    private static NPC? BlockedShooter(Player p, CombatKit.ShotHit shot, bool taskRuns)
     {
         var screen = Visibility.Screen;
         NPC? best = null;
         float bd = float.MaxValue;
         foreach (var n in Main.npc)
         {
-            if (!n.active || n.life <= 0 || n.boss || !(CombatKit.IsShooter(n) || CombatKit.LosShooter(n))) continue;
+            if (!n.active || n.life <= 0 || n.boss || !(CombatKit.IsShooter(n) || CombatKit.LosShooter(n)) || (taskRuns && GaveUpOn(n))) continue;
             if (!TargetRules.IsAttackable(CombatKit.Traits(n)) || !Visibility.IsEntityVisible(n, screen, p)) continue;
             float d = CombatKit.Offset(p, n).Length();
             if (d > ThreatRules.RangedShooterDefendTiles || d >= bd) continue;
@@ -213,44 +253,41 @@ public static partial class Reflexes
         int safeFall = SafeFall(p);
         string name = n.GivenOrTypeName;
         int nx = (int)(n.position.X / 16f), ny = (int)((n.position.Y + n.height) / 16f) - 1;
-        float stop = Math.Min(n.width, n.height) / 32f;
-        var fire = hideOnly ? new List<TilePoint>() : LineOfFire.ShotStands(grid, here, n.Center.X / 16f, n.Center.Y / 16f,
-            ThreatRules.RangedShooterDefendTiles, safeFall, LineOfFire.SearchTiles, stop);
-        // The raw-tile line check the defence's own target test uses (vanilla CanHitLine) must agree too.
-        fire.RemoveAll(st =>
-        {
-            var (cx, cy) = LineOfFire.Centre(st);
-            var pos = new Microsoft.Xna.Framework.Vector2(cx * 16f - p.width / 2f, cy * 16f - p.height / 2f);
-            return !Collision.CanHitLine(pos, p.width, p.height, n.position, n.width, n.height);
-        });
+        var fire = hideOnly ? new List<TilePoint>() : CombatKit.FireStands(p, n, grid, here, safeFall, ThreatRules.RangedShooterDefendTiles);
         var move = ShooterMove.ToFire;
         List<TilePoint> goals = fire;
         if (goals.Count == 0)
         {
             move = ShooterMove.Hide;
-            goals = LineOfFire.Stands(grid, here, LineOfFire.SearchTiles, safeFall, st =>
-            {
-                var (cx, cy) = LineOfFire.Centre(st);
-                var pos = new Microsoft.Xna.Framework.Vector2(cx * 16f - p.width / 2f, cy * 16f - p.height / 2f);
-                return !Collision.CanHit(n.position, n.width, n.height, pos, p.width, p.height);
-            });
+            // A caster whose shots fly through blocks (Rune Wizard, Dark Caster…): no stand is out of its line; away from it.
+            goals = CombatKit.ShotsPassTiles(n) || CombatKit.LastShotHit.PassesTiles
+                ? SafeSpot.Pick(grid, here, new List<(float X, float Y)> { (n.Center.X / 16f, n.Center.Y / 16f) })
+                : LineOfFire.Stands(grid, here, LineOfFire.SearchTiles, safeFall, st =>
+                {
+                    var (cx, cy) = LineOfFire.Centre(st);
+                    var pos = new Microsoft.Xna.Framework.Vector2(cx * 16f - p.width / 2f, cy * 16f - p.height / 2f);
+                    return !Collision.CanHit(n.position, n.width, n.height, pos, p.width, p.height);
+                });
         }
         // A task that keeps walking back into the line of a shooter nobody can hit from here is stopped (hides only).
         if (move == ShooterMove.Hide && Shooter.Started(hide: true) && task != null && PhaseOf(task) == TaskPhase.Defendable)
         {
             string why = $"{name} at ({nx},{ny}) kept shooting {task.Name} from where no straight shot reaches it " +
                 $"({ShooterAnswer.LoopTries} times in {ShooterAnswer.LoopTicks / 60} s, no stand within {LineOfFire.SearchTiles} tiles has a shot at it): dig toward it, attack it from another side, or leave";
-            RecentEvents.Add($"{task.Name} was stopped - {why}", sticky: true);
+            RecentEvents.Add($"{task.Name} was stopped - {why}. The reflex leaves {name} alone for {GiveUpQuietTicks / 60} s while a task runs: a task you start now runs (idle it still steps out of its line)", sticky: true);
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "line_of_fire_give_up", Name = name, X = nx, Y = ny, Stopped = task.Name });
             TaskHost.Cancel(why);
-            task = null;
+            _gaveUp = (Main.GameUpdateCount, n.whoAmI, n.type);
+            Shooter.ForgetLoop();
+            Shooter.Ended();
+            return false;
         }
         else if (move == ShooterMove.ToFire) Shooter.Started(hide: false);
         if (goals.Count == 0)
         {
-            Shooter.Ended();
-            Report(new { Kind = "line_of_fire", Name = name, X = nx, Y = ny, Move = "none", Paused = task?.Name },
-                $"reflex: {name} at ({nx},{ny}) shoots you; no stand within {LineOfFire.SearchTiles} tiles has a straight shot at it or is out of its line - dig toward it, place a block between, or leave");
+            Shooter.Ended(nothing: true);
+            if (LofEmit($"none:{n.whoAmI}", new { Kind = "line_of_fire", Name = name, X = nx, Y = ny, Move = "none", Paused = task?.Name }))
+                RecentEvents.Add($"reflex: {name} at ({nx},{ny}) shoots you; no stand within {LineOfFire.SearchTiles} tiles has a straight shot at it or is out of its line - dig toward it, place a block between, or leave");
             return false;
         }
         var goal = goals[0];
@@ -265,14 +302,14 @@ public static partial class Reflexes
         if (move == ShooterMove.ToFire)
         {
             LineOfFireSteps++;
-            Report(new { Kind = "line_of_fire", Name = name, X = nx, Y = ny, Move = "to_fire", Goal = new { goal.X, goal.Y }, Stands = goals.Count, Paused = task?.Name },
-                $"reflex: {name} at ({nx},{ny}) shoots you and no straight shot reaches it from here - stepping to ({goal.X},{goal.Y}) to shoot back"
-                + (task != null ? $" (paused {task.Name})" : ""));
+            if (LofEmit($"to_fire:{n.whoAmI}", new { Kind = "line_of_fire", Name = name, X = nx, Y = ny, Move = "to_fire", Goal = new { goal.X, goal.Y }, Stands = goals.Count, Paused = task?.Name }))
+                RecentEvents.Add($"reflex: {name} at ({nx},{ny}) shoots you and no straight shot reaches it from here - stepping to ({goal.X},{goal.Y}) to shoot back"
+                    + (task != null ? $" (paused {task.Name})" : ""));
         }
         else
         {
             LineOfFireHides++;
-            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "line_of_fire", Name = name, X = nx, Y = ny, Move = "hide", Goal = new { goal.X, goal.Y }, Paused = task?.Name });
+            if (LofEmit($"hide:{n.whoAmI}", new { Kind = "line_of_fire", Name = name, X = nx, Y = ny, Move = "hide", Goal = new { goal.X, goal.Y }, Paused = task?.Name }))
             RecentEvents.Add($"line of fire: {name} at ({nx},{ny}) shoots you and no stand within {LineOfFire.SearchTiles} tiles has a straight shot at it - " +
                 $"stepping out of its line to ({goal.X},{goal.Y})" + (task != null ? $" (paused {task.Name}, it resumes after)" : "") +
                 "; dig toward it, attack it from another side, or leave", sticky: true);
@@ -287,7 +324,7 @@ public static partial class Reflexes
         _shooterWalk = null;
         Shooter.Ended();
         var (x, y) = StateReader.StandingTile(p);
-        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "line_of_fire_end", How = how, Move = _shooterMove.ToString(), X = x, Y = y });
+        LofEmit($"end:{_shooterMove}:{how}", new { Kind = "line_of_fire_end", How = how, Move = _shooterMove.ToString(), X = x, Y = y });
         LlmPlayerMod.Log($"[reach] line of fire {_shooterMove} ended: {how} at ({x},{y})");
     }
 }

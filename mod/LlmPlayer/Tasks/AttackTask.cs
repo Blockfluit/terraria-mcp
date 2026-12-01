@@ -119,6 +119,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
     public const int AwaitBossTicks = 20 * 60;
     private uint _targetSince, _lastSeen;
     private MoveToTask? _move;
+    /// <summary>The line-of-fire walk: to a stand with a clear straight shot at a target the shot can't reach from here
+    /// (instance 0: attack {strategy: hold} at a Skeleton Archer behind a lip cost 330 life in 14 s without a hit).</summary>
+    private MoveToTask? _lofMove;
+    private int _blockedTicks, _lofCooldown, _lofSteps;
+    private const int BlockedTicksToMove = 30, LofMaxTicks = 6 * 60, LofRetryTicks = 60;
+    private int _lofTicks;
     private int _moveFailures;
     private Weapon? _weapon;
     private readonly WeaponLoadout _loadout;
@@ -412,13 +418,48 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var off = CombatKit.Offset(p, aimAt);
         float dist = off.Length();
         bool los = CombatKit.LineOfSight(p, aimAt);
+        // A ranged shot that would hit a lip or a ledge's corner on the way (LineOfFire): no line of fire, whatever
+        // CanHitLine says; after half a second walk to a stand that has one (CombatKit.FireStands), else toward it.
+        bool shotBlocked = w.Style == WeaponStyle.Ranged && wormSegs == null && !npc.boss && los && !CombatKit.ShotClear(p, aimAt);
+        if (shotBlocked) los = false;
+        _blockedTicks = shotBlocked || (!los && w.Style == WeaponStyle.Ranged) ? _blockedTicks + 1 : 0;
+        if (_lofCooldown > 0) _lofCooldown--;
+        if (_lofMove != null && (_blockedTicks == 0 || ++_lofTicks > LofMaxTicks)) StopLof(ctx);
+        // Hold means "stand here" (a box, a shelter, an arena spot): it moves only for a shooter (it hurts from where it
+        // is while holding gets nothing done).
+        bool holdMayMove = strategy != AttackStrategy.Hold || CombatKit.IsShooter(npc) || CombatKit.LosShooter(npc);
+        if (_lofMove == null && holdMayMove && _blockedTicks >= BlockedTicksToMove && _lofCooldown == 0 && w.Style == WeaponStyle.Ranged && wormSegs == null && !npc.boss)
+        {
+            _lofCooldown = LofRetryTicks;
+            var g = new GameTileGrid(p);
+            var here = NavMath.StandingTile(NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height), g);
+            var stands = CombatKit.FireStands(p, aimAt, g, here, FallBreak.SafeFallRows(p.extraFall), Math.Max(FireRangeOf(w, strategy), 20f));
+            if (stands.Count > 0)
+            {
+                StopMove(ctx);
+                _lofMove = new MoveToTask(stands[0], allowDig: false, allowBuild: false, tolerance: 0, name: "attack_line_of_fire")
+                {
+                    GoalSet = new HashSet<TilePoint>(stands), PlatformReserve = 0,
+                };
+                _lofTicks = 0;
+                _lofSteps++;
+            }
+        }
         bool backOff = SwingRhythm(p, strategy, dist, w.Reach);
         var stance = Strategies.Decide(strategy, w.Style, off.X, off.Y, w.Reach, los, _keep, backOff);
+        // Hold with no line of fire and no stand that has one: walk toward it rather than stand in its fire.
+        if (!los && strategy == AttackStrategy.Hold && holdMayMove && w.Style == WeaponStyle.Ranged && _blockedTicks >= BlockedTicksToMove && _lofMove == null)
+            stance = StanceMove.PathToward;
         // No flipping between walking toward and holding / kiting at each flicker of the line of sight or tile across the
         // band's edge (StanceHysteresis): each flip used to drop the walk and plan a new one.
         stance = _stanceHold.Tick(stance, w.Style == WeaponStyle.Ranged && strategy != AttackStrategy.FleeAndShoot, dist, los,
             Strategies.Band(strategy, _keep).Max);
         bool fire = Strategies.ShouldFire(strategy, w.Style, dist, w.Reach, los, _keep);
+        // A shooter is shot as far as auto-defend shoots one (ThreatRules.RangedShooterDefendTiles): it hurts from there
+        // (instance 0: attack {strategy: hold} at a Skeleton Archer ~25 tiles off, beyond hold's 20-tile fire range,
+        // cost 330 life in 14 s without a shot fired at it).
+        if (!fire && los && w.Style == WeaponStyle.Ranged && (CombatKit.IsShooter(npc) || CombatKit.LosShooter(npc))
+            && dist <= ThreatRules.RangedShooterDefendTiles) fire = true;
         bool voodoo = CombatKit.VoodooHold(p, npc, ctx.Grid);
         if (voodoo) fire = false;
 
@@ -474,7 +515,20 @@ public sealed class AttackTask : IGameTask<GameCtx>
             + (_all ? $"; killed {_stats.Kills.Count}" : "") + $", dodges {_stats.Dodges}";
 
         ControlIntent intent = default;
-        if (dodge.Evading)
+        if (_lofMove != null && !dodge.Evading)
+        {
+            SuspendMove(ctx);
+            Progress += ", stepping to a stand with a clear shot";
+            var lst = _lofMove.Tick(ctx);
+            if (lst == GameTaskStatus.Running)
+            {
+                ControlState.Pending = ControlState.Pending with { UseItem = false };
+                return GameTaskStatus.Running;
+            }
+            _lofMove = null;
+            intent = default;
+        }
+        else if (dodge.Evading)
         {
             SuspendMove(ctx); // the walk goes on after the dodge (a fresh plan each dodge stopped the run)
             if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, ctx.Grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump);
@@ -1709,6 +1763,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return GameTaskStatus.Running;
     }
 
+    private void StopLof(GameCtx ctx)
+    {
+        _lofMove?.OnCancel(ctx);
+        _lofMove = null;
+    }
+
     private void StopMove(GameCtx ctx)
     {
         _moveIdle = 0;
@@ -1741,6 +1801,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private void Cleanup(GameCtx ctx)
     {
         Reflexes.ClearHealOverride(this);
+        StopLof(ctx);
         _retreatWalk?.OnCancel(ctx);
         _retreatWalk = null;
         _climb?.OnCancel(ctx);
