@@ -359,6 +359,8 @@ public sealed class MiniPhysics
             VY *= 0.7f;
             if (Math.Abs(VY) < 0.1f) VY = 0f;
         }
+        // Webs slow a rope ride too (the centred hitbox brushes the columns beside the rope).
+        Sticky();
         if (VY < 0f)
         {
             float ny = Y + VY;

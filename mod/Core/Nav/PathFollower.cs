@@ -316,7 +316,7 @@ public sealed class PathFollower
         if (fail is { } f) return Finish(f);
 
         if (_clearWebs && !intent.UseItem && intent.Interact == null && step.Kind is MoveKind.Walk or MoveKind.StepUp or MoveKind.Jump
-                or MoveKind.Fall or MoveKind.DropThrough or MoveKind.Swim or MoveKind.BuildPlatform or MoveKind.BuildDown
+                or MoveKind.Fall or MoveKind.DropThrough or MoveKind.Swim or MoveKind.BuildPlatform or MoveKind.BuildDown or MoveKind.Climb
             && WebAhead(k, grid) is { } web)
         {
             intent.UseItem = true;
@@ -863,12 +863,41 @@ public sealed class PathFollower
                     if (d < bestD) (best, bestD) = (w, d);
                 }
         }
+        void CheckCell(int c, int r)
+        {
+            if (grid.Get(c, r) is not { Web: true, Protected: false }) return;
+            var w = new TilePoint(c, r);
+            if (_digReach is { } reach && !Reach.FromKinematics(k, w, reach)) return;
+            float d = MathF.Abs(c + 0.5f - cx) + MathF.Abs(r + 0.5f - cy);
+            if (d < bestD) (best, bestD) = (w, d);
+        }
+        // The cells the hitbox really overlaps (a body hanging on a rope is centred on the rope column and touches
+        // the columns on both sides, which the 2x3 standing body doesn't cover).
+        int hc0 = (int)MathF.Floor(k.X + 0.01f), hc1 = (int)MathF.Floor(k.X + PlayerPhysics.HitboxWidth - 0.01f);
+        int hBottom = (int)MathF.Floor(k.Y + 1f - 0.01f);
+        int hTop = (int)MathF.Floor(k.Y + 1f - PlayerPhysics.HitboxHeightPx / (float)PlayerPhysics.TilePx + 0.01f);
+        for (int r = hTop; r <= hBottom; r++)
+            for (int c = hc0; c <= hc1; c++) CheckCell(c, r);
         var from = NavMath.StandingTile(k);
         Check(from);
         int end = Math.Min(_steps.Count, _index + WebLookahead);
         for (int i = _index; i < end; i++)
         {
             var to = _steps[i].Pos;
+            if (_steps[i].Kind == MoveKind.Climb && _steps[i].WorkTile is { } rope)
+            {
+                // A rope ride: the body slides along the rope column, centred on it, so it brushes the webs in the
+                // columns on both sides too (seen in game: 121 web ticks per trip down the town shaft's rope; the
+                // engine scene 152-web-rope-down: 126 -> 69). Cut the ones in the rows the body is about to pass.
+                int dir = to.Y >= hBottom ? 1 : -1;
+                int r0 = dir > 0 ? hBottom + 1 : hTop - 1;
+                int rEnd = dir > 0 ? to.Y : to.Y - 2;
+                for (int r = r0, n = 0; (dir > 0 ? r <= rEnd : r >= rEnd) && n < WebDropRows; r += dir, n++)
+                    for (int c = rope.X - 1; c <= rope.X + 1; c++) CheckCell(c, r);
+                Check(to);
+                from = to;
+                continue;
+            }
             // A drop: the body also passes the rows between the two stands (a pit hung with webs). Only the landing was
             // checked, so the webs were met one by one in mid-fall.
             for (int r = from.Y + 1, n = 0; r <= to.Y - 3 && n < WebDropRows; r++, n++) Check(new TilePoint(to.X, r), bottomRowOnly: true);
