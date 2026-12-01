@@ -1044,7 +1044,11 @@ public sealed class PathFollower
                 HookFailure = _hookRide.Failure;
                 return FollowerStatus.Stuck;
             case HookRideStatus.Elsewhere:
-                return FollowerStatus.NeedsReplan;
+                // A hook move that latched another tile than planned failed as planned (the walk plans on from the hang):
+                // reported as Stuck so the walk remembers it (FailedMoves; seen in game: the same mispredicted throw
+                // replanned and thrown again until "path changed at HookHang (4404,1390) (repeatedly)").
+                HookFailure = "latched another tile than planned";
+                return FollowerStatus.Stuck;
         }
         return null;
     }

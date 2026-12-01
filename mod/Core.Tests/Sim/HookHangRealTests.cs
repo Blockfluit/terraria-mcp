@@ -186,21 +186,28 @@ public class HookHangRealTests(ITestOutputHelper output)
         Assert.Equal(HookRideStatus.Elsewhere, ride.Tick(still, other, g, ref intent));
     }
 
-    /// <summary>Two failed hook moves at the same tile (from any starts) keep every later plan of the walk off it.</summary>
+    /// <summary>A failed hook move keeps every later plan of the walk off the tile it latched; after
+    /// <see cref="FailedMoves.HookGiveUp"/> of them the walk plans without the hook (a new leg may try it again), and a
+    /// hook move failing again never ends the walk by itself.</summary>
     [Fact]
-    public void FailedLatchTwice_IsAvoided()
+    public void FailedHookMoves_AvoidTheLatch_ThenTheHook()
     {
         var m = new FailedMoves();
         var latch = new TilePoint(10, 5);
-        m.Record(new(3, 9), new PathStep(new(11, 6), MoveKind.HookHang, latch), "the throw from this hang wouldn't hold", 50);
-        Assert.Null(m.BadLatches());
-        m.Record(new(5, 9), new PathStep(new(9, 4), MoveKind.Hook, latch), "the hook didn't latch", 50);
+        Assert.False(m.Record(new(3, 9), new PathStep(new(11, 6), MoveKind.HookHang, latch), "latched another tile than planned", 50));
         Assert.Contains(latch, m.BadLatches()!);
+        Assert.False(m.HooksOff);
+        Assert.False(m.Record(new(3, 9), new PathStep(new(11, 6), MoveKind.HookHang, new TilePoint(12, 5)), "latched another tile than planned", 50));
+        Assert.True(m.HooksOff);
+        m.NewGoal();
+        Assert.False(m.HooksOff);
+        Assert.Equal(2, m.BadLatches()!.Count);
         // A walk move failing twice rules out no latch.
         var w = new FailedMoves();
         w.Record(new(3, 9), new PathStep(new(6, 7), MoveKind.Jump), "stuck", 50);
         w.Record(new(3, 9), new PathStep(new(6, 7), MoveKind.Jump), "stuck", 40);
         Assert.Null(w.BadLatches());
+        Assert.False(w.HooksOff);
     }
 
     [Fact]

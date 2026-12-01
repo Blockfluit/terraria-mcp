@@ -157,6 +157,29 @@ public static class HookSim
         return null;
     }
 
+    /// <summary>
+    /// An aim that, thrown standing with the hitbox top-left at (x, y) px (no fall while it flies), latches
+    /// <paramref name="latch"/> and the pull from there comes to rest: <paramref name="aim"/>, else the latch or a tile up
+    /// to 2 around it (robust to <see cref="AimMarginPx"/>). Null when none does.
+    /// </summary>
+    public static TilePoint? AimFromStand(ITileGrid g, float x, float y, TilePoint aim, TilePoint latch, HookStats s)
+    {
+        bool One(float bx, float by, TilePoint a) =>
+            Shoot(g, bx + W / 2f, by + H / 2f, a, s, out _) == latch && Pull(g, bx, by, latch, s) != null;
+        bool Holds(TilePoint a) => One(x, y, a) && One(x + AimMarginPx, y, a) && One(x - AimMarginPx, y, a);
+        if (Holds(aim)) return aim;
+        if (latch != aim && Holds(latch)) return latch;
+        for (int r = 1; r <= 2; r++)
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+                    var a = new TilePoint(latch.X + dx, latch.Y + dy);
+                    if (a != aim && Holds(a)) return a;
+                }
+        return null;
+    }
+
     /// <summary>How far off the body (px) an aim picked by <see cref="AimFromHang"/> must still hold from.</summary>
     public const float AimMarginPx = 0.5f;
 

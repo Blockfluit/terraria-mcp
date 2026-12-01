@@ -49,12 +49,14 @@ the player's `fallStart`). Wiki values (terraria.wiki.gg "Hooks", "Grappling Hoo
     body resting 1.1 px off the hang in any direction (`HookSim.HoldsFromSlackHang`, with the ride's re-aim): on the
     real fixture `hook_hang_real` a quarter of the throws that hold from the exact hang miss from 1 px off (2700 of
     10830), which is what looped move_to at (4001,2147) in instance 0 ("the throw from this hang wouldn't hold").
-  - A tile two failed hook moves latched (from any starts) is left out for the rest of the walk
-    (`PathOptions.AvoidLatches`, `FailedMoves.BadLatches`).
+  - A tile a failed hook move latched is left out for the rest of the walk (`PathOptions.AvoidLatches`,
+    `FailedMoves.BadLatches`), and after 2 failed hook moves the walk (an explore leg) plans without the hook
+    (`FailedMoves.HooksOff`: walk, dig, build instead). A hook move latching another tile than planned counts as failed.
 - **Follower** (`HookRide`): stand centred and still (or hang at rest), press the grapple key with the cursor on the aim
   tile, wait for the latch, wait out the pull, then stay (HookHang) or wait for exact rest and jump off, holding jump
   until the feet are 0.4 tiles above the stand's floor. From a hang the aim is corrected for where the body really
-  hangs (`HookSim.AimFromHang`: the planned aim, else the latch or a tile up to 2 around it that reaches the same tile
+  hangs, and from a stand for where the body really stands (a floor slope or half block leaves it a few pixels lower than
+  planned: `HookSim.AimFromStand`) (`HookSim.AimFromHang`: the planned aim, else the latch or a tile up to 2 around it that reaches the same tile
   and holds, also from 0.5 px off). Standing on a floor with the hook still out, it lets go first (a fresh jump press).
   Latched on another tile (reported once the pull has left the body at rest) or hanging elsewhere: the walk plans on
   from the hang (`PathOptions.StartHook`), it never lets go by itself. Not latched: one more throw, then the move fails
