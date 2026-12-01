@@ -216,7 +216,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
     public const float LegDigPenalty = 3f;
 
     private ExploreTask Explore(ExploreDirection dir, int distance) =>
-        new(dir, distance, allowDig: true, torches: _torches) { Budget = _budget, PreferBlocks = true };
+        new(dir, distance, allowDig: true, torches: _torches) { Budget = _budget, PreferBlocks = true, NoGo = NoGo };
 
     /// <summary>direction/bias/bounds (<see cref="ExploreSteer"/>); <see cref="ExploreSteer.None"/>-like when not asked.</summary>
     private readonly ExploreSteer _steer;
@@ -479,6 +479,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         var r = _reloc!;
         string? stop = null;
         if (BrokeThrough(ctx, here, c => CaveRelocate.Beyond(r, c))) stop = "reached unexplored caves";
+        else if (EnteredAvoided(here, r.Start)) stop = "reached an avoided biome";
         else
         {
             var st = _relocTask!.Tick(ctx);
@@ -550,6 +551,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
             using (Perf.Measure("caves.break_check")) done = _breakJob.Step(ctx.Grid, SurveyTilesPerTick);
             if (!done) return false;
             bool found = _breakJob.Result.Pick != null;
+            // What a tunnel uncovers counts for the avoided biomes too (EnteredAvoided reads it).
+            if (_breakJob.Result.Avoided is { } seen) _avoidMask = CellMask.Union(_avoidMask, seen);
             _breakJob = null;
             return found;
         }
@@ -702,6 +705,15 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
             BeginDigging(choice);
             return GameTaskStatus.Running;
         }
+        if (EnteredAvoided(here, choice.Start))
+        {
+            if (!_tally.Record(Dug(_tunnel!), Covered(_tunnel!))) Memory.TunnelFailed(choice.Dir, choice.Start, Now);
+            _lastTunnelStop = $"{DirName(choice.Dir)} from {choice.Start} stopped at {here}: reached an avoided biome";
+            _tunnel!.OnCancel(ctx);
+            _tunnel = null;
+            _tunnelChoice = null;
+            return Resume(here, "turning back from an avoided biome");
+        }
         if (BrokeThrough(ctx, here))
         {
             _tally.Record(Dug(_tunnel!), Covered(_tunnel!));
@@ -739,6 +751,11 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         ControlState.Pending = default;
         return GameTaskStatus.Running;
     }
+
+    /// <summary>A tunnel or relocation that started outside the avoided biomes has brought the player into one (a tunnel
+    /// down that met rock it can't dig goes sideways; seen in an engine run, 43 tiles into the avoided desert).</summary>
+    private bool EnteredAvoided(TilePoint here, TilePoint start) =>
+        _avoidMask is { } m && m.HasBody(here.X, here.Y) && !m.HasBody(start.X, start.Y);
 
     private static int Dug(ExploreTask t) => (t.Result as ExploreResult)?.Dug ?? 0;
     private static int Covered(ExploreTask t) => (t.Result as ExploreResult)?.Covered ?? 0;

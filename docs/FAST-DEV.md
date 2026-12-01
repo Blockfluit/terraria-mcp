@@ -238,6 +238,9 @@ instances in parallel. A scenario:
             "buff": "Water Walking", "inventory": {"Life Crystal": ">=1"}, "reason_contains": "..."}}
 ```
 
+- `expect.near: {x, y, tol}` (Chebyshev); `tol_x` / `tol_y` set the two axes apart (e.g. "ended on this side,
+  whatever the depth"). `expect.x_range: {min, max}`: the x the player stood at while the steps ran (anchor-relative,
+  sampled with get_state about every 2 game s) stayed within, e.g. never crossed into an avoided biome.
 - `expect.recent_contains` / `expect.recent_excludes`: text the run's recent events must / must not include (a
   string or a list; e.g. a reflex that must not have fired). Every get_state / observe reply drains the recent events
   (the runner's own polls with `ENGINE_TRACE` or `min_breath_pct`, a `probe` client, a get_state step), so the runner
@@ -495,6 +498,15 @@ in the client log (and `reach` on the reflex event); `dev_status.god.reachChecks
 `146-attack-all-unreachable-demon` (pass/fail): attack all with the only hostile a Demon in a closed box 25 tiles
 away ends succeeded "no reachable hostiles left" (was "stuck" in instance 0; target all skips a target it can't hit
 from where it is and whose body can't get to the player after 1.5 s, and never picks one).
+`166-lavafall-*` (the instance-0 death chain in a Hardmode underground desert: explore_caves planned "Fall
+(4525,1441)->(4525,1482)" onto an off-screen floor that was a lava lake, and with avoid ["desert","underground_desert"]
+started beside the desert walked into it again and again). `-dark-ledge-hidden-lava`: a corridor seen earlier ends over a
+shaft whose top 18 rows are seen and the rest dark, a lava pool 47 rows down below the screen, a floor seen earlier and an
+opening beyond it (400 life, Lucky Horseshoe, no hook): feat/v1 died 3 of 3 (139 lava ticks, the DigUnknown fallback took
+the first unseen row for a floor), after 0 of 3 (0 lava ticks; Pathfinder.BlindDropRows). `-desert-border-avoid`: started
+in stone 9 tiles from a Hardened Sand / Sandstone desert, openings on both sides (`expect.x_range`): feat/v1 stood up to
+x 108-109 (48 tiles in) 3 of 3, the vanilla zone flag never even fired; after x <= 59 3 of 3 (BiomeMask from seen blocks).
+
 `140-lava-bridge-*` (benchmarks, the instance-0 death "Bot likes to play in magma": knocked off near the tip of the
 Wall of Flesh bridge by a Fire Imp, ~19 rows into a lava pool, the hook rescue aimed at (3957,2271) at the pool's
 surface): the player is teleported 9+ tiles past the tip of a 1-row stone bridge while build_platforms runs (400 life,

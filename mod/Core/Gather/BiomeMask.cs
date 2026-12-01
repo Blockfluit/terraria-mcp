@@ -16,6 +16,10 @@ namespace LlmPlayer.Core.Gather;
 public static class BiomeMask
 {
     public const int Radius = 10, MinTiles = 12, SharePct = 30;
+    /// <summary>Tiles the cells found are grown by (Chebyshev): the fringe where few blocks are seen yet (a corridor's
+    /// lit walls) and a margin off the border. Seen in an engine run: a tunnel start 23 tiles inside the avoided desert
+    /// wasn't in the cells (too few of its blocks seen), and the tunnel went on deeper.</summary>
+    public const int Grow = 2;
 
     /// <summary>The biome blocks an avoid name stands for (<c>StateReader.Biome</c> names, spaces as underscores);
     /// None: no block signature (hive, meteorite, underworld, ocean …: only the zone flag tells).</summary>
@@ -65,17 +69,53 @@ public static class BiomeMask
             }
         }
         if (any < MinTiles) return null;
-        var mask = new CellMask(area.X0, area.Y0, area.Width, area.Height);
-        for (int y = 0; y < area.Height; y++)
-            for (int x = 0; x < area.Width; x++)
+        int aw = area.Width, ah = area.Height;
+        var core = new bool[aw * ah];
+        bool anyCore = false;
+        for (int y = 0; y < ah; y++)
+            for (int x = 0; x < aw; x++)
             {
                 // Window [x, x + 2R] x [y, y + 2R] in table coordinates (cell (x + R, y + R) at its centre).
                 int b = Sum(bio, w, x, y, x + 2 * Radius + 1, y + 2 * Radius + 1);
                 if (b < MinTiles) continue;
                 int s = Sum(sol, w, x, y, x + 2 * Radius + 1, y + 2 * Radius + 1);
-                if (b * 100 >= SharePct * s) mask.Set(area.X0 + x, area.Y0 + y);
+                if (b * 100 >= SharePct * s) { core[y * aw + x] = true; anyCore = true; }
             }
-        return mask.Count > 0 ? mask : null;
+        if (!anyCore) return null;
+        // Grow (separable: rows, then columns).
+        var rows = new bool[aw * ah];
+        for (int y = 0; y < ah; y++)
+        {
+            int last = int.MinValue / 2;
+            for (int x = 0; x < aw; x++)
+            {
+                if (core[y * aw + x]) last = x;
+                if (x - last <= Grow) rows[y * aw + x] = true;
+            }
+            last = int.MaxValue / 2;
+            for (int x = aw - 1; x >= 0; x--)
+            {
+                if (core[y * aw + x]) last = x;
+                if (last - x <= Grow) rows[y * aw + x] = true;
+            }
+        }
+        var mask = new CellMask(area.X0, area.Y0, aw, ah);
+        for (int x = 0; x < aw; x++)
+        {
+            int last = int.MinValue / 2;
+            for (int y = 0; y < ah; y++)
+            {
+                if (rows[y * aw + x]) last = y;
+                if (y - last <= Grow) mask.Set(area.X0 + x, area.Y0 + y);
+            }
+            last = int.MaxValue / 2;
+            for (int y = ah - 1; y >= 0; y--)
+            {
+                if (rows[y * aw + x]) last = y;
+                if (last - y <= Grow) mask.Set(area.X0 + x, area.Y0 + y);
+            }
+        }
+        return mask;
     }
 
     private static int Sum(int[] t, int w, int xa, int ya, int xb, int yb) =>
