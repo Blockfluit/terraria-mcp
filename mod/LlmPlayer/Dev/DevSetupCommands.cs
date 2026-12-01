@@ -98,6 +98,8 @@ public static class DevSetupCommands
         var bosses = DevSetup.ParseBosses(p);
         bool? god = Params.Has(p, "god") ? Params.Bool(p, "god", false) : null;
         bool? noSpawns = Params.Has(p, "no_spawns") ? Params.Bool(p, "no_spawns", false) : null;
+        // Test instances: wait for background searches on the game thread (Core.Grid.BackgroundWait), for tick-true metrics.
+        if (Params.Has(p, "sync_jobs")) LlmPlayer.Core.Grid.BackgroundWait.Enabled = Params.Bool(p, "sync_jobs", false);
         // hardmode: Main.hardMode in this throwaway world (hardmode spawns and boss behaviour; no V-stripe conversion).
         bool? hardmode = Params.Has(p, "hardmode") ? Params.Bool(p, "hardmode", false) : null;
         // invasion: "goblin army" (or "none"): start one that has already arrived at the world spawn (no march from the

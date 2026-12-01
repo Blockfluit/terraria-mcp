@@ -126,7 +126,7 @@ async function runScenario(b, sc) {
     if (r.tilesFailed?.length) throw new Error(`terrain: dev_setup could not place: ${r.tilesFailed.join("; ")}`);
   }
   // screen: what fair vision assumes (default: this instance's window, which instance.sh copies from instance 0's config).
-  const setup = await b.ok("dev_setup", T({ time: "noon", clear_hostiles: true, clear_items: true, clear_buffs: true, screen: "window", ...sc.setup }));
+  const setup = await b.ok("dev_setup", T({ time: "noon", clear_hostiles: true, clear_items: true, clear_buffs: true, screen: "window", sync_jobs: false, ...sc.setup }));
   if (setup.viewTilesAcross) console.log(`  view: ${setup.viewTilesAcross} tiles across`);
   if (setup.tilesFailed?.length) throw new Error(`dev_setup could not place: ${setup.tilesFailed.join("; ")}`);
   // secondsAgo changes between reads: a death is identified by what, where and when.
