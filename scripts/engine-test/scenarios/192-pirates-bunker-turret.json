@@ -1,0 +1,578 @@
+{
+ "name": "Pirate Invasion, real kit, prebuilt stone box: wait with auto-defend (turret)",
+ "why": "benchmark (b, prebuilt): as 191 but the bot only waits (40 x 30 s) and auto-defend shoots what it can hit through the windows.",
+ "anchor": {
+  "dx": 0
+ },
+ "terrain": [
+  {
+   "x1": -210,
+   "y1": -60,
+   "x2": 210,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 1,
+   "x2": 200,
+   "y2": 3,
+   "tile": "Stone"
+  }
+ ],
+ "report": true,
+ "bench_items": [
+  "Musket Ball",
+  "Unholy Arrow",
+  "Lesser Healing Potion",
+  "Healing Potion",
+  "Bottled Honey"
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": false,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Cobalt Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 1800
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 152
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 76
+   },
+   {
+    "name": "Grenade",
+    "count": 12
+   },
+   {
+    "name": "Bomb",
+    "count": 36
+   },
+   {
+    "name": "Healing Potion",
+    "count": 7
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 67
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 15
+   },
+   {
+    "name": "Stone Block",
+    "count": 300
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Hermes Boots",
+   "Cloud in a Bottle",
+   "Star Cloak",
+   "Cross Necklace"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "8:00",
+  "god": false,
+  "hardmode": true,
+  "invasion": "pirates"
+ },
+ "settle_s": 1,
+ "expect": {
+  "alive": true
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "emergency_item": ""
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 630
+  }
+ ],
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "ground box, windows mid",
+    "setup": {
+     "y": 0,
+     "place_tiles": [
+      {
+       "x1": -1,
+       "y1": -3,
+       "x2": 2,
+       "y2": 1,
+       "tile": "Stone"
+      },
+      {
+       "x1": 0,
+       "y1": -2,
+       "x2": 1,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": -1,
+       "y1": -1,
+       "x2": -1,
+       "y2": -1,
+       "clear": true
+      },
+      {
+       "x1": 2,
+       "y1": -1,
+       "x2": 2,
+       "y2": -1,
+       "clear": true
+      }
+     ]
+    }
+   },
+   {
+    "label": "ground box, windows low",
+    "setup": {
+     "y": 0,
+     "place_tiles": [
+      {
+       "x1": -1,
+       "y1": -3,
+       "x2": 2,
+       "y2": 1,
+       "tile": "Stone"
+      },
+      {
+       "x1": 0,
+       "y1": -2,
+       "x2": 1,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": -1,
+       "y1": 0,
+       "x2": -1,
+       "y2": 0,
+       "clear": true
+      },
+      {
+       "x1": 2,
+       "y1": 0,
+       "x2": 2,
+       "y2": 0,
+       "clear": true
+      }
+     ]
+    }
+   },
+   {
+    "label": "raised 3, windows low",
+    "setup": {
+     "y": -3,
+     "place_tiles": [
+      {
+       "x1": -1,
+       "y1": -6,
+       "x2": 2,
+       "y2": -2,
+       "tile": "Stone"
+      },
+      {
+       "x1": 0,
+       "y1": -5,
+       "x2": 1,
+       "y2": -3,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -1,
+       "x2": 0,
+       "y2": 0,
+       "tile": "Stone"
+      },
+      {
+       "x1": -1,
+       "y1": -3,
+       "x2": -1,
+       "y2": -3,
+       "clear": true
+      },
+      {
+       "x1": 2,
+       "y1": -3,
+       "x2": 2,
+       "y2": -3,
+       "clear": true
+      }
+     ]
+    }
+   },
+   {
+    "label": "raised 13, windows low",
+    "setup": {
+     "y": -13,
+     "place_tiles": [
+      {
+       "x1": -1,
+       "y1": -16,
+       "x2": 2,
+       "y2": -12,
+       "tile": "Stone"
+      },
+      {
+       "x1": 0,
+       "y1": -15,
+       "x2": 1,
+       "y2": -13,
+       "clear": true
+      },
+      {
+       "x1": 0,
+       "y1": -11,
+       "x2": 0,
+       "y2": 0,
+       "tile": "Stone"
+      },
+      {
+       "x1": -1,
+       "y1": -13,
+       "x2": -1,
+       "y2": -13,
+       "clear": true
+      },
+      {
+       "x1": 2,
+       "y1": -13,
+       "x2": 2,
+       "y2": -13,
+       "clear": true
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

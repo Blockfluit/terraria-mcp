@@ -67,8 +67,8 @@ rule below cost time or a life once. Read this before every play session, togeth
   that holds up sand above your own head.
 - **Traps:** Explosives and pressure plates in caves; Dead Man's Chests (trapped gold chests) — skip them.
 - **Encumbering Stone** blocks ALL pickups: trash it or put it in a chest.
-- Goblin Army: fight from open ground outside the protected house area, Musket + kite radius 40; a death respawns you
-  at the town bed.
+- Goblin Army: stand your ground in town with auto-defend (`wait` rounds, the bow), not attack-all or kite
+  (`get_playbook invasions`); a death respawns you at the town bed.
 
 ## Hardmode underground (from the first Hardmode sessions)
 - Pre-Hardmode defense (18) dies there: craft armor from the first Hardmode bars before long trips (Cobalt Helmet first).
@@ -94,9 +94,10 @@ rule below cost time or a life once. Read this before every play session, togeth
   surface east of town. Before dusk be underground or done for the day; if one spawns and you aren't ready, go deep
   underground (it leaves at dawn) — don't run home along the surface.
 - Invasions (Goblin Army, Pirates) camp the spawn bed: a Recall or a death lands you in the middle of them. Before
-  any emergency Recall, check `get_state worldEvents`; while an invasion runs, set `emergency_item: ""` and fight from
-  cover in town (a stone pillbox with shooting windows) or kite on open ground — and keep `on_respawn` empty or a
-  heal, not a walk into the camp.
+  any emergency Recall, check `get_state worldEvents`; while an invasion runs, set `emergency_item: ""` and keep
+  `on_respawn` empty. **Pirates: never fight in the open** (engine: 9 of 9 open-ground runs died within 1.2 game
+  minutes); build `shelter {mode: "box", window: "sides"}` on flat ground outside the protected area and let auto-defend
+  shoot through the windows (0 deaths, ~7.5 kills a game minute). Full procedure: `get_playbook invasions`.
 - `explore_caves` in the dark can fall into an unseen lava lake (underground desert x4470–4530 y1420–1490): keep an
   Obsidian Skin Potion active in lava areas, or avoid them.
 - Compare armor with real numbers (`inspect`/get_state defense) before selling: the Orichalcum Helmet (ranged) gave

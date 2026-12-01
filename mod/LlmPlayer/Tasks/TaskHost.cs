@@ -177,6 +177,9 @@ public sealed class TaskHost : ModSystem
             using var s = Perf.Measure(Perf.Name("task:", Runner.CurrentTask?.Name ?? "?"));
             Runner.Tick(GameCtx.ForLocalPlayer());
         }
+        // A wait whose time is up ends even while a reflex holds it (it touches no controls then): defending nonstop
+        // from a bunker kept a 30 s wait running for 10+ minutes.
+        else if (Runner.CurrentTask is WaitTask { Expired: true }) Runner.Tick(GameCtx.ForLocalPlayer());
         if (!reflexOwnsControls && !Runner.IsIdle) CutWebOnBody(p);
         using (Perf.Measure("host.inventory_space"))
             if (!Runner.IsIdle) LlmPlayer.Inventory.InventorySpace.Tick(p);

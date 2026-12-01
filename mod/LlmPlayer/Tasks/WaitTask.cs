@@ -28,16 +28,22 @@ public sealed class WaitTask : IGameTask<GameCtx>
         _potionsAtStart = Reflexes.PotionsUsed;
     }
 
+    /// <summary>The wait's time is up. <see cref="TaskHost"/> also ends an expired wait while auto-defend owns the
+    /// controls (a paused task isn't ticked): from a bunker with windows the defence fires nonstop, and a 30 s wait ran
+    /// 630 game s and more without returning (engine 193-pirates-bunker-bot-built).</summary>
+    public bool Expired => Main.GameUpdateCount >= _end;
+
     public GameTaskStatus Tick(GameCtx ctx)
     {
-        ControlState.Pending = default;
         Observe(Main.LocalPlayer);
         long left = (long)_end - Main.GameUpdateCount;
         if (left <= 0)
         {
+            // No control reset here: an expired wait may be ended in a tick whose controls a reflex owns.
             Progress = "done";
             return GameTaskStatus.Succeeded;
         }
+        ControlState.Pending = default;
         Progress = $"{left / 60.0:0.0} s left" + (_damage > 0 ? $", took {_damage} damage" : "");
         return GameTaskStatus.Running;
     }

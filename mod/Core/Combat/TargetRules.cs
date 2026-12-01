@@ -30,18 +30,26 @@ public static class TargetRules
 
     /// <summary>Nearest attackable NPC within <paramref name="maxRange"/> (Euclidean) of (x, y), or null.
     /// Callers pass only visible NPCs.</summary>
-    public static NpcTraits? PickNearest(IEnumerable<NpcTraits> npcs, float x, float y, float maxRange)
+    public static NpcTraits? PickNearest(IEnumerable<NpcTraits> npcs, float x, float y, float maxRange) =>
+        PickFirst(npcs, x, y, maxRange, null);
+
+    /// <summary>As <see cref="PickNearest"/>, but each NPC counts <paramref name="nearerBy"/>(id) tiles nearer when
+    /// ranking (a shooter that hurts from where it stands before the melee one walking up: attack all against a Pirate
+    /// Invasion shot the nearest Deckhand while Deadeyes' volleys did half the damage). The range check uses the real
+    /// distance.</summary>
+    public static NpcTraits? PickFirst(IEnumerable<NpcTraits> npcs, float x, float y, float maxRange, Func<int, float>? nearerBy)
     {
         NpcTraits? best = null;
-        float bestD2 = maxRange * maxRange;
+        float bestScore = float.MaxValue, max2 = maxRange * maxRange;
         foreach (var n in npcs)
         {
             if (!IsAttackable(n)) continue;
             float dx = n.X - x, dy = n.Y - y, d2 = dx * dx + dy * dy;
-            if (d2 > bestD2) continue;
-            if (best is { } b && d2 == bestD2 && b.Id < n.Id) continue;
+            if (d2 > max2) continue;
+            float score = MathF.Sqrt(d2) - (nearerBy?.Invoke(n.Id) ?? 0f);
+            if (score > bestScore || (best is { } b && score == bestScore && b.Id < n.Id)) continue;
             best = n;
-            bestD2 = d2;
+            bestScore = score;
         }
         return best;
     }
