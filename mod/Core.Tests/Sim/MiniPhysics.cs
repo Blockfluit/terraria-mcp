@@ -244,6 +244,11 @@ public sealed class MiniPhysics
     public int HookShots { get; private set; }
     public int HookTicks { get; private set; }
     private TilePoint? _hookTile, _hookFlight;
+    /// <summary>Test knob: a pull that comes to rest leaves the body this far (px, x then y) off where it would rest, and
+    /// holds it there (the engine's hang is not always exactly HookSim's; HookRide accepts 0.07 tiles). (0, 0) = exact.</summary>
+    public (float X, float Y) HangJitterPx;
+    private bool _hookRested;
+    private int _hookStill;
     private int _hookLatchAt, _hookFlyUntil;
     private bool _hookKey;
 
@@ -261,6 +266,8 @@ public sealed class MiniPhysics
             HookShots++;
             bool wasLatched = _hookTile != null;
             _hookTile = null;
+            _hookRested = false;
+            _hookStill = 0;
             _hookFlight = HookSim.Shoot(_g, X + W / 2f, Y + H / 2f, aim, Hook, out int ticks, wasLatched ? PlayerPhysics.Vanilla : null);
             _hookLatchAt = Ticks + ticks + 1;
             // A miss flies out to its reach and back.
@@ -304,6 +311,12 @@ public sealed class MiniPhysics
             return true;
         }
         if (!c.Jump) _releaseJump = true;
+        if (_hookRested)
+        {
+            VX = VY = 0f;
+            _jump = 0;
+            return true;
+        }
         float dx = t.X * 16 + 8 - (X + W / 2f), dy = t.Y * 16 + 8 - (Y + H / 2f), dist = MathF.Sqrt(dx * dx + dy * dy);
         float k = dist > Hook.PullSpeed ? Hook.PullSpeed / dist : 1f;
         VX = dx * k;
@@ -315,6 +328,17 @@ public sealed class MiniPhysics
         VX = mx;
         VY = MathF.Abs(my) < 0.0005f ? 0f : my; // (float positions: the pull's last steps round to nothing)
         _jump = 0;
+        // (Nudged once the pull is all but done: HookRide counts a body moving under 0.02 px/tick as at rest.)
+        _hookStill = MathF.Abs(mx) < 0.05f && MathF.Abs(my) < 0.05f ? _hookStill + 1 : 0;
+        if (HangJitterPx != default && _hookStill >= 1 && !_hookRested)
+        {
+            // At rest: nudge off (away from the latched tile sideways, never into a block) and hold there.
+            float jx = t.X * 16 + 8 < X + W / 2f ? HangJitterPx.X : -HangJitterPx.X;
+            float mjx = CollideX(jx);
+            X += mjx;
+            Y += CollideY(HangJitterPx.Y, true, out _);
+            _hookRested = true;
+        }
         if (Overlaps(X, Y, kind => kind is TileKind.Lava or TileKind.Hazard)) Hurt ??= $"touched lava/hazard at tick {Ticks}";
         return true;
     }

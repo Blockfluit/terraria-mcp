@@ -123,6 +123,57 @@ public static class HookSim
         return null;
     }
 
+    /// <summary>Thrown at <paramref name="aim"/> from the hang at hitbox top-left (x, y) px, the hook latches
+    /// <paramref name="latch"/> and the pull from where the body has fallen to by then comes to rest.</summary>
+    public static bool HoldsFromHang(ITileGrid g, float x, float y, TilePoint aim, TilePoint latch, HookStats s, PlayerPhysics p)
+    {
+        float cx = x + W / 2f, cy = y + H / 2f;
+        if (Shoot(g, cx, cy, aim, s, out int flight, p) != latch) return false;
+        return Drop(g, x, y, flight + 1, p) is { } fell && Pull(g, fell.X, fell.Y, latch, s) != null;
+    }
+
+    /// <summary>
+    /// An aim that, thrown from the hang at hitbox top-left (x, y) px, latches <paramref name="latch"/> and holds
+    /// (<see cref="HoldsFromHang"/>): <paramref name="aim"/>, else the latch itself or a tile up to 2 around it. A shot
+    /// planned from the planned hang goes elsewhere from a body resting a pixel off it about a quarter of the time
+    /// (measured on the real fixture hook_hang_real: 2700 of 10830 throws, 1 px off), while another aim still reaches
+    /// the same tile. Null when none does.
+    /// </summary>
+    public static TilePoint? AimFromHang(ITileGrid g, float x, float y, TilePoint aim, TilePoint latch, HookStats s, PlayerPhysics p)
+    {
+        // Robustly: also from a hair off (a shot that only just grazes the tile's corner from here is no aim to take).
+        bool Holds(TilePoint a) => HoldsFromHang(g, x, y, a, latch, s, p)
+            && HoldsFromHang(g, x + AimMarginPx, y + AimMarginPx, a, latch, s, p) && HoldsFromHang(g, x - AimMarginPx, y - AimMarginPx, a, latch, s, p);
+        if (Holds(aim)) return aim;
+        if (latch != aim && Holds(latch)) return latch;
+        for (int r = 1; r <= 2; r++)
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+                    var a = new TilePoint(latch.X + dx, latch.Y + dy);
+                    if (a != aim && Holds(a)) return a;
+                }
+        return null;
+    }
+
+    /// <summary>How far off the body (px) an aim picked by <see cref="AimFromHang"/> must still hold from.</summary>
+    public const float AimMarginPx = 0.5f;
+
+    /// <summary>How far (px) a body hanging at rest may be off the planned hang (<see cref="HangPx"/>) and still count as
+    /// there (HookRide's tolerance, 0.07 tiles); a shot from a planned hang must hold from that far off too.</summary>
+    public const float HangSlackPx = 1.1f;
+
+    /// <summary>A shot from the planned hang at (x, y) px that still latches <paramref name="latch"/> and holds from a body
+    /// resting <see cref="HangSlackPx"/> off it in any direction, with an aim the ride can pick from there
+    /// (<see cref="AimFromHang"/>).</summary>
+    public static bool HoldsFromSlackHang(ITileGrid g, float x, float y, TilePoint aim, TilePoint latch, HookStats s, PlayerPhysics p)
+    {
+        const float d = HangSlackPx;
+        return AimFromHang(g, x + d, y, aim, latch, s, p) != null && AimFromHang(g, x - d, y, aim, latch, s, p) != null
+            && AimFromHang(g, x, y + d, aim, latch, s, p) != null && AimFromHang(g, x, y - d, aim, latch, s, p) != null;
+    }
+
     /// <summary>The body let go at hitbox top-left (x, y) px falls freely for <paramref name="ticks"/> (the flight of the
     /// next hook): where it is then (it may have landed), null when it touches something it must not.</summary>
     public static (float X, float Y)? Drop(ITileGrid g, float x, float y, int ticks, PlayerPhysics p)

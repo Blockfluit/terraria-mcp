@@ -44,7 +44,9 @@ public sealed class RopeRide
     private readonly TilePoint _exit;
     private readonly float _hangFeet;
     private int _phase; // 0 approach/grab, 1 ride, 2 exit (jump / slide), 3 air
-    private int _ticks, _stall, _jumpTicks;
+    private int _ticks, _stall, _jumpTicks, _onRopeStill;
+    /// <summary>Ticks the body must hang still on the rope in the air phase to count as back on it.</summary>
+    private const int OnRopeTicks = 20;
     private float _best = float.MaxValue;
 
     public string? Failure { get; private set; }
@@ -596,6 +598,23 @@ public sealed class RopeRide
             intent = default;
             intent.Up = true;
             if (++_attempts >= MaxAttempts) return Fail($"missed the stand at {_exit} jumping off the rope {_attempts} times");
+            _phase = 1;
+            _best = float.MaxValue;
+            _stall = 0;
+            return RideStatus.Running;
+        }
+        // Back on the rope, hanging still (the fall-rescue reflex caught the body on it after a jump that missed the
+        // stand, or the jump never left it): ride on from here and jump again, like a fall caught above. Seen in game
+        // (an old roped shaft at x4141): the walk kept steering in the air phase while the body hung on the rope until
+        // "in the air too long", three move_to calls in a row.
+        // (Hanging still for a while, no higher than it jumped from: a jump's apex or a bonk under a ceiling is not it.)
+        _onRopeStill = _jumpTicks > JumpHold + 4 && Math.Abs(k.VelY) < 0.05f && Math.Abs(k.VelX) < 0.05f && k.Y > _hangFeet - 0.5f
+                       && OnRopeColumn(k, g) && !(Math.Abs(k.Y - _exit.Y) < 0.6f && Math.Abs(k.X - Tx(_exit)) < 1f) ? _onRopeStill + 1 : 0;
+        if (_onRopeStill >= OnRopeTicks)
+        {
+            _onRopeStill = 0;
+            intent = default;
+            if (++_attempts >= MaxAttempts) return Fail($"fell back onto the rope jumping off it toward {_exit} {_attempts} times");
             _phase = 1;
             _best = float.MaxValue;
             _stall = 0;

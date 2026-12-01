@@ -807,7 +807,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         if (DigPenalty > 1f) options = options with { DigPenalty = DigPenalty };
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
-        options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook };
+        options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook,
+            AvoidLatches = _failedMoves.BadLatches() };
         // Nothing is built inside a hellevator column (the ones dig_column made, and an open column under the stand).
         if (_allowBuild && !EscapeBreath)
         {

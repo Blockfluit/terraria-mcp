@@ -132,6 +132,43 @@ public class RopeSafetyTests
         var old = new RopeRide(2, 2, 30, new TilePoint(2, 30));
         Assert.Equal(RideStatus.Running, old.Tick(k, g, ref intent));
     }
+
+    /// <summary>Seen in game (an old roped shaft at x4141, three move_to calls in a row): the jump off the rope toward a
+    /// ledge fell back, the fall-rescue reflex caught the body on the rope, and the ride kept steering in its air phase
+    /// while the body hung there until "in the air too long getting off the rope". Back on the rope it rides on and jumps
+    /// again, and gives up after <see cref="RopeRide.MaxAttempts"/> tries with what happened.</summary>
+    [Fact]
+    public void RopeRide_JumpThatFallsBackOntoTheRope_TriesAgainInsteadOfHangingInTheAirPhase()
+    {
+        // Rope in column 5, rows 0..60; a ledge to the right: floor row 31 from column 7 on; exit (7,30), hang feet 30.
+        var g = new GridBuilder(14, 64).Fill(5, 0, 5, 60, '!').Fill(7, 31, 13, 33, '#').Parse().Grid;
+        var ride = new RopeRide(5, 5, 30, new TilePoint(7, 30));
+        var hang = new PlayerKinematics(RopeRide.HangLeft(5, 5), 30f, 0f, 0f, false);
+        int jumps = 0;
+        bool jumping = false;
+        for (int t = 0; t < 3000; t++)
+        {
+            var intent = default(ControlIntent);
+            // The body hangs on the rope whatever it does, except for a short hop when it jumps (a miss).
+            var k = jumping ? hang with { Y = 29f, VelY = -1f } : hang;
+            var st = ride.Tick(k, g, ref intent);
+            if (st == RideStatus.Failed)
+            {
+                Assert.DoesNotContain("in the air too long", ride.Failure);
+                Assert.Contains("fell back onto the rope", ride.Failure);
+                Assert.Equal(RopeRide.MaxAttempts, jumps);
+                return;
+            }
+            Assert.Equal(RideStatus.Running, st);
+            if (intent.Jump && !jumping)
+            {
+                jumps++;
+                jumping = true;
+            }
+            else if (jumping && !intent.Jump) jumping = false;
+        }
+        Assert.Fail($"never gave up ({jumps} jumps): {ride.Phase}");
+    }
 }
 
 public class ShaftFallTangleTests
