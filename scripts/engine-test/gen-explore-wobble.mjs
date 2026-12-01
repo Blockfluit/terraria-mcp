@@ -254,3 +254,22 @@ smallScenario("159-explore-wobble-avoid-inside.json", "explore_caves avoid [\"gl
   "instance 0: avoid [\"glowing_mushroom\"] was refused because the bot stood inside that biome; it should lead out instead",
   corridorBox({ mushroom: true }), { x: 100, y: 20 },
   { stop_on: [], avoid: ["glowing_mushroom"] }, { alive: true, result: { "avoided.length": ">=1" }, near: { x: 30, y: 20, tol: 31 } });
+
+// ---- passing fire: hostiles ahead in the corridor while explore_caves walks (instance 0: "explore_caves: attack uptime
+// 0% (hittable 553 ticks)": its walks never shot; move_to shoots at auto-defend's target while walking by default).
+{
+  const sc = { name: "explore_caves with Skeletons across a chasm (they can't reach: auto-defend doesn't stop the walk), Musket: its walks shoot in passing",
+    why: "instance 0: 'explore_caves: attack uptime 0% (hittable 553 ticks)': the walks of explore_caves had passing fire off",
+    anchor: { dx: -1100, below_surface: 60 }, terrain: [...corridorBox({ pit: false }), { x1: 46, y1: 18, x2: 57, y2: 38, clear: true }],
+    setup: { clear_hostiles: true, clear_items: true, time: "noon", x: 20, y: 20, clear_inventory: true, life_max: 400, life: 400, forget_map: true,
+      no_spawns: true, god: true, hardmode: false, items: kit, sync_jobs: true,
+      spawn: [{ npc: "Skeleton", x: 62, y: 20 }, { npc: "Skeleton", x: 68, y: 20 }, { npc: "Skeleton", x: 74, y: 20 }] },
+    settle_s: 1,
+    steps: [{ method: "set_reflexes", params: { auto_defend: true, weapon: "Musket", ammo: "Musket Ball", trash_when_full: [] }, wait: false },
+      { method: "explore_caves", params: { radius: 100, max_seconds: 60, stop_on: [], max_platforms: 0 }, timeout_s: 120 }],
+    print_result: true, print_metrics: true, report: true, bench_all_kills: true,
+    // engine, 2 runs each: passing fire off 0% uptime (hittable, never shot) -> on 79-84%
+    expect: { alive: true, metrics: { "explore_caves.uptimePct": ">=40" } } };
+  fs.writeFileSync(path.join(HERE, "scenarios", "159-explore-wobble-passing-fire.json"), JSON.stringify(sc) + "\n");
+  console.log("159-explore-wobble-passing-fire.json");
+}

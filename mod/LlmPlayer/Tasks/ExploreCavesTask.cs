@@ -200,9 +200,11 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
     private int _startPlatforms = -1, _startBlocks;
     private Core.Build.BuildTally? _buildsAtStart;
 
-    /// <summary>A walk of this task: under the call's platform budget, blocks before platforms for bridges and climbs.</summary>
+    /// <summary>A walk of this task: under the call's platform budget, blocks before platforms for bridges and climbs; it
+    /// shoots at what auto-defend would shoot at while walking, as move_to does by default (passing fire; instance 0:
+    /// "explore_caves: attack uptime 0% (hittable 553 ticks)").</summary>
     private MoveToTask Walk(TilePoint to, int tolerance, float digPenalty = 1f) =>
-        new(to, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name) { Budget = _budget, PreferBlocks = true, Torches = _torches, DigPenalty = digPenalty };
+        new(to, allowDig: true, allowBuild: true, tolerance: tolerance, name: Name) { Budget = _budget, PreferBlocks = true, Torches = _torches, DigPenalty = digPenalty, PassingFire = true };
 
     /// <summary>Dig cost multiplier of the walks to openings (<see cref="PathOptions.DigPenalty"/>): around through the
     /// cave rather than through the rock (engine runs on real cave terrain: 45% of the time stood digging at 1).</summary>

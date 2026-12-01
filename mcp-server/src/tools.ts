@@ -1920,6 +1920,7 @@ const TOOLS: ToolDef[] = [
       "a pocket over a lake, it digs a leg sideways (30 tiles, the steered side first, else left, then the other way past the start) and tries the way down again from there, with a recent event \"explore_caves: couldn't get underground at … trying again …\"). " +
       "Then it repeatedly walks to a known ledge next to the nearest reachable edge between known open space and unknown tiles (digging only through walls up to 3 tiles thick to reach the next cave), lights the dark opening with a torch from your inventory (also underground whenever it's dark and no torch is within ~10 tiles), " +
       "looks, and moves on. A dark cave whose floor isn't known yet is lit from its edge first. " +
+      "Its walks shoot in passing like move_to's passing_fire (auto-defend's weapon and target, without stopping), also at enemies across a gap that auto-defend leaves alone. " +
       "When the cave pocket is exhausted it tunnels toward the nearest large unrevealed region (down preferred, else left/right): a 2-wide shaft or 3-tall tunnel of at most 40 tiles per tunnel (max 10 per area; " +
       "an attempt that dug nothing — its start unreachable — doesn't count and another start is tried) through rock your pickaxe can break, never toward known lava, through water/honey, protected or too-hard tiles, never into an unsafe drop, torches in the dark; " +
       "as soon as it breaks into open space it explores again (radius then counts from there). " +
