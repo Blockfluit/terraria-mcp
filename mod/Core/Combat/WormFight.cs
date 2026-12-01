@@ -1,3 +1,5 @@
+using LlmPlayer.Core.Grid;
+
 namespace LlmPlayer.Core.Combat;
 
 /// <summary>
@@ -231,4 +233,52 @@ public static class NearbyThreats
     /// <summary>The nearest <see cref="Max"/> of <paramref name="near"/> within <see cref="Tiles"/>, nearest first.</summary>
     public static List<EnemyMotion> Nearest(IEnumerable<(float Dist, EnemyMotion Motion)> near, float tiles = Tiles, int max = Max) =>
         near.Where(t => t.Dist <= tiles).OrderBy(t => t.Dist).Take(max).Select(t => t.Motion).ToList();
+}
+
+/// <summary>
+/// The Destroyer's arena height. Its segments fly freely while inside blocks and only arc and fall through open air, so
+/// ground close under the platforms lets the whole worm hunt the player from below. Engine, the real 400-life kit
+/// (Cobalt Repeater + Unholy Arrows, Ironskin/Regeneration/Endurance/Archery/Swiftness), 3 platform rows 360 wide, 5 runs
+/// each (scenario 169): rows ~13 tiles above the ground lost every fight (the bot ended up on the ground under them,
+/// dead within 60-360 s, 7-21 body hits a fight); ~43 tiles above: no death (21% left at dawn); ~72 above: no death
+/// (12% left; the Titanium Repeater killed it 4 of 5 there).
+/// </summary>
+public static class WormArena
+{
+    /// <summary>Open rows wanted under the stand: 13 was fatal every time, 43 and 72 never.</summary>
+    public const int MinAirBelow = 40;
+
+    /// <summary>How far down <see cref="AirBelow"/> looks.</summary>
+    public const int ScanDepth = 80;
+
+    /// <summary>
+    /// Rows of open air (air or platforms) under the standing row <paramref name="standRow"/> (the row the feet rest
+    /// on) below the 2-wide body at <paramref name="x"/>..x+1, down to the first solid block either column meets; null
+    /// when no solid block is known within <paramref name="maxDepth"/> rows (unknown tiles end the scan: fair vision).
+    /// </summary>
+    public static int? AirBelow(ITileGrid g, int x, int standRow, int maxDepth = ScanDepth)
+    {
+        for (int d = 1; d <= maxDepth; d++)
+        {
+            bool unknown = false;
+            for (int cx = x; cx <= x + 1; cx++)
+            {
+                var t = g.Get(cx, standRow + d);
+                if (t.IsSolid) return d - 1;
+                if (t.Kind == TileKind.Unknown) unknown = true;
+            }
+            if (unknown) return null;
+        }
+        return null;
+    }
+
+    /// <summary>A warning for attack's progress / a recent event when known ground lies fewer than
+    /// <see cref="MinAirBelow"/> rows under the stand; null when the arena is high enough or nothing is known below.</summary>
+    public static string? LowArena(int? airRows) =>
+        airRows is { } r && r < MinAirBelow
+            ? $"LOW ARENA for the Destroyer: the ground is only {r} rows under you. Its segments fly freely through blocks and "
+              + "only fall through open air, so near the ground the whole worm hunts you from below (engine, same kit: rows ~13 "
+              + "above the ground lost 5 of 5, 43 and 72 above no death in 10). Build the platform rows 50+ tiles above the "
+              + "ground with open air under them, then summon there"
+            : null;
 }

@@ -1,33 +1,179 @@
 # The Destroyer: the plan for the real fight
 
-Prepared in test instance 2 (a throwaway copy of the real world, drawing off, max time scale, `dev_setup hardmode`)
-so the real playthrough (instance 0) can take it as the first mechanical boss. Everything below was measured against
-the real engine with early-hardmode ranged loadouts; the scenario files are
-`scripts/engine-test/scenarios/6[0-4]-destroyer-*.json`, `68-destroyer-god-probe-alternatives.json` and
-`69-destroyer-no-stormbow.json`. The arenas are built from scratch in the sky; nothing of the
-copy's terrain was looked at.
+The first mechanical boss. Everything below was measured in test instance 2 (a throwaway copy of the real world,
+drawing off, max time scale, `dev_setup hardmode`) against the real engine; arenas are built from scratch in the sky,
+nothing of the copy's terrain was looked at. **The current plan** (2026-12) is measured with the **real character's
+kit at instance 0's real window (1363x1360 = 75 tiles across)**, natural spawns on, 5 runs per variant:
+`scripts/engine-test/scenarios/166-destroyer-real-kit-probe.json` (60 s damage probes), `167-destroyer-real-kit.json`
+(whole fights), `169-destroyer-real-kit-arena.json` (arena height), `170`/`171` (the Twins / Skeletron Prime quick
+check), `172-destroyer-low-arena-*.json` (the LOW ARENA warning). The older Titanium/Adamantite benchmarks (1920x1080
+view) are kept further down under [Earlier benchmarks](#earlier-benchmarks-titaniumadamantite-kits-1920x1080-view).
 
-## TL;DR
+## TL;DR (real kit, 2026-12)
 
-- **Weapon: the Daedalus Stormbow + Unholy Arrows** if one dropped: ~3 min kills, and it works from the stone box.
-- **No Stormbow (the likely case): Adamantite Repeater + Unholy or Hellfire Arrows, all four potion buffs, open
-  platform arena: 3 of 3 kills** in the engine (Titanium or Adamantite armour, Regeneration + Endurance + Archery +
-  Ironskin, Greater Healing Potions; 4.5-7 min, ~1100-1500 damage taken, 1-3 potions). The buffs are not optional:
-  the same fight with Ironskin only lost 3 of 3. See [Without a Stormbow](#without-a-stormbow).
-- **`kill_minions: true`** (Probes first). Probes did half the damage; shooting them first turned 0 of 3 into 2 of 3
-  (open arena, Titanium), and 82% → 33% boss life left (box, Cobalt).
-- **Fight from a sky box**: stand on a short stone row in the sky, `shelter {mode: "box", item: "Stone Block"}`, and
-  shoot the Stormbow from inside (its arrows come down from above the target, so no line of sight is needed). The
-  blocks stop every Death Laser and Probe laser: only Probes touching the box hurt. Titanium: **3 of 3 kills, ~390
-  damage taken, 0-1 potions**; the open platform arena with the same gear took 650-1000 damage and needed buffs and
-  Greater Healing Potions to win.
-- **Armour matters most**: Titanium (49 defense) won 9 of 9 (box, or open with buffs); Adamantite (36) 2 of 3 in the
-  box without buffs, 3 of 3 open with buffs; Cobalt (23) lost every fight without buffs and won 2 of 3 in the box with
-  buffs + Greater Healing; Molten (pre-hardmode) 1 of 3 so. Get the Adamantite/Titanium tier (ranged mask) first.
-- attack: `target "boss", weapon "Daedalus Stormbow", ammo "Unholy Arrow", kill_minions true, heal_below 0.6,
-  retreat_below 0, strategy "hold"` (in the box), `arena` = the stone row. ~3 min per kill, ~1000-1500 arrows.
-- Without a Stormbow: `target "boss", weapon "Adamantite Repeater", ammo "Unholy Arrow", kill_minions true,
-  heal_below 0.6, retreat_below 0` (strategy auto) on 3 platform rows 360 wide, 8 apart. ~120 arrows a minute.
+- **Weapon: a Titanium Repeater** (13 Titanium Bars at the Mythril Anvil; we have 5: **8 more = 32 Titanium Ore**)
+  **+ Unholy Arrows**, which the **Arms Dealer sells in Hardmode for 40 copper** (buy 1500 = 6 gold; ~1100 per kill).
+  With all potion buffs, summoned at 7:30 PM: **5 of 5 kills, ~7.4 min, ~1000 damage taken, 0-1 Healing Potions, no
+  death**. The Cobalt Repeater we could craft now (10 of the 13 Cobalt Bars) survives the whole night with the same
+  buffs but leaves the worm at 10-25% at dawn (4 kills in 15 runs): not enough.
+- **Potion buffs are required**: Ironskin + Regeneration + Endurance + Archery (Swiftness was in the set too). Without
+  Regeneration every fight died (Ironskin alone, or + Titan + Swiftness: 0 of 20 survived, with every weapon).
+- **Arena: never close above the ground.** 3 rows of Wood Platforms, 360 wide, 8 apart, **50+ tiles above the ground
+  with open air under them**. The worm flies freely through blocks and only arcs and falls through open air; with the
+  ground ~13 tiles under the rows the bot ended up down there and died in all 5 fights (7-21 body hits each); at 43 or
+  72 tiles up nobody died. `attack` now warns **LOW ARENA** when it sees ground fewer than 40 rows under the stand.
+- **Too weak** with the real kit: the Musket, the Laser Rifle (60 mana; even with all buffs), the Hel-Fire yoyo, the
+  Platinum Bow (all buffs: 58% left at dawn) and `weapon` omitted/"auto" (it picks the Hel-Fire). Tables below.
+- **The Twins and Skeletron Prime can't be beaten on foot with this kit**: 0 of 6 each (dead in 1.5-3 min). Don't
+  summon them before wings; if one spawns by itself at night, the fight costs the death (keep coins banked).
+- attack: `target "boss", weapon "Titanium Repeater", ammo "Unholy Arrow", kill_minions true, heal_below 0.6,
+  retreat_below 0, arena {x1, x2}` (the rows' ends), right after `use_item Mechanical Worm` at 7:30 PM.
+
+## The real kit at the real screen (2026-12)
+
+Kit (as instance 0's character): 400 life, Cobalt Helmet + Titanium Breastplate + Titanium Leggings (no set bonus;
+defense 40 in the engine, 41 in instance 0), Star Cloak, Cloud in a Bottle, Hermes Boots, Cross Necklace, Sorcerer Emblem,
+Dual Hook, 60 mana; 21 Healing / 67 Lesser Healing Potions / 15 Bottled Honey. Natural spawns on (Wraiths, Possessed
+Armor, Werewolves, Pixies join in), summoned at 7:45 PM with `NPC.SpawnOnPlayer` (as the Mechanical Worm does), run
+until death, kill or 500 game s (dawn is at ~525 s). `heal_below 0.6, retreat_below 0, kill_minions true`.
+
+### Research (terraria.wiki.gg)
+
+- [The Destroyer](https://terraria.wiki.gg/wiki/The_Destroyer): 80000 life over 82 segments (head defense 0, body 30,
+  tail 35), body segments fire Death Lasers, hit segments release Probes (Pink Lasers), immune to debuffs; it moves
+  freely inside blocks and falls through open air (wiki strategy: "off-screen air counts as solid", "avoid it by going
+  up, not down: being under its body traps you").
+- [Strategies](https://terraria.wiki.gg/wiki/Guide:The_Destroyer_strategies): piercing weapons (Daedalus Stormbow +
+  Unholy/Jester's, repeaters + Jester's, Onyx Blaster), sky box ~150 up (only Probes reach you), long platform runs,
+  high defense; Probes spawn per hit, so damage per hit beats attack speed.
+- [Repeaters](https://terraria.wiki.gg/wiki/Repeaters): Cobalt 35 dmg / use time 23 (10 Cobalt Bar, Anvil),
+  Palladium 37/22 (12), Mythril 39/20 (10, Mythril Anvil), Orichalcum 40/19 (12), Adamantite 42/18 (12), Titanium 43/17
+  (13), Hallowed 53/16 (12). [Arms Dealer](https://terraria.wiki.gg/wiki/Arms_Dealer) in Hardmode: **Unholy Arrow 40
+  copper**, Shotgun 25 gold, Empty Bullet, Ammo Box 10 gold; Minishark 35 gold, Illegal Gun Parts 20 gold (night).
+  [Daedalus Stormbow](https://terraria.wiki.gg/wiki/Daedalus_Stormbow): 1 in 5 from a Hallowed Mimic (Key of Light).
+  [Laser Rifle](https://terraria.wiki.gg/wiki/Laser_Rifle): 29 magic dmg, use time 12, 8 mana, pierces 3+.
+- [Titanium armor](https://terraria.wiki.gg/wiki/Titanium_armor): **the ranged head is the Titanium Helmet** (+16%
+  ranged damage, +7% crit); the Titanium Mask is melee (most defense), the Headgear magic. The 1.4.4 set bonus (any
+  head) is Titanium Barrier (shards on attacking). Cobalt: Mask = ranged, Helmet = melee, Hat = magic. The real
+  character wears a melee Cobalt Helmet with the Titanium body: no set bonus at all.
+- Magic/summon options from the guide (Crystal Vile Shard, Nimbus Rod, Golden Shower, Optic/Sanguine Staff, whips) are
+  out of reach now or not used by `attack` (it doesn't use staves or whips).
+
+### 60 s damage probe (god mode, rows ~13 above the ground, 2 runs each)
+
+Boss life taken in 60 s (higher = better; the old view's runs in the earlier section are not comparable):
+
+| Weapon + ammo | % / min | | Weapon + ammo | % / min |
+|---|---|---|---|---|
+| Musket + Musket Ball | 6 | | Cobalt Repeater + Hellfire | 12 |
+| Hel-Fire (yoyo) | 7.5 | | **Cobalt Repeater + Unholy** | **17.5** |
+| weapon "auto" (picked the Hel-Fire) | 8.5 | | Cobalt Repeater + Jester's | 17 |
+| Bee Keeper | 9 | | **Titanium Repeater + Hellfire** | **23.5** |
+| Platinum Bow + Hellfire | 11.5 | | Shotgun + Musket Ball | 13.5 |
+| Laser Rifle (60 mana) | 15.5 | | | |
+
+### Whole fights, 3 platform rows 72 tiles above the ground (167, 5 runs each)
+
+Open air under the rows down to the ground (the scenario clears it). "all buffs" = Ironskin, Regeneration, Endurance,
+Archery, Swiftness (given for the whole fight). Summoned at 7:45 PM, cut at 500 s (dawn is at ~525 s) except the "(n)"
+rows: summoned at 7:30 PM and fought until the worm left at dawn (534-545 s). Damage = life lost (healing not
+subtracted).
+
+| Variant | Kills | Deaths | Kill time s | Damage | Hits | Potions | Boss life left % |
+|---|---|---|---|---|---|---|---|
+| (a) Musket, Ironskin | 0 | 5 | - | 598 | 28 | 2.0 | 90 |
+| (a) Laser Rifle, Ironskin | 0 | 5 | - | 555 | 27 | 1.4 | 87 |
+| (a) Laser Rifle, all buffs | 0 | 5 | - | 1116 | 60 | 2.6 | 70 |
+| (b) Platinum Bow + Unholy, all buffs | 0 | 2 | - | 1899 | 97 | 5.2 | 58 |
+| (b) Cobalt Repeater + Unholy, Ironskin | 0 | 5 | - | 769 | 35 | 2.4 | 72 |
+| (b) Titanium Repeater + Unholy, Ironskin | 0 | 5 | - | 965 | 46 | 3.6 | 43 |
+| (c) Cobalt Repeater + Unholy, Ironskin + Titan + Swiftness | 0 | 5 | - | 715 | 33 | 2.2 | 75 |
+| (c) Cobalt Repeater + Unholy, Ironskin + Regeneration | 0 | 1 | - | 1972 | 91 | 5.6 | 23 |
+| (c) Cobalt Repeater + Unholy, Ironskin + Regeneration + Endurance | 0 | 0 | - | 1858 | 100 | 4.8 | 19 |
+| (c) Cobalt Repeater + Unholy, all buffs | 0 | 0 | - | 1674 | 88 | 2.8 | 12 (7-20) |
+| (c) the same, first round (169) | 4 | 0 | 421 | 1734 | 90 | 4.0 | 1 (one at 5%) |
+| (n) Cobalt Repeater + Unholy, all buffs, 7:30 PM to dawn | 0 | 0 | - | 1306 | 72 | 0.4 | 19 (14-25) |
+| (c) Titanium Repeater + Unholy, all buffs | 4 | 0 | 436 | 1227 | 66 | 0.8 | 0 (one at ~1%) |
+| **(n) Titanium Repeater + Unholy, all buffs, 7:30 PM to dawn** | **5** | **0** | **443** | 1018 | 55 | 0.4 | **0** |
+
+Ammo used: ~1100 Unholy Arrows per Titanium kill, ~1000 a night with the Cobalt Repeater (~140 a game minute).
+
+### Arena height (169: Cobalt Repeater + Unholy, all buffs, 5 runs each)
+
+| Arena | Kills | Deaths | Damage | Hits | Potions | Boss life left % |
+|---|---|---|---|---|---|---|
+| 3 rows ~13 above the ground (the bot ends up on the ground under them) | 0 | **5** | 953 | 44 | 1.8 | 57 |
+| 3 rows ~43 above the ground | 0 | 0 | 1535 | 84 | 2.0 | 21 |
+| 3 rows 72 above the ground (two rounds) | 4 of 10 | 0 | ~1700 | ~89 | ~3.4 | 1 / 12 |
+| stone floor (360 wide, solid) + 2 rows above it | 0 | 0 | 1526 | 66 | 3.4 | 43 |
+
+On the ~13-row arena every variant died: Ironskin only, + Titan + Swiftness, all buffs (5 of 5 each). The **old dev
+screen** (1920x1080) there died the same way (Titanium Repeater + Ironskin: 0 of 5, 69% left vs 66% at the real
+size): the window didn't cause it, the ground did. (By accident a flat stone floor stayed 60 rows under the 72-row
+arena for 10 runs: no death, no kill, 9-47% left.)
+
+Reading it:
+
+- **Near the ground the worm's body is the killer**: 7-21 contact hits a fight (35-48 each) on the low rows. High up
+  it falls past the rows; what is left is Death Lasers (60-80% of all hits) and Pink Lasers.
+- **Regeneration is what makes 7-9 minutes survivable** (~1000-2000 damage against 400 life with 1-5 Healing
+  Potions); without it every fight died in 1.5-6 minutes. Endurance helps (1 death in 5 without it).
+- **Damage decides the kill**: the Titanium Repeater (43 damage, use time 17) kills in ~7.4 min; the Cobalt Repeater
+  (35, 23) gets ~80-90% of the worm in a night. Unholy pierces several segments; Hellfire explodes (60 s probe: about
+  as good); Jester's pierces too, but Unholy is the one you can buy.
+- Hel-Fire / weapon "auto": the yoyo closes in like a melee weapon and its uptime was 4-40%; never let `auto` pick the
+  weapon here.
+
+### The Twins and Skeletron Prime with this kit (170 / 171, 3 runs each)
+
+Their arena (stone floor 320 wide, walls, 2 platform rows), all buffs, `strategy "kite", keep_distance 28`,
+`target_part "spazmatism_first"` / `"hands_first"`:
+
+| Boss / weapon | Kills | Deaths | Alive s | Damage | Potions | Life left % (target) | Hit by |
+|---|---|---|---|---|---|---|---|
+| Twins, Cobalt Repeater + Unholy | 0 | 3 | 124-153 | 823 | 2.0 | Spazmatism 35 | Spazmatism contact, Retinazer, Eye Lasers |
+| Twins, Laser Rifle | 0 | 3 | 101-118 | 702 | 1.3 | Spazmatism 30 | the same |
+| Skeletron Prime, Cobalt Repeater + Unholy | 0 | 3 | 80-177 | 820 | 2.0 | head 89 | Prime Saw, Prime Vice, Death Lasers |
+| Skeletron Prime, Laser Rifle | 0 | 3 | 98-181 | 858 | 2.0 | head 84 | the same |
+
+As in [twins.md](twins.md) and [skeletron-prime.md](skeletron-prime.md): on foot their dashes, saw and vice can't be
+outrun. Both need wings + Hallowed armour (the Destroyer's bars) first. If one spawns by itself at night ("This is
+going to be a terrible night..." / "The air is getting colder around you..."), the fight costs the death and the coins
+carried: keep money in the Piggy Bank/Safe and don't spend potions on it.
+
+## The plan for instance 0
+
+Fair play throughout: the real character finds, mines and crafts everything itself.
+
+1. **Titanium Repeater**: mine 32 Titanium Ore (pick power 150) → 8 bars at the Adamantite/Titanium Forge (4 ore a
+   bar) → with the 5 we have, `craft {item: "Titanium Repeater"}` at the Mythril Anvil (13 bars). Until then the
+   Cobalt Repeater (10 Cobalt Bars, Anvil) is the best weapon we have, but not enough for a kill.
+2. **Buy ~1500 Unholy Arrows** from the Arms Dealer (40 copper each, ~6 gold): `buy {name: "Arms Dealer", item:
+   "Unholy Arrow", count: 999}` twice (check the price with `talk_to_npc` first).
+3. **Brew the buffs** at a Bottle (recipes from the game): Regeneration = Bottled Water + Daybloom + Mushroom; Ironskin
+   = Bottled Water + Daybloom + Iron Ore; Archery = Bottled Water + Daybloom + Lens; Endurance = Bottled Water +
+   Blinkroot + Armored Cavefish; Swiftness = Bottled Water + Blinkroot + Cactus. Regeneration/Swiftness last 8 min,
+   Ironskin/Archery/Endurance 4: **two of each 4-minute one** per fight → 2 Ironskin, 2 Archery, 2 Endurance, 1
+   Regeneration = **5 Daybloom**. Daybloom is the bottleneck: plant Daybloom Seeds now.
+4. **Mechanical Worm**: 6 Rotten Chunk (or Vertebra) + 5 Iron/Lead Bar + 6 Soul of Night at the Mythril Anvil (we have
+   7 Souls of Night).
+5. **Arena**: 50-75 tiles above the ground in open sky, away from town and below the sky layer (harpies, wyverns): 3
+   rows of Wood Platforms 300-360 wide, 8 apart (~1100 platforms = 550 Wood), nothing but air under them. Get up by
+   building (`build_platforms` rows with a support column, or pillar up). If `attack` reports LOW ARENA, go higher.
+6. Before 7:30 PM, on the middle row: drink Ironskin, Regeneration, Endurance, Archery, Swiftness; at 7:30 PM:
+
+```json
+use_item {"item": "Mechanical Worm"}
+attack {"target": "boss", "weapon": "Titanium Repeater", "ammo": "Unholy Arrow", "kill_minions": true,
+        "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}
+wait_for_task {"timeout_s": 230}
+```
+
+   then re-drink Ironskin/Archery/Endurance (`get_state` buffs) and `attack` again with the same parameters (it takes
+   the boss at once, on screen or not). Expect ~7.5 minutes, ~1100 arrows, 0-2 Healing Potions.
+7. After the kill: `pick_up_items` at `result.dropsAt` (25-40 Soul of Might, 15-30 Hallowed Bars, 5-15 Greater Healing
+   Potions). Hallowed armour + Repeater and wings (Souls of Flight) before the Twins and Prime.
+
 
 ## The boss (Classic, 1.4.4)
 
@@ -65,11 +211,43 @@ Wiki ([The Destroyer](https://terraria.wiki.gg/wiki/The_Destroyer),
   until it dies or goes beyond 36 tiles (with the Stormbow: line of sight not needed).
 - Evasion now looks at the **nearest** hostiles (it used to take the first 8 by slot, which the worm's 80 segments
   filled) and the segments' seen motion.
+- **LOW ARENA** (`WormArena`, Core, unit-tested; engine `172-destroyer-low-arena-*`): at the fight's start attack
+  looks down from the stand (fair vision / map) and, with solid ground fewer than 40 rows under it, adds a recent event
+  and the progress prefix "LOW ARENA (ground close below: build higher)!".
 - `get_boss_info {boss: "destroyer"}`: facts and the plan in short.
 - Dev (test instances only): `dev_setup {hardmode: true, wear: [...]}`, `dev_npcs` lists the player's own
   projectiles and the cursor.
 
-## Benchmarks
+## Earlier benchmarks (Titanium/Adamantite kits, 1920x1080 view)
+
+Measured before the real window size was used (dev instances then saw 120 tiles across, not 75) and with arenas at
+`below_surface -250` (70+ tiles of air below, which is why these open-arena fights were winnable). Scenario files
+`6[0-4]-destroyer-*.json`, `68-destroyer-god-probe-alternatives.json`, `69-destroyer-no-stormbow.json`. Gear named
+"Titanium Mask" there is the melee head (most defense); the ranged one is the Titanium Helmet.
+
+### Earlier TL;DR
+
+- **Weapon: the Daedalus Stormbow + Unholy Arrows** if one dropped: ~3 min kills, and it works from the stone box.
+- **No Stormbow (the likely case): Adamantite Repeater + Unholy or Hellfire Arrows, all four potion buffs, open
+  platform arena: 3 of 3 kills** in the engine (Titanium or Adamantite armour, Regeneration + Endurance + Archery +
+  Ironskin, Greater Healing Potions; 4.5-7 min, ~1100-1500 damage taken, 1-3 potions). The buffs are not optional:
+  the same fight with Ironskin only lost 3 of 3. See [Without a Stormbow](#without-a-stormbow).
+- **`kill_minions: true`** (Probes first). Probes did half the damage; shooting them first turned 0 of 3 into 2 of 3
+  (open arena, Titanium), and 82% → 33% boss life left (box, Cobalt).
+- **Fight from a sky box**: stand on a short stone row in the sky, `shelter {mode: "box", item: "Stone Block"}`, and
+  shoot the Stormbow from inside (its arrows come down from above the target, so no line of sight is needed). The
+  blocks stop every Death Laser and Probe laser: only Probes touching the box hurt. Titanium: **3 of 3 kills, ~390
+  damage taken, 0-1 potions**; the open platform arena with the same gear took 650-1000 damage and needed buffs and
+  Greater Healing Potions to win.
+- **Armour matters most**: Titanium (49 defense) won 9 of 9 (box, or open with buffs); Adamantite (36) 2 of 3 in the
+  box without buffs, 3 of 3 open with buffs; Cobalt (23) lost every fight without buffs and won 2 of 3 in the box with
+  buffs + Greater Healing; Molten (pre-hardmode) 1 of 3 so. Get the Adamantite/Titanium tier (ranged mask) first.
+- attack: `target "boss", weapon "Daedalus Stormbow", ammo "Unholy Arrow", kill_minions true, heal_below 0.6,
+  retreat_below 0, strategy "hold"` (in the box), `arena` = the stone row. ~3 min per kill, ~1000-1500 arrows.
+- Without a Stormbow: `target "boss", weapon "Adamantite Repeater", ammo "Unholy Arrow", kill_minions true,
+  heal_below 0.6, retreat_below 0` (strategy auto) on 3 platform rows 360 wide, 8 apart. ~120 arrows a minute.
+
+### Benchmarks
 
 Every run: 400 max life, Ironskin drunk, 20 Healing Potions (or Greater Healing Potions where marked), Daedalus
 Stormbow + 999 Unholy Arrows unless noted, `heal_below 0.6`, `retreat_below 0`, up to 300 game s, night, hardmode on,
@@ -127,7 +305,7 @@ Reading it:
 - **Defense**: lasers and Probes hit 30-50 before defense; Cobalt's 23 (+8) lets ~30 through per hit, Titanium's
   49 (+8) ~15. That halves everything.
 
-## Without a Stormbow
+### Without a Stormbow
 
 The Stormbow is a 1-in-5 drop of a rare Hallowed Mimic, so the main plan must work without one. Candidates the
 character can get before any mechanical boss (recipes from the game, [hardmode-plan.md](../hardmode-plan.md)):
@@ -184,7 +362,7 @@ Reading it:
 - Not measured: Titanium/Mythril/Cobalt Repeaters (Titanium ≈ Adamantite; Mythril/Cobalt are 20-35% weaker: expect
   fights that don't finish before dawn), Magic Quiver (+10% arrow damage, Skeleton Archers).
 
-## The plan for instance 0
+### The earlier plan (Stormbow box / Adamantite Repeater)
 
 Fair play throughout: the real character finds, mines and crafts everything itself; nothing here says where anything
 is in the real world.
@@ -241,6 +419,15 @@ wait_for_task {"timeout_s": 300}
 
 ## Not verified / gaps
 
+- Real kit: the potion buffs were given by `dev_setup` for 600 s (in the real fight Archery/Endurance/Ironskin last 4
+  minutes: drink them again); Daybloom supply for 2 sets is the real constraint.
+- The arena-height threshold: ~13 rows was fatal every time, 43 and 72 never; 40 (the warning) is a judgement between
+  them. One platform row instead of three was not re-measured with the real kit; nor a Titanium Helmet (ranged head)
+  with the Cobalt Repeater.
+- Cobalt Repeater + all buffs: 4 kills in the first round of 5, none in the next 10 (7-25% left): variance between
+  rounds is large; the Titanium Repeater won 9 of 10.
+- The Hel-Fire yoyo's low uptime (4-40%) in boss fights was not investigated (it isn't a Destroyer weapon anyway).
+- Twins/Prime with the real kit: 3 runs each, only two weapons; a sky box or other tricks were not tried.
 - The Stormbow volley's start point is learnt from its arrows (`SkyVolley`), assumed ~600 px above the player before
   the first are seen; its spread is not modelled.
 - Hearts dropped by Probes (50%) are not collected from inside the box.

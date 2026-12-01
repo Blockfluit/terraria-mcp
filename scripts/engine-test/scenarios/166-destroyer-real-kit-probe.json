@@ -1,0 +1,571 @@
+{
+ "name": "The Destroyer, the REAL kit at the REAL screen: 60 s god-mode damage probe per weapon",
+ "why": "Which weapon the real character (Cobalt Helmet + Titanium Breastplate/Leggings, Sorcerer Emblem, 60 mana) or a cheap upgrade deals the most to the Destroyer in 60 s, at instance 0's window 1363x1360, natural spawns on. docs/bosses/destroyer.md",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -200
+ },
+ "terrain": [
+  {
+   "x1": -30,
+   "y1": -80,
+   "x2": 390,
+   "y2": 12,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 360,
+   "y2": 0,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -8,
+   "x2": 360,
+   "y2": -8,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -16,
+   "x2": 360,
+   "y2": -16,
+   "tile": "Platforms"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 180,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Laser Rifle"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Cobalt Repeater"
+   },
+   {
+    "name": "Titanium Repeater"
+   },
+   {
+    "name": "Shotgun"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 999
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 999
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 999
+   },
+   {
+    "name": "Healing Potion",
+    "count": 21
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 67
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 15
+   },
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   },
+   {
+    "name": "Titan Potion",
+    "count": 3
+   },
+   {
+    "name": "Swiftness Potion",
+    "count": 3
+   },
+   {
+    "name": "Regeneration Potion",
+    "count": 3
+   },
+   {
+    "name": "Endurance Potion",
+    "count": 3
+   },
+   {
+    "name": "Archery Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "mana_max": 60,
+  "mana": 60,
+  "wear": [
+   "Cobalt Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Star Cloak",
+   "Cloud in a Bottle",
+   "Hermes Boots",
+   "Cross Necklace",
+   "Sorcerer Emblem"
+  ],
+  "hook": "Dual Hook",
+  "clear_buffs": true,
+  "time": "19:45",
+  "hardmode": true,
+  "god": true,
+  "no_spawns": false,
+  "boss": "The Destroyer",
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  }
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 2,
+     "x2": 358
+    },
+    "kill_minions": true,
+    "weapon": "Musket",
+    "ammo": "Musket Ball"
+   },
+   "run_s": 60,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "bench_items": [
+  "Musket Ball",
+  "Hellfire Arrow",
+  "Unholy Arrow",
+  "Jester's Arrow",
+  "Healing Potion",
+  "Lesser Healing Potion",
+  "Bottled Honey"
+ ],
+ "benchmark": {
+  "repeat": 2,
+  "variants": [
+   {
+    "label": "musket",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Musket",
+       "ammo": "Musket Ball"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "hel-fire",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Hel-Fire"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "laser rifle",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Laser Rifle"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "platinum bow hellfire",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Platinum Bow",
+       "ammo": "Hellfire Arrow"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "bee keeper",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Bee Keeper"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "auto",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "cobalt repeater hellfire",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Cobalt Repeater",
+       "ammo": "Hellfire Arrow"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "cobalt repeater unholy",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Cobalt Repeater",
+       "ammo": "Unholy Arrow"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "cobalt repeater jester",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Cobalt Repeater",
+       "ammo": "Jester's Arrow"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "titanium repeater hellfire",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Titanium Repeater",
+       "ammo": "Hellfire Arrow"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   },
+   {
+    "label": "shotgun musket ball",
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 2,
+        "x2": 358
+       },
+       "kill_minions": true,
+       "weapon": "Shotgun",
+       "ammo": "Musket Ball"
+      },
+      "run_s": 60,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 600
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -126,6 +126,14 @@ test("expandRuns: a variant's own steps replace the scenario's, pre_steps run fi
   assert.deepEqual(runs[1].scenario.steps.map((s) => s.method), ["use_bed", "move_to", "shelter"]);
 });
 
+test("expandRuns: a variant's anchor and terrain replace the scenario's", () => {
+  const sc = { name: "a", anchor: { dx: 1 }, terrain: [{ x1: 0 }], setup: {}, steps: [],
+    benchmark: { variants: [{ label: "base" }, { label: "high", anchor: { dx: 2 }, terrain: [{ x1: 5 }] }] } };
+  const runs = expandRuns(sc);
+  assert.deepEqual([runs[0].scenario.anchor, runs[0].scenario.terrain], [{ dx: 1 }, [{ x1: 0 }]]);
+  assert.deepEqual([runs[1].scenario.anchor, runs[1].scenario.terrain], [{ dx: 2 }, [{ x1: 5 }]]);
+});
+
 test("benchRow without an attack report takes god's counters", () => {
   const r = benchRow("w", { report: { name: "wait", result: { damageTaken: 5, potionsUsed: 0 } }, god: { damageTaken: 90, hits: 7, potionsUsed: 3, kills: 12 }, deathsBefore: 0, deathsAfter: 1, gameS: 120 });
   assert.equal(r.damage, 90);

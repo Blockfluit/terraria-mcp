@@ -86,6 +86,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private bool _enrageNoted;
     private bool _crampedNoted;
     private string? _cramped;
+    /// <summary>The Destroyer fought with ground close under the stand (<see cref="WormArena"/>): the warning, once.</summary>
+    private string? _lowArena;
+    private bool _lowArenaChecked;
     /// <summary>The arena's floor (<see cref="ArenaFloor"/>): its holes, the hole-free stretch the fight keeps to, and the
     /// last stand on it (where a fall through a hole climbs back to).</summary>
     private List<FloorHole>? _holes;
@@ -1039,7 +1042,16 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 RecentEvents.Add("attack: " + _cramped);
             }
         }
+        // The Destroyer near the ground: its segments fly freely through blocks, so the arena must hang high in open air.
+        if (!_lowArenaChecked && npc.type == NPCID.TheDestroyer && k.OnGround)
+        {
+            _lowArenaChecked = true;
+            var (lx, ly) = StateReader.StandingTile(p);
+            _lowArena = WormArena.LowArena(WormArena.AirBelow(ctx.Grid, lx, ly + 1));
+            if (_lowArena != null) RecentEvents.Add("attack: " + _lowArena);
+        }
         Progress = (enrage != null ? "ENRAGED (not in the Underground Jungle)! " : "")
+            + (_lowArena != null ? "LOW ARENA (ground close below: build higher)! " : "")
             + (_cramped != null ? "CRAMPED (low ceiling: a charge can't be jumped here)! " : "")
             + (floorFight && _holesWarning != null ? $"HOLES in the arena floor (fighting on x{_fightArena?.X1}-{_fightArena?.X2} only)! " : "")
             + (climb != null ? _isWall ? $"OBSTACLE on the bridge row (going round it to {_bypassGoal})! " : $"OFF THE FLOOR (walking to {_climbGoal})! " : "")

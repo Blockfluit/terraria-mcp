@@ -6,6 +6,14 @@ scale) with `scripts/engine-test/scenarios/71-skeletron-prime.json` (the file ho
 Twins' arena in the sky: stone floor 320 wide, walls at both ends, platform rows 8 and 16 up, cleared 120 tiles up,
 `arena` 2..298.
 
+## The real kit (2026-12): not yet
+
+Quick check at instance 0's window (1363x1360) with the real character (400 life, Cobalt Helmet + Titanium
+Breastplate/Leggings, no wings, all five potion buffs), this arena, `kite 28, hands_first`, 3 runs each
+(`scripts/engine-test/scenarios/171-skeletron-prime-real-kit.json`): Cobalt Repeater + Unholy 0 of 3 (dead after 80-177
+s, head at ~89%), Laser Rifle 0 of 3 (98-181 s, ~84%). Prime Saw and Prime Vice contact and Death Lasers. If it spawns
+by itself at night, the fight costs the death: keep coins banked. See [destroyer.md](destroyer.md).
+
 ## TL;DR
 
 - With the gear the Twins already need (Hallowed armour, Angel Wings + Lightning Boots, 500 life, Megashark + Crystal
