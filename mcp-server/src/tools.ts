@@ -1932,6 +1932,7 @@ const TOOLS: ToolDef[] = [
       "fails when walks keep failing and neither a tunnel nor a relocation is possible, or if it can't get underground. " +
       "Kinds: life_crystal, life_fruit, pot, chest, enchanted_sword, altar, orb, ore, fallen_star, larva (Bee Larva in a Bee Hive), plantera_bulb (Plantera's Bulb, Underground Jungle, after the three mechanical bosses) (default stop_on: life_crystal, " +
       "chest, enchanted_sword, life_fruit; [] = only time/radius). " +
+      "ore stops on every ore; \"ore:Cobalt,Palladium\" (ore names) or \"ore:hardmode\" (Cobalt, Palladium, Mythril, Orichalcum, Adamantite, Titanium, Chlorophyte) stops only on those, and found then lists only those ores. " +
       "collect_pots: true breaks visible pots within 12 tiles on the way. " +
       "Result: {revealedTiles (approximate), found: [{kind, name, x, y}] (everything newly seen, max 30), torchesPlaced, potsBroken, legs, descended (tiles dug getting underground), tunnels (that dug or moved), tunnelled (tiles dug in tunnels and relocations), " +
       "failedTunnels (attempts that couldn't start), relocations, relocated (tiles travelled relocating), lifeCrystals: [{kind, name, x, y}] (every Life Crystal seen, also ones in view at the start), stoppedBecause, stoppedAt?, platformsUsed, blocksUsed, " +
@@ -1953,7 +1954,8 @@ const TOOLS: ToolDef[] = [
       "a Dangersense Potion shows more); it never steps on a pressure plate or Land Mine, and its stands and openings keep 12 tiles away from visible Explosives (their blast; " +
       "any plate wired to them sets them off, also under an enemy) — walks may still pass closer. " +
       "avoid: biomes to keep out of (underground_desert, desert, jungle, corruption, crimson, hallow, snow, dungeon, glowing_mushroom, hive, underworld, meteorite, shimmer): on entering one it drops the walk, keeps 30 tiles away from that spot and goes elsewhere (result.avoided lists where); " +
-      "refused if you start inside one. max_damage: fails with 'took N damage during this call …' once the life lost in this call reaches it (default 40% of max life; " +
+      "started inside one, it leads out: openings within 30 tiles of the start (and of each spot inside it on the way out) don't count, while walks may still cross it. " +
+      "max_damage: fails with 'took N damage during this call …' once the life lost in this call reaches it (default 40% of max life; " +
       "0 = no limit) instead of wandering on — heal, leave or steer away, then call again. " +
       "Full inventory: set_reflexes trash_when_full keeps a slot free as in every task (listed junk goes first); " +
       "ignore_junk (default true) leaves the common dug blocks (Dirt/Mud/Sand/Silt/Stone/Sandstone… and Cobweb) that don't fit lying without an event or note; " +
@@ -1966,9 +1968,13 @@ const TOOLS: ToolDef[] = [
       radius: int().min(10).max(200).optional().describe("Max distance in tiles from the start (after a tunnel: from where it broke through), default 80"),
       max_seconds: int().min(5).max(600).optional().describe("Time limit, default 120"),
       stop_on: z
-        .array(z.enum(["life_crystal", "life_fruit", "pot", "chest", "enchanted_sword", "altar", "orb", "ore", "fallen_star", "larva", "plantera_bulb"]))
+        .array(z.union([
+          z.enum(["life_crystal", "life_fruit", "pot", "chest", "enchanted_sword", "altar", "orb", "ore", "fallen_star", "larva", "plantera_bulb"]),
+          z.string().regex(/^ore:.+/i),
+        ]))
         .optional()
-        .describe("Stop when one of these comes into view; default life_crystal, chest, enchanted_sword, life_fruit"),
+        .describe("Stop when one of these comes into view; default life_crystal, chest, enchanted_sword, life_fruit; " +
+          "\"ore:Cobalt,Mythril\" or \"ore:hardmode\" = only those ores"),
       collect_pots: z.boolean().optional().describe("Break pots seen on the way (within 12 tiles), default false"),
       torches: z.boolean().optional().describe("Place torches in the dark, default true; " +
         "false only stops the routine lighting: a tile its tunnels must dig that is too dark to see still gets a torch when you have one"),

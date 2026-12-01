@@ -112,7 +112,7 @@ public static class CaveCommands
             if (radius < 10 || radius > MaxRadius) throw new CommandError(ErrorCodes.BadParams, $"radius must be 10..{MaxRadius}");
             int seconds = Params.Int(p, "max_seconds", DefaultSeconds);
             if (seconds < 5 || seconds > MaxSeconds) throw new CommandError(ErrorCodes.BadParams, $"max_seconds must be 5..{MaxSeconds}");
-            var stopOn = StopOn(p);
+            var (stopOn, oreFilter) = StopOn(p);
             int maxPlatforms = Params.Int(p, "max_platforms", ExploreCavesTask.DefaultMaxPlatforms);
             if (maxPlatforms < 0 || maxPlatforms > 9999) throw new CommandError(ErrorCodes.BadParams, "max_platforms must be 0..9999");
             var (steer, err) = ExploreSteer.FromParams(Params.StringOrNull(p, "direction"),
@@ -137,18 +137,16 @@ public static class CaveCommands
                     if (!AvoidBiomes.Contains(b)) throw new CommandError(ErrorCodes.BadParams, $"avoid: unknown biome '{b}' (one of: {string.Join(", ", AvoidBiomes)})");
                     avoid.Add(b);
                 }
-                string now = StateReader.Biome(Main.LocalPlayer).Replace(' ', '_');
-                if (avoid.Contains(now)) throw new CommandError(ErrorCodes.BadParams, $"you are in the {now}, which avoid excludes: leave it first");
             }
             int maxDamage = Params.Int(p, "max_damage", -1);
             if (maxDamage < -1) throw new CommandError(ErrorCodes.BadParams, "max_damage must be >= 0 (0 = no limit)");
             var ignore = Ignore(p);
             var task = new ExploreCavesTask(radius, seconds, stopOn, Params.Bool(p, "collect_pots", false), Params.Bool(p, "torches", true), maxPlatforms, steer)
-                { Ignore = ignore, IgnoreJunk = Params.Bool(p, "ignore_junk", true), Avoid = avoid, MaxDamage = maxDamage };
+                { Ignore = ignore, IgnoreJunk = Params.Bool(p, "ignore_junk", true), Avoid = avoid, MaxDamage = maxDamage, OreFilter = oreFilter };
             TaskHost.Start(task);
             return new
             {
-                Started = true, Task = task.Name, Radius = radius, MaxSeconds = seconds, StopOn = stopOn.Select(Valuables.Key), MaxPlatforms = maxPlatforms,
+                Started = true, Task = task.Name, Radius = radius, MaxSeconds = seconds, StopOn = stopOn.Select(k => k == ValuableKind.Ore && oreFilter != null ? oreFilter.ToString() : Valuables.Key(k)), MaxPlatforms = maxPlatforms,
                 Steer = steer.IsNone ? null : steer.ToString(),
             };
         }, isAction: true);
@@ -174,21 +172,37 @@ public static class CaveCommands
         return list;
     }
 
-    /// <summary>stop_on: an array of kind keys (default <see cref="Valuables.DefaultStopOn"/>; [] = never stop early).</summary>
-    private static List<ValuableKind> StopOn(JsonElement p)
+    /// <summary>stop_on: an array of kind keys (default <see cref="Valuables.DefaultStopOn"/>; [] = never stop early);
+    /// "ore:Cobalt,Mythril" / "ore:hardmode" stop only on those ores (<see cref="OreStopFilter"/>).</summary>
+    private static (List<ValuableKind> Kinds, OreStopFilter? Ores) StopOn(JsonElement p)
     {
-        if (!Params.Has(p, "stop_on")) return Valuables.DefaultStopOn.ToList();
+        if (!Params.Has(p, "stop_on")) return (Valuables.DefaultStopOn.ToList(), null);
         var v = p.GetProperty("stop_on");
+        string keys = $"{string.Join(", ", Valuables.AllKeys)}, or ore:<names> (e.g. ore:Cobalt,Palladium or ore:hardmode)";
         if (v.ValueKind != JsonValueKind.Array)
-            throw new CommandError(ErrorCodes.BadParams, $"stop_on must be an array of: {string.Join(", ", Valuables.AllKeys)}");
+            throw new CommandError(ErrorCodes.BadParams, $"stop_on must be an array of: {keys}");
         var list = new List<ValuableKind>();
+        OreStopFilter? ores = null;
+        bool anyOre = false;
         foreach (var e in v.EnumerateArray())
         {
+            if (e.ValueKind == JsonValueKind.String && e.GetString() is { } str && str.Trim().StartsWith(OreStopFilter.Prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (ores == null) OreStopFilter.TryParse(str, out ores);
+                    else ores.Add(str.Trim().Substring(OreStopFilter.Prefix.Length));
+                }
+                catch (ArgumentException ex) { throw new CommandError(ErrorCodes.BadParams, $"stop_on: {ex.Message}"); }
+                if (!list.Contains(ValuableKind.Ore)) list.Add(ValuableKind.Ore);
+                continue;
+            }
             if (e.ValueKind != JsonValueKind.String || !Valuables.TryParse(e.GetString(), out var k))
-                throw new CommandError(ErrorCodes.BadParams, $"stop_on: unknown kind {e}; use {string.Join(", ", Valuables.AllKeys)}");
+                throw new CommandError(ErrorCodes.BadParams, $"stop_on: unknown kind {e}; use {keys}");
+            if (k == ValuableKind.Ore) anyOre = true;
             if (!list.Contains(k)) list.Add(k);
         }
-        return list;
+        return (list, anyOre ? null : ores); // plain "ore" next to a list: every ore
     }
 
     /// <summary>collect on a Lihzahrd Altar: its top-left tile when allowed (allow_boss_summon, the game's own

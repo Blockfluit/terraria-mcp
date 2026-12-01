@@ -31,8 +31,9 @@ public sealed record MemoryView(TilePoint[] Stands, TilePoint[] Frontiers, (Tunn
 }
 
 /// <summary>A place explore_caves keeps away from: <see cref="Why"/> is a trap kind (<see cref="CaveHazards"/>) or
-/// "biome:name".</summary>
-public readonly record struct KeepAway(TilePoint At, int Radius, string Why);
+/// "biome:name". <see cref="FrontiersOnly"/>: only openings inside it don't count, stands (and walks through it) are fine:
+/// the avoided biome the call started in, which the walks have to cross to get out.</summary>
+public readonly record struct KeepAway(TilePoint At, int Radius, string Why, bool FrontiersOnly = false);
 
 /// <summary>
 /// Traps a player can see without wiring tools (terraria.wiki.gg: Pressure Plates, Explosives, Traps, Boulder, Land
@@ -71,14 +72,18 @@ public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius,
     /// same opening (a neighbouring stand would be planned and put off again), so they don't count either.</summary>
     public IReadOnlyList<TilePoint>? DeferredFrontiers { get; init; }
     public const int DeferRadius = 6;
+    /// <summary>Openings a walk of this call already failed to reach (gave up, stuck): frontier cells within
+    /// <see cref="DeferRadius"/> of one don't count for the rest of the call (a neighbouring stand of the same opening
+    /// failed the same way: seen in engine runs, two or three 8-30 s walks in a row at one opening).</summary>
+    public IReadOnlyList<TilePoint>? FailedFrontiers { get; init; }
     /// <summary>Places to stay away from (a visible trap's blast or trigger area, a biome the caller avoids): stands and
     /// frontier cells within the radius of one don't count.</summary>
     public IReadOnlyList<KeepAway> KeepAway { get; init; } = Array.Empty<KeepAway>();
 
-    public bool InKeepAway(TilePoint c)
+    public bool InKeepAway(TilePoint c, bool stand = false)
     {
         foreach (var k in KeepAway)
-            if (CaveFrontier.Chebyshev(k.At, c) <= k.Radius) return true;
+            if (!(stand && k.FrontiersOnly) && CaveFrontier.Chebyshev(k.At, c) <= k.Radius) return true;
         return false;
     }
     public MemoryView Memory { get; init; } = MemoryView.None;
@@ -99,7 +104,7 @@ public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius,
     {
         foreach (var r in Rejected)
             if (CaveFrontier.Chebyshev(r, s) <= NearRejected) return true;
-        if (InKeepAway(s)) return true;
+        if (InKeepAway(s, stand: true)) return true;
         if (Deferred != null)
             foreach (var d in Deferred)
                 if (CaveFrontier.Chebyshev(d, s) <= NearRejected) return true;
@@ -114,6 +119,9 @@ public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius,
         if (InKeepAway(c)) return true;
         if (DeferredFrontiers != null)
             foreach (var d in DeferredFrontiers)
+                if (CaveFrontier.Chebyshev(d, c) <= DeferRadius) return true;
+        if (FailedFrontiers != null)
+            foreach (var d in FailedFrontiers)
                 if (CaveFrontier.Chebyshev(d, c) <= DeferRadius) return true;
         return Memory.FrontierBlocked(c) || (Accept != null && !Accept(c));
     }

@@ -264,4 +264,21 @@ public class PathfinderBasicTests
             prev = s.Pos;
         }
     }
+
+    /// <summary>A 3-thick wall across a cave corridor and a way round through the corridor above (up 4, along, down 4):
+    /// plain walks dig through, a <see cref="PathOptions.DigPenalty"/> of 3 (explore_caves' legs) goes round.</summary>
+    [Theory]
+    [InlineData(1f, true)]
+    [InlineData(3f, false)]
+    public void DigPenalty_PrefersTheWayRound(float penalty, bool digs)
+    {
+        var b = new GridBuilder(42, 11).Fill(0, 0, 41, 10, '#')
+            .Fill(1, 6, 40, 8, '.').Fill(20, 6, 22, 8, '#')    // lower corridor, the wall (3 thick)
+            .Fill(1, 1, 40, 5, '.').Fill(4, 5, 37, 5, '#')    // upper corridor and its floor, open at both ends
+            .Put(17, 8, 'S').Put(25, 8, 'G');
+        var (g, m) = b.Parse();
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], new(PickPower: 65), new(AllowBuild: false, DigPenalty: penalty));
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Equal(digs, r.Steps.Any(s => s.Kind == MoveKind.Dig));
+    }
 }

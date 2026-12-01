@@ -204,6 +204,17 @@ public sealed class PathFollower
     /// <see cref="ControlIntent.ShootWeb"/>).</summary>
     public bool CanShootWebs { get; set; }
 
+    /// <summary>Opt-in: a step that stopped working (a tile came into view as rock, a floor turned out missing) at least
+    /// <see cref="SoftInvalidSteps"/> steps and tiles ahead doesn't stop the walk: <see cref="AheadInvalid"/> is set and
+    /// the follower keeps going over the steps before it while the owner plans again (it reports NeedsReplan once the
+    /// broken step is nearer). Seen in game (dark caves): every reveal up to 48 steps ahead dropped the path and the
+    /// player stood still while the next plan was made ("443 replans, 56 full stops" in one explore_caves session).</summary>
+    public bool SoftInvalidation { get; init; }
+    public const int SoftInvalidSteps = 8;
+
+    /// <summary>With <see cref="SoftInvalidation"/>: a step ahead no longer works (see there); replan now.</summary>
+    public bool AheadInvalid { get; private set; }
+
     /// <summary>The running Climb step hangs rope into a gap right now: hold a rope item.</summary>
     public bool RideWantsRope => _ride?.WantsRope == true;
 
@@ -313,7 +324,11 @@ public sealed class PathFollower
             }
             _earlyJump = -1;
         }
-        if (PathInvalidated(grid)) return Finish(FollowerStatus.NeedsReplan);
+        int broken = FirstInvalidStep(grid);
+        if (broken >= 0 && !(SoftInvalidation && broken - _index >= SoftInvalidSteps
+                             && Math.Max(Math.Abs(_steps[broken].Pos.X - _steps[_index].Pos.X), Math.Abs(_steps[broken].Pos.Y - _steps[_index].Pos.Y)) >= SoftInvalidSteps))
+            return Finish(FollowerStatus.NeedsReplan);
+        AheadInvalid = broken >= 0;
         Resync(k, grid);
         if (_index >= _steps.Count) return Finish(FollowerStatus.Arrived);
 
@@ -1902,10 +1917,10 @@ public sealed class PathFollower
         return _noProgress >= limit;
     }
 
-    /// <summary>True if one of the next <see cref="ValidateWindow"/> standing positions lost its support or got its
+    /// <summary>The index of the first of the next <see cref="ValidateWindow"/> standing positions that lost its support or got its
     /// body blocked (later ones are checked as they come closer; the live grid isn't free to read).
-    /// Unknown tiles and tiles the path itself will dig/build don't count.</summary>
-    private bool PathInvalidated(ITileGrid grid)
+    /// Unknown tiles and tiles the path itself will dig/build don't count. -1: none.</summary>
+    private int FirstInvalidStep(ITileGrid grid)
     {
         int end = Math.Min(_steps.Count, _index + ValidateWindow);
         for (int i = _index; i < end; i++)
@@ -1923,7 +1938,7 @@ public sealed class PathFollower
                     if (by == p.Y && t.IsLowTop) continue;
                     if (t.BlocksBody && !IsPlannedWork(new TilePoint(bx, by), MoveKind.Dig, i)
                         && !(t.IsClosedDoor && IsPlannedDoor(bx, by, i)))
-                        return true;
+                        return i;
                 }
 
             if (s.Kind == MoveKind.HookHang) continue; // hangs on its hook: nothing under it by design
@@ -1938,9 +1953,9 @@ public sealed class PathFollower
                     supported = true;
                 if (grid.Get(bx, p.Y).Kind is TileKind.Water or TileKind.Honey or TileKind.Lava) inLiquid = true;
             }
-            if (!supported && !inLiquid) return true;
+            if (!supported && !inLiquid) return i;
         }
-        return false;
+        return -1;
     }
 
     /// <summary>Does an OpenDoor step at or before `upTo` open the door that (x,y) belongs to (same column, a door is
