@@ -193,8 +193,27 @@ public static class Pathfinder
                 var c = new TilePoint(start.X + dx, start.Y - 1);
                 if (BodyFits(grid, c)) return c;
             }
-        return start;
+        // Wedged deeper (a 1-wide water slot beside rock: the 2-wide body fits nowhere next to it): the nearest cell
+        // within WedgeRadius where it fits, the same row first, then up, then down. Seen in play (fixture
+        // wedge_pocket_real): every move_to from such a start failed "unreachable: searched 1 nodes".
+        TilePoint? best = null;
+        int bestScore = int.MaxValue;
+        for (int dy = -WedgeRadius; dy <= WedgeRadius; dy++)
+            for (int dx = -WedgeRadius; dx <= WedgeRadius; dx++)
+            {
+                int score = Math.Max(Math.Abs(dx), Math.Abs(dy)) * 10 + (dy == 0 ? 0 : dy < 0 ? 1 - dy : 3 + dy) * 2 + Math.Abs(dx);
+                if (score >= bestScore) continue;
+                var c = new TilePoint(start.X + dx, start.Y + dy);
+                if (!BodyFits(grid, c)) continue;
+                best = c;
+                bestScore = score;
+            }
+        return best ?? start;
     }
+
+    /// <summary>How far (Chebyshev) <see cref="NormalizeStart"/> looks for a cell the body fits in when none next to the
+    /// start does.</summary>
+    public const int WedgeRadius = 2;
 
     private static bool BodyFits(ITileGrid grid, TilePoint p) => NavMath.BodyClear(grid, p);
 
