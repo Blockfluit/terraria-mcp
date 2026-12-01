@@ -220,8 +220,10 @@ public sealed class ShooterAnswer
     {
         _now++;
         if (i.Hit) _lastHit = _now;
+        // Quiet for a while (the shooter is gone, far or not shooting): the loop count starts over.
+        if (!i.Blocked && _now - _lastHit > HitMemoryTicks) _episodes.Clear();
         if (i.Walking || !i.Blocked) return false;
-        return _now - _lastHit <= HitMemoryTicks && _now - _lastEnd >= CooldownTicks;
+        return _now - _lastHit <= HitMemoryTicks && _now - _lastEnd >= _cooldown;
     }
 
     /// <summary>An episode started (<paramref name="hide"/>: out of the shooter's line, no stand with a shot). True when
@@ -238,8 +240,20 @@ public sealed class ShooterAnswer
         return true;
     }
 
-    /// <summary>The episode's walk ended (arrived, failed or timed out), or nothing could be done.</summary>
-    public void Ended() => _lastEnd = _now;
+    /// <summary>After an episode in which nothing could be done (no stand at all), wait this long before the next.</summary>
+    public const int NothingCooldownTicks = 5 * 60;
+    private int _cooldown = CooldownTicks;
+
+    /// <summary>The episode's walk ended (arrived, failed or timed out), or nothing could be done
+    /// (<paramref name="nothing"/>: the longer <see cref="NothingCooldownTicks"/> follows).</summary>
+    public void Ended(bool nothing = false)
+    {
+        _lastEnd = _now;
+        _cooldown = nothing ? NothingCooldownTicks : CooldownTicks;
+    }
+
+    /// <summary>A new task started, or the loop gave up: walks out of the line count from zero again.</summary>
+    public void ForgetLoop() => _episodes.Clear();
 
     /// <summary>The walk has run too long.</summary>
     public bool TimedOut(long startedAt) => _now - startedAt >= WalkMaxTicks;

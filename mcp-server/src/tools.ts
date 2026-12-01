@@ -1424,7 +1424,9 @@ const TOOLS: ToolDef[] = [
       strategy: z
         .enum(["auto", "kite", "hit_and_run", "hold", "flee_and_shoot", "fly_kite"])
         .optional()
-        .describe("How to move: auto (default), kite, flee_and_shoot and fly_kite need a ranged/magic weapon (fly_kite also wings), hit_and_run a melee one, hold any"),
+        .describe("How to move: auto (default), kite, flee_and_shoot and fly_kite need a ranged/magic weapon (fly_kite also wings), hit_and_run a melee one, hold any. " +
+          "A shooter target (Skeleton Archer, Demon…) is shot from up to 40 tiles; " +
+          "with a ranged weapon and no clear straight shot (a lip or a ledge's corner in the way) the attack walks to the nearest stand within 10 tiles that has one, also under hold (hold otherwise never moves)"),
       keep_distance: z
         .number()
         .min(3)
@@ -1475,7 +1477,10 @@ const TOOLS: ToolDef[] = [
       "line of fire — a visible shooter (Skeleton Archer, Goblin Archer, Demon…) that shoots at you while your straight shot can't reach it (its arrows arc over a lip or a ledge's corner your bullet would hit) — the paused task waits while it walks to the nearest stand within 10 tiles with a clear straight shot (safe, " +
       "off rims, no digging) and auto-defend shoots from there (reflex {kind: \"line_of_fire\", move: \"to_fire\"}); " +
       "with no such stand it steps out of the shooter's line and says so (sticky recent event \"line of fire: <name> at (x,y) shoots you and no stand within 10 tiles has a straight shot at it …\": dig toward it, attack from another side or leave); " +
-      "a task that keeps walking back into its line (3 times in 90 s) is stopped with that reason; " +
+      "a task that keeps walking back into its line (3 times in 90 s) is stopped once with that reason, then the reflex leaves that shooter alone for 30 s so a task you start next runs (the count also starts over for every new task and once the shooter is quiet); " +
+      "a caster whose shots fly through blocks (Rune Wizard, Dark Caster, Fire Imp) has no cover: it moves away from it instead (reflex unseen_shooter / line_of_fire with through: true, \"leave its range\"); " +
+      "falling sand / silt / slush balls, traps and boulders never count as shots; " +
+      "these events come on a change, at most every 5 s per shooter; " +
       "an unseen shooter — 2 projectile hits within 5 s (or 4 shots dodged within 10 s) with no shooter in view (a Skeleton Archer in a dark cavern) — stops the running task at once and walks behind the nearest block between you and where the shots come from (within 10 tiles), " +
       "with a sticky recent event \"unseen shooter: … coming from direction (dx,dy) …\" and reflex {kind: \"unseen_shooter\"}: light toward it, go around or leave; " +
       "own arrows are aimed above far targets as much as they were seen to drop; " +

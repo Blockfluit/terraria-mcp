@@ -1,0 +1,330 @@
+{
+ "name": "attack a Skeleton Archer 20 tiles off from inside a 2-deep hole (its rim blocks the straight Musket shot), strategy hold / auto; Hardmode, real kit",
+ "why": "instance 0: attack {strategy: \"hold\"} at a Skeleton Archer with no clear shot cost 330 life in 14 s without a hit; kiting killed the next one. Expect: attack steps to a stand with a clear shot (or walks toward it) instead of shooting the rim. Auto-defend is off so only attack acts.",
+ "anchor": {
+  "dx": 2200,
+  "y": 250
+ },
+ "terrain": [
+  {
+   "x1": -52,
+   "y1": -37,
+   "x2": 52,
+   "y2": 32,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "wall": "Stone"
+  },
+  {
+   "x1": -50,
+   "y1": 1,
+   "x2": 50,
+   "y2": 30,
+   "tile": "Stone"
+  },
+  {
+   "x1": -6,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 0,
+   "y1": -5,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 0,
+   "y1": 1,
+   "x2": 1,
+   "y2": 2,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 1,
+   "x2": 1,
+   "y2": 2,
+   "wall": "Stone"
+  },
+  {
+   "x1": 27,
+   "y1": -8,
+   "x2": 28,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Gold Chainmail",
+   "Gold Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "x": 0,
+  "y": 2
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "benchmark": {
+  "repeat": 3,
+  "step": 3,
+  "variants": [
+   {
+    "label": "hold, archer +20 on the floor",
+    "params": {
+     "strategy": "hold"
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 4,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 7,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 10,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 13,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 16,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 19,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 22,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 25,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 13,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 16,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 19,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 22,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 25,
+       "y1": 0,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "auto, archer +20 on the floor",
+    "params": {
+     "strategy": "auto"
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 4,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 7,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 10,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 13,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 16,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 19,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 22,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 25,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 13,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 16,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 19,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 22,
+       "y1": 0,
+       "tile": "Torches"
+      },
+      {
+       "x1": 25,
+       "y1": 0,
+       "tile": "Torches"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Skeleton Archer",
+      "x": 20,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "timeout_s": 10
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "nearest",
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "strategy": "hold"
+   },
+   "timeout_s": 40,
+   "run_s": 30,
+   "stop_when_done": true,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

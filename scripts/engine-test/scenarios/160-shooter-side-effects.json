@@ -1,0 +1,301 @@
+{
+ "name": "line-of-fire side effects: a new task after a give-up runs; a Rune Wizard (shots through blocks) unseen while mining; Hardmode, real kit",
+ "why": "instance 0 after the line-of-fire deploy: falling Silt / Ebonsand Balls set off 'unseen shooter' and cover walks; after a give-up every new move_to / explore_caves / mine was cancelled at once; vs a Rune Wizard (Rune Blasts pass through blocks) the cover was 'in the same line' and the bot kept being hit.",
+ "anchor": {
+  "dx": 2200,
+  "y": 250
+ },
+ "terrain": [
+  {
+   "x1": -52,
+   "y1": -37,
+   "x2": 52,
+   "y2": 32,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "wall": "Stone"
+  },
+  {
+   "x1": -50,
+   "y1": 1,
+   "x2": 50,
+   "y2": 30,
+   "tile": "Stone"
+  },
+  {
+   "x1": -6,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 0,
+   "y1": -5,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": -4,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Gold Chainmail",
+   "Gold Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "x": 0,
+  "y": 0
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "benchmark": {
+  "repeat": 3,
+  "step": 2,
+  "variants": [
+   {
+    "label": "bump midway archer +24, then a new move_to",
+    "setup": {
+     "x": 0,
+     "y": 0,
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 1,
+       "y2": 2,
+       "tile": "Cobalt"
+      },
+      {
+       "x1": 12,
+       "y1": 0,
+       "tile": "Stone"
+      },
+      {
+       "x1": 18,
+       "y1": -4,
+       "tile": "Torches"
+      },
+      {
+       "x1": 24,
+       "y1": -4,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -4,
+       "tile": "Torches"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Musket",
+       "ammo": "Musket Ball",
+       "auto_pickup": {
+        "enabled": false
+       }
+      },
+      "wait": false
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Skeleton Archer",
+         "x": 24,
+         "y": 0
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_vein",
+      "params": {
+       "x": 0,
+       "y": 1
+      },
+      "timeout_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": -20,
+       "y": 0
+      },
+      "timeout_s": 40
+     }
+    ]
+   },
+   {
+    "label": "Rune Wizard unseen while mining (400x300 screen: it teleports in beyond the edge)",
+    "setup": {
+     "x": 0,
+     "y": 0,
+     "screen": {
+      "width": 400,
+      "height": 300
+     },
+     "place_tiles": [
+      {
+       "x1": 0,
+       "y1": 1,
+       "x2": 1,
+       "y2": 8,
+       "tile": "Cobalt"
+      }
+     ]
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.5,
+       "weapon": "Musket",
+       "ammo": "Musket Ball",
+       "auto_pickup": {
+        "enabled": false
+       }
+      },
+      "wait": false
+     },
+     {
+      "method": "dev_setup",
+      "params": {
+       "spawn": [
+        {
+         "npc": "Rune Wizard",
+         "x": 30,
+         "y": 0
+        }
+       ]
+      },
+      "wait": false
+     },
+     {
+      "method": "mine_vein",
+      "params": {
+       "x": 0,
+       "y": 1
+      },
+      "timeout_s": 60,
+      "may_fail": true
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 10
+      },
+      "timeout_s": 35
+     }
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Skeleton Archer",
+      "x": 24,
+      "y": 0
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 0,
+    "y": 1
+   },
+   "timeout_s": 60,
+   "may_fail": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -20,
+    "y": 0
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}
