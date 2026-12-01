@@ -1324,6 +1324,12 @@ rule below cost time or a life once. Read this before every play session, togeth
   less defense than the Cobalt Helmet (melee) — helmets differ per class.
 - Shops: `buy`/`talk_to_npc` need the NPC in view — walk outside the house first.
 
+## Bound NPCs — always free them
+A bound NPC you meet is a free upgrade for the town: walk next to it (in view, in reach) and `talk_to_npc` it; it moves
+in once a free valid house exists (`check_housing`, `build_house`). Bound Goblin (caverns: Goblin Tinkerer — reforging,
+Tinkerer's Workshop, Rocket Boots), Bound Wizard (caverns, Hardmode), Bound Mechanic (Dungeon), Webbed Stylist (spider
+caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in the journal.
+
 ## Reporting
 - Log every inefficiency or bug (what you called, what happened, where, how long) to the coordinator's issues file,
   and copy the full `get_metrics` flags list there every ~20 minutes.
