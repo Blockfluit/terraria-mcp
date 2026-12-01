@@ -98,7 +98,8 @@ public sealed class WalkTorch
 }
 
 /// <summary>move_to's structured result (report.result): torches placed, platforms / blocks used on the way, platforms
-/// left, whether the platform reserve had to be used, and a note when platforms run short.</summary>
+/// left, whether the platform reserve had to be used, and a note when platforms run short. WebShots: shots fired down
+/// columns of cobwebs on the way.</summary>
 public sealed record MoveToResult(int TorchesPlaced, int PlatformsUsed = 0, int BlocksUsed = 0, int PlatformsLeft = 0,
     bool ReserveReleased = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Note = null,
@@ -107,4 +108,5 @@ public sealed record MoveToResult(int TorchesPlaced, int PlatformsUsed = 0, int 
 
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? HooksUsed = null,
     int RopesUsed = 0,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ChainedDrops = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ChainedDrops = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? WebShots = null);

@@ -107,7 +107,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
                 _allowBuild && (_startPlatforms != platforms || _reserveReleased) ? BuildReserve.Note(platforms, PlatformReserve, _reserveReleased) : null,
                 RopeRides > 0 ? RopeRides : null, ShaftFalls > 0 ? ShaftFalls : null, HooksUsed > 0 ? HooksUsed : null,
                 Math.Max(0, _startRopes - HeldItemLease.RopeCount(p)),
-                _chained + (_follower?.ChainedDrops ?? 0) is > 0 and var ch ? ch : null);
+                _chained + (_follower?.ChainedDrops ?? 0) is > 0 and var ch ? ch : null,
+                WebShots > 0 ? WebShots : null);
         }
     }
 
@@ -342,6 +343,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
 
         FollowerOutput o;
         _follower.Hook = HookGear.State(p);
+        _follower.CanShootWebs = WebGun.Slot(p) >= 0;
         using (Observe.Perf.Measure("move.follower")) o = _follower.Tick(k, ctx.Grid);
         switch (o.Status)
         {
@@ -421,7 +423,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         }
 
         var intent = o.Intent;
-        if (!HoldToolFor(p, o.Current, intent.ClearWeb)) intent.UseItem = false; // wait for the right item before swinging
+        if (intent.ShootWeb) intent = ShootWeb(p, intent);
+        else if (!HoldToolFor(p, o.Current, intent.ClearWeb)) intent.UseItem = false; // wait for the right item before swinging
         if (SwingsDoNothing(p, o.Current, intent))
         {
             // Swinging at a tile that takes no damage (seen in game: a cactus out of the axe's real reach, swung at
@@ -438,6 +441,41 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         UseDoor(p, intent, o.Current);
         ControlState.Pending = PassFire(p, intent, o.Current);
         return GameTaskStatus.Running;
+    }
+
+    private bool _webShotLastUse;
+    /// <summary>Webs shot clear on the way (<see cref="WebGun"/>), for the result.</summary>
+    public int WebShots { get; private set; }
+
+    /// <summary>The follower asks for a shot down a column of cobwebs (<see cref="ControlIntent.ShootWeb"/>): hold the
+    /// gun or bow (<see cref="WebGun"/>) and fire at the aim tile; a weapon without autoReuse gets the button released
+    /// for a tick between shots. No shot with a critter near the line (or no weapon any more).</summary>
+    private ControlIntent ShootWeb(Player p, ControlIntent intent)
+    {
+        int slot = WebGun.Slot(p);
+        if (slot < 0 || intent.CursorTile is not { } aim || WebGun.CritterOnLine(p, aim))
+        {
+            _webShotLastUse = false;
+            return intent with { UseItem = false, ShootWeb = false, CursorTile = null };
+        }
+        if (!_lease.HoldNow(p, slot) || p.selectedItem != slot)
+        {
+            _webShotLastUse = false;
+            return intent with { UseItem = false };
+        }
+        bool ready = p.itemAnimation == 0 && p.itemTime == 0;
+        if (_webShotLastUse && ready && !p.HeldItem.autoReuse)
+        {
+            _webShotLastUse = false;
+            return intent with { UseItem = false };
+        }
+        if (ready)
+        {
+            _follower?.WebShotFired(aim);
+            WebShots++;
+        }
+        _webShotLastUse = true;
+        return intent;
     }
 
     /// <summary>Passing fire (<see cref="PassingFire"/>): aim and shoot at auto-defend's target on a plain walking step.</summary>
@@ -671,6 +709,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         }
         FollowerOutput o;
         _follower!.Hook = HookGear.State(ctx.Player);
+        _follower.CanShootWebs = WebGun.Slot(ctx.Player) >= 0;
         using (Observe.Perf.Measure("move.follower")) o = _follower!.Tick(k, ctx.Grid);
         if (o.Status != FollowerStatus.Running)
         {
@@ -678,7 +717,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
             return;
         }
         var intent = o.Intent;
-        if (!HoldToolFor(ctx.Player, o.Current, intent.ClearWeb)) intent.UseItem = false;
+        if (intent.ShootWeb) intent = ShootWeb(ctx.Player, intent);
+        else if (!HoldToolFor(ctx.Player, o.Current, intent.ClearWeb)) intent.UseItem = false;
         UseDoor(ctx.Player, intent, o.Current);
         ControlState.Pending = PassFire(ctx.Player, intent, o.Current);
     }

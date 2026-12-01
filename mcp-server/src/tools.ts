@@ -554,9 +554,13 @@ const TOOLS: ToolDef[] = [
       "Torches (default on, needs torches in the inventory): in the dark underground or in a tunnel it digs, with no torch within ~10 tiles, it pauses between steps, places a torch within reach and walks on, so the way is revealed (the pathfinder only knows tiles you have seen: unlit tunnels stay unknown). " +
       "Never in an NPC house or the spawn area. " +
       "Platform reserve: building keeps platform_reserve platforms (default 20, see set_reflexes) for later descents: the route may only use platforms above it plus cheap blocks, bridges and climbs switch to dirt/stone/… at the reserve, and only when no route fits does it use the reserve (reserveReleased). " +
-      "When the task ends, report.result is {torchesPlaced, platformsUsed, blocksUsed, platformsLeft, reserveReleased, note?, ropeRides?, shaftFalls?, hooksUsed?, chainedDrops? " +
+      "When the task ends, report.result is {torchesPlaced, platformsUsed, blocksUsed, platformsLeft, reserveReleased, note?, ropeRides?, shaftFalls?, hooksUsed?, chainedDrops?, webShots? " +
       "(platforms dropped through in the air)} (note when platforms run short; " +
-      "ropeRides: long rope rides taken; hooksUsed: grappling-hook throws). " +
+      "ropeRides: long rope rides taken; hooksUsed: grappling-hook throws; webShots: shots fired down columns of cobwebs). " +
+      "Cobwebs: the walk cuts the webs on its way and beside a rope it rides with pickaxe swings without stopping; " +
+      "a column of 3+ webs in a drop or beside a rope it is about to sink through is first shot clear with a gun or bow (fastest one; " +
+      "only ammo worth at most 50 copper, never reserve_ammo, and only with 30+ of it carried; " +
+      "never with a critter near the line). " +
       "Known shafts: nothing is ever built inside a hellevator column (one dig_column / clear_column made, or an open column of 60+ rows under where you stand): to go down it move_to falls onto its bottom rope or water, rides a rope that hangs in it, " +
       "or hangs rope, never platform stairs (they would stop every later fall). " +
       "A stack of platforms straight below (an old shaft) is dropped through in one go, Down held across them, wherever the whole drop is a safe fall, instead of landing on each. " +

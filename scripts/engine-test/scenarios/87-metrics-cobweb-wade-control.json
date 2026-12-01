@@ -305,7 +305,13 @@
   ],
   "life": 100,
   "clear_hostiles": true,
-  "no_spawns": true
+  "no_spawns": true,
+  "reveal_map": {
+   "x1": -12,
+   "y1": -12,
+   "x2": 80,
+   "y2": 6
+  }
  },
  "settle_s": 2,
  "steps": [

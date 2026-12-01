@@ -13,9 +13,11 @@ public readonly record struct PlayerKinematics(float X, float Y, float VelX, flo
 /// step up onto platforms (vanilla's Collision.StepUp needs it held for those). Interact, when set, asks the game
 /// glue to interact with that tile the way a right-click does (open/close a door); it is not a key press. Hook presses
 /// the grapple key (vanilla QuickGrapple: the equipped hook is thrown toward the cursor, so set CursorTile too).
-/// ClearWeb: the UseItem swing is at a cobweb on the way (CursorTile): any swung tool breaks it, the walk goes on.</summary>
+/// ClearWeb: the UseItem swing is at a cobweb on the way (CursorTile): any swung tool breaks it, the walk goes on.
+/// ShootWeb: the UseItem is a shot (a gun or bow, <see cref="PathFollower.CanShootWebs"/>) down a column of cobwebs the
+/// body is about to sink through, aimed at CursorTile: the projectile cuts every web on its line.</summary>
 public record struct ControlIntent(bool Left, bool Right, bool Jump, bool Down, bool UseItem, TilePoint? CursorTile, bool Up = false,
-    TilePoint? Interact = null, bool Hook = false, bool ClearWeb = false);
+    TilePoint? Interact = null, bool Hook = false, bool ClearWeb = false, bool ShootWeb = false);
 
 public enum FollowerStatus { Running, Arrived, Stuck, NeedsReplan }
 
@@ -197,6 +199,11 @@ public sealed class PathFollower
     /// way down (<see cref="RopeRide.RopeItems"/>).</summary>
     public int RopeItems { get; init; }
 
+    /// <summary>The caller can shoot (a gun or bow with cheap ammo in the inventory, set every tick): webs hung in a
+    /// drop or beside a rope the body is about to sink through are shot clear first (<see cref="WebShotAhead"/>,
+    /// <see cref="ControlIntent.ShootWeb"/>).</summary>
+    public bool CanShootWebs { get; set; }
+
     /// <summary>The running Climb step hangs rope into a gap right now: hold a rope item.</summary>
     public bool RideWantsRope => _ride?.WantsRope == true;
 
@@ -315,8 +322,14 @@ public sealed class PathFollower
         var fail = Control(step, k, grid, ref intent);
         if (fail is { } f) return Finish(f);
 
-        if (_clearWebs && !intent.UseItem && intent.Interact == null && step.Kind is MoveKind.Walk or MoveKind.StepUp or MoveKind.Jump
-                or MoveKind.Fall or MoveKind.DropThrough or MoveKind.Swim or MoveKind.BuildPlatform or MoveKind.BuildDown
+        if (_clearWebs && CanShootWebs && !intent.UseItem && intent.Interact == null && !intent.Hook && WebShotAhead(k, grid) is { } aim)
+        {
+            intent.UseItem = true;
+            intent.CursorTile = aim;
+            intent.ShootWeb = true;
+        }
+        else if (_clearWebs && !intent.UseItem && intent.Interact == null && step.Kind is MoveKind.Walk or MoveKind.StepUp or MoveKind.Jump
+                or MoveKind.Fall or MoveKind.DropThrough or MoveKind.Swim or MoveKind.BuildPlatform or MoveKind.BuildDown or MoveKind.Climb
             && WebAhead(k, grid) is { } web)
         {
             intent.UseItem = true;
@@ -863,12 +876,41 @@ public sealed class PathFollower
                     if (d < bestD) (best, bestD) = (w, d);
                 }
         }
+        void CheckCell(int c, int r)
+        {
+            if (grid.Get(c, r) is not { Web: true, Protected: false }) return;
+            var w = new TilePoint(c, r);
+            if (_digReach is { } reach && !Reach.FromKinematics(k, w, reach)) return;
+            float d = MathF.Abs(c + 0.5f - cx) + MathF.Abs(r + 0.5f - cy);
+            if (d < bestD) (best, bestD) = (w, d);
+        }
+        // The cells the hitbox really overlaps (a body hanging on a rope is centred on the rope column and touches
+        // the columns on both sides, which the 2x3 standing body doesn't cover).
+        int hc0 = (int)MathF.Floor(k.X + 0.01f), hc1 = (int)MathF.Floor(k.X + PlayerPhysics.HitboxWidth - 0.01f);
+        int hBottom = (int)MathF.Floor(k.Y + 1f - 0.01f);
+        int hTop = (int)MathF.Floor(k.Y + 1f - PlayerPhysics.HitboxHeightPx / (float)PlayerPhysics.TilePx + 0.01f);
+        for (int r = hTop; r <= hBottom; r++)
+            for (int c = hc0; c <= hc1; c++) CheckCell(c, r);
         var from = NavMath.StandingTile(k);
         Check(from);
         int end = Math.Min(_steps.Count, _index + WebLookahead);
         for (int i = _index; i < end; i++)
         {
             var to = _steps[i].Pos;
+            if (_steps[i].Kind == MoveKind.Climb && _steps[i].WorkTile is { } rope)
+            {
+                // A rope ride: the body slides along the rope column, centred on it, so it brushes the webs in the
+                // columns on both sides too (seen in game: 121 web ticks per trip down the town shaft's rope; the
+                // engine scene 152-web-rope-down: 126 -> 69). Cut the ones in the rows the body is about to pass.
+                int dir = to.Y >= hBottom ? 1 : -1;
+                int r0 = dir > 0 ? hBottom + 1 : hTop - 1;
+                int rEnd = dir > 0 ? to.Y : to.Y - 2;
+                for (int r = r0, n = 0; (dir > 0 ? r <= rEnd : r >= rEnd) && n < WebDropRows; r += dir, n++)
+                    for (int c = rope.X - 1; c <= rope.X + 1; c++) CheckCell(c, r);
+                Check(to);
+                from = to;
+                continue;
+            }
             // A drop: the body also passes the rows between the two stands (a pit hung with webs). Only the landing was
             // checked, so the webs were met one by one in mid-fall.
             for (int r = from.Y + 1, n = 0; r <= to.Y - 3 && n < WebDropRows; r++, n++) Check(new TilePoint(to.X, r), bottomRowOnly: true);
@@ -882,6 +924,68 @@ public sealed class PathFollower
             }
             Check(to);
             from = to;
+        }
+        return best;
+    }
+
+    /// <summary>Webs in one column below the body that make a shot worth it (one shot clears the column; a pickaxe
+    /// cuts one web per use, about as slow as sinking through it: engine 152-web-shaft-fall, ~210 web ticks either way).</summary>
+    public const int MinShotWebs = 3;
+    /// <summary>Rows below the feet a shot is aimed through.</summary>
+    public const int WebShotRows = 30;
+    /// <summary>Ticks before the same column is shot at again (the projectile still flying, or a miss).</summary>
+    public const int WebShotRetryTicks = 60;
+    private readonly Dictionary<int, int> _shotAt = new();
+
+    /// <summary>The caller fired the <see cref="ControlIntent.ShootWeb"/> shot at <paramref name="aim"/>: that column
+    /// waits <see cref="WebShotRetryTicks"/> before another.</summary>
+    public void WebShotFired(TilePoint aim) => _shotAt[aim.X] = _tick;
+
+    /// <summary>
+    /// A column of cobwebs the body is about to sink through (a drop of the next steps, or beside the rope of a Climb
+    /// down): where to aim a shot that clears it, or null. Webs slow a falling body to about 1 px/tick and a pickaxe
+    /// breaks one per use (the swing's arc cuts webs level with the body, never below the feet), so a web-hung drop was
+    /// waded whatever was cut (seen in game: 121-268 web ticks in shafts). A bullet or arrow cuts every web on its line
+    /// (measured in the engine: one Musket Ball down a 2-wide shaft cleared its column through two clumps). The aim is
+    /// the column's lowest web of the run below the feet (the line stops at the first solid tile), one shot per
+    /// column every <see cref="WebShotRetryTicks"/> ticks, only for <see cref="MinShotWebs"/> or more webs.
+    /// </summary>
+    private TilePoint? WebShotAhead(PlayerKinematics k, ITileGrid grid)
+    {
+        int hc0 = (int)MathF.Floor(k.X + 0.01f), hc1 = (int)MathF.Floor(k.X + PlayerPhysics.HitboxWidth - 0.01f);
+        int feet = (int)MathF.Floor(k.Y + 1f - 0.01f);
+        TilePoint? best = null;
+        int bestN = 0;
+        void Column(int c, int r0, int r1)
+        {
+            if (_shotAt.TryGetValue(c, out int at) && _tick - at < WebShotRetryTicks) return;
+            int n = 0, low = -1;
+            for (int r = r0; r <= r1 && r <= feet + WebShotRows; r++)
+            {
+                var t = grid.Get(c, r);
+                if (t.Web && !t.Protected) { n++; low = r; continue; }
+                if (t.Kind is not (TileKind.Air or TileKind.Platform)) break;
+            }
+            if (n >= MinShotWebs && n > bestN) (best, bestN) = (new TilePoint(c, low), n);
+        }
+        int end = Math.Min(_steps.Count, _index + WebLookahead);
+        var from = NavMath.StandingTile(k);
+        for (int i = _index; i < end; i++)
+        {
+            var st = _steps[i];
+            if (st.Kind is MoveKind.Fall or MoveKind.DropThrough && st.Pos.Y > from.Y + 2)
+            {
+                // The drop's columns, from the body's feet (or the stand's row) down to the landing.
+                int r0 = Math.Max(feet - 2, from.Y - 2);
+                for (int c = st.Pos.X; c <= st.Pos.X + 1; c++)
+                    if (c >= hc0 - 2 && c <= hc1 + 2) Column(c, r0, st.Pos.Y);
+            }
+            else if (st.Kind == MoveKind.Climb && st.WorkTile is { } rope && st.Pos.Y > feet + 2)
+            {
+                for (int c = rope.X - 1; c <= rope.X + 1; c += 2) Column(c, feet - 2, st.Pos.Y);
+            }
+            else if (st.Kind is not (MoveKind.Walk or MoveKind.Fall or MoveKind.DropThrough)) break;
+            from = st.Pos;
         }
         return best;
     }
