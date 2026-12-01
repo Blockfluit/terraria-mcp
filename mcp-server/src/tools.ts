@@ -1677,8 +1677,10 @@ const TOOLS: ToolDef[] = [
       "Put items into the open chest. Exactly one of: item (+ optional count, default the whole amount; " +
       "like shift-clicking stacks into the chest, fills partial stacks first; " +
       "favorited items are never moved), all: true (vanilla 'Deposit All': main inventory and coins, never the hotbar or favorites), quick_stack: true (vanilla 'Quick Stack': only items the chest already holds). " +
-      "Returns {moved: [{name, count}], chest: {x, y, name}, items: [{slot, name, stack}]}; " +
-      "what doesn't fit stays in the inventory (error chest_full if nothing fit)." +
+      "Returns {moved: [{name, count}], chest: {x, y, name} (x,y = the chest's origin, its top-left tile: any of its tiles names the same chest), freeSlots, notMoved?: [{name, count}] (what didn't fit once the chest is full), note?, items: [{slot, " +
+      "name, stack}]}; " +
+      "what doesn't fit stays in the inventory (error chest_full if nothing fit: no empty slot and no stack of it with room; " +
+      "it says how many slots are free)." +
       INSTANT_ACTION,
     shape: {
       item: z.string().min(1).optional().describe("Item name (case-insensitive)"),
