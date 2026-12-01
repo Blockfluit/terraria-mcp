@@ -187,4 +187,38 @@ public static class BridgeCheck
         return string.Join("; ", parts)
             + $". Fix before the fight: mine_area everything from row {y - (JumpRows - 1)} to {y} over those columns, fill gaps with Stone Block";
     }
+
+    /// <summary>Columns past the tip the Guide Voodoo Doll may fall into (thrown 3-5 tiles ahead).</summary>
+    public const int DollColumns = 6;
+
+    /// <summary>How deep under the bridge row the doll's fall is followed.</summary>
+    public const int DollDepth = 60;
+
+    /// <summary>
+    /// Where a doll thrown off the tip (feet row <paramref name="y"/>, the tip column <paramref name="tipX"/>, thrown
+    /// toward <paramref name="dir"/>) would land: the first non-air tile under the row in each of the
+    /// <see cref="DollColumns"/> columns past the tip. Only lava summons the wall: anything solid there catches it.
+    /// Seen in instance 0's third fight: a rock rib under the tip (x2676-2680, rows 2257-2259) caught the first two
+    /// throws. Returns the rock tiles found (x, y) and the columns not seen down to anything.
+    /// </summary>
+    public static (List<(int X, int Y)> Rock, List<int> Unknown) DollColumn(ITileGrid g, int tipX, int y, int dir)
+    {
+        var rock = new List<(int, int)>();
+        var unknown = new List<int>();
+        int d = dir < 0 ? -1 : 1;
+        for (int i = 1; i <= DollColumns; i++)
+        {
+            int x = tipX + d * i;
+            for (int yy = y; yy <= y + DollDepth; yy++)
+            {
+                var k = g.Get(x, yy).Kind;
+                if (k is TileKind.Air or TileKind.Water or TileKind.Honey) continue;
+                if (k == TileKind.Lava) break;
+                if (k == TileKind.Unknown) unknown.Add(x);
+                else rock.Add((x, yy));
+                break;
+            }
+        }
+        return (rock, unknown);
+    }
 }

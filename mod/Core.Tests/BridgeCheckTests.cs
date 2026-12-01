@@ -28,6 +28,26 @@ public class BridgeCheckTests
     }
 
     [Fact]
+    public void DollColumn_FindsRockUnderTheThrow()
+    {
+        // The tip at x8 (feet row 1, bridge blocks on row 2), the doll thrown left: x2..7 must have lava under them.
+        var g = G(
+            "..........",
+            "..........",
+            "........##",
+            "..........",
+            "...##.....",   // a rock rib under the tip, as in instance 0's third fight
+            "LLLLLLLLLL");
+        var (rock, unknown) = BridgeCheck.DollColumn(g, 8, 1, -1);
+        Assert.Equal(new[] { (3, 4), (4, 4) }, rock.OrderBy(r => r.X).ToArray());
+        Assert.Empty(unknown);
+        var clear = G("..........", "..........", "........##", "..........", "..........", "LLLLLLLLLL");
+        Assert.Empty(BridgeCheck.DollColumn(clear, 8, 1, -1).Rock);
+        var unseen = G("..........", "..........", "........##", "..........", "??????????", "LLLLLLLLLL");
+        Assert.Equal(6, BridgeCheck.DollColumn(unseen, 8, 1, -1).Unknown.Count);
+    }
+
+    [Fact]
     public void Kinds_AreToldApart()
     {
         var g = G(
