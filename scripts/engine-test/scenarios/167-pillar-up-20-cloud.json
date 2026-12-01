@@ -1,0 +1,85 @@
+{
+ "name": "pillar up 20 rows in open sky with Stone Blocks + Cloud in a Bottle",
+ "why": "user: pillaring (jump, block under the feet) should climb at near the vanilla rate; benchmark rows/s and blocks",
+ "anchor": {
+  "dx": -420
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -32,
+    "x2": 14,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 1,
+    "x2": 14,
+    "y2": 2,
+    "tile": "Stone"
+   },
+   {
+    "x1": 5,
+    "y1": -20,
+    "x2": 10,
+    "y2": -20,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Stone Block",
+    "count": 200
+   }
+  ],
+  "wear": [
+   "Hermes Boots",
+   "Cloud in a Bottle"
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "reveal_map": {
+   "x1": -12,
+   "y1": -32,
+   "x2": 14,
+   "y2": 4
+  }
+ },
+ "settle_s": 1,
+ "report": true,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 7,
+    "y": -21
+   },
+   "timeout_s": 120
+  }
+ ],
+ "benchmark": {
+  "repeat": 3
+ },
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 7,
+   "y": -21,
+   "tol": 1
+  },
+  "alive": true
+ }
+}

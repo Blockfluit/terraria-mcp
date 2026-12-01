@@ -369,6 +369,11 @@ public sealed class PathFollower
 
     private int _chainEnd = -1;
 
+    /// <summary>Step <paramref name="i"/> is a climbing BuildPlatform and the next one climbs on straight above it.</summary>
+    private bool ChainsUp(int i) =>
+        i + 1 < _steps.Count && _prev is { } p && _steps[i].Pos.Y < p.Y && _steps[i + 1] is { Kind: MoveKind.BuildPlatform } n
+        && n.Pos.X == _steps[i].Pos.X && n.Pos.Y < _steps[i].Pos.Y;
+
     /// <summary>Drop-throughs passed in the air by a chained drop (for metrics/tests).</summary>
     public int ChainedDrops { get; private set; }
 
@@ -443,6 +448,10 @@ public sealed class PathFollower
     {
         MoveKind.Dig or MoveKind.OpenDoor => WorkDone(s, grid),
         MoveKind.CloseDoor => WorkDone(s, grid) || _closeTicks >= CloseDoorPatience,
+        // Pillaring: this block is in and the feet are over it in mid-jump; the next one goes under them on the same
+        // jump (a human holds jump and places a block whenever the feet clear a row). Landing on each block first
+        // cost a whole jump per row (~1.8 rows/s in the engine).
+        MoveKind.BuildPlatform when !k.OnGround && ChainsUp(_index) && WorkDone(s, grid) && k.Y <= s.Pos.Y + ArriveTolerance => true,
         MoveKind.BuildPlatform or MoveKind.BuildDown => WorkDone(s, grid) && StandingAt(s.Pos, k),
         MoveKind.Swim => SwimReached(s.Pos, k),
         // Hanging still on the rope reads as "on the ground" (velocity 0): only the ride itself says it got off.
@@ -780,7 +789,12 @@ public sealed class PathFollower
             // body ~8 tiles up whatever the climb needed and the slow sink back onto the new tile outlasted the
             // follower's no-progress limit: "stuck at BuildPlatform" over and over (seen in the real-terrain fuzz
             // building with blocks in a flooded cave).
-            intent.Jump = _jumpHeld && k.VelY < 0 && !done && !ApexAbove(k, s, _ceiling.Value);
+            // Nor rise past placing reach: vanilla places at most 2 rows under the feet (tileRangeY 4), so a full jump
+            // outran the column after one block and only placed the next one falling back (~2.6 rows/s with chaining).
+            // Capping the apex there places two blocks a hop, ~24 ticks: ~5 rows/s (engine: 2 before; the use time, 10
+            // ticks, caps it at 6).
+            int reach = s.Y - w.Y + 3;
+            intent.Jump = _jumpHeld && k.VelY < 0 && !done && !ApexAbove(k, s, Math.Min(_ceiling.Value, reach));
             Steer(txs, k, ref intent);
             // Place it once the feet are above the work tile, then land on it. Clear of its top even after this tick's
             // move: a block (dirt, stone; unlike a platform) isn't placed where it would overlap the hitbox.
