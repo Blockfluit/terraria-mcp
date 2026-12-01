@@ -216,9 +216,10 @@ copy_settings() {
   # lighting and the AI's fair vision stay the same).
   # Same screen size as instance 0 by default: fair vision (lit tiles on screen) then covers the same area. Seen in
   # the engine tests: at 1024x640 goals 40+ tiles away were off-screen and "goal_not_standable". With rendering off
-  # the size costs nothing.
+  # the size costs nothing. (Until 2026-12 this read failed on a Python syntax error and every instance ran at
+  # 1920x1080 while instance 0's window was 1363x1360: the Wall of Flesh tests saw 60 tiles each way, the real game 37.)
   if [[ -z "$RES" ]]; then
-    RES="$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1],encoding="utf-8-sig")); print(f"{c.get(\"DisplayWidth\",1920)}x{c.get(\"DisplayHeight\",1080)}")' "$MAIN_SAVE/config.json" 2>/dev/null || echo 1920x1080)"
+    RES="$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1],encoding="utf-8-sig")); print(str(c.get("DisplayWidth",1920))+"x"+str(c.get("DisplayHeight",1080)))' "$MAIN_SAVE/config.json" 2>/dev/null || echo 1920x1080)"
   fi
   log "screen ${RES} (fair vision sees what a window of that size shows)"
   python3 -I - "$MAIN_SAVE/config.json" "$IDIR/config.json" "${RES%x*}" "${RES#*x}" <<'EOF'

@@ -563,7 +563,8 @@ public sealed record AttackResult(int Killed, string[] Kills, int DamageTaken, f
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TravelledTiles = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? EnragedS = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KillSpot[]? DropsAt = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ShieldKillsLeft = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ShieldKillsLeft = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? OutOfSightS = null);
 
 /// <summary>Where a kill's loot fell: the tile where the player saw it die (a worm's loot drops at its head, which can
 /// be 30-50 tiles from the segment that was shot: a Wyvern's Souls of Flight).</summary>
@@ -635,6 +636,10 @@ public sealed class AttackStats
         TravelledTiles = Math.Max(TravelledTiles ?? 0, Math.Abs(standX - _startX.Value));
     }
 
+    /// <summary>Wall of Flesh: ticks it was out of sight after it had first been seen (reported as
+    /// <see cref="AttackResult.OutOfSightS"/>; the runner keeps it in view, so this should stay near 0).</summary>
+    public int? OutOfSightTicks { get; set; }
+
     /// <summary>Game ticks the boss fought enraged (Queen Bee outside the Underground Jungle); reported as
     /// <see cref="AttackResult.EnragedS"/> when above 0.</summary>
     public int EnragedTicks { get; set; }
@@ -650,7 +655,8 @@ public sealed class AttackStats
             PotionsUsed, Boss, Boss == null ? null : BossKilled, Boss == null || BossKilled ? null : BossLifeLeftPct, AmmoLeft,
             Weapon, Ammo, Strategy, _switches.Count > 0 ? _switches.ToArray() : null, TravelledTiles,
             EnragedTicks > 0 ? MathF.Round(EnragedTicks / 60f, 1) : null,
-            _spots.Count > 0 ? _spots.ToArray() : null, ShieldKillsLeft);
+            _spots.Count > 0 ? _spots.ToArray() : null, ShieldKillsLeft,
+            OutOfSightTicks is { } oos ? MathF.Round(oos / 60f, 1) : null);
 }
 
 /// <summary>

@@ -680,7 +680,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
         UpdateStats(p, w, strategy);
 
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
-        if (_isWall) _stats.ObserveTravel(StateReader.StandingTile(p).X);
+        if (_isWall)
+        {
+            _stats.ObserveTravel(StateReader.StandingTile(p).X);
+            _stats.OutOfSightTicks ??= 0;
+            if (!visible && _bossSeen != null) _stats.OutOfSightTicks++;
+        }
         if (_arena == null && k.OnGround)
         {
             var (sx, sy) = StateReader.StandingTile(p);
