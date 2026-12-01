@@ -1314,6 +1314,11 @@ rule below cost time or a life once. Read this before every play session, togeth
   vibrations from deep below...", "The air is getting colder around you..."). Skeletron Prime killed the bot on the
   surface east of town. Before dusk be underground or done for the day; if one spawns and you aren't ready, go deep
   underground (it leaves at dawn) — don't run home along the surface.
+- The Destroyer: fight it on platform rows hung 50+ tiles above the ground with open air below (near the ground its
+  body hunts you through the blocks: every engine fight there was lost); Titanium Repeater + Unholy Arrows (the Arms
+  Dealer sells them in Hardmode) + Regeneration/Endurance/Ironskin/Archery, summoned at 7:30 PM (a Cobalt Repeater
+  doesn't finish it before dawn). The Twins and Skeletron Prime kill the bot
+  on foot (0 of 12 with the current kit): no summon before wings. See docs/bosses/destroyer.md.
 - Compare armor with real numbers (`inspect`/get_state defense) before selling: the Orichalcum Helmet (ranged) gave
   less defense than the Cobalt Helmet (melee) — helmets differ per class.
 - Shops: `buy`/`talk_to_npc` need the NPC in view — walk outside the house first.
