@@ -1303,6 +1303,8 @@ rule below cost time or a life once. Read this before every play session, togeth
   here (its arrows arc over a lip) makes the bot step to a stand with a straight shot (reflex kind "line of fire") or out of its
   line; hits from an unseen one stop the task and take cover (`unseen shooter … direction (dx,dy)` recent event).
   Then decide: place a torch that way and `attack`, go around, or leave — don't just restart the same task.
+  After a give-up the reflex leaves that shooter alone for 30 s, so the next task you start runs. Casters whose
+  shots pass through blocks (Rune Wizard, Dark Caster) have no cover: shoot them first (a hit stops the volley) or leave.
 - `explore_caves` with `stop_on: ["ore"]` stops on Copper too: use `stop_on: []` and `find {category:"ore"}` after.
 - Hardmode ores need pickaxe power: Cobalt/Palladium 100, Mythril/Orichalcum 110, Adamantite/Titanium 150; they
   can't be blown up. Each smashed altar adds one ore tier.
