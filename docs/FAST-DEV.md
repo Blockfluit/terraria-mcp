@@ -232,8 +232,11 @@ instances in parallel. A scenario:
             "buff": "Water Walking", "inventory": {"Life Crystal": ">=1"}, "reason_contains": "..."}}
 ```
 
-- `expect.recent_contains` / `expect.recent_excludes`: text the final get_state's recent events must / must not
-  include (a string or a list; e.g. a reflex that must not have fired).
+- `expect.recent_contains` / `expect.recent_excludes`: text the run's recent events must / must not include (a
+  string or a list; e.g. a reflex that must not have fired). Every get_state / observe reply drains the recent events
+  (the runner's own polls with `ENGINE_TRACE` or `min_breath_pct`, a `probe` client, a get_state step), so the runner
+  collects each reply's events from the setup's last read to the final one and checks that list; before this, only
+  the final read's events counted and a forbidden event drained by a mid-run poll passed unseen.
 - `expect.result: {"placed": ">=58", "platformsUsed": "<=2"}` compares numeric fields of the last task's
   `report.result`. A text field must contain the spec (`"used.0.detail": "poured: no"`); `null` means missing or null (`"webShots": null`). `expect.breath_full: true`: the player ends breathing (get_state shows no `breath` below max).
   `expect.min_breath_pct: ">=40"`: the lowest breath the runner saw while the steps ran (it polls get_state on every

@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkMetrics, checkPerf, formatPerf, formatPlay, checkReply, terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains } from "./lib.mjs";
+import { checkMetrics, checkPerf, formatPerf, formatPlay, checkReply, terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains, collectRecent } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -53,7 +53,8 @@ class Bridge {
     return new Promise((resolve) => {
       const id = ++this.id;
       const t = setTimeout(() => { this.pending.delete(id); resolve({ error: { code: "timeout", message: `${method}: no reply in ${timeoutMs} ms` } }); }, timeoutMs);
-      this.pending.set(id, (m) => { clearTimeout(t); resolve(m); });
+      // Every get_state / observe reply drains the recent events: keep them for the scenario's expectations.
+      this.pending.set(id, (m) => { clearTimeout(t); collectRecent((this.recentSink ?? this).recent, method, m.result); resolve(m); });
       this.sock.write(JSON.stringify({ id, method, params }) + "\n");
     });
   }
@@ -68,8 +69,9 @@ class Bridge {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A read-only client polling `method` every `every_s` wall seconds until stop(). */
-function startProbe(port, { method = "get_state", params = {}, every_s = 0.2 }) {
+function startProbe(port, { method = "get_state", params = {}, every_s = 0.2 }, main) {
   const pb = new Bridge(port), st = { calls: 0, errors: [], running: true };
+  pb.recentSink = main; // its reads drain the recent events too: they count for the main run
   const loop = (async () => {
     try { await pb.connect(); } catch (e) { st.errors.push(`connect: ${e.message ?? e}`); return; }
     const h = await pb.call("hello", { role: "read" });
@@ -130,6 +132,8 @@ async function runScenario(b, sc) {
   // secondsAgo changes between reads: a death is identified by what, where and when.
   const deathKey = (d) => `${d.text}|${d.x}|${d.y}|${d.time}`;
   const deathsBefore = ((await b.ok("get_state")).lastDeaths ?? []).map(deathKey);
+  // That read drained the events of the setup: from here on every read's recent events are collected (collectRecent).
+  b.recent = [];
   await waitGame(b, sc.settle_s ?? 1); // liquids settle, lighting catches up, the player lands
 
   // "expect.min_breath_pct" (or ENGINE_TRACE): sample breath and position while the steps run (get_state per poll):
@@ -155,7 +159,7 @@ async function runScenario(b, sc) {
   if (sc.expect?.perf || sc.print_perf) await b.call("get_perf", { reset: true }); // game-thread ms of the steps only
   // "probe": a second, read-only client (hello role "read") calls a read method every every_s wall seconds during the
   // steps, as a call.mjs poll would next to the playing MCP server: it must neither fail nor disturb the steps.
-  const probe = sc.probe ? startProbe(b.port, sc.probe) : null;
+  const probe = sc.probe ? startProbe(b.port, sc.probe, b) : null;
   try {
   for (const [i, raw] of sc.steps.entries()) {
     const step = T(raw);
@@ -279,7 +283,8 @@ async function runScenario(b, sc) {
   const perf = sc.expect?.perf || sc.print_perf ? (await b.call("get_perf", { top: 300 })).result : null;
   const endStatus = await b.ok("dev_status");
   // "expect.god": dev_status.god counters of the run ({"burningTicks": 0, "lavaTicks": "<=5"}; reset by the setup's `god`).
-  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, minBreathPct: track.minPct, minBreathAt: track.at }), ...checkMetrics(sc.expect, play),
+  const recentEvents = b.recent; b.recent = null;
+  const failures = [...check(T(sc.expect), { report, state, inventory, deathsBefore: 0, deathsAfter, recentEvents, minBreathPct: track.minPct, minBreathAt: track.at }), ...checkMetrics(sc.expect, play),
     ...checkPerf(sc.expect, perf), ...checkReply(sc.expect?.god ?? {}, endStatus.god ?? {}).map((m) => `god.${m}`)];
   let playLine = sc.report || sc.print_metrics || sc.expect?.metrics || sc.expect?.no_flags ? formatPlay(play) : "";
   if (perf) playLine += `${playLine ? "\n  " : ""}perf: ${formatPerf(perf, [].concat(sc.print_perf && sc.print_perf !== true ? sc.print_perf : ["task:", "update.total", "update.jit"]))}`;

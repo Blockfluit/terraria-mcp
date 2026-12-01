@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay, checkPerf, formatPerf, planGapAfter, parseCounts, meanCounts, meanRatios, meanKillTimes } from "./lib.mjs";
+import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay, checkPerf, formatPerf, planGapAfter, collectRecent, parseCounts, meanCounts, meanRatios, meanKillTimes } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
   const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
@@ -54,6 +54,23 @@ test("check moved and recent_contains", () => {
   const seen = { report: null, state: { x: 10, y: 5, life: 80, recentEvents: ["reflex: auto-defend vs Zombie", "auto-defend: 5 hostiles nearby but can't reach them"] }, inventory: {}, deathsBefore: 0, deathsAfter: 0 };
   assert.deepEqual(check({ moved: { x: 14, y: 5, min: 4 }, recent_contains: "can't reach them" }, seen), []);
   assert.equal(check({ moved: { x: 12, y: 5, min: 4 }, recent_contains: ["can't reach", "dig"] }, seen).length, 2);
+});
+
+test("recent events of every poll count: a forbidden one seen in a middle poll fails, a wanted one passes", () => {
+  // Each get_state drains the recent events: the final read no longer has the one a middle poll (ENGINE_TRACE) took.
+  const list = [];
+  collectRecent(list, "get_state", { recentEvents: ["auto-pickup: picked up Gel"] });
+  collectRecent(list, "get_task", { recentEvents: ["not a state read"] });
+  collectRecent(list, "get_state", { recentEvents: ["reflex: grappling the bridge at (3,4) while falling off it"] });
+  collectRecent(list, "observe", { recentEvents: ["move_to succeeded"] });
+  collectRecent(list, "get_state", { error: "x" });
+  const state = { x: 0, y: 0, life: 80, recentEvents: [] }; // the final read: drained
+  const seen = { report: null, state, inventory: {}, deathsBefore: 0, deathsAfter: 0, recentEvents: list };
+  assert.deepEqual(check({ recent_excludes: "reflex: grappling" }, seen), ["recent event 'reflex: grappling the bridge at (3,4) while falling off it' contains 'reflex: grappling'"]);
+  assert.deepEqual(check({ recent_contains: ["picked up Gel", "move_to succeeded"], recent_excludes: "not a state read" }, seen), []);
+  // Without the collected list only the final read counts (the old, falsely green behaviour).
+  assert.deepEqual(check({ recent_excludes: "reflex: grappling" }, { ...seen, recentEvents: undefined }), []);
+  assert.equal(collectRecent(null, "get_state", { recentEvents: ["a"] }), null); // not collecting
 });
 
 test("check recent_excludes", () => {
