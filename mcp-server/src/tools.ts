@@ -38,7 +38,9 @@ const FULL_INVENTORY =
   "see freeSlots in get_state / get_inventory) stay on the ground, and the task's reason ends with \"inventory full, not picked up (most valuable first): <item> (<sell value>, rarity N) at (x,y), …; " +
   "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\" (plus an inventory_full event per item with value, rarity and the 2 cheapest stacks): if an item is worth more to you, drop_item {trash: true} a cheap stack and pick_up_items again. " +
   "set_reflexes trash_when_full makes room for valuables automatically (and for any drop selling for at least 1 silver and twice the listed stack). " +
-  "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) leaves dug junk (Dirt/Mud/Stone/Silt/Ash… Block) lying once only 2 main slots are free, unless it stacks onto a stack you carry (a recent event says so once). " +
+  "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) trashes dug junk (Dirt/Mud/Stone/Silt/Ash… Block) that takes a new slot right after pickup while only 2 main slots are free (vanilla trash slot; " +
+  "junk stacking onto a stack you carry is kept; " +
+  "a recent event says so once, the reason lists it), and its sweeps leave such junk lying. " +
   "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. " +
   "Inside a run_plan each step gets one short line instead (\"drops left: N within 12 tiles, top <2 most valuable> at (x,y); " +
   "K auto-pickup skips\"), shown only on the last finished step of a compact plan view; " +

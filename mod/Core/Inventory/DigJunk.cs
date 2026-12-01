@@ -47,7 +47,7 @@ public static class DigJunk
     /// <summary>Free slots a digging task with ignore_junk keeps for drops worth having.</summary>
     public const int KeepFree = 2;
 
-    /// <summary>Leave dug junk lying instead of letting it take a new slot: ignore_junk, at most <see cref="KeepFree"/>
+    /// <summary>Dug junk must not keep a new slot (it is trashed, or not fetched): ignore_junk, at most <see cref="KeepFree"/>
     /// slots left and it doesn't stack onto a stack already carried (that one keeps growing, so a reserve of Stone, Mud…
     /// stays). Seen in play: dug Mud/Stone/Dirt refilled every freed slot, then 60-70 drops per 10 min were left behind.</summary>
     public static bool LeaveOnGround(ItemWorth item, bool ignoreJunk, int freeSlots, bool stacksOnto) =>
@@ -64,12 +64,13 @@ public static class DigJunk
     }
 
     /// <summary>"junk left on the ground (ignore_junk): Mud Block x120, Sand Block x40", biggest first; null when none.</summary>
-    public static string? IgnoredNote(IReadOnlyDictionary<string, int> ignored, int max = 4)
+    public static string? IgnoredNote(IReadOnlyDictionary<string, int> ignored, int max = 4,
+        string head = "junk left on the ground (inventory (nearly) full, ignore_junk): ")
     {
         if (ignored.Count == 0) return null;
         var parts = ignored.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(max)
             .Select(kv => kv.Value > 1 ? $"{kv.Key} x{kv.Value}" : kv.Key);
-        return "junk left on the ground (inventory (nearly) full, ignore_junk): " + string.Join(", ", parts)
+        return head + string.Join(", ", parts)
                + (ignored.Count > max ? $" (+{ignored.Count - max} more)" : "");
     }
 }

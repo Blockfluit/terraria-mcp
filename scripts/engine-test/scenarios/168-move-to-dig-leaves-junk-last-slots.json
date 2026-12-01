@@ -1,5 +1,5 @@
 {
- "name": "move_to digs through Mud with 2 free slots: the dug Mud is left on the ground, the slots stay free",
+ "name": "move_to digs through Mud with 2 free slots: the dug Mud that took a new slot is trashed at once, the slots stay free",
  "why": "user: dug Mud/Stone/Dirt refilled the inventory so valuable drops were left behind; digging keeps the last 2 slots for drops worth having",
  "anchor": {
   "dx": 3700
@@ -281,7 +281,7 @@
    "Mud Block": 0,
    "Dirt Block": 470
   },
-  "recent_contains": "leaving dug junk"
+  "recent_contains": "trashing dug junk"
  },
  "print_result": true
 }

@@ -24,7 +24,8 @@ namespace LlmPlayer.Inventory;
 /// dug blocks (<see cref="DigJunk"/>) that don't fit are left lying without a note; dig_shaft / explore down pause
 /// (<see cref="PauseReason"/>) when a valuable drop still doesn't fit after the trash list had its go. With
 /// <c>ignore_junk</c> they also leave dug junk lying that would take one of the last <see cref="DigJunk.KeepFree"/> free
-/// slots (<see cref="LeaveJunk"/>, via <see cref="DugJunkGuard"/>).</item>
+/// slots: vanilla picks it up as usual and <see cref="TrashNewJunk"/> puts that new stack in the trash slot right away (as
+/// a player would); the task's own pickup sweeps don't fetch it (<see cref="LeaveJunk"/>).</item>
 /// </list>
 /// </summary>
 public static class InventorySpace
@@ -38,6 +39,8 @@ public static class InventorySpace
     private static readonly Dictionary<int, int> Ignored = new(); // item index -> type (ignore_junk)
     private static int _ticks, _trashes;
     private static bool _junkSaid;
+    private static bool[]? _emptyBefore; // main slots empty at the last tick (TrashNewJunk)
+    private static readonly Dictionary<string, int> TrashedJunk = new();
 
     /// <summary>Set when the running digging task should stop because a valuable drop doesn't fit (null otherwise);
     /// cleared when a task starts.</summary>
@@ -66,6 +69,8 @@ public static class InventorySpace
         _trashes = 0;
         _ticks = 0;
         _junkSaid = false;
+        _emptyBefore = null;
+        TrashedJunk.Clear();
     }
 
     /// <summary>Dropped item <paramref name="i"/> is for this player and visible, but there's no room for it.</summary>
@@ -79,6 +84,7 @@ public static class InventorySpace
 
     public static void Tick(Player p)
     {
+        TrashNewJunk(p);
         if (++_ticks < ScanTicks) return;
         _ticks = 0;
         // Keep two slots free: digging refills a single freed slot with new Mud/Dirt before a valuable drop gets it
@@ -221,6 +227,7 @@ public static class InventorySpace
             junk[it.Name] = junk.GetValueOrDefault(it.Name) + it.stack;
         }
         if (DigJunk.IgnoredNote(junk) is { } jn) note = note == null ? jn : note + "; " + jn;
+        if (DigJunk.IgnoredNote(TrashedJunk, head: "dug junk trashed to keep 2 slots free (ignore_junk): ") is { } tn) note = note == null ? tn : note + "; " + tn;
         BeginTask();
         return note;
     }
@@ -248,6 +255,38 @@ public static class InventorySpace
             RecentEvents.Add($"{pol.TaskName}: only {free} free slot(s): leaving dug junk ({it.Name}…) on the ground so drops worth having fit (ignore_junk)");
         }
         return true;
+    }
+
+    /// <summary>Every tick of a digging task with ignore_junk: dug junk that just took a slot that was empty a tick ago,
+    /// while at most <see cref="DigJunk.KeepFree"/> slots were free, goes to vanilla's trash slot (as drop_item trash).
+    /// Seen in play: dug Mud/Stone/Dirt refilled every freed slot, then valuable drops were left behind.</summary>
+    private static void TrashNewJunk(Player p)
+    {
+        var empty = new bool[FullInventory.MainSlots];
+        int freeBefore = 0;
+        for (int i = 0; i < empty.Length; i++)
+        {
+            empty[i] = p.inventory[i] == null || p.inventory[i].IsAir;
+            if (_emptyBefore?[i] == true) freeBefore++;
+        }
+        var before = _emptyBefore;
+        _emptyBefore = empty;
+        if (before == null || Policy is not { IgnoreJunk: true } pol) return;
+        for (int i = 0; i < empty.Length; i++)
+        {
+            var it = p.inventory[i];
+            if (!before[i] || empty[i] || it.favorited || !DigJunk.LeaveOnGround(Traits(it), true, freeBefore, false)) continue;
+            string name = it.Name;
+            TrashedJunk[name] = TrashedJunk.GetValueOrDefault(name) + it.stack;
+            p.trashItem = it.Clone();
+            it.TurnToAir();
+            empty[i] = true;
+            if (!_junkSaid)
+            {
+                _junkSaid = true;
+                RecentEvents.Add($"{pol.TaskName}: only {freeBefore} free slot(s): trashing dug junk ({name}…) that takes a new slot, so drops worth having fit (ignore_junk)");
+            }
+        }
     }
 
     public static ItemWorth Traits(Item it) => new(it.Name, it.IsACoin,
@@ -283,11 +322,4 @@ public interface IFullInventoryPolicy
 
     /// <summary>The tool to call again to go on ("dig_shaft", "explore down").</summary>
     string TaskName { get; }
-}
-
-/// <summary>Vanilla's pickup asks this: dug junk the running digging task leaves lying (<see cref="InventorySpace.LeaveJunk"/>).</summary>
-public sealed class DugJunkGuard : Terraria.ModLoader.GlobalItem
-{
-    public override bool CanPickup(Item item, Player player) =>
-        player.whoAmI != Main.myPlayer || !InventorySpace.LeaveJunk(player, item);
 }

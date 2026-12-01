@@ -306,7 +306,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             if (!it.active || it.IsAir || _skipped.Contains(i) || Skips(i)) continue;
             if (_filter != null && !_filter(i)) continue;
             if (it.playerIndexTheItemIsReservedFor != p.whoAmI) continue;
-            // Dug junk the running digging task leaves lying (vanilla won't grab it: DugJunkGuard) is no target either.
+            // Dug junk the running digging task leaves lying (it would be trashed: InventorySpace.TrashNewJunk) is no target either.
             bool takes = p.CanAcceptItemIntoInventory(it) && p.CanPullItem(it, p.ItemSpace(it)) && !InventorySpace.LeaveJunk(p, it);
             var (x, y) = EntityReader.TileOf(it);
             long dx = x - c.X, dy = y - c.Y;
