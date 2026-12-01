@@ -100,8 +100,18 @@ export function checkReply(expect = {}, reply) {
 }
 
 /**
+ * Recent events are drained by every get_state / observe reply (any client's): append the ones a reply carries to
+ * `list`, so a scenario's recent_contains / recent_excludes see every event of the run, not only the final read's.
+ */
+export function collectRecent(list, method, result) {
+  if (!list || (method !== "get_state" && method !== "observe")) return list;
+  for (const e of result?.recentEvents ?? []) list.push(e);
+  return list;
+}
+
+/**
  * Failures (strings) of `expect` against what the run saw: {report (last waited task's report), state (get_state),
- * inventory (get_inventory), deathsBefore, deathsAfter}. Empty = pass. All coordinates already absolute.
+ * inventory (get_inventory), deathsBefore, deathsAfter, recentEvents (every read's, collectRecent)}. Empty = pass. All coordinates already absolute.
  */
 export function check(expect = {}, seen) {
   const f = [];
@@ -153,14 +163,17 @@ export function check(expect = {}, seen) {
     const d = Math.max(Math.abs(state.x - x), Math.abs(state.y - y));
     if (d < min) f.push(`player at (${state.x},${state.y}), only ${d} tile(s) from (${x},${y}); expected >= ${min}`);
   }
+  // The recent events of the whole run: every get_state / observe read drains them, so the runner collects each read's
+  // (collectRecent) into seen.recentEvents; without that list only the final read's are known.
+  const recent = seen.recentEvents ?? state.recentEvents ?? [];
   for (const want of [].concat(expect.recent_contains ?? [])) {
-    // recent_contains: text the LLM-visible recent events (get_state.recentEvents, drained by the final read) include.
-    const ev = state.recentEvents ?? [];
+    // recent_contains: text one of the run's LLM-visible recent events includes.
+    const ev = recent;
     if (!ev.some((e) => String(e).includes(want))) f.push(`no recent event containing '${want}' (got: ${ev.join(" / ") || "none"})`);
   }
   for (const not of [].concat(expect.recent_excludes ?? [])) {
     // recent_excludes: text no LLM-visible recent event may include (a reflex that must not have fired).
-    const hit = (state.recentEvents ?? []).find((e) => String(e).includes(not));
+    const hit = recent.find((e) => String(e).includes(not));
     if (hit !== undefined) f.push(`recent event '${hit}' contains '${not}'`);
   }
   if (expect.alive && (state.life <= 0 || seen.deathsAfter > seen.deathsBefore))
