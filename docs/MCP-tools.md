@@ -1310,6 +1310,12 @@ rule below cost time or a life once. Read this before every play session, togeth
 - `explore_caves` with `stop_on: ["ore"]` stops on Copper too: use `stop_on: []` and `find {category:"ore"}` after.
 - Hardmode ores need pickaxe power: Cobalt/Palladium 100, Mythril/Orichalcum 110, Adamantite/Titanium 150; they
   can't be blown up. Each smashed altar adds one ore tier.
+- Hardmode nights: a mechanical boss can spawn by itself ("This is going to be a terrible night...", "You feel
+  vibrations from deep below...", "The air is getting colder around you..."). Skeletron Prime killed the bot on the
+  surface east of town. Before dusk be underground or done for the day; if one spawns and you aren't ready, go deep
+  underground (it leaves at dawn) — don't run home along the surface.
+- Compare armor with real numbers (`inspect`/get_state defense) before selling: the Orichalcum Helmet (ranged) gave
+  less defense than the Cobalt Helmet (melee) — helmets differ per class.
 - Shops: `buy`/`talk_to_npc` need the NPC in view — walk outside the house first.
 
 ## Reporting
