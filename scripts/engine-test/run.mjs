@@ -141,7 +141,8 @@ async function runScenario(b, sc) {
       if (pct < track.minPct) { track.minPct = pct; track.at = { x: s.x - a.x, y: s.y - a.y }; }
       const last = track.path[track.path.length - 1];
       if (!last || last.x !== s.x - a.x || last.y !== s.y - a.y || last.b !== Math.round(pct))
-        if (track.path.length < 4000) track.path.push({ t: tick, x: s.x - a.x, y: s.y - a.y, b: Math.round(pct) });
+        if (track.path.length < 4000) track.path.push({ t: tick, x: s.x - a.x, y: s.y - a.y, b: Math.round(pct), ...(s.boss?.[0] ? { boss: s.boss[0].life } : {}),
+          ...(process.env.ENGINE_TRACE_TASK ? { task: (await b.call("get_task")).result?.current?.progress } : {}) });
     };
   let report = null, attackReport = null;
   const invBefore = sc.report || sc.bench_items ? await b.ok("get_inventory") : null;

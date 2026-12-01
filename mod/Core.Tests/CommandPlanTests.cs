@@ -442,6 +442,7 @@ public class ClientPolicyTests
     [InlineData(true, ClientRole.Unknown, "move_to", ClientVerdict.Allow)]
     [InlineData(false, ClientRole.Read, "get_state", ClientVerdict.Allow)]
     [InlineData(false, ClientRole.Read, "check_biome", ClientVerdict.Allow)]
+    [InlineData(false, ClientRole.Read, "check_bridge", ClientVerdict.Allow)]
     [InlineData(false, ClientRole.Read, "move_to", ClientVerdict.Refuse)]
     [InlineData(false, ClientRole.Read, "dev_setup", ClientVerdict.Refuse)]
     [InlineData(false, ClientRole.Unknown, "get_task", ClientVerdict.Allow)]

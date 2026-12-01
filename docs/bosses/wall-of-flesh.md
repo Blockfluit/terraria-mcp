@@ -9,7 +9,8 @@ Underworld was looked at.
 ## TL;DR
 
 **Current plan: [Plan with the real kit](#plan-with-the-real-kit)** (400 life, Hermes Boots, 32 Beenades). The points below
-are the earlier 200-life measurements.
+are the earlier 200-life measurements. **The first real fight was lost to the bridge itself** (a ruined house on the
+row): read [The real bridge](#the-real-bridge-the-lost-fight-and-the-pre-fight-check) and run `check_bridge` first.
 
 - **Hellbridge**: one straight row of **Stone Block**, **~1400 tiles long**, running from the summon spot **toward
   the world's middle**, low over the Underworld floor, 3+ free rows above it. Every killing fight used 1090-1190 tiles
@@ -54,7 +55,9 @@ were measured at 200 life without boots).
    Hellstone, no Grenades (the 32 Beenades are enough), no potions to brew. Put the gold in a chest before going down
    (a death drops coins). Optional, only because the ingredients are in stock: one Ironskin (Bottled Water + Daybloom +
    Iron Ore at the Bottle) and the one Obsidian Skin, both drunk just before the doll is thrown.
-2. **Bridge**: one row of **Stone Block, 1400 tiles**, `build_platforms {item: "Stone Block", clear_above: 3}` in 7
+2. **Bridge**: one row of **Stone Block, 1400 tiles**, `build_platforms {item: "Stone Block", clear_above: 6}` (6
+   rows: room to jump; where the row runs through a ruined house or rock, 3 leaves a tunnel: see
+   [The real bridge](#the-real-bridge-the-lost-fight-and-the-pre-fight-check)) in 7
    pieces of 200, a few tiles above the highest lava in the open Underworld air (lower is better: the Hungry reach
    less far), 3 free rows above it. **Start at the arrival point (the shaft's foot) and build toward the NEARER
    world edge** (left if you are left of the world's middle, x 4200): the last piece then ends at the summon spot, and
@@ -69,7 +72,8 @@ were measured at 200 life without boots).
    `killed Voodoo Demon`: `pick_up_items {items: ["Guide Voodoo Doll"]}`. Budget **30-60 game minutes** of waiting
    (one doll per ~23 minutes on average), ~80 damage and ~30 Musket Balls a minute: go home with the Mirror when
    potions or balls run low and come back. A Voodoo Demon seen during the build counts too.
-4. **Check before the throw**: the Guide alive (`check_housing`), life full and no Potion Sickness, ≥ 300 Musket
+4. **Check before the throw**: `check_bridge {x1, x2}` over the whole bridge says `clear` (the first real fight was
+   lost to a house standing on the row); the Guide alive (`check_housing`), life full and no Potion Sickness, ≥ 300 Musket
    Balls, the 32 Beenades, 10+ healing potions, you on the bridge's **very last tile at the edge-side end**
    (`move_to` tolerance 0), the doll in a normal (not favorited) slot.
 5. **Summon and fight** (three calls, the second right after the wall shows in `get_state`):
@@ -172,6 +176,96 @@ spawned over the bridge: 6 of 6 killed by auto-defend with the doll left on the 
 - **A throw that brings no wall**: 2 of ~45 scenario throws (both with natural spawns on; not reproduced in 16 more).
   Check `get_state` after the throw as in step 5.
 - The real Underworld's shape is unknown: over ash instead of a lava sea the build is much safer than measured here.
+
+## The real bridge: the lost fight and the pre-fight check
+
+Instance 0's first attempt was lost in 42 s, and the reason was the bridge, not the kit. The fair-vision tiles of the
+bridge's west end (x2670-2960) are the fixture `mod/Core.Tests/Fixtures/RealTerrain/wof_bridge_tip_real.txt`;
+`scripts/engine-test/gen-wof-real-bridge.mjs` rebuilds it in a Lihzahrd Brick shell at the real depth (scenarios
+`139-wof-real-bridge*`: the same doll throw at the tip (2683,2251), the same calls, the exact kit, natural spawns on).
+Not in the fixture and so assumed: an ash ceiling 4 rows above the fixture's top row, a lava sea under and west of
+it, a plain stone bridge east of x2960.
+
+**What happened** (the engine run reproduces the real death hit for hit: The Hungry at (2839-2840,2251), the wall's
+41, "environment" 41, lava 71 at (2854-2861,2260), dead under the bridge after ~42 s; 5 of 5 runs):
+
+1. **A ruined house stands ON the bridge row at x2829-2853**: its roof is row 2248 (3 free rows under it: no jump),
+   and at **x2842 a solid column fills rows 2249-2251** (protected: probably a door). The run stopped flush against
+   it at x2840 with the wall 50 tiles behind; nothing in the runner knew a way round, and the wall arrived 9 s later.
+   `move_to` had crossed the same spot over the roof on every earlier trip, so nobody noticed.
+2. **The lava was The Tongue, not knockback**: once the wall passes you, The Tongue drags you through the blocks to
+   its mouth, here under the bridge into the pool at x2854-2870 ("environment" hits are The Tongue's). The hook
+   reflex pulled the player out twice; it cannot win against the wall.
+3. **Almost no damage** (real: 7970/8000 after 40 s; engine: 91-95% left, and 100% for 25-35 s when the attack starts
+   8 s late as it did in the real fight, where the first `attack` failed "no boss is alive"): the wall's mouth sits at
+   the bridge row's height here (a low ceiling, the sea below), so the shots travel along the row, and **everything
+   standing on the row hides the wall**: the first house's walls (x2757-2780), single blocks at x2788, 2844, 2862,
+   2884, 2948. East of the fixture, on the plain bridge, the same runs dealt ~50 damage a second.
+4. A dodge jump inside the first house went up through the platforms in its ceiling (x2761-2763) into the room above,
+   closed doors either side: the run bounced there until the wall came (engine, some runs).
+
+**Why the bridge was like that**: `build_platforms` cleared the corridor only in the columns it built past. Where the
+row already existed (a house's floor, natural rock) there was nothing to build and nothing was cleared; a finished row
+was even refused ("nothing to build"); protected tiles were only counted (`protectedAbove`), and `clear_above 3`
+never reaches a roof 4 rows up.
+
+**Fixed in the code**
+
+- `check_bridge {x1, x2, y?}` (Core `BridgeCheck`): walls, single blocks, low ceilings (fewer than 6 free rows), gaps,
+  platform floors, with `protected` / `object` marks, over the whole arena from the tiles seen so far. `attack` runs
+  the same check at the fight's start (recent event `attack: BRIDGE row ...`).
+- `attack` on the Wall of Flesh: something the run cannot pass within 30 tiles ahead is walked round at once, however
+  far the wall still is (dug through or climbed over: progress `OBSTACLE on the bridge row`), and so is a run that
+  makes no headway for 40 ticks; no dodge jump under a roof or under platforms.
+- `build_platforms clear_above` goes up to **6** rows, accepts a row that already exists, makes one more pass over the
+  whole span when the row is done, and reports what it could not clear (`result.corridorLeft`, reason `CORRIDOR NOT
+  CLEAR: ... protected at x2842 (3)`). Engine (`139-wof-real-bridge-build-sweep`): one call pair over x2682-2960 with
+  `clear_above: 6` took 56 game s and left `check_bridge` clear.
+
+**Measured on the real shape** (5 runs a row, natural spawns on, no buff potion unless noted; arena x2682-4087):
+
+| Bridge | Code | Flow | Kills | Kill time s | Bridge used | Damage taken |
+|---|---|---|---|---|---|---|
+| as it was | before | Musket at once (the real calls) | **0/5**, dead after 41-42 s at x2840 | - | 167-179 | 303-477 |
+| as it was | fixed | Musket at once | 0/5: past the houses every time, but the bridge ends (9-15% left after 212-223 s) | - | 1431-1464 | 516-884 |
+| as it was | fixed | **Musket 20 s, then 32 Beenades** | **4/5** (the loss: dead at 98 s, wall at 4%) | 118 | 854-987 | 226-384 |
+| as it was | fixed | the same + Obsidian Skin | 5/5 | 115 | 706-1065 | 242-495 |
+| as it was | fixed | the same, attack 8 s late | 5/5 | 107 | 703-968 | 223-311 |
+| **repaired** | fixed | **Musket 20 s, then 32 Beenades** | **5/5** | 108 | 843-1019 | 355-588 |
+| repaired | fixed | the same + Obsidian Skin | 5/5 | 101 | 764-959 | 222-431 |
+| repaired | fixed | the same, attack 8 s late | 5/5 | 113 | 856-1088 | 237-621 |
+| repaired | fixed | Musket at once, no Beenades | 1/5: the bridge ends at 3-9% left (before the fix 2/5) | 201 | 1405-1466 | 471-852 |
+
+- **The Beenades are not optional on this bridge**: with the Musket alone a kill takes ~200 s here (157 s on the clean
+  test bridge; probably the low ceiling: more shots go into The Hungry) and 1405 tiles are not enough. Musket 20 s, then
+  Beenades: 29 of 30 with the fixed code, repaired or not.
+- **Obsidian Skin: not worth brewing for the fight** (10/10 with, 9/10 without; damage the same). The lava only comes
+  after the wall has caught you, and then The Tongue kills anyway. Drink it only if it is lying around.
+- **The first 5 seconds**: throw at the tip, then `attack` the moment `get_state` lists the wall. Starting 40-60 tiles
+  east is what the runner does by itself (it runs whenever the wall's front is under ~50 tiles away), and an attack
+  that starts 8 s late lost nothing (10/10). A failed first call ("no boss is alive": the doll takes 1-3 s to reach
+  the lava) just means: `wait {seconds: 1}`, attack again.
+- With the repairs the fight is as good as on the clean bridge; without them the fixed runner gets through, but every
+  second spent digging at x2842 is the wall's. **Repair first.**
+
+**Pre-fight checklist** (before the doll is thrown)
+
+1. Walk the bridge once end to end, then `check_bridge {x1: 2682, x2: 4087, y: 2251}` until `clear` is true (`blocked`
+   false is the minimum). Only seen tiles count (`unseenColumns`).
+2. Repair what it lists. For this bridge (from the fixture; the east part was not in it, the check will list it):
+   - the house on the row: `mine_area {x1: 2826, y1: 2244, x2: 2856, y2: 2251}` (roof row 2248, pillars at x2829 and
+     x2842, the block at (2844,2251)); the column **x2842, y2249-2251 is protected**: `inspect {x: 2842, y: 2250}`; a
+     door: `door {x: 2842, y: 2250, action: "open"}` and mine its frame blocks (2842,2248) and (2842,2252), then
+     re-place the row tile; furniture: remove it by hand;
+   - the first house: `mine_area {x1: 2755, y1: 2244, x2: 2783, y2: 2251}` (its floor/roof row 2248 with the platforms
+     at x2761-2763 and 2773-2775, the doors on top at x2757 and x2766);
+   - single blocks on the row: `mine {x, y: 2251}` at x2788, 2862, 2884, 2948; pillars ending over the row at x2909,
+     2923, 2934: `mine_area {x1, y1: 2244, x2, y2: 2248}` each;
+   - the hole at (2933,2252) and the half block at (2785,2252): `place` a Stone Block (mine the half block first);
+   - or in one go per 200 tiles: `build_platforms {x1, x2, y: 2252, item: "Stone Block", clear_above: 6}` over the
+     finished row (it only sweeps), then read `corridorLeft`.
+3. The checks of step 4 below (Guide alive, life full, ammo, the Beenades, standing on the last tile).
+4. `drop_item`, then `attack` with the **Musket**, 20 s later `attack` with **weapon Beenade** (step 5 below).
 
 ## The boss (Classic, 1.4.4)
 

@@ -100,6 +100,20 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// <summary>The floor is rescanned this often (ticks); a fall below it for this long starts the climb back, which
     /// gets this long per try and this long between tries.</summary>
     public const int FloorScanTicks = 30, BelowFloorTicks = 20, ClimbMaxTicks = 360, ClimbRetryTicks = 180;
+    /// <summary>Wall of Flesh: the row the run goes along, and the walk round whatever blocks it (<see cref="BridgeCheck"/>:
+    /// a ruined house on the bridge row stopped instance 0's first run 150 tiles from the tip).</summary>
+    private int? _wallRow;
+    private MoveToTask? _bypass;
+    private TilePoint? _bypassGoal;
+    private int _bypassTicks, _stallTicks, _bypasses;
+    private uint _bypassRetryTick;
+    private float _stallX;
+    private bool _bridgeNoted;
+    private string? _bridgeWarning;
+    /// <summary>The run looks this far ahead along its row for something it can't pass and walks round it at once; a
+    /// walk gets this long per try and this long between tries; a run that gains under 2 tiles in
+    /// <see cref="StallTicks"/> is stuck (a room a dodge jump landed in) and walks out the same way.</summary>
+    public const int BypassLook = 30, BypassMaxTicks = 600, BypassRetryTicks = 45, StallTicks = 40, StallAhead = 8;
     /// <summary>attack target "boss" right after a summon: the boss is alive (its health bar) but not on screen yet.
     /// The fight waits this long for it to come into view (holding a ready stance, dodging what it sees), then fails.</summary>
     public const int AwaitBossTicks = 20 * 60;
@@ -728,7 +742,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
         ControlIntent intent = default;
         // Fallen through a hole into the pit / water under the floor: walk back up (the weapon keeps going below).
-        ControlIntent? climb = floorFight ? TickClimb(ctx, p, k) : null;
+        ControlIntent? climb = floorFight ? TickClimb(ctx, p, k) : _isWall ? TickBypass(ctx, p, k, _bossMove.Wall.Dir, d.Dir) : null;
         intent.Left = d.Dir < 0;
         intent.Right = d.Dir > 0;
         // Jump over a wall we are stuck at; not merely because the speed passes zero while turning around.
@@ -742,6 +756,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         else intent.Jump = JumpPulse.Next(d.Jump || blocked, k.OnGround, p.velocity.Y, ref _lastJump);
         if (d.CutJump && !k.OnGround) intent.Jump = _lastJump = false;
+        // Wall of Flesh, on the bridge row under a roof or a platform: a jump bumps the head or lands in the room above.
+        if (_isWall && k.OnGround && _wallRow == bsy && !BridgeCheck.JumpRoom(ctx.Grid, bsx, bsy, d.Dir)) intent.Jump = _lastJump = false;
         if (!k.OnGround && !intent.Jump) _rocketArmed = true; // rocket boots light only after a release in the air
         if (d.Drop) _dropTicks = DropHoldTicks;
         if (_dropTicks > 0)
@@ -757,7 +773,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if (cw.UseItem || cw.CursorTile != null)
             {
                 ControlState.Pending = cw;
-                Progress = $"{_targetName} {_stats.BossLifeLeftPct}%: HOLES in the arena floor, walking to {_climbGoal}; life {p.statLife}/{p.statLifeMax2}";
+                Progress = _isWall
+                    ? $"{_targetName} {_stats.BossLifeLeftPct}%: OBSTACLE on the bridge row, getting past it to {_bypassGoal}; life {p.statLife}/{p.statLifeMax2}"
+                    : $"{_targetName} {_stats.BossLifeLeftPct}%: HOLES in the arena floor, walking to {_climbGoal}; life {p.statLife}/{p.statLifeMax2}";
                 return GameTaskStatus.Running;
             }
         }
@@ -932,7 +950,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         Progress = (enrage != null ? "ENRAGED (not in the Underground Jungle)! " : "")
             + (_cramped != null ? "CRAMPED (low ceiling: a charge can't be jumped here)! " : "")
             + (floorFight && _holesWarning != null ? $"HOLES in the arena floor (fighting on x{_fightArena?.X1}-{_fightArena?.X2} only)! " : "")
-            + (climb != null ? $"OFF THE FLOOR (walking to {_climbGoal})! " : "")
+            + (climb != null ? _isWall ? $"OBSTACLE on the bridge row (going round it to {_bypassGoal})! " : $"OFF THE FLOOR (walking to {_climbGoal})! " : "")
             + $"{_targetName} {_stats.BossLifeLeftPct}% ({npc.life}/{npc.lifeMax})"
             + (awaiting ? $", not in view yet (ready; waiting up to {AwaitBossTicks / 60} s, {(Main.GameUpdateCount - _targetSince) / 60} s so far)"
                : $", {d.DistTiles:0} tiles" + (visible ? "" : $" (out of sight {(Main.GameUpdateCount - _lastSeen) / 60} s, going by its last sighting)"))
@@ -1032,6 +1050,69 @@ public sealed class AttackTask : IGameTask<GameCtx>
         ControlState.Pending = default;
         return null;
     }
+    /// <summary>
+    /// Wall of Flesh: the run only knows "away along the row". Something on the row it can't pass (a wall, a block under
+    /// a low roof, a gap: <see cref="BridgeCheck.NextBlock"/>) within <see cref="BypassLook"/> tiles ahead is walked
+    /// round at once, however far the wall still is (digging through what the pickaxe breaks, climbing over the rest);
+    /// so is a run that isn't getting on (a dodge jump that landed in a closed room). Returns the walk's controls while
+    /// it runs, else null. The weapon keeps going during the walk except while the hand digs.
+    /// </summary>
+    private ControlIntent? TickBypass(GameCtx ctx, Player p, in PlayerKinematics k, int wallDir, int planDir)
+    {
+        if (wallDir == 0) return null;
+        var (sx, sy) = StateReader.StandingTile(p);
+        if (_wallRow == null && k.OnGround) _wallRow = sy;
+        if (_wallRow is not { } row) return null;
+        if (!_bridgeNoted)
+        {
+            // Once, at the start: everything wrong on the row ahead as far as it has been seen (the arena's end at most).
+            _bridgeNoted = true;
+            int end = _arena is { } a ? (wallDir > 0 ? a.X2 : a.X1) : sx + wallDir * WallArenaSpan;
+            _bridgeWarning = BridgeCheck.Describe(BridgeCheck.Scan(ctx.Grid, row, Math.Min(sx, end), Math.Max(sx, end)), row, out _);
+            if (_bridgeWarning != null) RecentEvents.Add($"attack: BRIDGE row y{row}: {_bridgeWarning}");
+        }
+        if (_bypass == null)
+        {
+            // Headway along the run (bouncing between a room's walls is none): the furthest point reached so far.
+            float along = p.Center.X / 16f * wallDir;
+            if (planDir != wallDir || along >= _stallX + 2f || _stallTicks == 0)
+            {
+                _stallX = planDir != wallDir || _stallTicks == 0 ? along : MathF.Max(_stallX, along);
+                _stallTicks = planDir == wallDir ? 1 : 0;
+            }
+            else _stallTicks++;
+            if (Main.GameUpdateCount < _bypassRetryTick) return null;
+            TilePoint? goal = null;
+            string why = "";
+            if (k.OnGround && sy == row && BridgeCheck.NextBlock(ctx.Grid, new TilePoint(sx, sy), wallDir, BypassLook) is { } o)
+            {
+                goal = BridgeCheck.ClearStand(ctx.Grid, row, wallDir > 0 ? o.X2 + 1 : o.X1 - 1, wallDir);
+                why = o.Kind == BridgeIssue.Gap ? $"a gap at x{o.X1}-{o.X2}" : $"x{o.X1}{(o.X2 != o.X1 ? $"-{o.X2}" : "")} is blocked ({o.Rows} high)";
+            }
+            else if (_stallTicks >= StallTicks)
+            {
+                // Well past whatever holds the run up; over tiles not seen yet, a point on the row a few tiles on.
+                goal = BridgeCheck.ClearStand(ctx.Grid, row, sx + StallAhead * wallDir, wallDir)
+                    ?? new TilePoint(sx + 2 * StallAhead * wallDir, row);
+                why = $"stuck at ({sx},{sy})";
+            }
+            if (goal is not { } to) return null;
+            _bypass = new MoveToTask(to, allowDig: true, allowBuild: false, tolerance: 1, name: Name);
+            _bypassGoal = to;
+            _bypassTicks = 0;
+            _bypasses++;
+            RecentEvents.Add($"attack: the bridge row is blocked ahead ({why}): getting past it to {to} (clear the row before the next fight: check_bridge)");
+        }
+        var st = ++_bypassTicks > BypassMaxTicks ? GameTaskStatus.Failed : _bypass.Tick(ctx);
+        if (st == GameTaskStatus.Running) return ControlState.Pending;
+        if (st != GameTaskStatus.Succeeded) _bypass.OnCancel(ctx);
+        _bypassRetryTick = Main.GameUpdateCount + (st == GameTaskStatus.Succeeded ? 0u : BypassRetryTicks);
+        _bypass = null;
+        _stallTicks = 0;
+        ControlState.Pending = default;
+        return null;
+    }
+
     /// <summary>Boss fights: side targets only while the boss is out of sight or this much beyond reach / range (tiles).</summary>
     public const float BossSideGapTiles = 8f;
     /// <summary>A non-boss NPC this fast (tiles/tick) is watched like a projectile from any distance (<see cref="FastMover"/>).</summary>
@@ -1618,6 +1699,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _retreatWalk = null;
         _climb?.OnCancel(ctx);
         _climb = null;
+        _bypass?.OnCancel(ctx);
+        _bypass = null;
         StopMove(ctx);
         ControlState.Pending = default;
         _loadout.Restore(ctx.Player); // ammo swaps are newer than the lease's swap: undo them first

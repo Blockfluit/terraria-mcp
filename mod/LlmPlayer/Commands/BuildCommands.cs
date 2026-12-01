@@ -44,7 +44,8 @@ public static class BuildCommands
             foreach (int ry in PlatformPlan.RowYs(y, rows, spacing))
                 for (int x = Math.Min(x1, x2); x <= Math.Max(x1, x2); x++)
                     if (Visibility.IsTileVisible(x, ry) && BuildPlatformsTask.SkipReason(x, ry) != null) visibleBlocked++;
-            if (visibleBlocked == count)
+            // (With clear_above a finished row is still worth a call: the task then only sweeps the corridor over it.)
+            if (visibleBlocked == count && Params.Int(p, "clear_above", 0) <= 0)
                 throw new CommandError(ErrorCodes.BadParams, "every tile there is already occupied or protected; nothing to build");
 
             int clearAbove = Params.Int(p, "clear_above", 0);

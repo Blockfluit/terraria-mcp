@@ -462,7 +462,9 @@ public static class CombatCommands
             if (string.Equals(word, "boss", StringComparison.OrdinalIgnoreCase))
                 return NearestBoss(player) ?? throw new CommandError(ErrorCodes.NotVisible,
                     "no boss is alive (get_state lists living bosses). After a summon item the boss is alive at once, still off screen: "
-                    + "attack {target: \"boss\"} right after use_item waits for it to come into view");
+                    + "attack {target: \"boss\"} right after use_item waits for it to come into view. A thrown Guide Voodoo Doll "
+                    + "summons the Wall of Flesh only when it reaches lava (1-3 s): wait {seconds: 1} and attack again at once, "
+                    + "every second counts (the wall comes at 5.6 tiles a second)");
             if (!string.Equals(word, "nearest", StringComparison.OrdinalIgnoreCase))
                 throw new CommandError(ErrorCodes.BadParams, "target must be an entity id, \"nearest\", \"boss\" or \"all\"");
             return Nearest(player, EntityReader.DefaultRadius);
