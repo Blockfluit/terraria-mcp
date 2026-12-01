@@ -938,7 +938,7 @@ public static class Reflexes
         // A jump over the attackers (RimEscape) heads inland on a forecast of its own: only a hit's knockback overrides it.
         if (!_recovering && Escape.Jumping && CombatKit.TicksSinceHurt > KnockbackTicks) return null;
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
-        float fallStartRow = p.fallStart + p.height / 16f - 1f;
+        float fallStartRow = RimGuard.FeetRowOfFallStart(p.fallStart, p.height);
         int? dir = RimGuard.Recover(new Observe.GameTileGrid(p), k, ProfileBuilderPhysics(p), SafeFall(p), fallStartRow,
             keepOffRim: CombatKit.TicksSinceHurt <= KnockbackTicks);
         if (dir != null && !_recovering)
@@ -1385,17 +1385,19 @@ public static class Reflexes
         if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
         if (!ignoreRope && GrabbingRope(p)) return false;
         if (Main.GameUpdateCount <= DigColumnTask.RopeLeaveUntil) return false; // dig_column stepping off its rope onto its stand
-        // A hellevator fall (move_to's ShaftFall) catches its rope further down: not a fall to rescue from (neither by
-        // the grapple nor by the rope catch, which would grab the rope early and end the fall).
-        if (MoveToTask.ActiveShaftFall is { } sf && (int)Math.Floor((p.position.Y - 8f) / 16f) <= sf.RopeBottom
-            && Math.Abs(p.Center.X / 16f - (sf.Col + 1f)) <= 1.5f) return false;
-        var grid = new Observe.GameTileGrid(p);
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        // The fall the walk takes on purpose (move_to's PlannedFall: a hellevator fall caught by its rope further down, a
+        // walk off a ledge onto a rope, a drop into water or within a safe fall): not a fall to rescue from while the body
+        // stays on it (neither by the grapple nor by the rope catch, which would grab a rope early and end the fall). Seen
+        // in instance 0 (player session 15): the hook pulled the body back to the ledge each time move_to took its drop
+        // there and the walk retried it, ~9 move_to calls for one descent. Off the trajectory (knocked aside, past the
+        // rope it was to grab, below the landing) the rescues judge as before.
+        if (MoveToTask.ActivePlannedFall is { } pf && pf.Covers(k)) return false;
+        var grid = new Observe.GameTileGrid(p);
         var phys = ProfileBuilderPhysics(p);
-        float fallStartRow = p.fallStart + p.height / 16f - 1f;
+        float fallStartRow = RimGuard.FeetRowOfFallStart(p.fallStart, p.height);
         int safe = SafeFall(p);
-        return RimGuard.Fly(grid, k, phys, 0, safe, fallStartRow) == null && RimGuard.Fly(grid, k, phys, -1, safe, fallStartRow) == null
-            && RimGuard.Fly(grid, k, phys, 1, safe, fallStartRow) == null;
+        return RimGuard.FatalWhateverSteering(grid, k, phys, safe, fallStartRow);
     }
 
     // ---- rope catch -------------------------------------------------------------------------------------------

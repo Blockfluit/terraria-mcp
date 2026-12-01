@@ -99,6 +99,9 @@ public class RopeShaftRealTests(ITestOutputHelper output)
         Assert.Equal(MoveOutcome.Arrived, o);
         // No stuck steps: every grab, ride, gap fill and exit worked the first time.
         Assert.DoesNotContain(run.Events, e => e.Contains("stuck"));
+        // No fall rescue (grapple / rope catch) would have taken a planned fall from the walk (instance 0, session 15:
+        // the hook pulled the body back up at (4131,2040) and (4113,2103) on this descent).
+        Assert.Equal(0, run.Rescues);
     }
 
     /// <summary>Instance 0: "move_to: 125-179 full stops mid-path (~182 per minute of walking; mostly DropThrough 84-106,

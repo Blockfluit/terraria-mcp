@@ -332,8 +332,49 @@ public sealed class MoveToSim
             MoveKind.Climb when _follower.RideWantsRope => SimTool.Rope,
             _ => SimTool.None,
         };
+        ProbeRescue(k, o);
         Step(o.Intent, tool);
         return null;
+    }
+
+    /// <summary>Ticks the fall-rescue reflexes (grapple / rope catch, Reflexes.FatalFall) would have taken the controls
+    /// from the walk: a fall the reflex model calls fatal that the walk's own plan doesn't cover.</summary>
+    public int RescueTicks { get; private set; }
+    /// <summary>Separate falls the reflexes would have stepped into (one per airborne stretch).</summary>
+    public int Rescues { get; private set; }
+    private bool _rescueOn;
+
+    private void ProbeRescue(PlayerKinematics k, FollowerOutput o)
+    {
+        bool fire = false;
+        // (A hook latched or flying keeps both rescues out, as Reflexes.GrappleTick / FallRescueChoice do.)
+        if (k.VelY > 0f && !_sim.OnRope && !_profile.NoFallDamage && !GrabbingRope(k, o.Intent) && !_sim.HookState.Latched && !o.Intent.Hook
+            && !_sim.HookState.Flying)
+        {
+            float fallStartRow = LlmPlayer.Core.Combat.RimGuard.FeetRowOfFallStart(_sim.FallStart);
+            fire = LlmPlayer.Core.Combat.RimGuard.FatalWhateverSteering(_view, k, _profile.Physics ?? PlayerPhysics.Vanilla, _profile.SafeFallTiles, fallStartRow)
+                   && !(_follower?.PlannedFall is { } pf && pf.Covers(k));
+        }
+        if (fire)
+        {
+            RescueTicks++;
+            if (!_rescueOn)
+            {
+                Rescues++;
+                Events.Add($"rescue reflex would fire at {NavMath.StandingTile(k, _view)} vy {k.VelY:F2} fallStart {_sim.FallStart} step {o.Current?.Kind} {o.Current?.Pos}");
+            }
+        }
+        _rescueOn = fire || (_rescueOn && !k.OnGround);
+    }
+
+    /// <summary>Reflexes.GrabbingRope: Up or Down held with rope at or just under the grab row of the centre column.</summary>
+    private bool GrabbingRope(PlayerKinematics k, ControlIntent c)
+    {
+        if (!(c.Down || c.Up)) return false;
+        int col = RopeClimb.CentreColumn(k), grab = RopeClimb.GrabRow(k);
+        for (int r = grab; r <= grab + 4; r++)
+            if (_view.Get(col, r).Rope) return true;
+        return false;
     }
 
     /// <summary>StartPlan + PollPlan: hold still while the job copies its window, then search.</summary>

@@ -211,6 +211,65 @@ public sealed class PathFollower
     /// the follower stops Stuck / NeedsReplan (<see cref="FailedMoves.Of"/>).</summary>
     public TilePoint? StepFrom => _prev;
 
+    /// <summary>
+    /// The fall the current step takes on purpose (null: none), for the fall rescues (<see cref="Nav.PlannedFall"/>):
+    /// a Fall / Jump / DropThrough down to its stand (a DropThrough chain down to the chain's end), safe by distance or
+    /// because it ends in liquid; a RopeDown / Climb grab of a rope (a walk off an edge onto it, a slide across its gaps)
+    /// down to the rope's lowest row the grid shows now (rope placed on the way extends it).
+    /// </summary>
+    public PlannedFall? PlannedFall
+    {
+        get
+        {
+            if (_terminal != FollowerStatus.Running || _index >= _steps.Count || _prev is not { } from || _grid is not { } g) return null;
+            var s = _steps[_index];
+            switch (s.Kind)
+            {
+                case MoveKind.Fall:
+                case MoveKind.Jump:
+                case MoveKind.DropThrough:
+                {
+                    var to = s.Kind == MoveKind.DropThrough && _index < _chainEnd && _chainEnd < _steps.Count ? _steps[_chainEnd].Pos : s.Pos;
+                    if (to.Y <= from.Y) return null;
+                    static bool Wet(TileInfo t) => t.Kind is TileKind.Water or TileKind.Honey;
+                    bool wet = Wet(g.Get(to.X, to.Y)) || Wet(g.Get(to.X + 1, to.Y)) || Wet(g.Get(to.X, to.Y + 1)) || Wet(g.Get(to.X + 1, to.Y + 1));
+                    return Nav.PlannedFall.Between(from, to, wet ? FallSafety.Liquid : FallSafety.SafeDrop);
+                }
+                case MoveKind.RopeDown when s.WorkTile is { } w:
+                    return RopeBottom(g, w.X, from.Y - 2) is { } rb ? Nav.PlannedFall.OntoRope(from, w.X, rb) : null;
+                case MoveKind.Climb when s.WorkTile is { } w:
+                {
+                    int col = RopeRide.RopeColumn(g, w.X, w.Y);
+                    return RopeBottom(g, col, Math.Min(from.Y - 2, w.Y - 2)) is { } cb ? Nav.PlannedFall.OntoRope(from, col, cb) : null;
+                }
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Gaps of plain air this many rows or fewer in a rope column are slid across (RopeRide / RopeClimb keep Down
+    /// held and catch again below).</summary>
+    public const int RopeGapRows = 3;
+
+    /// <summary>The lowest rope row in column <paramref name="col"/> reached from row <paramref name="top"/> down
+    /// (the first rope at or below it, then on across gaps of up to <see cref="RopeGapRows"/> rows). Null: no rope within
+    /// <see cref="RopeClimb.LiquidStopRows"/>+8 rows under <paramref name="top"/>.</summary>
+    private static int? RopeBottom(ITileGrid g, int col, int top)
+    {
+        int r = top;
+        while (!g.Get(col, r).Rope)
+            if (++r > top + 12 || g.Get(col, r).IsSolid) return null;
+        int bottom = r, gap = 0;
+        for (int y = r + 1; y < r + 4000 && gap <= RopeGapRows; y++)
+        {
+            var t = g.Get(col, y);
+            if (t.Rope) { bottom = y; gap = 0; }
+            else if (t.IsSolid) break;
+            else gap++;
+        }
+        return bottom;
+    }
+
     /// <summary>The steps not yet completed (for overlays).</summary>
     public IEnumerable<PathStep> Remaining
     {
