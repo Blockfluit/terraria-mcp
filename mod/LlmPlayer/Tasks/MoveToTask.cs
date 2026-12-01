@@ -260,6 +260,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     public GameTaskStatus Tick(GameCtx ctx)
     {
         var p = ctx.Player;
+        PublishPlannedFall();
         if (_suspended)
         {
             _suspended = false;
@@ -941,6 +942,23 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// <summary>The shaft fall under way (any walk): the grapple rescue leaves such a fall alone while the body is above
     /// the rope that will catch it (it hooked the shaft walls on the way down and the rope was missed).</summary>
     public static ShaftFallPlan? ActiveShaftFall { get; private set; }
+    private int _shaftFallFrom;
+
+    // ---- the planned fall (PlannedFall): what the fall rescues leave alone --------------------------------------
+
+    private static PlannedFall? _plannedFall;
+    private static uint _plannedFallTick;
+
+    /// <summary>The fall this walk takes on purpose right now (the follower's step, or the shaft fall), refreshed every
+    /// tick the walk runs: the grapple rescue and the rope catch stand down while the body stays on it
+    /// (<see cref="PlannedFall.Covers"/>). Null when no walk ticked in the last 2 ticks (paused, ended).</summary>
+    public static PlannedFall? ActivePlannedFall => Main.GameUpdateCount <= _plannedFallTick + 2 ? _plannedFall : null;
+
+    private void PublishPlannedFall()
+    {
+        _plannedFall = _shaftFall is { } sf ? PlannedFall.Shaft(sf, _shaftFallFrom) : _follower?.PlannedFall;
+        _plannedFallTick = (uint)Main.GameUpdateCount;
+    }
     private int _shaftFallTicks, _caughtTicks;
     private bool _shaftFallen;
     private readonly HashSet<TilePoint> _shaftFallTried = new();
@@ -971,6 +989,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         _job?.Cancel();
         _job = null;
         _shaftFall = f;
+        _shaftFallFrom = here.Y;
         _shaftFallTicks = 0;
         _shaftFallen = false;
         _caughtTicks = 0;
@@ -1200,6 +1219,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     private void Cleanup(GameCtx ctx)
     {
         if (_shaftFall != null) _shaftFall = null;
+        _plannedFall = null;
         _torch?.OnCancel(ctx);
         _torch = null;
         _job?.Cancel();

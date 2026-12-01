@@ -157,6 +157,19 @@ public static class RimGuard
         return keepOffRim && idleEdge < SafeTiles && bestEdge > idleEdge ? best : null;
     }
 
+    /// <summary>The feet row a fall started from, as <see cref="Fly"/>'s <c>fallStartRow</c> wants it, from vanilla's
+    /// <c>Player.fallStart</c> (the hitbox top's tile row then): the 3-row body's feet are 2 rows lower. It was read as
+    /// fallStart + 42/16 - 1 (0.375 rows short), which made a planned fall of exactly the safe distance (the planners'
+    /// longest, taken in every shaft) count as fatal: the fall rescues hooked out of falls the walk took on purpose.</summary>
+    public static float FeetRowOfFallStart(int fallStart, float heightPx = PlayerPhysics.HitboxHeightPx) =>
+        fallStart + MathF.Ceiling(heightPx / PlayerPhysics.TilePx) - 1f;
+
+    /// <summary>The fall under way ends fatally whatever the steering (no landing within the safe fall holding left,
+    /// right or nothing): the fall rescues' trigger.</summary>
+    public static bool FatalWhateverSteering(ITileGrid g, in PlayerKinematics me, PlayerPhysics phys, int safeFall, float fallStartRow) =>
+        Fly(g, me, phys, 0, safeFall, fallStartRow) == null && Fly(g, me, phys, -1, safeFall, fallStartRow) == null
+        && Fly(g, me, phys, 1, safeFall, fallStartRow) == null;
+
     /// <summary>Follow the hitbox through the air holding <paramref name="dir"/>: where it lands (the feet-left tile
     /// of the 2-wide body over the landing spot, and how far it moved sideways in tiles), or null for a fatal fall.</summary>
     public static (TilePoint Stand, float Moved)? Fly(ITileGrid g, in PlayerKinematics me, PlayerPhysics phys, int dir,
@@ -191,9 +204,27 @@ public static class RimGuard
                 }
             }
             bottom = nb;
-            if (bottom > limit + 1f) return null;
+            // Past the safe distance only water / honey can still catch the fall (any depth cancels fall damage): fly on
+            // while a liquid lies below in the body's columns before any floor. (It returned null here: a planned drop
+            // into a pool deeper than a safe fall read as fatal and the fall rescues hooked out of it.)
+            if (bottom > limit + 1f && !LiquidBelow(g, x, W, (int)MathF.Floor(bottom), RecoverHorizon)) return null;
         }
         return null;
+    }
+
+    /// <summary>Water / honey in a column under the hitbox from <paramref name="row"/> down (within
+    /// <paramref name="rows"/>), before any floor.</summary>
+    private static bool LiquidBelow(ITileGrid g, float x, float w, int row, int rows)
+    {
+        int c0 = (int)MathF.Floor(x), c1 = (int)MathF.Floor(x + w - 0.001f);
+        for (int c = c0; c <= c1; c++)
+            for (int r = row; r < row + rows; r++)
+            {
+                var k = g.Get(c, r).Kind;
+                if (k is TileKind.Water or TileKind.Honey) return true;
+                if (k is TileKind.Solid or TileKind.Platform or TileKind.Lava or TileKind.Unknown) break;
+            }
+        return false;
     }
 
     private static bool FloorUnder(ITileGrid g, float x, float w, int row, out bool liquid)

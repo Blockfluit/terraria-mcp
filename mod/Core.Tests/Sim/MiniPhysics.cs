@@ -76,6 +76,8 @@ public sealed class MiniPhysics
     /// <summary>Ticks spent flying (flight time used).</summary>
     public int FlightTicks { get; private set; }
     private int _fallStart;
+    /// <summary>Vanilla's <c>Player.fallStart</c>: the hitbox top's tile row where the fall under way began.</summary>
+    public int FallStart => _fallStart;
     private int _itemTime;
     private readonly Dictionary<TilePoint, int> _digProgress = new();
 
