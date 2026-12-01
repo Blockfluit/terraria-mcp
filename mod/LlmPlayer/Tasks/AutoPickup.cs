@@ -70,7 +70,8 @@ public static class AutoPickup
         }
         if (reflexOwns)
         {
-            if (_active) End(p, "interrupted by another reflex");
+            // The other reflex has set this tick's controls already: keep them (an emergency item's "use").
+            if (_active) End(p, "interrupted by another reflex", keepControls: true);
             return false;
         }
         if (_active) return Continue(p);
@@ -219,7 +220,13 @@ public static class AutoPickup
     }
 
     /// <summary>End the detour (the task resumes next tick).</summary>
-    private static void End(Player p, string? why)
+    /// <summary>End a detour now (the emergency item takes the hand before it presses "use").</summary>
+    public static void Interrupt(Player p, string why)
+    {
+        if (_active) End(p, $"interrupted by {why}");
+    }
+
+    private static void End(Player p, string? why, bool keepControls = false)
     {
         var ctx = GameCtx.ForLocalPlayer();
         if (!_back && why != null && _target >= 0) SkipCurrent(why);
@@ -227,7 +234,7 @@ public static class AutoPickup
         _secondsUsed += _ticks / 60.0;
         _active = false;
         _target = -1;
-        ControlState.Pending = default;
+        if (!keepControls) ControlState.Pending = default;
         BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_pickup_end", Seconds = Math.Round(_ticks / 60.0, 1), Resumed = TaskHost.Runner.Current?.Name });
     }
 

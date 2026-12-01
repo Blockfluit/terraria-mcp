@@ -270,9 +270,78 @@ public class BurnTests
         Assert.False(e.Tick(10, 400, 0f, hasItem: true));
         Assert.False(e.Tick(0, 400, 0.12f, hasItem: true));
         Assert.True(e.Tick(10, 400, 0.12f, true));
-        e.Used(ok: false); // the teleport guard refused, or the game didn't use it
+        e.Used(ok: false, refused: true); // the teleport guard refused
         for (int t = 0; t < EmergencyTrigger.RetryTicks - 1; t++) Assert.False(e.Tick(10, 400, 0.12f, true));
         Assert.True(e.Tick(10, 400, 0.12f, true));
+    }
+
+    [Fact]
+    public void Emergency_AFailedUse_IsRetriedWithinAQuarterSecond()
+    {
+        // Instance 0 (Basilisks): "the game didn't use Recall Potion" at 21 life, "retrying in 5 s", dead a second later.
+        var e = new EmergencyTrigger();
+        Assert.True(e.Tick(21, 400, 0.25f, true));
+        e.Used(ok: false);
+        var c = e.Check(21, 400, 0.25f, true);
+        Assert.False(c.Fire);
+        Assert.Contains("retrying", c.Skip);
+        for (int t = 0; t < EmergencyTrigger.FailRetryTicks - 2; t++) Assert.False(e.Tick(21, 400, 0.25f, true));
+        Assert.True(e.Tick(21, 400, 0.25f, true));
+        Assert.True(EmergencyTrigger.FailRetryTicks <= 15);
+    }
+
+    [Fact]
+    public void Emergency_FiresEarly_WhenNoHealCanHelp_AndTwoBigHitsWouldKill()
+    {
+        // The real sequence, Potion Sickness on, Basilisk hits of ~50: 152 -> 90 -> 26 -> dead, emergency_below 0.12.
+        var e = new EmergencyTrigger();
+        Assert.False(e.Tick(152, 400, 0.12f, true, recentMaxHit: 54, canHeal: false)); // 152 > 2 x 54
+        var c = e.Check(90, 400, 0.12f, true, recentMaxHit: 54, canHeal: false);       // above 48, but two hits kill
+        Assert.True(c.Fire);
+        Assert.Contains("hits", c.Why);
+        // A heal possible: the quick-heal comes first, only the LLM's threshold counts.
+        var f = new EmergencyTrigger();
+        Assert.False(f.Tick(90, 400, 0.12f, true, recentMaxHit: 54, canHeal: true));
+        // No recent hit: only the threshold.
+        Assert.False(f.Tick(90, 400, 0.12f, true, recentMaxHit: 0, canHeal: false));
+    }
+
+    [Fact]
+    public void Emergency_Check_SaysWhyNot_WhileInDanger()
+    {
+        var e = new EmergencyTrigger();
+        Assert.False(e.Check(300, 400, 0.25f, true).Danger);
+        var c = e.Check(50, 400, 0.25f, hasItem: false);
+        Assert.True(c.Danger);
+        Assert.False(c.Fire);
+        Assert.Contains("not in the inventory", c.Skip);
+        Assert.True(e.Tick(50, 400, 0.25f, true));
+        e.Used(ok: true);
+        Assert.Contains("already used", e.Check(50, 400, 0.25f, true).Skip);
+    }
+
+    [Fact]
+    public void RecentHits_MaxWithinTheWindow()
+    {
+        var h = new RecentHits();
+        h.Note(100, 40);
+        h.Note(200, 54);
+        h.Note(250, 30);
+        Assert.Equal(54, h.MaxSince(300, 300));
+        Assert.Equal(30, h.MaxSince(520, 300)); // the 54 at 200 is 320 ticks old
+        Assert.Equal(0, h.MaxSince(1000, 300));
+    }
+
+    [Fact]
+    public void DecisionThrottle_LogsChanges_AndRepeatsAfterTenSeconds()
+    {
+        var d = new DecisionThrottle();
+        Assert.True(d.ShouldLog("heal", "sick", 10));
+        Assert.False(d.ShouldLog("heal", "sick", 20));
+        Assert.True(d.ShouldLog("heal", "none", 21));
+        Assert.True(d.ShouldLog("heal", "none", 21 + DecisionThrottle.RepeatTicks));
+        d.Clear("heal");
+        Assert.True(d.ShouldLog("heal", "none", 21 + DecisionThrottle.RepeatTicks + 1));
     }
 
     [Fact]
