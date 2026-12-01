@@ -1383,6 +1383,11 @@ public static class Reflexes
     private static bool FatalFall(Player p, bool ignoreRope = false)
     {
         if (p.velocity.Y <= 0f || NoFallDamage(p) || p.wet) return false;
+        // On a rope (vanilla's pulley state) nothing falls: the grab leaves some downward speed that vanilla damps over a
+        // few ticks (and a slide with Down held keeps some), with no key held once the rope catch or the walk lets go.
+        // Seen in the engine (124-hook-rope-drop-idle, 141-fall-ledge-real-*): the hook rescue fired from the rope right
+        // after the catch / while move_to paused its slide, and pulled the body off the rope to the wall.
+        if (p.pulley) return false;
         if (!ignoreRope && GrabbingRope(p)) return false;
         if (Main.GameUpdateCount <= DigColumnTask.RopeLeaveUntil) return false; // dig_column stepping off its rope onto its stand
         var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
