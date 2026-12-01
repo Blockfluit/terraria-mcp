@@ -241,11 +241,11 @@ public sealed class TaskHost : ModSystem
 
     /// <summary>
     /// Stop a task that has made no progress for 20 s (<see cref="StallWatchdog"/>): no new progress message, no new
-    /// tile stood on, no inventory change. wait is exempt. The report's reason starts with "stuck:".
+    /// tile stood on, no inventory change. wait and fish are exempt. The report's reason starts with "stuck:".
     /// </summary>
     private static void CheckStalled(Player p, bool paused)
     {
-        if (Runner.CurrentTask is not { } task || task is WaitTask)
+        if (Runner.CurrentTask is not { } task || task is WaitTask or FishTask) // fish: bites can take 20+ s; max_seconds bounds it
         {
             Watchdog.Reset();
             return;
