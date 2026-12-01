@@ -307,6 +307,19 @@ public static partial class Reflexes
         }
         NotePause(task, d.Surface ? "surfacing for air" : buried ? "digging out (buried)" : d.Burn ? "burning: stepping off" : Fire.Lighting || Fire.Retreating ? "under fire" : d.Defend ? "auto-defend" : null,
             Fire.Lighting || Fire.Retreating ? CombatKit.LastShotHit.Name : threat?.GivenOrTypeName ?? nearestName);
+        if (d.SurfaceStarted && task != null)
+        {
+            // The same task sinking the body again and again at one spot (SurfaceLoopGuard): stop it, say why.
+            var (sx, sy) = StateReader.StandingTile(p);
+            if (SurfaceLoop.OnSurfaceStart(task, new TilePoint(sx, sy), Main.GameUpdateCount))
+            {
+                string why = SurfaceLoopGuard.Reason(task.Name, new TilePoint(sx, sy), p.breath, p.breathMax);
+                RecentEvents.Add($"{task.Name} was stopped - {why}", sticky: true);
+                BridgeSystem.Emit(EventNames.Reflex, new { Kind = "surface_loop_stop", Task = task.Name, X = sx, Y = sy, Breath = p.breath, BreathMax = p.breathMax });
+                TaskHost.Cancel(why);
+                task = null;
+            }
+        }
         if (d.Surface)
         {
             StopFire();
@@ -2196,8 +2209,12 @@ public static partial class Reflexes
         _escapeRetry = 0;
     }
 
+    /// <summary>Surfacing ping-pong per task (<see cref="SurfaceLoopGuard"/>).</summary>
+    private static readonly SurfaceLoopGuard SurfaceLoop = new();
+
     private static void EndSurfacing(Player p)
     {
+        SurfaceLoop.OnSurfaceEnd(clean: !HeadInLiquid(p) && p.velocity.Y == 0f, Main.GameUpdateCount);
         CancelEscape();
         if (_surfaceArmed) DisarmSurfaceFire(p);
         Surfacer.Reset();
@@ -2210,6 +2227,7 @@ public static partial class Reflexes
     public static void Reset(Player? p)
     {
         Arbiter.Reset();
+        SurfaceLoop.Reset();
         _lastTask = null;
         CancelEscape();
         Rescue.Reset();

@@ -57,6 +57,33 @@ public static class SurfaceDirection
     /// <summary>Either head cell (top body row) holds water/honey.</summary>
     public static bool HeadInLiquid(ITileGrid g, TilePoint body) => Wet(g.Get(body.X, body.Y - 2)) || Wet(g.Get(body.X + 1, body.Y - 2));
 
+    /// <summary>
+    /// The body at <paramref name="body"/> rests only on floor slopes / half blocks (no full-top floor under either
+    /// column): the real hitbox then sits up to half a tile (a slope: up to a tile) lower than the grid body, and vanilla's
+    /// head check (<c>Collision.DrownCollision</c>: the top 12 px of the hitbox) reaches into the row under the head row.
+    /// Seen in play (fixture wedge_pocket_real): in a pool whose water reached row 742, the body on a stone half block
+    /// at row 744 read as "head in row 741, dry", but the game had the head under; the surfacing reflex steered for that
+    /// "air" one tile away for 60-130 s at a time and handed back with the head still under, over and over.
+    /// </summary>
+    public static bool SunkOnLowTop(ITileGrid g, TilePoint body)
+    {
+        bool low = false;
+        for (int x = body.X; x <= body.X + 1; x++)
+        {
+            var f = g.Get(x, body.Y + 1);
+            if (!f.IsStandable) continue;
+            if (!f.IsLowTop) return false;
+            low = true;
+        }
+        return low;
+    }
+
+    /// <summary>The game would have the head under at <paramref name="body"/>: <see cref="HeadInLiquid"/>, or the body
+    /// sinks onto a floor slope / half block (<see cref="SunkOnLowTop"/>) with liquid in the row under the head row.</summary>
+    public static bool HeadWetAt(ITileGrid g, TilePoint body) =>
+        HeadInLiquid(g, body)
+        || (SunkOnLowTop(g, body) && (Wet(g.Get(body.X, body.Y - 1)) || Wet(g.Get(body.X + 1, body.Y - 1))));
+
     /// <summary>A head in this cell is under: water/honey, or liquid held in a passable tile (<see cref="TileInfo.ThinLiquid"/>:
     /// a platform, a rubble pile or a pot on a lake's floor).</summary>
     public static bool Wet(TileInfo t) => IsLiquid(t.Kind) || t.ThinLiquid;
@@ -68,7 +95,7 @@ public static class SurfaceDirection
             var t = g.Get(x, body.Y - 2);
             if (t.Kind == TileKind.Unknown || Wet(t)) return false;
         }
-        return true;
+        return !HeadWetAt(g, body);
     }
 
     /// <summary>-1 blocked, 0 open, 1 open but some cell unknown.</summary>
