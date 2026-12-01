@@ -21,6 +21,13 @@
   }
  ],
  "report": true,
+ "bench_items": [
+  "Musket Ball",
+  "Unholy Arrow",
+  "Lesser Healing Potion",
+  "Healing Potion",
+  "Bottled Honey"
+ ],
  "setup": {
   "clear_hostiles": true,
   "clear_items": true,

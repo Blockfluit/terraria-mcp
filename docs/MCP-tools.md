@@ -1249,15 +1249,22 @@ Hardmode Pirate Invasion that has already reached the world spawn (`scripts/engi
 
 | Variant | Runs | Deaths | Game min | Kills / run | Progress / run | Damage taken | Potions |
 |---|---|---|---|---|---|---|---|
-| (a) open floor, `attack all` kite, Musket | 3 | **3** | 0.4–1.2 | 9–16 | 4–8 % | 190–519 (died) | 0–1 |
-| (a) open floor, hold, Musket | 3 | **3** | 0.6–0.7 | 8–13 | 3–6 % | ~470 (died) | 1 |
-| (a) open floor, kite, auto weapon | 3 | **3** | 0.5–0.6 | 10–11 | 3–5 % | ~510 (died) | 1 |
+| (a) open floor, `attack all` kite, Musket | 5 | **5** | 0.3–1.2 | 9–16 | 3–8 % | 400–519 (died) | 1 |
+| (a) open floor, hold, Musket | 6 | **6** | 0.4–0.7 | 7–18 | 3–7 % | 347–483 (died) | 1 |
+| (a) open floor, kite, auto weapon | 6 | **6** | 0.5–1.0 | 10–17 | 3–7 % | 396–518 (died) | 1 |
+| (d) open floor, kite, `weapons` Grenades then Musket | 3 | **3** | 0.3–1.0 | 5–16 | 1–7 % | ~450 (died; 1 hit a run from its own Grenade) | 1 |
 | prebuilt box on a pillar 13 up, feet-row windows, turret | 3 | 0 | 5 | 8–14 | 4–6 % | 0 | 0 |
 | prebuilt box raised 3, feet-row windows, turret | 3 | 0 | 5 | 9–11 | 2–5 % | 0 | 0 |
 | prebuilt box on the ground, feet-row windows | 3 | 0 | 5 | **0** (no line out) | 0 % | 0 | 0 |
 | **prebuilt box on the ground, middle-row windows, turret** | 3 | **0** | 20 | **139–156** | **63–67 %** | 475–819 (all from Pirate's Curses) | 1–3 |
-| BOT_BUILT_ROWS |
+| **(b) bot-built: `shelter` box `window: "sides"`, Musket turret** | 5 | **0** | 20 | **133–155** | **61–77 %** | 514–1194 (all from Pirate's Curses) | 2–4 |
+| (c) the same + Campfire and Heart Lantern buffs | 3 | 0 | 20 | 119–143 | 66–68 % | 1098–1845 (Curses) | 4–6 |
+| the same box, Platinum Bow + Unholy Arrows | 3 | 0 | 20 | 1–10 | 0–3 % | 0 | 0 |
 
+The (a) rows hold runs before and after the fixes (shooters first did not change the outcome). (c): the regeneration
+buffs made no difference (the damage is small and comes in bursts from the Curse). The bow fired almost nothing from
+the box (not investigated: use the Musket). Ammo: the bunker used **all 1800 Musket Balls in 20 game minutes**
+(~12 per kill: the windows' edges eat shots; ~7 per kill in the open).
 Before the fixes below, every bunker variant shot nothing at all (the line-of-sight test refused 1-tile windows) and a
 30 s `wait` inside a busy bunker never returned (630+ game s).
 
@@ -1274,21 +1281,23 @@ out); hiding inside an NPC house (protected tiles: no windows can be cut, and pi
 ## Pirate Invasion — the procedure
 
 1. **Prepare where it is safe** (deeper than ~70 tiles below the surface nothing spawns): at least 20 plain blocks
-   (Stone Block), a pickaxe, Musket + every Musket Ball (one full invasion costs ~2000 shots: carry the bow with
-   Hellfire/Unholy Arrows as the fallback), the healing potions. Then:
+   (Stone Block), a pickaxe, Musket + every Musket Ball (~12 balls per kill from the box: 1800 balls ≈ 150 kills ≈
+   75 % of a 180-point invasion; buy more from the Arms Dealer or craft Silver/Tungsten Bullets at an anvil if you
+   can; the bow does not work from the box), the healing potions. Then:
    `set_reflexes {"auto_defend": true, "weapon": "Musket", "ammo": "Musket Ball", "fallback_weapon": "Platinum Bow",
-   "quick_heal_threshold": 0.5, "emergency_item": "", "on_respawn": []}` (no Recall: it lands in the camp; no
+   "quick_heal_threshold": 0.5, "emergency_item": "", "on_respawn": []}` (fallback_weapon only matters once the
+   balls are gone; no Recall: it lands in the camp; no
    on_respawn walk: it walks into the camp).
 2. **Pick the bunker spot from what you have seen**: flat solid ground on the surface, **outside the protected area**
    (more than 20 tiles from the bed and the world spawn, not inside an NPC house: the windows are mined, and protected
    tiles can't be mined; `shelter` refuses there), with open ground on both sides (the windows look left and right).
 3. **Come up and build at once**: `move_to` the spot (arrive with full life), then immediately
-   `shelter {"mode": "box", "window": "sides", "item": "Stone Block"}` (8 blocks on flat ground, about BUILD_S game s;
+   `shelter {"mode": "box", "window": "sides", "item": "Stone Block"}` (8 blocks on flat ground, about 3–4 game s;
    auto-defend fights while it builds). `report.result.window` shows `side: "sides"`.
 4. **Turret**: `run_plan` of 40 × `wait {"seconds": 30}` (20 game minutes) with `stop_on: ["life_below:0.4"]`;
    the waits end on time even while auto-defend fires nonstop. Check `get_state worldEvents` (N % left), life and
    ammo between plans; `get_inventory` for Musket Balls (switch `weapon` to the bow when they run out).
-   About **7–8 kills per game minute: 73 % left ≈ 20–25 game minutes**.
+   About **7 kills per game minute (3–4 % progress a minute): 73 % left ≈ 20–25 game minutes** if the ammo lasts.
 5. **Pirate's Curse** (after a Captain dies; it passes the walls): auto-defend shoots it once it is inside or in line
    (it died in ~6 s in every run); the potions cover its hits. If life falls below 40 % with Potion Sickness on, stay in
    the box: everything else can't reach you.
