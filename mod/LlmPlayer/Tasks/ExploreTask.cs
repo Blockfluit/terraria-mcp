@@ -144,9 +144,12 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
     /// <summary>A column torches never go into (dig_shaft's rope column: a torch there breaks the rope).</summary>
     public int? NoTorchColumn { get; init; }
     public bool PreferBlocks { get; init; }
+    /// <summary>Cells its walks keep out of (<see cref="MoveToTask.NoGo"/>: explore_caves' avoided biomes and touched lava;
+    /// seen in an engine run, a tunnel down that met an unbreakable floor walked sideways into the avoided desert).</summary>
+    public CellMask? NoGo { get; init; }
 
     private MoveToTask Walk(TilePoint to, bool allowDig, int tolerance = 1) =>
-        new(to, allowDig: allowDig, tolerance: tolerance, name: "explore") { Budget = Budget, PreferBlocks = PreferBlocks, Failures = _walkFailures };
+        new(to, allowDig: allowDig, tolerance: tolerance, name: "explore") { Budget = Budget, PreferBlocks = PreferBlocks, Failures = _walkFailures, NoGo = NoGo };
 
     /// <summary>Moves that failed in any of this call's walks: later legs avoid them too (seen in game: each leg went back
     /// to the jump the last one got stuck at, five explore calls in a row).</summary>
@@ -927,7 +930,7 @@ public sealed class ExploreTask : IGameTask<GameCtx>, LlmPlayer.Inventory.IFullI
         _stallBest = Math.Max(_stallBest, _bestAlong);
         _leg = new MoveToTask(goal, allowDig: true, tolerance: ArrivalTolerance, name: "explore")
         {
-            Budget = Budget, PreferBlocks = PreferBlocks, DigToGoal = true, Failures = _walkFailures,
+            Budget = Budget, PreferBlocks = PreferBlocks, DigToGoal = true, Failures = _walkFailures, NoGo = NoGo,
         };
         _mode = "digging up";
         return GameTaskStatus.Running;

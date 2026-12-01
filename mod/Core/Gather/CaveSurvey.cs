@@ -1,4 +1,5 @@
 using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Nav;
 
 namespace LlmPlayer.Core.Gather;
 
@@ -81,8 +82,20 @@ public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius,
     /// frontier cells within the radius of one don't count.</summary>
     public IReadOnlyList<KeepAway> KeepAway { get; init; } = Array.Empty<KeepAway>();
 
+    /// <summary>Biome blocks of the biomes the caller avoids (<see cref="BiomeMask.For(IEnumerable{string})"/>): the
+    /// survey works out where those biomes lie (<see cref="BiomeMask.Build"/>, into <see cref="Avoided"/>).</summary>
+    public BiomeTile AvoidBiomes { get; init; }
+    /// <summary>The avoided biomes' cells (set by <see cref="CaveSurvey.Run"/>): no stand and no opening in them, and no
+    /// tunnel or relocation into them. Standing inside one (started there, or a walk crossed in), stands inside still
+    /// count (the walk out may end there) but openings inside don't: what is left leads out.</summary>
+    public CellMask? Avoided { get; init; }
+
+    private bool InAvoided(TilePoint c, bool stand) =>
+        Avoided is { } m && m.Contains(c) && !(stand && m.HasBody(Here.X, Here.Y));
+
     public bool InKeepAway(TilePoint c, bool stand = false)
     {
+        if (InAvoided(c, stand)) return true;
         foreach (var k in KeepAway)
         {
             if (CaveFrontier.Chebyshev(k.At, c) > k.Radius) continue;
@@ -133,8 +146,30 @@ public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius,
         return Memory.FrontierBlocked(c) || (Accept != null && !Accept(c));
     }
 
-    public bool TunnelTried(TunnelDir dir, TilePoint s) => Tried(TriedTunnels, dir, s) || Memory.TunnelBlocked(dir, s);
-    public bool RelocTried(TunnelDir dir, TilePoint s) => Tried(TriedRelocs, dir, s) || Memory.TunnelBlocked(dir, s);
+    public bool TunnelTried(TunnelDir dir, TilePoint s) => Tried(TriedTunnels, dir, s) || Memory.TunnelBlocked(dir, s)
+                                                            || IntoAvoided(dir, s, CaveTunnel.MaxTiles + CaveTunnel.LookBeyond);
+    public bool RelocTried(TunnelDir dir, TilePoint s) => Tried(TriedRelocs, dir, s) || Memory.TunnelBlocked(dir, s)
+                                                           || IntoAvoided(dir, s, CaveRelocate.MaxTravel);
+
+    /// <summary>A tunnel or relocation from <paramref name="s"/> that way starts in or crosses an avoided biome within
+    /// <paramref name="reach"/> tiles (as far as <see cref="Avoided"/> covers: past it nothing is known to avoid).
+    /// Seen in an engine run: a relocation started 50 tiles from a desert, ran 92 tiles toward it. One that starts inside
+    /// (the player is in the biome) counts once it has left it: it must leave within the reach and not come back.</summary>
+    private bool IntoAvoided(TunnelDir dir, TilePoint s, int reach)
+    {
+        if (Avoided is not { } m) return false;
+        var (dx, dy) = dir switch { TunnelDir.Down => (0, 1), TunnelDir.Left => (-1, 0), _ => (1, 0) };
+        bool left = !m.HasBody(s.X, s.Y);
+        for (int i = 0; i <= reach; i += 2)
+        {
+            int x = s.X + dx * i, y = s.Y + dy * i;
+            if (x < m.X0 || x >= m.X0 + m.Width || y < m.Y0 || y > m.Y0 + m.Height) break; // past what was worked out
+            bool inside = m.HasBody(x, y);
+            if (inside && left) return true;
+            if (!inside) left = true;
+        }
+        return !left;
+    }
 
     private static bool Tried(IReadOnlyList<(TilePoint Start, TunnelDir Dir)> list, TunnelDir dir, TilePoint s)
     {
@@ -146,7 +181,11 @@ public sealed record SurveyRequest(TilePoint Here, TilePoint Origin, int Radius,
 
 /// <summary>What <see cref="CaveSurvey.Run"/> found: the next walk (<see cref="Pick"/>), the nearest frontier to aim a
 /// torch at, and for a deep survey the tunnel and relocation decisions (null when not asked or over the limit).</summary>
-public sealed record SurveyResult(SurveyRequest Request, FrontierPick? Pick, TilePoint? Nearest, TunnelDecision? Tunnel, RelocateDecision? Reloc);
+public sealed record SurveyResult(SurveyRequest Request, FrontierPick? Pick, TilePoint? Nearest, TunnelDecision? Tunnel, RelocateDecision? Reloc)
+{
+    /// <summary>The avoided biomes' cells this survey worked out (<see cref="SurveyRequest.Avoided"/>), or null.</summary>
+    public CellMask? Avoided => Request.Avoided;
+}
 
 /// <summary>
 /// explore_caves' decision as one pure function over copied inputs (<see cref="SurveyRequest"/>), and the tile windows
@@ -196,6 +235,8 @@ public static class CaveSurvey
     /// <param name="relocGrid">The grid of <see cref="RelocStrips"/> (deep surveys); null: <paramref name="g"/>.</param>
     public static SurveyResult Run(ITileGrid g, SurveyRequest q, ITileGrid? relocGrid = null)
     {
+        if (q.AvoidBiomes != BiomeTile.None && q.Avoided == null)
+            q = q with { Avoided = BiomeMask.Build(g, Region(q.Origin, q.Radius), q.AvoidBiomes) };
         var (pick, nearest) = CaveFrontier.Survey(g, q.Here, q.Origin, q.Radius, q.StandRejected, q.PickPower,
             ignoreFrontier: q.FrontierIgnored, steer: q.Steer, pick: q.Pick);
         TunnelDecision? tunnel = null;

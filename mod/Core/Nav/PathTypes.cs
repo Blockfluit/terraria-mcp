@@ -71,7 +71,60 @@ public sealed record PathOptions(
     float StartLeftPx = 0f,
     float StartTopPx = 0f,
     IReadOnlyList<TileRect>? NoBuild = null,
-    float DigPenalty = 1f);
+    float DigPenalty = 1f,
+    CellMask? NoGo = null);
+
+/// <summary>
+/// A set of tiles over a window (<see cref="PathOptions.NoGo"/>: places a walk keeps out of — an avoided biome's cells,
+/// lava the caller already touched). A standing position is in it when its body's middle row (feet-left x or x+1, row
+/// y-1) is. Immutable once handed to a search (built on one thread, read on another).
+/// </summary>
+public sealed class CellMask
+{
+    public readonly int X0, Y0, Width, Height;
+    private readonly bool[] _bits;
+    public int Count { get; private set; }
+
+    public CellMask(int x0, int y0, int width, int height)
+    {
+        X0 = x0; Y0 = y0; Width = Math.Max(0, width); Height = Math.Max(0, height);
+        _bits = new bool[Width * Height];
+    }
+
+    public bool Contains(int x, int y)
+    {
+        int dx = x - X0, dy = y - Y0;
+        return dx >= 0 && dy >= 0 && dx < Width && dy < Height && _bits[dy * Width + dx];
+    }
+
+    public bool Contains(TilePoint p) => Contains(p.X, p.Y);
+
+    /// <summary>A body standing at feet-left (x, y) has its middle row in the mask.</summary>
+    public bool HasBody(int x, int y) => Contains(x, y - 1) || Contains(x + 1, y - 1);
+
+    public void Set(int x, int y)
+    {
+        int dx = x - X0, dy = y - Y0;
+        if (dx < 0 || dy < 0 || dx >= Width || dy >= Height || _bits[dy * Width + dx]) return;
+        _bits[dy * Width + dx] = true;
+        Count++;
+    }
+
+    /// <summary>A copy over the union of both windows with both sets of cells (either may be null).</summary>
+    public static CellMask? Union(CellMask? a, CellMask? b)
+    {
+        if (a == null || a.Count == 0) return b is { Count: > 0 } ? b : null;
+        if (b == null || b.Count == 0) return a;
+        int x0 = Math.Min(a.X0, b.X0), y0 = Math.Min(a.Y0, b.Y0);
+        int x1 = Math.Max(a.X0 + a.Width, b.X0 + b.Width), y1 = Math.Max(a.Y0 + a.Height, b.Y0 + b.Height);
+        var m = new CellMask(x0, y0, x1 - x0, y1 - y0);
+        foreach (var src in new[] { a, b })
+            for (int y = 0; y < src.Height; y++)
+                for (int x = 0; x < src.Width; x++)
+                    if (src._bits[y * src.Width + x]) m.Set(src.X0 + x, src.Y0 + y);
+        return m;
+    }
+}
 
 /// <summary>A tile rectangle (inclusive). <see cref="PathOptions.NoBuild"/>: no platform or block is ever placed in
 /// one (a hellevator column: whatever is left inside it stops every later fall).</summary>

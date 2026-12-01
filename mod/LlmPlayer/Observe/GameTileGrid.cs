@@ -174,8 +174,9 @@ public sealed class GameTileGrid : ITileGrid
                 bool falling = TileID.Sets.Falling[type];
                 return TileClass.IsOre(type)
                     ? new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, OreGlyphs.For(type), TileClass.Name(type),
-                        Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot, Falling: falling)
-                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot, Falling: falling);
+                        Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot, Falling: falling, Biome: BiomeTiles.Of(type))
+                    : new TileInfo(TileKind.Solid, PickPower(type, x, y, tile), prot, Slope: slope, HalfBlock: half, LavaSource: lavaSource, Hot: hot, Falling: falling,
+                        Biome: BiomeTiles.Of(type));
             }
             // Non-solid decoration (plants, torches, vines): passable; falls through to the liquid check.
         }

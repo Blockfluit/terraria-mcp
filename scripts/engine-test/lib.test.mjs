@@ -48,6 +48,10 @@ test("check passes and reports each failure", () => {
   assert.equal(check({ min_breath_pct: ">=40" }, { ...seen, minBreathPct: 25, minBreathAt: { x: 4, y: -3 } }).length, 1);
   assert.deepEqual(check({ life_below: 100 }, seen), []);
   assert.equal(check({ life_below: 80 }, seen).length, 1);
+  assert.deepEqual(check({ near: { x: 12, y: 40, tol_x: 3, tol_y: 40 } }, seen), []);
+  assert.equal(check({ near: { x: 20, y: 40, tol_x: 3, tol_y: 40 } }, seen).length, 1);
+  assert.deepEqual(check({ x_range: { max: 60 } }, { ...seen, minX: 5, maxX: 58 }), []);
+  assert.equal(check({ x_range: { max: 60 } }, { ...seen, minX: 5, maxX: 84 }).length, 1);
 });
 
 test("check moved and recent_contains", () => {

@@ -1960,6 +1960,10 @@ const TOOLS: ToolDef[] = [
       "a Dangersense Potion shows more); it never steps on a pressure plate or Land Mine, and its stands and openings keep 12 tiles away from visible Explosives (their blast; " +
       "any plate wired to them sets them off, also under an enemy) — walks may still pass closer. " +
       "avoid: biomes to keep out of (underground_desert, desert, jungle, corruption, crimson, hallow, snow, dungeon, glowing_mushroom, hive, underworld, meteorite, shimmer): on entering one it drops the walk, keeps 30 tiles away from that spot and goes elsewhere (result.avoided lists where); " +
+      "for desert/underground_desert (Hardened Sand, Sandstone), jungle (Mud, Jungle Grass), snow, corruption, crimson, hallow, dungeon and glowing_mushroom it also works out from the blocks you have seen where the biome lies, and no stand, opening, " +
+      "tunnel or relocation lies in or heads into it and no walk passes through it (a walk that starts inside leads out). " +
+      "Lava: a fall of more than 4 rows through or onto unseen tiles is never planned (it could end in an unseen lava lake); " +
+      "once the player touches lava, that lava and the openings near it are off limits for the rest of the call (result.hazards lists it as kind lava). " +
       "started inside one, it leads out: within 30 tiles of the start (and of each spot inside it on the way out) only openings leading out count (none deeper, none back toward where it started), and walks may cross the biome. " +
       "max_damage: fails with 'took N damage during this call …' once the life lost in this call reaches it (default 40% of max life; " +
       "0 = no limit) instead of wandering on — heal, leave or steer away, then call again. " +

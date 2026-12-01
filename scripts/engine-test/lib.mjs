@@ -153,9 +153,16 @@ export function check(expect = {}, seen) {
   if (expect.min_breath_pct !== undefined && !compare(expect.min_breath_pct, seen.minBreathPct ?? 100))
     f.push(`breath fell to ${Math.round(seen.minBreathPct)}%${seen.minBreathAt ? ` at (${seen.minBreathAt.x},${seen.minBreathAt.y}) (anchor-relative)` : ""}, expected ${expect.min_breath_pct}`);
   if (expect.near) {
-    const { x, y, tol = 1 } = expect.near;
+    // tol_x / tol_y: separate tolerances (e.g. "stayed on this side" whatever the depth).
+    const { x, y, tol = 1, tol_x = tol, tol_y = tol } = expect.near;
     const dx = Math.abs(state.x - x), dy = Math.abs(state.y - y);
-    if (dx > tol || dy > tol) f.push(`player at (${state.x},${state.y}), expected within ${tol} of (${x},${y})`);
+    if (dx > tol_x || dy > tol_y)
+      f.push(`player at (${state.x},${state.y}), expected within ${tol_x === tol_y ? tol_x : `${tol_x} x / ${tol_y} y`} of (${x},${y})`);
+  }
+  // x_range: {min?, max?}: the x the player stood at while the steps ran stayed within (sampled about every 2 game s).
+  if (expect.x_range && seen.maxX != null) {
+    const { min = -Infinity, max = Infinity } = expect.x_range;
+    if (seen.minX < min || seen.maxX > max) f.push(`player stood at x ${seen.minX}..${seen.maxX}, expected within ${min}..${max}`);
   }
   if (expect.moved) {
     // moved: {x, y, min}: the player ended at least `min` tiles (Chebyshev) from (x, y), e.g. out of a shelter.
