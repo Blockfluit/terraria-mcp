@@ -1,0 +1,155 @@
+// Generates the 139-wof-real-bridge* scenarios: the west end of instance 0's hellbridge (x2670-2960, the fair-vision
+// tiles after the lost Wall of Flesh fight: mod/Core.Tests/Fixtures/RealTerrain/wof_bridge_tip_real.txt) rebuilt inside
+// a Lihzahrd Brick shell at the real depth (148 rows above the world's bottom), extended eastward with a plain stone
+// bridge to the real arena's end. Scenario (0,0) = real (2670,2252): the bridge row is y 0, the tip stand (13,-1).
+// Not in the fixture, so assumed: an Ash ceiling from 4 rows above the fixture's top row (the fixture's top rows are the
+// ceiling's fringe), a lava sea under and west of it, the plain bridge east of x2960 with the same ceiling and sea.
+// Usage: node scripts/engine-test/gen-wof-real-bridge.mjs      (rewrites the 139-wof-real-bridge* scenario files)
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FIX = path.join(HERE, "../../mod/Core.Tests/Fixtures/RealTerrain/wof_bridge_tip_real.txt");
+const SRC = fs.readFileSync(FIX, "utf8").split("\n").filter((l) => l.length && !l.startsWith("# "));
+const W = SRC[0].length, H = SRC.length, OX = 2670, OY = 2252, TOP = 2236 - OY; // TOP = -16
+const X1 = -200, X2 = 1480, CEIL = TOP - 4, SHELL_TOP = -52, SEA = H + TOP, FLOOR = SEA + 14, SHELL_BOTTOM = FLOOR + 10;
+const ARENA = { x1: 2682 - OX, x2: 4087 - OX };
+
+/** The fixture rows with the repairs applied: [{x1,y1,x2,y2, glyph}] in real coordinates. */
+function rowsWith(repairs) {
+  const rows = SRC.map((r) => r.split(""));
+  for (const r of repairs)
+    for (let y = r.y1; y <= r.y2; y++)
+      for (let x = r.x1; x <= r.x2; x++)
+        if (rows[y - 2236]?.[x - OX] !== undefined) rows[y - 2236][x - OX] = r.glyph;
+  return rows.map((r) => r.join(""));
+}
+
+function terrain(rows) {
+  const t = [
+    { x1: X1 - 4, y1: SHELL_TOP - 3, x2: X2 + 4, y2: SHELL_TOP - 1, tile: "LihzahrdBrick" },
+    { x1: X1 - 4, y1: SHELL_BOTTOM + 1, x2: X2 + 4, y2: SHELL_BOTTOM + 3, tile: "LihzahrdBrick" },
+    { x1: X1 - 4, y1: SHELL_TOP, x2: X1 - 1, y2: SHELL_BOTTOM, tile: "LihzahrdBrick" },
+    { x1: X2 + 1, y1: SHELL_TOP, x2: X2 + 4, y2: SHELL_BOTTOM, tile: "LihzahrdBrick" },
+    { x1: X1, y1: SHELL_TOP, x2: X2, y2: SHELL_BOTTOM, clear: true },
+    { x1: X1, y1: SHELL_TOP, x2: X2, y2: CEIL, tile: "Ash" },
+    { x1: X1, y1: FLOOR, x2: X2, y2: SHELL_BOTTOM, tile: "Ash" },
+    // The sea: west of the fixture at its lava rows' height, east of it a little lower than the real pools.
+    { x1: X1, y1: SEA - 2, x2: -1, y2: FLOOR - 1, liquid: "lava" },
+    { x1: 0, y1: SEA, x2: W - 1, y2: FLOOR - 1, liquid: "lava" },
+    { x1: W, y1: 9, x2: X2, y2: FLOOR - 1, liquid: "lava" },
+    { x1: W, y1: 0, x2: ARENA.x2, y2: 0, tile: "Stone" },
+  ];
+  const kind = (c) => {
+    switch (c) {
+      case "#": case "P": case "|": return { tile: "Stone" };
+      case "=": return { tile: "Platforms" };
+      case "%": return { tile: "Hellstone" };
+      case "L": return { liquid: "lava" };
+      case "/": case "\\": case "_": case "r": case "q": return { tile: "Stone", shape: c };
+      default: return null;
+    }
+  };
+  for (let y = 0; y < H; y++) {
+    let x = 0;
+    while (x < W) {
+      const c = rows[y][x];
+      const k = kind(c);
+      if (!k) { x++; continue; }
+      let x2 = x;
+      while (x2 + 1 < W && rows[y][x2 + 1] === c) x2++;
+      t.push({ x1: x, y1: y + TOP, x2, y2: y + TOP, ...k });
+      x = x2 + 1;
+    }
+  }
+  // Under the fixture: what is solid in its bottom row goes on down to the floor (rock, not a floating crust).
+  const last = rows[H - 1];
+  for (let x = 0; x < W; x++) if ("#%/\\_rqP".includes(last[x])) t.push({ x1: x, y1: SEA, x2: x, y2: FLOOR - 1, tile: "Ash" });
+  return t;
+}
+
+const items = (beenades = 32, extra = []) => [
+  { name: "Musket" }, { name: "Platinum Bow" }, { name: "Bee Keeper" }, { name: "Light's Bane" }, { name: "Nightmare Pickaxe" },
+  { name: "Musket Ball", count: 775 }, { name: "Hellfire Arrow", count: 87 }, { name: "Jester's Arrow", count: 40 },
+  { name: "Wooden Arrow", count: 481 }, { name: "Beenade", count: beenades }, { name: "Lesser Healing Potion", count: 72 },
+  { name: "Bottled Honey", count: 6 }, { name: "Stone Block", count: 999 }, { name: "Healing Potion", count: 11 },
+  { name: "Guide Voodoo Doll" }, ...extra,
+];
+
+const attack = (weapon, over = {}) => ({
+  target: "boss", weapon, ammo: weapon === "Musket" ? "Musket Ball" : "auto", strategy: "auto", kill_minions: true,
+  heal_below: 0.75, retreat_below: 0, arena: ARENA, ...over,
+});
+
+/** Steps: the doll thrown west off the tip, then the fight. `first` = seconds of Musket before the Beenades (0: Musket only). */
+const steps = (first, over = {}, before = []) => [
+  { method: "move_to", params: { x: 13, y: -1, tolerance: 0 }, timeout_s: 30, stop_unless_succeeded: true },
+  { method: "dev_setup", params: { spawn: [{ npc: "Guide", x: 60, y: -1 }] }, wait: false },
+  { await: "time", timeout_s: 1 },
+  { method: "drop_item", params: { item: "Guide Voodoo Doll", direction: "left" }, wait: false },
+  { await: "boss_visible", timeout_s: 60 },
+  ...before,
+  ...(first > 0
+    ? [{ method: "attack", params: attack("Musket", over), run_s: first },
+       { method: "attack", params: attack("Beenade", over), run_s: 600, stop_when_done: true }]
+    : [{ method: "attack", params: attack("Musket", over), run_s: 600, stop_when_done: true }]),
+];
+
+const setup = (over = {}) => ({
+  x: 13, y: -1, clear_hostiles: true, clear_items: true, clear_inventory: true, clear_buffs: true, items: items(),
+  wear: ["Ancient Gold Helmet", "Ancient Shadow Scalemail", "Ancient Shadow Greaves", "Shackle", "Hermes Boots", "Aglet", "Cloud in a Bottle"],
+  hook: "Grappling Hook", life_max: 400, life: 400, god: false, hardmode: false, no_spawns: false,
+  despawn: ["Guide", "Wall of Flesh"],
+  // The player built this bridge and walked it more than once: its rows are on the map.
+  forget_map: true, reveal_map: { x1: 0, y1: -16, x2: ARENA.x2, y2: 8 }, ...over,
+});
+
+const obsidian = { buffs: [{ name: "Obsidian Skin", seconds: 240 }] };
+
+function scenario(name, why, repairs, variants) {
+  return {
+    name, why, anchor: { dx: -1530, above_bottom: 148 }, terrain: terrain(rowsWith(repairs)), setup: setup(), settle_s: 1,
+    steps: steps(0), expect: { alive: true },
+    bench_items: ["Musket Ball", "Beenade", "Healing Potion", "Lesser Healing Potion", "Bottled Honey"],
+    benchmark: { repeat: 5, variants },
+  };
+}
+
+const variants = [
+  { label: "as the real fight: Musket at once", steps: steps(0) },
+  { label: "Musket 20 s, then 32 Beenades", steps: steps(20) },
+  { label: "Musket 20 s, then 32 Beenades, Obsidian Skin", steps: steps(20), setup: obsidian },
+  // The first seconds: instance 0's attack started late (the first call failed "no boss is alive").
+  { label: "Musket 20 s, then 32 Beenades, attack 8 s late", steps: steps(20, {}, [{ await: "time", timeout_s: 8 }]) },
+  { label: "Musket 20 s, then 32 Beenades, first move_to 50 tiles east", steps: steps(20, {}, [{ method: "move_to", params: { x: 63, y: -1, tolerance: 2 }, timeout_s: 20 }]) },
+];
+
+/** The repairs for the real bridge (docs/bosses/wall-of-flesh.md, "The real bridge"): real coordinates. */
+export const REPAIRS = [
+  // The ruined house on the row at x2829-2853: its roof (row 2248) and everything down to the row, the blocked column
+  // x2842 and the block at (2844,2251) included.
+  { x1: 2826, y1: 2240, x2: 2856, y2: 2251, glyph: "." },
+  // The first house (x2757-2780): its floor 4 rows over the bridge row and the storey above it.
+  { x1: 2755, y1: 2240, x2: 2783, y2: 2251, glyph: "." },
+  // Single blocks standing on the row, and the hole and half block in it.
+  { x1: 2788, y1: 2251, x2: 2788, y2: 2251, glyph: "." },
+  { x1: 2862, y1: 2251, x2: 2862, y2: 2251, glyph: "." },
+  { x1: 2884, y1: 2251, x2: 2884, y2: 2251, glyph: "." },
+  { x1: 2948, y1: 2251, x2: 2948, y2: 2251, glyph: "." },
+  { x1: 2933, y1: 2252, x2: 2933, y2: 2252, glyph: "#" },
+  { x1: 2785, y1: 2252, x2: 2785, y2: 2252, glyph: "#" },
+];
+
+const out = (file, sc) => fs.writeFileSync(path.join(HERE, "scenarios", file), JSON.stringify(sc, null, 1) + "\n");
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  out("139-wof-real-bridge.json", scenario(
+    "wall of flesh on the REAL bridge tip (instance 0's lost fight): the doll at (2683,2251), ruined houses on the row",
+    "Instance 0 lost its first Wall of Flesh fight: the doll thrown at the bridge's west tip, attack Musket at once, ~0 damage in 40 s (7970/8000), caught at x~2840 only 160 tiles from the tip, dragged under the bridge into lava, dead. The fixture wof_bridge_tip_real (x2670-2960) shows why the clean test bridge never saw it: a ruined house stands ON the bridge row at x2829-2853 (roof 4 rows up, a solid column at x2842 on the row), another at x2757-2780, single blocks on the row. This scenario rebuilds that end (scenario (0,0) = real (2670,2252)) and runs the same calls with the exact kit, natural spawns on.",
+    [], variants));
+  out("139-wof-real-bridge-repaired.json", scenario(
+    "wall of flesh on the real bridge tip, REPAIRED: both ruined houses and the blocks on the row mined away, holes filled",
+    "The same scene as 139-wof-real-bridge with the repair list of docs/bosses/wall-of-flesh.md applied (the houses at x2755-2783 and x2826-2856 cleared from the row up, the single blocks at x2788/2862/2884/2948 removed, the hole at x2933 and the half block at x2785 filled): what the next real attempt looks like.",
+    REPAIRS, variants));
+}

@@ -48,6 +48,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       list_recipes: "Recipes craftable now, or every recipe for a named item.",
       check_housing: "Vanilla housing query for a room, plus residents, homeless NPCs and who could move in.",
       check_biome: "The game's jungle tile count here vs the threshold, and seen-tile counts along an arena (Queen Bee's enrage check).",
+      check_bridge: "Wall of Flesh pre-fight check of the bridge row: walls, blocks, low ceilings and gaps that stop the run or hide the wall.",
       get_boss_info: "Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated).",
       get_playbook: "Playbooks for multi-step jobs (e.g. hellevator): how players do it and the decision procedure with the tools.",
       get_metrics: "Your own play efficiency per task kind (slowdowns, stops, route switches, attack uptime, dodges, dead swings, drops left) with flags for the worst.",

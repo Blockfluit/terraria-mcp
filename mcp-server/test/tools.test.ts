@@ -55,7 +55,7 @@ describe("registerTools", () => {
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
-        "build_house", "check_housing", "shelter", "check_biome", "plant", "get_metrics",
+        "build_house", "check_housing", "shelter", "check_biome", "check_bridge", "plant", "get_metrics",
         "dig_column", "clear_column", "drain", "get_playbook",
         "run_plan", "edit_plan", "cancel_plan", "resume_plan", "get_plan",
       ].sort(),
@@ -940,6 +940,22 @@ describe("registerTools", () => {
       const res = await call(client, "build_house", {});
       expect(res.isError).toBe(true);
       expect(res.content[0].text).toContain("missing_item: Missing: Wood x12");
+    });
+
+    it("check_bridge is read-only, needs x1 and x2 (y optional) and forwards them", async () => {
+      const conn = new FakeConn(() => ({ clear: false, blocked: true, summary: "BLOCKED at x2842" }));
+      const client = await setup(conn);
+      const tool = (await client.listTools()).tools.find((t) => t.name === "check_bridge")!;
+      expect(tool.annotations?.readOnlyHint).toBe(true);
+      for (const word of ["low_ceiling", "mine_area", "SEEN", "blocked", "doll"]) expect(tool.description).toContain(word);
+      const res = await call(client, "check_bridge", { x1: 2682, x2: 4087, y: 2251 });
+      expect(JSON.parse(res.content[0].text).blocked).toBe(true);
+      await call(client, "check_bridge", { x1: 1, x2: 9 });
+      expect((await call(client, "check_bridge", { x1: 3 })).isError).toBe(true);
+      expect(conn.calls).toEqual([
+        { method: "check_bridge", params: { x1: 2682, x2: 4087, y: 2251 } },
+        { method: "check_bridge", params: { x1: 1, x2: 9 } },
+      ]);
     });
 
     it("check_biome is read-only, takes x1,x2 together (y optional) and forwards them", async () => {

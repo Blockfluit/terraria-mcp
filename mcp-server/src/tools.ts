@@ -1094,7 +1094,8 @@ const TOOLS: ToolDef[] = [
       "With set_reflexes auto_defend on, it pauses to shoot what comes in reach and to dodge incoming projectiles (Demon sickles), backing off the tip first; " +
       "knocked off over lava with a grappling hook equipped, a reflex hooks the bridge and climbs back (the task resumes); " +
       "in lava with lava immunity it wades out where a shore is in reach (blocks can't be placed into lava). " +
-      "report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?, tipRetreats?, misplaced, placedRunning (tiles placed while running)}." +
+      "report.result: {item, placed, remaining, skipped, skippedReasons, skippedTiles, supportPlaced, tunnelMined?, protectedAbove?, tipRetreats?, misplaced, placedRunning (tiles placed while running), corridorLeft? " +
+      "(clear_above: what still stands in the corridor)}." +
       COORDS +
       STARTS_TASK,
     shape: {
@@ -1106,9 +1107,10 @@ const TOOLS: ToolDef[] = [
       spacing: int().min(1).max(50).optional().describe("Tiles between rows (upward), default 8"),
       clear_above: int()
         .min(0)
-        .max(4)
+        .max(6)
         .optional()
-        .describe("Single row only: tunnel through terrain standing on the row: mine the known blocks in this many rows above it (3 = room for the body) before building each column, and replace hot row tiles (hellstone) with the item; " +
+        .describe("Single row only: tunnel through terrain standing on the row: mine the known blocks in this many rows above it (3 = room for the body, 6 = room to jump: use 6 for the hellbridge) before building each column, and replace hot row tiles (hellstone) with the item; " +
+          "when the row is done one more pass clears what is left over the whole x1..x2 (stretches whose row already existed), and result.corridorLeft / the reason's CORRIDOR NOT CLEAR lists what could not be cleared (protected tiles: doors, furniture); " +
           "for a Wall of Flesh hellbridge you can run along without stopping. " +
           "Default 0"),
       tip_guard: z
@@ -1221,6 +1223,30 @@ const TOOLS: ToolDef[] = [
     readOnly: true,
     check: (a) => ((a.x1 === undefined) === (a.x2 === undefined) ? undefined : "give both x1 and x2, or neither"),
   },
+  {
+    name: "check_bridge",
+    description:
+      "Wall of Flesh pre-fight check: is the bridge row x1..x2 (standing row y, default yours) clear to run and shoot along? " +
+      "The fight runs flat out along one row and shoots back along it at a wall whose mouth is at the row's height; " +
+      "instance 0 lost its first fight to a ruined house standing ON the bridge row 150 tiles from the summon spot (a solid column on the row under a roof 4 rows up: the run stopped there, the wall arrived 9 s later) after walls and single blocks on the row had hidden the wall from every shot. " +
+      "Returns {y, x1, x2, clear, blocked, obstacles [{kind, x1, x2, rows?, blocks, protected? " +
+      "(a tile of it is protected: no tool mines it), object? " +
+      "(furniture or a chandelier sits in the row there)}], unseenColumns?, unseenFrom?, summary}. " +
+      "Kinds: wall (solid in the body's height: the run stops; " +
+      "blocks: true), block (one block standing on the row: stepped over, but it hides the wall from shots), " +
+      "low_ceiling (rows = free rows over the floor, fewer than the 6 a dodge jump needs: a building or rock the bridge was tunnelled through), " +
+      "gap (no floor; 2+ wide blocks the run), platform (a platform floor: lasers from below pass). " +
+      "Only tiles you have SEEN count (unseenColumns: walk the bridge once, then check again). " +
+      "Fix everything it lists before throwing the doll: mine_area {x1, y1: y-5, x2, y2: y} over each stretch (a protected leftover such as a door: inspect it, open or remove it by hand), fill gaps with place / build_platforms item \"Stone Block\", " +
+      "then check again until clear is true. " +
+      "attack reports the same at the fight's start (recent event 'attack: BRIDGE row ...') and walks round a blocking obstacle (progress OBSTACLE on the bridge row), which costs seconds the wall uses.",
+    shape: {
+      x1: tileX().describe("One end of the bridge"),
+      x2: tileX().describe("The other end, at most 3000 away"),
+      y: tileY().optional().describe("The standing (feet) row on the bridge: one above the bridge's blocks; default the player's"),
+    },
+    readOnly: true,
+  },
 
   // Combat
   {
@@ -1283,7 +1309,10 @@ const TOOLS: ToolDef[] = [
       "default scan 1500 each way): it runs ahead when the gap shrinks (sooner the faster the wall is), stands and shoots an eye (defense 0, else the mouth) when the gap is wide again (kite: walks back toward it instead of standing), never steps toward it while dodging, " +
       "leads with the wall's motion; progress shows the gap, the bridge left and END OF THE BRIDGE (and ON PLATFORMS: build the bridge of blocks, e.g. " +
       "Stone Block; eye lasers from below pass through platforms, benchmarked 4/6 kills vs 11/12 and ~200 more tiles used); " +
-      "result.travelledTiles. The Destroyer (target \"boss\" = its head; " +
+      "result.travelledTiles. The bridge row must be clear (check_bridge before the doll is thrown): at the start a recent event 'attack: BRIDGE row ...' lists walls, blocks, low ceilings and gaps seen ahead on it; " +
+      "something the run can't pass within 30 tiles ahead is walked round at once (dug through or climbed over; " +
+      "progress OBSTACLE on the bridge row), as is a run that got stuck. " +
+      "The Destroyer (target \"boss\" = its head; " +
       "it counts as seen while any segment is on screen): every shot goes at the visible segment worth most (head defense 0, body 30, tail 35; " +
       "nearer and more neighbours for piercing arrows), led by the segment's seen motion; " +
       "the Daedalus Stormbow's arrows are led from where its volleys start (high above the target), so it needs no line of sight; " +

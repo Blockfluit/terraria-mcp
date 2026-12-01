@@ -39,6 +39,51 @@ public static class ObserveCommands
             return JungleCheck.Read(Main.LocalPlayer, x1, x2, Opt("y"));
         }, isAction: false);
 
+        // Wall of Flesh pre-fight check: what stops or hides the run along the bridge row x1..x2 (standing row y, default
+        // the player's), from the tiles seen so far (Core BridgeCheck).
+        CommandRouter.Register("check_bridge", p =>
+        {
+            int x1 = Params.Int(p, "x1"), x2 = Params.Int(p, "x2");
+            if (Math.Abs(x2 - x1) > 3000) throw new CommandError(ErrorCodes.BadParams, "the bridge is at most 3000 wide");
+            var player = Main.LocalPlayer;
+            int y = Params.Has(p, "y") ? Params.Int(p, "y") : StateReader.StandingTile(player).Y;
+            var found = Core.Combat.BridgeCheck.Scan(new GameTileGrid(player), y, Math.Min(x1, x2), Math.Max(x1, x2));
+            string? text = Core.Combat.BridgeCheck.Describe(found, y, out int? seenTo);
+            var shown = found.Where(o => o.Kind != Core.Combat.BridgeIssue.Unknown).ToList();
+            int unseen = found.Where(o => o.Kind == Core.Combat.BridgeIssue.Unknown).Sum(o => o.X2 - o.X1 + 1);
+            return new
+            {
+                Y = y,
+                X1 = Math.Min(x1, x2),
+                X2 = Math.Max(x1, x2),
+                Clear = shown.Count == 0 && unseen == 0,
+                Blocked = shown.Any(o => o.Blocks),
+                Obstacles = shown.Take(60).Select(o => new
+                {
+                    Kind = o.Kind switch
+                    {
+                        Core.Combat.BridgeIssue.Wall => "wall",
+                        Core.Combat.BridgeIssue.Block => "block",
+                        Core.Combat.BridgeIssue.LowCeiling => "low_ceiling",
+                        Core.Combat.BridgeIssue.Gap => "gap",
+                        _ => "platform",
+                    },
+                    o.X1,
+                    o.X2,
+                    Rows = o.Rows > 0 ? o.Rows : (int?)null,
+                    o.Blocks,
+                    Protected = o.Protected ? true : (bool?)null,
+                    Object = o.Object ? true : (bool?)null,
+                }).ToList(),
+                More = shown.Count > 60 ? shown.Count - 60 : (int?)null,
+                UnseenColumns = unseen > 0 ? unseen : (int?)null,
+                UnseenFrom = seenTo,
+                Summary = (text ?? (unseen == 0 ? $"clear: nothing on row y{y} from x{Math.Min(x1, x2)} to x{Math.Max(x1, x2)} stops the run, hides the wall or lowers the ceiling"
+                              : "nothing wrong in the columns seen so far"))
+                          + (unseen > 0 ? $"; {unseen} columns not seen yet (from x{seenTo}): walk the bridge once and check again" : ""),
+            };
+        }, isAction: false);
+
         // Open or close a door in interaction reach, like a right-click (vanilla WorldGen.OpenDoor/CloseDoor path).
         CommandRouter.Register("door", p =>
         {

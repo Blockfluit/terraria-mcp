@@ -19,7 +19,8 @@ public sealed record BuildResult(string Item, int Placed, int Remaining, int Ski
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ProtectedAbove = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? TipRetreats = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? GuardsPlaced = null,
-    int Misplaced = 0, int PlacedRunning = 0);
+    int Misplaced = 0, int PlacedRunning = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? CorridorLeft = null);
 
 /// <summary>
 /// build_platforms: place one or more horizontal rows of platforms (or blocks) — bridges, floors, stairs-free
@@ -86,6 +87,11 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     /// under way, the last column cleared, and how many tiles were mined.</summary>
     private readonly int _clearAbove;
     private MineTask? _clear;
+    /// <summary>clear_above: the sweep over the whole span once the row is built (<see cref="BridgeCorridor.Leftover"/>),
+    /// and what it could not clear (protected tiles, tiles the mining gave up on), for the result.</summary>
+    private MineTask? _sweep;
+    private bool _swept;
+    private string? _corridorLeft;
     private int? _lastClearedX;
     private int _cleared;
     private readonly HashSet<TilePoint> _protectedAbove = new();
@@ -145,7 +151,7 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     public object? Result => new BuildResult(_itemName, _placed, Math.Max(0, _total - _placed - _skips.Count), _skips.Count,
         _skips.ByReason, _skips.Examples, _supportPlaced, _clearAbove > 0 ? _cleared : null,
         _protectedAbove.Count > 0 ? _protectedAbove.Count : null, _tipRetreats > 0 ? _tipRetreats : null,
-        _guardsPlaced > 0 ? _guardsPlaced : null, _misplaced.Count, _flowPlaced);
+        _guardsPlaced > 0 ? _guardsPlaced : null, _misplaced.Count, _flowPlaced, _corridorLeft);
 
     /// <param name="anyPlatform">Use any platform item (the first found) rather than only <paramref name="itemType"/>.</param>
     /// <param name="clearAbove">Tunnel through: mine the known terrain in this many rows above the (single) row before
@@ -217,7 +223,9 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
                         : $"nothing to attach to: none of the row's {_cutOff} open tiles touches a block, platform or wall")
                         + $" (you are at ({fx},{fy}); knocked off the bridge?): " + Summary("stopped"));
                 }
-                return Finish(ctx, GameTaskStatus.Succeeded, Summary("done"));
+                if (_clearAbove > 0 && SweepCorridor(ctx) is { } sweeping) return sweeping;
+                return Finish(ctx, GameTaskStatus.Succeeded, Summary("done")
+                    + (_corridorLeft != null ? $"; CORRIDOR NOT CLEAR: {_corridorLeft}" : ""));
             }
             var t = _target!.Value;
 
@@ -452,6 +460,8 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
     {
         _clear?.OnCancel(ctx);
         _clear = null;
+        _sweep?.OnCancel(ctx);
+        _sweep = null;
         _unguard?.OnCancel(ctx);
         _unguard = null;
         _move?.OnCancel(ctx);
@@ -494,6 +504,46 @@ public sealed class BuildPlatformsTask : IGameTask<GameCtx>
         _clear = new MineTask(mine, Name, noBuildZones: AboveZone());
         Progress = $"placed {_placed}/{_total}, tunnelling {mine.Count} tiles";
         return GameTaskStatus.Running;
+    }
+
+    /// <summary>
+    /// clear_above, after the last tile: one mining pass over everything still standing in the corridor of the whole span
+    /// (the build only clears the columns it builds past: stretches whose row already existed kept walls and bumps), then
+    /// the report of what is left (protected tiles are never touched). Returns Running while the pass goes on.
+    /// </summary>
+    private GameTaskStatus? SweepCorridor(GameCtx ctx)
+    {
+        int rowY = _rowYs[0];
+        if (_sweep != null)
+        {
+            var st = _sweep.Tick(ctx);
+            Progress = $"placed {_placed}/{_total}, clearing the corridor ({_sweep.Progress})";
+            if (st == GameTaskStatus.Running) return GameTaskStatus.Running;
+            _sweep = null;
+            ControlState.Pending = default;
+        }
+        else if (!_swept)
+        {
+            _swept = true;
+            var todo = BridgeCorridor.Leftover(ctx.Grid, _x1, _x2, rowY, _clearAbove).Mine;
+            if (todo.Count > 0)
+            {
+                _move?.OnCancel(ctx);
+                _move = null;
+                _sweep = new MineTask(todo, Name, noBuildZones: AboveZone());
+                Progress = $"placed {_placed}/{_total}, clearing {todo.Count} tiles left in the corridor";
+                return GameTaskStatus.Running;
+            }
+        }
+        var left = BridgeCorridor.Leftover(ctx.Grid, _x1, _x2, rowY, _clearAbove);
+        foreach (var pt in left.Protected) _protectedAbove.Add(pt);
+        var parts = new List<string>();
+        if (left.Protected.Count > 0)
+            parts.Add($"protected (a door, furniture or a block holding one up: inspect, then open / remove by hand) at {BridgeCorridor.Ranges(left.Protected)}");
+        if (left.Mine.Count > 0) parts.Add($"not mined (out of reach or too hard for the pickaxe) at {BridgeCorridor.Ranges(left.Mine)}");
+        _corridorLeft = parts.Count > 0
+            ? $"rows y{rowY - _clearAbove}-{rowY - 1} still hold {string.Join("; ", parts)} (x (tiles); check_bridge lists what stops a run)" : null;
+        return null;
     }
 
     /// <summary>Hot to stand on without fire immunity (hellstone, meteorite): replaced by the bridge item.</summary>
