@@ -103,7 +103,11 @@ Trade-offs and what to verify in game (the agent could not run the game):
   `get_state.biome` in both modes.
 - `minimal`/`off` save GPU and the draw CPU time, the biggest part of a frame; lighting stays (it is needed).
 - Smaller windows (`--res`) light fewer tiles but also shrink the screen rectangle, i.e. what fair vision sees.
-  Keep the main game's resolution for vision-dependent tests. Retro/Trippy lighting is cheaper but gives different
+  Keep the main game's resolution for vision-dependent tests (instance.sh copies it from instance 0's config by default
+  and logs `screen WxH`; until 2026-12 that read failed and every instance ran at 1920x1080 = 120 tiles across, while
+  instance 0's 1363x1360 window shows 75: see the forced minimum zoom below). Fair vision (`Visibility.Screen`) is the
+  window divided by the game zoom (vanilla forces zoom >= max(1, w/1920, h/1200): 1360/1200 = 1.133 there), centred on
+  the camera; `dev_status.view` shows the window, zoom and tiles across. Retro/Trippy lighting is cheaper but gives different
   brightness than instance 0's Color mode, so test results wouldn't carry over; kept at Color.
 - `--no-audio` launches with `SDL_AUDIODRIVER=dummy` (SDL's null audio device, which FNA/FAudio open through SDL);
   opt-in until it has been tried once.
@@ -207,6 +211,10 @@ client anyway, which is what a test instance with `render off` is.
 - `unreveal_map: {x1, y1, x2, y2}`: take that rectangle off the vanilla map again (after `reveal_map`); what the session
   remembers having seen (`SeenTiles`: get_map, find, inspect, explore_caves reports) stays. For "seen before, not in view"
   targets that never got onto the map (scenarios `112`, `113-loot-chest-seen-before-walled-in`).
+- `screen: {width, height, zoom?}`: fair vision assumes a window of that size (and zoom setting 1..2) instead of this
+  instance's own, e.g. instance 0's `{width: 1363, height: 1360}` (scenario `140-wof-real-bridge-real-screen`); `"window"`
+  (the engine runner's default for every scenario) goes back to the instance's window. Only smaller than the real window
+  is exact (the headless light pass covers the real window). The reply's `viewTilesAcross` says what it sees.
 - It cancels the running task first and returns `{tilesChanged, tilesFailed?, items, spawned, bosses, buffs, god,
   position, life}`.
 

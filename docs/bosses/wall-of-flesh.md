@@ -8,7 +8,9 @@ Underworld was looked at.
 
 ## TL;DR
 
-**Current plan: [Plan with the real kit](#plan-with-the-real-kit)** (400 life, Hermes Boots, 32 Beenades). The points below
+**Current plan: [Plan now](#plan-now-replaces-step-5-below)** (one `attack` with `weapons: [Beenade, Grenade, Musket]`;
+measured at instance 0's real window size, which earlier benchmarks were not: see
+[the second real fight](#the-second-real-fight-the-wall-out-of-sight-2026-12-and-the-plan-since)). The points below
 are the earlier 200-life measurements. **The first real fight was lost to the bridge itself** (a ruined house on the
 row): read [The real bridge](#the-real-bridge-the-lost-fight-and-the-pre-fight-check) and run `check_bridge` first.
 
@@ -41,6 +43,76 @@ row): read [The real bridge](#the-real-bridge-the-lost-fight-and-the-pre-fight-c
   0 deaths in 12 single-piece runs; Calm cut a piece's damage from ~250 to ~66 and its time by a third.
 
 ## Plan with the real kit
+
+### The second real fight: the wall out of sight (2026-12), and the plan since
+
+Lost at 23% on the repaired bridge. **Root causes** (engine scenario `140-wof-real-bridge-real-screen`, the repaired
+real bridge, natural spawns on):
+
+1. **The engine never saw what instance 0 sees.** Instance 0's window is 1363x1360 (client.log "Device Created ...
+   Width: 1363, Height: 1360"); vanilla forces zoom >= max(1, w/1920, h/1200) = 1.133 there, so the world view is ~1203
+   px = **75 tiles across, ±37.6 from the player**. `scripts/instance.sh` meant to copy that size to the dev instances,
+   but its config read was a Python syntax error, so **every dev instance ran at 1920x1080 = 120 tiles (±60)**, and
+   fair vision ignored the zoom as well (±42.6 + 4 in instance 0). Every Wall benchmark before this one saw the wall at
+   44-60 tiles; the real player didn't.
+2. **The runner ran the wall off the screen**: keep_distance 44 + a second of the wall's travel + the band = it ran
+   until the gap was ~58, far outside ±42; out of sight it kept running by the carried sighting. Real: ~80 s, 0 shots,
+   ~450 tiles of bridge burnt. Old code at the real window size (5 runs, Musket only): **0/5, the wall at 93-99%,
+   dead at the bridge's end after 1381-1421 tiles** (that is the real failure); Musket 20 s then Beenades: the second
+   `attack` failed every time, see 3.
+3. **Weapon switches failed "no boss is alive"**: `attack {target: "boss"}` only accepted a Wall of Flesh that was on
+   screen, and it rarely was (2.). Retrying cost seconds per switch and ~6 s after the throw.
+4. The bot was cornered at the arena's east end and The Tongue dragged it over lava: a consequence of 1-3 (with the
+   wall at 23% after 1400 tiles there was no bridge left).
+
+**Fixed**: fair vision is the window divided by the game zoom (`Visibility.Screen`, Core `ViewMath`; `dev_status.view`
+shows it); instance.sh copies instance 0's size again (it logs `screen WxH`); `dev_setup screen {width, height}` pins it
+for a scenario. The runner (`WallRunner.Plan` sight) caps the gap to what is on screen on the wall's side, stops
+running before the slide would carry the wall off it, and while the wall is out of sight it waits for it (unless the
+carried sighting is within 16 tiles). `attack` takes an unseen Wall of Flesh (stands ready until it shows; the last
+sighting is shared between attacks). New `attack weapons: [{weapon, ammo?}, ...]`: each one until it is gone or out of
+its ammo, then the next, no LLM call. Grenades are allowed as weapons (they don't break tiles). `set_reflexes
+reserve_ammo` accepts thrown weapons (Beenade, Grenade): auto-defend never throws them. `result.outOfSightS` reports
+the seconds the wall was out of view (now 0-9 s per fight, mostly the first seconds).
+
+**Measured at the real window size** (5 runs a row, the repaired real bridge x2682-4087 = 1405 tiles, 1400 Musket
+Balls, 400 life, no buff potion; bridge used counts from the tip):
+
+| Flow | Kills | Kill time s | Bridge used | Damage taken | Potions | Musket Balls |
+|---|---|---|---|---|---|---|
+| OLD code, Musket only (the real failure) | **0/5** (93-99% left, dead at the end) | - | 1381-1421 | 290-606 | 1.4 | ~110 |
+| (a) Musket 20 s, then 32 Beenades (two attacks) | 5/5 | ~126 | ~900-1040 * | 384 | 1.2 | 200 |
+| (b) `weapon: "Beenade"` from the start (fallback) | 5/5 | 95 | 709-857 | 293 | 1.0 | 145 |
+| **(c) `weapons: [Beenade, Musket]`, 32 Beenades** | **5/5** | **84** | **617-756** | **233** | 0.8 | 125 |
+| (d) Musket only | 4/5 (1 dead at the bridge's end, 1% left) | 195 | 1310-1434 | 565 | 1.6 | 336 |
+| (e) `weapons: [Platinum Bow + 152 Hellfire, Musket]` | 5/5 | 189 | 1297-1396 | 469 | 1.2 | 200 + 152 arrows |
+| **(f) `weapons: [Beenade, Musket]`, 19 Beenades** | **5/5** | 110 | 846-985 | 408 | 1.2 | 180 |
+| (f2) the same, 16 Beenades | 4/5 (1 dead at 2% left, 951 tiles) | 121 | 851-1054 | 497 | 1.6 | 199 |
+| (g) `weapons: [Grenade, Musket]`, 40 Grenades | 5/5 | 141 | 1018-1095 | 430 | 1.8 | 191 |
+| **(h) `weapons: [Beenade, Grenade, Musket]`, 19 + 40** | **5/5** | **98** | **747-947** | 347 | 1.0 | 106 |
+
+\* (a): the second attack's own travel was 803-922; the first 20 s add ~100.
+
+- **Beenades first now**: the wall is no longer thrown at over the lava far beyond the tip (the run waits until it is
+  in view, ~40 tiles), so the bees land; Beenades first beats Musket-first by ~20 s and ~150 tiles.
+- **Without Beenades the bridge is too short**: Musket only needs 1310-1434 of the 1405 tiles (1 of 5 died at the
+  end, as the real fight did); Hellfire Arrows first is no better. 40 Grenades alone win with ~300 tiles to spare.
+- **How many Beenades**: 19 (one Queen Bee's Bee Wax) won 5/5 with 420+ tiles to spare; 16 won 4/5. **19 Beenades + the
+  40 Grenades** is as good as 32 Beenades.
+
+### Plan now (replaces step 5 below)
+
+```json
+set_reflexes {"reserve_ammo": ["Beenade", "Grenade"]}
+drop_item {"item": "Guide Voodoo Doll", "direction": "left"}
+attack {"target": "boss", "weapons": [{"weapon": "Beenade"}, {"weapon": "Grenade"}, {"weapon": "Musket", "ammo": "Musket Ball"}],
+        "strategy": "auto", "kill_minions": true, "heal_below": 0.75, "retreat_below": 0, "arena": {"x1": 2682, "x2": 4087}}
+wait_for_task {"timeout_s": 300}
+```
+
+`attack` right after the throw (the wall needs 1-3 s to appear: a "no boss is alive" then means wait 1 s and attack
+again; once it is listed, attack accepts it out of view and stands ready). No second attack, no keep_distance. Carry
+whatever Beenades there are (19+), the 40 Grenades and 300+ Musket Balls. With 0 Beenades: Grenades + Musket (g).
 
 Measured in test instance 1 with the character as it is after Queen Bee: 400 life, 18 defense (Ancient Gold Helmet,
 Ancient Shadow Scalemail + Greaves), Shackle, Hermes Boots, Aglet, Cloud in a Bottle, Grappling Hook; Musket,

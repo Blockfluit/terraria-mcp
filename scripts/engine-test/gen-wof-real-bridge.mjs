@@ -206,6 +206,7 @@ function sightScenario() {
       v("(f) weapons list: 19 Beenades, then Musket", [[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]], kit({ beenades: 19 })),
       v("(f2) weapons list: 16 Beenades, then Musket", [[listAttack([{ weapon: "Beenade" }, MUSKET]), 0]], kit({ beenades: 16 })),
       v("(g) weapons list: 40 Grenades, then Musket", [[listAttack([{ weapon: "Grenade" }, MUSKET]), 0]], kit({ grenades: 40 })),
+      v("(h) weapons list: 19 Beenades, 40 Grenades, then Musket", [[listAttack([{ weapon: "Beenade" }, { weapon: "Grenade" }, MUSKET]), 0]], kit({ beenades: 19, grenades: 40 })),
     ],
   };
   return sc;
