@@ -202,6 +202,7 @@ client anyway, which is what a test instance with `render off` is.
   `boss: "Moon Lord"` (the Celestial Sigil's 12 s countdown). The reply's `lunar` shows the event's counters.
 - `life_max: 200`: the character's base max life (sets the consumed Life Crystals/Fruit, 100..500), e.g. the real
   character's, before `life`.
+- `mana_max: 60` / `mana: 5`: the base max mana (sets the consumed Mana Crystals, 20..200) and the mana now.
 - `forget_map: true`: forget what the player knows — the whole revealed map, explore/explore_caves memory (failed
   walks, shafts, tunnels) and travel trails — so a scenario about something found on the way (a dark water pocket
   under a shaft) or a discovery benchmark doesn't start with an earlier run's knowledge of the same spot.

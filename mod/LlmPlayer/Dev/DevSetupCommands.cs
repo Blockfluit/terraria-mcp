@@ -304,6 +304,16 @@ public static class DevSetupCommands
         }
         if (Params.Has(p, "life"))
             pl.statLife = Math.Clamp(Params.Int(p, "life"), 1, pl.statLifeMax2);
+        // mana_max: the base max mana (Mana Crystals, +20 each from 20, max 9); mana: the mana now.
+        if (Params.Has(p, "mana_max"))
+        {
+            pl.ConsumedManaCrystals = Math.Clamp((Params.Int(p, "mana_max") - 20) / 20, 0, Player.ManaCrystalMax);
+            pl.statManaMax = 20 + 20 * pl.ConsumedManaCrystals;
+            pl.statManaMax2 = pl.statManaMax;
+            pl.statMana = Math.Min(pl.statMana, pl.statManaMax2);
+        }
+        if (Params.Has(p, "mana"))
+            pl.statMana = Math.Clamp(Params.Int(p, "mana"), 0, pl.statManaMax2);
         if (Params.Bool(p, "clear_buffs", false))
             for (int i = 0; i < pl.buffType.Length; i++)
                 if (pl.buffType[i] > 0) pl.DelBuff(i--);

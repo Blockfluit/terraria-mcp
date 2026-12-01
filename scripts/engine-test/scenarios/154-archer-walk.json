@@ -1,0 +1,225 @@
+{
+ "name": "Skeleton Archer 32 tiles off, lit, while move_to walks left and back toward it (Hardmode, Musket auto-defend, 400 life)",
+ "why": "instance 0 (Hardmode): two deaths to Skeleton Archers: explore_caves at (4303,1537) took six Flaming Arrows (46-66) from an archer 23 tiles away and auto-defend never hit it ('under fire, nothing hit back'); archers also hit the bot on a rope descent. Expect the archer dies and less than 150 damage taken. Engine before -> after: killed 14-19 s after it was seen -> 3.8-4.4 s; damage 0 -> 0-52.",
+ "anchor": {
+  "dx": 2200,
+  "y": 250
+ },
+ "terrain": [
+  {
+   "x1": -42,
+   "y1": -30,
+   "x2": 42,
+   "y2": 20,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -40,
+   "y1": -28,
+   "x2": 40,
+   "y2": 18,
+   "clear": true
+  },
+  {
+   "x1": -40,
+   "y1": -28,
+   "x2": 40,
+   "y2": 18,
+   "wall": "Stone"
+  },
+  {
+   "x1": -40,
+   "y1": 1,
+   "x2": 40,
+   "y2": 18,
+   "tile": "Stone"
+  },
+  {
+   "x1": 17,
+   "y1": -7,
+   "x2": 27,
+   "y2": -7,
+   "tile": "Stone"
+  },
+  {
+   "x1": -27,
+   "y1": 1,
+   "x2": -17,
+   "y2": 5,
+   "clear": true
+  },
+  {
+   "x1": -27,
+   "y1": 1,
+   "x2": -17,
+   "y2": 5,
+   "wall": "Stone"
+  },
+  {
+   "x1": -6,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 0,
+   "y1": -5,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": -4,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Gold Chainmail",
+   "Gold Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "x": 0,
+  "y": 0
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "benchmark": {
+  "repeat": 3,
+  "step": 1,
+  "variants": [
+   {
+    "label": "same height lit 32 tiles (+32,0)",
+    "params": {
+     "spawn": [
+      {
+       "npc": "Skeleton Archer",
+       "x": 32,
+       "y": 0
+      }
+     ]
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 30,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 36,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 24,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 18,
+       "y1": -3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -3,
+       "tile": "Torches"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Skeleton Archer",
+      "x": 23,
+      "y": -8
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -30,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": 0
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 10
+   },
+   "timeout_s": 20
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 250
+ }
+}

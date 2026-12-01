@@ -98,6 +98,23 @@ public static class Reflexes
     private static Weapon? _weapon;
     private static WeaponLoadout _loadout = NewLoadout(null, null);
     private static Item? _defendWeapon, _defendAmmo, _defendFallback;
+    /// <summary>The defense of the last threat auto-defend fought, so its weapon is ranked by the damage that gets
+    /// through (a Musket's big hits beat fast weak ones against Hardmode armour).</summary>
+    private static int _threatDefense;
+    private static float _threatTiles;
+    private static uint _threatTilesTick;
+
+    /// <summary>How far the nearest hostile is (<see cref="CombatKit.NearestThreatTiles"/>), refreshed every 5 ticks:
+    /// auto-defend's auto weapon must reach it (a yoyo doesn't reach a Fire Imp shooting from 12 tiles; the Musket does).</summary>
+    private static float ThreatTiles(Player p)
+    {
+        if (_loadout.Auto && Main.GameUpdateCount - _threatTilesTick >= 5)
+        {
+            _threatTilesTick = Main.GameUpdateCount;
+            _threatTiles = CombatKit.NearestThreatTiles(p);
+        }
+        return _threatTiles;
+    }
 
     /// <summary>The weapon / ammo auto-defend uses (set_reflexes), null = auto (best weapon, vanilla ammo order).</summary>
     public static Item? DefendWeapon => _defendWeapon;
@@ -195,11 +212,12 @@ public static class Reflexes
         if (cfg.AutoDefend && (phase != TaskPhase.Busy || Burn.Active))
         {
             using var scan = Observe.Perf.Measure("reflex.defend_scan");
-            _weapon = _loadout.Tick(p, 0, applyAmmo: false);
+            _weapon = _loadout.Tick(p, _threatDefense, applyAmmo: false, ThreatTiles(p));
             if (_weapon != null)
             {
                 view = CombatKit.DefendScan(p, _weapon);
                 threat = view.Target;
+                if (threat != null) _threatDefense = threat.defense;
             }
             _scanTick = Main.GameUpdateCount;
             _scanView = view;
@@ -335,10 +353,12 @@ public static class Reflexes
         using (Observe.Perf.Measure("reflex.air_recovery")) recover = AirRecovery(p, task);
         if (!d.Defend)
         {
-            if (recover is not { } rd) return false;
+            if (recover is not { } rd) return IdleFire(p, phase, view, cfg.AutoDefend);
+            EndIdleFire(p);
             ControlState.Pending = new ControlIntent { Left = rd < 0, Right = rd > 0 };
             return true;
         }
+        EndIdleFire(p, defending: true);
 
         if (threat != null && (d.DefendStarted || threat.whoAmI != _targetId))
         {
@@ -410,6 +430,52 @@ public static class Reflexes
             $"(player ({px},{py}), move {CombatKit.MoveOf(n)}" + (task != null ? $", paused {task.Name})" : ")"));
     }
 
+    // ---- idle fire -------------------------------------------------------------------------------------------------
+
+    private static bool _idleFiring;
+
+    /// <summary>Times idle fire started (a hostile the defence doesn't engage, shot from where the player stands).</summary>
+    public static int IdleFireStarts { get; private set; }
+
+    /// <summary>
+    /// Idle (no task, <c>wait</c>) with a hostile the weapon can hit that the defence doesn't engage (it can't get at the
+    /// player: across a gap, on a roof, a wall spider on a shaft wall; or the stall guard released it): shoot it from
+    /// where the player stands, no movement. Seen in instance 0: "idle: attack uptime 0% (hittable 156 ticks, weapon
+    /// used 0)" in town with the Musket set, and engine scenario 153 counted 131-172 such ticks in 45 s.
+    /// </summary>
+    private static bool IdleFire(Player p, TaskPhase phase, CombatKit.DefendView view, bool autoDefend)
+    {
+        if (!autoDefend || phase != TaskPhase.Idle || view.Passing is not { active: true, life: > 0 } t || _weapon is not { } w)
+        {
+            // Let a shot in progress finish before the hand goes back.
+            if (_idleFiring && p.itemAnimation > 0) { ControlState.Pending = default; return true; }
+            EndIdleFire(p);
+            return false;
+        }
+        if (!_idleFiring)
+        {
+            IdleFireStarts++;
+            BridgeSystem.Emit(EventNames.Reflex, new { Kind = "idle_fire", Target = t.whoAmI, Name = t.GivenOrTypeName, Weapon = w.Item.Name });
+        }
+        _idleFiring = true;
+        bool ammoOk = _loadout.ApplyAmmo(p);
+        bool held = _lease.HoldItem(p, w.Item);
+        bool voodoo = CombatKit.VoodooHold(p, t, new Observe.GameTileGrid(p));
+        ControlState.Pending = CombatKit.Aim(default, p, w, t, fire: held && !voodoo && ammoOk, ref _lastUse, ballistics: DefendShots);
+        return true;
+    }
+
+    /// <summary>Idle fire is over: the hand and the ammo order go back (unless the defence takes over and keeps them).</summary>
+    private static void EndIdleFire(Player p, bool defending = false)
+    {
+        if (!_idleFiring) return;
+        _idleFiring = false;
+        _lastUse = false;
+        if (defending) return;
+        _loadout.Restore(p);
+        _lease.Restore(p);
+    }
+
     // ---- passing fire (move_to passing_fire) -------------------------------------------------------------------
 
     private static uint _scanTick = uint.MaxValue;
@@ -430,7 +496,7 @@ public static class Reflexes
         if (!LlmConfig.Current.AutoDefend) return null;
         if (_scanTick != Main.GameUpdateCount)
         {
-            _weapon = _loadout.Tick(p, 0, applyAmmo: false);
+            _weapon = _loadout.Tick(p, _threatDefense, applyAmmo: false, ThreatTiles(p));
             _scanView = _weapon != null ? CombatKit.DefendScan(p, _weapon) : default;
             _scanTick = Main.GameUpdateCount;
         }
@@ -1163,7 +1229,7 @@ public static class Reflexes
         if (threat == null && phase == TaskPhase.Busy)
         {
             // A Busy task (attack, use_item) skipped the scan; surfacing pauses it, so look now.
-            _weapon = _loadout.Tick(p, 0, applyAmmo: false);
+            _weapon = _loadout.Tick(p, _threatDefense, applyAmmo: false, ThreatTiles(p));
             if (_weapon != null) threat = CombatKit.DefendScan(p, _weapon).Target;
         }
         if (threat == null || _weapon is not { } w)
