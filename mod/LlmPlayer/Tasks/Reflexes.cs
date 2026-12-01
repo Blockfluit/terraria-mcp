@@ -1391,8 +1391,10 @@ public static class Reflexes
         // stays on it (neither by the grapple nor by the rope catch, which would grab a rope early and end the fall). Seen
         // in instance 0 (player session 15): the hook pulled the body back to the ledge each time move_to took its drop
         // there and the walk retried it, ~9 move_to calls for one descent. Off the trajectory (knocked aside, past the
-        // rope it was to grab, below the landing) the rescues judge as before.
-        if (MoveToTask.ActivePlannedFall is { } pf && pf.Covers(k)) return false;
+        // rope it was to grab, below the landing) the rescues judge as before. A planned rope grab is still a fall to
+        // catch (the rope catch grabs the same rope, engine 125-rope-gap-3-rope: the slide across a 3-row gap missed the
+        // rope below without it); FallRescueDecide keeps the hook out of it.
+        if (MoveToTask.ActivePlannedFall is { Why: not FallSafety.RopeGrab } pf && pf.Covers(k)) return false;
         var grid = new Observe.GameTileGrid(p);
         var phys = ProfileBuilderPhysics(p);
         float fallStartRow = RimGuard.FeetRowOfFallStart(p.fallStart, p.height);
@@ -1444,6 +1446,11 @@ public static class Reflexes
         // hook stays in. Seen in the engine (7-wide roped shaft mouth): the hook rescue pulled the falling body back to
         // the wall 56 times in a row ("stuck: no progress ... falling down the shaft").
         if (airborne && MoveToTask.ActiveShaftFall is { } sf && Math.Abs(p.Center.X / 16f - (sf.RopeCol + 0.5f)) <= 4f)
+            fatal = catchable = true;
+        // A walk off an edge onto a rope (move_to's planned rope grab, PlannedFall): the rope's, never the hook (the hook
+        // pulled the body back onto the ledge and the walk retried the grab: engine 141-fall-ledge-real-*, instance 0).
+        if (airborne && MoveToTask.ActivePlannedFall is { Why: FallSafety.RopeGrab } pg
+            && pg.Covers(NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height)))
             fatal = catchable = true;
         return RescueChoice.Decide(new FallRescueInputs(airborne, fatal, catchable, hookBusy, LavaEmergency(p)));
     }

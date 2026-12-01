@@ -24,7 +24,8 @@ public enum FallSafety
 /// on; seen in instance 0 (player session 15): the hook rescue pulled the body back to the ledge each time move_to took
 /// its long drop and the walk retried the same drop (~9 move_to calls for one descent). While the body stays on the
 /// planned trajectory the rescues stand down; they step in as soon as it leaves it (knocked aside, fallen past the rope
-/// it was to grab, or below the planned landing).
+/// it was to grab, or below the planned landing). A planned rope grab (<see cref="FallSafety.RopeGrab"/>) only keeps the
+/// hook out: the rope catch may still grab that rope (a slide across a gap that misses the rope below).
 /// </summary>
 /// <param name="CentreMin">Leftmost hitbox centre x (tiles) of the trajectory, margin included.</param>
 /// <param name="CentreMax">Rightmost hitbox centre x (tiles), margin included.</param>
