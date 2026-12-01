@@ -9,6 +9,8 @@ found with fair vision in instance 0.
 Character going in (see [gear-plan.md](gear-plan.md)): ranged (Musket, Platinum Bow, Unholy/Jester's/Wooden arrows),
 200-400 life, Molten armour if the Hellstone plan is done, Nightmare Pickaxe (65) or Molten Pickaxe, a Corruption world.
 
+Everything after the mechanical bosses, in order, with the missing capabilities: [bosses/roadmap.md](bosses/roadmap.md).
+
 ## TL;DR, in order
 
 | # | What | Why / how |
