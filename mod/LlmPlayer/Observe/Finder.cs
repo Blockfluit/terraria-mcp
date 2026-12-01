@@ -7,7 +7,8 @@ namespace LlmPlayer.Observe;
 
 /// <summary>
 /// find: nearest visible ore / tree / chest / station / bed / npc / item / block / valuable (<see cref="ValuableScan"/>), at most 10.
-/// Ores: one result per vein (same name within 3 tiles collapses). Trees: the bottom of the trunk (or a root beside it).
+/// Ores: one result per vein (same name within 3 tiles collapses). Trees: the bottom of the trunk (or a root beside it);
+/// the tree category lists cacti too (named "Cactus", at the bottom segment: chop_tree cuts them with an axe).
 /// Chests, stations and beds: the object's top-left tile. NPCs and items: their standing tile.
 /// Liquids ("water", "honey", "lava", "shimmer"): one result per visible pool ("Honey (52 tiles)"), at its tile
 /// nearest the player: where to fill a bucket, or to stand for "Near honey/water" recipes (Bottled Honey).
@@ -61,10 +62,10 @@ public static class Finder
     public static List<FindCandidate> AllTrees(Player p, int radius = DefaultRadius)
     {
         var (px, py) = StateReader.StandingTile(p);
-        return ScanTiles(p, "tree", px, py, Math.Clamp(radius, 0, MaxRadius));
+        return ScanTiles(p, "tree", px, py, Math.Clamp(radius, 0, MaxRadius), cacti: false);
     }
 
-    private static List<FindCandidate> ScanTiles(Player p, string cat, int px, int py, int radius)
+    private static List<FindCandidate> ScanTiles(Player p, string cat, int px, int py, int radius, bool cacti = true)
     {
         var screen = Visibility.Screen;
         var seen = new HashSet<(int, int)>();
@@ -81,7 +82,7 @@ public static class Finder
             bool match = cat switch
             {
                 "ore" => TileClass.IsOre(type),
-                "tree" => TileClass.IsTree(type) && IsTreeBase(x, y),
+                "tree" => (TileClass.IsTree(type) && IsTreeBase(x, y)) || (cacti && type == Terraria.ID.TileID.Cactus && IsCactusBase(x, y)),
                 "chest" => TileClass.IsContainer(type),
                 "station" => TileClass.IsStation(type),
                 "bed" => LlmPlayer.Interact.BedAccess.IsBed(type),
@@ -177,6 +178,15 @@ public static class Finder
         if (type == Terraria.ID.TileID.CrimsonPlants && fx == 270) return "Vicious Mushroom";
         if (type == Terraria.ID.TileID.MushroomPlants) return "Glowing Mushroom";
         return null;
+    }
+
+    /// <summary>Bottom segment of a cactus: it rests on a solid block that isn't cactus (an arm's elbow hangs beside the
+    /// trunk over air).</summary>
+    private static bool IsCactusBase(int x, int y)
+    {
+        if (!WorldGen.InWorld(x, y + 1)) return false;
+        var below = Main.tile[x, y + 1];
+        return below.HasTile && below.TileType != Terraria.ID.TileID.Cactus && Main.tileSolid[below.TileType];
     }
 
     /// <summary>Bottom trunk tile: it rests on solid non-tree ground (branches hang over air, so they don't count;

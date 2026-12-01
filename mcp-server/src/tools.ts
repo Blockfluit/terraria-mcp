@@ -264,7 +264,8 @@ const TOOLS: ToolDef[] = [
   {
     name: "find",
     description:
-      "Nearest visible things of a category (max 10, nearest first): ores, trees, chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, e.g. " +
+      "Nearest visible things of a category (max 10, nearest first): ores, trees (and cacti, named 'Cactus': chop_tree them), chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, " +
+      "e.g. " +
       "'Stone Block', 'Sand Block', 'Clay Block', 'Pink Brick', 'Gold Ore', or the tile name as inspect shows it, e.g. " +
       "'PinkDungeonBrick'; 'Dungeon Brick' / 'dungeon' = all three Dungeon brick colours; " +
       "get_map shows every solid tile as '#'; a block result has name = the item name and tile = the tile name when they differ), or valuable: cave loot and landmarks — 'Life Crystal' (collect it: +20 max life), 'Life Fruit', 'Pot' (collect: coins, " +
@@ -886,7 +887,8 @@ const TOOLS: ToolDef[] = [
       "Chop down a tree with the best axe and collect the wood. " +
       "Give the trunk's x,y, or omit both for the nearest visible tree that may be chopped: trees near spawn or in NPC houses (protected) and trees whose trunk base isn't visible are skipped (the reply says how many: skipped, skippedReasons), and if the chosen tree can't be reached it moves on to the next nearest (up to 3 trees; " +
       "the report names the unreachable ones). With x,y it also cuts a cactus (cutting it brings down the segments above; " +
-      "it hurts on touch, so the walk stays beside it)." +
+      "it hurts on touch, so the walk stays beside it; find category tree lists visible cacti as 'Cactus'). " +
+      "A cactus is cut at its lowest segment some stand reaches: one in a sand pit is cut above the rim, and the reason names the stump left in the pit." +
       COORDS +
       STARTS_TASK,
     shape: { x: tileX().optional(), y: tileY().optional() },
