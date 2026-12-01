@@ -71,7 +71,9 @@ rule below cost time or a life once. Read this before every play session, togeth
 ## Hardmode underground (from the first Hardmode sessions)
 - Pre-Hardmode defense (18) dies there: craft armor from the first Hardmode bars before long trips (Cobalt Helmet first).
 - Drink Ironskin before descents; set `emergency_item: "Recall Potion"` and `quick_heal_threshold` 0.7 (Potion Sickness
-  blocks the second heal).
+  blocks the second heal). With Potion Sickness on, the Recall is the only way out: keep `emergency_below` ≥ 0.25 in
+  Hardmode (hits of ~50 a second; it also fires early when two big hits would kill). The client log's `[heal]` lines
+  say after a death whether the heal / emergency fired and why not.
 - Skeleton Archers (Flaming Arrows 46–66) and Black Recluses (wall spiders, 73–106) line the shafts: stop and kill them
   with `attack {target: <id>}` instead of riding or exploring past them. If you are hit repeatedly and nothing hits
   back, leave the shooter's line of sight at once.

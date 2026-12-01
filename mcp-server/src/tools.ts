@@ -1475,7 +1475,9 @@ const TOOLS: ToolDef[] = [
       "own arrows are aimed above far targets as much as they were seen to drop; " +
       "while a reflex pauses a task, its progress reads \"paused: auto-defend vs <enemy> (N s) | <progress>\"), emergency_item + emergency_below (your own way out: an item such as \"Recall Potion\" or \"Magic Mirror\" that is used by itself, like use_item, " +
       "when life is below emergency_below × max (default 0.12) after the quick-heal had its chance (so with Potion Sickness or no potions), whatever task runs; " +
-      "once per emergency (not again until life is back above the threshold); " +
+      "also earlier when no quick-heal can help and life is within 2 of the biggest hits taken in the last 5 s (the use takes time; " +
+      "hits of ~50 a second leave none at 26 life); " +
+      "once per emergency (not again until life is out of danger); a use the game didn't make is retried after a quarter second; " +
       "teleports are refused while Horrified or with Queen Bee alive, like use_item; " +
       "a use cancels the running task and plan and leaves a sticky recent event \"emergency item … was used\" and reflex {kind: \"emergency_item\"}; " +
       "\"\" clears it; nothing is set by default: you decide; " +

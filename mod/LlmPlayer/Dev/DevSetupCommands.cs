@@ -315,15 +315,22 @@ public static class DevSetupCommands
         if (Params.Has(p, "mana"))
             pl.statMana = Math.Clamp(Params.Int(p, "mana"), 0, pl.statManaMax2);
         if (Params.Bool(p, "clear_buffs", false))
+        {
             for (int i = 0; i < pl.buffType.Length; i++)
                 if (pl.buffType[i] > 0) pl.DelBuff(i--);
+            pl.potionDelay = 0; // Potion Sickness's own clock: it outlived the buff (a quick-heal test then saw "sick")
+        }
 
         if (day is { } dd)
         {
             Main.dayTime = dd;
             Main.time = time;
         }
-        foreach (var (spec, type) in buffTypes) pl.AddBuff(type, spec.Seconds * 60);
+        foreach (var (spec, type) in buffTypes)
+        {
+            pl.AddBuff(type, spec.Seconds * 60);
+            if (type == Terraria.ID.BuffID.PotionSickness) pl.potionDelay = Math.Max(pl.potionDelay, spec.Seconds * 60);
+        }
         if (god is { } gd) DevGodPlayer.Set(gd);
         if (noSpawns is { } ns) DevSpawnControl.NoSpawns = ns;
         if (hardmode is { } hm) Main.hardMode = hm;

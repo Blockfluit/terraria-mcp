@@ -1,0 +1,198 @@
+{
+ "name": "emergency during mine_vein (pickaxe swinging), Potion Sickness on, Basilisks: Recall used, mine_vein cancelled",
+ "why": "instance 0 died to Basilisks in the Hardmode underground desert (226 -> 175 -> 152 -> 90 -> 26 -> dead) with 34 Healing Potions, 67 Lesser, 15 Bottled Honey and 13 Recall Potions in the main inventory, set_reflexes {quick_heal_threshold 0.7, emergency_item Recall Potion, emergency_below 0.25}: Potion Sickness was on, and the Recall failed ('the game didn't use Recall Potion') because auto-defend gave its hand back under the pressed use",
+ "anchor": {
+  "above_bottom": 150
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -30,
+    "x2": 50,
+    "y2": 22,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": -38,
+    "y1": -28,
+    "x2": 48,
+    "y2": 20,
+    "clear": true
+   },
+   {
+    "x1": -38,
+    "y1": 1,
+    "x2": 48,
+    "y2": 20,
+    "tile": "HardenedSand"
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 20,
+    "y1": 0,
+    "tile": "Torches"
+   },
+   {
+    "x1": 3,
+    "y1": 1,
+    "x2": 9,
+    "y2": 3,
+    "tile": "Cobalt"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "hardmode": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Molten Fury"
+   },
+   {
+    "name": "Cobalt Pickaxe"
+   },
+   {
+    "name": "Torch"
+   },
+   {
+    "name": "Wood Platform"
+   },
+   {
+    "name": "Rope"
+   },
+   {
+    "name": "Dirt Block"
+   },
+   {
+    "name": "Stone Block"
+   },
+   {
+    "name": "Wood"
+   },
+   {
+    "name": "Gel"
+   },
+   {
+    "name": "Sand Block"
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 999
+   },
+   {
+    "name": "Healing Potion",
+    "count": 34
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 67
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 15
+   },
+   {
+    "name": "Recall Potion",
+    "count": 13
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Cobalt Breastplate",
+   "Cobalt Leggings"
+  ],
+  "life_max": 400,
+  "life": 130,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "DesertBeast",
+    "x": 10,
+    "y": -1
+   },
+   {
+    "npc": "DesertBeast",
+    "x": -10,
+    "y": -1
+   },
+   {
+    "npc": "DesertBeast",
+    "x": 16,
+    "y": -1
+   },
+   {
+    "npc": "DesertBeast",
+    "x": -16,
+    "y": -1
+   },
+   {
+    "npc": "DesertBeast",
+    "x": 22,
+    "y": -1
+   },
+   {
+    "npc": "DesertBeast",
+    "x": -22,
+    "y": -1
+   }
+  ],
+  "buffs": [
+   {
+    "name": "Potion Sickness",
+    "seconds": 60
+   }
+  ]
+ },
+ "settle_s": 0,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "auto",
+    "quick_heal_threshold": 0.7,
+    "emergency_item": "Recall Potion",
+    "emergency_below": 0.25
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 3,
+    "y": 1
+   },
+   "timeout_s": 60,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "moved": {
+   "x": 0,
+   "y": 0,
+   "min": 150
+  },
+  "inventory": {
+   "Recall Potion": 12
+  },
+  "recent_contains": "EMERGENCY"
+ }
+}
