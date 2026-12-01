@@ -382,7 +382,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
                     finally { _retargeting = false; }
                 }
                 NoteSideTarget(seen);
-                bool lh = _lease.Hold(p, lw.Slot);
+                bool lh = _lease.HoldItem(p, lw.Item);
                 ControlState.Pending = CombatKit.Aim(default, p, lw, seen, lh, ref _lastUse, ballistics: Shots);
             }
             if (_all && lost > AllLostSightTicks) return Skip(ctx);
@@ -523,7 +523,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             else _lastJump = false;
         }
 
-        bool held = _lease.Hold(p, w.Slot);
+        bool held = _lease.HoldItem(p, w.Item);
         if (voodoo)
             Progress += "; HOLDING FIRE: a Voodoo Demon over lava drops its Guide Voodoo Doll into it (that summons the Wall of Flesh) - wait until it is over solid ground";
         if (other != null)
@@ -949,7 +949,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if (_loadout.NextInList(p) is { } alt) w = alt;
             else fire = false;
         }
-        bool held = _lease.Hold(p, w.Slot);
+        bool held = _lease.HoldItem(p, w.Item);
         if (_isWorm && aimAt.realLife == npc.whoAmI && segs != null)
         {
             var (svx, svy) = _segments.Velocity(aimAt.whoAmI);
@@ -1613,7 +1613,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             && CombatKit.PickFire(CombatKit.FireTargets(p, w, 30f), w, FireRangeOf(w, Strategies.Effective(_loadout.Strategy, w.Style))) is { } opp)
         {
             NoteSideTarget(opp);
-            intent = CombatKit.Aim(intent, p, w, opp, _lease.Hold(p, w.Slot), ref _lastUse, ballistics: Shots);
+            intent = CombatKit.Aim(intent, p, w, opp, _lease.HoldItem(p, w.Item), ref _lastUse, ballistics: Shots);
             Progress += $", hitting {opp.GivenOrTypeName} on the way";
         }
         ControlState.Pending = intent;

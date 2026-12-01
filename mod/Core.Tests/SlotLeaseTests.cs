@@ -24,6 +24,30 @@ public class SlotLeaseTests
     }
 
     [Fact]
+    public void AWeaponParkedByAThrownStackThatRanOut_IsHeldAgainByHoldNow()
+    {
+        // Instance 0, third Wall of Flesh fight: the Musket was held in hotbar slot 0; the Grenades (slot 30) were
+        // swapped in (the Musket went to 30), threw until the stack was used up (vanilla turns the same item object to
+        // air), then the weapons list went on with the Musket, found at 30. Hold(30) answered "held" for the empty
+        // hand (30 = the Grenades' original slot) and the Musket never fired; HoldNow(30) puts it back in hand.
+        var used = new HashSet<It>();
+        bool Gone(It i) => ReferenceEquals(i, Air) || used.Contains(i);
+        var inv = Enumerable.Range(0, 58).Select(_ => Air).ToArray();
+        var musket = inv[0] = new It("Musket");
+        var grenades = inv[30] = new It("Grenade");
+        int sel = 0;
+        var lease = new SlotLease<It>();
+        Assert.True(lease.HoldNow(inv, ref sel, 30, false, Gone));
+        Assert.Same(grenades, inv[sel]);
+        Assert.Same(musket, inv[30]);
+        used.Add(grenades); // the last one thrown
+        Assert.True(lease.Hold(inv, ref sel, 30, false, Gone)); // the bug: "held", with the empty stack in hand
+        Assert.NotSame(musket, inv[sel]);
+        Assert.True(lease.HoldNow(inv, ref sel, 30, false, Gone));
+        Assert.Same(musket, inv[sel]);
+    }
+
+    [Fact]
     public void FreshScanAfterABlockSwap_HoldsThePickaxe_NotTheBlock()
     {
         // The user report: a walk swapped a block from slot 40 into the selected hotbar slot 2 (the pickaxe went to 40);
