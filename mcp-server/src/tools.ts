@@ -1249,11 +1249,14 @@ const TOOLS: ToolDef[] = [
       "Only tiles you have SEEN count (unseenColumns: walk the bridge once, then check again). " +
       "Fix everything it lists before throwing the doll: mine_area {x1, y1: y-5, x2, y2: y} over each stretch (a protected leftover such as a door: inspect it, open or remove it by hand), fill gaps with place / build_platforms item \"Stone Block\", " +
       "then check again until clear is true. " +
+      "doll: \"left\" / \"right\" also checks the throw: the 6 columns past that end must have lava under the row (doll {ok, rock [{x, y}], unseen?, summary}; " +
+      "instance 0's third fight: a rock rib under the tip caught the first two throws); rock there makes clear false. " +
       "attack reports the same at the fight's start (recent event 'attack: BRIDGE row ...') and walks round a blocking obstacle (progress OBSTACLE on the bridge row), which costs seconds the wall uses.",
     shape: {
       x1: tileX().describe("One end of the bridge"),
       x2: tileX().describe("The other end, at most 3000 away"),
       y: tileY().optional().describe("The standing (feet) row on the bridge: one above the bridge's blocks; default the player's"),
+      doll: z.enum(["left", "right"]).optional().describe("The end the Guide Voodoo Doll is thrown from (and the way): check that only lava is below the 6 columns past it"),
     },
     readOnly: true,
   },

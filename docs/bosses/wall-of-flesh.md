@@ -116,6 +116,34 @@ Balls, 400 life, no buff potion; bridge used counts from the tip):
 - **How many Beenades**: 19 (one Queen Bee's Bee Wax) won 5/5 with 420+ tiles to spare; 16 won 4/5. **19 Beenades + the
   40 Grenades** is as good as 32 Beenades.
 
+### The third real fight: the silent Musket (2026-12)
+
+Lost at 10% with the plan below (21 Beenades, 40 Grenades, 1212 Musket Balls, Ironskin): the Beenades and Grenades took
+the wall to 21% in 46 s over 281 tiles, then the list switched to the Musket and **it never fired** (ammo stayed 1212,
+the wall at 19% for 100+ s, ~950 tiles run); a fresh `attack` with the Musket fired at once, too late.
+
+**Root cause**: the held-item lease. The Beenades/Grenades sat in the main inventory; holding them swapped them into
+the held hotbar slot and parked the (held) Musket in their main slot. When they ran out, the Musket was found at that
+main slot, and `Hold(slot)` reads a slot as "the item that was there before our swap": it answered "held" for the empty
+stack in hand, every tick. The same mix-up threw **Grenades** whenever the 10-tile rule handed a close shot to the
+Musket (53 own-Grenade hits in the real fight). The engine benchmarks never saw it: their thrown stacks were in the
+hotbar (no swap). Attack and auto-defend now hold the weapon item wherever it is (`HeldItemLease.HoldItem`). Engine
+scenario `141-attack-weapons-list-every-entry-fires` (thrown stacks in the main inventory, the Musket held, reserve_ammo
+as in instance 0): before the fix Musket Balls unchanged (FAIL), after it every entry fires. The low uptime (24%) and
+the dodges without a shot were this bug: uptime is 91-94% now.
+
+Re-measured as instance 0 plays it (scenario `140` rows `r0`/`r21`: pad stacks so the thrown weapons are in the main
+inventory, the Musket selected, reserve_ammo, Ironskin; 5 runs each):
+
+| Flow | Kills | Kill time s | Bridge used | Damage | Musket Balls fired |
+|---|---|---|---|---|---|
+| `[Grenade ×40, Musket]` (no Beenades) | **5/5** | 136 | 1004-1112 | 294 | 164-198 |
+| `[Beenade ×21, Grenade ×40, Musket]` | **5/5** | 93 | 691-820 | 245 | 75-106 |
+
+**The doll throw**: a rock rib under the tip (x2676-2680, rows 2257-2259) caught the first two dolls. `check_bridge
+{x1, x2, doll: "left"}` now checks the 6 columns past that end down to the lava and lists rock there (`doll.rock`, clear
+false).
+
 ### Plan now (replaces step 5 below)
 
 ```json
@@ -350,7 +378,7 @@ never reaches a roof 4 rows up.
 
 **Pre-fight checklist** (before the doll is thrown)
 
-1. Walk the bridge once end to end, then `check_bridge {x1: 2682, x2: 4087, y: 2251}` until `clear` is true (`blocked`
+1. Walk the bridge once end to end, then `check_bridge {x1: 2682, x2: 4087, y: 2251, doll: "left"}` until `clear` is true (`blocked`
    false is the minimum). Only seen tiles count (`unseenColumns`).
 2. Repair what it lists. For this bridge (from the fixture; the east part was not in it, the check will list it):
    - the house on the row: `mine_area {x1: 2826, y1: 2244, x2: 2856, y2: 2251}` (roof row 2248, pillars at x2829 and

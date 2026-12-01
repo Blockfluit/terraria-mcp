@@ -390,7 +390,7 @@ public static class Reflexes
         {
             using var aim = Observe.Perf.Measure("reflex.aim");
             bool ammoOk = _loadout.ApplyAmmo(p); // false: only other ammo than the chosen one is left: never fire that
-            bool held = _lease.Hold(p, w.Slot);
+            bool held = _lease.HoldItem(p, w.Item);
             // A Voodoo Demon over lava keeps its doll out of the lava (it would summon the Wall of Flesh): aim, don't fire.
             bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
             intent = CombatKit.Aim(intent, p, w, threat, fire: held && !voodoo && ammoOk, ref _lastUse, ballistics: DefendShots);
@@ -578,7 +578,7 @@ public static class Reflexes
                 }
                 _blindHeld = true;
                 if (!_loadout.ApplyAmmo(p)) return false;
-                bool held = _lease.Hold(p, w.Slot);
+                bool held = _lease.HoldItem(p, w.Item);
                 // Sweep the aim up and down (a tile at a time) until something lands; keep the height that hits.
                 if (landed) _sweepHold = SweepHoldTicks;
                 if (_sweepHold > 0) _sweepHold--;
@@ -628,7 +628,7 @@ public static class Reflexes
                 {
                     _blindHeld = true;
                     bool ammoOk = _loadout.ApplyAmmo(p);
-                    bool held = _lease.Hold(p, rw.Slot);
+                    bool held = _lease.HoldItem(p, rw.Item);
                     bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
                     intent = CombatKit.Aim(intent, p, rw, threat, fire: held && !voodoo && ammoOk, ref _lastUse, ballistics: DefendShots);
                 }
@@ -1173,7 +1173,7 @@ public static class Reflexes
             return;
         }
         bool ammoOk = _loadout.ApplyAmmo(p);
-        bool held = _lease.Hold(p, w.Slot);
+        bool held = _lease.HoldItem(p, w.Item);
         _surfaceArmed = true;
         bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));
         ControlState.Pending = CombatKit.Aim(ControlState.Pending, p, w, threat, fire: held && !voodoo && ammoOk, ref _lastUse,
