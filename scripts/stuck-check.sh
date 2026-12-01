@@ -47,4 +47,12 @@ while read -r pid etimes; do
   fi
 done < <(ps -eo pid=,etimes= --sort=-etimes)
 (( found )) || echo "stuck-check: nothing running longer than $MAX_MIN min"
+# The main game (instance 0): a Claude Code restart or a crash leaves it down while player agents wait on a dead bridge
+# (seen twice: nothing ran for hours). Reported, never fatal: relaunch with scripts/dev-reload.sh.
+if [[ "${STUCK_CHECK_GAME:-1}" == 1 ]]; then
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if ! timeout 15 node "$here/play/call.mjs" --read ping '{}' 5 2>/dev/null | head -1 | grep -q '^RESULT'; then
+    echo "stuck-check: MAIN GAME DOWN (bridge 7878 not answering): relaunch with scripts/dev-reload.sh"
+  fi
+fi
 exit $found
