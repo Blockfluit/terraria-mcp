@@ -78,7 +78,7 @@ namespace LlmPlayer.Tasks;
 /// </list>
 /// Each firing emits <c>reflex {kind, …}</c> and is noted in get_state's recent events. Main thread only.
 /// </summary>
-public static class Reflexes
+public static partial class Reflexes
 {
     private static readonly ReflexArbiter Arbiter = new();
 
@@ -257,7 +257,7 @@ public static class Reflexes
         var (nearest, nearestName) = NearestHostile(p, view);
         var stall = Stall.Tick(new StallInputs(engaged && cfg.AutoDefend, phase == TaskPhase.Defendable, nearest,
             HitLanded: CombatKit.TicksSinceHitNpc <= 1, Hurt: CombatKit.TicksSinceContactHurt <= 1, Target: threat != null,
-            HurtRecently: CombatKit.TicksSinceContactHurt <= ThreatRules.ReachContactTicks));
+            HurtRecently: CombatKit.TicksSinceContactHurt <= ThreatRules.ReachContactTicks || ShooterActive));
         if (stall.Released) StallReleased(task, view, nearestName);
         if (stall.Reengaged)
             BridgeSystem.Emit(EventNames.Reflex, new { Kind = "auto_defend_reengaged", Name = nearestName, Distance = MathF.Round(nearest, 1), Paused = task?.Name });
@@ -350,6 +350,10 @@ public static class Reflexes
         // build): blind fire at Demons behind took the controls right at the bridge's tip, the back-off never ran, and the
         // next sickles knocked the player off into the lava (both knock-offs of a round followed an under_fire "shoot").
         bool nearRim = RimGuard.NearRim(rim.Left, rim.Right);
+        // A shooter that hits the player and can't be shot from here: step to a stand with a line of fire, or out of its
+        // line (ShooterTick). Also next to a rim: its stands are off the rim.
+        using (Observe.Perf.Measure("reflex.line_of_fire"))
+            if (ShooterTick(p, task, threat, incoming != null, cfg.AutoDefend && phase != TaskPhase.Busy, nearRim)) return true;
         using (Observe.Perf.Measure("reflex.under_fire"))
             if (FireTick(p, task, threat, view, cfg.AutoDefend && phase != TaskPhase.Busy && !nearRim)) return true;
         int? recover;

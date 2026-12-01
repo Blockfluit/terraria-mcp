@@ -1,0 +1,316 @@
+{
+ "name": "Skeleton Archer 20-24 tiles off whose arrows get past a lip / the bot's own mining hole that the straight Musket shot hits, while mining a Cobalt vein; Hardmode, real kit (Musket auto-defend, 400 life)",
+ "why": "instance 0 (Hardmode caverns): a Skeleton Archer hit the bot 3 times while it mined a Cobalt vein; auto-defend had no target ('engaged without a target: shot'), the stall guard released the task ('can't reach them') and nothing shot back. The straight Musket shot hits a lip / the mining hole's rim / a ledge corner (vanilla CanHitLine said yes to some of those lines: probe 'shelf above' uptime 88 %, dealt 0) while the arrows get past. Engine, 3 runs each, feat/v1 -> line of fire (final build): archer killed 0/12 -> 4/12 (pit below with lip 0/3 -> 2/3 in ~4.7 s, ledge above 0/3 -> 2/3, vein hole 0/3 -> 0/3 (2/3 in an earlier build), bump midway 0/3 -> 0/3 but the task is now stopped with the reason after 3 walks out of its line); damage 0-66 per run before, 0-52 after; nobody died either way.",
+ "anchor": {
+  "dx": 2200,
+  "y": 250
+ },
+ "terrain": [
+  {
+   "x1": -52,
+   "y1": -37,
+   "x2": 52,
+   "y2": 32,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -50,
+   "y1": -35,
+   "x2": 50,
+   "y2": 30,
+   "wall": "Stone"
+  },
+  {
+   "x1": -50,
+   "y1": 1,
+   "x2": 50,
+   "y2": 30,
+   "tile": "Stone"
+  },
+  {
+   "x1": -6,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 0,
+   "y1": -5,
+   "tile": "Torches"
+  },
+  {
+   "x1": 6,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 0,
+   "y1": 1,
+   "x2": 1,
+   "y2": 2,
+   "tile": "Cobalt"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Bee Keeper"
+   },
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 300
+   },
+   {
+    "name": "Healing Potion",
+    "count": 10
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Gold Chainmail",
+   "Gold Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "21:00",
+  "god": false,
+  "x": 0,
+  "y": 0
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "benchmark": {
+  "repeat": 3,
+  "step": 1,
+  "variants": [
+   {
+    "label": "floor +20, bot in its vein hole",
+    "params": {
+     "spawn": [
+      {
+       "npc": "Skeleton Archer",
+       "x": 20,
+       "y": 0
+      }
+     ]
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 16,
+       "y1": -4,
+       "tile": "Torches"
+      },
+      {
+       "x1": 23,
+       "y1": -4,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -4,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "bump 1 high midway, floor +24",
+    "params": {
+     "spawn": [
+      {
+       "npc": "Skeleton Archer",
+       "x": 24,
+       "y": 0
+      }
+     ]
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 12,
+       "y1": 0,
+       "tile": "Stone"
+      },
+      {
+       "x1": 18,
+       "y1": -4,
+       "tile": "Torches"
+      },
+      {
+       "x1": 24,
+       "y1": -4,
+       "tile": "Torches"
+      },
+      {
+       "x1": 12,
+       "y1": -4,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "pit below, lip on the rim (+22,+6)",
+    "params": {
+     "spawn": [
+      {
+       "npc": "Skeleton Archer",
+       "x": 22,
+       "y": 6
+      }
+     ]
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 8,
+       "y1": 1,
+       "x2": 28,
+       "y2": 6,
+       "clear": true
+      },
+      {
+       "x1": 8,
+       "y1": 1,
+       "x2": 28,
+       "y2": 6,
+       "wall": "Stone"
+      },
+      {
+       "x1": 8,
+       "y1": 0,
+       "tile": "Stone"
+      },
+      {
+       "x1": 16,
+       "y1": 3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 25,
+       "y1": 3,
+       "tile": "Torches"
+      },
+      {
+       "x1": 10,
+       "y1": -4,
+       "tile": "Torches"
+      }
+     ]
+    }
+   },
+   {
+    "label": "ledge above, lip at its edge (+18,-13)",
+    "params": {
+     "spawn": [
+      {
+       "npc": "Skeleton Archer",
+       "x": 18,
+       "y": -13
+      }
+     ]
+    },
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": 14,
+       "y1": -12,
+       "x2": 50,
+       "y2": -10,
+       "tile": "Stone"
+      },
+      {
+       "x1": 14,
+       "y1": -13,
+       "tile": "Stone"
+      },
+      {
+       "x1": 17,
+       "y1": -16,
+       "tile": "Torches"
+      },
+      {
+       "x1": 22,
+       "y1": -16,
+       "tile": "Torches"
+      },
+      {
+       "x1": 11,
+       "y1": -6,
+       "tile": "Torches"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": []
+   },
+   "wait": false
+  },
+  {
+   "method": "mine_vein",
+   "params": {
+    "x": 0,
+    "y": 1
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 25
+   },
+   "timeout_s": 50
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 200
+ }
+}

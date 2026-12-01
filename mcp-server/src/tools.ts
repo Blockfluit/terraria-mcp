@@ -1472,6 +1472,12 @@ const TOOLS: ToolDef[] = [
       "under fire — two or more projectile hits (e.g. " +
       "Jungle Spikes from a Spiked Jungle Slime in the dark) within 8 s with nothing hit back — it places a torch toward the shooter (so it can be seen and shot), shoots back blind along the way the shots came in while it stays unseen, and if nothing lands backs off ~16 tiles away from it (up to 3 times; " +
       "a hostile in reach on the way is still hit), with a sticky recent event \"under fire: repeated hits from … coming from the <side> …\" and reflex {kind: \"under_fire\"}: then light the area, attack the shooter or leave that spot; " +
+      "line of fire — a visible shooter (Skeleton Archer, Goblin Archer, Demon…) that shoots at you while your straight shot can't reach it (its arrows arc over a lip or a ledge's corner your bullet would hit) — the paused task waits while it walks to the nearest stand within 10 tiles with a clear straight shot (safe, " +
+      "off rims, no digging) and auto-defend shoots from there (reflex {kind: \"line_of_fire\", move: \"to_fire\"}); " +
+      "with no such stand it steps out of the shooter's line and says so (sticky recent event \"line of fire: <name> at (x,y) shoots you and no stand within 10 tiles has a straight shot at it …\": dig toward it, attack from another side or leave); " +
+      "a task that keeps walking back into its line (3 times in 90 s) is stopped with that reason; " +
+      "an unseen shooter — 2 projectile hits within 5 s (or 4 shots dodged within 10 s) with no shooter in view (a Skeleton Archer in a dark cavern) — stops the running task at once and walks behind the nearest block between you and where the shots come from (within 10 tiles), " +
+      "with a sticky recent event \"unseen shooter: … coming from direction (dx,dy) …\" and reflex {kind: \"unseen_shooter\"}: light toward it, go around or leave; " +
       "own arrows are aimed above far targets as much as they were seen to drop; " +
       "while a reflex pauses a task, its progress reads \"paused: auto-defend vs <enemy> (N s) | <progress>\"), emergency_item + emergency_below (your own way out: an item such as \"Recall Potion\" or \"Magic Mirror\" that is used by itself, like use_item, " +
       "when life is below emergency_below × max (default 0.12) after the quick-heal had its chance (so with Potion Sickness or no potions), whatever task runs; " +
