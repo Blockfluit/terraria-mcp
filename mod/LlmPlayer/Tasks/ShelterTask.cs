@@ -158,8 +158,10 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             if (better >= 0) slot = better;
         }
         TilePoint? cell = ShelterPlan.WindowCell(choice.Layout!.Cavity, stand, window);
-        if (cell is { } wc && ShelterPlan.WindowRefusal(grid, wc, HeldItemLease.PickPower(p), t => Protection.IsProtected(t.X, t.Y)) is { } bad)
-            throw new CommandError(ErrorCodes.BadParams, "can't open a window here: " + bad + " (try another window side)");
+        foreach (var w in ShelterPlan.Openings(window))
+            if (ShelterPlan.WindowCell(choice.Layout!.Cavity, stand, w) is { } wc
+                && ShelterPlan.WindowRefusal(grid, wc, HeldItemLease.PickPower(p), t => Protection.IsProtected(t.X, t.Y)) is { } bad)
+                throw new CommandError(ErrorCodes.BadParams, "can't open a window here: " + bad + " (try another window side)");
         var block = p.inventory[slot];
         var cells = ShelterPlan.WindowCells(grid, choice.Layout!.Cavity, stand, window, HeldItemLease.PickPower(p),
             t => Protection.IsProtected(t.X, t.Y));
@@ -372,7 +374,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
                 ? $"mine the roof at ({cav.Min(c => c.X)},{y1}) and ({cav.Min(c => c.X) + 1},{y1}) and jump out, or just move_to (it digs)"
                 : $"mine a wall block, e.g. ({exit.X},{exit.Y}) and ({exit.X},{exit.Y - 1}), or just move_to (it digs through)",
             Open = _open.Count > 0 ? _open.Select(c => new { c.X, c.Y }).ToArray() : null,
-            Window = _windowCell is { } w ? new { w.X, w.Y, Side = _window.ToString().ToLowerInvariant(), Depth = Math.Max(1, _windowCells.Count) } : null,
+            Window = _windowCell is { } w ? new { w.X, w.Y, Side = _window.ToString().ToLowerInvariant(), Depth = Math.Max(1, _window == ShelterWindow.Sides ? _windowCells.Count / 2 : _windowCells.Count) } : null,
             Fallback,
             Note = (_windowCell != null
                        ? "window open: Hellbats and bigger flyers can't get in; Demon Sickles and Burning Spheres still pass blocks; "

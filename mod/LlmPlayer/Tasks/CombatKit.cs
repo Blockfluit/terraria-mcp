@@ -83,8 +83,15 @@ public static class CombatKit
         return new Vector2(nx - c.X, ny - c.Y) / 16f;
     }
 
+    /// <summary>Line of sight for a shot: vanilla's CanHitLine, or a straight shot from the player's centre to the NPC's
+    /// centre that gets through (<see cref="LineOfFire.Clear"/> on the real tiles). CanHitLine treats a 1-tall gap
+    /// between two solid tiles as closed (it checks the tiles above and below each step), so it said no through a
+    /// bunker's 1-tile window that a Musket ball flies through (engine probe, 191/192-pirates-bunker: from a stone box
+    /// with 1-tile windows the bot fired 0 shots in 5 min at pirates 2-20 tiles away; dev_npcs: canHitLine false,
+    /// shotClear true). Vanilla shooters (Pirate Deadeyes, Goblin Archers) decide with Collision.CanHit, the same
+    /// test, so they don't fire back through such a window.</summary>
     public static bool LineOfSight(Player p, NPC n) =>
-        Collision.CanHitLine(p.position, p.width, p.height, n.position, n.width, n.height);
+        Collision.CanHitLine(p.position, p.width, p.height, n.position, n.width, n.height) || StraightShot(p, n);
 
     private static readonly (uint Tick, int Type, int Px, int Py, int Nx, int Ny, bool Clear)[] ShotCache =
         new (uint, int, int, int, int, int, bool)[Main.maxNPCs];
@@ -96,9 +103,12 @@ public static class CombatKit
     /// probe: a Skeleton Archer on a shelf above, auto-defend fired 88 % of 30 s and dealt 0). Kept per NPC for 6 ticks
     /// while neither moves a tile. Things that pass through blocks and bosses are not checked (true).
     /// </summary>
-    public static bool ShotClear(Player p, NPC n)
+    public static bool ShotClear(Player p, NPC n) => n.noTileCollide || n.boss || StraightShot(p, n);
+
+    /// <summary>The swept straight-shot test of <see cref="ShotClear"/> for every NPC (no exception for bosses or
+    /// NPCs that pass through blocks), cached the same way.</summary>
+    private static bool StraightShot(Player p, NPC n)
     {
-        if (n.noTileCollide || n.boss) return true;
         int id = n.whoAmI;
         int px = (int)(p.Center.X / 16f), py = (int)(p.Center.Y / 16f), nx = (int)(n.Center.X / 16f), ny = (int)(n.Center.Y / 16f);
         uint now = Main.GameUpdateCount;
@@ -250,7 +260,14 @@ public static class CombatKit
     /// measured in the engine, hellmobs benchmarks: the sickle projectile collides with tiles), so a wall or a shelter
     /// between it and the player keeps it out (they used to count as firing through blocks).</summary>
     public static bool LosShooter(NPC n) => n.type is NPCID.GoblinArcher or NPCID.SkeletonArcher or NPCID.ElfArcher
-        or NPCID.Demon or NPCID.VoodooDemon;
+        or NPCID.Demon or NPCID.VoodooDemon || IsPirateShooter(n);
+
+    /// <summary>The Pirate Invasion's shooters: Deadeyes (bullet volleys), Crossbowers (Flaming Arrows), the Captain
+    /// (cannonballs) and the Flying Dutchman's cannons. None of their shots pass blocks (wiki: "pirates have no piercing
+    /// attacks"). Measured in the engine (190-pirates-open-kite, real kit, 400 life, defense 41): bullets and Flaming
+    /// Arrows were about half of all hits on open ground while attack all shot the nearest Deckhand first.</summary>
+    public static bool IsPirateShooter(NPC n) => n.type is NPCID.PirateDeadeye or NPCID.PirateCrossbower
+        or NPCID.PirateCaptain or NPCID.PirateShipCannon;
 
     /// <summary>A caster's shot that is an NPC, not a projectile: the Fire Imp's Burning Sphere, the Goblin Sorcerer's
     /// Chaos Ball, the Dark Caster's Water Sphere. 1 life (so never a target, <see cref="TargetRules"/>), flies straight
@@ -350,7 +367,7 @@ public static class CombatKit
     /// (Flaming Arrows, 50-70 a hit: one killed the bot on a rope descent in instance 0) and the teleporting casters
     /// (<see cref="IsCaster"/>).</summary>
     public static bool IsShooter(NPC n) => n.type is NPCID.Demon or NPCID.VoodooDemon or NPCID.FireImp or NPCID.GoblinArcher
-        or NPCID.SkeletonArcher || IsCaster(n);
+        or NPCID.SkeletonArcher || IsPirateShooter(n) || IsCaster(n);
 
     /// <summary>Casters that teleport next to the player and fire through blocks, frail and stopped by any hit: the Goblin
     /// Sorcerer (40 life; a hit cancels its Chaos Ball volley until its next teleport, wiki), the Dungeon's Dark Caster

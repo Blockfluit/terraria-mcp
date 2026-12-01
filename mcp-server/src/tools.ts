@@ -1585,6 +1585,7 @@ const TOOLS: ToolDef[] = [
     name: "wait",
     description:
       "Stand still for N seconds (max 60), with reflexes still active (auto-defend shoots and dodges, quick-heal heals). " +
+      "It ends when its time is up even while auto-defend is busy (a turret wait in a bunker). " +
       "report.result is {damageTaken, potionsUsed, life, lifeMax}: if a wait cost life, don't just wait again. " +
       "At night in the wild don't wait in the open (flyers such as Eaters of Souls and Demon Eyes keep coming): build a shelter first (shelter) or go home, then wait until morning (dawn = 4:30 AM)." +
       STARTS_TASK,
@@ -1623,12 +1624,15 @@ const TOOLS: ToolDef[] = [
           '"pillbox": as much of a box as can be built'),
       item: z.string().min(1).optional().describe("Block to build with, e.g. 'Dirt Block' (default: the cheapest plain block)"),
       window: z
-        .enum(["none", "down", "left", "right", "up"])
+        .enum(["none", "down", "left", "right", "up", "sides"])
         .optional()
         .describe('Box only (auto then builds a box): leave a 1-tile window in the shell, mined out last: "down" = the floor tile under your left column (you stand on the right one), dug up to 3 deep until it opens onto air, e.g. ' +
           'at the bottom of a shaft on the Underworld roof to shoot flyers in the cavern below; ' +
           '"left"/"right" = beside your middle row; ' +
-          '"up" = above your head. Bullets/arrows go out, Hellbats and bigger flyers cannot get in; ' +
+          '"up" = above your head; ' +
+          '"sides" = left and right (the invasion bunker: get_playbook invasions). ' +
+          'Bullets/arrows go out, Hellbats and bigger flyers cannot get in; ' +
+          'vanilla shooters (Pirate Deadeyes, Goblin Archers) treat a 1-tall gap as closed and do not fire in; ' +
           'Demon Sickles and Burning Spheres still pass blocks. ' +
           'Default "none"'),
     },

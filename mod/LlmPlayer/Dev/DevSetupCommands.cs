@@ -67,6 +67,13 @@ public static class DevSetupCommands
                     Id = n.whoAmI, n.type, Name = n.TypeName, X = n.Center.X / 16f, Y = n.Center.Y / 16f, W = n.width / 16f, H = n.height / 16f,
                     VX = n.velocity.X / 16f, VY = n.velocity.Y / 16f, n.life, n.lifeMax, n.defense, n.damage, n.boss, n.realLife, n.rotation, n.dontTakeDamage,
                     Ai = n.ai,
+                    // Line-of-fire probe (bunker windows): vanilla's CanHitLine / CanHit and the attack's swept shot test.
+                    Los = n.friendly || n.townNPC ? null : new
+                    {
+                        CanHitLine = Collision.CanHitLine(pl.position, pl.width, pl.height, n.position, n.width, n.height),
+                        CanHit = Collision.CanHit(n.position, n.width, n.height, pl.position, pl.width, pl.height),
+                        ShotClear = LlmPlayer.Tasks.CombatKit.ShotClear(pl, n),
+                    },
                 }).ToList(),
                 Shots = Main.projectile.Where(pr => pr.active && pr.hostile).Select(pr => new
                 {
@@ -102,11 +109,11 @@ public static class DevSetupCommands
         if (Params.Has(p, "sync_jobs")) LlmPlayer.Core.Grid.BackgroundWait.Enabled = Params.Bool(p, "sync_jobs", false);
         // hardmode: Main.hardMode in this throwaway world (hardmode spawns and boss behaviour; no V-stripe conversion).
         bool? hardmode = Params.Has(p, "hardmode") ? Params.Bool(p, "hardmode", false) : null;
-        // invasion: "goblin army" (or "none"): start one that has already arrived at the world spawn (no march from the
-        // world's edge), optionally with invasion_size points; "none" ends any. Benchmarks of fighting an army.
+        // invasion: "goblin army" / "pirates" (or "none"): start one that has already arrived at the world spawn (no march
+        // from the world's edge), optionally with invasion_size points; "none" ends any. Benchmarks of fighting an army.
         string? invasion = Params.Has(p, "invasion") ? Params.String(p, "invasion").Trim().ToLowerInvariant() : null;
-        if (invasion is not (null or "none" or "goblin army" or "goblins"))
-            throw new CommandError(ErrorCodes.BadParams, "invasion must be \"goblin army\" or \"none\"");
+        if (invasion is not (null or "none" or "goblin army" or "goblins" or "pirates" or "pirate invasion"))
+            throw new CommandError(ErrorCodes.BadParams, "invasion must be \"goblin army\", \"pirates\" or \"none\"");
         int? invasionSize = Params.Has(p, "invasion_size") ? Math.Clamp(Params.Int(p, "invasion_size"), 1, 2000) : null;
         // downed_plantera / downed_golem: the world's defeated flags (the Lihzahrd Altar and Door need Plantera dead).
         bool? downedPlant = Params.Has(p, "downed_plantera") ? Params.Bool(p, "downed_plantera", false) : null;
@@ -346,7 +353,7 @@ public static class DevSetupCommands
         {
             Main.invasionType = 0;
             Main.invasionSize = 0;
-            Main.StartInvasion(Terraria.ID.InvasionID.GoblinArmy);
+            Main.StartInvasion(invasion is "pirates" or "pirate invasion" ? Terraria.ID.InvasionID.PirateInvasion : Terraria.ID.InvasionID.GoblinArmy);
             if (invasionSize is { } isz) Main.invasionSize = Main.invasionSizeStart = Main.invasionProgressMax = isz;
             Main.invasionDelay = 0;
             Main.invasionX = Main.spawnTileX;
