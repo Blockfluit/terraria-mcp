@@ -32,7 +32,23 @@ public static class Protection
         if (tile.HasTile && TileClass.IsProtectedTile(tile)) return true;
         if (SupportRules.SupportsProtectedObject(IsProtectedObject, x, y)) return true;
         if (tile.HasTile && IsAreaExempt(tile)) return false;
-        return IsProtectedArea(x, y);
+        return IsProtectedArea(x, y, LooseCandidate(tile));
+    }
+
+    /// <summary>Solid-top tiles (Planter Boxes, platforms) may be loose things inside a room, not its frame
+    /// (<see cref="HouseRoom.IsLoose"/>); solid blocks touching a room always count as its frame.</summary>
+    private static bool LooseCandidate(Tile tile) => tile.HasTile && Main.tileSolidTop[tile.TileType];
+
+    private static bool Blocks(int x, int y) =>
+        WorldGen.InWorld(x, y) && Main.tile[x, y] is { HasTile: true, IsActuated: false } t && Main.tileSolid[t.TileType];
+
+    /// <summary>The housed room whose protection covers (x,y) (<paramref name="loose"/>: a loose tile inside it is
+    /// exempt), or null.</summary>
+    private static HouseRoom? ProtectingRoom(int x, int y, bool loose)
+    {
+        foreach (var room in Rooms)
+            if (room.Contains(x, y) && !(loose && room.IsLoose(x, y, Blocks))) return room;
+        return null;
     }
 
     /// <summary>Objects the spawn / NPC-house areas don't protect: the player's own tombstones (seen in play: graves
@@ -42,7 +58,9 @@ public static class Protection
         tile.TileType == Terraria.ID.TileID.Tombstones || LlmPlayer.Core.Observe.Valuables.IsBreakableLoot(tile.TileType, tile.TileFrameX);
 
     /// <summary>Location-based part only (spawn radii and NPC houses), ignoring what's on the tile.</summary>
-    public static bool IsProtectedArea(int x, int y)
+    public static bool IsProtectedArea(int x, int y) => IsProtectedArea(x, y, false);
+
+    private static bool IsProtectedArea(int x, int y, bool loose)
     {
         int r = LlmConfig.Current.ProtectSpawnRadius;
         if (r > 0)
@@ -51,9 +69,7 @@ public static class Protection
             var p = Main.LocalPlayer;
             if (p != null && p.SpawnX >= 0 && p.SpawnY >= 0 && Within(x, y, p.SpawnX, p.SpawnY, r)) return true;
         }
-        foreach (var room in Rooms)
-            if (room.Contains(x, y)) return true;
-        return false;
+        return ProtectingRoom(x, y, loose) != null;
     }
 
     /// <summary>The housed NPC room covering (x,y), or null.</summary>
@@ -95,7 +111,7 @@ public static class Protection
             if (p != null && p.SpawnX >= 0 && p.SpawnY >= 0 && Within(x, y, p.SpawnX, p.SpawnY, r))
                 return $"is within {r} tiles of your bed spawn point ({p.SpawnX},{p.SpawnY}) (spawn area: nothing is broken there)";
         }
-        if (RoomAt(x, y) is { } room)
+        if (ProtectingRoom(x, y, LooseCandidate(tile)) is { } room)
             return $"is part of {room.Describe()}, walls included: nothing is broken there";
         return null;
     }
