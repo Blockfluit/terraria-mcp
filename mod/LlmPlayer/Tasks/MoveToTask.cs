@@ -246,6 +246,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// <summary>Build steps (platforms/blocks to place) in the first plan, once it is made; null before.</summary>
     /// <summary>Multiplies the plan's cost per dug tile (<see cref="PathOptions.DigPenalty"/>); 1 = move_to's own.</summary>
     public float DigPenalty { get; init; } = 1f;
+    /// <summary>Cells the walk keeps out of (<see cref="PathOptions.NoGo"/>: explore_caves' avoided biomes and lava it
+    /// touched); a walk that starts inside leaves by the shortest way. Settable: the caller widens it as it learns more.</summary>
+    public CellMask? NoGo { get; set; }
 
     public int? PlannedBuilds { get; private set; }
 
@@ -806,6 +809,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask
         // Tiles a swing was seen to do nothing to: the plan finds another way (a copy: the search runs off the main thread).
         if (_noWork.Count > 0) options = options with { NoWork = new HashSet<TilePoint>(_noWork) };
         if (DigPenalty > 1f) options = options with { DigPenalty = DigPenalty };
+        if (NoGo != null) options = options with { NoGo = NoGo };
         // Moves that failed while followed: dearer, or left out (a fresh copy each plan).
         options = options with { AvoidMoves = _failedMoves.Penalties(), AvoidStands = _failedMoves.StandPenalties(), AllowHook = AllowHook,
             AvoidLatches = _failedMoves.BadLatches() };

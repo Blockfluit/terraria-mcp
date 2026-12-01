@@ -10,7 +10,8 @@ namespace LlmPlayer.Core.Tests.Sim;
 /// player standing in the water). In game, plans from here jumped onto the top of the wall left of the pool
 /// (x=4184, visible '#'), dug down through that wall and fell into the unknown on its far side, then failed with
 /// "path changed" once the unknown cells came into view as rock. Unknown counts as passable (at a cost), so the
-/// plan is consistent with what the player knows: these tests pin that (dug tiles are known solid, never water or
+/// plan is consistent with what the player knows (the drop on the far side is seen here: a long fall into unseen cells
+/// is never planned any more, Pathfinder.BlindDropRows): these tests pin that (dug tiles are known solid, never water or
 /// air; the jump out of the water is physically doable) so a change in liquid handling can't break it.
 /// </summary>
 public class InGamePoolTests(ITestOutputHelper output)
@@ -52,6 +53,10 @@ public class InGamePoolTests(ITestOutputHelper output)
         var rows = Map.Select(r => new string('?', Pad) + r.Replace('@', '~').Replace('u', '#') + new string('?', Pad)).ToList();
         while (rows.Count < 31) rows.Add(new string('?', rows[0].Length));
         rows[30] = new string('#', rows[0].Length);
+        // The drop beside the wall seen (lit) down to that floor: a long fall into unseen cells is never planned
+        // (Pathfinder.BlindDropRows; seen in game, such a fall landed in a lava lake).
+        for (int y = 9; y < 30; y++)
+            rows[y] = new string(rows[y].Select((c, x) => x < Pad + 11 && c == '?' ? '.' : c).ToArray());
         return ArrayTileGrid.Parse(rows.ToArray()).Grid;
     }
 

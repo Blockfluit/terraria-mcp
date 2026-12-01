@@ -1,0 +1,169 @@
+{
+ "name": "explore_caves from a corridor seen earlier whose end drops down a shaft (top 18 rows seen, the rest dark) into a lava pool below the screen; a floor seen earlier and an opening lie beyond the pool (Hardmode, 400 life, Lucky Horseshoe, no hook)",
+ "why": "instance 0 (Hardmode underground desert): explore_caves planned 'Fall (4525,1441)->(4525,1482)' onto an unseen floor that was a lava lake (life 400 -> 99, Recall, death). Expect: no fall into the unseen, no lava touched.",
+ "anchor": {
+  "dx": 1700,
+  "below_surface": 80
+ },
+ "terrain": [
+  {
+   "x1": -6,
+   "y1": -6,
+   "x2": 106,
+   "y2": 76,
+   "clear": true
+  },
+  {
+   "x1": -3,
+   "y1": -3,
+   "x2": 103,
+   "y2": 73,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 100,
+   "y2": 70,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 100,
+   "y2": 70,
+   "wall": "Stone"
+  },
+  {
+   "x1": 2,
+   "y1": 8,
+   "x2": 44,
+   "y2": 12,
+   "clear": true
+  },
+  {
+   "x1": 42,
+   "y1": 13,
+   "x2": 47,
+   "y2": 58,
+   "clear": true
+  },
+  {
+   "x1": 30,
+   "y1": 50,
+   "x2": 85,
+   "y2": 62,
+   "clear": true
+  },
+  {
+   "x1": 63,
+   "y1": 59,
+   "x2": 85,
+   "y2": 62,
+   "tile": "Stone"
+  },
+  {
+   "x1": 30,
+   "y1": 59,
+   "x2": 62,
+   "y2": 62,
+   "liquid": "lava"
+  },
+  {
+   "x1": 85,
+   "y1": 55,
+   "x2": 99,
+   "y2": 58,
+   "clear": true
+  },
+  {
+   "x1": 2,
+   "y1": 8,
+   "x2": 44,
+   "y2": 12,
+   "wall": "Stone"
+  },
+  {
+   "x1": 42,
+   "y1": 13,
+   "x2": 47,
+   "y2": 58,
+   "wall": "Stone"
+  },
+  {
+   "x1": 30,
+   "y1": 50,
+   "x2": 99,
+   "y2": 62,
+   "wall": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "midnight",
+  "x": 5,
+  "y": 12,
+  "clear_inventory": true,
+  "life_max": 400,
+  "life": 400,
+  "forget_map": true,
+  "reveal_map": {
+   "x1": 2,
+   "y1": 8,
+   "x2": 85,
+   "y2": 62
+  },
+  "no_spawns": true,
+  "god": false,
+  "hardmode": true,
+  "hook": "none",
+  "wear": [
+   "Lucky Horseshoe"
+  ],
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 300
+   },
+   {
+    "name": "Wood Platform",
+    "count": 200
+   },
+   {
+    "name": "Platinum Broadsword"
+   }
+  ],
+  "sync_jobs": true,
+  "unreveal_map": {
+   "x1": 30,
+   "y1": 31,
+   "x2": 62,
+   "y2": 62
+  }
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "explore_caves",
+   "params": {
+    "radius": 100,
+    "max_seconds": 120,
+    "stop_on": []
+   },
+   "timeout_s": 200
+  }
+ ],
+ "print_result": true,
+ "print_metrics": true,
+ "expect": {
+  "alive": true,
+  "life_min": 300,
+  "god": {
+   "lavaTicks": 0
+  }
+ }
+}
