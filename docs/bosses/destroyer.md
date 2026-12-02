@@ -4,7 +4,7 @@ The first mechanical boss. Everything below was measured in test instance 2 (a t
 drawing off, max time scale, `dev_setup hardmode`) against the real engine; arenas are built from scratch in the sky,
 nothing of the copy's terrain was looked at. **The current plan** (2026-12) is measured with the **real character's
 kit at instance 0's real window (1363x1360 = 75 tiles across)**, natural spawns on, 5 runs per variant:
-`scripts/engine-test/scenarios/166-destroyer-real-kit-probe.json` (60 s damage probes), `167-destroyer-real-kit.json`
+`scripts/engine-test/scenarios/166-destroyer-real-kit-probe.json` (60 s damage probes), `173-destroyer-real-arena-no-daybloom.json` (the real arena and kit without Daybloom), `167-destroyer-real-kit.json`
 (whole fights), `169-destroyer-real-kit-arena.json` (arena height), `170`/`171` (the Twins / Skeletron Prime quick
 check), `172-destroyer-low-arena-*.json` (the LOW ARENA warning). The older Titanium/Adamantite benchmarks (1920x1080
 view) are kept further down under [Earlier benchmarks](#earlier-benchmarks-titaniumadamantite-kits-1920x1080-view).
@@ -18,6 +18,8 @@ view) are kept further down under [Earlier benchmarks](#earlier-benchmarks-titan
   buffs but leaves the worm at 10-25% at dawn (4 kills in 15 runs): not enough.
 - **Potion buffs are required**: Ironskin + Regeneration + Endurance + Archery (Swiftness was in the set too). Without
   Regeneration every fight died (Ironskin alone, or + Titan + Swiftness: 0 of 20 survived, with every weapon).
+  **Minimum measured** ([Plan with the real kit](#plan-with-the-real-kit-no-daybloom-yet-2026-12)): Regeneration +
+  2 Archery (3 Daybloom), 3 platform rows, 2000+ arrows: 5 of 5. No Daybloom: no kill in 25 runs.
 - **Arena: never close above the ground.** 3 rows of Wood Platforms, 360 wide, 8 apart, **50+ tiles above the ground
   with open air under them**. The worm flies freely through blocks and only arcs and falls through open air; with the
   ground ~13 tiles under the rows the bot ended up down there and died in all 5 fights (7-21 body hits each); at 43 or
@@ -28,6 +30,54 @@ view) are kept further down under [Earlier benchmarks](#earlier-benchmarks-titan
   summon them before wings; if one spawns by itself at night, the fight costs the death (keep coins banked).
 - attack: `target "boss", weapon "Titanium Repeater", ammo "Unholy Arrow", kill_minions true, heal_below 0.6,
   retreat_below 0, arena {x1, x2}` (the rows' ends), right after `use_item Mechanical Worm` at 7:30 PM.
+
+## Plan with the real kit (no Daybloom yet, 2026-12)
+
+The real bot now has the Titanium Repeater, 1136 Unholy Arrows, 63 Lesser Healing (no Healing Potions), 3 Titan,
+defense 41 and an arena: row 1 Platforms (260 wide), rows 2 and 3 **solid Stone** 8 and 16 above it (ladders only at
+the ends), ~58 tiles of air down to the ground. No Daybloom (no Ironskin/Regeneration/Archery), no fish (no Endurance).
+`scripts/engine-test/scenarios/173-destroyer-real-arena-no-daybloom.json`: that arena built in the sky (or 3 Platform
+rows of the same size), the kit above, summoned at 7:30 PM, fought until the kill, a death or dawn (~545 s), the attack
+from the TL;DR, 5 runs per variant. "comfort" = 2 Campfires on row 1 + 2 Heart Lanterns hung under row 2 (Cozy Fire +
+Heart Lamp held all fight) + 20 Bottled Honey (Honey buff when it heals) + Titan. Regeneration = 1 potion (480 s),
+1 Archery = 240 s, 2 Archery = 480 s. Damage = life lost; dealt = all damage done (the worm has 80000).
+
+| Arena | Buffs (Daybloom) | Kills | Deaths | Kill s | Damage | Potions | Boss left % | Dealt | Uptime % |
+|---|---|---|---|---|---|---|---|---|---|
+| real (stone rows 2-3) | none (0) | 0 | 2 | - | 948 | 4.8 | 37 | 63k | 82 |
+| real | comfort (0) | 0 | 1 | - | 1223 | 1.8 | 24 | 74k | 93 |
+| real | Regeneration (1), 10 runs | 3 | 0 | 504 | 1235 | 1.6 | 14 | 82k | 88 |
+| real | Regeneration + comfort (1) | 0 | 0 | - | 1317 | 0.4 | 24 | 72k | 88 |
+| real | Regeneration + 1 Ironskin (2) | 2 | 0 | 431 | 1207 | 2.0 | 24 | 75k | 81 |
+| 3 platform rows | none (0) | 0 | **5** | - | 974 | 4.6 | 41 | 64k | 94 |
+| 3 platform rows | comfort (0) | 1 | 0 | 499 | 1730 | 4.0 | 7 | 100k | 93 |
+| 3 platform rows | Regeneration (1), 10 runs | 6 | 2 | 499 | 1646 | 3.3 | 5 | 100k | 95 |
+| 3 platform rows | Regeneration + comfort (1) | 1 | 1 | 538 | 1691 | 0.8 | 12 | 93k | 93 |
+| 3 platform rows | Regeneration + 1 Archery (2) | 4 | 0 | 485 | 1598 | 3.0 | 0 (one at 1%) | 104k | 93 |
+| **3 platform rows** | **Regeneration + 2 Archery (3)** | **5** | **0** | **474** | 1309 | 0.6 | **0** | 103k | 92 |
+
+With the real 1136 arrows (first 3 runs of "real, none"): **the arrows ran out** (4-5 left at dawn, worm at 9-15%).
+A fight that kills uses 1150-1300 Unholy Arrows.
+
+Reading it:
+
+- **Without Daybloom it doesn't die before dawn**: no kill in 15 runs without Regeneration on the real arena (worm at
+  7-70%), and on platform rows without buffs every fight died. Campfire + Heart Lantern + Honey + Titan help survival
+  a little but are no substitute for Regeneration + Archery; they added nothing on top of Regeneration.
+- **The solid stone rows cost ~20% of the damage**: they block the shots at segments above and below (uptime 82-88% vs
+  93-95%, ~80k dealt vs ~100k); in the weakest run (43% left) the bot climbed a ladder and spent half the fight in the
+  closed gap between rows 2 and 3. The stone also blocks lasers (fewer hits: ~1240 vs ~1650 damage, 0 deaths with
+  Regeneration), but the kill needs the damage. **Replace rows 2-3 with platforms** (or tear them down and lay
+  platforms); 3 platform rows is the measured arena.
+- **Archery decides the kill** (+10% arrow damage, faster arrows): Regeneration alone 6 of 10 (2 deaths), + 1 Archery
+  4 of 5 (one at 1%), + 2 Archery 5 of 5 with fewer hits and potions. Kills land at 425-535 s of a ~545 s night:
+  summon at 7:30 PM sharp.
+
+**Cheapest winning recipe for the real bot**: 3 Daybloom (+ Mushroom, 2 Lens, 3 Bottled Water) → 1 Regeneration +
+2 Archery Potions; **buy ~1000 more Unholy Arrows** (Arms Dealer, 40 copper: ~4 gold; carry 2000+); **rows 2-3 as
+platforms**. At 7:30 PM on row 1: drink Regeneration + Archery, `use_item Mechanical Worm`, `attack` (TL;DR
+parameters, `arena {x1: 3891, x2: 4150}`), `wait_for_task {timeout_s: 230}`, drink the second Archery when it runs
+out, `attack` again. With only 2 Daybloom (Regeneration + 1 Archery) it is 4 of 5; Ironskin is worth less than Archery.
 
 ## The real kit at the real screen (2026-12)
 
