@@ -2088,7 +2088,8 @@ public static class Pathfinder
                             ceiling = Math.Min(ceiling, y - r);
                             if (ceiling < a) continue;
                         }
-                        bool overObstacle = ty >= y && a >= 2;
+                        // (With wings the follower flies the box path instead: the reach table covers it.)
+                        bool overObstacle = ty >= y && a >= 2 && _p.Physics?.Flight is not { WingTicks: > 0, Glide: true };
                         if (overObstacle)
                         {
                             // Over something taller than a tile to a target no higher: checked against the real arc

@@ -57,8 +57,22 @@ movement are not modelled (they are treated like standard wings).
   tiles, out of the arena); in the air only the arena's ends bound the plan (nothing underfoot is a step to fall from).
 - **Breakout** (`Breakout`): pinned near an arena end (< 20 tiles behind, the boss within 25 on the open side), fly past
   the boss, over it (under it when it is well above), until it is behind.
-- Not yet: `move_to` / the pathfinder still plan jumps only (flight would cross gaps and climb shafts); the profile's
-  `NoFallDamage` already counts wings.
+- **Walks** (`PathFollower.Jump`, `JumpModel`, user: "it jumps forward and flies up, instead of flying forwards or
+  trying to keep a height"): a winged jump climbs only to its crossing level (`PathFollower.FlyLevel`: the lowest feet
+  level clearing every column from the source to the target, one row above a higher target, plus a row of margin when
+  clear), holds it (the key held only while the ballistic apex is below the level + 3 px: hover), and lets go over the
+  target. Before, the key stayed held while rising, so the wings climbed until the flight time ran out (126 airborne
+  stretches more than 6 tiles above both ends in 60 jungle walks). `JumpModel` models that flight (climb, hover, glide;
+  run speed only, no air sprint), so with wings the planner reaches 29 tiles up and 32 across and flies over gaps, walls
+  and shafts it used to pillar or bridge with platforms (the box path, not the plain arc, is checked over obstacles).
+  Running jumps that carry speed (`RunningTakeoff`) stay plain jumps. Rocket boots without wings: plain jumps (not modelled).
+  The play metric `overshoots` (flag at 2) counts airborne stretches on a path more than 6 tiles above both ends.
+  Measured: sim course (`WingCourseTests`) 1397 → 896 ticks, 50 → 0 platforms; engine `218-wing-course` 25.4 → 15.2 s, 42
+  → 0 blocks/platforms; jungle sim (60 walks) 36247 → 27901 ticks, 343 → 66 platforms; engine `205-jungle-falljump-real`
+  move_to 79 → 66 s, replans 25 → 2 (but full stops 8 → 14: each flight lands and stops before the next jump).
+- **Cloud in a Bottle** (measured): a jump pressed again in the air uses the extra jump first (−4.61 for 11 ticks), then
+  the wings. A hover re-presses, so the first re-press of a flight is the cloud jump; the hover lets go the next tick
+  (its apex is already above the level), a 1-2 tile bump. Harpy Wings: 130 flight ticks.
 
 ## Benchmarks
 

@@ -96,6 +96,24 @@ public class PlayMetricsTests
     }
 
     [Fact]
+    public void WingedJumpsClimbingFarAboveBothEndsAreFlagged()
+    {
+        // A level jump (feet row 50 to 50): a held plain jump peaks 5.8 up, a winged one held to its apex ~40.
+        void Hop(PlayMetrics m, float peak)
+        {
+            Run(m, 40, i => Walk() with { Y = 50f - peak * MathF.Sin(i / 40f * MathF.PI), VelY = -1f, Flat = false });
+            Run(m, 5, _ => Walk() with { Y = 50f });
+        }
+        var bad = new PlayMetrics();
+        for (int i = 0; i < 3; i++) Hop(bad, 40f);
+        Assert.Equal(3, bad.Get("move_to", Metric.Overshoots));
+        Assert.Contains(bad.Report().Flags, f => f.Contains("climbed more than 6 tiles"));
+        var ok = new PlayMetrics();
+        for (int i = 0; i < 3; i++) Hop(ok, 5.8f);
+        Assert.Equal(0, ok.Get("move_to", Metric.Overshoots));
+    }
+
+    [Fact]
     public void AttackWalkingPastAHittableGoblinShowsLowUptime()
     {
         var m = new PlayMetrics();
