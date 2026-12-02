@@ -27,7 +27,9 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// that the player's feet ride on a floor slope or half block up to (almost) a tile lower.
 /// Cactus: a <see cref="TileKind.Hazard"/> that is a cactus (vanilla TileID.Cactus), not spikes or thorns: it hurts on
 /// touch but an axe cuts it from beside it (cutting a segment brings down everything above it). The pathfinder may cut
-/// one as a last resort (<see cref="Nav.MovementProfile.CanChopCactus"/>); every other hazard is never entered or broken.
+/// one as a last resort (<see cref="Nav.MovementProfile.CanChopCactus"/>); every other hazard but thorns is never entered or broken.
+/// Thorns: a <see cref="TileKind.Hazard"/> that is a thorny bush (Corruption, Crimson, Jungle): hurts on touch, but any
+/// pickaxe hit breaks it, so the pathfinder may mine one from beside it as a last resort (like a cactus, with the pickaxe).
 /// LavaSource: breaking this solid tile leaves lava (Hellstone in the Underworld, for a player without lava immunity):
 /// walks never dig it (the lava would pour onto the player in the hole); mine/mine_vein still may, with
 /// <see cref="Gather.LavaRisk"/> choosing the stand.
@@ -70,6 +72,7 @@ public readonly record struct TileInfo(
     bool Web = false,
     bool ThinLiquid = false,
     bool Falling = false,
+    bool Thorns = false,
     BiomeTile Biome = BiomeTile.None)
 {
     public static readonly TileInfo Air = new(TileKind.Air);

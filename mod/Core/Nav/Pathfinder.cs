@@ -459,7 +459,10 @@ public static class Pathfinder
                 ref var n = ref _nodes[ni];
                 if (n.Closed) continue;
                 n.Closed = true;
-                if (_o.BestEffort && !n.Built && n.Kind != MoveKind.HookHang && CanEnd(n) && H(n.X, n.Y) < closestH)
+                // Not in liquid for a non-swimmer: a partial route that ends on a pool's shelf, feet in the water, has
+                // dropped the player into a pool it may not leave (explore_caves' fallback leg did, fixture jungle_lake_real).
+                if (_o.BestEffort && !n.Built && n.Kind != MoveKind.HookHang && CanEnd(n) && H(n.X, n.Y) < closestH
+                    && (_swim || !BodyHas(n.X, n.Y, TileCache.Liquid)))
                 {
                     closestH = H(n.X, n.Y);
                     closest = ni;
@@ -1879,7 +1882,9 @@ public static class Pathfinder
             for (int r = ty - 2; r <= ty; r++)
                 if (Classify(tx, r, chop: tx == side) < 0 || Classify(tx + 1, r, chop: tx + 1 == side) < 0) return;
             int chops = OrderChops();
-            if (BodyHas(tx, ty, TileCache.Liquid) || !HasSupport(tx, ty)) return;
+            // A wet target only when the step digs into a bank (TileCache.BankStep: out of a pool onto rock with the
+            // feet still in its surface row); other wet steps are Wade's.
+            if (BodyHas(tx, ty, TileCache.Liquid) && (_digs.Count == 0 || HeadWet(tx, ty)) || !HasSupport(tx, ty)) return;
             // Vanilla auto-steps onto solid blocks; onto a platform only while Up is held (the follower does) and
             // never when another platform sits right above it.
             if (!StepSupport(tx, y) && !StepSupport(tx + 1, y)) return;
@@ -2708,6 +2713,7 @@ public static class Pathfinder
         private readonly ITileGrid _g;
         private readonly int _x0, _y0, _w, _h, _pick;
         private readonly bool _waterWalk, _lavaWalk, _chop;
+        private readonly bool _wetStart;
         private readonly ushort[] _f;
         /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid, 8 = falling block.</summary>
         private readonly byte[] _extra;
@@ -2772,6 +2778,14 @@ public static class Pathfinder
             _noWork = noWork is { Count: > 0 } ? noWork : null;
             _chop = chopCactus;
             _pick = pickPower;
+            // In liquid, or over liquid it falls into (a replan mid-jump out of the pool).
+            for (int c = start.X; c <= start.X + 1; c++)
+                for (int r = start.Y - 2; r <= start.Y + 8; r++)
+                {
+                    var k = g.Get(c, r).Kind;
+                    if (k is TileKind.Water or TileKind.Honey) _wetStart = true;
+                    if (k is not (TileKind.Air or TileKind.Water or TileKind.Honey)) break;
+                }
             _waterWalk = waterWalk;
             _lavaWalk = lavaWalk;
             _w = Math.Min(MaxDim, Math.Abs(goal.X - start.X) + 2 * Margin);
@@ -2894,7 +2908,19 @@ public static class Pathfinder
         /// player in it (a walk that dug down into a dark water pocket under a jungle pond drowned there). Liquid
         /// below doesn't rise into it.</summary>
         private bool LiquidBeside(int x, int y) =>
-            IsLiquidKind(_g.Get(x, y - 1).Kind) || IsLiquidKind(_g.Get(x - 1, y).Kind) || IsLiquidKind(_g.Get(x + 1, y).Kind);
+            IsLiquidKind(_g.Get(x, y - 1).Kind)
+            || IsLiquidKind(_g.Get(x - 1, y).Kind) && !BankStep(x, y, x - 1)
+            || IsLiquidKind(_g.Get(x + 1, y).Kind) && !BankStep(x, y, x + 1);
+
+        /// <summary>A search starting in water may mine a bank tile in the pool's surface row (open air above the
+        /// liquid beside it, not a flooded pocket's ceiling; rock under the tile): the hole only fills to the surface it already has, and it is the first
+        /// step of a staircase out. Seen in play (fixture jungle_lake_real): a non-swimmer with only a pickaxe on the
+        /// lake's shelf had no way up, every bank tile it could step into touched the water, and surfacing looped.
+        /// shortcut: the static grid doesn't know a later dig under the hole would drain the pool into it; fine while
+        /// the route leads up out of the water.</summary>
+        private bool BankStep(int x, int y, int side) =>
+            _wetStart && _g.Get(x, y).Kind == TileKind.Solid && _g.Get(side, y - 1).Kind == TileKind.Air
+            && _g.Get(x, y + 1).Kind == TileKind.Solid;
 
         private static bool IsLiquidKind(TileKind k) => k is TileKind.Water or TileKind.Honey or TileKind.Lava;
 
@@ -2964,7 +2990,9 @@ public static class Pathfinder
                 case TileKind.Lava: b |= Deadly; break;
                 case TileKind.Hazard:
                     b |= Deadly;
-                    if (_chop && t.Cactus && !t.Protected && !NoWork(x, y)) b |= Choppable;
+                    // Thorns break with any pickaxe hit: a start boxed in by thorny bushes (seen in play in the Corruption:
+                    // move_to, explore and mine_area all failed "searched 1 nodes") mines its way out.
+                    if ((_chop && t.Cactus || _pick > 0 && t.Thorns) && !t.Protected && !NoWork(x, y)) b |= Choppable;
                     break;
                 case TileKind.Unknown:
                     b |= Unknown;

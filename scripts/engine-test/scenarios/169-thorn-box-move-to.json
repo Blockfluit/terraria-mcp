@@ -1,0 +1,103 @@
+{
+ "name": "thorn box: move_to out (pickaxe)",
+ "why": "seen in game (instance 0, Corruption at (4802,550)): move_to, explore and mine_area all failed \"unreachable: searched 1 nodes\" in a thicket of thorny bushes; any pickaxe hit breaks thorns, so the walk mines its way out",
+ "anchor": {
+  "dx": 500
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -30,
+    "x2": 45,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 42,
+    "y2": 8,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -10,
+    "y1": -9,
+    "x2": 42,
+    "y2": -5,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -10,
+    "y1": 0,
+    "x2": 42,
+    "y2": 0,
+    "tile": "CorruptGrass"
+   },
+   {
+    "x1": 0,
+    "y1": -4,
+    "x2": 0,
+    "y2": -1,
+    "tile": "CorruptThorns"
+   },
+   {
+    "x1": -1,
+    "y1": -4,
+    "x2": -1,
+    "y2": -1,
+    "tile": "CorruptThorns"
+   },
+   {
+    "x1": 4,
+    "y1": -4,
+    "x2": 4,
+    "y2": -1,
+    "tile": "CorruptThorns"
+   },
+   {
+    "x1": 5,
+    "y1": -4,
+    "x2": 5,
+    "y2": -1,
+    "tile": "CorruptThorns"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   }
+  ],
+  "life": 400,
+  "time": "noon",
+  "god": false,
+  "life_max": 400
+ },
+ "settle_s": 2,
+ "report": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 20,
+    "y": -1
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "moved": {
+   "x": 2,
+   "y": -1,
+   "min": 8
+  },
+  "task": "succeeded"
+ },
+ "print_result": true
+}

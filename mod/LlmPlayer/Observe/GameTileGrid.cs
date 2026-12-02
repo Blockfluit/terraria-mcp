@@ -143,7 +143,7 @@ public sealed class GameTileGrid : ITileGrid
             // Named, so plans and messages can tell a cactus (an axe cuts it from beside it) from spikes and thorns.
             if (TileID.Sets.TouchDamageImmediate[type] > 0)
                 return new TileInfo(TileKind.Hazard, PickPower(type, x, y, tile), prot, Name: TileClass.Name(type),
-                    Cactus: type == TileID.Cactus);
+                    Cactus: type == TileID.Cactus, Thorns: type is TileID.CorruptThorns or TileID.CrimsonThorns or TileID.JungleThorns);
             // Pressure plates trigger wired traps (boulders, darts, explosives): never step on one, never break it
             // (seen in game: "Bot was turned into monster food by Boulder" while exploring caves).
             if (type is TileID.PressurePlates or TileID.WeightedPressurePlate or TileID.ProjectilePressurePad)
