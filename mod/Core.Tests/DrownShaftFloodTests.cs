@@ -144,7 +144,8 @@ public class DrownShaftFloodTests(ITestOutputHelper output)
         a.Tick(Wet(200, startWet: true));
         int n = 0;
         while (a.Tick(Wet(200, head: false, standing: false)).Surface && n < 10 * ReflexArbiter.MaxHoldTicks) n++;
-        Assert.InRange(n, ReflexArbiter.MaxHoldTicks, ReflexArbiter.MaxHoldTicks + 2);
+        // Steady full breath with nowhere to stand: handed back after the steady windows (before MaxHoldTicks).
+        Assert.InRange(n, ReflexArbiter.SteadyWindows * ReflexArbiter.SteadyWindowTicks - 2, ReflexArbiter.MaxHoldTicks + 2);
     }
 
     [Fact]
