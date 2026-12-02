@@ -246,6 +246,8 @@ public sealed class MoveToSim
                     if (_armed && _stillRun == LlmStopDwell)
                     {
                         Interlocked.Increment(ref StopsAll);
+                        if (Environment.GetEnvironmentVariable("STOP_TRACE") != null)
+                            _log?.Invoke($"STOP at {here} cause {LlmPlayer.Core.Observe.StopCause.Of(_ticksSincePlan, 100000, false, _follower.Remaining)} next {string.Join(" ", _follower.Remaining.Take(4).Select(s => $"{s.Kind}{s.Pos}"))} from {_follower.StepFrom}\n  " + string.Join("\n  ", Trace.TakeLast(14)));
                         lock (StopCausesAll)
                         {
                             string c = LlmPlayer.Core.Observe.StopCause.Of(_ticksSincePlan, 100000, false, _follower.Remaining);
@@ -268,7 +270,7 @@ public sealed class MoveToSim
             _prevAir = !k.OnGround;
             _prevSpeed = sp;
         }
-        Remember($"{_sim} | {o.Status} {o.Current?.Kind}{o.Current?.Pos}");
+        Remember($"{_sim} | {o.Status} {o.Current?.Kind}{o.Current?.Pos} L{o.Intent.Left} R{o.Intent.Right} J{o.Intent.Jump}");
         switch (o.Status)
         {
             case FollowerStatus.Arrived:
@@ -466,7 +468,7 @@ public sealed class MoveToSim
         _resolvedGoal = r.ResolvedGoal;
         _route.OnPlanned(job.PlannedGoal, job.IsPartial);
         PlanLog.Add((job.Start, job.PlannedGoal, _partial));
-        _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(_view, job.Start),
+        _follower = new PathFollower(r.Steps, start: Pathfinder.NormalizeStart(_view, job.Start), physics: profile.Physics,
             waterWalk: profile.WaterWalk, lavaWalk: profile.LavaWalk, hook: profile.Hook) { RopeItems = _options.AllowBuild ? profile.RopeCount : 0 };
         _stepsAtPlan = _follower.RemainingSteps;
         _pathCrossesUnknown = CrossesUnknown(_view, r.Steps);
