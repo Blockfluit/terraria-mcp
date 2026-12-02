@@ -396,6 +396,10 @@ it as air, vanilla drowns in it; failed on the old build with a no-op walk-out e
 `38-drown-thin-water-move-to` (wading such a basin: surfacing first, then the reflex takes over the route at 45 %). Every 37/38 scenario sets `forget_map`: several share one anchor, and the map revealed by an earlier one (its dug
 shafts and tunnels) misled the next one's planner (38-drown-deep-honey-pool-idle drowned after 38-drown-flooded-shaft-explore,
 also on the old build).
+`244-honey-pit-hive-*` (instance 0: explore_caves ended in a dark hive honey pit, surfacing looped "no way to swim up"
+for 90+ s): idle at the bottom of a 6-wide pit (honey 4 rows, rim 7 rows up), dark and with the rim lit, and explore_caves
+in a dark hive whose shaft drops into such a pit. Before: dark 3/3 still in the honey after 30 s (surfacing 25 s), lit
+surfacing 10-30 s, explore 2/3 dead; after: 9/9 pass: out of the honey onto a platform after 0.3-3.5 s of surfacing, explore 0 s of surfacing, no deaths.
 `37-shaft-wet-cavern-*` (instance 0: explore down 500 gave up 6 times in caverns full of small pools, "liquid below …
 would flood the hole", "liquid … next to the stand", "a shaft there failed before"): explore down 60 must succeed
 without drowning from a platform over a 10-wide pool with small pools all around (`-platform-pool`), from a narrow pocket

@@ -86,7 +86,7 @@ public sealed class GameTileGrid : ITileGrid
     {
         Reads++;
         var info = GetCore(x, y);
-        if (info.Kind == TileKind.Unknown && _fillLiquid && UnseenLiquid.Between((cx, cy) => GetCore(cx, cy).Kind, x, y) is { } lq)
+        if (info.Kind == TileKind.Unknown && _fillLiquid && UnseenLiquidAt(x, y) is { } lq)
             return new TileInfo(lq, Protected: info.Protected);
         if (info.Kind == TileKind.Unknown || !WorldGen.InWorld(x, y)) return info;
         var t = Main.tile[x, y];
@@ -105,6 +105,18 @@ public sealed class GameTileGrid : ITileGrid
             && t.LiquidType is LiquidID.Water or LiquidID.Honey)
             info = info with { ThinLiquid = true };
         return info;
+    }
+
+    // One grid lives for one frame: memo the column scans (a surfacing search in a dark pit read each unseen cell's
+    // 32 neighbours over and over: 400 ms a tick, seen in the engine).
+    private Dictionary<(int, int), TileKind?>? _unseenLiquid;
+
+    private TileKind? UnseenLiquidAt(int x, int y)
+    {
+        _unseenLiquid ??= new();
+        if (!_unseenLiquid.TryGetValue((x, y), out var lq))
+            _unseenLiquid[(x, y)] = lq = UnseenLiquid.Between((cx, cy) => GetCore(cx, cy).Kind, x, y);
+        return lq;
     }
 
     private TileInfo GetCore(int x, int y)

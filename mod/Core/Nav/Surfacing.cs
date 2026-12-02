@@ -142,7 +142,14 @@ public static class SurfaceDirection
         TilePoint? prefer = null, int breathTicks = int.MaxValue)
     {
         if (startIsAir && Breathable(g, body)) return new SurfaceChoice(body, Array.Empty<TilePoint>(), 0, false);
-        if (!canSwim) return ChooseWading(g, body, maxRadius, waterJumpUp, Math.Min(honeyJumpUp, waterJumpUp), prefer, breathTicks);
+        if (!canSwim)
+        {
+            var w = ChooseWading(g, body, maxRadius, waterJumpUp, Math.Min(honeyJumpUp, waterJumpUp), prefer, breathTicks);
+            // In honey with air only through unseen cells (likely rock): jump straight up for a breath instead. Seen in the
+            // engine (dark hive pit, 244-honey-pit-hive-idle): it steered at "air" 24 rows down through the pit's wall,
+            // never jumped, and drowned.
+            return w.ThroughUnknown && InHoney(g, body) ? new SurfaceChoice(null, Array.Empty<TilePoint>(), 0, true) : w;
+        }
         int keep = prefer != null ? KeepBonus : 0, bestCost = int.MaxValue;
 
         var dist = new Dictionary<TilePoint, int> { [body] = 0 };

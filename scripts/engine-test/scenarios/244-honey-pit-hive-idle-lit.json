@@ -1,0 +1,152 @@
+{
+ "name": "honey pit in a hive, rim lit: idle at the bottom climbs out of the honey, then move_to walks on",
+ "why": "seen in play (instance 0, hive at (6390,1637)): explore_caves ended in a dark hive honey pit; the surfacing reflex jumped for air over and over ('paused explore_caves 4 times'), never out (honey jumps rise ~3 tiles), for 90+ s while an Armored Skeleton hit it",
+ "anchor": {
+  "dx": -900
+ },
+ "terrain": [
+  {
+   "x1": -12,
+   "y1": -30,
+   "x2": 72,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": -28,
+   "x2": 70,
+   "y2": 28,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -7,
+   "y1": -25,
+   "x2": 67,
+   "y2": 25,
+   "tile": "Hive"
+  },
+  {
+   "x1": -7,
+   "y1": -25,
+   "x2": 67,
+   "y2": 25,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -5,
+   "x2": 60,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -5,
+   "x2": 60,
+   "y2": 0,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 20,
+   "y1": 1,
+   "x2": 25,
+   "y2": 7,
+   "clear": true
+  },
+  {
+   "x1": 20,
+   "y1": 1,
+   "x2": 25,
+   "y2": 7,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 20,
+   "y1": 4,
+   "x2": 25,
+   "y2": 7,
+   "liquid": "honey"
+  },
+  {
+   "x1": 17,
+   "y1": -2,
+   "tile": "Torches"
+  },
+  {
+   "x1": 28,
+   "y1": -2,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Mud Block",
+    "count": 60
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 300
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true,
+  "x": 22,
+  "y": 7
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 45,
+    "y": 0
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true,
+  "task": "succeeded",
+  "near": {
+   "x": 45,
+   "y": 0,
+   "tol": 1
+  },
+  "min_breath_pct": ">=40",
+  "metrics": {
+   "surfacing.seconds": "<=12"
+  }
+ }
+}

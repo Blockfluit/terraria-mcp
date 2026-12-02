@@ -43,7 +43,7 @@ public static class AirEscape
         breathMax > 0 && (!wayFound || !standing || breath < EscapeBelow * breathMax);
 
     /// <summary>Body positions (feet-left, 2x3) within <paramref name="radius"/> where the player could breathe: every
-    /// body cell known and free of solid tiles, lava and hazards, the head row free of water/honey (and the row under it
+    /// body cell known and free of solid tiles, lava, hazards and honey, the head row free of water (and the row under it
     /// when the body would sink onto a half block or slope: <see cref="SurfaceDirection.HeadWetAt"/>). The walk's planner
     /// decides which of them it can stand at (on ground, or on a platform/block it places). Never the body's own
     /// position: the reflex runs because the game says the head is under there (a walk "to" it succeeded at once,
@@ -133,6 +133,9 @@ public static class AirEscape
                 var t = g.Get(x, y);
                 if (t.Kind is TileKind.Solid or TileKind.Lava or TileKind.Hazard or TileKind.Unknown) return false;
                 if (y == p.Y - 2 && SurfaceDirection.Wet(t)) return false;
+                // Honey anywhere in the body: no stand (honey jumps rise ~3 tiles; a walk out that ended head-out in a
+                // hive pit left the body in it, and the next task sank again: seen in play, "paused explore_caves 4 times").
+                if (t.Kind == TileKind.Honey) return false;
             }
         return !SurfaceDirection.HeadWetAt(g, p); // a body sunk onto a half block / slope: the row under the head too
 
