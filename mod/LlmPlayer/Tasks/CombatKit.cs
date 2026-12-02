@@ -362,7 +362,11 @@ public static class CombatKit
     /// <summary>Every visible hostile projectile that does damage, as <see cref="EnemyMotion"/> (tiles), with its fall
     /// estimated from last tick's vertical speed (<paramref name="seen"/>: the caller's per-projectile memory, sized
     /// Main.maxProjectiles + 1; stingers drop after a few ticks). Fair: only projectiles on screen and lit.</summary>
-    public static List<EnemyMotion> HostileShots(Player p, (uint Tick, int Type, int Identity, float VX, float VY)[] seen, ScreenRect screen)
+    /// <param name="extraUpdates">Count the shot's extra updates per tick in its speed (Golem's Eye Beam moves twice a
+    /// tick: forecast at half its speed the dodge started ~11 ticks before the hit). Shortcut: only Golem's fight asks
+    /// for it; the other bosses' forecasts were tuned without it (needs the boss regression before turning it on).</param>
+    public static List<EnemyMotion> HostileShots(Player p, (uint Tick, int Type, int Identity, float VX, float VY)[] seen, ScreenRect screen,
+        bool extraUpdates = false)
     {
         var shots = new List<EnemyMotion>();
         foreach (var pr in Main.projectile)
@@ -371,7 +375,8 @@ public static class CombatKit
             // Lasers (Moon Lord's Phantasmal Deathray) hurt along a beam, not at their origin: BeamThreat handles them.
             if (IsBeam(pr.type)) continue;
             var last = seen[pr.whoAmI];
-            float vx = pr.velocity.X / 16f, vy = pr.velocity.Y / 16f;
+            float per = extraUpdates ? 1 + pr.extraUpdates : 1;
+            float vx = pr.velocity.X * per / 16f, vy = pr.velocity.Y * per / 16f;
             bool tracked = last.Tick == Main.GameUpdateCount - 1 && last.Type == pr.type && last.Identity == pr.identity;
             // Speeding up along its line (a Demon Sickle: 0.2 → 12 px/tick): forecast the speed-up. Checked before gravity:
             // a sickle flying down speeds up its vertical speed too, and read as gravity it was forecast to curve down

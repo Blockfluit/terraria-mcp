@@ -33,9 +33,11 @@ TERRAIN = [
   + [{"x1": x, "y1": -30, "tile": "Torches"} for x in range(W + 2, W + 100, 8)]
 
 def row_tiles(row, ladder=True):
-    """A full-width platform row `row` above the floor and a ladder of 4-wide platforms every 4 rows up to it."""
+    """A full-width platform row `row` above the floor and a ladder of 4-wide platforms every 4 rows up to it (ladder:
+    True = at LADDER, a (x1, x2) pair = those columns, False = none)."""
+    lad = LADDER if ladder is True else ladder
     return [{"x1": 1, "y1": -row, "x2": W - 2, "y2": -row, "tile": "Platforms"}] + [
-        {"x1": LADDER[0], "y1": -y, "x2": LADDER[1], "y2": -y, "tile": "Platforms"} for y in range(4, row, 4) if ladder]
+        {"x1": lad[0], "y1": -y, "x2": lad[1], "y2": -y, "tile": "Platforms"} for y in range(4, row, 4) if ladder]
 
 WEAR = ["Titanium Helmet", "Titanium Breastplate", "Titanium Leggings", "Harpy Wings", "Hermes Boots",
         "Cloud in a Bottle", "Cross Necklace", "Band of Regeneration"]
@@ -50,8 +52,9 @@ BUFFS = [{"name": "Regeneration", "seconds": 480}, {"name": "Ironskin", "seconds
 def attack(arrow, strategy, row, ladder=True, settle=0, **extra):
     a = {"target": "boss", "weapon": "Hallowed Repeater", "ammo": arrow, "strategy": strategy, "keep_distance": 28,
          "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": 2, "x2": W - 3}} | extra
+    lad = LADDER if ladder is True else ladder
     climb = [{"method": "set_reflexes", "params": {"auto_defend": False}},
-             {"method": "move_to", "params": {"x": LADDER[0] + 1, "y": -row - 1}, "timeout_s": 25, "may_fail": True},
+             {"method": "move_to", "params": {"x": lad[0] + 1, "y": -row - 1}, "timeout_s": 25, "may_fail": True},
              {"method": "set_reflexes", "params": {"auto_defend": True}}] if row and ladder else \
         ([{"await": "time", "timeout_s": settle}] if settle else []) + \
         [{"method": "dev_setup", "params": {"x": LADDER[0] + 1, "y": -row - 1}}] if row else []
@@ -77,6 +80,7 @@ OLD_BUFFS = [{"name": n, "seconds": 480} for n in ("Ironskin", "Regeneration", "
                                                   "Heart Lamp", "Cozy Fire", "Lifeforce", "Rage")]
 NO_FISH = [b for b in OLD_BUFFS if b["name"] not in ("Endurance", "Lifeforce", "Rage", "Wrath")]
 GOD = {"god": True, "no_spawns": True}
+NO_WINGS = {"wear": [w for w in WEAR if w != "Harpy Wings"]}
 VM = {"weapon": "Venus Magnum", "ammo": "Chlorophyte Bullet"}
 
 # (label, ammo, strategy, row height or 0 = the floor, extra attack params[, extra setup][, repeat])
@@ -173,6 +177,39 @@ ROUNDS = {
          VM | {"ladder": False, "settle": 4, "target_part": "hands_first"}, OLD_KIT | {"buffs": NO_FISH}),
         ("(k6) as k5 at 420 life", "", "auto", ROW, VM | {"ladder": False, "settle": 4, "target_part": "hands_first"},
          OLD_KIT | {"buffs": NO_FISH, "life_max": 420, "life": 420}),
+    ]),
+    # Fist dodging (the real kit loses to the fists: ~15 punches a fight land, almost all while airborne and slow).
+    "217-golem-fist-dodge.json": ("fist dodging, row 28, Golem kept on the floor", [
+        ("(f1) real kit, auto", "Unholy Arrow", "auto", ROW, {"ladder": False, "settle": 4}),
+        ("(f2) no wings, auto", "Unholy Arrow", "auto", ROW, {"ladder": False, "settle": 4}, NO_WINGS),
+        ("(f3) no wings, kite 28", "Unholy Arrow", "kite", ROW, {"ladder": False, "settle": 4}, NO_WINGS),
+        ("(f4) no wings, hold", "Unholy Arrow", "hold", ROW, {"ladder": False, "settle": 4}, NO_WINGS),
+        ("(f5) real kit, auto hands_first", "Unholy Arrow", "auto", ROW, {"ladder": False, "settle": 4, "target_part": "hands_first"}),
+        ("(f6) real kit, kite 28 hands_first", "Unholy Arrow", "kite", ROW, {"ladder": False, "settle": 4, "target_part": "hands_first"}),
+        ("(f7) real kit, Cursed, auto hands_first", "Cursed Arrow", "auto", ROW, {"ladder": False, "settle": 4, "target_part": "hands_first"}),
+        ("(f8) god, real kit, auto hands_first (kill time)", "Unholy Arrow", "auto", ROW,
+         {"ladder": False, "settle": 4, "target_part": "hands_first"}, GOD),
+        ("(f9) god, real kit, auto (kill time)", "Unholy Arrow", "auto", ROW, {"ladder": False, "settle": 4}, GOD),
+        ("(f10) real kit, auto hands_first keep 20", "Unholy Arrow", "auto", ROW,
+         {"ladder": False, "settle": 4, "target_part": "hands_first", "keep_distance": 20}),
+        ("(f11) real kit, kite 40 hands_first", "Unholy Arrow", "kite", ROW,
+         {"ladder": False, "settle": 4, "target_part": "hands_first", "keep_distance": 40}),
+        # One kit piece at a time on top of the real kit (with the fist dodge).
+        ("(m1) + Venus Magnum + Chlorophyte Bullets", "", "auto", ROW,
+         VM | {"ladder": False, "settle": 4, "target_part": "hands_first"},
+         MORE({"name": "Venus Magnum"}, {"name": "Chlorophyte Bullet", "count": 999}, {"name": "Chlorophyte Bullet", "count": 999})),
+        ("(m4) + Venus Magnum + Chlorophyte Bullets, climbed the ladder (no teleport)", "", "auto", ROW,
+         VM | {"target_part": "hands_first"},
+         MORE({"name": "Venus Magnum"}, {"name": "Chlorophyte Bullet", "count": 999}, {"name": "Chlorophyte Bullet", "count": 999})),
+        # The ladder by the altar let Golem hop up it onto the row under the player (m4: body hits, 1 of 5): a ladder
+        # against the west wall, and the fight's arena kept 10 tiles clear of it.
+        ("(m5) + Venus Magnum + Chlorophyte Bullets, ladder at the west wall, arena clear of it", "", "auto", ROW,
+         VM | {"target_part": "hands_first", "ladder": (2, 5), "arena": {"x1": 15, "x2": W - 3}},
+         MORE({"name": "Venus Magnum"}, {"name": "Chlorophyte Bullet", "count": 999}, {"name": "Chlorophyte Bullet", "count": 999})),
+        ("(m2) + 500 life", "Unholy Arrow", "auto", ROW, {"ladder": False, "settle": 4, "target_part": "hands_first"},
+         {"life_max": 500, "life": 500}),
+        ("(m3) + Chlorophyte armour", "Unholy Arrow", "auto", ROW, {"ladder": False, "settle": 4, "target_part": "hands_first"},
+         {"wear": OLD_KIT["wear"][:3] + WEAR[3:]}),
     ]),
 }
 

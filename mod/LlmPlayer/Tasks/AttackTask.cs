@@ -775,10 +775,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
             float od = o.Length();
             // Something flying at the player from beyond the usual watch range (Golem's fists punch out at ~1-1.5
             // tiles/tick from 20-40 tiles): watched like a projectile, so the dodge starts before it is close.
-            if (od > MinionFocus.KeepRange && !n.boss && FastMover(n)) fliers.Add(Motion(n));
-            // Golem's fists punch straight at the player (~1-1.5 tiles/tick) from where they hang: anticipated like a
-            // Twin's dash (with wings the dodges keep to paths such a punch would miss).
-            if (_isGolem && n.type is NPCID.GolemFistLeft or NPCID.GolemFistRight) punchers.Add(Motion(n));
+            if (od > MinionFocus.KeepRange && !n.boss && FastMover(n) && !(_isGolem && IsGolemFist(n))) fliers.Add(Motion(n));
+            // Golem's fists punch straight at where the player's centre is at launch (FistDodge): a fist winding up (it
+            // sits still by the body, charging: ai 1), punching (ai 2) or flying home fast (ai 0 away from the body).
+            if (_isGolem && IsGolemFist(n) && (n.ai[0] is 1f or 2f || n.velocity.Length() > FistDodge.HomeFlightPx)) punchers.Add(Motion(n));
             if (!attackable)
             {
                 if (od <= MinionFocus.KeepRange) near.Add((od, Motion(n)));
@@ -788,7 +788,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
             bool otherBoss = n.boss;
             if (od > MinionFocus.KeepRange && !otherBoss) continue;
             bool segment = _isWorm && IsSegmentOf(n, _id);
-            near.Add((otherBoss ? Math.Min(od, MinionFocus.CloseTiles) : od, segment ? SegMotion(n) : Motion(n)));
+            if (!(_isGolem && IsGolemFist(n))) // the fist dodge handles them
+                near.Add((otherBoss ? Math.Min(od, MinionFocus.CloseTiles) : od, segment ? SegMotion(n) : Motion(n)));
             if (IsDasher(n.type)) dashers.Add(Motion(n));
             // The boss's own segments are aimed at through WormTarget, never picked as minions; nor is another boss, nor
             // a Cultist decoy (a hit on one finishes the ritual: a Phantasm Dragon).
@@ -798,10 +799,15 @@ public sealed class AttackTask : IGameTask<GameCtx>
         others.AddRange(near.OrderBy(t => t.D).Take(MaxOthers).Select(t => t.M));
         int? minionId = _focus.Tick(contenders);
         // Visible hostile projectiles coming at the player (stingers): evasion keeps clear of them too.
-        var shots = CombatKit.HostileShots(p, _shotSeen, screen);
-        if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f,
+        var shots = CombatKit.HostileShots(p, _shotSeen, screen, extraUpdates: _isGolem);
+        // Golem: its shots go to the fist dodge's path check instead (evasion's own dodge of them overrode it, turning
+        // back into a punch's line).
+        if (_dodgeShots && !_isGolem) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f,
             ContactPredictor.FloorBelow(ctx.Grid, k, BossMovement.FlightFloorDepth)));
         others.AddRange(ProjectileThreats.Select(fliers, p.Center.X / 16f, p.Center.Y / 16f));
+        // Golem's head shoots Fireballs and Eye Beams straight at the player's centre too: the fist dodge's path check
+        // keeps clear of them as well (engine: ~20 of them hit a fight once the fists missed).
+        if (_isGolem) punchers.AddRange(shots.Where(s => MathF.Abs(s.VX) + MathF.Abs(s.VY) >= FistDodge.WindupMaxSpeed));
         // Sweeping beams (Moon Lord's Phantasmal Deathray): points along the beam moving with its sweep.
         int beams = BeamPoints(p, others);
 
@@ -823,7 +829,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, floorFight ? _fightArena ?? _arena : _arena, bossMotion, others, w.Style, w.Reach, visible, los,
             awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
-            SightLeft: sightL, SightRight: sightR));
+            SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen)));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
         PlayMetricsHost.NoteEvasion(d.DodgeStarted, d.Evading);
@@ -1605,6 +1611,16 @@ public sealed class AttackTask : IGameTask<GameCtx>
     public void OnCancel(GameCtx ctx) => Cleanup(ctx);
 
     private static EnemyMotion Motion(NPC n) => CombatKit.Motion(n);
+
+    /// <summary>Golem's head (on the body or flown free) is in sight: it shoots Fireballs and Eye Beams at the player.</summary>
+    private static bool GolemHeadInSight(Player p, LlmPlayer.Core.Observe.ScreenRect screen)
+    {
+        foreach (var n in Main.npc)
+            if (n.active && n.type is NPCID.GolemHead or NPCID.GolemHeadFree && Visibility.IsEntityVisible(n, screen, p)) return true;
+        return false;
+    }
+
+    private static bool IsGolemFist(NPC n) => n.type is NPCID.GolemFistLeft or NPCID.GolemFistRight;
 
     private MoveToTask? _retreatWalk;
     private List<TilePoint>? _retreatSpots;

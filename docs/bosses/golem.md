@@ -9,9 +9,67 @@ temple's location is still unknown.
 
 ## Plan with the real kit (2026-12)
 
-**Verdict: don't summon Golem with this kit. 0 of 155 mortal fights were won, in every arena and with every
-strategy and arrow; the best lasted ~70 s of a ~4-minute fight.** The older plan's kit wins 5 of 5 in the same room
-(below), so the gap is gear, not the arena or the tools.
+**Verdict (after the fist dodge, 2026-12-02): one more kit piece wins it. The real kit + Venus Magnum + Chlorophyte
+Bullets won 13 of 15 (~200 s; 5 of 5 end to end with a ladder climb), the real kit + Chlorophyte armour (still the Hallowed
+Repeater) 5 of 5. The real kit as it is still loses: it now lives ~4.5 minutes, but the Repeater needs ~5.5-7 to kill
+Golem.** See [Fist dodge](#fist-dodge-2026-12-02). Before the dodge: 0 of 155 mortal fights were won, in every arena
+and with every strategy and arrow; the best lasted ~70 s of a ~4-minute fight (table below).
+
+### Fist dodge (2026-12-02)
+
+Why the fists hit (engine, a hit's context logged): **all but a few punches landed on a player on the row moving at
+0-2 px/tick**. The decompiled AIs: a fist charges 60 ticks at home, winds up 30 (it sits still), then punches in a
+straight line at the player's centre at launch (12-20 px/tick, through blocks), past the player to the ceiling or 700 px
+out, and flies home along nearly the same line. The head's Fireballs (8 px/tick) and Eye Beams (11 px/tick **with an
+extra update: 22 px/tick in effect**) are aimed at the centre the same way. None of them leads the target, so a player
+that keeps moving is never where they were aimed. Two things made the bot stand: Golem's body counts as a jumper, and
+the jumper plan replaced the old punch anticipation (the earlier attempt never reached the movement), and on the row
+the jumper stance stands still.
+
+`FistDodge` (Core, unit-tested; wired in the jumper branch of `BossMovement`, Golem only, every strategy but `hold`):
+
+- While the head is in sight (it can shoot any moment) or a fist winds up, **never stand**: sweep back and forth
+  over the body, out to 0.45 x keep_distance either side (12.6 tiles at 28, inside the 25-tile fire range from a row
+  28 up). A band on one side of the body turned every ~50 ticks and the turns got hit (Hermes Boots pass 3 px/tick
+  only slowly); running to the arena's ends halved the damage dealt.
+- No turning round while a fist winds up and the turn could put the player back where the punch is aimed (every
+  launch tick of the wind-up is checked); it turns once the punch flies.
+- Every punch on its way, fist flying home and head shot is followed tick by tick: the direction whose path it misses.
+  A fist that punched up past the row keeps that column clear (it comes back down there: half the fist hits were on the
+  way home before this).
+- These threats go only to the dodge (evasion's own dodge of them overrode it and turned back into a punch's line).
+  Golem's shots are forecast with their extra updates (only Golem: other bosses' forecasts were tuned without it).
+
+Results (row 28, Golem left on the floor 4 s then the test teleport, temple spawns, 5 runs each,
+`217-golem-fist-dodge.json`; "fist/min" = fist hits per minute alive):
+
+| Variant | Kills | Lived s | Fist/min | Hits/run (fist, Eye Beam, Fireball) |
+|---|---|---|---|---|
+| before: real kit, auto | 0 | 60 | 14.5 | 15, -, 2 |
+| before: no wings, hold | 0 | 40 | 23.0 | 15, -, 1 |
+| dodge v1 (run during wind-ups, path check): auto | 0 | 126 | 5.9 | 12, 6, 3 |
+| + flying home fists, keep the run's way: auto | 0 | 243 | 3.5 | 14, 13, 6 |
+| same, auto hands_first | 0 | 357 | 4.4 | 26, 11, 12 |
+| + head shots to the dodge: auto hands_first | 0 | 431 | 3.5 | 25, 17, 8 |
+| + band beside the body (fire range), shots with extra updates, keep moving while the head is in sight, sweep over the body: **real kit, auto hands_first** | 0 | 272 | 4.3 | 20, 8, 5 |
+| same, real kit, auto (head first) | 0 | 138 | 5.1 | 12, 8, 2 |
+| hold (not dodged) | 0 | 34-40 | 23-27 | 15, -, 1 |
+| **(m1) + Venus Magnum + Chlorophyte Bullets** (two rounds of 5) | **5, 3** | 202 / 184 | 2.2 / 2.5 | 7, 20, 3 |
+| **(m5) m1, end to end: ladder at the west wall, attack arena 10 tiles clear of it** | **5** | 199 (kill) | 2.3 | 8, 22, 3 |
+| (m4) m1, ladder beside the altar | 1 | 79 | 9.0 | 12 + 3 body hits |
+| **(m3) + Chlorophyte armour (Repeater)** | **5** | 204 (kill) | 3.1 | 11, 3, 2 |
+| (m2) + 500 life | 0 | 290 | 3.2 | 16, 16, 4 |
+| god, real kit, auto hands_first: kill time | 5 | 408 | 2.3 | 15, 46, 4 |
+| god, real kit, auto: kill time | 5 | 323 | 2.6 | 14, 50, 4 |
+
+Reading it: the dodge cut fist hits ~4x and tripled-to-quadrupled the time alive; with the real kit the fight is now a
+damage race the Hallowed Repeater loses (alive ~4.5 minutes, needs ~5.5-7). One damage piece is enough: the Venus
+Magnum (fists dead in ~55-80 s, kill ~200 s) or Chlorophyte armour. 500 life alone isn't. With the Venus Magnum the
+Eye Beams are the main damage left (~20 hits a fight, mostly while turning). The ladder must not be under the fight:
+Golem hopped up a ladder beside the altar onto the row (m4). The two lost m1 fights died to Eye Beams at ~150 and
+~180 s (Golem at 6%): it is a win with little margin, so drink every buff and keep `heal_below 0.6`.
+
+Older measurements (before the dodge):
 
 Measured in test instance 2 at instance 0's window (1363x1360) with natural temple spawns (Lihzahrds, Flying
 Snakes), in an altar room of the size vanilla makes: **84 wide x 50 tall**, Lihzahrd Brick and wall, the altar on the
@@ -76,17 +134,17 @@ Boots, Ranger Emblem and Philosopher's Stone carries it.
 
 ### What to do (instance 0)
 
-1. **Not Golem yet.** Get the kit first (the next steps, cheapest first, need measuring as they come in): the
-   **Venus Magnum** (Plantera drops it 1 time in 8 after the first kill: more Plantera fights; or the Megashark),
-   **Chlorophyte Bullets** (Chlorophyte Bar + 70 Musket Balls), **Chlorophyte armour** (54 bars), Angel Wings,
-   **500 life** (Life Fruit), Philosopher's Stone / Ranger Emblem if they drop. Measured winning: k5 (no fish
-   potions). Re-measure with `gen-golem-real-kit.py` (round `216`) as pieces come in.
+1. **Not Golem yet: one damage piece first** (measured with the fist dodge, round `217`): the **Venus Magnum** +
+   **Chlorophyte Bullets** (Chlorophyte Bar + 70 Musket Balls) — Plantera drops the Magnum 1 time in 8 after the
+   first kill — **or Chlorophyte armour** (54 bars) with the Repeater. Either won (13 of 15 / 5 of 5) with the rest of the real kit.
+   500 life alone doesn't.
 2. **The temple run can be done now** (it needs no fight kit): [jungle-temple playbook](../playbooks/jungle-temple.md):
    find the temple, open the door (the key is used), loot Lihzahrd Chests for power cells (no key needed), find and
    measure the altar room, and leave. Nothing there despawns.
 3. **The fight, once the kit is there** (k1's procedure in a vanilla-sized room):
-   - Build a full-width platform row **28 above the floor** and a ladder of 3-4-wide platforms every 4 rows beside the
-     altar (`build_platforms`). Golem jumps ~15 rows: it can't reach the row from the floor.
+   - Build a full-width platform row **28 above the floor** and a ladder of 3-4-wide platforms every 4 rows **against a
+     side wall** (`build_platforms`), and give `attack` an arena that starts ~10 tiles from the ladder. Golem jumps ~15
+     rows: it can't reach the row from the floor, but it hopped up a ladder beside the altar (m4).
    - Stand on the **floor** by the altar, `collect {x, y, allow_boss_summon: true}`, then **climb the ladder at once**
      (`set_reflexes {auto_defend: false}`, `move_to` the ladder's top, `set_reflexes {auto_defend: true}`). Never be on
      the row when it spawns: it would land on the row.
@@ -105,11 +163,8 @@ Boots, Ranger Emblem and Philosopher's Stone carries it.
 
 ### Gaps
 
-- **Fist dodging** (the gap that loses the fight with this kit): ~0.25-0.4 fist hits a second. A tried change
-  (anticipating a fist only while it winds up, `ai[0] == 1`, and watching a punching fist from any distance) changed
-  nothing over 24 runs and was reverted. The punch is aimed at the player's centre at launch after a 30-tick wind-up
-  (decompiled `AI_047_GolemFist`), so moving steadily sideways when it launches should make it miss; `hold` barely
-  dodges at all. Worth a dedicated look before the next Golem attempt.
+- **Eye Beams** are the main damage once the fists miss (~20 hits a fight with the Venus Magnum), mostly while the
+  sweep turns. `hold` still doesn't dodge (by design).
 - The climb to the row was measured with the ladder (rows b) or a test teleport after landing (rows e and k).
 - Eye Beams (the head below half life) and the free head were barely reached with the real kit.
 

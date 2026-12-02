@@ -298,7 +298,14 @@ public sealed class DevGodPlayer : ModPlayer
         if (shotV is { } sv && sv.LengthSquared() > 0.01f)
         {
             int down = (int)MathF.Round(MathF.Atan2(sv.Y, MathF.Abs(sv.X)) * 180f / MathF.PI / 30f) * 30; // + = coming down
-            ctx += $" {(sv.X > 0 ? "from left" : "from right")} {(down > 0 ? $"{down}° down" : down < 0 ? $"{-down}° up" : "level")} {(Player.velocity.Y == 0f ? "ground" : "air")} {sv.Length():0}px/t";
+            ctx += $" {(sv.X > 0 ? "from left" : "from right")} {(down > 0 ? $"{down}° down" : down < 0 ? $"{-down}° up" : "level")} {(_prevVel.Y == 0f ? "ground" : "air")} {sv.Length():0}px/t p{MathF.Abs(_prevVel.X):0}px/t";
+        }
+        // Golem's fists: punching (ai 2) or going home (ai 0), its heading, and the player's speed (fist-dodge tuning).
+        if (src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs && Main.npc[src.SourceNPCIndex].type is Terraria.ID.NPCID.GolemFistLeft or Terraria.ID.NPCID.GolemFistRight)
+        {
+            var f = Main.npc[src.SourceNPCIndex];
+            int deg = (int)MathF.Round(MathF.Atan2(f.velocity.Y, MathF.Abs(f.velocity.X)) * 180f / MathF.PI / 30f) * 30;
+            ctx += $" {(f.ai[0] == 2f ? "punch" : f.ai[0] == 0f ? "return" : "windup")} {(deg > 0 ? $"{deg}° down" : deg < 0 ? $"{-deg}° up" : "level")} {(_prevVel.Y == 0f ? "ground" : "air")} p{MathF.Abs(_prevVel.X):0}px/t";
         }
         string hk = $"{by.Replace("projectile ", "")}: {ctx}";
         _hitCtx[hk] = _hitCtx.GetValueOrDefault(hk) + 1;
@@ -323,9 +330,13 @@ public sealed class DevGodPlayer : ModPlayer
         return false;
     }
 
+    /// <summary>The player's velocity at the end of the last tick (a hit's knockback has already changed the current one).</summary>
+    private Vector2 _prevVel;
+
     public override void PostUpdate()
     {
         if (Player.whoAmI != Main.myPlayer) return;
+        _prevVel = Player.velocity;
         _ticks++;
         if (!Player.dead)
         {
