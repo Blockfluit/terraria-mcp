@@ -20,7 +20,7 @@ kit: Hallowed Repeater + wings (20 Souls of Flight) → **Skeletron Prime** → 
 | # | Step | Unlocked by | Trigger | Plan |
 |---|---|---|---|---|
 | 1 | Gear between the mechanical bosses and Plantera | each mechanical boss | farming and crafting | [below](#1-gear-between-the-mechanical-bosses-and-plantera) |
-| 2 | **Plantera** | all three mechanical bosses | break a Plantera's Bulb (Underground Jungle) | [plantera.md](plantera.md) |
+| 2 | **Plantera** | all three mechanical bosses | break a Plantera's Bulb (Underground Jungle) | [plantera.md](plantera.md) (real kit: Hallowed Repeater + Titanium set + Regeneration/Archery/Ironskin won 10 of 10; no Life Fruit needed) |
 | 3 | **Golem** | Plantera (Temple Key) | Lihzahrd Power Cell at the Lihzahrd Altar | [golem.md](golem.md) |
 | 4 | Optional bosses | mostly Plantera | various | [below](#4-optional-bosses-which-are-worth-it-for-this-bot): **skip them all** unless a later step stalls |
 | 5 | **Lunatic Cultist** | Golem (+ Skeletron) | kill the 4 devotees at the Dungeon entrance | [lunatic-cultist.md](lunatic-cultist.md) |
