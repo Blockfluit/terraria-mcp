@@ -31,11 +31,16 @@ public static class ProjectileThreats
     }
 
     /// <summary>Closest approach within <see cref="HorizonTicks"/> of a projectile that also falls (its
-    /// <see cref="EnemyMotion.Gravity"/>, tiles/tick², capped at <see cref="EnemyMotion.MaxFall"/>), tick by tick.</summary>
-    public static (float Ticks, float MissTiles) ClosestApproach(in EnemyMotion p, float playerCx, float playerCy)
+    /// <see cref="EnemyMotion.Gravity"/>, tiles/tick², capped at <see cref="EnemyMotion.MaxFall"/>), tick by tick; a
+    /// bouncing one (<see cref="EnemyMotion.Bounce"/>) bounces off <paramref name="floorBottom"/> (the floor's top edge,
+    /// tiles; +∞ = none) and rolls on it.</summary>
+    public static (float Ticks, float MissTiles) ClosestApproach(in EnemyMotion p, float playerCx, float playerCy,
+        float floorBottom = float.PositiveInfinity)
     {
         if (p.Gravity <= 0f && p.Growth == 1f) return ClosestApproach(p.CX - playerCx, p.CY - playerCy, p.VX, p.VY);
         float x = p.CX - playerCx, y = p.CY - playerCy, vx = p.VX, vy = p.VY;
+        // Only a ball that starts above the floor bounces off it (one below it is in another room).
+        float floor = p.Bounce > 0f && p.CY + p.HalfH <= floorBottom + 0.01f ? floorBottom - playerCy : float.PositiveInfinity;
         float best = MathF.Sqrt(x * x + y * y), bestT = 0f;
         for (int t = 1; t <= HorizonTicks; t++)
         {
@@ -43,6 +48,12 @@ public static class ProjectileThreats
             (vx, vy) = EnemyMotion.Grow(vx, vy, p.Growth);
             x += vx;
             y += vy;
+            if (y + p.HalfH > floor)
+            {
+                y = floor - p.HalfH;
+                vy = EnemyMotion.Land(vy, p.Bounce);
+                if (vy == 0f) vx *= p.GroundFriction;
+            }
             float d = MathF.Sqrt(x * x + y * y);
             if (d < best)
             {
@@ -57,14 +68,16 @@ public static class ProjectileThreats
     /// The projectiles to dodge, soonest first, at most <see cref="MaxThreats"/>: their closest approach to the player's
     /// centre (<paramref name="playerCx"/>, <paramref name="playerCy"/>, tiles) is within <see cref="MissTiles"/> plus
     /// the projectile's size, and within <see cref="HorizonTicks"/>; one already within that distance counts too.
-    /// Moving away (closest approach now and farther than that) never counts.
+    /// Moving away (closest approach now and farther than that) never counts. Bouncing ones bounce off
+    /// <paramref name="floorBottom"/> (the floor under the player, top edge, tiles).
     /// </summary>
-    public static List<EnemyMotion> Select(IEnumerable<EnemyMotion> projectiles, float playerCx, float playerCy)
+    public static List<EnemyMotion> Select(IEnumerable<EnemyMotion> projectiles, float playerCx, float playerCy,
+        float floorBottom = float.PositiveInfinity)
     {
         var picked = new List<(float T, EnemyMotion M)>();
         foreach (var p in projectiles)
         {
-            var (t, miss) = ClosestApproach(p, playerCx, playerCy);
+            var (t, miss) = ClosestApproach(p, playerCx, playerCy, floorBottom);
             if (t > HorizonTicks || miss > MissTiles + MathF.Max(p.HalfW, p.HalfH)) continue;
             picked.Add((t, p));
         }

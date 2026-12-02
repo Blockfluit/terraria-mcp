@@ -144,3 +144,41 @@ public class NoHopTests
         }
     }
 }
+
+public class BouncingShotTests
+{
+    // Plantera's Thorn Ball (38x38 px): 0.2 px/tick² gravity, bounces off the floor at 0.9, rolls at 0.97 a tick.
+    private static EnemyMotion Ball(float cx, float cy, float vx, float vy, float bounce = 0.9f) =>
+        new(cx, cy, 1.19f, 1.19f, vx, vy, 0.2f / 16f, MaxFall: 1f, GroundFriction: bounce > 0f ? 0.97f : 0f, Bounce: bounce);
+
+    [Fact]
+    public void Select_ABallBouncingOffTheFloorUpIntoThePlayer_IsCaughtOnlyWithTheFloor()
+    {
+        // Coming down-right from 12 tiles left, landing ~9 tiles short: through the floor it passes ~6 tiles from the
+        // player's centre; bouncing it comes on at chest height (~3.6).
+        var ball = Ball(88f, 18.5f, 0.6f, 0.35f);
+        Assert.Empty(ProjectileThreats.Select(new[] { ball }, 100f, 20f));
+        Assert.Single(ProjectileThreats.Select(new[] { ball }, 100f, 20f, floorBottom: 21.5f));
+        // A shot that doesn't bounce is not moved by the floor.
+        Assert.Empty(ProjectileThreats.Select(new[] { ball with { Bounce = 0f } }, 100f, 20f, floorBottom: 21.5f));
+    }
+
+    [Fact]
+    public void Land_BouncesOnlyFastFalls()
+    {
+        Assert.Equal(-0.45f, EnemyMotion.Land(0.5f, 0.9f), 4);
+        Assert.Equal(0f, EnemyMotion.Land(0.1f, 0.9f));   // slower than 3 px/tick: rolls
+        Assert.Equal(0f, EnemyMotion.Land(0.5f, 0f));     // not a bouncer: lands
+    }
+
+    [Fact]
+    public void Forecast_ABouncingBallReachesAStandingPlayer_AStoppingShotDoesNot()
+    {
+        var me = new Nav.PlayerKinematics(50f, 39f, 0f, 0f, true);
+        var stand = new Maneuver(0, false);
+        var bouncing = ContactPredictor.Forecast(me, Ball(42f, 35f, 0.6f, 0.6f), stand, 40f, Nav.PlayerPhysics.Vanilla, 36);
+        var stopping = ContactPredictor.Forecast(me, Ball(42f, 35f, 0.6f, 0.6f, bounce: 0f), stand, 40f, Nav.PlayerPhysics.Vanilla, 36);
+        Assert.True(bouncing.Contact, $"gap {bouncing.MinGap}");
+        Assert.False(stopping.Contact, $"gap {stopping.MinGap}");
+    }
+}

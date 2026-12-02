@@ -351,8 +351,11 @@ public static class CombatKit
             float growth = tracked ? ProjectileThreats.EstimateGrowth(vx, vy, last.VX, last.VY) : 1f;
             float g = tracked && growth == 1f ? ProjectileThreats.EstimateGravity(vy, last.VY) : 0f;
             seen[pr.whoAmI] = (Main.GameUpdateCount, pr.type, pr.identity, vx, vy);
+            // Plantera's Thorn Ball (vanilla AI 14): falls at 0.2 px/tick², bounces off floors and walls at 0.9, rolls at 0.97
+            // a tick. Forecast as a stopping shot it hit 46 times in 5 fights while counted "near" 37 times (engine).
+            bool ball = pr.type == ProjectileID.ThornBall;
             shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
-                vx, vy, g, MaxFall: 1f, GroundFriction: 0f, Growth: growth));
+                vx, vy, ball ? 0.2f / 16f : g, MaxFall: 1f, GroundFriction: ball ? 0.97f : 0f, Growth: growth, Bounce: ball ? 0.9f : 0f));
         }
         return shots;
     }

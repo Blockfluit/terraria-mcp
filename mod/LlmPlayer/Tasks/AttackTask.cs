@@ -799,7 +799,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         int? minionId = _focus.Tick(contenders);
         // Visible hostile projectiles coming at the player (stingers): evasion keeps clear of them too.
         var shots = CombatKit.HostileShots(p, _shotSeen, screen);
-        if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f));
+        if (_dodgeShots) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f,
+            ContactPredictor.FloorBelow(ctx.Grid, k, BossMovement.FlightFloorDepth)));
         others.AddRange(ProjectileThreats.Select(fliers, p.Center.X / 16f, p.Center.Y / 16f));
         // Sweeping beams (Moon Lord's Phantasmal Deathray): points along the beam moving with its sweep.
         int beams = BeamPoints(p, others);
