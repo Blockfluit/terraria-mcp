@@ -133,7 +133,7 @@ terrain was used). Every number below is engine-measured unless marked "wiki".
 | Frostspark Boots | Lightning Boots + Ice Skates | Tinkerer's Workshop |
 | Goblin Battle Standard | 10 Tattered Cloth + 5 wood (starts a Goblin Army) | Loom |
 | Hallowed Repeater | 12 Hallowed Bar | Mythril Anvil |
-| Hallowed Mask / Helmet, Plate Mail, Greaves | 12, 24, 18 Hallowed Bar (54 for the set) | Mythril Anvil |
+| Hallowed Helmet (ranged; the Mask is melee), Plate Mail, Greaves | 12, 24, 18 Hallowed Bar (54 for the set) | Mythril Anvil |
 | **Pickaxe Axe** / **Drax** | 18 Hallowed Bar + 1 Soul of Fright + 1 Soul of Might + 1 Soul of Sight | Mythril Anvil |
 | Chlorophyte Bar | 5 Chlorophyte Ore | Adamantite Forge |
 | Chlorophyte Bullet | 60 Musket Ball + 1 Chlorophyte Bar → 60 | Mythril Anvil |
@@ -354,7 +354,7 @@ This copy never reproduced the instance-0 death loop at the bed itself; there th
    `collect`).
 2. **Hallowed Bars**: 15-30 from each mechanical boss (`pick_up_items` after the kill; the attack result's `dropsAt`
    says where it died). The Destroyer's ~20 bars + the Twins' make the set (12 + 24 + 18 = 54) and the Hallowed
-   Repeater (12): `craft {"item": "Hallowed Mask"}` / `"Hallowed Plate Mail"` / `"Hallowed Greaves"`, `equip`.
+   Repeater (12): `craft {"item": "Hallowed Helmet"}` / `"Hallowed Plate Mail"` / `"Hallowed Greaves"`, `equip`.
 3. **Pickaxe Axe** (or Drax) after all three mechanical bosses: 18 Hallowed Bars + 1 Soul of Fright + 1 Might + 1
    Sight (`craft {"item": "Pickaxe Axe"}`): pick power 200, the only way to mine **Chlorophyte** (`mine_vein` with a
    weaker pick is refused: "needs pick power 200").

@@ -707,15 +707,17 @@ public sealed class BossMovement
             // wings would take over: holding on flew 50-70 tiles up, out of the arena).
             bool hold = me.OnGround ? climb : me.VelY < 0f && !Flown(f2);
             bool hover = false;
+            // Under the row last stood on with nothing to land on (a sky arena over open air: a cornered dodge or a
+            // knockback took the player off an end or through the bottom row): fly back up and in, over any dodge
+            // (engine: every such fall ended on the ground 58 rows down, and the fight with it).
+            bool fell = i.Goal == null && Fell(i.Grid, me);
             if (i.Goal != null)
             {
                 hold = goalClimb && (f2.WingLeft > 0f || f2.RocketLeft > 0f || me.OnGround);
                 hover = goalHover;
             }
-            else if (Fell(i.Grid, me))
+            else if (fell)
             {
-                // Under the row last stood on with nothing to land on (a sky arena over open air: a cornered dodge
-                // dropped off an end or through the bottom row): fly back up, toward the arena's middle.
                 hold = true;
                 if (i.Arena is { } fa) plan = Math.Sign((fa.X1 + fa.X2) / 2f - pcx);
             }
@@ -726,6 +728,12 @@ public sealed class BossMovement
             }
             var fd = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold || hover, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
                 safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers, i.Punchers), leftOk, rightOk, f2, hover));
+            if (fell)
+            {
+                bool outside = i.Arena is { } oa && !oa.Contains(stand.X);
+                return Finish(i, me, outside || !fd.Evading ? plan : fd.Dir, true, false, fd.Evading, fd.Evading && fd.Started,
+                    fire, dist, cornered, crossing, flying: true);
+            }
             return Finish(i, me, fd.Dir, fd.Jump, fd.Evading && fd.Drop, fd.Evading, fd.Evading && fd.Started, fire, dist, cornered,
                 crossing, flying: true, hover: fd.Hover);
         }

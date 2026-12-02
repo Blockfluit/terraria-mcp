@@ -334,6 +334,9 @@ public static class DevSetupCommands
         {
             Main.dayTime = dd;
             Main.time = time;
+            // A set clock is a plain day/night: a Blood Moon rolled at an earlier dusk (Clowns' bombs) or an Eclipse
+            // kept going through later benchmark rounds and made them incomparable.
+            Main.bloodMoon = Main.eclipse = false;
         }
         foreach (var (spec, type) in buffTypes)
         {

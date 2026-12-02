@@ -167,8 +167,10 @@ public class TwinsSimTests(ITestOutputHelper output)
     /// <summary>The real sky arena (3 platform rows 8 apart, no walls, ~55 rows of air to the ground). Engine: 2 of 10
     /// Twins runs with wings were knocked / dodged off an end (or through the bottom row) while cornered, fell to the
     /// ground and died there. Falling under the row last stood on with nothing to land on, kite flies back up and in.</summary>
-    [Fact]
-    public void Kite_WithWings_KnockedOffTheArenaEnd_FliesBackOntoTheRows()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the eye that pinned it right there: the dodge from it must not win over the way back
+    public void Kite_WithWings_KnockedOffTheArenaEnd_FliesBackOntoTheRows(bool eyeNear)
     {
         const int row = 40;
         var g = new GridBuilder(230, 100).Fill(0, 96, 229, 99, '#')
@@ -177,6 +179,7 @@ public class TwinsSimTests(ITestOutputHelper output)
         var sim = new MiniPhysics(g, new TilePoint(X1 + 1, row - 1)) { Flight = f };
         var move = new BossMovement(new PlayerPhysics(Flight: f));
         var eye = new SimFlyer { X = (X1 + 40) * 16, Y = (row - 20) * 16, HalfW = 40, HalfH = 40, Life = 1 };
+        if (eyeNear) { eye.X = (X1 + 2) * 16; eye.Y = (row - 4) * 16; }
         bool lastJump = false, armed = false;
         int lowest = 0;
         for (int t = 0; t < 600; t++)
@@ -190,6 +193,7 @@ public class TwinsSimTests(ITestOutputHelper output)
             bool jump = k.OnGround ? JumpPulse.Next(want, true, k.VelY, ref lastJump) : (lastJump = want);
             if (!k.OnGround && !jump) armed = true;
             sim.Step(new ControlIntent(d.Dir < 0, d.Dir > 0, jump, d.Drop, false, null));
+            if (eyeNear) { eye.X += Math.Sign(sim.X + MiniPhysics.W / 2f - eye.X) * 2f; eye.Y += Math.Sign(sim.Y - eye.Y) * 2f; } // follows slowly
             lowest = Math.Max(lowest, (int)((sim.Y + MiniPhysics.H) / 16f));
         }
         var end = sim.Kinematics;
