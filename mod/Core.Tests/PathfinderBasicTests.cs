@@ -281,4 +281,16 @@ public class PathfinderBasicTests
         Assert.True(r.Success, r.FailureReason);
         Assert.Equal(digs, r.Steps.Any(s => s.Kind == MoveKind.Dig));
     }
+
+    /// <summary>Engine 253 / instance 0 ("degloved by Explosives"): the 20 px hitbox reaches 4 px past a 2-tile body
+    /// on its right, so a walk right never stands with a pressure plate (a protected hazard) in the next column.</summary>
+    [Fact]
+    public void NeverStandsJustLeftOfAPressurePlate()
+    {
+        var (g, _) = new GridBuilder(32, 12).Fill(0, 10, 31, 11, '#').Parse();
+        g.Set(15, 9, new TileInfo(TileKind.Hazard, int.MaxValue, Protected: true));
+        var r = Pathfinder.FindPath(g, new TilePoint(2, 9), new TilePoint(28, 9), new(PickPower: 0), new(AllowBuild: false, AllowDig: false));
+        Assert.True(r.Success, r.FailureReason);
+        Assert.DoesNotContain(r.Steps, s => s.Pos.Y == 9 && s.Pos.X is 13 or 14);
+    }
 }

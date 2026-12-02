@@ -1,0 +1,139 @@
+{
+ "name": "move_to right along a corridor over a pressure plate wired to buried Explosives: alive (the 20 px hitbox reaches 4 px into the column right of its 2-tile body)",
+ "why": "instance 0: 'Bot was degloved by Explosives' heading right in jungle caves; the plate was known (a Hazard) but a body standing just left of it still overlaps its trigger strip",
+ "anchor": {
+  "dx": -1100,
+  "below_surface": 60
+ },
+ "terrain": [
+  {
+   "x1": -6,
+   "y1": -6,
+   "x2": 126,
+   "y2": 40,
+   "clear": true
+  },
+  {
+   "x1": -3,
+   "y1": -3,
+   "x2": 123,
+   "y2": 37,
+   "tile": "Obsidian"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 120,
+   "y2": 34,
+   "tile": "Mud"
+  },
+  {
+   "x1": 54,
+   "y1": 14,
+   "x2": 110,
+   "y2": 20,
+   "clear": true
+  },
+  {
+   "x1": 80,
+   "y1": 20,
+   "tile": "PressurePlates",
+   "style": 2,
+   "wire": true
+  },
+  {
+   "x1": 80,
+   "y1": 21,
+   "x2": 80,
+   "y2": 25,
+   "wire": true
+  },
+  {
+   "x1": 80,
+   "y1": 26,
+   "tile": "Explosives",
+   "wire": true
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "x": 60,
+  "y": 20,
+  "clear_inventory": true,
+  "life_max": 450,
+  "life": 450,
+  "no_spawns": true,
+  "god": false,
+  "reveal_map": {
+   "x1": 50,
+   "y1": 10,
+   "x2": 114,
+   "y2": 24
+  },
+  "wear": [
+   "Chlorophyte Helmet",
+   "Chlorophyte Plate Mail",
+   "Chlorophyte Greaves",
+   "Harpy Wings",
+   "Hermes Boots"
+  ],
+  "items": [
+   {
+    "name": "Pickaxe Axe"
+   },
+   {
+    "name": "Torch",
+    "count": 300
+   }
+  ]
+ },
+ "settle_s": 2,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 100,
+    "y": 20
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 78,
+    "y": 20
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 60,
+    "y": 20
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 78,
+    "y": 20
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 100,
+    "y": 20
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "life_min": 440
+ }
+}
