@@ -3003,6 +3003,13 @@ public static class Pathfinder
                     if (HazardBeside(x, y)) b |= Deadly;
                     break;
                 case TileKind.Lava: b |= Deadly; break;
+                case TileKind.Air:
+                    // The 20 px hitbox of a body whose feet-left tile is x reaches up to 4 px into column x+2, so a
+                    // pressure plate there fires (vanilla Collision.SwitchTiles). Seen in instance 0: "Bot was degloved by
+                    // Explosives" walking right past a known plate (engine 253). Protected hazards = plates and Land Mines.
+                    var right = _g.Get(x + 1, y);
+                    if (right.Kind == TileKind.Hazard && right.Protected) b |= Deadly;
+                    break;
                 case TileKind.Hazard:
                     b |= Deadly;
                     // Thorns break with any pickaxe hit: a start boxed in by thorny bushes (seen in play in the Corruption:
