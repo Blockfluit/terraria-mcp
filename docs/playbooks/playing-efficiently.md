@@ -109,6 +109,10 @@ rule below cost time or a life once. Read this before every play session, togeth
   Dealer sells them in Hardmode) + Regeneration/Endurance/Ironskin/Archery, summoned at 7:30 PM (a Cobalt Repeater
   doesn't finish it before dawn). The Twins and Skeletron Prime kill the bot
   on foot (0 of 12 with the current kit): no summon before wings. See docs/bosses/destroyer.md.
+- Timing a summon (7:30 PM): poll `get_state` timeOfDay; never reach an hour with a long `wait` (a 55 s wait carried the
+  clock from 7:19 PM to ~9:15 PM — the window was missed and the buffs weren't drunk). Drink buffs around 7:15 PM, then
+  summon at 7:30. Don't stand on the sky arena through the night without a fight running: mechanical bosses spawn
+  there by themselves.
 - Compare armor with real numbers (`inspect`/get_state defense) before selling: the Orichalcum Helmet (ranged) gave
   less defense than the Cobalt Helmet (melee) — helmets differ per class.
 - Shops: `buy`/`talk_to_npc` need the NPC in view — walk outside the house first.
