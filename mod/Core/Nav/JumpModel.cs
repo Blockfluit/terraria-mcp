@@ -84,10 +84,21 @@ public static class JumpModel
     public static MovementProfile Apply(MovementProfile baseProfile, PlayerPhysics phys)
     {
         var free = Vertical(phys, float.MaxValue);
+        bool wings = phys.Flight is { WingTicks: > 0, Glide: true };
+        var flights = new Dictionary<(int, int), List<Sample>>();
+        // Wings (PathFollower's winged jump): climb to the crossing level plus a row (under the ceiling), hold it, glide.
+        // shortcut: rocket boots without wings keep the plain jump model; model their release-then-fly if they matter.
+        List<Sample> V(int c, int dy, int h0, List<Sample> plain)
+        {
+            if (!wings) return plain;
+            int level = Math.Min(Math.Max(Math.Max(h0, 1 - dy), 1) + 1, c);
+            if (!flights.TryGetValue((c, level), out var f)) flights[(c, level)] = f = FlightVertical(phys, c * 16f, level * 16f);
+            return f;
+        }
         int maxUp = 0;
         for (int h = 1; h <= MaxUpModelled; h++)
         {
-            if (Reach(free, phys, dy: -h, launch: h) < 1) break;
+            if (Reach(V(MaxUpModelled + 1, -h, h, free), phys, dy: -h, launch: h) < 1) break;
             maxUp = h;
         }
 
@@ -99,7 +110,7 @@ public static class JumpModel
             for (int h0 = 0; h0 <= levels; h0++)
                 for (int dy = -maxUp; dy <= maxUp; dy++)
                 {
-                    int k = h0 > c || -dy >= c ? 0 : Reach(v, phys, dy, h0);
+                    int k = h0 > c || -dy >= c ? 0 : Reach(V(c == levels ? MaxUpModelled + 1 : c, dy, h0, v), phys, dy, h0);
                     reach[MovementProfile.ReachIndex(maxUp, c, h0, dy)] = Math.Clamp(k, 0, MaxGapModelled);
                 }
         }
@@ -159,6 +170,8 @@ public static class JumpModel
             {
                 vx = RunRight(vx, onGround: tick == 0, p);
                 x += vx;
+                // Past the widest gap modelled (only a winged jump gets there; it always comes down: hover, then glide).
+                if (x >= (MaxGapModelled + 2) * 16f) return MaxGapModelled;
             }
             if (v[i].Vy > 0 && v[i].Rise <= landRise && i > start)
             {
@@ -198,6 +211,33 @@ public static class JumpModel
                 jump = 0;
             }
             list.Add(new Sample(rise, vy));
+            if (rise < -(MaxUpModelled + 2) * 16f) break;
+        }
+        return list;
+    }
+
+    /// <summary><see cref="Vertical"/> for a winged jump: the key held only while the ballistic apex is below
+    /// <paramref name="levelPx"/> (PathFollower: climb to the crossing level, hover there), so after the flight time it
+    /// glides down.</summary>
+    private static List<Sample> FlightVertical(PlayerPhysics p, float ceilingPx, float levelPx)
+    {
+        var f = p.Flight!;
+        var list = new List<Sample> { new(0, 0) };
+        var b = new FlightBody(0f, true, new FlightNow(f.WingTicks, 0, false));
+        float rise = 0;
+        for (int tick = 0; tick < MaxTicks; tick++)
+        {
+            float v = -b.Vy;
+            bool hold = rise + (v > 0 ? v * v / (2f * p.Gravity) + v / 2f : 0f) < levelPx + PathFollower.HoverAbovePx;
+            FlightMath.StepVertical(ref b, hold || tick == 0, f, p);
+            rise -= b.Vy;
+            if (rise > ceilingPx)
+            {
+                rise = ceilingPx;
+                b.Vy = 0.01f;
+                b.JumpLeft = 0;
+            }
+            list.Add(new Sample(rise, b.Vy));
             if (rise < -(MaxUpModelled + 2) * 16f) break;
         }
         return list;

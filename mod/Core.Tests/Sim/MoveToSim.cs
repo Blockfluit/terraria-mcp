@@ -186,7 +186,26 @@ public sealed class MoveToSim
     private void Step(ControlIntent intent, SimTool tool = SimTool.None)
     {
         _sim.Step(intent, tool);
+        var k = _sim.Kinematics;
+        if (!k.OnGround)
+        {
+            _airFrom ??= k.Y;
+            _airPeak = Math.Min(_airPeak, k.Y);
+        }
+        else if (_airFrom is { } from)
+        {
+            // An airborne stretch peaking more than a plain jump (5.8 tiles) above both its ends: wing time spent climbing.
+            if (_airPeak < Math.Min(from, k.Y) - 6f) { Overshoots++; OvershootsAll++; }
+            _airFrom = null;
+            _airPeak = float.MaxValue;
+        }
     }
+
+    private float? _airFrom;
+    private float _airPeak = float.MaxValue;
+    /// <summary>Airborne stretches that rose more than 6 tiles above both takeoff and landing (all sims: OvershootsAll).</summary>
+    public int Overshoots { get; private set; }
+    public static int OvershootsAll;
 
     /// <summary>One game tick of the task. Non-null = finished.</summary>
     private MoveOutcome? Tick()

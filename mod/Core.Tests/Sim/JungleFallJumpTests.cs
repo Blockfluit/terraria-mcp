@@ -14,6 +14,8 @@ namespace LlmPlayer.Core.Tests.Sim;
 /// one-block mud pillar in a pool, a lone half block) right before a precise jump: letting those landings keep speed
 /// (landing windows over water-side stands) only moved each stop to the next stand (vanilla 40 → 51/min); counting a
 /// 1-row Fall as a walk in FlowRun saved 3 of ~110 stops here but added 1-2 per run in the engine (205-jungle-falljump-real).
+/// Winged jumps (2026-12-02, docs/flight.md): 36247 → 27901 ticks, platforms 343 → 66, flight ticks 2832 → 2172, airborne
+/// stretches more than 6 tiles above both ends 126 → 0; full stops 120 → 160 (each flight lands before the next jump).
 /// </summary>
 [Collection(RealTerrainCollection.Name)]
 public class JungleFallJumpTests(ITestOutputHelper output)
@@ -21,9 +23,9 @@ public class JungleFallJumpTests(ITestOutputHelper output)
     public const int OX = 5990, OY = 995;
     private static TilePoint P(int x, int y) => new(x - OX, y - OY);
 
-    /// <summary>The real kit's movement: Harpy Wings (100 flight ticks, 6.25 px/tick in the air) and Hermes Boots
+    /// <summary>The real kit's movement: Harpy Wings (130 flight ticks, measured in the engine, 6.25 px/tick in the air) and Hermes Boots
     /// (6 px/tick sprint), as ProfileBuilder.Flight reads them.</summary>
-    private static readonly FlightStats Kit = new(100, 0, 6.25f, 6f, FlightStats.SprintAccelFactor * 0.08f, true);
+    private static readonly FlightStats Kit = new(130, 0, 6.25f, 6f, FlightStats.SprintAccelFactor * 0.08f, true);
 
     private static readonly bool Vanilla = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JUNGLE_VANILLA"));
     private static PlayerPhysics Phys => Vanilla ? PlayerPhysics.Vanilla : PlayerPhysics.Vanilla with { Flight = Kit };
@@ -55,7 +57,8 @@ public class JungleFallJumpTests(ITestOutputHelper output)
         // A measurement (~30 s), not a gate: JUNGLE_WALKS=1 [JUNGLE_VANILLA=1] [JUNGLE_TRIP=i] [STOP_TRACE=1].
         if (Environment.GetEnvironmentVariable("JUNGLE_WALKS") == null) return;
         var g = RealTerrainFuzzTests.Grid("jungle_falljump");
-        MoveToSim.StopsAll = MoveToSim.PathTicksAll = 0;
+        MoveToSim.StopsAll = MoveToSim.PathTicksAll = MoveToSim.OvershootsAll = 0;
+        int flight = 0, platforms = 0;
         lock (MoveToSim.StopCausesAll) MoveToSim.StopCausesAll.Clear();
         int arrived = 0, ticks = 0, n = 0;
         var only = Environment.GetEnvironmentVariable("JUNGLE_TRIP");
@@ -64,15 +67,17 @@ public class JungleFallJumpTests(ITestOutputHelper output)
             g = RealTerrainFuzzTests.Grid("jungle_falljump"); // the walks dig and build: each starts on the capture
             int s0 = MoveToSim.StopsAll;
             var sim = new MiniPhysics(g, a) { Platforms = 60, Blocks = 200, PickPower = 100, Flight = Phys.Flight };
-            var run = new MoveToSim(g, sim, b, Profile(), new PathOptions(), log: Environment.GetEnvironmentVariable("STOP_TRACE") != null ? output.WriteLine : null) { LogTicks = only != null };
+            var run = new MoveToSim(g, sim, b, Profile(), new PathOptions(), log: Environment.GetEnvironmentVariable("STOP_TRACE") != null ? output.WriteLine : null) { LogTicks = only != null || Environment.GetEnvironmentVariable("LOGALL") != null };
             var o = run.Run(20000);
             n++;
             if (o == MoveOutcome.Arrived) { arrived++; ticks += sim.Ticks; }
+            flight += sim.FlightTicks;
+            platforms += 60 - sim.Platforms;
             output.WriteLine($"({a.X + OX},{a.Y + OY}) -> ({b.X + OX},{b.Y + OY}): {o} {sim.Ticks} ticks, stops {MoveToSim.StopsAll - s0} {sim.Hurt}");
             Assert.Null(sim.Hurt);
         }
         double perMin = MoveToSim.StopsAll * 3600.0 / Math.Max(1, MoveToSim.PathTicksAll);
-        output.WriteLine($"arrived {arrived}/{n} in {ticks} ticks; full stops {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {perMin:F1}/min; causes: "
+        output.WriteLine($"arrived {arrived}/{n} in {ticks} ticks; full stops {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {perMin:F1}/min; flight ticks {flight}, platforms {platforms}, overshoots {MoveToSim.OvershootsAll}; causes: "
                          + string.Join(", ", MoveToSim.StopCausesAll.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
     }
 }

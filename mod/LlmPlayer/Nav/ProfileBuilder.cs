@@ -29,8 +29,8 @@ namespace LlmPlayer.Nav;
 /// </summary>
 public static class ProfileBuilder
 {
-    private static PlayerPhysics? _cachedPhysics;
-    private static MovementProfile? _cachedJumps;
+    // Per physics (dry with wings / wet without them ...): the winged jump table takes ~40 ms to build.
+    private static readonly Dictionary<PlayerPhysics, MovementProfile> _cachedJumps = new();
 
     public static PlayerPhysics Physics(Player p)
     {
@@ -107,12 +107,12 @@ public static class ProfileBuilder
     {
         var phys = Physics(p);
         var ww = WaterWalkState(p);
-        if (_cachedJumps == null || _cachedPhysics != phys)
+        if (!_cachedJumps.TryGetValue(phys, out var jumps))
         {
-            _cachedJumps = JumpModel.Apply(new MovementProfile(), phys);
-            _cachedPhysics = phys;
+            if (_cachedJumps.Count > 16) _cachedJumps.Clear();
+            _cachedJumps[phys] = jumps = JumpModel.Apply(new MovementProfile(), phys);
         }
-        return _cachedJumps with
+        return jumps with
         {
             // Vanilla: 25 + extraFall rows free (FallBreak); with an extra jump ready the fall-break reflex resets the fall
             // just above any floor in view (Tasks.FallBreakReflex).

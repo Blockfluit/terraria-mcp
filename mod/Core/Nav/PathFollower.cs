@@ -106,6 +106,11 @@ public sealed class PathFollower
     private RunningArc.JumpPlan _tkPlan;
     private int _tick;
     private int? _ceiling;
+    /// <summary>Flight: the feet level (tiles above the source) a winged jump holds while crossing (<see cref="FlyLevel"/>).</summary>
+    private int? _flyLevel;
+    /// <summary>A hover aims this far above its level: the bang-bang dips about a pixel under the aim, and a body dipping
+    /// under its crossing row catches the obstacle's top (seen in the jungle sim: stopped mid-flight against a ledge).</summary>
+    internal const float HoverAbovePx = 3f;
     /// <summary>Jump out of a shaft: feet level the body must reach before moving sideways (0 = none), see
     /// <see cref="ShaftLaunch"/>.</summary>
     private int? _shaft;
@@ -408,6 +413,7 @@ public sealed class PathFollower
         _walkRest = false;
         _attempts = 0;
         _ceiling = null;
+        _flyLevel = null;
         _shaft = null;
         _shaftCleared = false;
         _closeTicks = 0;
@@ -676,7 +682,15 @@ public sealed class PathFollower
             // Hold to the apex (maximum height and air time), unless that would rise past a platform overhead
             // that the descent would then land on.
             _ceiling ??= Pathfinder.JumpPlatformCeiling(grid, s, t, 30);
-            intent.Jump = _jumpHeld && k.VelY < 0 && !ApexAbove(k, s, _ceiling.Value);
+            if (_phys.Flight?.CanFly == true && _carryJump == null && (_flyLevel ??= FlyLevel(grid, s, t, _ceiling.Value)) > 0)
+            {
+                // Wings: climb only to the crossing level, keep that height (the key held only while the ballistic apex
+                // is below it: hover), then let go over the target. Held to the apex instead, the wings kept climbing
+                // until the flight time ran out (user: "it jumps forward and flies up").
+                bool over = (k.X - Tx(t)) * dir >= -0.5f;
+                intent.Jump = over ? k.Y > t.Y + 1f : !ApexAbove(k, s, _flyLevel.Value, HoverAbovePx);
+            }
+            else intent.Jump = _jumpHeld && k.VelY < 0 && !ApexAbove(k, s, _ceiling.Value);
             var arc = ArcPlan(s, _ceiling.Value);
             if (_carryJump != null)
                 intent.Jump &= _sustain > 0 && !RunningArc.Release(arc, (k.Y + 1f) * PlayerPhysics.TilePx, k.VelY * PlayerPhysics.TilePx, _gravityPx);
@@ -1002,7 +1016,8 @@ public sealed class PathFollower
         for (int i = _index; i < end; i++)
         {
             var st = _steps[i];
-            if (st.Kind is MoveKind.Fall or MoveKind.DropThrough && st.Pos.Y > from.Y + 2)
+            // (A Jump down: with wings the planner jumps into a shaft from a few tiles away; it ends in the same drop.)
+            if (st.Kind is MoveKind.Fall or MoveKind.DropThrough or MoveKind.Jump && st.Pos.Y > from.Y + 2)
             {
                 // The drop's columns, from the body's feet (or the stand's row) down to the landing.
                 int r0 = Math.Max(feet - 2, from.Y - 2);
@@ -1139,12 +1154,48 @@ public sealed class PathFollower
     }
 
     /// <summary>Would releasing jump now still carry the feet above `levels` tiles over the source feet row?</summary>
-    private bool ApexAbove(PlayerKinematics k, TilePoint s, int levels)
+    private bool ApexAbove(PlayerKinematics k, TilePoint s, int levels, float marginPx = -2f)
     {
         if (levels == int.MaxValue) return false;
         float risePx = (s.Y - k.Y) * PlayerPhysics.TilePx, v = -k.VelY * PlayerPhysics.TilePx;
         float apex = risePx + (v > 0 ? v * v / (2f * _gravityPx) + v / 2f : 0f);
-        return apex >= levels * PlayerPhysics.TilePx - 2f;
+        return apex >= levels * PlayerPhysics.TilePx + marginPx;
+    }
+
+    /// <summary>
+    /// The feet level (tiles above s) a winged jump from s to t crosses at: the lowest level at which the body clears every
+    /// column from the source to the target (a higher target: at least one row above its feet), plus a row of margin when
+    /// that is clear too and under a platform ceiling (hovering dips a few pixels). 0 when none up to 30 levels.
+    /// </summary>
+    internal static int FlyLevel(ITileGrid grid, TilePoint s, TilePoint t, int ceiling)
+    {
+        int dir = Math.Sign(t.X - s.X);
+        bool Clear(int a)
+        {
+            if (a >= ceiling) return false;
+            for (int r = s.Y - a; r < s.Y; r++) // the rise in the source column
+                if (!Free(grid, s.X, r)) return false;
+            for (int x = s.X; ; x += dir) // then across
+            {
+                if (!Free(grid, x, s.Y - a)) return false;
+                if (x == t.X || dir == 0) return true;
+            }
+        }
+        for (int a = t.Y < s.Y ? s.Y - t.Y + 1 : 1; a <= 30; a++)
+            if (Clear(a)) return Clear(a + 1) ? a + 1 : a;
+        return 0;
+    }
+
+    /// <summary>The 2x3 body with its feet at row r of feet-left column x is clear of blocks and hazards.</summary>
+    private static bool Free(ITileGrid grid, int x, int r)
+    {
+        for (int dy = 0; dy < 3; dy++)
+            for (int dx = 0; dx < 2; dx++)
+            {
+                var c = grid.Get(x + dx, r - dy);
+                if (c.BlocksBody || c.Kind is TileKind.Hazard or TileKind.Lava) return false;
+            }
+        return true;
     }
 
     private static bool Aligned(float target, PlayerKinematics k) =>
