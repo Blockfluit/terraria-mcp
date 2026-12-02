@@ -1,0 +1,134 @@
+{
+ "name": "ammo economy: 8 slimes around the player on a sky floor at noon, auto-defend with the Hallowed Repeater + Wooden Arrows, 30 s (god)",
+ "why": "Instance 0: ~800 Wooden Arrows on slimes in one trek; a slime dies to 1-2 arrows. Read arrows used per kill (gained -N Wooden Arrow / kills) and the overkill count.",
+ "anchor": {
+  "dx": 600,
+  "y": 250
+ },
+ "terrain": [
+  {
+   "x1": -45,
+   "y1": -20,
+   "x2": 45,
+   "y2": 2,
+   "clear": true
+  },
+  {
+   "x1": -45,
+   "y1": 0,
+   "x2": 45,
+   "y2": 0,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "clear_inventory": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   }
+  ],
+  "life_max": 420,
+  "life": 420,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": true,
+  "x": 0,
+  "y": -1
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "bench_items": [
+  "Wooden Arrow"
+ ],
+ "benchmark": {
+  "repeat": 3,
+  "step": 0,
+  "variants": [
+   {
+    "label": "repeater wooden arrows"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Hallowed Repeater",
+    "ammo": "Wooden Arrow",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "spawn": [
+     {
+      "npc": "Blue Slime",
+      "x": -8,
+      "y": -2
+     },
+     {
+      "npc": "Green Slime",
+      "x": 11,
+      "y": -2
+     },
+     {
+      "npc": "Purple Slime",
+      "x": -14,
+      "y": -2
+     },
+     {
+      "npc": "Red Slime",
+      "x": 17,
+      "y": -2
+     },
+     {
+      "npc": "Yellow Slime",
+      "x": -20,
+      "y": -2
+     },
+     {
+      "npc": "Jungle Slime",
+      "x": 23,
+      "y": -2
+     },
+     {
+      "npc": "Black Slime",
+      "x": -26,
+      "y": -2
+     },
+     {
+      "npc": "Spiked Jungle Slime",
+      "x": 29,
+      "y": -2
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 30
+   },
+   "timeout_s": 45
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

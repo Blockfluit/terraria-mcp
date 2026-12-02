@@ -44,6 +44,10 @@ rule below cost time or a life once. Read this before every play session, togeth
 - Carry torches, platforms, rope, a pickaxe, an axe (`chop_tree` needs one), potions.
 - Keep 30+ cheap ammo (Musket Balls / Wooden Arrows, not in `reserve_ammo`) with the gun or bow: move_to shoots web-hung
   shafts and the webs beside a rope clear before sinking through them (a pickaxe cuts one web per swing; result `webShots`).
+- Auto-defend with a repeater spends ~5 arrows a kill and ~35 a minute in a Hardmode jungle (engine 242): plan 1000+
+  Wooden Arrows per long trip. Hardmode fix: an ENDLESS QUIVER (never runs out, fires Wooden Arrows) = 3996 Wooden
+  Arrows (Merchant, 5 copper each, 2 gold) crafted at a Crystal Ball (Wizard, 10 gold). The Hel-Fire yoyo alone is no
+  substitute on the move (engine: half the kills, 2-3x the damage taken).
 - Travel home with the Magic Mirror (`use_item "Magic Mirror"`) or a Recall Potion — not by climbing.
 
 ## Fighting

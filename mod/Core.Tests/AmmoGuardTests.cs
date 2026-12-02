@@ -168,4 +168,13 @@ public class DigJunkTests
         Assert.False(DigJunk.LeaveOnGround(mud, false, 0, false)); // ignore_junk off
         Assert.False(DigJunk.LeaveOnGround(new ItemWorth("Gold Ore"), true, 0, false));
     }
+
+    [Fact]
+    public void Overkill_CoveredOnlyWhenShotsInFlightKill()
+    {
+        Assert.False(Overkill.Covered(100, 20, new[] { 48, 48 }));   // 2 x 38 = 76 < 100
+        Assert.True(Overkill.Covered(100, 20, new[] { 48, 48, 48 })); // 114 >= 100
+        Assert.False(Overkill.Covered(10, 0, Array.Empty<int>()));
+        Assert.True(Overkill.Covered(2, 99, new[] { 5, 5 }));         // at least 1 a hit
+    }
 }

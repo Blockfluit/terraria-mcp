@@ -35,18 +35,46 @@ public static class CombatKit
         {
             if (!pr.active || pr.owner != p.whoAmI || !pr.friendly || pr.minion || pr.sentry) continue;
             seen.Add(pr.identity);
+            // A new shot: the NPC it was aimed at (Overkill).
+            // Ranged shots only: Titanium armour's orbiting shards (own, friendly, 1000 damage) held fire for seconds.
+            if (!SkySeen.Contains(pr.identity) && LastAimNpc >= 0 && pr.CountsAsClass(DamageClass.Ranged)) ShotTarget[pr.identity] = (LastAimNpc, Main.npc[LastAimNpc].type);
             // A new arrow while the Daedalus Stormbow is held: where its volley starts (high above the player).
             if (stormbow && !SkySeen.Contains(pr.identity) && pr.arrow) Sky.Observe(pr.Center.X, pr.Center.Y, p.Center.Y, LastAimPx);
             b.Observe(pr.identity, pr.type, pr.velocity.X, pr.velocity.Y);
         }
         b.Prune(seen);
+        foreach (int k in ShotTarget.Keys.Where(k => !seen.Contains(k)).ToList()) ShotTarget.Remove(k);
         SkySeen.Clear();
         SkySeen.UnionWith(seen);
+    }
+
+    /// <summary>Ticks a shot was held because the shots in flight kill the target (dev measurement).</summary>
+    public static int OverkillHoldTicks;
+
+    /// <summary>Own shots in flight (projectile identity) and the NPC (slot, type) each was aimed at.</summary>
+    private static readonly Dictionary<int, (int Npc, int Type)> ShotTarget = new();
+
+    /// <summary>Do the own shots still flying at <paramref name="n"/> (none of their hits used yet) already kill it
+    /// (<see cref="Overkill"/>)? Then the next shot would be wasted.</summary>
+    public static bool ShotsInFlightKill(Player p, NPC n)
+    {
+        if (ShotTarget.Count == 0) return false;
+        var dmg = new List<int>();
+        foreach (var pr in Main.projectile)
+            if (pr.active && pr.owner == p.whoAmI && pr.friendly && pr.numHits == 0 && ShotTarget.TryGetValue(pr.identity, out var t)
+                && t.Npc == n.whoAmI && t.Type == n.type
+                // still coming at it: a shot that has flown past (a miss) no longer counts (engine: counting misses that
+                // flew on down a corridor held fire for seconds; uptime 100% -> 20-59%, damage taken 2-8x)
+                && Vector2.Dot(n.Center - pr.Center, pr.velocity) > 0f)
+                dmg.Add(pr.damage);
+        return Overkill.Covered(n.life, n.defense, dmg);
     }
 
     /// <summary>Where the Daedalus Stormbow's volleys start (learnt from its arrows; <see cref="SkyVolley"/>).</summary>
     public static readonly SkyVolley Sky = new();
     private static readonly HashSet<int> SkySeen = new();
+    /// <summary>The NPC last aimed at (<see cref="Aim"/>), -1 after a blind <see cref="AimAt"/> (dev shot accounting).</summary>
+    public static int LastAimNpc { get; private set; } = -1;
     /// <summary>The world x (px) last aimed at.</summary>
     private static float LastAimPx;
 
@@ -880,6 +908,7 @@ public static class CombatKit
         Vector2? velocity = null, float maxLeadTicks = AimLead.MaxLeadTicks, Ballistics? ballistics = null)
     {
         var c = target.Center;
+        LastAimNpc = target.whoAmI;
         if (w.Style == WeaponStyle.Ranged)
         {
             var v = velocity ?? target.velocity;
@@ -893,12 +922,31 @@ public static class CombatKit
             }
             else
             {
-                var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, speed, maxLeadTicks);
+                // In mid-jump (a hopping slime, a leaping tortoise): led along its fall onto the floor under it.
+                bool jumping = velocity == null && !target.noGravity && target.velocity.Y != 0f;
+                var (ax, ay) = AimLead.AimPoint(p.Center.X, p.Center.Y, c.X, c.Y, v.X, v.Y, speed, maxLeadTicks,
+                    jumping ? NpcGravity : 0f, jumping ? FloorCenterY(p, target) : float.MaxValue);
                 if (shot is { } s2) ay = ballistics!.RaisedAimY(s2, p.Center.X, p.Center.Y, ax, ay, speed);
                 c = new Vector2(ax, ay);
             }
+            // Ammo economy: hold while the arrows already flying at it kill it (aim stays on it).
+            if (fire && ShotsInFlightKill(p, target)) { fire = false; OverkillHoldTicks++; }
         }
         return UseAt(intent, p, w, c, fire, ref lastUse);
+    }
+
+    /// <summary>Vanilla's gravity on a walking/hopping NPC (px/tick², NPC.UpdateNPC default).</summary>
+    private const float NpcGravity = 0.3f;
+
+    /// <summary>The y (px) of <paramref name="n"/>'s centre were it standing on the first standable tile under it
+    /// (fair-vision grid, 30 tiles at most), or +∞ when none is seen.</summary>
+    private static float FloorCenterY(Player p, NPC n)
+    {
+        var grid = new GameTileGrid(p);
+        int x = (int)(n.Center.X / 16f), y0 = (int)((n.position.Y + n.height) / 16f);
+        for (int y = y0; y < y0 + 30; y++)
+            if (grid.Get(x, y).IsStandable) return y * 16f - n.height / 2f;
+        return float.MaxValue;
     }
 
     /// <summary>Aim at a world point (px) with no target there to lead: a shot back into the dark where projectiles
@@ -906,6 +954,7 @@ public static class CombatKit
     public static ControlIntent AimAt(ControlIntent intent, Player p, Weapon w, Vector2 point, bool fire, ref bool lastUse,
         Ballistics? ballistics = null)
     {
+        LastAimNpc = -1;
         if (w.Style == WeaponStyle.Ranged && ballistics?.LastType is { } st)
         {
             float speed = ballistics.Speed(st) > 0f ? ballistics.Speed(st) : w.Stats.ShootSpeed;
