@@ -594,6 +594,8 @@ public sealed class BossMovement
         _fly.Reset();
         _breakout.Reset();
         _jumperDodging = false;
+        _groundY = float.NaN;
+        _recovering = false;
     }
 
     /// <summary>fly_kite's height plan (for progress).</summary>
@@ -616,6 +618,7 @@ public sealed class BossMovement
 
         FlightNow? flight = _phys.Flight is { CanFly: true } ? i.Flight : null;
         if (flight is { } fw && me.OnGround) _floorWing = fw.WingLeft;
+        if (me.OnGround) _groundY = me.Y;
         // Flying, nothing underfoot is a step to fall from: only the arena's ends bound the plan in the air.
         bool airFree = flight != null && !me.OnGround;
         bool canL = leftOk && (safeL || airFree), canR = rightOk && (safeR || airFree);
@@ -709,6 +712,13 @@ public sealed class BossMovement
                 hold = goalClimb && (f2.WingLeft > 0f || f2.RocketLeft > 0f || me.OnGround);
                 hover = goalHover;
             }
+            else if (Fell(i.Grid, me))
+            {
+                // Under the row last stood on with nothing to land on (a sky arena over open air: a cornered dodge
+                // dropped off an end or through the bottom row): fly back up, toward the arena's middle.
+                hold = true;
+                if (i.Arena is { } fa) plan = Math.Sign((fa.X1 + fa.X2) / 2f - pcx);
+            }
             else if (i.Strategy != AttackStrategy.Hold && !spinning && _breakout.Plan(i.Arena, pcx, pcy, b) is { } bo)
             {
                 plan = bo.Dir; // pinned at an end: fly past the boss
@@ -738,6 +748,24 @@ public sealed class BossMovement
     private bool Flown(FlightNow f) => _phys.Flight is { } s && (s.WingTicks > 0 ? f.WingLeft < _floorWing - 0.5f : f.RocketArmed);
 
     private float _floorWing = float.MaxValue;
+
+    /// <summary>The feet's height when last on the ground (NaN before).</summary>
+    private float _groundY = float.NaN;
+
+    /// <summary>Rows under the last stand before <see cref="Fell"/> counts it as a fall.</summary>
+    public const float FellRows = 2f;
+
+    private bool _recovering;
+
+    /// <summary>In the air, more than <see cref="FellRows"/> under the last stand, and no floor within
+    /// <see cref="FlightFloorDepth"/> to land on; it stays a fall until the feet are back above that stand (hovering
+    /// just under a platform row never lands on it).</summary>
+    private bool Fell(ITileGrid g, in PlayerKinematics me)
+    {
+        if (me.OnGround) return _recovering = false;
+        if (_recovering) return _recovering = me.Y > _groundY - 1f;
+        return _recovering = me.Y > _groundY + FellRows && !float.IsFinite(ContactPredictor.FloorBelow(g, me, FlightFloorDepth));
+    }
 
     /// <summary>How far below the feet the flight forecasts look for the floor they would land on.</summary>
     public const int FlightFloorDepth = 24;
