@@ -1,0 +1,1594 @@
+{
+ "name": "The Destroyer, the real kit WITHOUT Daybloom buffs on the REAL arena shape",
+ "why": "The real bot has the Titanium Repeater, 1136 Unholy Arrows (runs out: these runs carry 2135 = buy ~1000 more), 63 Lesser Healing, 3 Titan, defense 41, but no Daybloom (no Ironskin/Regeneration/Archery) and no fish (no Endurance). Its arena: row 1 Platforms, rows 2-3 (8 and 16 above) SOLID Stone with ladders only at the ends, 260 wide, ground ~58 below. Measure: no buffs, Campfire + Heart Lantern + Bottled Honey + Titan, platform rows instead of stone, Regeneration only. Summoned 7:30 PM, until dawn. docs/bosses/destroyer.md",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -260
+ },
+ "terrain": [
+  {
+   "x1": -150,
+   "y1": -80,
+   "x2": 410,
+   "y2": 57,
+   "clear": true
+  },
+  {
+   "x1": -150,
+   "y1": 58,
+   "x2": 410,
+   "y2": 68,
+   "tile": "Dirt"
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 259,
+   "y2": 0,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -8,
+   "x2": 259,
+   "y2": -8,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": -8,
+   "x2": 0,
+   "y2": -8,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -8,
+   "x2": 0,
+   "y2": -8,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 250,
+   "y1": -8,
+   "x2": 253,
+   "y2": -8,
+   "clear": true
+  },
+  {
+   "x1": 250,
+   "y1": -8,
+   "x2": 253,
+   "y2": -8,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 0,
+   "y1": -16,
+   "x2": 259,
+   "y2": -16,
+   "tile": "Stone"
+  },
+  {
+   "x1": 0,
+   "y1": -16,
+   "x2": 0,
+   "y2": -16,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -16,
+   "x2": 0,
+   "y2": -16,
+   "tile": "Platforms"
+  },
+  {
+   "x1": 250,
+   "y1": -16,
+   "x2": 253,
+   "y2": -16,
+   "clear": true
+  },
+  {
+   "x1": 250,
+   "y1": -16,
+   "x2": 253,
+   "y2": -16,
+   "tile": "Platforms"
+  }
+ ],
+ "report": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 130,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Titanium Repeater"
+   },
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 137
+   },
+   {
+    "name": "Musket Ball",
+    "count": 740
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 63
+   },
+   {
+    "name": "Titan Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "mana_max": 60,
+  "mana": 60,
+  "wear": [
+   "Cobalt Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Star Cloak",
+   "Cloud in a Bottle",
+   "Hermes Boots",
+   "Cross Necklace",
+   "Sorcerer Emblem"
+  ],
+  "hook": "Dual Hook",
+  "clear_buffs": true,
+  "time": "19:30",
+  "hardmode": true,
+  "god": false,
+  "no_spawns": false,
+  "boss": "The Destroyer",
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  }
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Titanium Repeater",
+    "ammo": "Unholy Arrow",
+    "kill_minions": true,
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": 0,
+     "x2": 259
+    }
+   },
+   "run_s": 545,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "bench_items": [
+  "Unholy Arrow",
+  "Lesser Healing Potion",
+  "Bottled Honey"
+ ],
+ "benchmark": {
+  "repeat": 5,
+  "variants": [
+   {
+    "label": "(a) real arena, no buffs",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "tile": "Platforms"
+     }
+    ],
+    "setup": {
+     "buffs": []
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(b) real arena, campfire + heart lantern + honey + titan",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 65,
+      "y1": -1,
+      "x2": 65,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 69,
+      "y1": -8,
+      "x2": 69,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 69,
+      "y1": -7,
+      "x2": 69,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     },
+     {
+      "x1": 195,
+      "y1": -1,
+      "x2": 195,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 199,
+      "y1": -8,
+      "x2": 199,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 199,
+      "y1": -7,
+      "x2": 199,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Titan",
+       "seconds": 600
+      }
+     ],
+     "items": [
+      {
+       "name": "Titanium Repeater"
+      },
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 137
+      },
+      {
+       "name": "Musket Ball",
+       "count": 740
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 63
+      },
+      {
+       "name": "Titan Potion",
+       "count": 3
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(c) platform rows, no buffs",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Platforms"
+     }
+    ],
+    "setup": {
+     "buffs": []
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(c) platform rows, campfire + heart lantern + honey + titan",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 65,
+      "y1": -1,
+      "x2": 65,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 69,
+      "y1": -8,
+      "x2": 69,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 69,
+      "y1": -7,
+      "x2": 69,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     },
+     {
+      "x1": 195,
+      "y1": -1,
+      "x2": 195,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 199,
+      "y1": -8,
+      "x2": 199,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 199,
+      "y1": -7,
+      "x2": 199,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Titan",
+       "seconds": 600
+      }
+     ],
+     "items": [
+      {
+       "name": "Titanium Repeater"
+      },
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 137
+      },
+      {
+       "name": "Musket Ball",
+       "count": 740
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 63
+      },
+      {
+       "name": "Titan Potion",
+       "count": 3
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(d) real arena, regeneration only",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "tile": "Platforms"
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(d) platform rows, regeneration only",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Platforms"
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(e) platform rows, regeneration + campfire + heart lantern + honey + titan",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 65,
+      "y1": -1,
+      "x2": 65,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 69,
+      "y1": -8,
+      "x2": 69,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 69,
+      "y1": -7,
+      "x2": 69,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     },
+     {
+      "x1": 195,
+      "y1": -1,
+      "x2": 195,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 199,
+      "y1": -8,
+      "x2": 199,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 199,
+      "y1": -7,
+      "x2": 199,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Titan",
+       "seconds": 600
+      }
+     ],
+     "items": [
+      {
+       "name": "Titanium Repeater"
+      },
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 137
+      },
+      {
+       "name": "Musket Ball",
+       "count": 740
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 63
+      },
+      {
+       "name": "Titan Potion",
+       "count": 3
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(e) platform rows, regeneration + 1 archery (2 daybloom)",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Platforms"
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Archery",
+       "seconds": 240
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(e) platform rows, regeneration + 2 archery (3 daybloom)",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Platforms"
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Archery",
+       "seconds": 480
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(d) real arena, regeneration + campfire + heart lantern + honey + titan",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 65,
+      "y1": -1,
+      "x2": 65,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 69,
+      "y1": -8,
+      "x2": 69,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 69,
+      "y1": -7,
+      "x2": 69,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     },
+     {
+      "x1": 195,
+      "y1": -1,
+      "x2": 195,
+      "y2": -1,
+      "tile": "Campfire"
+     },
+     {
+      "x1": 199,
+      "y1": -8,
+      "x2": 199,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 199,
+      "y1": -7,
+      "x2": 199,
+      "y2": -7,
+      "tile": "HangingLanterns",
+      "style": 9
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Titan",
+       "seconds": 600
+      }
+     ],
+     "items": [
+      {
+       "name": "Titanium Repeater"
+      },
+      {
+       "name": "Musket"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 137
+      },
+      {
+       "name": "Musket Ball",
+       "count": 740
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 63
+      },
+      {
+       "name": "Titan Potion",
+       "count": 3
+      },
+      {
+       "name": "Bottled Honey",
+       "count": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "(d) real arena, regeneration + ironskin (2 daybloom)",
+    "terrain": [
+     {
+      "x1": -150,
+      "y1": -80,
+      "x2": 410,
+      "y2": 57,
+      "clear": true
+     },
+     {
+      "x1": -150,
+      "y1": 58,
+      "x2": 410,
+      "y2": 68,
+      "tile": "Dirt"
+     },
+     {
+      "x1": 0,
+      "y1": 0,
+      "x2": 259,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 259,
+      "y2": -8,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -8,
+      "x2": 0,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -8,
+      "x2": 253,
+      "y2": -8,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 259,
+      "y2": -16,
+      "tile": "Stone"
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 0,
+      "y1": -16,
+      "x2": 0,
+      "y2": -16,
+      "tile": "Platforms"
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "clear": true
+     },
+     {
+      "x1": 250,
+      "y1": -16,
+      "x2": 253,
+      "y2": -16,
+      "tile": "Platforms"
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Ironskin",
+       "seconds": 240
+      }
+     ]
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Titanium Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       }
+      },
+      "run_s": 545,
+      "stop_when_done": true
+     }
+    ]
+   }
+  ]
+ }
+}
