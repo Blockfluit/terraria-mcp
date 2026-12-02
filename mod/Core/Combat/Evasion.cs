@@ -11,11 +11,20 @@ namespace LlmPlayer.Core.Combat;
 /// <see cref="MoveTicks"/>: it keeps its velocity this many ticks, then slows by <see cref="DashSlow"/> a tick (a dash
 /// that ends; default: forever). <see cref="Growth"/>: its speed is multiplied by this each tick (a Demon Sickle
 /// speeding up along its line, 0.2 → 12 px/tick), up to <see cref="MaxSpeedTiles"/>; 1 = steady.
+/// <see cref="Bounce"/>: landing faster than <see cref="BounceMinFall"/> it bounces back up with this share of its fall
+/// speed (Plantera's Thorn Ball: 0.9) instead of stopping on the floor; 0 = lands.
 /// </summary>
 public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float HalfH, float VX, float VY,
-    float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue, float Growth = 1f)
+    float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue, float Growth = 1f,
+    float Bounce = 0f)
 {
     public const float DashSlow = 0.9f;
+
+    /// <summary>Slower landings than this (tiles/tick; vanilla's Thorn Ball: 3 px/tick) don't bounce: it rolls.</summary>
+    public const float BounceMinFall = 3f / 16f;
+
+    /// <summary>Vertical speed after touching the floor while falling at <paramref name="vy"/>: bounced up, or 0 (landed).</summary>
+    public static float Land(float vy, float bounce) => bounce > 0f && vy > BounceMinFall ? -vy * bounce : 0f;
 
     /// <summary>A speeding-up shot is forecast up to this speed (tiles/tick; 16 px/tick, about the fastest
     /// vanilla hostile shots).</summary>
@@ -138,8 +147,8 @@ public static class ContactPredictor
             if (clampEnemy && ey + e.HalfH > floorBottom)
             {
                 ey = floorBottom - e.HalfH;
-                evy = 0f;
-                enemyGrounded = true;
+                evy = EnemyMotion.Land(evy, e.Bounce);
+                enemyGrounded = evy == 0f;
             }
 
             float gap = Gap(px, bottom - HalfH, ex, ey, e);
@@ -191,8 +200,8 @@ public static class ContactPredictor
             if (clampEnemy && ey + e.HalfH > floorBottom)
             {
                 ey = floorBottom - e.HalfH;
-                evy = 0f;
-                enemyGrounded = true;
+                evy = EnemyMotion.Land(evy, e.Bounce);
+                enemyGrounded = evy == 0f;
             }
 
             float gap = Gap(px, bottom - HalfH, ex, ey, e);
