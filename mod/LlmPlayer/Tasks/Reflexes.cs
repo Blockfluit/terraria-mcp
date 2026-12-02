@@ -1695,10 +1695,15 @@ public static partial class Reflexes
         bool onFire = p.HasBuff(BuffID.OnFire) || p.HasBuff(BuffID.OnFire3);
         bool inLava = p.lavaWet && !p.lavaImmune;
         bool walking = _burnWalk != null || _burnLanding;
-        if (!burning && !onFire && !inLava && !Burn.Active && p.fireWalk) return Burn.Tick(default);
         Observe.GameTileGrid? grid = null;
-        // The hitbox itself against the hot blocks (vanilla's touch test: edges and corners count).
-        bool hot = !p.fireWalk && HotRisk.TouchesBox(grid ??= new Observe.GameTileGrid(p), p.position.X, p.position.Y, p.width, p.height);
+        // The hitbox itself against the hot blocks or spikes (vanilla's touch test: edges and corners count).
+        var touched = HotRisk.TouchedTile(grid ??= new Observe.GameTileGrid(p), p.position.X, p.position.Y, p.width, p.height);
+        bool hot = touched != null;
+        // Standing on or against spikes (temple Wooden Spikes: 80 a touch, again every immunity window) is stepped off like
+        // a burn: instance 0 was knocked onto a strip by a Lihzahrd and stood there until the emergency Mirror fired. Only
+        // on the ground: a jump that brushes them is gone before a walk could start.
+        if (hot && p.velocity.Y == 0f && HotRisk.IsSpike(grid.Get(touched!.Value.X, touched.Value.Y))) burning = true;
+        if (!burning && !onFire && !inLava && !Burn.Active) return Burn.Tick(default);
         bool water = false;
         if (onFire && !burning && !inLava && !hot && !Burn.Active)
         {
@@ -1773,10 +1778,12 @@ public static partial class Reflexes
             string hotName = hotTile is { } ht
                 ? $"{(WorldGen.InWorld(ht.X, ht.Y) && Main.tile[ht.X, ht.Y].HasTile ? Observe.TileClass.Name(Main.tile[ht.X, ht.Y].TileType) : "a hot block")} at ({ht.X},{ht.Y})"
                 : "a hot block (Hellstone / Hellstone Brick / Meteorite)";
+            bool spikes = hotTile is { } sp && HotRisk.IsSpike(real.Get(sp.X, sp.Y));
             string cause = d.Cause switch
             {
                 BurnCause.Lava => "in lava (80 damage a touch)",
                 BurnCause.OnFire => "On Fire! with water near",
+                _ when spikes => $"on spikes: touching {hotName} (a hit every immunity window)",
                 _ => $"Burning: touching {hotName} ({HotRisk.BurningLifePerSecond} life a second)",
             };
             // A wide hot floor (a Hellstone Brick tower's top) with something to build with: a platform under the feet,
@@ -1830,7 +1837,8 @@ public static partial class Reflexes
             // A task that keeps going back onto the hot blocks is stopped: three escapes in 20 s cost ~100 life.
             _burnStarts.RemoveAll(t => Main.GameUpdateCount - t > BurnLoopTicks);
             if (!again) _burnStarts.Add(Main.GameUpdateCount);
-            if (task != null && d.Cause != BurnCause.OnFire && _burnStarts.Count >= BurnLoopTries)
+            // (Not for spikes: no walk plans onto them, a hit's knockback throws the body there; a fight must go on.)
+            if (task != null && d.Cause != BurnCause.OnFire && !spikes && _burnStarts.Count >= BurnLoopTries)
             {
                 _burnStarts.Clear();
                 string why = $"burning: {task.Name} kept touching {hotName} ({BurnLoopTries} times in {BurnLoopTicks / 60} s, {HotRisk.BurningLifePerSecond} life a second): {HotRisk.Remedy}";

@@ -30,11 +30,12 @@ public static class HotRisk
     public static bool Touches(ITileGrid g, TilePoint stand, bool margin = false)
     {
         int x = stand.X, y = stand.Y;
-        if (g.Get(x, y + 1).Hot || g.Get(x + 1, y + 1).Hot) return true;
+        bool H(int tx, int ty) => Hurts(g.Get(tx, ty));
+        if (H(x, y + 1) || H(x + 1, y + 1)) return true;
         for (int r = y - 2; r <= y; r++)
-            if (g.Get(x - 1, r).Hot || g.Get(x + 2, r).Hot) return true;
-        if (g.Get(x, y - 3).Hot || g.Get(x + 1, y - 3).Hot) return true;
-        return margin && (g.Get(x - 1, y + 1).Hot || g.Get(x + 2, y + 1).Hot || g.Get(x - 1, y - 3).Hot || g.Get(x + 2, y - 3).Hot);
+            if (H(x - 1, r) || H(x + 2, r)) return true;
+        if (H(x, y - 3) || H(x + 1, y - 3)) return true;
+        return margin && (H(x - 1, y + 1) || H(x + 2, y + 1) || H(x - 1, y - 3) || H(x + 2, y - 3));
     }
 
     /// <summary>Does a hitbox (pixels: left, top, width, height) touch a hot block right now? Vanilla's test
@@ -53,9 +54,17 @@ public static class HotRisk
         int y0 = (int)MathF.Floor(t / 16f), y1 = (int)MathF.Floor(b / 16f);
         for (int y = y1; y >= y0; y--)
             for (int x = x0; x <= x1; x++)
-                if (g.Get(x, y).Hot) return new TilePoint(x, y);
+                if (Hurts(g.Get(x, y))) return new TilePoint(x, y);
         return null;
     }
+
+    /// <summary>Hurts on touch: a hot block, or a touch-damage hazard (Spikes, temple Wooden Spikes 80 a touch, thorns,
+    /// cactus; vanilla <c>Collision.HurtTiles</c> counts edges and corners for them too). Not a pressure plate or
+    /// Land Mine (glyph '^': harmless beside it) or shimmer.</summary>
+    public static bool Hurts(TileInfo t) => t.Hot || IsSpike(t);
+
+    /// <summary>A touch-damage hazard tile (<see cref="Hurts"/> without the hot blocks).</summary>
+    public static bool IsSpike(TileInfo t) => t.Kind == TileKind.Hazard && t.Glyph != '^' && t.Name != "shimmer";
 
     /// <summary>A stand that neither touches a hot block nor is exposed to lava (<see cref="LavaRisk.UnsafeStand"/>) and
     /// holds the body (<see cref="Nav.Pathfinder.CanStand(ITileGrid, TilePoint)"/>).</summary>
