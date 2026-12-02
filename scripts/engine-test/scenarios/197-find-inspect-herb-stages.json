@@ -1,0 +1,213 @@
+{
+ "name": "find/inspect herbs: every herb kind in Planter Boxes at noon, sprout / grown / blooming",
+ "why": "real play: find plant marked only Blinkroot '(blooming)'; a grown Daybloom blooms by day without changing tile type (vanilla WorldGen.IsHarvestableHerbWithSeed), and inspect called every herb 'Daybloom'. At noon: Daybloom 83 blooms, Moonglow/Deathweed/Fireblossom 83 don't, Blinkroot/Shiverthorn 84 do, the Waterleaf sprout is left out of find",
+ "anchor": {
+  "dx": 4100
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -20,
+    "x2": 30,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 1,
+    "x2": 28,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 7,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 16,
+    "y1": 0,
+    "x2": 28,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 8,
+    "y1": 0,
+    "x2": 15,
+    "y2": 0,
+    "tile": "PlanterBox"
+   },
+   {
+    "x1": 8,
+    "y1": -1,
+    "x2": 8,
+    "y2": -1,
+    "tile": "MatureHerbs",
+    "style": 0
+   },
+   {
+    "x1": 9,
+    "y1": -1,
+    "x2": 9,
+    "y2": -1,
+    "tile": "MatureHerbs",
+    "style": 1
+   },
+   {
+    "x1": 10,
+    "y1": -1,
+    "x2": 10,
+    "y2": -1,
+    "tile": "BloomingHerbs",
+    "style": 2
+   },
+   {
+    "x1": 11,
+    "y1": -1,
+    "x2": 11,
+    "y2": -1,
+    "tile": "MatureHerbs",
+    "style": 2
+   },
+   {
+    "x1": 12,
+    "y1": -1,
+    "x2": 12,
+    "y2": -1,
+    "tile": "ImmatureHerbs",
+    "style": 4
+   },
+   {
+    "x1": 13,
+    "y1": -1,
+    "x2": 13,
+    "y2": -1,
+    "tile": "MatureHerbs",
+    "style": 5
+   },
+   {
+    "x1": 14,
+    "y1": -1,
+    "x2": 14,
+    "y2": -1,
+    "tile": "BloomingHerbs",
+    "style": 6
+   },
+   {
+    "x1": 15,
+    "y1": -1,
+    "x2": 15,
+    "y2": -1,
+    "tile": "MatureHerbs",
+    "style": 3
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "life": 300,
+  "life_max": 300,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "find",
+   "params": {
+    "category": "plant",
+    "name": "blooming"
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "results.length": "==3",
+    "results.0.name": "Daybloom (blooming)",
+    "results.1.name": "Blinkroot (blooming)",
+    "results.2.name": "Shiverthorn (blooming)"
+   }
+  },
+  {
+   "method": "find",
+   "params": {
+    "category": "plant"
+   },
+   "wait": false,
+   "expect_reply": {
+    "results.length": "==7",
+    "results.1.name": "Moonglow"
+   }
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 8,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Daybloom (blooming)"
+   }
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 11,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Blinkroot"
+   }
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 12,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Waterleaf (sprout)"
+   }
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 13,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Fireblossom"
+   }
+  },
+  {
+   "method": "inspect",
+   "params": {
+    "x": 15,
+    "y": -1
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "tile": "Deathweed"
+   }
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "print_result": true
+}
