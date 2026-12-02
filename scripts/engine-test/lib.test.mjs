@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import { terrainBatches, translate, anchorFor, countItem, compare, check, validate, metricsOf, formatMetrics, buildItemsOf, deathKey, expandRuns, benchRow, summarize, summaryTable, itemGains, invasionLeft, checkReply, checkMetrics, formatPlay, checkPerf, formatPerf, planGapAfter, collectRecent, parseCounts, meanCounts, meanRatios, meanKillTimes } from "./lib.mjs";
 
 test("translate shifts x/y keys deeply and nothing else", () => {
-  const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x" };
+  const v = { x: 1, y: -1, count: 5, place_tiles: [{ x1: 0, x2: 3, y1: 0, y2: 2, tile: "Stone" }], arena: { x1: 2, x2: 9 }, s: "x", b: { x_min: 1, y_max: 2 } };
   assert.deepEqual(translate(v, 100, 200), {
-    x: 101, y: 199, count: 5, place_tiles: [{ x1: 100, x2: 103, y1: 200, y2: 202, tile: "Stone" }], arena: { x1: 102, x2: 109 }, s: "x",
+    x: 101, y: 199, count: 5, place_tiles: [{ x1: 100, x2: 103, y1: 200, y2: 202, tile: "Stone" }], arena: { x1: 102, x2: 109 }, s: "x", b: { x_min: 101, y_max: 202 },
   });
   assert.equal(v.x, 1); // copy
 });

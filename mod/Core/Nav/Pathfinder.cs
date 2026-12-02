@@ -106,6 +106,10 @@ public static class Pathfinder
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
     /// is preferred).</summary>
     private const float SubmergedPenalty = 4f;
+    /// <summary>Added to <see cref="SubmergedPenalty"/> per submerged step already in the run (breath used): a dip costs
+    /// little, a long dive a lot, so a dry detour, a tunnel or a platform row over the surface beats diving through a
+    /// lake. Seen in play: jungle explores and walks kept routing through lakes and spent long stretches surfacing.</summary>
+    private const float SubmergedRunPenalty = 2f;
     /// <summary>Extra cost of standing right beside a drop the player wouldn't survive (a chasm's rim): knockback or an
     /// overshoot there is fatal, so a route a step away from the edge is preferred (seen in game: surface explore over
     /// the corrupt surface died falling ~140 tiles into a chasm).</summary>
@@ -838,7 +842,7 @@ public static class Pathfinder
                     _breathCut++;
                     return; // out of breath
                 }
-                g += SubmergedPenalty;
+                g += SubmergedPenalty + SubmergedRunPenalty * (sub - 1);
             }
             ref int slot = ref Slot(x, y, sub, rise);
             int idx = slot - 1;

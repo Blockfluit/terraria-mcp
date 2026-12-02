@@ -770,6 +770,10 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
     /// the walk (breath) then tunnels around (seen in engine runs on real cave terrain: 45% of explore_caves' time stood
     /// digging, two walks of 26-30 s planned 450+ dig steps each and never arrived).</summary>
     public const int FreeDigs = 12;
+    /// <summary>Likewise openings whose walk keeps the head under water for more than this many steps in a row (a dive:
+    /// it needs no building or digging, so it was always tried first; seen in play, jungle explores kept routing into
+    /// lakes and spent long stretches surfacing).</summary>
+    public const int FreeDive = 3;
     private readonly HashSet<TilePoint> _deferred = new();
     private readonly List<TilePoint> _deferredFrontiers = new();
     private bool _buildTolerant, _legChecked;
@@ -818,8 +822,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         if (st == GameTaskStatus.Running && !_legChecked && _leg!.PlannedBuilds is { } builds)
         {
             _legChecked = true;
-            int digs = _leg.PlannedDigTiles ?? 0;
-            if ((builds > FreeBuilds || digs > FreeDigs) && !_buildTolerant)
+            int digs = _leg.PlannedDigTiles ?? 0, dive = _leg.PlannedDive ?? 0;
+            if ((builds > FreeBuilds || digs > FreeDigs || dive > FreeDive) && !_buildTolerant)
             {
                 // Put this opening off while others need no building (picked again once none of those is left).
                 _leg.OnCancel(ctx);
@@ -830,7 +834,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
                 _deferred.Add(_legStand);
                 _deferredFrontiers.Add(_legFrontier);
                 _deferrals++;
-                Note($"put off {_legStand} (opening {_legFrontier}): its walk needs {builds} platforms/blocks and digs {digs} tiles");
+                Note($"put off {_legStand} (opening {_legFrontier}): its walk needs {builds} platforms/blocks and digs {digs} tiles"
+                     + (dive > FreeDive ? $", {dive} steps under water" : ""));
                 ControlState.Pending = default;
                 return null;
             }

@@ -82,6 +82,20 @@ public class CaveFrontierTests
     }
 
     [Fact]
+    public void DryWayBeatsAFloodedTunnel()
+    {
+        // Right: a frontier 17 tiles away past a tunnel flooded to the ceiling (a dive); left: one 23 tiles away, dry.
+        string open = new('.', 29), water = new('~', 10);
+        var (g, s) = Parse(
+            new string('#', 49),
+            "??" + open + water + "...." + "???",
+            "??" + open + water + "...." + "???",
+            "??" + new string('.', 25) + "S..." + water + "...." + "???",
+            new string('#', 49));
+        Assert.True(CaveFrontier.Pick(g, s, s, 60)!.Stand.X < s.X);
+    }
+
+    [Fact]
     public void RejectedStandsAreSkipped()
     {
         var (g, s) = Parse(TwoWays);

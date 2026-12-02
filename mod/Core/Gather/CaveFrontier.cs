@@ -14,7 +14,9 @@ public sealed record FrontierPick(TilePoint Stand, TilePoint Frontier, int Dista
 /// <list type="bullet">
 /// <item>Reach: a Dijkstra flood over known open cells (air, platforms, water) 4-connected from the player's body,
 /// within <c>radius</c> (Chebyshev) of the exploration's origin and a node budget. Lava, hazards (spikes), honey and
-/// Unknown cells aren't entered. A wall at most <see cref="MaxDigRun"/> tiles thick (diggable with
+/// Unknown cells aren't entered. A water cell costs <see cref="WaterRowCost"/> more per water row above it (up to
+/// <see cref="WaterRowCap"/>, the cap under a ceiling): a non-swimmer only gets through deep water by diving, so a dry way, or one over the
+/// surface, wins (seen in play: jungle explores kept routing into lakes and spent long stretches surfacing). A wall at most <see cref="MaxDigRun"/> tiles thick (diggable with
 /// <c>pickPower</c>, not protected) between two open cells is crossed at <see cref="DigCost"/> per tile: caves
 /// separated by a thin wall count as connected (move_to digs it), solid rock beyond that doesn't.</item>
 /// <item>A frontier cell is a reached open cell with an Unknown 4-neighbour and at least <see cref="MinUnknown"/>
@@ -33,6 +35,7 @@ public static class CaveFrontier
 {
     public const int MinUnknown = 3, MinDistance = 4, LavaMargin = 3, ViewRadius = 8;
     public const int MaxDigRun = 3, DigCost = 4, DefaultMaxNodes = 20000, MaxFrontierCells = 1500;
+    public const int WaterRowCost = 3, WaterRowCap = 8;
 
     /// <summary>Known cells the player can move through.</summary>
     public static bool IsOpen(TileInfo t) => t.Kind is TileKind.Air or TileKind.Platform or TileKind.Water;
@@ -149,7 +152,7 @@ public static class CaveFrontier
                     var t = g.Get(n);
                     if (IsOpen(t))
                     {
-                        int nd = dc + k + 1 + k * DigCost;
+                        int nd = dc + k + 1 + k * DigCost + (t.Kind == TileKind.Water ? WaterRowCost * WaterAbove(g, n) : 0);
                         if (!dist.TryGetValue(n, out int old) || nd < old)
                         {
                             dist[n] = nd;
@@ -163,6 +166,15 @@ public static class CaveFrontier
         }
         // Cells queued but never expanded (budget hit) still count as reached.
         return dist;
+    }
+
+    /// <summary>Water rows straight above <paramref name="c"/> (0 = the surface row), capped at <see cref="WaterRowCap"/>;
+    /// water under a block (a flooded tunnel: no air to come up to) counts as the cap.</summary>
+    private static int WaterAbove(ITileGrid g, TilePoint c)
+    {
+        int n = 0;
+        while (n < WaterRowCap && g.Get(c.X, c.Y - n - 1).Kind == TileKind.Water) n++;
+        return n < WaterRowCap && !IsOpen(g.Get(c.X, c.Y - n - 1)) ? WaterRowCap : n;
     }
 
     private static readonly TilePoint[] Dirs = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
