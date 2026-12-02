@@ -1,0 +1,368 @@
+{
+ "name": "full inventory, 10 plan waits with the same 3 items lying: each item is reported once",
+ "why": "real play: a long turret wait repeated the same inventory_full items (Golden Clock, Golden Piano, Cutlass) in every step's result, event and recent line: hundreds of copies in one reply",
+ "anchor": {
+  "dx": 3600
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -30,
+    "x2": 34,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 32,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Mud Block",
+    "count": 20
+   },
+   {
+    "name": "Mud Block",
+    "count": 20
+   },
+   {
+    "name": "Mud Block",
+    "count": 20
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     },
+     {
+      "name": "Dirt Block",
+      "count": 10
+     }
+    ],
+    "drop_items": [
+     {
+      "name": "Golden Clock",
+      "x": 4,
+      "y": -1
+     },
+     {
+      "name": "Golden Piano",
+      "x": 5,
+      "y": -1
+     },
+     {
+      "name": "Cutlass",
+      "x": 6,
+      "y": -1
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "run_plan",
+   "params": {
+    "name": "turret",
+    "steps": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 1
+      }
+     }
+    ]
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "result": {
+   "steps.0.reason": "Golden Clock",
+   "steps.9.reason": null
+  },
+  "metrics": {
+   "total.droppedFull": "==3"
+  },
+  "plan_steps": [
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait",
+   "done:wait"
+  ]
+ },
+ "print_result": true
+}

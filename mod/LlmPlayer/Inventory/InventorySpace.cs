@@ -135,10 +135,11 @@ public static class InventorySpace
         }
         // Said once per lying item in a LeftReportTicks window, not once per task: each wait of a long turret plan
         // re-noticed the same Golden Clock / Piano / Cutlass (event, recent line, step note) hundreds of times.
-        if (!LeftRepeats.Note($"{i}:{it.type}", it.stack, Main.GameUpdateCount).First) return false;
+        // The tile is in the key: a new drop that reuses the slot (same index and type) lies somewhere else.
+        var left = Left(it);
+        if (!LeftRepeats.Note($"{i}:{it.type}:{left.X},{left.Y}", it.stack, Main.GameUpdateCount).First) return false;
         Noticed[i] = it.type;
         PlayMetricsHost.M.NoteDroppedFull();
-        var left = Left(it);
         var cheapest = FullInventory.Cheapest(Slots(p), 2);
         FullDrops++;
         BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, left.X, left.Y, left.Value, left.Rarity, FreeSlots = FreeSlots(p), Cheapest = cheapest });
