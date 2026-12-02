@@ -1579,10 +1579,28 @@ chests in one place, is easier to defend (invasions, mechanical bosses at night)
    (`build_platforms` per row) — keep it inside the building's outline.
 5. Roof and windows last (`place`), then `check_housing`.
 
-## Trade-off to know
-1.4 NPC happiness lowers prices when an NPC feels crowded (more than about 3 other NPCs close by). One big building
-crowds them: shop prices go up a little. If prices matter more than looks, split the block into two buildings ~25 tiles
-apart. This guide prefers the single building.
+## Who lives together (NPC happiness, 1.4.4)
+Happiness changes shop prices (and only that, plus pylon sales). The rules (terraria.wiki.gg, NPCs → Happiness and each
+NPC's "Living preferences"):
+- **Crowding:** each NPC beyond 3 others within 25 tiles of its home raises its prices (×1.05 each); at most 2 others
+  within 25 tiles (and ≤3 within 25–120) gives a solitude bonus (×0.95).
+- **Neighbours within 25 tiles** and **its biome** count too: Loved ×0.88, Liked ×0.94, Disliked ×1.06, Hated ×1.12
+  (multiplied together, capped).
+So keep the one-building style, but build it as **wings of at most 4 NPCs, each wing ~25+ tiles from the next**
+(joined by a corridor or bridge), and put friends together:
+
+| Wing | NPCs | Why |
+|---|---|---|
+| A (forest) | Guide, Merchant, Clothier, Zoologist | Guide likes Clothier and Zoologist; all like the Forest; no hates among them |
+| B | Nurse, Arms Dealer, Dye Trader (+ Stylist later) | Nurse and Arms Dealer love each other; Dye Trader likes the Arms Dealer; Stylist loves the Dye Trader |
+| C | Dryad, Painter, Demolitionist (+ Witch Doctor later) | Painter loves the Dryad; the Witch Doctor likes the Dryad; nobody here hates another |
+| D (later) | Goblin Tinkerer, Mechanic, Wizard, Party Girl | Goblin and Mechanic love each other; Party Girl loves the Wizard |
+
+Keep apart (hates): Guide–Painter, Merchant–Angler, Nurse–Zoologist, Arms Dealer–Demolitionist,
+Zoologist–Arms Dealer, Clothier–Mechanic, Goblin Tinkerer–Stylist, Wizard–Cyborg, Witch Doctor–Truffle.
+Biomes: this town is Forest (good for wing A); the Arms Dealer and Dye Trader like the Desert (east of town), the
+Dryad and Painter like the Jungle — a wing nearer those helps but is optional. The Truffle needs a Glowing Mushroom
+biome house of its own. The Guide's own happiness has no effect.
 
 ```
 
