@@ -1016,7 +1016,8 @@ public sealed class PathFollower
         for (int i = _index; i < end; i++)
         {
             var st = _steps[i];
-            if (st.Kind is MoveKind.Fall or MoveKind.DropThrough && st.Pos.Y > from.Y + 2)
+            // (A Jump down: with wings the planner jumps into a shaft from a few tiles away; it ends in the same drop.)
+            if (st.Kind is MoveKind.Fall or MoveKind.DropThrough or MoveKind.Jump && st.Pos.Y > from.Y + 2)
             {
                 // The drop's columns, from the body's feet (or the stand's row) down to the landing.
                 int r0 = Math.Max(feet - 2, from.Y - 2);
