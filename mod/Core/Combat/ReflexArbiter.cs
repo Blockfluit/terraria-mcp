@@ -28,6 +28,8 @@ public enum TaskPhase { Idle, Defendable, Busy }
 /// the use is over, over every other reflex.</param>
 /// <param name="UrgentOnly">A short task that must not be paused for air (use_item: the Magic Mirror out of a lake)
 /// runs: surfacing only below <see cref="ReflexArbiter.UrgentBelow"/>, and a running surfacing hands back to it.</param>
+/// <param name="NoTask">No task runs (idle): surfacing never hands back on a steady breath and never relaxes (there is
+/// nobody to hand the controls to; the player would only sink back).</param>
 /// <param name="Standing">The player stands on something (not jumping, falling or sinking). Surfacing only hands back
 /// standing with the head out: at the top of a water jump the player sinks straight back in.</param>
 public readonly record struct ReflexInputs(
@@ -35,7 +37,7 @@ public readonly record struct ReflexInputs(
     bool HasHealingPotion, bool UsingItem = false,
     bool HeadInLiquid = false, int Breath = 0, int BreathMax = 0, bool WaterBreathing = false, bool Trapped = false,
     bool Escaping = false, bool StartWet = false, bool Standing = true, bool Burn = false, bool Emergency = false,
-    bool UrgentOnly = false);
+    bool UrgentOnly = false, bool NoTask = false);
 
 /// <param name="QuickHeal">Call Player.QuickHeal this tick (uses no controls).</param>
 /// <param name="Defend">Auto-defend owns the controls this tick: the task is not ticked (paused, not cancelled).</param>
@@ -98,6 +100,9 @@ public sealed class ReflexArbiter
     public const int SteadyWindowTicks = 180;
     public const int SteadyWindows = 2;
     public const float SteadyMin = 0.55f;
+    /// <summary>While <see cref="Relaxed"/> and trapped: surfacing starts below this fraction (under the ~77 % a jump's
+    /// dip reaches in a lake, above <see cref="SurfaceBelow"/> so a trapped body still has the breath to get out).</summary>
+    public const float RelaxedTrappedBelow = 0.65f;
     /// <summary>With <see cref="ReflexInputs.UrgentOnly"/>: surfacing only below this fraction of breathMax.</summary>
     public const float UrgentBelow = 0.15f;
     /// <summary>Head out of liquid this long: <see cref="Relaxed"/> ends.</summary>
@@ -107,7 +112,7 @@ public sealed class ReflexArbiter
 
     /// <summary>The last surfacing handed back without the head out on a stand (it couldn't do better than the task):
     /// until the head is out of liquid for <see cref="DryResetTicks"/>, surfacing starts only below
-    /// <see cref="SurfaceBelow"/> (not at the trapped threshold, not on a new task).</summary>
+    /// <see cref="RelaxedTrappedBelow"/> when trapped (else <see cref="SurfaceBelow"/>), never just because a task started.</summary>
     public bool Relaxed { get; private set; }
 
     private int _noThreatTicks;
@@ -136,9 +141,12 @@ public sealed class ReflexArbiter
         bool urgentOnly = i.UrgentOnly && i.Breath >= UrgentBelow * i.BreathMax;
         // After a surfacing that couldn't get the body out (steady breath, no stand: Relaxed) the task keeps the
         // controls until the breath is really low: no early (trapped / task-start) take-over every few seconds.
-        float startBelow = urgentOnly ? UrgentBelow : i.Trapped && !Relaxed ? TrappedSurfaceBelow : SurfaceBelow;
+        // Idle (no task to hand back to): the reflex is the only one steering, so it never relaxes.
+        bool relaxed = Relaxed && !i.NoTask;
+        float startBelow = urgentOnly ? UrgentBelow : relaxed ? (i.Trapped ? RelaxedTrappedBelow : SurfaceBelow)
+            : i.Trapped ? TrappedSurfaceBelow : SurfaceBelow;
         if (!Surfacing && canDrown && i.HeadInLiquid
-            && ((i.StartWet && !Relaxed && !urgentOnly) || i.Breath < startBelow * i.BreathMax))
+            && ((i.StartWet && !relaxed && !urgentOnly) || i.Breath < startBelow * i.BreathMax))
         {
             Surfacing = surfaceStarted = true;
             _breathBackTicks = _fullBreathTicks = 0;
@@ -164,7 +172,7 @@ public sealed class ReflexArbiter
             if (++_window >= SteadyWindowTicks)
             {
                 bool steady = _windowMax >= SurfaceResumeAt * i.BreathMax && _windowMin >= SteadyMin * i.BreathMax;
-                _steadyWindows = steady && !i.Escaping ? _steadyWindows + 1 : 0;
+                _steadyWindows = steady && !i.Escaping && !i.NoTask ? _steadyWindows + 1 : 0;
                 _window = 0;
                 _windowMin = int.MaxValue;
                 _windowMax = 0;

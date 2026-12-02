@@ -32,9 +32,9 @@ public class JungleLakeSurfacingTests
         Assert.True(a.Relaxed);
         // A new task in the water, trapped, breath 70 %: no take-over (it would only hold the controls again).
         Assert.False(a.Tick(Wet(140, startWet: true, trapped: true)).Surface);
-        Assert.False(a.Tick(Wet(100, trapped: true)).Surface);
-        // Really low: surfacing again.
-        Assert.True(a.Tick(Wet(85, trapped: true)).Surface);
+        Assert.False(a.Tick(Wet(135, trapped: true)).Surface);
+        // Low: surfacing again.
+        Assert.True(a.Tick(Wet(125, trapped: true)).Surface);
     }
 
     [Fact]
@@ -79,5 +79,16 @@ public class JungleLakeSurfacingTests
         var d = b.Tick(Wet(60, urgentOnly: true));
         Assert.False(d.Surface);
         Assert.True(d.SurfaceEnded);
+    }
+
+    [Fact]
+    public void Idle_NeverHandsBackOrRelaxes()
+    {
+        // Engine 39-surfacing-lake-floor-pocket-nobuild: idle on a lake floor with nothing to build, the reflex is the
+        // only thing steering; handing back to nobody let the body sink until it was too late.
+        var a = new ReflexArbiter();
+        a.Tick(Wet(200, startWet: true, trapped: true) with { NoTask = true });
+        for (int t = 0; t < 1000; t++)
+            Assert.True(a.Tick(Wet(Saw(t), head: t % 90 > 20, trapped: true) with { NoTask = true }).Surface);
     }
 }
