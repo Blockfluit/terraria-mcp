@@ -1663,7 +1663,8 @@ const TOOLS: ToolDef[] = [
         .describe('Box only (auto then builds a box): leave a 1-tile window in the shell, mined out last: "down" = the floor tile under your left column (you stand on the right one), dug up to 3 deep until it opens onto air, e.g. ' +
           'at the bottom of a shaft on the Underworld roof to shoot flyers in the cavern below; ' +
           '"left"/"right" = beside your middle row; ' +
-          '"up" = above your head; ' +
+          '"up" = above your head (shoots straight up: enemies standing or idling on the roof, e.g. pirates); ' +
+          'a left/right window whose row meets a solid tile within 6 tiles shoots nothing: the reason ends with "WARNING: window right faces a wall at x …" and report.result.warning says it (rebuild with "up" or elsewhere). ' +
           '"sides" = left and right (the invasion bunker: get_playbook invasions). ' +
           'Bullets/arrows go out, Hellbats and bigger flyers cannot get in; ' +
           'vanilla shooters (Pirate Deadeyes, Goblin Archers) treat a 1-tall gap as closed and do not fire in; ' +

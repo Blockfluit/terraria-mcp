@@ -645,7 +645,7 @@ Make a safe spot right where you stand, with real controls, e.g. before waiting 
 |---|---|---|---|---|---|
 | `mode` | `"auto" \| "box" \| "hole" \| "pillbox"` | no |  |  | "auto" (default): box, else hole, else pillbox; "box": wall yourself in; "hole": dig down 4 and roof over; "pillbox": as much of a box as can be built |
 | `item` | `string` | no | non-empty |  | Block to build with, e.g. 'Dirt Block' (default: the cheapest plain block) |
-| `window` | `"none" \| "down" \| "left" \| "right" \| "up" \| "sides"` | no |  |  | Box only (auto then builds a box): leave a 1-tile window in the shell, mined out last: "down" = the floor tile under your left column (you stand on the right one), dug up to 3 deep until it opens onto air, e.g. at the bottom of a shaft on the Underworld roof to shoot flyers in the cavern below; "left"/"right" = beside your middle row; "up" = above your head; "sides" = left and right (the invasion bunker: get_playbook invasions). Bullets/arrows go out, Hellbats and bigger flyers cannot get in; vanilla shooters (Pirate Deadeyes, Goblin Archers) treat a 1-tall gap as closed and do not fire in; Demon Sickles and Burning Spheres still pass blocks. Default "none" |
+| `window` | `"none" \| "down" \| "left" \| "right" \| "up" \| "sides"` | no |  |  | Box only (auto then builds a box): leave a 1-tile window in the shell, mined out last: "down" = the floor tile under your left column (you stand on the right one), dug up to 3 deep until it opens onto air, e.g. at the bottom of a shaft on the Underworld roof to shoot flyers in the cavern below; "left"/"right" = beside your middle row; "up" = above your head (shoots straight up: enemies standing or idling on the roof, e.g. pirates); a left/right window whose row meets a solid tile within 6 tiles shoots nothing: the reason ends with "WARNING: window right faces a wall at x …" and report.result.warning says it (rebuild with "up" or elsewhere). "sides" = left and right (the invasion bunker: get_playbook invasions). Bullets/arrows go out, Hellbats and bigger flyers cannot get in; vanilla shooters (Pirate Deadeyes, Goblin Archers) treat a 1-tall gap as closed and do not fire in; Demon Sickles and Burning Spheres still pass blocks. Default "none" |
 
 ## Crafting and inventory
 
@@ -1333,6 +1333,10 @@ Before the fixes below, every bunker variant shot nothing at all (the line-of-si
 as a turret.** Walkers press against the wall and get shot point-blank, Deadeyes and Crossbowers walk up into the
 window's line and die, Parrots can't get in, cannonballs and bullets hit stone. Only the Pirate's Curse (through
 walls, ~55 a hit, 8–15 hits per 20 min, killed in ~6 s each) and nothing else hurt.
+
+A side window needs open ground in its row: next to an older wall/box (solid within 6 tiles) it shoots nothing and
+`shelter` ends with "WARNING: window right faces a wall …". Pirates idling on the roof: `window: "up"` (engine
+196: a Deckhand on the roof killed with 11 shots in 20 s; a right window facing a wall 4 tiles out fired once).
 
 Not: fighting in the open (every run died within 1.2 game minutes: Deadeye volleys and Crossbower arrows were half the
 hits, melee the rest, and Potion Sickness allows one potion a minute); a box raised on a pillar (walkers gather under

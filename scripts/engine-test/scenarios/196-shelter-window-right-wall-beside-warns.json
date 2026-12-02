@@ -1,0 +1,184 @@
+{
+ "name": "shelter window right: a box next to an old wall: the result warns that the window faces the wall",
+ "why": "the right window's row meets the old wall 4 tiles out: no line of fire; the reason and result.warning say so and suggest 'up'",
+ "anchor": {
+  "dx": 0
+ },
+ "terrain": [
+  {
+   "x1": -210,
+   "y1": -60,
+   "x2": 210,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 1,
+   "x2": 200,
+   "y2": 3,
+   "tile": "Stone"
+  },
+  {
+   "x1": 6,
+   "y1": -8,
+   "x2": 7,
+   "y2": 0,
+   "tile": "Stone"
+  },
+  {
+   "x1": -3,
+   "y1": -8,
+   "x2": 4,
+   "y2": -8,
+   "tile": "Stone"
+  },
+  {
+   "x1": -3,
+   "y1": -7,
+   "x2": -3,
+   "y2": -4,
+   "tile": "Stone"
+  },
+  {
+   "x1": 4,
+   "y1": -7,
+   "x2": 4,
+   "y2": -4,
+   "tile": "Stone"
+  },
+  {
+   "x1": -3,
+   "y1": -3,
+   "x2": 4,
+   "y2": -3,
+   "tile": "Stone"
+  }
+ ],
+ "report": false,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Musket"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Cobalt Pickaxe"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 1800
+   },
+   {
+    "name": "Hellfire Arrow",
+    "count": 152
+   },
+   {
+    "name": "Jester's Arrow",
+    "count": 40
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 76
+   },
+   {
+    "name": "Grenade",
+    "count": 12
+   },
+   {
+    "name": "Bomb",
+    "count": 36
+   },
+   {
+    "name": "Healing Potion",
+    "count": 7
+   },
+   {
+    "name": "Lesser Healing Potion",
+    "count": 67
+   },
+   {
+    "name": "Bottled Honey",
+    "count": 15
+   },
+   {
+    "name": "Stone Block",
+    "count": 300
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Torch",
+    "count": 30
+   }
+  ],
+  "wear": [
+   "Cobalt Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Hermes Boots",
+   "Cloud in a Bottle",
+   "Star Cloak",
+   "Cross Necklace"
+  ],
+  "hook": "Grappling Hook",
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "time": "8:00",
+  "god": false,
+  "hardmode": false,
+  "spawn": [
+   {
+    "npc": "Pirate Deckhand",
+    "x": 1,
+    "y": -4
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Musket",
+    "ammo": "Musket Ball",
+    "emergency_item": ""
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "shelter",
+   "params": {
+    "mode": "box",
+    "window": "right",
+    "item": "Stone Block"
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "reason_contains": "WARNING: window right faces a wall at x",
+  "result": {
+   "warning": "try 'up'"
+  }
+ },
+ "print_result": true
+}
