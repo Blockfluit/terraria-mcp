@@ -167,4 +167,58 @@ public class HoneyDrownTests(ITestOutputHelper output)
             Assert.InRange(rise, min, max);
         }
     }
+
+    /// <summary>The engine's hive pit (244-honey-pit-hive-idle*): dry rims at row 5, a 6-wide pit 7 rows deep below them
+    /// with honey in its bottom 4 rows; the player on the bottom.</summary>
+    private static (ArrayTileGrid G, TilePoint Body) HivePit(char walls = 'X', int honeyTop = 9)
+    {
+        var (g, _) = new GridBuilder(30, 16).Fill(0, 0, 29, 15, 'X').Fill(1, 1, 28, 5, '.').Fill(1, 6, 28, 14, walls)
+            .Fill(12, 6, 17, 12, '.').Fill(12, honeyTop, 17, 12, 'h').Parse();
+        return (g, new TilePoint(14, 12));
+    }
+
+    [Fact]
+    public void HivePit_WalkOut_LeavesTheHoney_HeadOutClimbsTwoRowsAtATime()
+    {
+        // Honey only in the feet rows: head out, so the climb is the land-jump kind (planned 4 rows up in the engine).
+        var (g, body) = HivePit(honeyTop: 11);
+        var stands = AirEscape.StandsNear(g, body);
+        bool InHoney(TilePoint b) => Enumerable.Range(b.Y - 2, 3).Any(y => g.Get(b.X, y).Kind == TileKind.Honey || g.Get(b.X + 1, y).Kind == TileKind.Honey);
+        Assert.DoesNotContain(stands, InHoney);
+        // On out to the rim (no platforms left in the pit: every climb is from the honey).
+        var profile = Kit() with { MaxSubmergedSteps = BreathMath.MaxSteps };
+        var r = Pathfinder.FindPath(g, body, new TilePoint(20, 5), profile, new PathOptions(GoalTolerance: 0));
+        Log(r);
+        Assert.True(r.Success, r.FailureReason);
+        // Honey's jump rises ~3 tiles: a climb from a body in honey with the head out rises at most 2 rows (one of margin;
+        // head under, the follower places the platform wherever the rise ends, as in water).
+        var prev = body;
+        foreach (var s in r.Steps)
+        {
+            if (s.Kind == MoveKind.BuildPlatform && InHoney(prev) && !SurfaceDirection.HeadInLiquid(g, prev)) Assert.InRange(prev.Y - s.Pos.Y, 0, JumpModel.VanillaHoneyJumpUp - 1);
+            prev = s.Pos;
+        }
+    }
+
+    [Fact]
+    public void DarkHivePit_Surfacer_JumpsUp_InsteadOfSteeringThroughUnseenRock()
+    {
+        // Pit walls unseen (dark), the dry corridor above seen: the only "air" is through unseen cells.
+        var (g, body) = HivePit(walls: '?');
+        var c = SurfaceDirection.Choose(g, body, startIsAir: false);
+        Assert.False(c.Found);
+        Assert.True(c.Up);
+    }
+
+    [Fact]
+    public void HoneyTrench_TakesTheDryShelf_NotTheWade()
+    {
+        // A 5-wide trench 2 rows deep (head dry when wading) under a dry shelf a jump up.
+        var (g, m) = new GridBuilder(32, 12).Fill(0, 0, 31, 11, 'X').Fill(1, 1, 30, 8, '.').Fill(13, 9, 17, 10, 'h')
+            .Fill(8, 5, 22, 5, 'X').Put(2, 8, 'S').Put(28, 8, 'G').Parse();
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], Kit(), NoWork);
+        Log(r);
+        Assert.True(r.Success, r.FailureReason);
+        Assert.DoesNotContain(r.Steps, s => s.Pos.Y > 8);
+    }
 }

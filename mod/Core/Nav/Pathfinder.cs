@@ -106,6 +106,9 @@ public static class Pathfinder
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
     /// is preferred).</summary>
     private const float SubmergedPenalty = 4f;
+    /// <summary>Added per step with any body cell in honey: it slows everything to a crawl and a jump out rises ~3 tiles,
+    /// so routes go around or over it (seen in play: explore_caves ended in a dark hive honey pit and couldn't get out).</summary>
+    private const float HoneyPenalty = 20f;
     /// <summary>Added to <see cref="SubmergedPenalty"/> per submerged step already in the run (breath used): a dip costs
     /// little, a long dive a lot, so a dry detour, a tunnel or a platform row over the surface beats diving through a
     /// lake. Seen in play: jungle explores and walks kept routing through lakes and spent long stretches surfacing.</summary>
@@ -535,9 +538,11 @@ public static class Pathfinder
         }
 
         /// <summary>A path may end here: a non-swimmer can't stay in liquid with nothing underfoot (it sinks) and,
-        /// unless it breathes water, mustn't be left with the head under (only swimmers can come up anywhere).</summary>
+        /// unless it breathes water, mustn't be left with the head under (only swimmers can come up anywhere). Never in
+        /// honey (a jump out rises ~3 tiles: seen in the engine, explore_caves ended a leg in a hive pit).</summary>
         private bool CanEnd(in Node n) =>
-            (_swim || n.Rise == 0 && (!_trackBreath || !HeadWet(n.X, n.Y))) && !EndsOnLiquid(n.X, n.Y) && !HotTouch(n.X, n.Y);
+            (_swim || n.Rise == 0 && (!_trackBreath || !HeadWet(n.X, n.Y))) && !EndsOnLiquid(n.X, n.Y) && !HotTouch(n.X, n.Y)
+            && !BodyInHoney(n.X, n.Y);
 
         /// <summary>With a time-limited water-walking buff, the body at (x, y) would wait on a liquid surface.</summary>
         private bool EndsOnLiquid(int x, int y) => !float.IsPositiveInfinity(_surfaceTicks) && SurfaceOnly(x, y);
@@ -831,6 +836,7 @@ public static class Pathfinder
                 g += NoGoPenalty;
             }
             if (BodyHas(x, y, TileCache.Unknown)) g += UnknownPenalty;
+            if (BodyInHoney(x, y)) g += HoneyPenalty;
             int sub = 0;
             if (_trackBreath && HeadWet(x, y))
             {
@@ -2304,16 +2310,21 @@ public static class Pathfinder
             bool wet = BodyHas(x, y, TileCache.Liquid), deep = false;
             if (wet)
             {
-                if (HeadWet(x, y))
+                bool honey = BodyInHoney(x, y);
+                if (HeadWet(x, y) || honey)
                 {
                     // Head under (deep water, non-swimmer): the water jump off the bottom (or a platform placed
                     // earlier) rises ~8 tiles at half speed, slow enough to place a platform under the feet anywhere on
                     // the way. The landing may still be under water: the next climb starts from that platform. Two
                     // tiles under the jump's top keep the placement well before the apex. Seen in the engine test
                     // "climb out of a flooded pit": 11 rows of water in a 13-deep shaft, "unreachable".
-                    if (_swim) return; // swimmers swim up
+                    if (_swim && HeadWet(x, y)) return; // swimmers swim up
                     deep = true;
-                    maxK = Math.Min(_waterRise - 2, MaxDeepBuildUp);
+                    // Honey anywhere in the body, head under or not: its jump rises ~3 tiles (JumpModel.HoneyJumpUp), one
+                    // row of margin, and the landing may still be in it (the climb goes on from the new platform). Seen
+                    // in the engine (244-honey-pit-hive-idle-lit): a 4-row land-jump climb planned out of a hive pit,
+                    // jumped for 20 s.
+                    maxK = honey ? _honeyRise - 1 : Math.Min(_waterRise - 2, MaxDeepBuildUp);
                 }
                 else maxK = Math.Min(maxK, _p.MaxJumpUp - 1);
             }

@@ -1,0 +1,171 @@
+{
+ "name": "explore_caves in a dark hive over a shaft into a 5-deep honey pit with steep walls: never stays stuck in the honey",
+ "why": "seen in play (instance 0, hive at (6390,1637)): explore_caves went ~50 rows down and fell into a dark honey pit (a fall into liquid takes no damage, so it looked safe), then looped surfacing ('no way to swim up') for 90+ s",
+ "anchor": {
+  "dx": -1000,
+  "below_surface": 90
+ },
+ "terrain": [
+  {
+   "x1": -12,
+   "y1": -30,
+   "x2": 72,
+   "y2": 30,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": -28,
+   "x2": 70,
+   "y2": 28,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -7,
+   "y1": -25,
+   "x2": 67,
+   "y2": 25,
+   "tile": "Hive"
+  },
+  {
+   "x1": -7,
+   "y1": -25,
+   "x2": 67,
+   "y2": 25,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -22,
+   "x2": 14,
+   "y2": -18,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -22,
+   "x2": 14,
+   "y2": -18,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 12,
+   "y1": -18,
+   "x2": 14,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": 12,
+   "y1": -18,
+   "x2": 14,
+   "y2": 0,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 8,
+   "y1": 1,
+   "x2": 17,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": 8,
+   "y1": 1,
+   "x2": 17,
+   "y2": 6,
+   "wall": "HiveUnsafe"
+  },
+  {
+   "x1": 8,
+   "y1": 2,
+   "x2": 17,
+   "y2": 6,
+   "liquid": "honey"
+  },
+  {
+   "x1": 18,
+   "y1": -4,
+   "x2": 50,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": 18,
+   "y1": -4,
+   "x2": 50,
+   "y2": 0,
+   "wall": "HiveUnsafe"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Torch",
+    "count": 60
+   },
+   {
+    "name": "Wood Platform",
+    "count": 60
+   },
+   {
+    "name": "Mud Block",
+    "count": 60
+   },
+   {
+    "name": "Platinum Bow"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 300
+   }
+  ],
+  "life_max": 400,
+  "life": 400,
+  "clear_buffs": true,
+  "god": false,
+  "forget_map": true,
+  "x": 2,
+  "y": -18
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "print_metrics": true,
+ "steps": [
+  {
+   "method": "explore_caves",
+   "params": {
+    "max_seconds": 60,
+    "stop_on": [],
+    "radius": 80,
+    "x_min": -6,
+    "x_max": 66,
+    "y_min": -24,
+    "y_max": 24
+   },
+   "timeout_s": 200
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 15
+   },
+   "timeout_s": 25
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "breath_full": true,
+  "metrics": {
+   "surfacing.seconds": "<=15"
+  }
+ }
+}
