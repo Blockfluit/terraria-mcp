@@ -1,0 +1,24 @@
+{
+ "name": "A Lihzahrd Chest in a Lihzahrd Brick room opens without a Temple Key (1.4.4: Chest.IsLocked is false for style 16)",
+ "why": "pass/fail: the temple run's chests (one Lihzahrd Power Cell each) need no key, so the Temple Key is only for the door. docs/bosses/golem.md",
+ "anchor": {"dx": -1500, "below_surface": 300},
+ "terrain": [
+  {"x1": -10, "y1": -14, "x2": 50, "y2": 6, "clear": true},
+  {"x1": -10, "y1": -14, "x2": 50, "y2": 6, "tile": "LihzahrdBrick"},
+  {"x1": -10, "y1": -14, "x2": 50, "y2": 6, "wall": "LihzahrdBrickUnsafe"},
+  {"x1": 0, "y1": -6, "x2": 40, "y2": -1, "clear": true},
+  {"x1": 0, "y1": -6, "x2": 40, "y2": -1, "wall": "LihzahrdBrickUnsafe"},
+  {"x1": 30, "y1": -1, "tile": "Containers", "style": 16},
+  {"x1": 4, "y1": -6, "tile": "Torches"},
+  {"x1": 16, "y1": -6, "tile": "Torches"},
+  {"x1": 28, "y1": -6, "tile": "Torches"}
+ ],
+ "setup": {"clear_hostiles": true, "clear_items": true, "no_spawns": true, "x": 4, "y": -1, "time": "noon",
+           "clear_inventory": true, "items": [{"name": "Torch", "count": 20}], "wear": ["Hermes Boots"],
+           "clear_buffs": true, "hardmode": true, "downed_plantera": true, "life_max": 420, "life": 420},
+ "settle_s": 0.5,
+ "steps": [
+  {"method": "open_chest", "params": {"x": 30, "y": -1}, "timeout_s": 30}
+ ],
+ "expect": {"task": "succeeded", "reason_contains": "opened"}
+}

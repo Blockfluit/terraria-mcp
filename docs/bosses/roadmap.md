@@ -85,6 +85,9 @@ during the mechanical bosses, so this step is mostly what is still missing after
 - **Arena (measured):** on the altar room's floor, 0 of 33 fights were won: the fists punch across the room. Build a
   full-width platform row **~28 above the floor** with a platform ladder beside the altar. Then
   `strategy "auto", target_part "hands_first"`. That won 6 of 7 (2 of 3 end to end).
+  Summon from the floor and climb after Golem has landed (with the player on the row it lands on the row). With the
+  real 2026-12 kit (Titanium, Hallowed Repeater, 420 life) every fight was lost (0 of 155); the kit above won 5 of 5
+  in a vanilla-sized room: [golem.md](golem.md#plan-with-the-real-kit-2026-12).
 - **Danger:** fist punches, Eye Beams (they pass blocks: half the hits on the row), the body landing on you. In phase 2
   the head detaches and shoots lasers.
 - **Drops:** 4-8 Beetle Husks (always), the Picksaw 25%, and one of 7 items (Stynger and Heat Ray for ranged; Sun Stone
@@ -170,9 +173,10 @@ Venus Magnum) is cheaper.
 3. **The Goblin Tinkerer and Tinkerer's Workshop combos.** He isn't found yet. Lightning Boots (Twins onward) and
    the Charm of Myths (Moon Lord) depend on him. The tools exist (`find` npc, `talk_to_npc`, `craft`); what is missing
    is triggering or waiting for a Goblin Army and searching the caverns for him. Needed before the Twins.
-4. **The temple run.** The traps, plates and door are covered. Still unverified: Lihzahrd Chests (do they open
-   without the key, and do they consume it), the real altar room's size against the ~28-tall platform row, and Eye
-   Beam dodging. Temple spawns during the fight were never measured. Needed for Golem.
+4. **The temple run.** The traps, plates and door are covered; Lihzahrd Chests open without a key (1.4.4 code, engine
+   `211`); the vanilla altar room is ~74-98 x 46-61 inside, so a row 28 up fits ([jungle-temple playbook](../playbooks/jungle-temple.md)).
+   Left: **dodging Golem's fist punches** (the real 2026-12 kit lost 0 of 155 fights to them, [golem.md](golem.md)) and
+   Eye Beams. Needed for Golem.
 5. **Surviving several shooters at once / dying on purpose.** Pillars need 2-4 lives each. The respawn-and-walk-back
    loop (`on_respawn` plus long travel by trail memory), a shield count in the attack result, and Selenian-aware line
    of fire are missing. Needed for the pillars.

@@ -138,8 +138,8 @@ public static class ChestAccess
 
     /// <summary>
     /// The key that unlocks a locked chest, by its style (vanilla's right-click on a locked chest): Locked Gold Chest →
-    /// Golden Key, Locked Shadow Chest → Shadow Key, Lihzahrd Chest → Temple Key, the biome chests → their biome keys.
-    /// 0 when unknown.
+    /// Golden Key, Locked Shadow Chest → Shadow Key, the biome chests → their biome keys. 0 when unknown. The Lihzahrd
+    /// Chest (style 16) is never locked in 1.4.4 (<c>Chest.IsLocked</c>): it opens without the Temple Key.
     /// </summary>
     public static int KeyFor(ContainerRef c)
     {
@@ -149,7 +149,6 @@ public static class ChestAccess
         {
             2 => ItemID.GoldenKey,
             4 => ItemID.ShadowKey,
-            16 => ItemID.TempleKey,
             23 => ItemID.JungleKey,
             24 => ItemID.CorruptionKey,
             25 => ItemID.CrimsonKey,
