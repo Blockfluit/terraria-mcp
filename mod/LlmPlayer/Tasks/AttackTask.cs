@@ -535,7 +535,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         {
             SuspendMove(ctx); // the walk goes on after the dodge (a fresh plan each dodge stopped the run)
             if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, ctx.Grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump);
-            else intent.Jump = JumpPulse.Next(dodge.Jump, k.OnGround, p.velocity.Y, ref _lastJump);
+            else intent.Jump = JumpPulse.Next(dodge.Jump, k.OnGround, p.velocity.Y, ref _lastJump, p.jump > 0);
         }
         else if (stance == StanceMove.PathToward)
         {
@@ -848,7 +848,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             bool want = d.Jump || (d.Hover && p.velocity.Y > 0f);
             intent.Jump = k.OnGround ? JumpPulse.Next(want || blocked, true, p.velocity.Y, ref _lastJump) : (_lastJump = want);
         }
-        else intent.Jump = JumpPulse.Next(d.Jump || blocked, k.OnGround, p.velocity.Y, ref _lastJump);
+        else intent.Jump = JumpPulse.Next(d.Jump || blocked, k.OnGround, p.velocity.Y, ref _lastJump, p.jump > 0);
         if (d.CutJump && !k.OnGround) intent.Jump = _lastJump = false;
         // Wall of Flesh, on the bridge row under a roof or a platform: a jump bumps the head or lands in the room above.
         if (_isWall && k.OnGround && _wallRow == bsy && !BridgeCheck.JumpRoom(ctx.Grid, bsx, bsy, d.Dir)) intent.Jump = _lastJump = false;

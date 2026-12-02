@@ -97,6 +97,8 @@ public sealed class PathFollower
     private int _sustain;
     /// <summary>The running jump under way (taken off by <see cref="RunningTakeoff"/>): its release rule.</summary>
     private RunningArc.JumpPlan? _carryJump;
+    /// <summary>Consecutive ticks on the ground (0: airborne).</summary>
+    private int _grounded;
     /// <summary>A running jump taken off before its source step was reached: the Jump step's index.</summary>
     private int _earlyJump = -1;
     /// <summary>Planned running takeoff: for step <see cref="_tkStep"/>, at tick <see cref="_tkTick"/> with
@@ -317,6 +319,7 @@ public sealed class PathFollower
             Advance();
         }
         _tick++;
+        _grounded = k.OnGround ? _grounded + 1 : 0;
         if (_earlyJump >= 0)
         {
             // A running jump left the ground before its source step: it is that Jump step now.
@@ -682,6 +685,7 @@ public sealed class PathFollower
             // Hold to the apex (maximum height and air time), unless that would rise past a platform overhead
             // that the descent would then land on.
             _ceiling ??= Pathfinder.JumpPlatformCeiling(grid, s, t, 30);
+            bool ballistic = _phys.Flight?.CanFly != true; // the arc RunningArc predicts (no flight to come)
             if (_phys.Flight?.CanFly == true && _carryJump == null && (_flyLevel ??= FlyLevel(grid, s, t, _ceiling.Value)) > 0)
             {
                 // Wings: climb only to the crossing level, keep that height (the key held only while the ballistic apex
@@ -689,8 +693,16 @@ public sealed class PathFollower
                 // until the flight time ran out (user: "it jumps forward and flies up").
                 bool over = (k.X - Tx(t)) * dir >= -0.5f;
                 intent.Jump = over ? k.Y > t.Y + 1f : !ApexAbove(k, s, _flyLevel.Value, HoverAbovePx);
+                // Let go over the target: the rest is a plain fall, so a landing that keeps the speed into the next jump
+                // can be predicted (it used to brake to a standstill on every stand between two flights: engine 205
+                // "14 full stops, mostly Jump").
+                ballistic = over && !intent.Jump;
             }
-            else intent.Jump = _jumpHeld && k.VelY < 0 && !ApexAbove(k, s, _ceiling.Value);
+            // With wings and no clear crossing level (a crooked way up, a low roof over the source): no higher than a row
+            // over the higher end. Held while rising, the wings climbed until the ceiling or the flight time ran out
+            // (instance 0, jungle: "move_to: 10 jumps climbed more than 6 tiles above both ends").
+            else intent.Jump = _jumpHeld && k.VelY < 0 && !ApexAbove(k, s, _phys.Flight?.CanFly == true && _carryJump == null
+                ? Math.Min(_ceiling.Value, Math.Max(0, s.Y - t.Y) + 2) : _ceiling.Value);
             var arc = ArcPlan(s, _ceiling.Value);
             if (_carryJump != null)
                 intent.Jump &= _sustain > 0 && !RunningArc.Release(arc, (k.Y + 1f) * PlayerPhysics.TilePx, k.VelY * PlayerPhysics.TilePx, _gravityPx);
@@ -703,7 +715,7 @@ public sealed class PathFollower
             // Keep the speed when the arc (predicted, key held) lands on the path ahead and can stop before the run's
             // end; otherwise aim for this jump's own landing spot: carrying speed past it lands wherever the arc ends
             // (e.g. on a platform above the planned row).
-            else if (dir != 0 && (_carryJump != null || _phys.Flight?.CanFly != true)
+            else if (dir != 0 && (_carryJump != null || ballistic)
                      && Carries(k, grid, dir, arc with { Sustain = _sustain, Held = _jumpHeld })) Press(dir, ref intent);
             else Land(_index, s, k, grid, ref intent);
             return null;
@@ -753,7 +765,7 @@ public sealed class PathFollower
             // (0.15), and a hitbox a pixel into the next column bonks on the overhang (seen in the fuzz after a faster
             // approach: takeoff at 1/16 px over the column line, head into the rock, "path changed at Jump").
             bool inside = dir > 0 ? k.X + PlayerPhysics.HitboxWidth <= s.X + 2f - 0.02f : k.X >= s.X + 0.02f;
-            if (Aligned(edge, k) && inside && !_jumpHeld) intent.Jump = true;
+            if (Aligned(edge, k) && inside && !_jumpHeld && WingsRefilled) intent.Jump = true;
             Steer(edge, k, ref intent);
             return null;
         }
@@ -768,12 +780,17 @@ public sealed class PathFollower
             ready = along >= -0.25f
                     && (along >= 0.375f || LosingSupport(k, grid, s.Y + 1) || Blocked(next, grid, dir));
         }
-        if (ready && !_jumpHeld) intent.Jump = true;
+        if (ready && !_jumpHeld && WingsRefilled) intent.Jump = true;
 
         if (dir == 0) Steer(txs, k, ref intent);
         else Flow(k, ref intent);
         return null;
     }
+
+    /// <summary>A winged takeoff waits for one update on the ground: vanilla refills the flight time only in an update
+    /// that starts standing and doesn't jump (engine 218: a jump pressed on the touchdown tick flew on with 6 ticks of
+    /// flight left and fell into the pit it was crossing).</summary>
+    private bool WingsRefilled => _phys.Flight?.CanFly != true || _grounded > 1;
 
     private FollowerStatus? Build(PathStep step, TilePoint s, PlayerKinematics k, ITileGrid grid, ref ControlIntent intent)
     {
@@ -1540,6 +1557,9 @@ public sealed class PathFollower
             switch (next.Kind)
             {
                 case MoveKind.Jump when Math.Abs(dx) >= 2:
+                    // Out from under an overhang it takes off standing at the edge: sliding on past it is no good (seen in
+                    // the jungle sim: a carried landing slid under the ledge, bonked, "stuck at Jump").
+                    if (ShaftLaunch(g, src, next.Pos, dir) != 0) return false;
                     // From its planned stand the next jump takes off as ever (running, or the careful way at the edge).
                     if ((x - Tx(src)) * dir <= ArriveTolerance) return true;
                     // From farther along its approach: only when running off the edge lands on the path again, or the
@@ -1888,6 +1908,19 @@ public sealed class PathFollower
         bool on = n == 0 && dir != 0 && i + 1 < _steps.Count && Math.Sign(_steps[i + 1].Pos.X - t.X) == dir
                   && Flowing(_steps[i + 1], t) && !(_steps[i + 1].Kind == MoveKind.Jump && Math.Abs(_steps[i + 1].Pos.X - t.X) <= 1)
                   && !BodyInLiquidOrLava(grid, t) && ShaftLaunch(grid, t, _steps[i + 1].Pos, dir) == 0;
+        // A winged jump next: it takes off from anywhere on its approach (the hitbox past the takeoff point), so the
+        // landing may run on over the approach instead of stopping short of the takeoff point and starting again from
+        // a standstill (engine 205: "full stops, mostly Jump" since winged jumps fly from stand to stand).
+        if (on && _phys.Flight?.CanFly == true && _steps[i + 1].Kind == MoveKind.Jump)
+        {
+            int ext = ApproachExt(grid, t, _steps[i + 1].Pos, dir);
+            // Only over floor: past its end (ApproachExt's last tile) a fast touchdown can miss the stand (jungle sim:
+            // fell past a 1-column ledge into the pool below).
+            var lead = grid.Get(dir > 0 ? t.X + ext + 1 : t.X - ext, t.Y + 1);
+            if (ext > 0 && (!lead.IsStandable || lead.IsLowTop)) ext--;
+            if (dir > 0) hi += ext;
+            else lo -= ext;
+        }
         var w = new LandWindow(lo, hi, n > 0 || on ? Tx(t) : LandingAim(i, grid), n > 0 || on ? dir : 0);
         if (cache)
         {

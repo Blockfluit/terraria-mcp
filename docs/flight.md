@@ -70,6 +70,20 @@ movement are not modelled (they are treated like standard wings).
   Measured: sim course (`WingCourseTests`) 1397 → 896 ticks, 50 → 0 platforms; engine `218-wing-course` 25.4 → 15.2 s, 42
   → 0 blocks/platforms; jungle sim (60 walks) 36247 → 27901 ticks, 343 → 66 platforms; engine `205-jungle-falljump-real`
   move_to 79 → 66 s, replans 25 → 2 (but full stops 8 → 14: each flight lands and stops before the next jump).
+- **Chained flights** (play metrics after the deploy: "38 full stops mid-path, mostly Jump"): once a winged jump lets go
+  over its target the rest is a plain fall, so `Carries` predicts it and keeps the speed when the landing runs on into
+  the next jump; a landing before another winged jump may run on over that jump's approach (`Window`, floor only)
+  instead of braking short of the takeoff point. A takeoff waits one update on the ground: vanilla refills the flight
+  time only in an update that starts standing and doesn't jump (a jump pressed on the touchdown tick flew on with 6
+  ticks left and fell into the pit it was crossing; `MiniPhysics` models that now). Measured (3 runs each): engine
+  `205` full stops 14 → 10 (42 → 30/min), move_to 66.2 → 67.3 s; `218` 14.9 → 12.0 s; jungle sim full stops 160 → 118,
+  ticks 27901 → 27781; wing course sim 896 → 699 ticks.
+- **Combat hops** (auto-defend / attack dodges and steps, `JumpPulse`, `CombatKit.Step`): held only while the jump
+  itself lifts (`player.jump > 0`); held while rising, wings kept the body climbing until the flight time ran out
+  ("auto-defend: 4 jumps climbed more than 6 tiles above both ends"). The boss plan's flying moves are unchanged.
+  A walk's winged jump with no clear crossing level (`FlyLevel` 0: a crooked way up, a roof over the source) used to
+  hold the key while rising up to the platform ceiling (instance 0, jungle: "move_to: 10 jumps climbed more than 6
+  tiles"); it now climbs at most two rows over the higher end.
 - **Cloud in a Bottle** (measured): a jump pressed again in the air uses the extra jump first (−4.61 for 11 ticks), then
   the wings. A hover re-presses, so the first re-press of a flight is the cloud jump; the hover lets go the next tick
   (its apex is already above the level), a 1-2 tile bump. Harpy Wings: 130 flight ticks.

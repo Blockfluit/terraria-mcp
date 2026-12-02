@@ -284,6 +284,17 @@ public class JumpPulseTests
     }
 
     [Fact]
+    public void LetsGo_WhenTheJumpStopsLifting()
+    {
+        // Wings: held past the jump's own lift the body flies on up; a plain dodge hop lets go there.
+        bool last = false;
+        Assert.True(JumpPulse.Next(true, onGround: true, 0f, ref last));
+        Assert.True(JumpPulse.Next(true, onGround: false, -5f, ref last, sustain: true));
+        Assert.False(JumpPulse.Next(true, onGround: false, -5f, ref last, sustain: false));
+        Assert.False(JumpPulse.Next(true, onGround: false, -4f, ref last, sustain: true)); // no re-press in the air
+    }
+
+    [Fact]
     public void NotWanted_NeverPresses()
     {
         bool last = true;
