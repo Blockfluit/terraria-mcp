@@ -503,17 +503,19 @@ public sealed class MinionFocus
 /// it, never step toward it). <see cref="Flight"/>: the flight left (wings / rocket boots, with
 /// <see cref="PlayerPhysics.Flight"/>): evasion then dodges with flight maneuvers, and fly_kite flies.
 /// <see cref="Dashers"/>: bosses that dash at the player (the Twins): fly_kite anticipates their dashes
-/// (<see cref="DashThreat"/>). <see cref="Punchers"/>: parts that punch straight at the player from afar (Golem's
-/// fists): anticipated the same way with the punch's speed and reach (<see cref="DashThreat.Punch"/>).
+/// (<see cref="DashThreat"/>). <see cref="Punchers"/>: what flies straight at the player from afar (Golem's fists
+/// winding up, punching or flying home, and its head's shots): a jumper boss's plan runs from them
+/// (<see cref="FistDodge"/>); with flight they are anticipated like dashes (<see cref="DashThreat.PunchSpeed"/>).
 /// <see cref="SightLeft"/> / <see cref="SightRight"/>: how far the screen reaches left / right of the player's centre
-/// (tiles): the Wall of Flesh run keeps the wall inside it (<see cref="WallRunner.Plan"/>).</summary>
+/// (tiles): the Wall of Flesh run keeps the wall inside it (<see cref="WallRunner.Plan"/>). <see cref="KeepMoving"/>: a
+/// part can shoot straight at the player any moment (Golem's head): never stand still (<see cref="FistDodge"/>).</summary>
 public readonly record struct BossMoveInputs(
     PlayerKinematics Me, ITileGrid Grid, ArenaBounds? Arena, EnemyMotion Boss, IReadOnlyList<EnemyMotion>? Others,
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
     IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null,
-    float? SightLeft = null, float? SightRight = null);
+    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false);
 
 /// <summary>A place the plan heads for instead of kiting (tiles, the player's centre): within <see cref="Within"/>
 /// tiles of (<see cref="X"/>, <see cref="Y"/>) vertically and 2 horizontally, flying up with wings when it is above
@@ -674,6 +676,8 @@ public sealed class BossMovement
             _jumperDodging = false;
             plan = i.Strategy == AttackStrategy.Hold ? 0 : jp.Dir;
             crossing = jp.Crossing;
+            // Golem's fists: keep running through a wind-up, never into a punch's path.
+            if (i.Strategy != AttackStrategy.Hold && FistDodge.Plan(me, i.Punchers, plan, canL, canR, b.CX, i.KeepTiles, i.KeepMoving) is { } fp) plan = fp;
             if (i.Style == WeaponStyle.Ranged)
             {
                 // On the ground the jumper plan already keeps its distance (and closes in on purpose when room runs
