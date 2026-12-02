@@ -88,6 +88,21 @@ public static class DropRules
     /// <summary>A task spends at most this many times max_detour_s on auto-pickups in all.</summary>
     public const int TaskBudgetDetours = 4;
 
+    /// <summary>A drop at tile (x,y) with lava in its tile, under it or beside it (in a pool, over it, or on the rim): a
+    /// player without lava immunity never goes after it (seen in play: pick_up_items kept walking into a small pool
+    /// after coins, 400 -> 102 life; a coin that sinks into lava burns anyway).</summary>
+    public static bool InLava(ITileGrid g, int x, int y)
+    {
+        for (int dy = 0; dy <= 2; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                if (g.Get(x + dx, y + dy).Kind == TileKind.Lava) return true;
+        return false;
+    }
+
+    /// <summary>The skip note for a drop in lava.</summary>
+    public static string LavaSkip(string name, int stack, int x, int y) =>
+        $"{(stack > 1 ? $"{name} x{stack}" : name)} lies in or next to lava at ({x},{y}): skipped (no lava immunity)";
+
     /// <summary>Tasks the reflex may pause for a detour: they walk or work in one place and resume where they left off
     /// (the detour walks back to the very tile it left). Not building, sheltering, NPC/chest/bed or blast tasks, and
     /// never while idle.</summary>

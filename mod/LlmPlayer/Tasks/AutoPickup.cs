@@ -89,6 +89,16 @@ public static class AutoPickup
             .Where(d => !(SkipMemory.TryGetValue(d.Index, out int t) && t == Main.item[d.Index].type))
             .Where(d => !Main.item[d.Index].beingGrabbed && !Drops.InGrabRange(p, Main.item[d.Index]))
             .ToList();
+        if (!p.lavaImmune && drops.Count > 0)
+        {
+            // Never into lava for a drop (seen in play: coins in a small pool, ~8 climb-outs, 400 -> 102 life).
+            var grid = new GameTileGrid(p);
+            foreach (var (i, f) in drops.Where(d => DropRules.InLava(grid, d.Facts.X, d.Facts.Y)).ToList())
+            {
+                if (DropRules.Wanted(Settings, f)) Skip(i, f, "lies in or next to lava (no lava immunity)");
+                drops.RemoveAll(d => d.Index == i);
+            }
+        }
         foreach (var (i, f) in drops)
             if (!f.Fits && DropRules.Wanted(Settings, f)) Skip(i, f, "inventory full (free a slot with drop_item trash, or pick_up_items with trash)");
         var byId = drops.ToDictionary(d => d.Facts.Id, d => d.Index);

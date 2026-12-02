@@ -1,0 +1,121 @@
+{
+ "name": "a task that keeps sending the body back into one lava pool is stopped after 2 climb-outs",
+ "why": "seen in play: the lava climb-out reflex pulled the body out of a small pool ~8 times while pick_up_items walked it back in (59 life each, 400 -> 102); the re-entries are simulated by teleports while a wait runs",
+ "anchor": {
+  "dx": 1700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -20,
+    "x2": 20,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 1,
+    "x2": 18,
+    "y2": 8,
+    "tile": "Stone"
+   },
+   {
+    "x1": 4,
+    "y1": 1,
+    "x2": 6,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 4,
+    "y1": 1,
+    "x2": 6,
+    "y2": 4,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -6,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Stone Block",
+    "count": 50
+   }
+  ],
+  "life": 500,
+  "life_max": 500,
+  "clear_buffs": true,
+  "time": "noon"
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 40
+   },
+   "wait": false
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "x": 5,
+    "y": 3,
+    "keep_task": true
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 5
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "x": 5,
+    "y": 3,
+    "keep_task": true
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 5
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "x": 5,
+    "y": 3,
+    "keep_task": true
+   },
+   "wait": false
+  },
+  {
+   "await": "task_done",
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "cancelled",
+  "reason_contains": "wait kept walking into lava at"
+ }
+}

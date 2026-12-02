@@ -320,6 +320,19 @@ public static partial class Reflexes
                 task = null;
             }
         }
+        if (LavaEmergency(p) && !p.dead)
+        {
+            // The same task walking the body back into one lava pool after each climb-out (LavaLoopGuard): stop it.
+            var (lx, ly) = StateReader.StandingTile(p);
+            if (LavaLoop.OnInLava(task, new TilePoint(lx, ly), Main.GameUpdateCount) && task != null)
+            {
+                string why = LavaLoopGuard.Reason(task.Name, LavaLoop.At);
+                RecentEvents.Add($"{task.Name} was stopped - {why}", sticky: true);
+                BridgeSystem.Emit(EventNames.Reflex, new { Kind = "lava_loop_stop", Task = task.Name, X = LavaLoop.At.X, Y = LavaLoop.At.Y, Life = p.statLife });
+                TaskHost.Cancel(why);
+                task = null;
+            }
+        }
         if (d.Surface)
         {
             StopFire();
@@ -2211,6 +2224,8 @@ public static partial class Reflexes
 
     /// <summary>Surfacing ping-pong per task (<see cref="SurfaceLoopGuard"/>).</summary>
     private static readonly SurfaceLoopGuard SurfaceLoop = new();
+    /// <summary>Lava ping-pong per task (<see cref="LavaLoopGuard"/>).</summary>
+    private static readonly LavaLoopGuard LavaLoop = new();
 
     private static void EndSurfacing(Player p)
     {
