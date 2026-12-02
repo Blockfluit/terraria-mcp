@@ -281,7 +281,7 @@ public static partial class Reflexes
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p),
             Trapped: trapped, Escaping: _escape != null || _escapeDig != null, StartWet: startWet,
-            Standing: p.velocity.Y == 0f, Burn: burn.Own, Emergency: _emergencyUse != null, UrgentOnly: task is UseItemTask, NoTask: task == null));
+            Standing: p.velocity.Y == 0f, Burn: burn.Own, Emergency: _emergencyUse != null, UrgentOnly: task is UseItemTask, NoTask: task is null or WaitTask)); // waiting in the water: nobody else wants the controls
 
         if (d.QuickHeal) QuickHeal(p);
         else LogHealSkip(p, low, healAt);

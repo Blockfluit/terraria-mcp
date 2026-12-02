@@ -28,7 +28,7 @@ public enum TaskPhase { Idle, Defendable, Busy }
 /// the use is over, over every other reflex.</param>
 /// <param name="UrgentOnly">A short task that must not be paused for air (use_item: the Magic Mirror out of a lake)
 /// runs: surfacing only below <see cref="ReflexArbiter.UrgentBelow"/>, and a running surfacing hands back to it.</param>
-/// <param name="NoTask">No task runs (idle): surfacing never hands back on a steady breath and never relaxes (there is
+/// <param name="NoTask">No task runs (idle, or a wait): surfacing never hands back on a steady breath and never relaxes (there is
 /// nobody to hand the controls to; the player would only sink back).</param>
 /// <param name="Standing">The player stands on something (not jumping, falling or sinking). Surfacing only hands back
 /// standing with the head out: at the top of a water jump the player sinks straight back in.</param>
