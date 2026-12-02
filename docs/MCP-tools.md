@@ -1323,8 +1323,10 @@ Hardmode Pirate Invasion that has already reached the world spawn (`scripts/engi
 | the same box, Platinum Bow + Unholy Arrows | 3 | 0 | 20 | 1–10 | 0–3 % | 0 | 0 |
 
 The (a) rows hold runs before and after the fixes (shooters first did not change the outcome). (c): the regeneration
-buffs made no difference (the damage is small and comes in bursts from the Curse). The bow fired almost nothing from
-the box (not investigated: use the Musket). Ammo: the bunker used **all 1800 Musket Balls in 20 game minutes**
+buffs made no difference (the damage is small and comes in bursts from the Curse). In the engine the Platinum Bow fired almost nothing from
+the side-window box; in real play the Titanium Repeater + Unholy Arrows fired fine through a ROOF window and finished
+the second invasion (~1300 arrows for the last ~35%) — use `window: "up"` and set_reflexes weapon/ammo to the bow when the
+balls run out. Ammo: the bunker used **all 1800 Musket Balls in 20 game minutes**
 (~12 per kill: the windows' edges eat shots; ~7 per kill in the open).
 Before the fixes below, every bunker variant shot nothing at all (the line-of-sight test refused 1-tile windows) and a
 30 s `wait` inside a busy bunker never returned (630+ game s).
@@ -1384,6 +1386,11 @@ runs into the next group, a platform perch gets shot by Archers and teleported o
 The bunker works against Goblin Archers (they use the same CanHit test), but **not** against Goblin Sorcerers' Chaos
 Balls and Hardmode Shadowflame Apparitions, which fly through blocks: for goblins prefer standing on flat ground in town
 with auto-defend (shooters and casters are shot first), and use the box only to heal or wait out a bad moment.
+
+## After the % reaches 0
+worldEvents drops the invasion at 0% while leftover pirates (even the Captain) can stay around the box for minutes.
+Don't walk out for the loot until `observe` shows no pirates near; the Magic Mirror from the box to the bed is safe when
+they all crowd the box.
 
 ```
 
