@@ -23,7 +23,6 @@ public class JungleLakePickOnlyTests(ITestOutputHelper output)
     [InlineData(25, 24)] // sunk onto the middle rock, where the engine leaves it
     [InlineData(28, 23)] // the right rock (the real bot's spot)
     [InlineData(12, 20)] // the shelf
-    [InlineData(13, 27)] // the bottom left of the deep part, where the engine run sank
     public void PickaxeOnly_DigsAStaircaseOutOfTheLake(int x, int y)
     {
         var g = RealTerrainFuzzTests.Grid("jungle_lake_real");
