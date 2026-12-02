@@ -334,6 +334,9 @@ public static class DevSetupCommands
         {
             Main.dayTime = dd;
             Main.time = time;
+            // A set clock is a plain day/night: a Blood Moon rolled at an earlier dusk (Clowns' bombs) or an Eclipse
+            // kept going through later benchmark rounds and made them incomparable.
+            Main.bloodMoon = Main.eclipse = false;
         }
         foreach (var (spec, type) in buffTypes)
         {
@@ -556,6 +559,8 @@ public static class DevSetupCommands
             var it = new Item(t);
             int slot = it.headSlot >= 0 ? 0 : it.bodySlot >= 0 ? 1 : it.legSlot >= 0 ? 2 : it.accessory ? acc++ : -1;
             if (slot < 0 || slot > 9) throw new CommandError(ErrorCodes.BadParams, $"wear: {it.Name} is not armour or an accessory (or too many accessories)");
+            // Classic has 5 accessory slots (6th: Demon Heart/Expert, 7th: Master): an item in a locked slot does nothing.
+            if (!pl.IsItemSlotUnlockedAndUsable(slot)) throw new CommandError(ErrorCodes.BadParams, $"wear: no free accessory slot for {it.Name} (accessory slot {slot - 2} is locked here: Classic has 5; drop one)");
             pl.armor[slot] = it;
             names.Add(it.Name);
         }

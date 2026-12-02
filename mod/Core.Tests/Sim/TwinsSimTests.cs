@@ -163,4 +163,42 @@ public class TwinsSimTests(ITestOutputHelper output)
         Assert.True(fly < foot * 0.85, $"fly_kite {fly} hits vs on foot {foot}");
         Assert.True(airTicks > 6 * 3600 * 0.5, $"airborne {airTicks} of {6 * 3600} ticks");
     }
+
+    /// <summary>The real sky arena (3 platform rows 8 apart, no walls, ~55 rows of air to the ground). Engine: 2 of 10
+    /// Twins runs with wings were knocked / dodged off an end (or through the bottom row) while cornered, fell to the
+    /// ground and died there. Falling under the row last stood on with nothing to land on, kite flies back up and in.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the eye that pinned it right there: the dodge from it must not win over the way back
+    public void Kite_WithWings_KnockedOffTheArenaEnd_FliesBackOntoTheRows(bool eyeNear)
+    {
+        const int row = 40;
+        var g = new GridBuilder(230, 100).Fill(0, 96, 229, 99, '#')
+            .Fill(X1, row, X2, row, '=').Fill(X1, row - 8, X2, row - 8, '=').Fill(X1, row - 16, X2, row - 16, '=').Parse().Grid;
+        var f = new FlightStats(100, 0, 6.75f, 6.75f, FlightStats.SprintAccelFactor * 0.08f, true); // Angel Wings: 1.67 s
+        var sim = new MiniPhysics(g, new TilePoint(X1 + 1, row - 1)) { Flight = f };
+        var move = new BossMovement(new PlayerPhysics(Flight: f));
+        var eye = new SimFlyer { X = (X1 + 40) * 16, Y = (row - 20) * 16, HalfW = 40, HalfH = 40, Life = 1 };
+        if (eyeNear) { eye.X = (X1 + 2) * 16; eye.Y = (row - 4) * 16; }
+        bool lastJump = false, armed = false;
+        int lowest = 0;
+        for (int t = 0; t < 600; t++)
+        {
+            if (t == 5) { sim.X = (X1 - 4) * 16; sim.Y -= 2 * 16; sim.VX = -3f; sim.VY = 2f; } // knocked off the west end
+            var k = sim.Kinematics;
+            if (k.OnGround) armed = false;
+            var d = move.Tick(new BossMoveInputs(k, g, new ArenaBounds(X1, X2), eye.Motion, null, WeaponStyle.Ranged, 20f,
+                true, true, AttackStrategy.Kite, 28f, Flight: new FlightNow(sim.WingLeft, 0, armed)));
+            bool want = d.Jump || (d.Hover && sim.VY > 0f);
+            bool jump = k.OnGround ? JumpPulse.Next(want, true, k.VelY, ref lastJump) : (lastJump = want);
+            if (!k.OnGround && !jump) armed = true;
+            sim.Step(new ControlIntent(d.Dir < 0, d.Dir > 0, jump, d.Drop, false, null));
+            if (eyeNear) { eye.X += Math.Sign(sim.X + MiniPhysics.W / 2f - eye.X) * 2f; eye.Y += Math.Sign(sim.Y - eye.Y) * 2f; } // follows slowly
+            lowest = Math.Max(lowest, (int)((sim.Y + MiniPhysics.H) / 16f));
+        }
+        var end = sim.Kinematics;
+        output.WriteLine($"lowest feet row {lowest} (bottom row {row}), end at x{end.X:F1} y{end.Y:F1} on ground {end.OnGround}");
+        Assert.True(end.OnGround && end.Y <= row && end.X >= X1 - 1 && end.X <= X2, $"ended at x{end.X:F1} y{end.Y:F1}");
+        Assert.True(lowest < row + 20, $"fell to row {lowest}");
+    }
 }

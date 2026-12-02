@@ -11,7 +11,9 @@ Breastplate and Leggings: a mixed set, so no set bonus), Hermes Boots, Cloud in 
 Grappling Hook and Dual Hook. Weapons: Musket, Hel-Fire, Laser Rifle, Platinum Bow. Tools: Orichalcum Pickaxe,
 Mythril Anvil and Titanium Forge. No wings and no Goblin Tinkerer yet. The mechanical bosses come first:
 [destroyer.md](destroyer.md), [twins.md](twins.md), [skeletron-prime.md](skeletron-prime.md), and the early-Hardmode
-route in [../hardmode-plan.md](../hardmode-plan.md).
+route in [../hardmode-plan.md](../hardmode-plan.md). The Destroyer is dead (2026-12); measured next with the real
+kit: Hallowed Repeater + wings (20 Souls of Flight) → **Skeletron Prime** → Life Fruit to 500 → **the Twins**
+([skeletron-prime.md](skeletron-prime.md#plan-with-the-real-kit-2026-12-wings--hallowed-repeater-then-prime-first)).
 
 ## The order
 
@@ -37,7 +39,7 @@ during the mechanical bosses, so this step is mostly what is still missing after
 |---|---|---|---|
 | **Wings** | Fairy Wings: 20 Soul of Flight + 99 Pixie Dust, Mythril Anvil. Souls of Flight come from Wyverns at night on a sky floor | `build_platforms` staircase, then `set_reflexes auto_defend` + `wait` on the floor, then `pick_up_items` at `dropsAt`, then `craft` | Needed before the Twins. The route is in [../hardmode-plan.md](../hardmode-plan.md#wings-boots-hallowed-and-chlorophyte-gear-the-route) |
 | **Life Fruit to 500** | Life Fruit grows in the Underground Jungle after the first mechanical boss ([Life Fruit](https://terraria.wiki.gg/wiki/Life_Fruit)); 20 fruit | `explore_caves` there, `find` / `collect`, `use_item` | Plantera won 2 of 3 at 400 life and 9 of 9 at 500 |
-| **Hallowed armour** | 12/24/18 Hallowed Bars, Mythril Anvil; 15-30 bars per mechanical boss ([Hallowed armor](https://terraria.wiki.gg/wiki/Hallowed_armor)) | `craft`, `equip` | The ranged head is the Hallowed Mask |
+| **Hallowed armour** | 12/24/18 Hallowed Bars, Mythril Anvil; 15-30 bars per mechanical boss ([Hallowed armor](https://terraria.wiki.gg/wiki/Hallowed_armor)) | `craft`, `equip` | The ranged head is the **Hallowed Helmet** (+15% ranged damage, +8% crit; the Mask is melee) |
 | **Megashark** | Minishark + Illegal Gun Parts (Arms Dealer, the parts at night) + 5 Shark Fin + 20 Soul of Might ([Megashark](https://terraria.wiki.gg/wiki/Megashark)) | `buy`, then `attack` sharks from an ocean platform row, `craft` | Saves 50% ammo. Hallowed Repeater + Chlorophyte Arrows measured the same |
 | **Crystal Bullets** | 100 Musket Balls + 1 Crystal Shard (Hallow), Mythril Anvil | `find` / `collect` shards, `buy` balls, `craft` | 1000+ for Plantera |
 | **Pickaxe Axe / Drax** | 18 Hallowed Bars + 1 Soul of Fright, Might and Sight each ([Pickaxe Axe](https://terraria.wiki.gg/wiki/Pickaxe_Axe)) | `craft` | Pick power 200, the only way to mine Chlorophyte |
