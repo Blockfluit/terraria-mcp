@@ -22,7 +22,7 @@ tModLoader is built on Terraria 1.4.4.9, so changes the wiki lists for 1.4.5+ do
 
 ## The farm, step by step
 1. Seeds: harvest any wild blooming Daybloom you pass by day (keeps 1–3 seeds); `find {category: "plant"}` shows
-   visible herbs. Start with whatever seeds you have.
+   visible herbs; `find {category: "plant", name: "blooming"}` only the blooming ones (cut only those). Start with whatever seeds you have.
 2. Buy 10–20 Planter Boxes from the Dryad (`buy`).
 3. Pick a spot in town outside the protected NPC houses (`mine` and `place` refuse protected tiles), lit, safe from
    flooding: a straight row on solid ground or a platform row.

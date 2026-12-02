@@ -275,7 +275,8 @@ const TOOLS: ToolDef[] = [
       "potions, torches), chests by their in-game name ('Gold Chest', 'Locked Gold Chest' = dungeon, opens with a Golden Key in the inventory), 'Enchanted Sword (in stone)' / 'Sword in Stone (maybe a decoy)' (collect), 'Demon Altar' / 'Crimson Altar' (crafting station for boss summons, " +
       "e.g. Suspicious Looking Eye; in Hardmode smash it with collect allow_altar and the Pwnhammer for new ore), 'Shadow Orb (don't break)' / 'Crimson Heart (don't break)' (breaking one has world effects; " +
       "the third summons a boss — never broken by the AI) and 'Fallen Star' items on the ground; " +
-      "or plant: harvestable herbs and mushrooms ('Daybloom', 'Moonglow', 'Blinkroot', 'Deathweed', 'Waterleaf', 'Fireblossom', 'Shiverthorn', '… (blooming)' = also drops seeds, 'Mushroom', 'Vile Mushroom' (Vile Powder → Worm Food), 'Vicious Mushroom', " +
+      "or plant: harvestable herbs and mushrooms ('Daybloom', 'Moonglow', 'Blinkroot', 'Deathweed', 'Waterleaf', 'Fireblossom', 'Shiverthorn', '… (blooming)' = blooming now, cut it for the herb plus seeds (a grown herb without it gives no seeds; " +
+      "name 'blooming' lists only those), 'Mushroom', 'Vile Mushroom' (Vile Powder → Worm Food), 'Vicious Mushroom', " +
       "'Glowing Mushroom'): harvest one with mine at its x,y; " +
       "or liquid: visible pools by liquid name ('Water', 'Honey', 'Lava', 'Shimmer'; " +
       "one result per visible pool, named with its size, e.g. " +
@@ -338,7 +339,8 @@ const TOOLS: ToolDef[] = [
   {
     name: "inspect",
     description:
-      "What exactly is on one visible tile: {tile (name or null), solid, cuttable (grass/plants placing replaces), wall, liquid, protected, pickPower, shape (sloped or half block; " +
+      "What exactly is on one visible tile: {tile (name or null; " +
+      "herbs with their stage: 'Daybloom (sprout)', 'Daybloom', 'Daybloom (blooming)'), solid, cuttable (grass/plants placing replaces), wall, liquid, protected, pickPower, shape (sloped or half block; " +
       "null for a full block)}. get_map draws small objects (saplings, rocks, herbs) as '.'; " +
       "use this when a build or placement says a spot isn't empty." +
       COORDS,

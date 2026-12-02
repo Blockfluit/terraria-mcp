@@ -158,21 +158,21 @@ public static class Finder
         return new FindCandidate(item ?? tile, x, y, tile + "|" + internalName, tile);
     }
 
-    private static readonly string[] HerbNames = { "Daybloom", "Moonglow", "Blinkroot", "Deathweed", "Waterleaf", "Fireblossom", "Shiverthorn" };
+    /// <summary>Any herb tile with its stage ("Daybloom (blooming)", "Daybloom", "Daybloom (sprout)"), or null. Blooming
+    /// is the game's own check (what it draws bloomed and what drops seeds): a grown Daybloom blooms by day without
+    /// changing tile type.</summary>
+    internal static string? HerbName(Tile tile) =>
+        Core.Observe.Herbs.Describe(tile.TileType, tile.TileFrameX,
+            WorldGen.IsHarvestableHerbWithSeed(tile.TileType, tile.TileFrameX / 18));
 
-    /// <summary>A plant worth harvesting (cut it with mine / any swing): a grown herb (mature or blooming; blooming ones
-    /// also drop seeds) or a mushroom (forest Mushroom, Vile / Vicious Mushroom, Glowing Mushroom). Immature herbs and
-    /// grass decoration are null. Herb style = frameX / 18; the mushroom is style 8 (frameX 144) of the forest and
-    /// corruption plant sheets and style 15 (frameX 270) of the crimson one.</summary>
+    /// <summary>A plant worth harvesting (cut it with mine / any swing): a grown herb (blooming ones also drop seeds) or
+    /// a mushroom (forest Mushroom, Vile / Vicious Mushroom, Glowing Mushroom). Sprouts and grass decoration are null.
+    /// The mushroom is style 8 (frameX 144) of the forest and corruption plant sheets and style 15 (frameX 270) of the
+    /// crimson one.</summary>
     internal static string? PlantName(Tile tile)
     {
         int type = tile.TileType, fx = tile.TileFrameX;
-        if (type is Terraria.ID.TileID.MatureHerbs or Terraria.ID.TileID.BloomingHerbs)
-        {
-            int style = fx / 18;
-            string? herb = style >= 0 && style < HerbNames.Length ? HerbNames[style] : null;
-            return herb == null ? null : type == Terraria.ID.TileID.BloomingHerbs ? herb + " (blooming)" : herb;
-        }
+        if (type is Terraria.ID.TileID.MatureHerbs or Terraria.ID.TileID.BloomingHerbs) return HerbName(tile);
         if (type == Terraria.ID.TileID.Plants && fx == 144) return "Mushroom";
         if (type == Terraria.ID.TileID.CorruptPlants && fx == 144) return "Vile Mushroom";
         if (type == Terraria.ID.TileID.CrimsonPlants && fx == 270) return "Vicious Mushroom";
