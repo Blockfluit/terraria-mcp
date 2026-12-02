@@ -1985,7 +1985,7 @@ const TOOLS: ToolDef[] = [
       "collect_pots: true breaks visible pots within 12 tiles on the way. " +
       "Result: {revealedTiles (approximate), found: [{kind, name, x, y}] (everything newly seen, max 30), torchesPlaced, potsBroken, legs, descended (tiles dug getting underground), tunnels (that dug or moved), tunnelled (tiles dug in tunnels and relocations), " +
       "failedTunnels (attempts that couldn't start), relocations, relocated (tiles travelled relocating), lifeCrystals: [{kind, name, x, y}] (every Life Crystal seen, also ones in view at the start), stoppedBecause, stoppedAt?, platformsUsed, blocksUsed, " +
-      "platformsLeft, maxPlatforms, built: {bridgePlatforms, climbPlatforms, descentPlatforms, bridgeBlocks, climbBlocks, descentBlocks} (what its walks placed, by use), deferred (openings put off because their walk needed building), hazards? " +
+      "platformsLeft, maxPlatforms, built: {bridgePlatforms, climbPlatforms, descentPlatforms, bridgeBlocks, climbBlocks, descentBlocks} (what its walks placed, by use), deferred (openings put off because their walk needed building or a dive), hazards? " +
       "(visible traps), damageTaken, avoided?, platformNote? " +
       "(the budget ran out), steer? (only with direction/bounds: {direction, bias, bounds, legsToward, legsAway (walks that ended ≥2 tiles farther that way / back), tunnelsToward (tunnels and relocations dug that way), progress (tiles from the start along the direction; " +
       "negative = went the other way)})}. " +
@@ -2014,7 +2014,7 @@ const TOOLS: ToolDef[] = [
       "ignore_junk (default true) leaves the common dug blocks (Dirt/Mud/Sand/Silt/Stone/Sandstone… and Cobweb) that don't fit lying without an event or note; " +
       "a valuable drop (ore, gem, potion, coins, anything above white rarity) that still doesn't fit FAILS it with 'paused at (x,y): inventory full: <item> at (x,y) not picked up … cheapest stacks: …' — free a slot (drop_item {trash: true} or trash_when_full), " +
       "pick_up_items it, call again; it never trashes anything beyond your trash_when_full list. " +
-      "Platforms: its walks bridge and climb with cheap blocks (dirt, stone … dug on the way) before platforms, keep platforms for descents, try openings that need no building first, and place at most max_platforms platforms per call (then blocks only). " +
+      "Platforms: its walks bridge and climb with cheap blocks (dirt, stone … dug on the way) before platforms, keep platforms for descents, try openings that need no building and no dive (over 3 steps with the head under water) first, and place at most max_platforms platforms per call (then blocks only). " +
       "Then: collect for life crystals/pots, loot_chest for chests, mine_vein for ore." +
       STARTS_TASK,
     shape: {

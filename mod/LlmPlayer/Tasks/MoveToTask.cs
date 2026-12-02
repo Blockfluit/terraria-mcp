@@ -261,6 +261,9 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
     /// tunnel.</summary>
     public int? PlannedDigTiles { get; private set; }
 
+    /// <summary>The first adopted plan's longest run of steps with the head under water/honey (null until then).</summary>
+    public int? PlannedDive { get; private set; }
+
     private IReadOnlySet<TilePoint>? _goalSet;
     private bool _retarget;
 
@@ -443,7 +446,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
                 if (!progressed && !learned && ++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
                 // The same failure from the same spot over and over (each plan in between walking a step or two, so the
                 // count above keeps resetting): give up instead of looping until cancelled.
-                if (!learned && _repeats.Record(here, _lastFailure)) return Finish(ctx, GameTaskStatus.Failed, _lastFailure + " (repeatedly)");
+                if (!learned && _repeats.Record(here, _lastFailure))
+                {
+                    // Remembered for walks sharing Failures (explore's legs, the surfacing escapes): the next one avoids it.
+                    if (failedMove is { } rm) _failedMoves.Record(rm.From, rm.Move, _lastFailure, Trail.Distance(here, ProgressGoal));
+                    return Finish(ctx, GameTaskStatus.Failed, _lastFailure + " (repeatedly)");
+                }
                 if (progressed) _failures = 0;
                 StartPlan(p, here);
                 return GameTaskStatus.Running;
@@ -699,6 +707,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
             return GameTaskStatus.Running;
         }
         PlannedBuilds ??= r.Steps.Count(st => st.Kind is MoveKind.BuildPlatform or MoveKind.BuildDown);
+        PlannedDive ??= r.MaxSubmergedRun;
         // Known rock only: a plan through unseen tiles (the DigUnknown fallback) "digs" every one of them, most of them air.
         PlannedDigTiles ??= r.Steps.Where(st => st.Kind == MoveKind.Dig && st.WorkTile != null).Select(st => st.WorkTile!.Value).Distinct()
             .Count(w => ctx.Grid.Get(w).Kind != TileKind.Unknown);

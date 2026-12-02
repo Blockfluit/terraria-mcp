@@ -1211,7 +1211,7 @@ public static partial class Reflexes
                 return true; // the walk wrote the controls
             }
             bool ok = st == GameTaskStatus.Succeeded;
-            if (ok) EscapesSucceeded++;
+            if (ok) { EscapesSucceeded++; _escapeFailuresAt = null; }
             // A walk that "arrived" with the head still under (the grid and the game disagree about it) or failed: swim
             // for a moment before planning another, never a new walk every tick.
             if (!ok || HeadInLiquid(p)) _escapeRetry = AirEscape.RetryTicks;
@@ -1303,6 +1303,10 @@ public static partial class Reflexes
            + (_escape != null ? " - no way to swim up: building/digging out" : c?.Found == false ? " - no known air nearby, jumping up" : ""));
     }
 
+    private static FailedMoves _escapeFailures = new();
+    private static TilePoint? _escapeFailuresAt;
+    private const int EscapeMemoryTiles = 8;
+
     private static void StartEscape(Player p, Observe.GameTileGrid grid, TilePoint body, IGameTask<GameCtx>? task)
     {
         var stands = AirEscape.StandsNear(grid, body);
@@ -1313,8 +1317,14 @@ public static partial class Reflexes
         }
         Escapes++;
         _escapeTicks = 0;
+        // Escapes from the same spot share what failed (seen in the engine, 205-jungle-falljump-real: four escapes in a
+        // row from a pool's floor each failed the same jump onto a one-tile pillar "(repeatedly)").
+        if (_escapeFailuresAt is not { } at || Math.Max(Math.Abs(at.X - body.X), Math.Abs(at.Y - body.Y)) > EscapeMemoryTiles)
+            _escapeFailures = new();
+        _escapeFailuresAt = body;
         _escape = new MoveToTask(goal, allowDig: true, allowBuild: true, tolerance: 0, name: "surface")
         {
+            Failures = _escapeFailures,
             // Passing fire: shoot back on the walk's plain swim/walk steps (its build and dig steps keep their tools).
             GoalSet = stands, EscapeBreath = true, PlatformReserve = 0, PassingFire = true,
         };

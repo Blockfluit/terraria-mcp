@@ -37,6 +37,20 @@ public class BreathRouteTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void LongDive_LosesToDiggingThroughTheWall()
+    {
+        // Two rooms split by a 9-wide diggable wall; under it a flooded U tunnel joins them (an ~11-step dive). Each step
+        // further under water costs more (Pathfinder.SubmergedRunPenalty): the dry tunnel through the wall wins.
+        var (g, m) = new GridBuilder(40, 14).Fill(0, 0, 39, 13, 'X')
+            .Fill(1, 1, 38, 6, '.').Fill(13, 1, 24, 6, '#')   // rooms, the wall
+            .Fill(10, 7, 11, 10, '~').Fill(10, 8, 27, 10, '~').Fill(26, 7, 27, 10, '~') // the U
+            .Put(4, 6, 'S').Put(34, 6, 'G').Parse();
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], JumpModel.Apply(new MovementProfile(PickPower: 100, MaxSubmergedSteps: 30), PlayerPhysics.Vanilla), new PathOptions());
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Equal(0, r.MaxSubmergedRun);
+    }
+
+    [Fact]
     public void BreathMath_UsedSteps_FromTheBreathLeft()
     {
         Assert.Equal(0, BreathMath.UsedSteps(200, 200, 7));
