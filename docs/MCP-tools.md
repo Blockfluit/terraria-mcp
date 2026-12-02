@@ -1591,7 +1591,7 @@ So keep the one-building style, but build it as **wings of at most 4 NPCs, each 
 
 | Wing | NPCs | Why |
 |---|---|---|
-| A (forest) | Guide, Merchant, Clothier, Zoologist | Guide likes Clothier and Zoologist; all like the Forest; no hates among them |
+| A (forest) | Guide, Merchant, Clothier, Zoologist | Guide likes Clothier and Zoologist; Guide, Merchant and Zoologist like the Forest; no hates among them |
 | B | Nurse, Arms Dealer, Dye Trader (+ Stylist later) | Nurse and Arms Dealer love each other; Dye Trader likes the Arms Dealer; Stylist loves the Dye Trader |
 | C | Dryad, Painter, Demolitionist (+ Witch Doctor later) | Painter loves the Dryad; the Witch Doctor likes the Dryad; nobody here hates another |
 | D (later) | Goblin Tinkerer, Mechanic, Wizard, Party Girl | Goblin and Mechanic love each other; Party Girl loves the Wizard |
