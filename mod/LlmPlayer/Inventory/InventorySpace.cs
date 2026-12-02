@@ -133,13 +133,16 @@ public static class InventorySpace
             PlayMetricsHost.M.NoteDroppedFull();
             return false; // not in Noticed: the task's reason names it already
         }
+        // Said once per lying item in a LeftReportTicks window, not once per task: each wait of a long turret plan
+        // re-noticed the same Golden Clock / Piano / Cutlass (event, recent line, step note) hundreds of times.
+        if (!LeftRepeats.Note($"{i}:{it.type}", it.stack, Main.GameUpdateCount).First) return false;
         Noticed[i] = it.type;
         PlayMetricsHost.M.NoteDroppedFull();
         var left = Left(it);
         var cheapest = FullInventory.Cheapest(Slots(p), 2);
         FullDrops++;
         BridgeSystem.Emit(EventNames.InventoryFull, new { Item = it.Name, it.stack, left.X, left.Y, left.Value, left.Rarity, FreeSlots = FreeSlots(p), Cheapest = cheapest });
-        RecentEvents.Add($"inventory full: {left} not picked up; cheapest stacks: {string.Join(", ", cheapest)}");
+        RecentEvents.Log.Upsert("inventory_full:" + it.Name, $"inventory full: {left} not picked up; cheapest stacks: {string.Join(", ", cheapest)}");
         return false;
     }
 
@@ -183,6 +186,11 @@ public static class InventorySpace
         ReportTrash(name, count, slot, incoming.Name, $"(inventory full) to pick up {incoming.Name}");
         return true;
     }
+
+    /// <summary>A dropped item left lying (inventory full) is reported again at most this often (5 game minutes).</summary>
+    public const uint LeftReportTicks = 5 * 60 * 60;
+
+    private static readonly RepeatWindow LeftRepeats = new(LeftReportTicks);
 
     /// <summary>Auto-trash repeats per item within this window are reported once, then counted.</summary>
     public const uint TrashReportTicks = 60 * 60;

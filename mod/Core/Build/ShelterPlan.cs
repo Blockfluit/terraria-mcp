@@ -299,6 +299,31 @@ public static class ShelterPlan
         return list;
     }
 
+    /// <summary>A side window sees nothing past a solid tile this close in its row.</summary>
+    public const int WindowViewTiles = 6;
+
+    /// <summary>"window right faces a wall at x 105 (2 tiles out): no line of fire; try 'up'" for each left / right
+    /// opening of <paramref name="window"/> whose row meets a solid tile within <see cref="WindowViewTiles"/> past the
+    /// outermost of <paramref name="cells"/> (<see cref="WindowCells"/>); null when clear. Seen in real play: a right
+    /// window next to an older wall shot nothing while pirates idled on the roof.</summary>
+    public static string? WindowFacesWall(ITileGrid g, IReadOnlyList<TilePoint> cells, ShelterWindow window)
+    {
+        var said = new List<string>();
+        foreach (var side in Openings(window))
+        {
+            if (side is not (ShelterWindow.Left or ShelterWindow.Right) || cells.Count == 0) continue;
+            int dx = side == ShelterWindow.Left ? -1 : 1;
+            var c = side == ShelterWindow.Left ? cells.MinBy(k => k.X) : cells.MaxBy(k => k.X);
+            for (int i = 1; i <= WindowViewTiles; i++)
+                if (g.Get(new TilePoint(c.X + dx * i, c.Y)).IsSolid)
+                {
+                    said.Add($"window {side.ToString().ToLowerInvariant()} faces a wall at x {c.X + dx * i} ({i} tile{(i == 1 ? "" : "s")} out): no line of fire; try 'up'");
+                    break;
+                }
+        }
+        return said.Count == 0 ? null : string.Join("; ", said);
+    }
+
     /// <summary>Why <paramref name="cell"/> can't be the window (null = fine): it must be known, not lava/liquid next to
     /// the body, and mineable with <paramref name="pickPower"/> when it is solid.</summary>
     public static string? WindowRefusal(ITileGrid g, TilePoint cell, int pickPower, Func<TilePoint, bool>? isProtected = null)

@@ -505,6 +505,23 @@ public class ShelterPlanTests
     }
 
     [Fact]
+    public void WindowFacesWall_WarnsForASideWindowWithAWallWithinSixTiles()
+    {
+        var (g, s) = Scene(
+            ".......##..##....#..",
+            ".......##..##....#..",
+            ".......##S.##....#..",
+            "####################");
+        var l = ShelterPlan.Enclose(g, s);
+        var cells = ShelterPlan.WindowCells(g, l.Cavity, s, ShelterWindow.Sides, 65);
+        // Right side: the wall at x 17 is 5 tiles past the hole's outer cell (12,1); left: 6 open tiles.
+        Assert.Equal("window right faces a wall at x 17 (5 tiles out): no line of fire; try 'up'",
+            ShelterPlan.WindowFacesWall(g, cells, ShelterWindow.Sides));
+        Assert.Null(ShelterPlan.WindowFacesWall(g, ShelterPlan.WindowCells(g, l.Cavity, s, ShelterWindow.Left, 65), ShelterWindow.Left));
+        Assert.Null(ShelterPlan.WindowFacesWall(g, ShelterPlan.WindowCells(g, l.Cavity, s, ShelterWindow.Up, 65), ShelterWindow.Up));
+    }
+
+    [Fact]
     public void Window_OnAPlatformFloor_IsUnderThePlatformRow()
     {
         var (g, s) = Scene(

@@ -49,6 +49,7 @@ const isAutoDefend = (e: ModEvent) =>
  *   `{event:"plan_step", plan, steps: [numbers], status:"succeeded"}` (no reasons: the plan view in the same reply has
  *   them); other statuses stay as they are. Seen in real play: coin notes in every step's reason made a run_plan
  *   reply ~2.5k tokens.
+ * - inventory_full events: one per item, the latest one with `times` when it came more than once.
  * - task_finished events lose their `result` payload (e.g. a whole shop list): wait_for_task / get_task already
  *   return it in the report, so it was sent twice.
  * - Everything else is kept in order. Then, past MAX_EVENTS, the oldest events not in MUST_KEEP are dropped and an
@@ -75,7 +76,21 @@ export function compactEvents(events: ModEvent[]): ModEvent[] {
   const foldSteps = events.filter((e) => e.event === "plan_step").length > PLAN_STEP_DETAIL_LIMIT && okSteps.length > 1;
   let stepsPlaced = false;
 
+  // inventory_full: one entry per item (the latest, with times when repeated), at the position of the first.
+  const fullByItem = new Map<unknown, ModEvent>();
+
   for (const e of events) {
+    if (e.event === "inventory_full") {
+      const prev = fullByItem.get(e.item);
+      if (prev) {
+        Object.assign(prev, e, { times: (typeof prev.times === "number" ? prev.times : 1) + 1 });
+      } else {
+        const copy = { ...e };
+        fullByItem.set(e.item, copy);
+        out.push(copy);
+      }
+      continue;
+    }
     if (isPickupSkip(e) && foldSkips) {
       if (!skipsPlaced) {
         skipsPlaced = true;

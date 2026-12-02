@@ -13,6 +13,12 @@ const hit = (amount: number, source: string, life: number): ModEvent => ({
 });
 
 describe("compactEvents", () => {
+  it("keeps one inventory_full event per item, the latest with times", () => {
+    const full = (item: string, x: number): ModEvent => ({ event: "inventory_full", item, x, y: 5 });
+    const evs = [full("Golden Clock", 1), full("Cutlass", 2), full("Golden Clock", 3), full("Golden Clock", 4)];
+    expect(compactEvents(evs)).toEqual([{ event: "inventory_full", item: "Golden Clock", x: 4, y: 5, times: 3 }, full("Cutlass", 2)]);
+  });
+
   it("passes small streams through unchanged", () => {
     const evs = [hit(5, "Zombie", 95), { event: "task_finished", name: "mine", status: "succeeded" }];
     expect(compactEvents(evs)).toEqual(evs);

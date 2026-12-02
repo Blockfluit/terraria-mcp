@@ -276,9 +276,9 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
                 Progress = $"opening the window at {wc}";
                 return Use(p, HeldItemLease.BestPickaxe(p), wc, "pickaxe", ctx);
             }
-            return Finish(ctx, GameTaskStatus.Succeeded, Summary(p));
+            return Finish(ctx, GameTaskStatus.Succeeded, Summary(p, learnt));
         }
-        if (todo.Count == 0) return Finish(ctx, GameTaskStatus.Succeeded, Summary(p));
+        if (todo.Count == 0) return Finish(ctx, GameTaskStatus.Succeeded, Summary(p, learnt));
         if (_target is not { } target || !todo.Contains(target))
         {
             target = todo.FirstOrDefault(c => BuildPlatformsTask.IsAnchored(c.X, c.Y) || Main.tile[c.X, c.Y].HasTile, new TilePoint(int.MinValue, 0));
@@ -358,8 +358,9 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         return -1;
     }
 
-    private string Summary(Player p)
+    private string Summary(Player p, ITileGrid grid)
     {
+        string? blind = ShelterPlan.WindowFacesWall(grid, _windowCells, _window);
         var cav = _layout!.Cavity;
         int x1 = cav.Min(c => c.X) - 1, x2 = cav.Max(c => c.X) + 1, y1 = cav.Min(c => c.Y) - 1, y2 = cav.Max(c => c.Y) + 1;
         var exit = new TilePoint(cav.Min(c => c.X) - 1, cav.Min(c => c.Y) + 2); // beside the feet
@@ -376,6 +377,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             Open = _open.Count > 0 ? _open.Select(c => new { c.X, c.Y }).ToArray() : null,
             Window = _windowCell is { } w ? new { w.X, w.Y, Side = _window.ToString().ToLowerInvariant(), Depth = Math.Max(1, _window == ShelterWindow.Sides ? _windowCells.Count / 2 : _windowCells.Count) } : null,
             Fallback,
+            Warning = blind,
             Note = (_windowCell != null
                        ? "window open: Hellbats and bigger flyers can't get in; Demon Sickles and Burning Spheres still pass blocks; "
                        : "")
@@ -389,7 +391,8 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
                          + "blocks. wait until morning (dawn 4:30 AM), then leave."),
         };
         return $"{Lower(_mode)} shelter done (blocks {x1}..{x2}, rows {y1}..{y2}"
-               + (_open.Count > 0 ? $", {_open.Count} open" : "") + ")" + (Fallback != null ? $" [auto fallback: {Fallback}]" : "");
+               + (_open.Count > 0 ? $", {_open.Count} open" : "") + ")" + (Fallback != null ? $" [auto fallback: {Fallback}]" : "")
+               + (blind != null ? $"; WARNING: {blind}" : "");
     }
 
     private static string TileName(int type) => TileID.Search.TryGetName(type, out var n) ? n : $"tile {type}";
