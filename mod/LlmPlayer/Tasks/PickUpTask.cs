@@ -16,6 +16,7 @@ namespace LlmPlayer.Tasks;
 /// the player stops and waits for it instead of chasing it.
 /// Only items vanilla would let this player take are considered (reserved for this player, room in the inventory,
 /// <c>CanPullItem</c>). An item that can't be reached or won't come in is skipped.
+/// A drop lying in, over or right beside lava is skipped without lava immunity, named in the reason ("Gold Coin x3 lies in or next to lava at (x,y): skipped").
 /// Items that don't fit because the inventory is full are handed to <see cref="InventorySpace.Notice"/>: reported
 /// (event, and "inventory full: … not picked up" appended to the task's reason by TaskHost), or, with set_reflexes
 /// <c>trash_when_full</c>, a listed junk stack is trashed so a valuable one fits and is collected after all.
@@ -85,7 +86,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     /// <summary>Item names the LLM allows trashing to make room for a chosen item (largest stack first).</summary>
     public IReadOnlyList<string> Trash { get; init; } = Array.Empty<string>();
 
-    private readonly List<string> _picked = new(), _trashed = new();
+    private readonly List<string> _picked = new(), _trashed = new(), _lavaNotes = new();
     private readonly List<object> _skips = new();
     private readonly Dictionary<int, int> _routeChecked = new();
     private List<int> _blockedNow = new();
@@ -181,18 +182,9 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         }
         _waitTicks = 0;
 
-        // An item lying in lava (an Obsidian drop that fell into the pool beside a mined crust): never walk after it
-        // (seen in an engine test: the walk followed it into the lava); only a dry stand within grab range will do.
-        bool inLava = !p.lavaImmune && InLava(EntityReader.TileOf(item).X, EntityReader.TileOf(item).Y);
-        if (inLava) _viaStands.Add(_target);
         _move ??= _viaStands.Contains(_target)
-            ? GrabStands(p, item, submergedOk: !inLava)
+            ? GrabStands(p, item)
             : new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
-        if (_move == null)
-        {
-            SkipTarget(ctx);
-            return GameTaskStatus.Running;
-        }
         var s = _move.Tick(ctx);
         if (s == GameTaskStatus.Running) return GameTaskStatus.Running;
         _lastWalkReason = _move.Reason;
@@ -212,22 +204,13 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     /// walks back out afterwards: <see cref="ReturnThenFinish"/>). Seen in the engine test "collect a Life Crystal ...
     /// in water": the crystal dropped onto the pool floor beside a pressure plate, and the walk to the item itself was
     /// goal_not_standable (head under water), so collect ended with nothing picked up.</summary>
-    private MoveToTask? GrabStands(Player p, Item it, bool submergedOk = true)
+    private MoveToTask GrabStands(Player p, Item it)
     {
         var stands = GrabMath.Stands((int)it.position.X, (int)it.position.Y, it.width, it.height, p.GetItemGrabRange(it));
         var (x, y) = EntityReader.TileOf(it);
-        bool lavaNear = !submergedOk && !p.lavaImmune;
-        if (lavaNear)
+        return new MoveToTask(new TilePoint(x, y), allowDig: false, allowBuild: true, tolerance: 0, name: Name)
         {
-            // A drop in lava: only dry stands, and no bridging out to them (engine scenario 64: the sweep after mining a
-            // crust walked onto a platform over the pool for an Obsidian drop and dropped into the lava).
-            var grid = new GameTileGrid(p);
-            stands.RemoveWhere(s => Core.Gather.LavaRisk.UnsafeStand(grid, s, oneBlockHolds: true));
-            if (stands.Count == 0) return null; // no dry stand in grab range: leave it
-        }
-        return new MoveToTask(new TilePoint(x, y), allowDig: false, allowBuild: !lavaNear, tolerance: 0, name: Name)
-        {
-            GoalSet = stands, EndSubmergedOk = submergedOk,
+            GoalSet = stands, EndSubmergedOk = true,
         };
     }
 
@@ -300,6 +283,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         var screen = Visibility.Screen;
         var c = _centre!.Value;
         long r2 = (long)_radius * _radius;
+        GameTileGrid? grid = null;
         for (int i = 0; i < Main.maxItems; i++)
         {
             var it = Main.item[i];
@@ -312,25 +296,18 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             long dx = x - c.X, dy = y - c.Y;
             if (dx * dx + dy * dy > r2) continue;
             if (!Visibility.IsEntityVisible(it, screen, p)) continue;
+            if (takes && !p.lavaImmune && DropRules.InLava(grid ??= new GameTileGrid(p), x, y))
+            {
+                // Never walk into lava after a drop (seen in play: coins in a small pool, ~8 climb-outs, 400 -> 102 life).
+                _skipped.Add(i);
+                AddSkip(it, x, y, "lies in or next to lava (no lava immunity)");
+                _lavaNotes.Add(DropRules.LavaSkip(it.Name, it.stack, x, y));
+                continue;
+            }
             if (takes) list.Add(i);
             else if (InventorySpace.Blocked(p, i)) blocked.Add(i);
         }
         return list;
-    }
-
-    /// <summary>Lava in the item's tile, under it, or beside it (it floats in or sank into a pool). Seen in the engine
-    /// test "bucket Obsidian on a flush lava pool": an Obsidian drop fell into the pool beside the mined crust and the
-    /// sweep after mine_vein walked after it into the lava (died 1 run in 3).</summary>
-    private static bool InLava(int x, int y)
-    {
-        for (int dy = 0; dy <= 2; dy++)
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                if (!WorldGen.InWorld(x + dx, y + dy) || !Visibility.IsTileVisible(x + dx, y + dy)) continue;
-                var t = Main.tile[x + dx, y + dy];
-                if (t.LiquidAmount > 0 && t.LiquidType == Terraria.ID.LiquidID.Lava) return true;
-            }
-        return false;
     }
 
     private static bool InGrabRange(Player p, Item it) =>
@@ -484,6 +461,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
 
     private GameTaskStatus Finish(GameCtx ctx, GameTaskStatus status, string? reason)
     {
+        if (_lavaNotes.Count > 0) reason = string.Join("; ", new[] { reason }.Concat(_lavaNotes.Take(4)).Where(r => !string.IsNullOrEmpty(r)));
         Reason = reason;
         OnCancel(ctx);
         return status;

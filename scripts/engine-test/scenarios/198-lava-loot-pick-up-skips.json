@@ -1,0 +1,105 @@
+{
+ "name": "pick_up_items skips coins on the rim of a small lava pit and a drop sunk in it (no lava immunity)",
+ "why": "seen in play: coins fell into a 3-wide lava pool; pick_up_items kept walking in, ~8 climb-outs at 59 life each (400 -> 102) before the emergency Magic Mirror",
+ "anchor": {
+  "dx": 1700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -20,
+    "x2": 20,
+    "y2": 10,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 1,
+    "x2": 18,
+    "y2": 8,
+    "tile": "Stone"
+   },
+   {
+    "x1": 4,
+    "y1": 1,
+    "x2": 6,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 4,
+    "y1": 1,
+    "x2": 6,
+    "y2": 4,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -4,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Stone Block",
+    "count": 50
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "drop_items": [
+   {
+    "name": "Gold Coin",
+    "count": 3,
+    "x": 3,
+    "y": 0
+   },
+   {
+    "name": "Band of Regeneration",
+    "x": 5,
+    "y": 3
+   },
+   {
+    "name": "Silver Coin",
+    "count": 7,
+    "x": 11,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 25
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "life_min": 300,
+  "inventory": {
+   "Band of Regeneration": 0
+  },
+  "reason_contains": "Gold Coin x3 lies in or next to lava at"
+ }
+}
