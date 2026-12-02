@@ -276,6 +276,17 @@ public class CombatStanceTests
 public class AimLeadTests
 {
     [Fact]
+    public void JumpingTarget_LedAlongItsFall_NotAboveIt_AndNotBelowItsFloor()
+    {
+        // Rising at 8 px/tick, 20 ticks of flight: straight lead aims 160 px up; with gravity 0.3 it is 100 px up.
+        var (_, y) = AimLead.AimPoint(0, 0, 160, 0, 0, -8, 8, targetGravity: 0.3f);
+        Assert.Equal(-100f, y, 3);
+        // Falling onto its floor 40 px below: aimed at the floor, not under it.
+        var (_, y2) = AimLead.AimPoint(0, 0, 160, 0, 0, 4, 8, targetGravity: 0.3f, floorY: 40);
+        Assert.Equal(40f, y2, 3);
+    }
+
+    [Fact]
     public void StationaryTarget_AimsAtCenter()
     {
         var (x, y) = AimLead.AimPoint(0, 0, 160, 0, 0, 0, projectileSpeed: 8);

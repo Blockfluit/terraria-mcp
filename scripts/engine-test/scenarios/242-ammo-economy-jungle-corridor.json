@@ -1,0 +1,791 @@
+{
+ "name": "ammo economy: Hallowed Repeater + Wooden Arrows, move_to back and forth along a 300-tile underground-jungle corridor with natural Hardmode spawns (420 life, real kit)",
+ "why": "Instance 0: auto-defend with the Hallowed Repeater burned ~1000 Wooden Arrows in ~15 min of jungle travel (1599 -> 49), ~800 on slimes in one trek. Read arrows used (gained -N Wooden Arrow), kills, arrow hits (hit rate = hits / arrows), damage taken.",
+ "anchor": {
+  "dx": -900,
+  "below_surface": 120
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -22,
+    "y1": -32,
+    "x2": 322,
+    "y2": 12,
+    "tile": "Mud"
+   },
+   {
+    "x1": -12,
+    "y1": -12,
+    "x2": 302,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": -26,
+    "x2": 302,
+    "y2": -20,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 302,
+    "y2": 0,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": -12,
+    "y1": -13,
+    "x2": 302,
+    "y2": -13,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": -12,
+    "y1": -19,
+    "x2": 302,
+    "y2": -19,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": -12,
+    "y1": -27,
+    "x2": 302,
+    "y2": -27,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 25,
+    "y1": -19,
+    "x2": 27,
+    "y2": -13,
+    "clear": true
+   },
+   {
+    "x1": 75,
+    "y1": -19,
+    "x2": 77,
+    "y2": -13,
+    "clear": true
+   },
+   {
+    "x1": 125,
+    "y1": -19,
+    "x2": 127,
+    "y2": -13,
+    "clear": true
+   },
+   {
+    "x1": 175,
+    "y1": -19,
+    "x2": 177,
+    "y2": -13,
+    "clear": true
+   },
+   {
+    "x1": 225,
+    "y1": -19,
+    "x2": 227,
+    "y2": -13,
+    "clear": true
+   },
+   {
+    "x1": 275,
+    "y1": -19,
+    "x2": 277,
+    "y2": -13,
+    "clear": true
+   },
+   {
+    "x1": 12,
+    "y1": -2,
+    "x2": 18,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 14,
+    "y1": -3,
+    "x2": 16,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 12,
+    "y1": -3,
+    "x2": 18,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 49,
+    "y1": -2,
+    "x2": 55,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 51,
+    "y1": -3,
+    "x2": 53,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 49,
+    "y1": -3,
+    "x2": 55,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 86,
+    "y1": -2,
+    "x2": 92,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 88,
+    "y1": -3,
+    "x2": 90,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 86,
+    "y1": -3,
+    "x2": 92,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 123,
+    "y1": -2,
+    "x2": 129,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 125,
+    "y1": -3,
+    "x2": 127,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 123,
+    "y1": -3,
+    "x2": 129,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 160,
+    "y1": -2,
+    "x2": 166,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 162,
+    "y1": -3,
+    "x2": 164,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 160,
+    "y1": -3,
+    "x2": 166,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 197,
+    "y1": -2,
+    "x2": 203,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 199,
+    "y1": -3,
+    "x2": 201,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 197,
+    "y1": -3,
+    "x2": 203,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 234,
+    "y1": -2,
+    "x2": 240,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 236,
+    "y1": -3,
+    "x2": 238,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 234,
+    "y1": -3,
+    "x2": 240,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 271,
+    "y1": -2,
+    "x2": 277,
+    "y2": -1,
+    "tile": "Mud"
+   },
+   {
+    "x1": 273,
+    "y1": -3,
+    "x2": 275,
+    "y2": -3,
+    "tile": "Mud"
+   },
+   {
+    "x1": 271,
+    "y1": -3,
+    "x2": 277,
+    "y2": -3,
+    "tile": "JungleGrass"
+   },
+   {
+    "x1": 40,
+    "y1": -8,
+    "x2": 48,
+    "y2": -8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 100,
+    "y1": -8,
+    "x2": 108,
+    "y2": -8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 160,
+    "y1": -8,
+    "x2": 168,
+    "y2": -8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 220,
+    "y1": -8,
+    "x2": 228,
+    "y2": -8,
+    "tile": "Mud"
+   },
+   {
+    "x1": 280,
+    "y1": -8,
+    "x2": 288,
+    "y2": -8,
+    "tile": "Mud"
+   },
+   {
+    "x1": -12,
+    "y1": -26,
+    "x2": 302,
+    "y2": -1,
+    "wall": "MudUnsafe"
+   },
+   {
+    "x1": -8,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 0,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 8,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 16,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 24,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 32,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 40,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 48,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 64,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 72,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 80,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 88,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 96,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 104,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 112,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 120,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 128,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 136,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 144,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 152,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 160,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 168,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 176,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 184,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 192,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 200,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 208,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 216,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 224,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 232,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 240,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 248,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 256,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 264,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 272,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 280,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 288,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": 296,
+    "y1": -5,
+    "tile": "Torches"
+   },
+   {
+    "x1": -4,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 6,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 16,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 26,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 36,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 46,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 56,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 66,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 76,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 86,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 96,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 106,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 116,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 126,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 136,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 146,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 156,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 166,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 176,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 186,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 196,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 206,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 216,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 226,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 236,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 246,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 256,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 266,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 276,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 286,
+    "y1": -22,
+    "tile": "Torches"
+   },
+   {
+    "x1": 296,
+    "y1": -22,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": false,
+  "clear_inventory": true,
+  "hardmode": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Hel-Fire"
+   },
+   {
+    "name": "Pickaxe Axe"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Healing Potion",
+    "count": 20
+   },
+   {
+    "name": "Torch",
+    "count": 50
+   }
+  ],
+  "wear": [
+   "Titanium Helmet",
+   "Titanium Breastplate",
+   "Titanium Leggings",
+   "Harpy Wings",
+   "Hermes Boots",
+   "Band of Regeneration"
+  ],
+  "life_max": 420,
+  "life": 420,
+  "clear_buffs": true,
+  "time": "midnight",
+  "god": false,
+  "x": 0,
+  "y": -1
+ },
+ "settle_s": 1,
+ "report": true,
+ "bench_all_kills": true,
+ "bench_items": [
+  "Wooden Arrow"
+ ],
+ "benchmark": {
+  "repeat": 3,
+  "step": 0,
+  "variants": [
+   {
+    "label": "repeater wooden arrows"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.5,
+    "weapon": "Hallowed Repeater",
+    "ammo": "Wooden Arrow",
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 290,
+    "y": -1
+   },
+   "timeout_s": 150
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": -1
+   },
+   "timeout_s": 150
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 290,
+    "y": -1
+   },
+   "timeout_s": 150
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": -1
+   },
+   "timeout_s": 150
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 290,
+    "y": -1
+   },
+   "timeout_s": 150
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": -1
+   },
+   "timeout_s": 150
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

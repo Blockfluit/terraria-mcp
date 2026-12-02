@@ -40,7 +40,7 @@ public static class CombatStance
 }
 
 /// <summary>Modest target leading for projectiles: aim where the target will be after the projectile's straight-line
-/// travel time (capped; gravity and target acceleration ignored).</summary>
+/// travel time (capped), along a jumping target's fall when its gravity is given.</summary>
 public static class AimLead
 {
     public const float MaxLeadTicks = 30f;
@@ -49,12 +49,16 @@ public static class AimLead
     /// <param name="maxLeadTicks">Cap on the lead (default <see cref="MaxLeadTicks"/>); a target moving steadily (the
     /// Wall of Flesh) can be led over the whole flight.</param>
     public static (float X, float Y) AimPoint(float shooterX, float shooterY, float targetX, float targetY,
-        float targetVelX, float targetVelY, float projectileSpeed, float maxLeadTicks = MaxLeadTicks)
+        float targetVelX, float targetVelY, float projectileSpeed, float maxLeadTicks = MaxLeadTicks,
+        float targetGravity = 0f, float floorY = float.MaxValue)
     {
         if (projectileSpeed <= 0f) return (targetX, targetY);
         float dx = targetX - shooterX, dy = targetY - shooterY;
         float t = MathF.Min(MathF.Sqrt(dx * dx + dy * dy) / projectileSpeed, maxLeadTicks);
-        return (targetX + targetVelX * t, targetY + targetVelY * t);
+        // A target in mid-jump falls back (gravity, px/tick²) and stops on its floor (y of its centre standing there):
+        // led in a straight line, a hopping slime was aimed far above its arc (engine 242: Toxic Sludge 9 of 20 missed).
+        float y = targetY + targetVelY * t + 0.5f * targetGravity * t * t;
+        return (targetX + targetVelX * t, MathF.Min(y, MathF.Max(floorY, targetY)));
     }
 }
 

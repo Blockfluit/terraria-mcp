@@ -424,6 +424,8 @@ export function benchRow(label, seen) {
     // dev_status.god: damage dealt to every NPC, and the weapon uptime (share of hittable ticks with the weapon in use).
     damageDealt: g.damageDealt ?? null,
     uptime: g.uptime ?? null,
+    arrowHits: g.arrowHits ?? null,
+    arrows: g.arrows ?? null,
     dodges: r.dodges ?? g.defendDodges ?? 0,
     underFire: g.underFire ?? null,
     bossLeftPct: r.bossKilled ? 0 : (r.bossLifeLeftPct ?? null),

@@ -21,7 +21,7 @@ public sealed class DevGodPlayer : ModPlayer
     private static int _hits, _saves;
     private static long _damageTaken, _bossDamage, _ticks, _damageDealt, _hittableTicks, _useTicks, _burningTicks, _onFireTicks, _lavaTicks;
     private static bool? _testInstance;
-    private static int _worstHit, _kills, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt, _reachChecksAt, _reachBudgetAt;
+    private static int _worstHit, _kills, _arrowHits, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt, _reachChecksAt, _reachBudgetAt;
     private static readonly Dictionary<string, int> HitsBy = new();
     // Kill time per hostile type: the tick each NPC slot was first seen (fair vision) and the seconds from then to its
     // death; the hostile projectiles that came near the body (per type, distinct projectiles) and how many hit; lava entries.
@@ -44,7 +44,7 @@ public sealed class DevGodPlayer : ModPlayer
     public static void Set(bool on)
     {
         On = on;
-        _hits = _saves = _worstHit = _kills = 0;
+        _hits = _saves = _worstHit = _kills = _arrowHits = 0;
         _damageTaken = _bossDamage = _ticks = _damageDealt = _hittableTicks = _useTicks = _burningTicks = _onFireTicks = _lavaTicks = 0;
         HitsBy.Clear();
         Array.Clear(_firstSeen);
@@ -67,6 +67,7 @@ public sealed class DevGodPlayer : ModPlayer
         _reachChecksAt = LlmPlayer.Tasks.CombatKit.ReachChecks;
         _reachBudgetAt = LlmPlayer.Tasks.CombatKit.ReachBudgetHits;
         _lastHits.Clear();
+        DevShotLog.Reset();
     }
 
     public static object Status() => new
@@ -85,6 +86,9 @@ public sealed class DevGodPlayer : ModPlayer
         Uptime = _hittableTicks == 0 ? (double?)null : Math.Round((double)_useTicks / _hittableTicks, 3),
         Seconds = Math.Round(_ticks / 60.0, 1),
         Kills = _kills,
+        // Own arrows that hit an NPC: with the arrows used (bench_items), the hit rate of a bow's shots.
+        ArrowHits = _arrowHits,
+        Arrows = DevShotLog.Summary(),
         PotionsUsed = LlmPlayer.Tasks.Reflexes.PotionsUsed - _potionsAtReset,
         DefendDodges = LlmPlayer.Tasks.Reflexes.Dodges - _dodgesAtReset,
         UnderFire = LlmPlayer.Tasks.Reflexes.FireAlerts == _fireAlertsAt ? null
@@ -340,6 +344,11 @@ public sealed class DevGodPlayer : ModPlayer
         if (!On) return;
         Player.statLife = Player.statLifeMax2;
         Player.breath = Player.breathMax;
+    }
+
+    public override void OnHitNPCWithProj(Projectile proj, NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        if (Player.whoAmI == Main.myPlayer && proj.arrow && !target.townNPC && !target.friendly) _arrowHits++;
     }
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)

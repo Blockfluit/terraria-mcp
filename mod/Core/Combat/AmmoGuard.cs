@@ -85,3 +85,18 @@ public sealed class AmmoWatch
         $"{ammo} ran out (ammo was named, so attack doesn't switch to other {ammoClass ?? "ammo"} by itself): attack again with " +
         "other ammo or weapon, or ammo: \"auto\" to fire whatever is left";
 }
+
+/// <summary>
+/// Don't shoot at a target its own shots in flight already kill: the hits of every own projectile still flying at it
+/// (vanilla: damage minus half the defense, at least 1) cover its life. Engine scenario 242 (Hallowed Repeater, jungle
+/// corridor): ~5% of the arrows flew on after their target had died. A shot that misses leaves the sum and fire resumes.
+/// </summary>
+public static class Overkill
+{
+    public static bool Covered(int life, int defense, IEnumerable<int> damageInFlight)
+    {
+        long sum = 0;
+        foreach (int d in damageInFlight) sum += Math.Max(1, d - defense / 2);
+        return life > 0 && sum >= life;
+    }
+}
