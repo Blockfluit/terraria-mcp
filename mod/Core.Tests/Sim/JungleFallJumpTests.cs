@@ -16,6 +16,7 @@ namespace LlmPlayer.Core.Tests.Sim;
 /// 1-row Fall as a walk in FlowRun saved 3 of ~110 stops here but added 1-2 per run in the engine (205-jungle-falljump-real).
 /// Winged jumps (2026-12-02, docs/flight.md): 36247 → 27901 ticks, platforms 343 → 66, flight ticks 2832 → 2172, airborne
 /// stretches more than 6 tiles above both ends 126 → 0; full stops 120 → 160 (each flight lands before the next jump).
+/// Chained flights (landings keep the speed into the next winged jump): full stops 160 → 118, ticks 27901 → 27781.
 /// </summary>
 [Collection(RealTerrainCollection.Name)]
 public class JungleFallJumpTests(ITestOutputHelper output)

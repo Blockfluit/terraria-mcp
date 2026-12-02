@@ -524,9 +524,12 @@ public sealed class Evasion
 /// is under way keep holding while rising, for full height; release otherwise.</summary>
 public static class JumpPulse
 {
-    public static bool Next(bool want, bool onGround, float velY, ref bool last)
+    /// <param name="sustain">The jump itself still lifts (vanilla <c>player.jump &gt; 0</c>): held past that, wings take
+    /// over and climb on until the flight time runs out (play metrics: "auto-defend: 4 jumps climbed more than 6 tiles
+    /// above both ends").</param>
+    public static bool Next(bool want, bool onGround, float velY, ref bool last, bool sustain = true)
     {
-        bool press = (want && onGround && !last) || (!onGround && last && velY < 0f);
+        bool press = (want && onGround && !last) || (!onGround && last && velY < 0f && sustain);
         last = press;
         return press;
     }

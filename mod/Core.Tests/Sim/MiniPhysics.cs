@@ -165,7 +165,9 @@ public sealed class MiniPhysics
         bool flew = false, glide = false;
         if (Flight is { } fl && !_wet)
         {
-            if (grounded)
+            // Not in an update that jumps off the ground (engine 218: a jump pressed on the touchdown tick flew on with
+            // the old flight time).
+            if (grounded && VY == 0f)
             {
                 WingLeft = fl.WingTicks;
                 RocketLeft = fl.RocketTicks;

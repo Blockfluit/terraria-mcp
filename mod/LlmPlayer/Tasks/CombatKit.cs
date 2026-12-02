@@ -1003,7 +1003,7 @@ public static class CombatKit
         bool onGround = p.velocity.Y == 0f;
         bool blocked = Math.Abs(p.velocity.X) < 0.1f && (hopWhenStopped || StepSafety.WallAhead(grid, new TilePoint(sx, sy), dir));
         bool jump = !lastJump && onGround && (blocked || wantUp);
-        intent.Jump = jump || (lastJump && p.velocity.Y < 0f); // hold while rising for full height
+        intent.Jump = jump || (lastJump && p.velocity.Y < 0f && p.jump > 0); // hold while the jump lifts (past it wings climb on)
         lastJump = intent.Jump;
         return intent;
     }
