@@ -1436,8 +1436,9 @@ Fruit, the Guide Voodoo Doll. Digging tasks already trash freshly dug junk once 
   the reply says what didn't fit), then deposit the rest by theme.
 - **A chest is full → make more chests** (Chest = Wood + Iron/Lead Bar at a Work Bench; check `list_recipes`) before the
   next trip; don't trash good items for lack of chests.
-- **Sell** what you won't use (extra accessories, vanity, golden furniture, gems, Cutlasses, banners) to any NPC with
-  `sell` — coins buy arrows and potions.
+- **Sell** what you won't use (spare duplicate accessories, vanity, golden furniture, gems, Cutlasses, banners) to any NPC
+  with `sell` — coins buy arrows and potions. Never sell crafting ingredients you brew or craft with (Lenses → Archery
+  Potions, herbs, Gel, Cobweb, Mushrooms, Cactus) or a useful one-of accessory (Discount Card: cheaper shops for good).
 
 ## Before every trip
 1. Deposit everything not on the carry list (quick stack first).
