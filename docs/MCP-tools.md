@@ -1334,6 +1334,10 @@ as a turret.** Walkers press against the wall and get shot point-blank, Deadeyes
 window's line and die, Parrots can't get in, cannonballs and bullets hit stone. Only the Pirate's Curse (through
 walls, ~55 a hit, 8–15 hits per 20 min, killed in ~6 s each) and nothing else hurt.
 
+A side window needs open ground in its row: next to an older wall/box (solid within 6 tiles) it shoots nothing and
+`shelter` ends with "WARNING: window right faces a wall …". Pirates idling on the roof: `window: "up"` (engine
+196: a Deckhand on the roof killed with 11 shots in 20 s; a right window facing a wall 4 tiles out fired once).
+
 Not: fighting in the open (every run died within 1.2 game minutes: Deadeye volleys and Crossbower arrows were half the
 hits, melee the rest, and Potion Sickness allows one potion a minute); a box raised on a pillar (walkers gather under
 it, out of the windows' line: ~2 kills a minute instead of ~7.5); windows at the feet row on the ground (no level line
