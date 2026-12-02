@@ -183,11 +183,14 @@ public static class Pathfinder
         // must stay under them: feet below 3 rows under the spike row (head 42 px; seen in the engine, 258: every jump
         // over a floor strip hit the ceiling spikes, 80 a touch). The search's box path already stays under them.
         for (int x = x0; x <= x1; x++)
-            for (int r = lim - 3; r >= s.Y - maxLevels - 3; r--)
+            for (int r = lim; r >= s.Y - maxLevels - 3; r--)
             {
                 var k = grid.Get(x, r);
                 if (k.BlocksBody) break;
-                if (Gather.HotRisk.IsSpike(k)) { cap = Math.Min(cap, s.Y - r - 3); break; }
+                if (!Gather.HotRisk.IsSpike(k)) continue;
+                // (One in body height is an obstacle jumped over, e.g. a cactus, not a ceiling.)
+                if (r <= lim - 3) cap = Math.Min(cap, s.Y - r - 3);
+                break;
             }
         for (int r = lim - 1; r >= s.Y - maxLevels - 3; r--)
             for (int x = x0; x <= x1; x++)
