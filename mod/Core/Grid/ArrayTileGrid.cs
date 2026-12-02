@@ -37,7 +37,7 @@ public sealed class ArrayTileGrid : ITileGrid
 
     /// <summary>
     /// Parse ASCII rows (origin 0,0, row 0 = top). Glyphs: '#' solid, 'X' unbreakable,
-    /// 'P' protected solid, '=' platform, '.' air, '~' water, 'L' lava, '^' hazard (spikes, thorns), 'Y' cactus (a hazard an axe can cut),
+    /// 'P' protected solid, '=' platform, '.' air, '~' water, 'L' lava, '^' hazard (spikes), 't' thorns (a hazard a pickaxe breaks), 'Y' cactus (a hazard an axe can cut),
     /// 's' a falling block (sand, silt, slush: <see cref="TileInfo.Falling"/>), '%' hellstone for a player without fire immunity (<see cref="HotRock"/>: burns on touch),
     /// '!' a rope tile (air the player can climb), ',' air holding some water (<see cref="TileInfo.ThinLiquid"/>: a thin
     /// film, or a passable tile such as a rubble pile or a pot under water), '+' a platform holding water, '?' unknown, '|' closed door (protected solid that can be opened); any of "SGABCD" is air recorded as a marker.
@@ -77,6 +77,7 @@ public sealed class ArrayTileGrid : ITileGrid
                     'h' => new TileInfo(TileKind.Honey),
                     '^' => new TileInfo(TileKind.Hazard),
                     'Y' => Cactus,
+                    't' => new TileInfo(TileKind.Hazard, Thorns: true),
                     '%' => HotRock,
                     's' => new TileInfo(TileKind.Solid, Falling: true), // sand / silt / slush: falls, suffocates
                     '?' => new TileInfo(TileKind.Unknown),
@@ -128,7 +129,7 @@ public sealed class ArrayTileGrid : ITileGrid
             TileKind.Water => '~',
             TileKind.Honey => 'h',
             TileKind.Lava => 'L',
-            TileKind.Hazard => t.Cactus ? 'Y' : '^',
+            TileKind.Hazard => t.Cactus ? 'Y' : t.Thorns ? 't' : '^',
             TileKind.Unknown => '?',
             // A rope (vanilla Rope / Vine / Silk / Web Rope). It used to come out as '.': the capture of old roped shafts
             // in instance 0 (Fixtures/RealTerrain/rope_shaft_real.txt) had no ropes at all.
