@@ -237,7 +237,7 @@ playing LLM can read one itself; dig_column and drain point to it. Files are rea
 
 Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged":true}}`.
 
-10 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
+11 prompts. Full text: [MCP-tools.md](MCP-tools.md#prompts).
 
 | Prompt | Arguments | Purpose |
 |---|---|---|
@@ -248,6 +248,7 @@ Advertised capabilities: `{"prompts":{"listChanged":true},"tools":{"listChanged"
 | [`playbook-hellevator`](MCP-tools.md#prompt-playbook-hellevator) | none | Playbook "hellevator (a straight shaft to the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/hellevator.md; also the get_playbook tool). |
 | [`playbook-herb-farm`](MCP-tools.md#prompt-playbook-herb-farm) | none | Playbook "Herb farm (Daybloom and other potion herbs)": how players do it and the decision procedure with the tools (docs/playbooks/herb-farm.md; also the get_playbook tool). |
 | [`playbook-invasions`](MCP-tools.md#prompt-playbook-invasions) | none | Playbook "Invasions — Pirate Invasion and Goblin Army": how players do it and the decision procedure with the tools (docs/playbooks/invasions.md; also the get_playbook tool). |
+| [`playbook-inventory`](MCP-tools.md#prompt-playbook-inventory) | none | Playbook "Inventory management": how players do it and the decision procedure with the tools (docs/playbooks/inventory.md; also the get_playbook tool). |
 | [`playbook-playing-efficiently`](MCP-tools.md#prompt-playbook-playing-efficiently) | none | Playbook "Playing efficiently — rules for the playing LLM": how players do it and the decision procedure with the tools (docs/playbooks/playing-efficiently.md; also the get_playbook tool). |
 | [`playbook-town-layout`](MCP-tools.md#prompt-playbook-town-layout) | none | Playbook "Town layout — one large house instead of huts everywhere (style guide)": how players do it and the decision procedure with the tools (docs/playbooks/town-layout.md; also the get_playbook tool). |
 | [`playbook-underworld-arrival`](MCP-tools.md#prompt-playbook-underworld-arrival) | none | Playbook "underworld-arrival (from the shaft's end into the Underworld)": how players do it and the decision procedure with the tools (docs/playbooks/underworld-arrival.md; also the get_playbook tool). |
