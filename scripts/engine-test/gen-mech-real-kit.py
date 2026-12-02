@@ -40,6 +40,8 @@ TWINS_EXTRA = [
     ("(e) HR + Ti Helmet + wings, + Ironskin (4 Daybloom)",) + HRW + ({"buffs": BUFFS + [{"name": "Ironskin", "seconds": 480}]},),
     ("(e) HR + Ti Helmet + wings, + Swiftness (Blinkroot)",) + HRW + ({"buffs": BUFFS + [{"name": "Swiftness", "seconds": 480}]},),
     ("(e) HR + Ti Helmet + wings, 500 life (Life Fruit)",) + HRW + ({"life": 500},),
+    ("(f) HR + Ti Helmet + wings, 500 life + Ironskin + Swiftness",) + HRW
+    + ({"life": 500, "buffs": BUFFS + [{"name": "Ironskin", "seconds": 480}, {"name": "Swiftness", "seconds": 480}]},),
 ]
 
 

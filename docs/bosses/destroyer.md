@@ -27,7 +27,9 @@ view) are kept further down under [Earlier benchmarks](#earlier-benchmarks-titan
 - **Too weak** with the real kit: the Musket, the Laser Rifle (60 mana; even with all buffs), the Hel-Fire yoyo, the
   Platinum Bow (all buffs: 58% left at dawn) and `weapon` omitted/"auto" (it picks the Hel-Fire). Tables below.
 - **The Twins and Skeletron Prime can't be beaten on foot with this kit**: 0 of 6 each (dead in 1.5-3 min). Don't
-  summon them before wings; if one spawns by itself at night, the fight costs the death (keep coins banked).
+  summon them before wings; if one spawns by itself at night, the fight costs the death (keep coins banked). With
+  wings + the Hallowed Repeater (12 of the bars): Prime 28 of 30, the Twins 10 of 10 at 500 life + Ironskin +
+  Swiftness: [skeletron-prime.md](skeletron-prime.md), [twins.md](twins.md).
 - attack: `target "boss", weapon "Titanium Repeater", ammo "Unholy Arrow", kill_minions true, heal_below 0.6,
   retreat_below 0, arena {x1, x2}` (the rows' ends), right after `use_item Mechanical Worm` at 7:30 PM.
 

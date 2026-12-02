@@ -11,7 +11,9 @@ Breastplate and Leggings: a mixed set, so no set bonus), Hermes Boots, Cloud in 
 Grappling Hook and Dual Hook. Weapons: Musket, Hel-Fire, Laser Rifle, Platinum Bow. Tools: Orichalcum Pickaxe,
 Mythril Anvil and Titanium Forge. No wings and no Goblin Tinkerer yet. The mechanical bosses come first:
 [destroyer.md](destroyer.md), [twins.md](twins.md), [skeletron-prime.md](skeletron-prime.md), and the early-Hardmode
-route in [../hardmode-plan.md](../hardmode-plan.md).
+route in [../hardmode-plan.md](../hardmode-plan.md). The Destroyer is dead (2026-12); measured next with the real
+kit: Hallowed Repeater + wings (20 Souls of Flight) → **Skeletron Prime** → Life Fruit to 500 → **the Twins**
+([skeletron-prime.md](skeletron-prime.md#plan-with-the-real-kit-2026-12-wings--hallowed-repeater-then-prime-first)).
 
 ## The order
 

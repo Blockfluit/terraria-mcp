@@ -1144,6 +1144,96 @@
       "stop_when_done": true
      }
     ]
+   },
+   {
+    "label": "(f) HR + Ti Helmet + wings, 500 life + Ironskin + Swiftness",
+    "setup": {
+     "wear": [
+      "Titanium Helmet",
+      "Titanium Breastplate",
+      "Titanium Leggings",
+      "Star Cloak",
+      "Cloud in a Bottle",
+      "Hermes Boots",
+      "Cross Necklace",
+      "Angel Wings"
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 10
+      },
+      {
+       "name": "Lesser Healing Potion",
+       "count": 60
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Regeneration",
+       "seconds": 480
+      },
+      {
+       "name": "Archery",
+       "seconds": 480
+      },
+      {
+       "name": "Ironskin",
+       "seconds": 480
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 480
+      }
+     ],
+     "life_max": 500,
+     "life": 500
+    },
+    "steps": [
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "kill_minions": true,
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": 0,
+        "x2": 259
+       },
+       "strategy": "kite",
+       "keep_distance": 28,
+       "target_part": "spazmatism_first"
+      },
+      "run_s": 520,
+      "stop_when_done": true
+     }
+    ]
    }
   ]
  }
