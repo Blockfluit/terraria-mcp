@@ -257,7 +257,9 @@ public static class ContactPredictor
 /// <see cref="Known"/>) = open air. In a 3-high corridor a jump gains nothing, so the dodge steps back or stands instead.
 /// Ground runs only (the flight forecast ignores it).
 /// </summary>
-public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxRight, bool Known = true)
+/// <see cref="SpikesOver"/>: spikes over the head within <see cref="ScanUp"/> rows (no solid tile between): a dodge hop
+/// would bonk into them (temple Wooden Spikes, 80 a touch; engine 258-temple-spikes-attack), so no hops.
+public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxRight, bool Known = true, bool SpikesOver = false)
 {
     public const int ScanUp = 8, ScanSide = 12;
 
@@ -280,9 +282,14 @@ public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxR
         float bottom = me.Y + 1f;
         int headRow = (int)MathF.Floor(bottom - PlayerPhysics.HitboxHeightPx / 16f + 0.001f);
         float ceiling = float.NegativeInfinity;
-        for (int y = headRow - 1; y >= headRow - ScanUp && float.IsNegativeInfinity(ceiling); y--)
+        bool spikes = false;
+        for (int y = headRow - 1; y >= headRow - ScanUp && float.IsNegativeInfinity(ceiling) && !spikes; y--)
             for (int x = x0; x <= x1; x++)
-                if (g.Get(x, y).IsSolid) { ceiling = y + 1; break; }
+            {
+                var t = g.Get(x, y);
+                if (Gather.HotRisk.IsSpike(t)) spikes = true;
+                if (t.IsSolid) { ceiling = y + 1; break; }
+            }
         int r0 = (int)MathF.Floor(bottom - 0.001f) - 1, r1 = r0 - 1; // the two rows above the feet row
         bool Wall(int x) => g.Get(x, r0).IsSolid || g.Get(x, r1).IsSolid;
         float minLeft = float.NegativeInfinity, maxRight = float.PositiveInfinity;
@@ -290,7 +297,7 @@ public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxR
             if (Wall(x)) { minLeft = x + 1; break; }
         for (int x = x1 + 1; x <= x1 + ScanSide; x++)
             if (Wall(x)) { maxRight = x; break; }
-        return new BodySpace(ceiling, minLeft, maxRight);
+        return new BodySpace(ceiling, minLeft, maxRight, SpikesOver: spikes);
     }
 }
 
@@ -454,7 +461,7 @@ public sealed class Evasion
             for (int v = 0; v < 4; v++) // 0 = stay on this floor (flying: let go), 1 = jump (flying: hold), 2 = drop through, 3 = hover
             {
                 if (v == 1 && !i.Me.OnGround && !flies) continue;
-                if (v == 1 && i.NoHop && i.Me.OnGround) continue;
+                if (v == 1 && (i.NoHop || i.Space.SpikesOver) && i.Me.OnGround) continue;
                 if (v == 2 && !canDrop) continue;
                 if (v == 3 && (!flies || i.Me.OnGround)) continue;
                 if (delay > 0 && (v == 2 || (dir == 0 && v == 0))) continue; // waiting to stand still is standing still

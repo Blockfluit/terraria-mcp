@@ -1,0 +1,204 @@
+{
+ "name": "Temple spikes: attack Lihzahrds from both sides, standing between Wooden Spike strips under a spike ceiling",
+ "why": "user report: the bot stood on/against temple Wooden Spikes (80 a touch) in a Lihzahrd fight until the emergency Mirror fired. Hits by 'other' = spike touches",
+ "anchor": {
+  "dx": 700,
+  "below_surface": 300
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 70,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 70,
+   "y2": 6,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 70,
+   "y2": 6,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 60,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 60,
+   "y2": 0,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 12,
+   "y1": -5,
+   "x2": 50,
+   "y2": -5,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 18,
+   "y1": 1,
+   "x2": 21,
+   "y2": 1,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 30,
+   "y1": 1,
+   "x2": 33,
+   "y2": 1,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 42,
+   "y1": 1,
+   "x2": 45,
+   "y2": 1,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 3,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 9,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 15,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 21,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 27,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 33,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 39,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 45,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 51,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 57,
+   "y1": -4,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 25,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 5
+   }
+  ],
+  "wear": [
+   "Hallowed Mask",
+   "Hallowed Plate Mail",
+   "Hallowed Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "no_spawns": true,
+  "forget_map": true,
+  "god": false,
+  "spawn": [
+   {
+    "npc": "Lihzahrd",
+    "x": 8,
+    "y": 0
+   },
+   {
+    "npc": "Lihzahrd",
+    "x": 42,
+    "y": 0
+   },
+   {
+    "npc": "Lihzahrd",
+    "x": 50,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Hallowed Repeater",
+    "quick_heal_threshold": 0.5,
+    "emergency_item": ""
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "weapon": "Hallowed Repeater",
+    "retreat_below": 0
+   },
+   "run_s": 30,
+   "stop_when_done": true,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

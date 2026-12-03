@@ -178,10 +178,24 @@ public static class Pathfinder
     public static int JumpPlatformCeiling(ITileGrid grid, TilePoint s, TilePoint t, int maxLevels)
     {
         int x0 = Math.Min(s.X, t.X), x1 = Math.Max(s.X, t.X) + 1, lim = Math.Min(s.Y, t.Y);
+        int cap = int.MaxValue;
+        // Spikes over the span (a temple corridor's Wooden Spike ceiling): the real arc rises until it bonks, so the head
+        // must stay under them: feet below 3 rows under the spike row (head 42 px; seen in the engine, 258: every jump
+        // over a floor strip hit the ceiling spikes, 80 a touch). The search's box path already stays under them.
+        for (int x = x0; x <= x1; x++)
+            for (int r = lim; r >= s.Y - maxLevels - 3; r--)
+            {
+                var k = grid.Get(x, r);
+                if (k.BlocksBody) break;
+                if (!Gather.HotRisk.IsSpike(k)) continue;
+                // (One in body height is an obstacle jumped over, e.g. a cactus, not a ceiling.)
+                if (r <= lim - 3) cap = Math.Min(cap, s.Y - r - 3);
+                break;
+            }
         for (int r = lim - 1; r >= s.Y - maxLevels - 3; r--)
             for (int x = x0; x <= x1; x++)
-                if (grid.Get(x, r).Kind == TileKind.Platform) return s.Y - r;
-        return int.MaxValue;
+                if (grid.Get(x, r).Kind == TileKind.Platform) return Math.Min(cap, s.Y - r);
+        return cap;
     }
 
     /// <summary>
@@ -2739,6 +2753,7 @@ public static class Pathfinder
         public bool AnyHot { get; private set; }
         private readonly IReadOnlySet<TilePoint>? _noWork;
         private readonly bool _unknownAsRock;
+        private readonly TilePoint _start;
 
         /// <summary>OR of the flags of every tile classified so far.</summary>
         public int Seen;
@@ -2804,6 +2819,7 @@ public static class Pathfinder
                 }
             _waterWalk = waterWalk;
             _lavaWalk = lavaWalk;
+            _start = start;
             _w = Math.Min(MaxDim, Math.Abs(goal.X - start.X) + 2 * Margin);
             _h = Math.Min(MaxDim, Math.Abs(goal.Y - start.Y) + 2 * Margin);
             int cx = (int)(((long)start.X + goal.X) / 2), cy = (int)(((long)start.Y + goal.Y) / 2);
@@ -3013,6 +3029,9 @@ public static class Pathfinder
                     break;
                 case TileKind.Hazard:
                     b |= Deadly;
+                    // Spikes under a start that stands on them (knocked there in a fight): they hold the body for the
+                    // walk off (seen in the engine: move_to "unreachable: searched 1 nodes" while the spikes hit, 258).
+                    if (y == _start.Y + 1 && (x == _start.X || x == _start.X + 1)) b |= Stand;
                     // Thorns break with any pickaxe hit: a start boxed in by thorny bushes (seen in play in the Corruption:
                     // move_to, explore and mine_area all failed "searched 1 nodes") mines its way out.
                     if ((_chop && t.Cactus || _pick > 0 && t.Thorns) && !t.Protected && !NoWork(x, y)) b |= Choppable;

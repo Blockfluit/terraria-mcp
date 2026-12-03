@@ -1002,7 +1002,9 @@ public static class CombatKit
         intent.Right = dir > 0;
         bool onGround = p.velocity.Y == 0f;
         bool blocked = Math.Abs(p.velocity.X) < 0.1f && (hopWhenStopped || StepSafety.WallAhead(grid, new TilePoint(sx, sy), dir));
-        bool jump = !lastJump && onGround && (blocked || wantUp);
+        // Never under spikes: the hop is held to full height and bonks into them (engine 258-temple-spikes-attack).
+        bool jump = !lastJump && onGround && (blocked || wantUp)
+            && !BodySpace.Scan(grid, NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height)).SpikesOver;
         intent.Jump = jump || (lastJump && p.velocity.Y < 0f && p.jump > 0); // hold while the jump lifts (past it wings climb on)
         lastJump = intent.Jump;
         return intent;
