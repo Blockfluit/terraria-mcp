@@ -24,6 +24,8 @@ public static class Valuables
     /// <summary>Plantera's Bulb (2x2, on Jungle Grass underground, Hardmode after all three mechanical bosses):
     /// breaking it summons Plantera when the player is within the 50-tile rhombus around it.</summary>
     public const int PlanteraBulb = 238;
+    /// <summary>Lihzahrd Altar (3x2, Jungle Temple): a Lihzahrd Power Cell used on it summons Golem; never breaks.</summary>
+    public const int LihzahrdAltar = 237;
     public const int Stalactite = 165, SmallPiles = 185, LargePiles = 186, DyePlants = 227;
 
     /// <summary>
@@ -81,15 +83,16 @@ public static class Valuables
             ShadowOrbs => ValuableKind.Orb,
             Larva => ValuableKind.Larva,
             PlanteraBulb => ValuableKind.PlanteraBulb,
-            DemonAltar => ValuableKind.Altar,
+            DemonAltar or LihzahrdAltar => ValuableKind.Altar,
             LargePiles2 when IsSwordInStone(type, frameX) => ValuableKind.EnchantedSword,
             _ => null,
         };
     }
 
     /// <summary>Display name for tile valuables other than chests (whose name comes from the game).</summary>
-    public static string Name(ValuableKind kind, int frameX) => kind switch
+    public static string Name(ValuableKind kind, int frameX, int type = DemonAltar) => kind switch
     {
+        ValuableKind.Altar when type == LihzahrdAltar => "Lihzahrd Altar",
         ValuableKind.LifeCrystal => "Life Crystal",
         ValuableKind.LifeFruit => "Life Fruit",
         ValuableKind.Pot => "Pot",

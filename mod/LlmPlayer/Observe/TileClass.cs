@@ -78,7 +78,8 @@ public static class TileClass
                 foreach (var t in Main.recipe[i].requiredTile)
                     if (t >= 0) _stations.Add(t);
         }
-        return _stations.Contains(type);
+        // The Lihzahrd Altar is in no recipe, but it is the Golem summoning station (find category "station").
+        return _stations.Contains(type) || type == TileID.LihzahrdAltar;
     }
 
     /// <summary>Frame-important tile larger than 1x1 (furniture, banners, pots, ...).</summary>

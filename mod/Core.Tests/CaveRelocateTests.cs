@@ -276,6 +276,18 @@ public class ExploreMemoryStopTests
         Assert.False(m.ChestSeenOpened(Chest));
     }
 
+    /// <summary>Instance 0: a looted Lihzahrd Chest stopped explore_caves on every call (loot_chest opened and closed it
+    /// within one tick, unseen by the open-chest tracker; ChestAccess.Open now notes it): once noted, it is skipped.</summary>
+    [Fact]
+    public void OpenedChest_EmptyNow_IsSkippedAsLooted()
+    {
+        var m = new LlmPlayer.Core.Gather.ExploreMemory();
+        m.UseWorld("w");
+        m.ChestOpened(Chest);
+        Assert.Equal("looted", LlmPlayer.Core.Gather.ExploreMemory.SkipStop(m.WasReported("chest", Chest, 0), true, false,
+            m.ChestSeenOpened(Chest), emptyNow: true));
+    }
+
     [Theory]
     [InlineData(true, true, false, false, false, "already reported")]
     [InlineData(false, true, true, false, false, "rigged")]

@@ -267,7 +267,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "find",
     description:
-      "Nearest visible things of a category (max 10, nearest first): ores, trees (and cacti, named 'Cactus': chop_tree them), chests (any container), crafting stations, beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, " +
+      "Nearest visible things of a category (max 10, nearest first): ores, trees (and cacti, named 'Cactus': chop_tree them), chests (any container), crafting stations (and the Lihzahrd Altar), beds, NPCs, dropped items, blocks by name (category block + name: the item name you'd place or craft with, " +
       "e.g. " +
       "'Stone Block', 'Sand Block', 'Clay Block', 'Pink Brick', 'Gold Ore', or the tile name as inspect shows it, e.g. " +
       "'PinkDungeonBrick'; 'Dungeon Brick' / 'dungeon' = all three Dungeon brick colours; " +
@@ -1980,7 +1980,7 @@ const TOOLS: ToolDef[] = [
       "Stops (succeeded) when something in stop_on that wasn't visible at the start comes into view — report.reason says what and where (a Life Crystal: 'found a Life Crystal at (x,y): collect it for +20 max life'), report.result.stoppedAt has it; " +
       "each thing stops only one call (later calls just list it in found, for ~20 min), and rigged Dead Man's Chests and chests you opened before that are empty now never stop it — or when max_seconds is up or no reachable opening, no safe tunnel and no relocation is left (the reason says why each direction was refused); " +
       "fails when walks keep failing and neither a tunnel nor a relocation is possible, or if it can't get underground. " +
-      "Kinds: life_crystal, life_fruit, pot, chest, enchanted_sword, altar, orb, ore, fallen_star, larva (Bee Larva in a Bee Hive), plantera_bulb (Plantera's Bulb, Underground Jungle, after the three mechanical bosses) (default stop_on: life_crystal, " +
+      "Kinds: life_crystal, life_fruit, pot, chest, enchanted_sword, altar (Demon / Crimson Altars and the Lihzahrd Altar), orb, ore, fallen_star, larva (Bee Larva in a Bee Hive), plantera_bulb (Plantera's Bulb, Underground Jungle, after the three mechanical bosses) (default stop_on: life_crystal, " +
       "chest, enchanted_sword, life_fruit; [] = only time/radius). " +
       "ore stops on every ore; \"ore:Cobalt,Palladium\" (ore names) or \"ore:hardmode\" (Cobalt, Palladium, Mythril, Orichalcum, Adamantite, Titanium, Chlorophyte) stops only on those, and found then lists only those ores. " +
       "collect_pots: true breaks visible pots within 12 tiles on the way. " +

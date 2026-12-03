@@ -75,4 +75,45 @@ public class SpikeTouchTests(ITestOutputHelper output)
         var (g2, _) = new GridBuilder(30, 12).Fill(0, 10, 29, 11, 'X').Fill(0, 4, 29, 4, 'X').Parse();
         Assert.False(Combat.BodySpace.Scan(g2, me).SpikesOver);
     }
+
+    // Instance 0: move_to / explore_caves routes jumped across temple spike strips (landing short or flush beside them,
+    // the step-off reflex fired, the walk went straight back: ~225 life at one strip). Every step's body is clear of
+    // the strip, and no flight passes over it, when a detour or a platform bridge exists.
+    private static string Route(PathResult r) => string.Join(" ", r.Steps.Select(s => $"{s.Kind}{s.Pos}"));
+
+    private static bool CrossesStrip(PathResult r, int y, int x0, int x1) =>
+        r.Steps.Any(s => s.Pos.Y == y && s.Pos.X >= x0 && s.Pos.X <= x1);
+
+    [Fact]
+    public void SpikeStrip_TakesTheDetour()
+    {
+        // A tunnel under the strip (shafts at 5..6 and 16..17): before, the walk took off flush beside the strip.
+        var (g, _) = new GridBuilder(30, 17).Fill(0, 10, 29, 16, 'X').Fill(10, 10, 12, 10, '^')
+            .Fill(5, 10, 6, 14, '.').Fill(16, 10, 17, 14, '.').Fill(5, 12, 17, 14, '.').Parse();
+        var r = Pathfinder.FindPath(g, new TilePoint(3, 9), new TilePoint(22, 9), Real(), new PathOptions(AllowBuild: false, AllowDig: false));
+        output.WriteLine(r.Success ? Route(r) : r.FailureReason);
+        Assert.True(r.Success, r.FailureReason);
+        Assert.False(CrossesStrip(r, 9, 9, 12), Route(r));
+    }
+
+    [Fact]
+    public void SpikeStrip_BridgesWithPlatforms()
+    {
+        var (g, _) = new GridBuilder(30, 12).Fill(0, 10, 29, 11, 'X').Fill(10, 10, 12, 10, '^').Parse();
+        var r = Pathfinder.FindPath(g, new TilePoint(3, 9), new TilePoint(22, 9), Real() with { BuildItemCount = 20 },
+            new PathOptions(AllowDig: false));
+        output.WriteLine(r.Success ? Route(r) : r.FailureReason);
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Contains(r.Steps, s => s.Kind == MoveKind.BuildPlatform);
+        Assert.False(CrossesStrip(r, 9, 9, 12), Route(r));
+    }
+
+    [Fact]
+    public void SpikeStrip_NoOtherWay_StillCrosses()
+    {
+        var (g, _) = new GridBuilder(30, 12).Fill(0, 10, 29, 11, 'X').Fill(10, 10, 12, 10, '^').Parse();
+        var r = Pathfinder.FindPath(g, new TilePoint(3, 9), new TilePoint(22, 9), Real(), new PathOptions(AllowBuild: false, AllowDig: false));
+        output.WriteLine(r.Success ? Route(r) : r.FailureReason);
+        Assert.True(r.Success, r.FailureReason); // spikes cost, they don't refuse the walk
+    }
 }
