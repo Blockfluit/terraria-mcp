@@ -3069,9 +3069,13 @@ public static class Pathfinder
                     break;
                 case TileKind.Hazard:
                     b |= Deadly;
-                    // Spikes under a start that stands on them (knocked there in a fight): they hold the body for the
-                    // walk off (seen in the engine: move_to "unreachable: searched 1 nodes" while the spikes hit, 258).
-                    if (y == _start.Y + 1 && (x == _start.X || x == _start.X + 1)) b |= Stand;
+                    // Spikes are solid: they hold the body, each step on them paying SpikeTouchPenalty, so a start on them
+                    // walks off (258) and a fall or way that only passes them still goes (instance 0, temple: hanging on
+                    // the hook over a spike slope, every move_to failed "unreachable: searched 1 nodes", 260).
+                    // Only named ones (the game's Spikes / Wooden Spikes): an unnamed hazard (an old fixture's '^') may be thorns, which
+                    // don't hold anybody.
+                    if (Gather.HotRisk.IsSpike(t) && !t.Cactus && !t.Thorns && t.Name is { } sn && sn != PlanJob.WindowEdge.Name
+                        || y == _start.Y + 1 && (x == _start.X || x == _start.X + 1)) b |= Stand;
                     // Thorns break with any pickaxe hit: a start boxed in by thorny bushes (seen in play in the Corruption:
                     // move_to, explore and mine_area all failed "searched 1 nodes") mines its way out.
                     if ((_chop && t.Cactus || _pick > 0 && t.Thorns) && !t.Protected && !NoWork(x, y)) b |= Choppable;

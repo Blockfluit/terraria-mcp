@@ -1,0 +1,241 @@
+{
+ "name": "Temple shaft: attack (hold) after landing on the Wooden Spike slope with Lihzahrds in the corridor",
+ "why": "instance 0: attack strategy hold dropped the bot onto the spike at (6667,1070); burn reflex 'BURNING in a fight... no cold stand within 4' kept it there: ~440 damage in 17 s -> Mirror. Engine before/after (3 runs each): spike hits 6-9 (384-539 damage in ~6 s) -> 2 (156-174)",
+ "anchor": {
+  "dx": 700,
+  "below_surface": 300
+ },
+ "terrain": [
+  {
+   "x1": -16,
+   "y1": -26,
+   "x2": 16,
+   "y2": 5,
+   "clear": true
+  },
+  {
+   "x1": -16,
+   "y1": -26,
+   "x2": 16,
+   "y2": 5,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -16,
+   "y1": -26,
+   "x2": 16,
+   "y2": 5,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 6,
+   "y1": -22,
+   "x2": 9,
+   "y2": -1,
+   "clear": true
+  },
+  {
+   "x1": 6,
+   "y1": -22,
+   "x2": 9,
+   "y2": -1,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": -12,
+   "y1": -8,
+   "x2": 9,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": -12,
+   "y1": -8,
+   "x2": 9,
+   "y2": 0,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 9,
+   "y1": -5,
+   "x2": 9,
+   "y2": 0,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 9,
+   "y1": -6,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 8,
+   "y1": -4,
+   "x2": 8,
+   "y2": 0,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 8,
+   "y1": -5,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 7,
+   "y1": -3,
+   "x2": 7,
+   "y2": 0,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 7,
+   "y1": -4,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 6,
+   "y1": -2,
+   "x2": 6,
+   "y2": 0,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 6,
+   "y1": -3,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 5,
+   "y1": -1,
+   "x2": 5,
+   "y2": 0,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 5,
+   "y1": -2,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 4,
+   "y1": 0,
+   "x2": 4,
+   "y2": 0,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": 4,
+   "y1": -1,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 3,
+   "y1": 0,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": -10,
+   "y1": -2,
+   "tile": "Torches"
+  },
+  {
+   "x1": -4,
+   "y1": -2,
+   "tile": "Torches"
+  },
+  {
+   "x1": 2,
+   "y1": -2,
+   "tile": "Torches"
+  },
+  {
+   "x1": 7,
+   "y1": -18,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "time": "noon",
+  "reveal_map": {
+   "x1": -16,
+   "y1": -26,
+   "x2": 16,
+   "y2": 5
+  },
+  "x": 8,
+  "y": -7,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Wooden Arrow",
+    "count": 999
+   },
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 5
+   }
+  ],
+  "wear": [
+   "Hallowed Mask",
+   "Hallowed Plate Mail",
+   "Hallowed Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "god": false,
+  "hook": "Dual Hook",
+  "spawn": [
+   {
+    "npc": "Lihzahrd",
+    "x": -10,
+    "y": 0
+   },
+   {
+    "npc": "Lihzahrd",
+    "x": -6,
+    "y": 0
+   }
+  ]
+ },
+ "settle_s": 0,
+ "print_result": true,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Hallowed Repeater",
+    "quick_heal_threshold": 0.5,
+    "emergency_item": ""
+   },
+   "wait": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "weapon": "Hallowed Repeater",
+    "strategy": "hold",
+    "retreat_below": 0
+   },
+   "run_s": 20,
+   "stop_when_done": true,
+   "may_fail": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}
