@@ -308,6 +308,9 @@ public class ValuablesTests
         Assert.Equal("Crimson Heart", Valuables.Name(ValuableKind.Orb, 36));
         Assert.Equal("Demon Altar", Valuables.Name(ValuableKind.Altar, 18));
         Assert.Equal("Crimson Altar", Valuables.Name(ValuableKind.Altar, 54));
+        // Instance 0: explore_caves stop_on altar and find valuable/station never listed the temple's altar.
+        Assert.Equal(ValuableKind.Altar, Valuables.Classify(Valuables.LihzahrdAltar, 0, false));
+        Assert.Equal("Lihzahrd Altar", Valuables.Name(ValuableKind.Altar, 0, Valuables.LihzahrdAltar));
         Assert.Equal("Enchanted Sword (in stone)", Valuables.Name(ValuableKind.EnchantedSword, 17 * 54 + 18));
         Assert.StartsWith("Sword in Stone", Valuables.Name(ValuableKind.EnchantedSword, 18 * 54));
     }

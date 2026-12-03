@@ -192,7 +192,7 @@ public sealed class CollectTask : IGameTask<GameCtx>
             throw new CommandError(ErrorCodes.BadParams,
                 $"({x},{y}) is Plantera's Bulb: breaking it summons Plantera at once, nearby (pass allow_boss_summon to do it on purpose, with the arena dug and the potions drunk; fight her in the Underground Jungle or she enrages, see get_boss_info plantera)");
         orb |= summon;
-        bool altar = kind == ValuableKind.Altar && allowAltar;
+        bool altar = kind == ValuableKind.Altar && allowAltar && tile.TileType != Valuables.LihzahrdAltar;
         if (altar && AltarSmash.Refusal(Main.hardMode, BestHammer(p) is int hs and >= 0 ? p.inventory[hs].hammer : 0) is { } altarWhy)
             throw new CommandError(Main.hardMode ? ErrorCodes.MissingItem : ErrorCodes.BadParams, altarWhy);
         if (orb && WorldGen.shadowOrbCount >= 2 && !allowBossSummon)
@@ -204,6 +204,7 @@ public sealed class CollectTask : IGameTask<GameCtx>
             {
                 ValuableKind.Chest => ": it's a chest; use loot_chest",
                 ValuableKind.Orb => ": breaking a Shadow Orb / Crimson Heart has world effects (the first drops a Musket, the third summons a boss); pass allow_orb to break it",
+                ValuableKind.Altar when tile.TileType == Valuables.LihzahrdAltar => ": the Lihzahrd Altar never breaks (use a Lihzahrd Power Cell on it to summon Golem)",
                 ValuableKind.Altar => Main.hardMode
                     ? ": smashing an altar adds hardmode ore to the world (and may spawn Wraiths); pass allow_altar to smash it with your best hammer (Pwnhammer, power 80)"
                     : ": altars can't be broken before Hardmode (they're a crafting station for boss summons)",

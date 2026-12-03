@@ -18,6 +18,14 @@ public sealed class OpenedChestTracker : ModPlayer
         if (idx == _last) return;
         _last = idx;
         if (idx < 0 || idx >= Main.maxChests || Main.chest[idx] is not { } c) return;
+        Note(c);
+    }
+
+    /// <summary>Also called by <see cref="ChestAccess.Open"/>: loot_chest opens, loots and closes in one tick, so
+    /// <see cref="PostUpdate"/> never saw its chests open (instance 0: explore_caves stopped at a looted Lihzahrd Chest
+    /// on every call).</summary>
+    public static void Note(Chest c)
+    {
         ExploreCavesTask.Memory.UseWorld(ExploreCavesTask.WorldKey);
         ExploreCavesTask.Memory.ChestOpened(new TilePoint(c.x, c.y));
     }

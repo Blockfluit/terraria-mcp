@@ -57,7 +57,7 @@ public static class ValuableScan
             default:
                 // Frame-dependent names (orb vs crimson heart, altar kind, sword style) come from the object's origin.
                 var o = Main.tile[x, y];
-                return Valuables.Name(k, o.HasTile && o.TileType == tile.TileType ? o.TileFrameX : tile.TileFrameX);
+                return Valuables.Name(k, o.HasTile && o.TileType == tile.TileType ? o.TileFrameX : tile.TileFrameX, tile.TileType);
         }
     }
 }

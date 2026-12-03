@@ -1,0 +1,158 @@
+{
+ "name": "Temple spike floor: move_to across two Wooden Spike strips with platforms in the bag",
+ "why": "instance 0 (wt/spikes build): routes crossed temple Wooden Spike floors, the step-off reflex fired and the walk went straight back on: ~225 life at one strip, ~160 at another",
+ "anchor": {
+  "dx": 700,
+  "below_surface": 300
+ },
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 70,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 70,
+   "y2": 6,
+   "tile": "LihzahrdBrick"
+  },
+  {
+   "x1": -10,
+   "y1": -14,
+   "x2": 70,
+   "y2": 6,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 60,
+   "y2": 0,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": -4,
+   "x2": 60,
+   "y2": 0,
+   "wall": "LihzahrdBrickUnsafe"
+  },
+  {
+   "x1": 14,
+   "y1": 1,
+   "x2": 16,
+   "y2": 1,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 26,
+   "y1": 1,
+   "x2": 29,
+   "y2": 1,
+   "tile": "WoodenSpikes"
+  },
+  {
+   "x1": 3,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 9,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 15,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 21,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 27,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 33,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 39,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 45,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 51,
+   "y1": -4,
+   "tile": "Torches"
+  },
+  {
+   "x1": 57,
+   "y1": -4,
+   "tile": "Torches"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 2,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 99
+   }
+  ],
+  "wear": [
+   "Hallowed Mask",
+   "Hallowed Plate Mail",
+   "Hallowed Greaves",
+   "Hermes Boots"
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "no_spawns": true,
+  "forget_map": false,
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 35,
+    "y": 0
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "near": {
+   "x": 35,
+   "y": 0,
+   "tol": 2
+  }
+ }
+}

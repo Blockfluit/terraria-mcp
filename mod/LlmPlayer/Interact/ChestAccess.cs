@@ -292,6 +292,7 @@ public static class ChestAccess
         Recipe.FindRecipes();
         if (c.Kind != ContainerKind.Dresser) TileLoader.RightClick(clickX, clickY);
         NoteOpened(invWasOpen);
+        if (Main.chest[index] is { } opened) OpenedChestTracker.Note(opened);
         return null;
     }
 

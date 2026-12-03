@@ -101,6 +101,11 @@ public static class Pathfinder
     /// walk is refused with <see cref="HotAdvice"/>. Seen in the engine (hellbridge build without Obsidian Skin): a
     /// walk over a hellstone hill burnt the player to death.</summary>
     public const float HotTouchPenalty = 30f;
+    /// <summary>Extra cost of a step whose body touches spikes (<see cref="Gather.HotRisk.IsSpike"/>: temple Wooden Spikes
+    /// hit for ~80 every immunity window; flights over them are already kept clear by the arc check). A detour or a
+    /// platform bridge over them wins; with no other way the walk still crosses. Seen in instance 0: routes jumped across
+    /// temple spike strips, the step-off reflex fired and the walk went straight back on (~225 life at one strip).</summary>
+    public const float SpikeTouchPenalty = 40f;
     /// <summary>What gets a walk past hot blocks (failure reasons).</summary>
     public const string HotAdvice = "needs an Obsidian Skin Potion or an Obsidian Skull (fire-block immunity), or blocks placed to walk on";
     /// <summary>Extra cost of a step that ends with the head in liquid (drowning risk; a dry detour of a few tiles
@@ -376,7 +381,7 @@ public static class Pathfinder
         private readonly int[] _flatIndex;   // window-indexed node index + 1
         private readonly int[] _fallMemo;    // window-indexed fall result (see FallScan)
         private readonly int[] _dropMemo;    // window-indexed DropRows + 1 (0 = not computed)
-        private readonly ushort[] _edgeMemo; // window-indexed: bits 0-1 FatalAt, 2-3 FatalDropBeside, 4-5 HotTouch, 6-7 SinksIntoLava, 8-9 OverLava (0 not computed, 1 no, 2 yes)
+        private readonly ushort[] _edgeMemo; // window-indexed: bits 0-1 FatalAt, 2-3 FatalDropBeside, 4-5 HotTouch, 6-7 SinksIntoLava, 8-9 OverLava, 10-11 SpikeTouch (0 not computed, 1 no, 2 yes)
         private readonly Dictionary<long, int> _dict = new(); // states outside the window
         private readonly Dictionary<(int X, int Y, int Sub, int Rise), int> _wetDict = new(); // see Slot
         private readonly PriorityQueue<int, float> _open = new();
@@ -556,7 +561,7 @@ public static class Pathfinder
         /// honey (a jump out rises ~3 tiles: seen in the engine, explore_caves ended a leg in a hive pit).</summary>
         private bool CanEnd(in Node n) =>
             (_swim || n.Rise == 0 && (!_trackBreath || !HeadWet(n.X, n.Y))) && !EndsOnLiquid(n.X, n.Y) && !HotTouch(n.X, n.Y)
-            && !BodyInHoney(n.X, n.Y);
+            && !SpikeNear(n.X, n.Y) && !BodyInHoney(n.X, n.Y);
 
         /// <summary>With a time-limited water-walking buff, the body at (x, y) would wait on a liquid surface.</summary>
         private bool EndsOnLiquid(int x, int y) => !float.IsPositiveInfinity(_surfaceTicks) && SurfaceOnly(x, y);
@@ -590,7 +595,7 @@ public static class Pathfinder
         {
             if (!(BodyClear(x, y) || (_o.DigToGoal && _canDig && BodyDiggable(x, y)))) return false;
             if (SinksIntoLava(x, y)) return false;
-            if (HotTouch(x, y)) return false; // never stop on or against a burning block
+            if (HotTouch(x, y) || SpikeNear(x, y)) return false; // never stop on or against a burning block or spikes
             bool wet = BodyHas(x, y, TileCache.Liquid);
             if (!_swim && wet && _trackBreath && HeadWet(x, y)) return false;
             return (HasSupport(x, y) && !EndsOnLiquid(x, y)) || (wet && _swim)
@@ -904,6 +909,11 @@ public static class Pathfinder
                 g += HotTouchPenalty;
                 if (idx >= 0 && g >= _nodes[idx].G) return;
             }
+            if (SpikeTouch(x, y))
+            {
+                g += SpikeTouchPenalty;
+                if (idx >= 0 && g >= _nodes[idx].G) return;
+            }
             if (!built && LavaUnderfoot(x, y))
             {
                 g += LavaUnderfootPenalty;
@@ -982,6 +992,28 @@ public static class Pathfinder
             if (memo >= 0) _edgeMemo[memo] |= (ushort)((hot ? 2 : 1) << 4);
             return hot;
         }
+
+        /// <summary>A body at (x, y) touches spikes: a floor tile, a tile beside the body or right over the head. Not the floor
+        /// corners (<see cref="SpikeNear"/>): a run or a take-off passes flush beside a strip with the hitbox 6 px clear of it
+        /// (before, explore paths dug under a spike strip they used to jump cleanly: engine 78-temple-corridor-*-explore).</summary>
+        private bool SpikeTouch(int x, int y)
+        {
+            int memo = -1;
+            if (_t.TryIndex(x, y, out int wi))
+            {
+                memo = wi;
+                int m = (_edgeMemo[wi] >> 10) & 3;
+                if (m != 0) return m == 2;
+            }
+            bool s = _t.Spike(x, y + 1) || _t.Spike(x + 1, y + 1) || _t.Spike(x, y - 3) || _t.Spike(x + 1, y - 3);
+            for (int r = y - 2; r <= y && !s; r++) s = _t.Spike(x - 1, r) || _t.Spike(x + 2, r);
+            if (memo >= 0) _edgeMemo[memo] |= (ushort)((s ? 2 : 1) << 10);
+            return s;
+        }
+
+        /// <summary><see cref="SpikeTouch"/> or a floor corner on spikes: no walk stops there (the hitbox stops a few
+        /// pixels off the stand's middle).</summary>
+        private bool SpikeNear(int x, int y) => SpikeTouch(x, y) || _t.Spike(x - 1, y + 1) || _t.Spike(x + 2, y + 1);
 
         /// <summary>A jump or fall from (px, py) to (x, y) passes low over a hot block: one lies in the take-off or the
         /// landing floor row (or between them) under the columns the flight crosses. The planner only checks where a
@@ -2745,7 +2777,7 @@ public static class Pathfinder
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly bool _wetStart;
         private readonly ushort[] _f;
-        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid, 8 = falling block.</summary>
+        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid, 8 = falling block, 16 = spikes (<see cref="Gather.HotRisk.IsSpike"/> but not cactus or thorns: those are cut through).</summary>
         private readonly byte[] _extra;
         /// <summary>A cobweb was classified (<see cref="Web"/> can only be true then).</summary>
         public bool AnyWeb { get; private set; }
@@ -2792,6 +2824,14 @@ public static class Pathfinder
             if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Falling;
             if (_f[i] == 0) F(x, y);
             return (_extra[i] & 8) != 0;
+        }
+
+        /// <summary>Spikes (<see cref="Gather.HotRisk.IsSpike"/>, not cactus or thorns). Cached like <see cref="Hot"/>.</summary>
+        public bool Spike(int x, int y)
+        {
+            if (!TryIndex(x, y, out int i)) return _g.Get(x, y) is var t && Gather.HotRisk.IsSpike(t) && !t.Cactus && !t.Thorns;
+            if (_f[i] == 0) F(x, y);
+            return (_extra[i] & 16) != 0;
         }
 
         public bool Hot(int x, int y)
@@ -2927,7 +2967,7 @@ public static class Pathfinder
             {
                 var t = _g.Get(x, y);
                 _f[i] = b = Classify(t, x, y);
-                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0) | (t.Falling ? 8 : 0));
+                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0) | (t.Falling ? 8 : 0) | (Gather.HotRisk.IsSpike(t) && !t.Cactus && !t.Thorns ? 16 : 0));
                 if (t.Web) AnyWeb = true;
                 if (t.Hot) AnyHot = true;
             }

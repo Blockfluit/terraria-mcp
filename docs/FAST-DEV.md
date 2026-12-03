@@ -403,6 +403,10 @@ surfacing 10-30 s, explore 2/3 dead; after: 9/9 pass: out of the honey onto a pl
 `253-explosives-plate-corridor-move-to` (instance 0: "degloved by Explosives" in jungle caves): move_to right and back
 past a known plate wired to Explosives buried 6 below (worldgen layout); the 20 px hitbox reaches 4 px into the column
 right of the 2-tile body, so the planner keeps that column clear of plates. Before 4/4 blown up (or dead), after 3/3 pass.
+`259-temple-spike-floor-*` (instance 0: routes crossed temple Wooden Spike floors, the step-off reflex fired and the walk
+went straight back on, ~225 life at one strip): move_to past two spike strips in a temple corridor floor with platforms in
+the bag (`-platforms`), with a tunnel under each (`-detour`) or nothing to build with (`-crossing`). The planner now costs
+every stand touching spikes (floor, floor corners, beside, head: SpikeTouchPenalty) and never ends on them. Before: platforms 3/3 dead (~540 damage: stood beside the strip to build); after 9/9 pass with 0 damage.
 `37-shaft-wet-cavern-*` (instance 0: explore down 500 gave up 6 times in caverns full of small pools, "liquid below …
 would flood the hole", "liquid … next to the stand", "a shaft there failed before"): explore down 60 must succeed
 without drowning from a platform over a 10-wide pool with small pools all around (`-platform-pool`), from a narrow pocket
