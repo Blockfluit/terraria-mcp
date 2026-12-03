@@ -50,31 +50,56 @@ ITEMS = [{"name": "Hallowed Repeater"}, {"name": "Wooden Arrow", "count": 3100},
          {"name": "Greater Healing Potion", "count": 12}, {"name": "Healing Potion", "count": 100},
          {"name": "Ironskin Potion", "count": 2}, {"name": "Regeneration Potion", "count": 2},
          {"name": "Swiftness Potion", "count": 2}, {"name": "Archery Potion", "count": 2},
-         {"name": "Lihzahrd Power Cell", "count": 1}, {"name": "Pickaxe Axe"}]
+         {"name": "Lihzahrd Power Cell", "count": 1}, {"name": "Magic Mirror"}, {"name": "Pickaxe Axe"}]
 DRINK = ["Ironskin Potion", "Regeneration Potion", "Swiftness Potion", "Archery Potion"]
 
 
-def steps(arrow="Unholy Arrow", strategy="auto", climb=(1, -ROW - 1), via=None, **extra):
+def steps(arrow="Unholy Arrow", strategy="auto", climb=(1, -ROW - 1), via=None, reflexes=None, settle=0, **extra):
     a = {"target": "boss", "weapon": "Hallowed Repeater", "ammo": arrow, "strategy": strategy,
          "target_part": "hands_first", "keep_distance": 28, "heal_below": 0.6, "retreat_below": 0,
          "arena": {"x1": 14, "x2": W - 3}} | extra
     walk = ([{"method": "move_to", "params": {"x": via[0], "y": via[1]}, "timeout_s": 15, "may_fail": True}] if via else []) \
         + [{"method": "move_to", "params": {"x": climb[0], "y": climb[1]}, "timeout_s": 25, "may_fail": True}]
-    return [{"method": "use_item", "params": {"item": d}, "timeout_s": 5} for d in DRINK] + [
+    pre = [{"method": "set_reflexes", "params": reflexes}] if reflexes else []
+    wait = [{"await": "time", "timeout_s": settle}] if settle else []
+    return pre + [{"method": "use_item", "params": {"item": d}, "timeout_s": 5} for d in DRINK] + [
         {"method": "collect", "params": {"x": ALTAR_X, "y": -1, "allow_boss_summon": True}, "timeout_s": 20,
          "stop_unless_succeeded": True},
-        {"await": "boss_visible", "timeout_s": 20},
+        {"await": "boss_visible", "timeout_s": 20}] + wait + [
         {"method": "set_reflexes", "params": {"auto_defend": False}}] + walk + [
         {"method": "set_reflexes", "params": {"auto_defend": True}},
         {"method": "attack", "params": a, "run_s": 600, "stop_when_done": True}]
 
 
+def plan_steps():
+    """R2 as one run_plan (no thinking pause on the floor between the summon and the climb)."""
+    s = steps(climb=(48, -ROW - 1), reflexes=FIGHT, arena={"x1": 22, "x2": W - 3})
+    pre, rest = s[:5], s[5:]                       # set_reflexes + 4 drinks | collect ... attack
+    plan = [{"method": st["method"], "params": st["params"]} for st in rest if "method" in st]
+    plan.insert(1, {"method": "wait", "params": {"seconds": 2}})
+    return pre + [{"method": "run_plan", "params": {"steps": plan}, "run_s": 600, "stop_when_done": True}]
+
+
+REAL = {"auto_defend": True, "quick_heal_threshold": 0.6, "emergency_item": "Magic Mirror", "emergency_below": 0.3}
+FIGHT = REAL | {"emergency_item": ""}
 VARIANTS = [
     ("(A) Unholy, auto hands_first, keep 28, straight move_to the ladder top", steps()),
     ("(B) Wooden, auto hands_first, keep 28", steps("Wooden Arrow")),
     ("(C) Unholy, walk the floor to the ladder foot (x6410) first, then move_to the ladder top", steps(via=(4, -1))),
     # Golem's body reached the row in phase 2 when the fight was cornered at x1 = 14 (it hops the ladder's platforms).
     ("(D) as C, arena x1 = 22 (x6428), farther from the ladder", steps(via=(4, -1), arena={"x1": 22, "x2": W - 3})),
+    # 2026-12-03 instance 0 lost the floor window (~260 life, Golem landed on the bot) and Mirrored out at 139 life:
+    # the real reflexes (Magic Mirror at 0.3 + the "2 biggest hits" rule) and openings that leave the floor at once.
+    ("(R0) D with the real reflexes (quick heal 0.6, Magic Mirror at 0.3)", steps(via=(4, -1), reflexes=REAL,
+                                                                                  arena={"x1": 22, "x2": W - 3})),
+    ("(R1) fly straight up east of the altar onto the row (x6454), emergency item cleared", steps(
+        climb=(48, -ROW - 1), reflexes=FIGHT, arena={"x1": 22, "x2": W - 3})),
+    ("(R2) R1 with Golem left 2 s to land first", steps(climb=(48, -ROW - 1), reflexes=FIGHT, settle=2,
+                                                       arena={"x1": 22, "x2": W - 3})),
+    ("(R4) R2 with the Magic Mirror at 0.3 kept", steps(climb=(48, -ROW - 1), reflexes=REAL, settle=2,
+                                                       arena={"x1": 22, "x2": W - 3})),
+    ("(R5) R2 sent as the player will: one run_plan from the summon to the attack", plan_steps()),
+    ("(R3) R1 with the Magic Mirror at 0.3 kept", steps(climb=(48, -ROW - 1), reflexes=REAL, arena={"x1": 22, "x2": W - 3})),
 ]
 
 scenario = {
