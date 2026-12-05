@@ -192,6 +192,8 @@ client anyway, which is what a test instance with `render off` is.
   rescue reflex.
 - `wear: ["Titanium Mask", "Titanium Breastplate", "Titanium Leggings", "Hermes Boots"]`: armour into the armour
   slots by piece, accessories in order after them; every other equipment slot is emptied (`wear: []` strips all).
+  `"Hermes Boots@Warding"` wears it with that modifier (refused if vanilla's `Item.Prefix` won't give it; wings take
+  Warding).
 - `downed_plantera` / `downed_golem: true|false`: the world's defeated flags (the Lihzahrd Altar and Door need Plantera
   dead; the runner resets them after a scenario that set them). place_tiles: `wire: true` (red wire on the entry's cells,
   or alone: only wire), `Traps` with `style` 0-4 (dart, super dart, flame, spiky ball, spear) and `dir: left|right`,

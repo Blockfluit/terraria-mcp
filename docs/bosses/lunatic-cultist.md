@@ -11,8 +11,9 @@ is written down.
 ## TL;DR
 
 - **Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Plan with the real kit](#plan-with-the-real-kit-2026-12).**
-  With the "laps" movement (round 2): the **reachable kit** (+ Wrath, Endurance, Heart Lantern, Campfire) wins **14 of
-  20 (70%)**; the kit alone 7 of 19. The rest of this TL;DR is the older Shroomite / Venus Magnum kit.
+  **Plan: the reachable kit (+ Wrath, Endurance, Heart Lantern, Campfire) with all 5 accessories reforged to Warding
+  (wings too): 19 of 20** (round 3). The kit without Warding wins 14 of 20; the bare kit 7 of 19. The rest of this
+  TL;DR is the older Shroomite / Venus Magnum kit.
 - **Kill the devotees, then fight on open flat ground.** The Cultist rises from the tablet when the last Lunatic
   Devotee dies. Every run here was won on a plain 320-wide floor in the open sky, no platforms.
 - **Best kit: 3 of 3 kills in ~115 s, 0-1 potion.**
@@ -123,6 +124,29 @@ px/tick) are still most of the hits. The fight takes ~25 s longer: the shots lan
 the orb toward where the player was; a jump as one closes in), and for the homing Fireballs (a sharp turn when one is
 close). Tactics stay the same as below. Expect about 1.4 tries with the reachable kit.
 
+### Round 3 (2026-12-05): Warding; the arc dodge tried
+
+**Warding** is +4 defense per accessory, reforged at the Goblin Tinkerer. Vanilla 1.4.4 lets wings take it too:
+`Item.Prefix` accepted Warding Harpy Wings, and the defense went from 44 to 64 with all five. Classic has 5 accessory
+slots, so the Titan Glove doesn't fit and stays off. Everything else is as in round 2: the reachable kit, Unholy
+Arrows, `auto`, laps, emergency item cleared.
+
+| Variant | Runs | Kills | Kill s | Damage taken | Hits | Greater potions |
+|---|---|---|---|---|---|---|
+| **(Y) reachable kit + Warding on all 5 accessories, wings too (+20 defense)** | **20** | **19 (95%)** | 163 | ~850 | 24 | 1.8 |
+| (X) reachable kit + Warding on the 4 non-wing accessories (+16) | 17 | 15 (88%) | 162 | ~830 | 22 | 1.6 |
+| (W) reachable kit, no Warding | 9 | 6 | 170 | ~1090 | 24 | 2.1 |
+| (A) real kit alone | 10 | 4 | 177 | ~1030 | 21 | 2.0 |
+
+These rows pool two builds: one with the arc dodge below, and the shipped one without it. On the shipped build alone,
+Y won 10 of 10 and X 8 of 9. The Warding kits take ~200 less damage a fight: 23 hits at ~9 less damage each.
+
+**The arc dodge was tried and taken out.** It forecast each Lightning Orb Arc fairly, along its zigzag line: from the
+visible orb, or from where the bolt was first seen, at its measured mean speed, with a 1.25-tile half-size. Homing
+Fireballs within 12 tiles were forecast as coming straight at the player. Arc hits stayed at ~11-14 a fight and
+Fireball hits at ~7-10, and the win rates matched the build without it (W 6 of 9, A 4 of 10). The bolts come too fast
+to dodge with the controls the forecast can use (~1.5 tiles/tick). The code is not in the branch.
+
 ### When the devotees appear (wiki, 1.4.4.9 `CheckRitual`)
 
 Hardmode with Skeletron and Golem down, no boss alive and no event running (invasion, Blood Moon and the like), and
@@ -136,7 +160,8 @@ for the same reason.
 
 ### The calls for instance 0
 
-Before: get the three fished potions (`fish`). Wrath needs an Ebonkoi (Corruption water) + Deathweed. Endurance needs
+Before: **reforge all 5 accessories to Warding** at the Goblin Tinkerer (wings too; the Harpy Wings take it). Get the
+fished potions (`fish`). Wrath needs an Ebonkoi (Corruption water) + Deathweed. Endurance needs
 an Armored Cavefish (underground/cavern water) + Blinkroot. Lifeforce needs a Prismite (Hallow water) + Moonglow +
 Shiverthorn. Craft a Heart Lantern (Life Crystal + Chain) and a Campfire. Life 500/500 by waiting, not by a potion.
 Approach from >75 tiles away by day and check `get_entities` for the Mysterious Tablet and Lunatic Devotees from ~40
@@ -164,7 +189,7 @@ set_reflexes {"emergency_item": "Magic Mirror", "emergency_below": 0.3}
 - If the boss attack is refused (`no boss is alive`, it is still rising), repeat it after a second.
 - Its death starts the Lunar Events at once ([lunar-pillars.md](lunar-pillars.md)). A loss is a death (softcore:
   coins drop there). The devotees return after the delay.
-- Round 2 (laps): the reachable kit wins ~70%, and the kit alone ~37%.
+- Round 3: with Warding on all 5 accessories the reachable kit wins 19 of 20; without Warding 14 of 20.
 
 **Next lever (round 1's wording; see round 2):** the hits. Lightning Orb Arcs and Fireballs are ~15 of ~21 per fight, so a better
 dodge of those (or a Core fix) would pay more than any arrow. The older measured kit (Shroomite, Venus Magnum or
