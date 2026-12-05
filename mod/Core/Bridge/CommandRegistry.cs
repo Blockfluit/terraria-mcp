@@ -111,6 +111,16 @@ public static class Params
         : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i) ? i.ToString(System.Globalization.CultureInfo.InvariantCulture)
         : throw Wrong(name, "an item name or a slot number");
 
+    /// <summary>Refuses keys the command doesn't know (a misspelled key would otherwise be ignored silently and the
+    /// reply would show the old value as if it had been set).</summary>
+    public static void RejectUnknown(JsonElement p, params string[] known)
+    {
+        if (p.ValueKind != JsonValueKind.Object) return;
+        var bad = p.EnumerateObject().Select(o => o.Name).Where(n => !known.Contains(n)).ToArray();
+        if (bad.Length > 0)
+            throw new CommandError("bad_params", $"unknown param(s) {string.Join(", ", bad)}; known: {string.Join(", ", known)}");
+    }
+
     public static string? StringOrNull(JsonElement p, string name) =>
         !TryGet(p, name, out var v) ? null
         : v.ValueKind == JsonValueKind.String ? v.GetString()

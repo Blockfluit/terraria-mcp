@@ -61,6 +61,11 @@ public sealed class ReforgeTask : IGameTask<GameCtx>
     {
         var p = ctx.Player;
         var npc = Main.npc[_npc];
+        if (ReforgeRules.AlreadyWanted(PrefixName(_item), _until) is { } done)
+        {
+            Result = new ReforgeResult(_npcName, _item.Name, PrefixName(_item), new List<ReforgeRoll>(), CoinMath.Format(0), done);
+            return Finish(ctx, GameTaskStatus.Succeeded, $"no reforge: {_item.Name} is {done}");
+        }
         if (!npc.active || npc.type != _type) return Finish(ctx, GameTaskStatus.Failed, $"{_npcName} is gone");
         if (NpcApproach.InRange(p, npc))
         {

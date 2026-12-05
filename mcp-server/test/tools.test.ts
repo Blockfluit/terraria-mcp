@@ -497,6 +497,15 @@ describe("registerTools", () => {
     for (const prop of ["weapon", "ammo", "strategy", "keep_distance", "fallback"]) expect(tool.inputSchema.properties).toHaveProperty(prop);
   });
 
+  it("refuses an unknown or misspelled key instead of dropping it silently", async () => {
+    const conn = new FakeConn(() => ({ quickHealThreshold: 0.35 }));
+    const client = await setup(conn);
+    const bad = await call(client, "set_reflexes", { quick_heal: 0.5, emergency_item: "Magic Mirror" });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain("quick_heal");
+    expect(conn.calls).toEqual([]);
+  });
+
   it("set_reflexes forwards the auto-defend weapon and ammo", async () => {
     const conn = new FakeConn(() => ({ autoDefend: true, weapon: "Wooden Bow", ammo: "auto" }));
     const client = await setup(conn);

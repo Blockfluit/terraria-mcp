@@ -17,4 +17,9 @@ public static class ReforgeRules
     /// <summary>Is <paramref name="prefix"/> one of the wanted ones (trimmed, case-insensitive)?</summary>
     public static bool Wanted(string prefix, IEnumerable<string> until) =>
         until.Any(u => string.Equals(u.Trim(), prefix, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>"already &lt;prefix&gt;" when the current prefix is already one of <paramref name="until"/> (no roll
+    /// needed), else null. Without an until list every call rolls once.</summary>
+    public static string? AlreadyWanted(string prefix, IReadOnlyCollection<string> until) =>
+        until.Count > 0 && Wanted(prefix, until) ? $"already {prefix}" : null;
 }

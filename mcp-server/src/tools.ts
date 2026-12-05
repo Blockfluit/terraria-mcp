@@ -1790,6 +1790,8 @@ const TOOLS: ToolDef[] = [
       "Reforge an item at the Goblin Tinkerer with real clicks: walks within talk range (as talk_to_npc), opens his chat, presses Reforge, puts the item in the reforge slot, clicks the reforge button and puts the item back where it was (its inventory slot or accessory slot). " +
       "Without until: one reforge. " +
       "With until (needs max_cost_gold): reforges again until the prefix is one of them, the budget is spent or the money runs out. " +
+      "An item that already has one of them is not rolled (stopped \"already <prefix>\", spent 0). " +
+      "A name matching an equipped accessory reforges that one, a pack copy only when none is worn. " +
       "Price (vanilla): a third of the item's value, -20% with a Discount Card, times his happiness. " +
       "Good prefixes: accessories Warding (+4 defense), Menacing (+4% damage), Lucky (+4% crit), Quick (+4% speed); " +
       "ranged Unreal, magic Mythical, melee Legendary (Godly for those that can't), summon Ruthless. " +
@@ -2222,7 +2224,8 @@ export function registerTools(server: McpServer, conn: ModClient): void {
       def.name,
       {
         description: def.description + (def.compact ? COMPACT_DOC : ""),
-        inputSchema: def.shape ?? {},
+        // strict: an unknown or misspelled key is refused instead of dropped silently (the reply would show the old value).
+        inputSchema: z.object(def.shape ?? {}).strict(),
         annotations: def.readOnly ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false },
       },
       async (args: Record<string, unknown>) => {

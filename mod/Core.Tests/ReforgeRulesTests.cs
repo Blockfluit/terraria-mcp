@@ -19,4 +19,12 @@ public class ReforgeRulesTests
         Assert.True(ReforgeRules.Wanted("Warding", new[] { " warding ", "Menacing" }));
         Assert.False(ReforgeRules.Wanted("Armored", new[] { "Warding" }));
     }
+
+    [Fact]
+    public void AlreadyWanted_StopsBeforeRollingAWantedPrefix()
+    {
+        Assert.Equal("already Armored", ReforgeRules.AlreadyWanted("Armored", new[] { "Warding", "Armored" }));
+        Assert.Null(ReforgeRules.AlreadyWanted("Armored", new[] { "Warding" }));
+        Assert.Null(ReforgeRules.AlreadyWanted("Armored", System.Array.Empty<string>()));
+    }
 }
