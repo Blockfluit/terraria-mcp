@@ -1600,6 +1600,9 @@ rule below cost time or a life once. Read this before every play session, togeth
   emergency item set, the reflex Recalls you out when no heal can work and the next hits could kill, which ends the fight.
 - Never raise `keep_distance` against the Wall of Flesh; never melee it. Follow `docs/bosses/*.md` "plan" sections.
 - Summon, then `attack` at once (it waits for the boss to arrive).
+- Lunatic Cultist: the devotees only spawn while nobody is within ~72 tiles of the Dungeon entrance (any time of
+  day): wait away from it, not at it. Walk up with `auto_defend` off (it stalls on the harmless devotees), then
+  `attack target "all"` (see lunatic-cultist.md "Plan with the real kit"). Never Chlorophyte Arrows there.
 - If a named ammo runs out, the attack ends while the boss lives: start the next attack (e.g. Musket) immediately.
 
 ## Hazards (each one killed the bot once)
