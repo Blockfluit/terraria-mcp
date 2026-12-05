@@ -1,0 +1,81 @@
+{
+ "name": "reforge: the WORN Band of Regeneration (Armored) over a spare copy in the pack, until Warding/Armored: no roll",
+ "why": "real play: reforge picked the pack copy instead of the equipped one, and rolled away a prefix already in until (35 gold)",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Gold Coin",
+    "count": 30
+   },
+   {
+    "name": "Band of Regeneration"
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Goblin Tinkerer",
+    "x": 10,
+    "y": -1
+   }
+  ],
+  "despawn": [
+   "Goblin Tinkerer",
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false,
+  "wear": [
+   "Band of Regeneration@Armored"
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "reforge",
+   "params": {
+    "item": "Band of Regeneration",
+    "until": [
+     "Warding",
+     "Armored"
+    ],
+    "max_cost_gold": 20
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "reason_contains": "is already Armored"
+ },
+ "print_result": true
+}

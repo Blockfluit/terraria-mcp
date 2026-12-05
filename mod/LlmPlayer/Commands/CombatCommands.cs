@@ -113,6 +113,8 @@ public static class CombatCommands
         CommandRouter.Register("set_reflexes", p =>
         {
             // Validate everything before changing anything.
+            Params.RejectUnknown(p, "auto_defend", "quick_heal_threshold", "emergency_item", "emergency_below", "pause_when_idle", "weapon", "ammo",
+                "fallback_weapon", "platform_reserve", "reserve_ammo", "trash_when_full", "auto_pickup", "on_respawn");
             var pl = Main.LocalPlayer;
             bool hasWeapon = Params.Has(p, "weapon"), hasAmmo = Params.Has(p, "ammo");
             var defWeapon = hasWeapon ? ResolveWeapon(pl, p) : Reflexes.DefendWeapon;

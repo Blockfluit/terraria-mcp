@@ -79,9 +79,11 @@ public static class NpcCommands
         {
             var pl = Main.LocalPlayer;
             string query = Params.String(p, "item").Trim();
-            Item? item = null;
-            try { item = pl.inventory[ItemLookup.FindSlot(pl, query)]; }
-            catch (CommandError) { item = pl.armor.Skip(3).Take(7).FirstOrDefault(a => !a.IsAir && string.Equals(a.Name, query, StringComparison.OrdinalIgnoreCase)); }
+            // The equipped accessory first: a spare copy in the pack is reforged only when none is worn.
+            Item? item = pl.armor.Skip(3).Take(7).FirstOrDefault(a => !a.IsAir && string.Equals(a.Name, query, StringComparison.OrdinalIgnoreCase));
+            if (item == null)
+                try { item = pl.inventory[ItemLookup.FindSlot(pl, query)]; }
+                catch (CommandError) { }
             if (item == null) throw new CommandError(ErrorCodes.MissingItem, $"no '{query}' in the inventory or accessory slots");
             if (!item.Prefix(-3)) throw new CommandError(ErrorCodes.BadParams, $"{item.Name} can't be reforged (only weapons, tools and accessories can)");
             string[] until = Params.Has(p, "until")

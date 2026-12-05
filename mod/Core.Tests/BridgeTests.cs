@@ -136,6 +136,14 @@ public class CommandRegistryTests
     }
 
     [Fact]
+    public void RejectUnknown_NamesTheStrayKey()
+    {
+        Params.RejectUnknown(P("{\"a\":1}"), "a", "b");
+        var e = Assert.Throws<CommandError>(() => Params.RejectUnknown(P("{\"a\":1,\"quick_heal\":0.5}"), "a", "b"));
+        Assert.Contains("quick_heal", e.Message);
+    }
+
+    [Fact]
     public void OptionalParams_UseDefaults()
     {
         var p = P("{\"b\":false,\"s\":\"hi\",\"f\":0.5}");
