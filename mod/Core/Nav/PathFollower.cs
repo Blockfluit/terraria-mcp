@@ -2049,7 +2049,8 @@ public sealed class PathFollower
             {
                 var below = new TilePoint(bx, p.Y + 1);
                 var t = grid.Get(below);
-                if (t.IsStandable || t.Kind == TileKind.Unknown || IsPlannedWork(below, MoveKind.BuildPlatform, i)
+                // (Spikes hold the body too: the planner crosses them at a cost when there is no other way.)
+                if (t.IsStandable || t.Kind == TileKind.Unknown || Gather.HotRisk.IsSpike(t) && !t.Thorns && !t.Cactus || IsPlannedWork(below, MoveKind.BuildPlatform, i)
                     || ((_waterWalk || _lavaWalk) && LiquidWalk.IsSurface(grid, bx, p.Y + 1, _waterWalk, _lavaWalk))
                     || IsPlannedWork(below, MoveKind.BuildDown, i))
                     supported = true;

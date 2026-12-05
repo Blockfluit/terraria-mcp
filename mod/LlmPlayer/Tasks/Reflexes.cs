@@ -1662,7 +1662,7 @@ public static partial class Reflexes
 
     private static readonly BurnReflex Burn = new();
     private static MoveToTask? _burnWalk;
-    private static bool _burnWalkOk, _burnLavaGrid, _burnLanding;
+    private static bool _burnWalkOk, _burnLavaGrid, _burnLanding, _burnSpikes;
     private static int _burnLandTicks;
     private static (bool Near, uint Tick) _waterNear;
     private static readonly List<uint> _burnStarts = new();
@@ -1797,6 +1797,10 @@ public static partial class Reflexes
             // The same while auto-defend has a target it can hit: taking the controls for seconds lets the attackers hit freely.
             bool fighting = d.Cause == BurnCause.HotBlock
                 && (PhaseOf(task) == TaskPhase.Busy || (_scanTick == Main.GameUpdateCount && _scanView.Target != null));
+            // Not on spikes: a hit every immunity window (~440 life in 17 s held on a temple spike in instance 0), so any
+            // stand in BurnStandRadius beats fighting on.
+            _burnSpikes = spikes;
+            if (spikes) fighting = false;
             if (fighting && !(HotRisk.Nearest(stands, here) is { } close && Math.Abs(close.X - here.X) + Math.Abs(close.Y - here.Y) <= FightStepOffTiles))
                 stands.Clear();
             else if (d.Cause == BurnCause.HotBlock && HeldItemLease.BuildItemCount(p) > 0
@@ -1862,7 +1866,7 @@ public static partial class Reflexes
         // A fight began (or its enemies came into view) while the walk runs and its goal isn't close: hand back to the
         // fight (see the start rule). Seen in the engine: the hop started a moment before the attackers were targeted,
         // then took 5-11 hits without an answer.
-        if (Burn.Cause == BurnCause.HotBlock && !d.Start
+        if (Burn.Cause == BurnCause.HotBlock && !d.Start && !_burnSpikes
             && (PhaseOf(task) == TaskPhase.Busy || (_scanTick == Main.GameUpdateCount && _scanView.Target != null)))
         {
             var g0 = new Observe.GameTileGrid(p);
