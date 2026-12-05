@@ -101,7 +101,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-68 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+69 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -129,6 +129,7 @@ The index below is generated; do not edit between the markers.
 | [`get_boss_info`](MCP-tools.md#get_boss_info) | read-only | Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated). |
 | [`get_playbook`](MCP-tools.md#get_playbook) | read-only | Playbooks for multi-step jobs (e.g. hellevator): how players do it and the decision procedure with the tools. |
 | [`get_metrics`](MCP-tools.md#get_metrics) | read-only | Your own play efficiency per task kind (slowdowns, stops, route switches, attack uptime, dodges, dead swings, drops left) with flags for the worst. |
+| [`save_game`](MCP-tools.md#save_game) | action | Save player, map and world now (background); the mod also saves after boss kills and every 10 minutes. |
 
 **Tasks**
 

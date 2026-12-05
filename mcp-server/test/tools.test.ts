@@ -55,7 +55,7 @@ describe("registerTools", () => {
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
-        "build_house", "check_housing", "shelter", "check_biome", "check_bridge", "plant", "get_metrics",
+        "build_house", "check_housing", "shelter", "check_biome", "check_bridge", "plant", "get_metrics", "save_game",
         "dig_column", "clear_column", "drain", "get_playbook", "fish",
         "run_plan", "edit_plan", "cancel_plan", "resume_plan", "get_plan",
       ].sort(),
@@ -1011,6 +1011,14 @@ describe("registerTools", () => {
         { method: "get_metrics", params: { window: "10m", reset: true } },
         { method: "get_metrics", params: {} },
       ]);
+    });
+
+    it("save_game forwards to the mod with no params", async () => {
+      const conn = new FakeConn(() => ({ started: true, lastSave: { saving: true } }));
+      const client = await setup(conn);
+      const res = await call(client, "save_game", {});
+      expect(JSON.parse(res.content[0].text).started).toBe(true);
+      expect(conn.calls).toEqual([{ method: "save_game", params: {} }]);
     });
 
     it("plant starts a task, bounds the area and forwards spacing/max", async () => {

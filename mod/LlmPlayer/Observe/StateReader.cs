@@ -104,6 +104,8 @@ public static class StateReader
         if (p.HasItem(ItemID.GuideVoodooDoll)) state["GuideAlive"] = NPC.AnyNPCs(NPCID.Guide);
         // Auto-defend's chosen ammo running low / out (it never fires other ammo by itself).
         if (LlmPlayer.Tasks.Reflexes.StatusView() is { } defend) state["AutoDefend"] = defend;
+        // The last save of the world / player / map (autosave after a boss kill, every 10 min, or save_game).
+        state["LastSave"] = LlmPlayer.Safety.Autosave.View();
         state["Driver"] = LlmPlayer.Control.ControlState.Driver.WireName();
         if (task) using (Perf.Measure("state.task")) state["Task"] = LlmPlayer.Tasks.TaskHost.CurrentReport;
         if (recentEvents) state["RecentEvents"] = RecentEvents.Log.Drain();

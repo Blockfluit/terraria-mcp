@@ -170,7 +170,8 @@ const TOOLS: ToolDef[] = [
     name: "get_state",
     description:
       "Player status: position {x,y}, life/mana/defense, buffs, held item, freeSlots (empty main inventory slots of 50; " +
-      "at 0 new items that don't stack are left on the ground), time of day, biome, depth layer, spawn point, driver, current task and recent events (damage, kills, pickups, deaths; " +
+      "at 0 new items that don't stack are left on the ground), time of day, biome, depth layer, spawn point, driver, lastSave {saving, at, agoS, reason, saved, seconds, error} (the last save of player, map and world this session: autosaved right after a boss/event kill and every 10 minutes, " +
+      "or save_game), current task and recent events (damage, kills, pickups, deaths; " +
       "drained by each get_state). Optional fields, present only when relevant: fireImmunity {hotBlocks, lava, lavaCharmSeconds?, burning?, onFire?, note?} (in the Underworld, with any such immunity, or while burning: hotBlocks = immune to the Burning debuff of Hellstone / Meteorite (Obsidian Skull and upgrades, " +
       "Obsidian Skin buff), lava = immune to lava (Obsidian Skin buff); " +
       "decide with it whether to drink the potion before mining Hellstone), lavaImmune {secondsLeft, inLava, note} (while lava-immune: the buff's time left; " +
@@ -402,6 +403,15 @@ const TOOLS: ToolDef[] = [
       reset: z.boolean().optional().describe("Clear the counters after this read"),
     },
     readOnly: true,
+  },
+  {
+    name: "save_game",
+    description:
+      "Save the player, its map and the world now, in the background, as the game's own Save & Exit does (without exiting). " +
+      "The mod also saves by itself right after a boss or event is beaten and every 10 minutes of play with no boss alive. " +
+      "Returns {started, note, lastSave}; started false = a save is already running (try again in a few seconds). " +
+      "get_state lastSave shows when the save finished and what it saved.",
+    shape: {},
   },
 
   // Tasks
