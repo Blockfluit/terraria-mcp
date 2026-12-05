@@ -1421,7 +1421,7 @@ lives in town.
 Slush Block, Ash Block, Sand Block (unless making glass), Sandstone Block, Hardened Sand Block, Ebonstone Block, Clay
 Block, Cobweb, Gel (unless you craft torches), Vine, Rotten Chunk (unless a summon needs it), Copper/Tin/Lead/Iron ore
 once you have better bars, banners, Tombstones, Wooden Arrow over 999.
-Never list: ores and bars you still craft with, Hallowed/Soul items, potions, herbs and seeds, boss summons, Life
+Never list: ores and bars you still craft with (Iron/Lead: chests need 2 bars each), Cobweb (Dangersense), Solar Tablet Fragments (Solar Tablet), Hallowed/Soul items, potions, herbs and seeds, boss summons, Life
 Fruit, the Guide Voodoo Doll. Digging tasks already trash freshly dug junk once only 2 slots are left.
 
 ## When the pack is full anyway
