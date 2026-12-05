@@ -114,6 +114,20 @@ public class PlayMetricsTests
     }
 
     [Fact]
+    public void LeftRightReversalsInTheAirAreFlagged()
+    {
+        // 2 s airborne on a path: pressing Left and Right on alternate ticks (the sprite flutters) vs one steady key.
+        var bad = new PlayMetrics();
+        Run(bad, 120, i => Walk() with { VelY = -5f, Flat = false, MoveKey = i % 2 == 0 ? 1 : -1 });
+        Assert.Equal(119, bad.Get("move_to", Metric.AirFlips));
+        Assert.Contains(bad.Report().Flags, f => f.Contains("Left/Right reversals"));
+        var ok = new PlayMetrics();
+        Run(ok, 120, i => Walk() with { VelY = -5f, Flat = false, MoveKey = i < 100 ? 1 : 0 });
+        Assert.Equal(0, ok.Get("move_to", Metric.AirFlips));
+        Assert.Equal(120, ok.Get("move_to", Metric.AirTicks));
+    }
+
+    [Fact]
     public void AttackWalkingPastAHittableGoblinShowsLowUptime()
     {
         var m = new PlayMetrics();

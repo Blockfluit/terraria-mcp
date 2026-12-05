@@ -84,6 +84,17 @@ movement are not modelled (they are treated like standard wings).
   A walk's winged jump with no clear crossing level (`FlyLevel` 0: a crooked way up, a roof over the source) used to
   hold the key while rising up to the platform ceiling (instance 0, jungle: "move_to: 10 jumps climbed more than 6
   tiles"); it now climbs at most two rows over the higher end.
+- **Air steering** (user: "if it flies straight up it goes from left to right very fast"): the landing steering
+  (`WindowKey`) was bang-bang on the braking-distance limit, so on the limit it pressed Left and Right on alternate
+  ticks (every press turns the sprite). It now coasts (no key: vanilla's air drag, half of RunSlowdown) while the speed
+  is at most 0.3 px/tick over the limit (`AirCoastBand`; over it, as the planned brake 0.2 is under the real 0.28), and
+  skips a brake inside the window when coasting still stops in it: braking alternates with coasting, not with the other
+  key. Play metric `airFlips` (flag at 2 per airborne second, 10+) counts the reversals. Measured (engine, 3 runs,
+  identical): `205` 264 → 74 reversals in 39 s airborne, full stops 10 → 9, move_to 67.3 → 68.5 s; `218` 50 → 8,
+  12.0 → 11.9 s; `270-fly-straight-*` (a 20-high cliff, 3- and 4-wide shafts 25 deep) 8 / 4 / 4 → 1 / 2 / 2, climb
+  times unchanged (2.0 / 2.5 / 2.4 s). Real-terrain fuzz (no wings) 33.9 → 29.2 full stops a minute; jungle sim (60
+  winged walks) reversals 2163 → 727, ticks 27781 → ~27400, full stops 118 → 131. A coast band under the limit cut
+  more reversals (`205` 60) but landed slower: fuzz 38.6 full stops a minute.
 - **Cloud in a Bottle** (measured): a jump pressed again in the air uses the extra jump first (−4.61 for 11 ticks), then
   the wings. A hover re-presses, so the first re-press of a flight is the cloud jump; the hover lets go the next tick
   (its apex is already above the level), a 1-2 tile bump. Harpy Wings: 130 flight ticks.

@@ -59,7 +59,7 @@ public class JungleFallJumpTests(ITestOutputHelper output)
         if (Environment.GetEnvironmentVariable("JUNGLE_WALKS") == null) return;
         var g = RealTerrainFuzzTests.Grid("jungle_falljump");
         MoveToSim.StopsAll = MoveToSim.PathTicksAll = MoveToSim.OvershootsAll = 0;
-        int flight = 0, platforms = 0;
+        int flight = 0, platforms = 0, air = 0, flips = 0, replans = 0, switches = 0, hurt = 0;
         lock (MoveToSim.StopCausesAll) MoveToSim.StopCausesAll.Clear();
         int arrived = 0, ticks = 0, n = 0;
         var only = Environment.GetEnvironmentVariable("JUNGLE_TRIP");
@@ -68,17 +68,25 @@ public class JungleFallJumpTests(ITestOutputHelper output)
             g = RealTerrainFuzzTests.Grid("jungle_falljump"); // the walks dig and build: each starts on the capture
             int s0 = MoveToSim.StopsAll;
             var sim = new MiniPhysics(g, a) { Platforms = 60, Blocks = 200, PickPower = 100, Flight = Phys.Flight };
-            var run = new MoveToSim(g, sim, b, Profile(), new PathOptions(), log: Environment.GetEnvironmentVariable("STOP_TRACE") != null ? output.WriteLine : null) { LogTicks = only != null || Environment.GetEnvironmentVariable("LOGALL") != null };
+            // JUNGLE_FOG=1: only what the player has seen (a 10-tile square around it, and the goal's), so the walks replan as they learn.
+            var fog = Environment.GetEnvironmentVariable("JUNGLE_FOG") != null ? new FogGrid(g, new bool[g.Width, g.Height]) : null;
+            fog?.Reveal(b); // the goal was seen
+            var run = new MoveToSim(g, sim, b, Profile(), new PathOptions(), log: Environment.GetEnvironmentVariable("STOP_TRACE") != null ? output.WriteLine : null, fog: fog) { LogTicks = only != null || Environment.GetEnvironmentVariable("LOGALL") != null };
             var o = run.Run(20000);
             n++;
             if (o == MoveOutcome.Arrived) { arrived++; ticks += sim.Ticks; }
             flight += sim.FlightTicks;
             platforms += 60 - sim.Platforms;
+            air += run.AirTicks;
+            flips += run.AirFlips;
+            replans += run.Replans;
+            switches += run.Switches;
             output.WriteLine($"({a.X + OX},{a.Y + OY}) -> ({b.X + OX},{b.Y + OY}): {o} {sim.Ticks} ticks, stops {MoveToSim.StopsAll - s0} {sim.Hurt}");
-            Assert.Null(sim.Hurt);
+            if (fog == null) Assert.Null(sim.Hurt);
+            else if (sim.Hurt != null) hurt++;
         }
         double perMin = MoveToSim.StopsAll * 3600.0 / Math.Max(1, MoveToSim.PathTicksAll);
-        output.WriteLine($"arrived {arrived}/{n} in {ticks} ticks; full stops {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {perMin:F1}/min; flight ticks {flight}, platforms {platforms}, overshoots {MoveToSim.OvershootsAll}; causes: "
+        output.WriteLine($"arrived {arrived}/{n} in {ticks} ticks; full stops {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {perMin:F1}/min; flight ticks {flight}, platforms {platforms}, overshoots {MoveToSim.OvershootsAll}, air flips {flips} in {air} air ticks, replans {replans}, switches {switches}, hurt {hurt}; causes: "
                          + string.Join(", ", MoveToSim.StopCausesAll.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
     }
 }

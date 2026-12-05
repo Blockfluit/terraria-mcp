@@ -201,6 +201,11 @@ public sealed class MoveToSim
         }
     }
 
+    private int _lastKey;
+    /// <summary>Left/Right reversals pressed while airborne (each turns the sprite), and ticks airborne.</summary>
+    public int AirFlips { get; private set; }
+    public int AirTicks { get; private set; }
+
     private float? _airFrom;
     private float _airPeak = float.MaxValue;
     /// <summary>Airborne stretches that rose more than 6 tiles above both takeoff and landing (all sims: OvershootsAll).</summary>
@@ -288,6 +293,15 @@ public sealed class MoveToSim
             if (o.Current is { } dc && _follower.StepFrom is { } df && (dc.Pos != _dbgCurPos)) { _dbgPrev = _dbgCur; _dbgCur = $"{dc.Kind}(d{Math.Sign(dc.Pos.X - df.X)},{Math.Clamp(dc.Pos.Y - df.Y, -3, 3)})"; _dbgCurPos = dc.Pos; }
             _prevAir = !k.OnGround;
             _prevSpeed = sp;
+        }
+        // Facing flips in the air: vanilla turns the sprite with every Left/Right press (user: "if it flies straight up
+        // it goes from left to right very fast").
+        int key = o.Intent.Left ? -1 : o.Intent.Right ? 1 : 0;
+        if (!k.OnGround) AirTicks++;
+        if (key != 0)
+        {
+            if (!k.OnGround && _lastKey != 0 && key != _lastKey) AirFlips++;
+            _lastKey = key;
         }
         Remember($"{_sim} | {o.Status} {o.Current?.Kind}{o.Current?.Pos} L{o.Intent.Left} R{o.Intent.Right} J{o.Intent.Jump}");
         switch (o.Status)

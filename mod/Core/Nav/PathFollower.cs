@@ -1863,8 +1863,19 @@ public sealed class PathFollower
         int dir = inside ? w.Run : x < w.Lo ? 1 : -1;
         float room = dir > 0 ? w.Hi - x : x - w.Lo; // distance to the far side of the window
         float allowed = MathF.Sqrt(2f * brake * Math.Max(0f, room - 0.15f));
-        return vx * dir < allowed ? dir : -dir;
+        float toward = vx * dir;
+        // Well over the limit: brake, unless coasting (vx² / brake) still stops inside the window; just over it: coast.
+        if (toward > allowed + AirCoastBand) return inside && toward * toward / brake <= room ? 0 : -dir;
+        return toward > allowed ? 0 : dir;
     }
+
+    /// <summary>A landing coasts (no key: vanilla's air drag, half of RunSlowdown) while its speed is at most this much
+    /// over the braking limit instead of pressing either key: bang-bang on the limit reversed Left/Right every tick, and
+    /// every press turns the sprite (user: "if it flies straight up it goes from left to right very fast"); braking now
+    /// alternates with coasting, not with the other key. 0.3 px/tick: more than a brake press changes it (0.28); over the
+    /// limit, not under it, as the planned brake (0.2) is under the real one (0.28): a band under it landed slower and
+    /// stopped more (real-terrain fuzz 33.9 → 38.6 full stops a minute).</summary>
+    private const float AirCoastBand = 0.3f / PlayerPhysics.TilePx;
 
     /// <summary>Most flat tiles a landing window is extended over.</summary>
     private const int MaxLandRun = 12;

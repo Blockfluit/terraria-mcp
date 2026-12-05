@@ -177,6 +177,7 @@ public static class PlayMetricsHost
             LowCeiling = intent.Jump && p.velocity.Y == 0f && LowCeiling(tx, ty),
             NoInput = !intent.Left && !intent.Right && !intent.Jump && !intent.Down && !intent.Up && !intent.UseItem && !intent.Hook
                       && p.itemAnimation == 0,
+            MoveKey = intent.Left ? -1 : intent.Right ? 1 : 0,
             PlaceableSwings = placeableDelta,
             WallMs = wall,
         };
