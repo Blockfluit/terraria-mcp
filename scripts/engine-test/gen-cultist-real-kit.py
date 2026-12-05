@@ -41,6 +41,7 @@ ITEMS = [{"name": "Hallowed Repeater"}, {"name": "Golem Fist"}, {"name": "Wooden
 # Reforged at the Goblin Tinkerer: "Name@Warding" (+4 defense each; vanilla lets wings have it too). Classic has 5 slots.
 WARD4 = WEAR[:4] + [w + "@Warding" for w in WEAR[4:]]
 WARD5 = WEAR[:3] + [w + "@Warding" for w in WEAR[3:]]
+WARD4A = WEAR[:3] + ["Harpy Wings@Armored"] + WARD4[4:]
 DRINK = ["Ironskin Potion", "Regeneration Potion", "Swiftness Potion", "Archery Potion"]
 REAL = {"auto_defend": True, "quick_heal_threshold": 0.6, "emergency_item": "Magic Mirror", "emergency_below": 0.3}
 FIGHT = REAL | {"emergency_item": ""}
@@ -89,6 +90,10 @@ VARIANTS = [
     ("X3", "(X3) X again", steps(), {"buffs": LAMP["buffs"] + FISHED[:2], "wear": WARD4}),
     ("Y", "(Y) W + Warding on all 5 accessories, wings too (+20)", steps(), {"buffs": LAMP["buffs"] + FISHED[:2], "wear": WARD5}),
     ("Y2", "(Y2) Y again", steps(), {"buffs": LAMP["buffs"] + FISHED[:2], "wear": WARD5}),
+    ("Z", "(Z) real kit + Warding on all 5 + Heart Lantern + Campfire, no fished potions", steps(), {"buffs": LAMP["buffs"], "wear": WARD5}),
+    ("Z2", "(Z2) Z again", steps(), {"buffs": LAMP["buffs"], "wear": WARD5}),
+    ("Z3", "(Z3) Z with the wings Armored (+2) instead of Warding", steps(), {"buffs": LAMP["buffs"], "wear": WARD4A}),
+    ("Z4", "(Z4) Z3 again", steps(), {"buffs": LAMP["buffs"], "wear": WARD4A}),
     ("B", "(B) A with the Magic Mirror at 0.3 kept", steps(reflexes=REAL), None),
     ("C", "(C) Wooden Arrows", steps(arrow="Wooden Arrow"), None),
     ("D", "(D) A, kite keep_distance 24", steps(strategy="kite", keep_distance=24), None),
