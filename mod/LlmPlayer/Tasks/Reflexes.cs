@@ -274,6 +274,8 @@ public static partial class Reflexes
         bool newTask = task != null && !ReferenceEquals(task, _lastTask);
         _lastTask = task;
         bool startWet = headWet && (newTask || task == null);
+        bool airAhead;
+        using (Observe.Perf.Measure("reflex.air_ahead")) airAhead = headWet && task != null && !Arbiter.Surfacing && AirAhead(p);
         BurnDecision burn;
         using (Observe.Perf.Measure("reflex.burn")) burn = BurnDecide(p, task);
         var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, engaged, p.statLife, p.statLifeMax2,
@@ -281,7 +283,7 @@ public static partial class Reflexes
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p),
             Trapped: trapped, Escaping: _escape != null || _escapeDig != null, StartWet: startWet,
-            Standing: p.velocity.Y == 0f, Burn: burn.Own, Emergency: _emergencyUse != null, UrgentOnly: task is UseItemTask, NoTask: task is null or WaitTask)); // waiting in the water: nobody else wants the controls
+            Standing: p.velocity.Y == 0f, Burn: burn.Own, Emergency: _emergencyUse != null, UrgentOnly: task is UseItemTask, NoTask: task is null or WaitTask, AirAhead: airAhead)); // waiting in the water: nobody else wants the controls
 
         if (d.QuickHeal) QuickHeal(p);
         else LogHealSkip(p, low, healAt);
@@ -1159,6 +1161,17 @@ public static partial class Reflexes
         // Trapped also when the only air is at the top of a water jump (nothing to stand on: the walk out builds there).
         var c = SurfaceDirection.Choose(grid, NavMath.StandingTile(k, grid), canSwim: Nav.ProfileBuilder.CanSwim(p), startIsAir: false);
         return _trapped = !c.Known || !c.Standing;
+    }
+
+    /// <summary>The walk being followed (<see cref="PathOverlayState.Follower"/>) reaches air within the breath left
+    /// (<see cref="BreathWatch.WetRunAhead"/>, <see cref="BreathMath.CoversAhead"/>): surfacing waits, the walk swims on.</summary>
+    private static bool AirAhead(Player p)
+    {
+        if (PathOverlayState.Follower is not { } f || CanBreatheInLiquid(p) || p.breathMax <= 0) return false;
+        var grid = BreathGrid(p);
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        return BreathWatch.WetRunAhead(grid, NavMath.StandingTile(k, grid), f.Remaining) is { } wet
+            && BreathMath.CoversAhead(wet, p.breath, p.breathMax, p.breathCDMax);
     }
 
     // The walk out (AirEscape): a move_to to the nearest air stand, building and digging, while swimming can't do it.

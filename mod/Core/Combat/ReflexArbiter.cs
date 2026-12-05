@@ -32,12 +32,15 @@ public enum TaskPhase { Idle, Defendable, Busy }
 /// nobody to hand the controls to; the player would only sink back).</param>
 /// <param name="Standing">The player stands on something (not jumping, falling or sinking). Surfacing only hands back
 /// standing with the head out: at the top of a water jump the player sinks straight back in.</param>
+/// <param name="AirAhead">The task's own path reaches air within what the breath left covers
+/// (<see cref="Nav.BreathMath.CoversAhead"/>): surfacing doesn't start (neither at a task start nor trapped nor low), the
+/// task swims on.</param>
 public readonly record struct ReflexInputs(
     TaskPhase Task, bool AutoDefend, bool ThreatInReach, int Life, int LifeMax, float HealThreshold, bool PotionSick,
     bool HasHealingPotion, bool UsingItem = false,
     bool HeadInLiquid = false, int Breath = 0, int BreathMax = 0, bool WaterBreathing = false, bool Trapped = false,
     bool Escaping = false, bool StartWet = false, bool Standing = true, bool Burn = false, bool Emergency = false,
-    bool UrgentOnly = false, bool NoTask = false);
+    bool UrgentOnly = false, bool NoTask = false, bool AirAhead = false);
 
 /// <param name="QuickHeal">Call Player.QuickHeal this tick (uses no controls).</param>
 /// <param name="Defend">Auto-defend owns the controls this tick: the task is not ticked (paused, not cancelled).</param>
@@ -145,7 +148,7 @@ public sealed class ReflexArbiter
         bool relaxed = Relaxed && !i.NoTask;
         float startBelow = urgentOnly ? UrgentBelow : relaxed ? (i.Trapped ? RelaxedTrappedBelow : SurfaceBelow)
             : i.Trapped ? TrappedSurfaceBelow : SurfaceBelow;
-        if (!Surfacing && canDrown && i.HeadInLiquid
+        if (!Surfacing && canDrown && i.HeadInLiquid && !i.AirAhead
             && ((i.StartWet && !relaxed && !urgentOnly) || i.Breath < startBelow * i.BreathMax))
         {
             Surfacing = surfaceStarted = true;

@@ -1,3 +1,4 @@
+using LlmPlayer.Core.Combat;
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
@@ -133,6 +134,30 @@ public class BreathRouteTests(ITestOutputHelper output)
         output.WriteLine(bs!.Value.Describe());
         Assert.True(bs.Value.Run > Kit().MaxSubmergedSteps);
         Assert.Null(BreathWatch.Check(flooded, m['S'], r.Steps, Kit().MaxSubmergedSteps, 0, waterBreathing: true));
+    }
+
+    /// <summary>Half-way through a flooded dip with the breath to finish it, the walk swims on: the surfacing reflex
+    /// doesn't start (it would turn back to the air behind and the walk would dive in again, over and over); it does
+    /// once the breath can't cover the rest.</summary>
+    [Fact]
+    public void AirAhead_WithTheBreathToCross_NoSurfacing()
+    {
+        var (g, m) = new GridBuilder(40, 12).Fill(0, 0, 39, 11, 'X').Fill(1, 1, 15, 8, '.').Fill(23, 1, 38, 8, '.')
+            .Fill(16, 6, 22, 8, '~').Put(4, 8, 'S').Put(34, 8, 'G').Parse();
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], Kit(builds: 0), new PathOptions(AllowDig: false, AllowBuild: false));
+        Assert.True(r.Success, r.FailureReason);
+        int mid = r.Steps.ToList().FindIndex(s => BreathWatch.HeadWet(g, s.Pos)) + 1;
+        var here = r.Steps[mid].Pos;
+        int? wet = BreathWatch.WetRunAhead(g, here, r.Steps.Skip(mid + 1));
+        Assert.InRange(wet ?? -1, 1, 8);
+        Assert.Null(BreathWatch.WetRunAhead(g, m['S'], r.Steps)); // head dry: nothing to cover
+        Assert.True(BreathMath.CoversAhead(wet!.Value, 200, 200, 7));
+        Assert.False(BreathMath.CoversAhead(wet.Value, 55, 200, 7));
+        var under = new ReflexInputs(TaskPhase.Defendable, true, false, 100, 100, 0.5f, false, false,
+            HeadInLiquid: true, Breath: 200, BreathMax: 200, StartWet: true, Trapped: true);
+        Assert.True(new ReflexArbiter().Tick(under).SurfaceStarted);
+        Assert.False(new ReflexArbiter().Tick(under with { AirAhead = true }).Surface);
+        Assert.False(new ReflexArbiter().Tick(under with { AirAhead = true, StartWet = false, Breath = 60 }).Surface);
     }
 
     /// <summary>A dive the planner allowed passes the watch at full breath (they count alike, so the watch never sends

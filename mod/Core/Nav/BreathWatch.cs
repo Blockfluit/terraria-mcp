@@ -74,4 +74,22 @@ public static class BreathWatch
         }
         return null;
     }
+    /// <summary>Head-wet steps (honey twice) the path from <paramref name="here"/> has left before its first step with the
+    /// head dry: the rest of the underwater stretch. Null when the head is dry here, or the path stays under to its end or
+    /// past the lookahead (no air ahead to count on).</summary>
+    public static int? WetRunAhead(ITileGrid g, TilePoint here, IEnumerable<PathStep> remaining)
+    {
+        if (!HeadWet(g, here)) return null;
+        int sub = 0, i = 0;
+        var prev = here;
+        foreach (var s in remaining)
+        {
+            if (i++ >= Lookahead) return null;
+            if (s.Kind is MoveKind.Dig or MoveKind.OpenDoor or MoveKind.CloseDoor) continue;
+            if (!HeadWet(g, s.Pos)) return sub;
+            sub += (HeadHoney(g, s.Pos) ? 2 : 1) * Math.Max(1, Math.Max(Math.Abs(s.Pos.X - prev.X), Math.Abs(s.Pos.Y - prev.Y)));
+            prev = s.Pos;
+        }
+        return null;
+    }
 }
