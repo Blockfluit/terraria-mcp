@@ -19,7 +19,7 @@ internal sealed class NpcApproach
 {
     public const int MaxWalks = 6, RetargetTicks = 60;
 
-    private readonly int _npc;
+    private readonly int _npc, _rangeX, _rangeY;
     private readonly string _npcName, _taskName;
     private MoveToTask? _move;
     private int _walks, _sinceRetarget;
@@ -27,15 +27,24 @@ internal sealed class NpcApproach
 
     public string? Progress { get; private set; }
 
-    public NpcApproach(NPC npc, string taskName)
+    /// <param name="rangeX">Range half-widths in tiles around the player's centre (default: vanilla talk range;
+    /// catch passes the Bug Net's reach).</param>
+    public NpcApproach(NPC npc, string taskName, int rangeX = -1, int rangeY = -1)
     {
         _npc = npc.whoAmI;
+        _rangeX = rangeX > 0 ? rangeX : Player.tileRangeX;
+        _rangeY = rangeY > 0 ? rangeY : Player.tileRangeY;
         _npcName = npc.GivenOrTypeName;
         _taskName = taskName;
     }
 
     public static bool InRange(Player p, NPC npc) =>
         NpcMath.InTalkRange(p.position.X, p.position.Y, p.width, p.height, Player.tileRangeX, Player.tileRangeY,
+            (int)npc.position.X, (int)npc.position.Y, npc.width, npc.height);
+
+    /// <summary>Is the NPC within this approach's range (talk range unless given)?</summary>
+    public bool InReach(Player p, NPC npc) =>
+        NpcMath.InTalkRange(p.position.X, p.position.Y, p.width, p.height, _rangeX, _rangeY,
             (int)npc.position.X, (int)npc.position.Y, npc.width, npc.height);
 
     /// <summary>One tick of walking (call only while out of range). Running, or Failed with <paramref name="reason"/>;
@@ -59,11 +68,11 @@ internal sealed class NpcApproach
                 reason = $"could not get within talk range of {_npcName} (it keeps moving)";
                 return GameTaskStatus.Failed;
             }
-            var stands = Stands(ctx, npc);
+            var stands = Stands(ctx, npc, _rangeX, _rangeY);
             if (stands.Count == 0)
             {
-                reason = $"no known spot to stand within talk range of {_npcName} at {npcTile} (talk range: {Player.tileRangeX} tiles across, " +
-                         $"{Player.tileRangeY} up/down from your centre): explore around it, wait for it to come outside, or build a platform nearby";
+                reason = $"no known spot to stand within range of {_npcName} at {npcTile} (range: {_rangeX} tiles across, " +
+                         $"{_rangeY} up/down from your centre): explore around it, wait for it to come outside, or build a platform nearby";
                 return GameTaskStatus.Failed;
             }
             _walks++;
@@ -73,7 +82,7 @@ internal sealed class NpcApproach
         }
         else if (++_sinceRetarget >= RetargetTicks && Chebyshev(npcTile, _plannedFor) > 1)
         {
-            var stands = Stands(ctx, npc);
+            var stands = Stands(ctx, npc, _rangeX, _rangeY);
             if (stands.Count > 0)
             {
                 _move.Retarget(npcTile, stands);
@@ -105,11 +114,11 @@ internal sealed class NpcApproach
     /// <summary>Stands well inside talk range (one tile of margin, so a wandering NPC is still in range on arrival) when
     /// there are any, else every stand in range. Without the margin, walks kept ending on the range's edge just as a
     /// Merchant in the open stepped out of it ("keeps moving" after 6 walks, engine scenario 83-town-sell).</summary>
-    private static HashSet<TilePoint> Stands(GameCtx ctx, NPC npc)
+    private static HashSet<TilePoint> Stands(GameCtx ctx, NPC npc, int rx, int ry)
     {
         int x = (int)npc.position.X, y = (int)npc.position.Y;
-        var inner = TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, Player.tileRangeX - 1, Player.tileRangeY - 1);
-        return inner.Count > 0 ? inner : TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, Player.tileRangeX, Player.tileRangeY);
+        var inner = TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, rx - 1, ry - 1);
+        return inner.Count > 0 ? inner : TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, rx, ry);
     }
 
     private static int Chebyshev(TilePoint a, TilePoint b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));

@@ -85,6 +85,7 @@ export const PLAN_METHODS = [
   "pick_up_items", "place", "plant", "blast", "build_platforms", "build_house", "shelter", "attack", "wait",
   "use_item", "craft", "equip", "unequip", "select_hotbar", "swap_slots", "drop_item", "open_chest", "close_chest",
   "chest_deposit", "chest_withdraw", "loot_chest", "door", "use_bed", "talk_to_npc", "buy", "sell", "nurse_heal", "fish",
+  "catch", "reforge",
   "set_reflexes", "cancel_task",
 ] as const;
 
@@ -838,6 +839,23 @@ const TOOLS: ToolDef[] = [
       bait: z.string().min(1).optional().describe("Bait item to use first (e.g. \"Master Bait\")"),
     },
     check: (a) => ((a.x === undefined) !== (a.y === undefined) ? "give both x and y, or neither" : undefined),
+  },
+  {
+    name: "catch",
+    description:
+      "Catch critters with a Bug Net (any net in the inventory; " +
+      "the Merchant sells the Bug Net): walks within the net's reach of the nearest visible catchable critter (or the nearest one named), follows it as it moves, aims at it every tick and swings until the swing touches it (vanilla catches it). " +
+      "A critter that dodges 8 swings or can't be reached is skipped for the next. " +
+      "Never targets town NPCs; lava critters need a lava-proof net. " +
+      "Bait for fishing (measured): Worm 25, Firefly 20, Snail 10; the result gives each catch's bait power. " +
+      "Stops at count caught or max_seconds. " +
+      "report.result: {net, caught: [{name, baitPower}], swings, stopped}." +
+      STARTS_TASK,
+    shape: {
+      name: z.string().min(1).optional().describe("Critter name, e.g. \"Worm\", \"Snail\", \"Firefly\" (default: the nearest catchable one)"),
+      count: int().min(1).max(20).optional().describe("How many to catch, default 1"),
+      max_seconds: z.number().min(1).max(600).optional().describe("Give up after this many seconds, default 60"),
+    },
   },
   {
     name: "mine",
@@ -1764,6 +1782,32 @@ const TOOLS: ToolDef[] = [
       max_cost: int().min(0).optional().describe("Refuse if the heal costs more than this many copper (100 copper = 1 silver, 10000 = 1 gold)"),
     },
     check: (a) => (a.entity_id !== undefined && a.name !== undefined ? "give at most one of entity_id or name" : undefined),
+  },
+  {
+    name: "reforge",
+    description:
+      "Reforge an item at the Goblin Tinkerer with real clicks: walks within talk range (as talk_to_npc), opens his chat, presses Reforge, puts the item in the reforge slot, clicks the reforge button and puts the item back where it was (its inventory slot or accessory slot). " +
+      "Without until: one reforge. " +
+      "With until (needs max_cost_gold): reforges again until the prefix is one of them, the budget is spent or the money runs out. " +
+      "Price (vanilla): a third of the item's value, -20% with a Discount Card, times his happiness. " +
+      "Good prefixes: accessories Warding (+4 defense), Menacing (+4% damage), Lucky (+4% crit), Quick (+4% speed); " +
+      "ranged Unreal, magic Mythical, melee Legendary (Godly for those that can't), summon Ruthless. " +
+      "Omit entity_id/name for the nearest visible Goblin Tinkerer. " +
+      "report.result: {npc, item, prefix, rolls: [{prefix, cost}], spent, stopped}." +
+      STARTS_TASK,
+    shape: {
+      item: z.string().min(1).describe("Item name in the inventory or an accessory slot (case-insensitive), or an inventory slot number"),
+      until: z.array(z.string().min(1)).max(20).optional().describe("Stop at the first of these prefixes, e.g. [\"Warding\", \"Menacing\"]"),
+      max_cost_gold: z.number().positive().max(10000).optional().describe("Most gold to spend in all (required with until)"),
+      entity_id: int().optional().describe("The Goblin Tinkerer's id from get_entities"),
+      name: z.string().min(1).optional().describe("Instead of entity_id: his name or 'Goblin Tinkerer'"),
+    },
+    check: (a) =>
+      a.entity_id !== undefined && a.name !== undefined
+        ? "give at most one of entity_id or name"
+        : a.until !== undefined && a.max_cost_gold === undefined
+          ? "give max_cost_gold with until"
+          : undefined,
   },
 
   // Chests, beds
