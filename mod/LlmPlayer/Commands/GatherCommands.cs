@@ -105,6 +105,22 @@ public static class GatherCommands
             };
         }, isAction: true);
 
+        CommandRouter.Register("catch", p =>
+        {
+            var pl = Main.LocalPlayer;
+            int net = CatchTask.NetSlot(pl);
+            if (net < 0) throw new CommandError(ErrorCodes.BadParams, "no Bug Net in the inventory (the Merchant sells one)");
+            string? name = Params.StringOrNull(p, "name")?.Trim();
+            if (name?.Length == 0) name = null;
+            int count = Params.Int(p, "count", 1);
+            float maxSeconds = Params.Float(p, "max_seconds", 60f);
+            if (count is < 1 or > CatchTask.MaxCount) throw new CommandError(ErrorCodes.BadParams, $"count must be 1..{CatchTask.MaxCount}");
+            if (!float.IsFinite(maxSeconds) || maxSeconds is < 1 or > 600) throw new CommandError(ErrorCodes.BadParams, "max_seconds must be 1..600");
+            var task = new CatchTask(pl.inventory[net], name, count, maxSeconds);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Net = pl.inventory[net].Name };
+        }, isAction: true);
+
         // fish: the given water tile's pool, else the nearest visible water of at least 75 tiles (vanilla catches nothing below).
         CommandRouter.Register("fish", p =>
         {

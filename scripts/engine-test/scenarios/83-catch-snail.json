@@ -1,0 +1,78 @@
+{
+ "name": "catch: two Snails on the ground with a Bug Net",
+ "why": "play gap: use_item aimed where a Sluggy was at call time and missed 9 times; catch tracks the critter",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Bug Net"
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Snail",
+    "x": 14,
+    "y": -1
+   },
+   {
+    "npc": "Snail",
+    "x": -8,
+    "y": -1
+   }
+  ],
+  "despawn": [
+   "Snail",
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "catch",
+   "params": {
+    "name": "Snail",
+    "count": 2,
+    "max_seconds": 40
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Snail": "==2"
+  }
+ },
+ "print_result": true
+}

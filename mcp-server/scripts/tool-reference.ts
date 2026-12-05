@@ -99,6 +99,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       place: "Place one block, platform, torch or piece of furniture.",
       plant: "Plant grass seeds (e.g. Jungle Grass Seeds on Mud) on every reachable exposed soil tile of an area.",
       fish: "Fish a water pool with real clicks: walk to its edge, cast, reel in on each bite, until max catches/time or no bait.",
+      catch: "Catch critters (bait) with a Bug Net: follow the nearest or a named one and swing until caught.",
       build_platforms: "Lay rows of platforms or blocks (bridges, floors, boss arenas).",
       build_house: "Build a valid town-NPC house from your own materials, crafting what is missing.",
       shelter: "Wall yourself in where you stand (box), dig a covered hole or build a partial pillbox (auto picks), e.g. to wait out a night in the wild.",
@@ -130,6 +131,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       buy: "Buy items from a town NPC's shop with your own coins.",
       sell: "Sell inventory items to a town NPC's shop (1/5 of value, happiness applies).",
       nurse_heal: "Pay the Nurse to restore all life and remove debuffs.",
+      reforge: "Reforge an item at the Goblin Tinkerer until a wanted prefix or the budget is spent.",
     },
   },
   {

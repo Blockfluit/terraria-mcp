@@ -1,0 +1,75 @@
+{
+ "name": "catch: a Firefly flying above the ground at night (jump to reach it)",
+ "why": "flying critters move fast: the net must follow it",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Stone"
+   }
+  ],
+  "time": "midnight",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Bug Net"
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Firefly",
+    "x": 14,
+    "y": -4
+   }
+  ],
+  "despawn": [
+   "Firefly",
+   "Worm",
+   "Snail",
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "catch",
+   "params": {
+    "count": 1,
+    "name": "Firefly",
+    "max_seconds": 60
+   },
+   "timeout_s": 80
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Firefly": "==1"
+  }
+ },
+ "print_result": true
+}

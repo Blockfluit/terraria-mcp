@@ -75,6 +75,37 @@ public static class NpcCommands
             return new { Started = true, Task = task.Name, Npc = npc.GivenOrTypeName, Item = it.Name, Count = count == int.MaxValue ? (int?)null : count };
         }, isAction: true);
 
+        CommandRouter.Register("reforge", p =>
+        {
+            var pl = Main.LocalPlayer;
+            string query = Params.String(p, "item").Trim();
+            Item? item = null;
+            try { item = pl.inventory[ItemLookup.FindSlot(pl, query)]; }
+            catch (CommandError) { item = pl.armor.Skip(3).Take(7).FirstOrDefault(a => !a.IsAir && string.Equals(a.Name, query, StringComparison.OrdinalIgnoreCase)); }
+            if (item == null) throw new CommandError(ErrorCodes.MissingItem, $"no '{query}' in the inventory or accessory slots");
+            if (!item.Prefix(-3)) throw new CommandError(ErrorCodes.BadParams, $"{item.Name} can't be reforged (only weapons, tools and accessories can)");
+            string[] until = Params.Has(p, "until")
+                ? p.GetProperty("until").EnumerateArray().Select(e => e.GetString() ?? "").Where(s => s.Trim().Length > 0).ToArray()
+                : Array.Empty<string>();
+            if (until.Length > 0 && !Params.Has(p, "max_cost_gold"))
+                throw new CommandError(ErrorCodes.BadParams, "give max_cost_gold with until (reforging until a prefix can take many tries)");
+            long budget = long.MaxValue;
+            if (Params.Has(p, "max_cost_gold"))
+            {
+                float gold = Params.Float(p, "max_cost_gold");
+                if (!float.IsFinite(gold) || gold <= 0) throw new CommandError(ErrorCodes.BadParams, "max_cost_gold must be > 0");
+                budget = (long)(gold * 10000);
+            }
+            NPC npc = Params.Has(p, "entity_id") || Params.Has(p, "name") ? ResolveNpc(p)
+                : Main.npc.Where(n => n.active && n.type == NPCID.GoblinTinkerer && Visibility.IsEntityVisible(n))
+                      .OrderBy(n => (n.Center - pl.Center).LengthSquared()).FirstOrDefault()
+                  ?? throw new CommandError(ErrorCodes.NotVisible, "no visible Goblin Tinkerer (free him in the Caverns after the Goblin Army, then he moves into a free house; walk into sight of him)");
+            if (npc.type != NPCID.GoblinTinkerer) throw new CommandError(ErrorCodes.BadParams, $"{npc.GivenOrTypeName} doesn't reforge (only the Goblin Tinkerer does)");
+            var task = new ReforgeTask(npc, item, until, budget);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Npc = npc.GivenOrTypeName, Item = item.Name, Prefix = ReforgeTask.PrefixName(item) };
+        }, isAction: true);
+
         CommandRouter.Register("nurse_heal", p =>
         {
             long? maxCost = Params.Has(p, "max_cost") ? Params.Int(p, "max_cost") : null;

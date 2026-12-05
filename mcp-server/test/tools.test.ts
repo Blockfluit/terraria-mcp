@@ -51,7 +51,7 @@ describe("registerTools", () => {
         "get_inventory", "observe", "get_task", "cancel_task", "move_to", "explore", "dig_shaft", "mine", "mine_area",
         "chop_tree", "pick_up_items", "select_hotbar", "equip", "use_item", "place", "craft",
         "list_recipes", "attack", "set_reflexes", "wait", "talk_to_npc", "wait_for_task",
-        "build_platforms", "unequip", "buy", "sell", "nurse_heal", "mine_vein",
+        "build_platforms", "unequip", "buy", "sell", "nurse_heal", "mine_vein", "reforge", "catch",
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
@@ -663,6 +663,20 @@ describe("registerTools", () => {
     const missing = await call(client, "buy", { entity_id: 7 });
     expect(missing.isError).toBe(true);
     expect(conn.calls).toHaveLength(1);
+  });
+
+  it("reforge needs max_cost_gold with until; catch forwards name and count", async () => {
+    const conn = new FakeConn(() => ({ started: true }));
+    const client = await setup(conn);
+    expect((await call(client, "reforge", { item: "Shackle" })).isError).toBeFalsy();
+    expect((await call(client, "reforge", { item: "Shackle", until: ["Warding"], max_cost_gold: 5 })).isError).toBeFalsy();
+    expect((await call(client, "reforge", { item: "Shackle", until: ["Warding"] })).isError).toBe(true);
+    expect((await call(client, "catch", { name: "Worm", count: 3 })).isError).toBeFalsy();
+    expect(conn.calls).toEqual([
+      { method: "reforge", params: { item: "Shackle" } },
+      { method: "reforge", params: { item: "Shackle", until: ["Warding"], max_cost_gold: 5 } },
+      { method: "catch", params: { name: "Worm", count: 3 } },
+    ]);
   });
 
   it("talk_to_npc and buy take exactly one of entity_id or name", async () => {

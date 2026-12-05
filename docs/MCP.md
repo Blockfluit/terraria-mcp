@@ -101,7 +101,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-66 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+68 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -176,6 +176,7 @@ The index below is generated; do not edit between the markers.
 | [`place`](MCP-tools.md#place) | async task | Place one block, platform, torch or piece of furniture. |
 | [`plant`](MCP-tools.md#plant) | async task | Plant grass seeds (e.g. Jungle Grass Seeds on Mud) on every reachable exposed soil tile of an area. |
 | [`fish`](MCP-tools.md#fish) | async task | Fish a water pool with real clicks: walk to its edge, cast, reel in on each bite, until max catches/time or no bait. |
+| [`catch`](MCP-tools.md#catch) | async task | Catch critters (bait) with a Bug Net: follow the nearest or a named one and swing until caught. |
 | [`build_platforms`](MCP-tools.md#build_platforms) | async task | Lay rows of platforms or blocks (bridges, floors, boss arenas). |
 | [`build_house`](MCP-tools.md#build_house) | async task | Build a valid town-NPC house from your own materials, crafting what is missing. |
 | [`shelter`](MCP-tools.md#shelter) | async task | Wall yourself in where you stand (box), dig a covered hole or build a partial pillbox (auto picks), e.g. to wait out a night in the wild. |
@@ -207,6 +208,7 @@ The index below is generated; do not edit between the markers.
 | [`buy`](MCP-tools.md#buy) | async task | Buy items from a town NPC's shop with your own coins. |
 | [`sell`](MCP-tools.md#sell) | async task | Sell inventory items to a town NPC's shop (1/5 of value, happiness applies). |
 | [`nurse_heal`](MCP-tools.md#nurse_heal) | async task | Pay the Nurse to restore all life and remove debuffs. |
+| [`reforge`](MCP-tools.md#reforge) | async task | Reforge an item at the Goblin Tinkerer until a wanted prefix or the budget is spent. |
 
 **Chests and beds**
 
