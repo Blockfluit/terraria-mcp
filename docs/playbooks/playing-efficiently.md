@@ -134,3 +134,8 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 - Log every inefficiency or bug (what you called, what happened, where, how long) to the coordinator's issues file,
   and copy the full `get_metrics` flags list there every ~20 minutes.
 - Keep `.claude/play-journal.md` up to date: state, atlas of places found by fair play, lessons.
+
+## Fishing bait
+- Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
+- Catch bait critters with a Bug Net: Snails and Worms in the cavern layer, Grubby/Sluggy/Buggy in the underground
+  jungle (the most reliable), Fireflies at dusk in a forest, Lightning Bugs in the Hallow at night. Birds aren't bait.
