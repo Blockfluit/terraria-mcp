@@ -52,6 +52,7 @@ export const AREAS: { area: string; tools: Record<string, string> }[] = [
       get_boss_info: "Static prep facts for the bosses up to Plantera (summon, recipe, stats, tips, defeated).",
       get_playbook: "Playbooks for multi-step jobs (e.g. hellevator): how players do it and the decision procedure with the tools.",
       get_metrics: "Your own play efficiency per task kind (slowdowns, stops, route switches, attack uptime, dodges, dead swings, drops left) with flags for the worst.",
+      save_game: "Save player, map and world now (background); the mod also saves after boss kills and every 10 minutes.",
     },
   },
   {
