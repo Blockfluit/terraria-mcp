@@ -845,6 +845,736 @@
     }
    },
    {
+    "label": "(X) W + Warding on the 4 non-wing accessories (+16 defense)",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "Magic Mirror",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 20
+      },
+      "timeout_s": 30
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 40,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Ironskin Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Regeneration Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Swiftness Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Archery Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 70,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 30
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 105
+       }
+      },
+      "run_s": 420,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Heart Lamp",
+       "seconds": 900
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 900
+      },
+      {
+       "name": "Wrath",
+       "seconds": 300
+      },
+      {
+       "name": "Endurance",
+       "seconds": 300
+      }
+     ],
+     "wear": [
+      "Chlorophyte Helmet",
+      "Chlorophyte Plate Mail",
+      "Chlorophyte Greaves",
+      "Harpy Wings",
+      "Hermes Boots@Warding",
+      "Cloud in a Bottle@Warding",
+      "Cross Necklace@Warding",
+      "Band of Regeneration@Warding"
+     ]
+    }
+   },
+   {
+    "label": "(X2) X again",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "Magic Mirror",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 20
+      },
+      "timeout_s": 30
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 40,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Ironskin Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Regeneration Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Swiftness Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Archery Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 70,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 30
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 105
+       }
+      },
+      "run_s": 420,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Heart Lamp",
+       "seconds": 900
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 900
+      },
+      {
+       "name": "Wrath",
+       "seconds": 300
+      },
+      {
+       "name": "Endurance",
+       "seconds": 300
+      }
+     ],
+     "wear": [
+      "Chlorophyte Helmet",
+      "Chlorophyte Plate Mail",
+      "Chlorophyte Greaves",
+      "Harpy Wings",
+      "Hermes Boots@Warding",
+      "Cloud in a Bottle@Warding",
+      "Cross Necklace@Warding",
+      "Band of Regeneration@Warding"
+     ]
+    }
+   },
+   {
+    "label": "(X3) X again",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "Magic Mirror",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 20
+      },
+      "timeout_s": 30
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 40,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Ironskin Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Regeneration Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Swiftness Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Archery Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 70,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 30
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 105
+       }
+      },
+      "run_s": 420,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Heart Lamp",
+       "seconds": 900
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 900
+      },
+      {
+       "name": "Wrath",
+       "seconds": 300
+      },
+      {
+       "name": "Endurance",
+       "seconds": 300
+      }
+     ],
+     "wear": [
+      "Chlorophyte Helmet",
+      "Chlorophyte Plate Mail",
+      "Chlorophyte Greaves",
+      "Harpy Wings",
+      "Hermes Boots@Warding",
+      "Cloud in a Bottle@Warding",
+      "Cross Necklace@Warding",
+      "Band of Regeneration@Warding"
+     ]
+    }
+   },
+   {
+    "label": "(Y) W + Warding on all 5 accessories, wings too (+20)",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "Magic Mirror",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 20
+      },
+      "timeout_s": 30
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 40,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Ironskin Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Regeneration Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Swiftness Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Archery Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 70,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 30
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 105
+       }
+      },
+      "run_s": 420,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Heart Lamp",
+       "seconds": 900
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 900
+      },
+      {
+       "name": "Wrath",
+       "seconds": 300
+      },
+      {
+       "name": "Endurance",
+       "seconds": 300
+      }
+     ],
+     "wear": [
+      "Chlorophyte Helmet",
+      "Chlorophyte Plate Mail",
+      "Chlorophyte Greaves",
+      "Harpy Wings@Warding",
+      "Hermes Boots@Warding",
+      "Cloud in a Bottle@Warding",
+      "Cross Necklace@Warding",
+      "Band of Regeneration@Warding"
+     ]
+    }
+   },
+   {
+    "label": "(Y2) Y again",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "Magic Mirror",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 20
+      },
+      "timeout_s": 30
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 40,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": false
+      }
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Ironskin Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Regeneration Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Swiftness Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Archery Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 70,
+       "y": -1
+      },
+      "timeout_s": 40,
+      "may_fail": true
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "all",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "retreat_below": 0
+      },
+      "run_s": 60,
+      "stop_when_done": true,
+      "may_fail": true
+     },
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 30
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 105
+       }
+      },
+      "run_s": 420,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "buffs": [
+      {
+       "name": "Heart Lamp",
+       "seconds": 900
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 900
+      },
+      {
+       "name": "Wrath",
+       "seconds": 300
+      },
+      {
+       "name": "Endurance",
+       "seconds": 300
+      }
+     ],
+     "wear": [
+      "Chlorophyte Helmet",
+      "Chlorophyte Plate Mail",
+      "Chlorophyte Greaves",
+      "Harpy Wings@Warding",
+      "Hermes Boots@Warding",
+      "Cloud in a Bottle@Warding",
+      "Cross Necklace@Warding",
+      "Band of Regeneration@Warding"
+     ]
+    }
+   },
+   {
     "label": "(B) A with the Magic Mirror at 0.3 kept",
     "steps": [
      {

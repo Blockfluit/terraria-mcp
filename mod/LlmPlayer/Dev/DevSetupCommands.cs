@@ -142,11 +142,18 @@ public static class DevSetupCommands
         var itemTypes = items.Select(i => (Spec: i, Type: ItemType(i.Name))).ToList();
         // wear: armour pieces and accessories put straight into the equipment slots (the old ones are removed).
         var wearTypes = new List<int>();
+        var wearPrefixes = new List<int>();
         if (Params.Has(p, "wear"))
         {
             var arr = p.GetProperty("wear");
             if (arr.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, "wear must be an array of item names");
-            foreach (var e in arr.EnumerateArray()) wearTypes.Add(ItemType(e.GetString() ?? ""));
+            foreach (var e in arr.EnumerateArray())
+            {
+                // "Hermes Boots@Warding": worn with that modifier (vanilla's Item.Prefix decides whether it may have it).
+                var parts = (e.GetString() ?? "").Split('@', 2);
+                wearTypes.Add(ItemType(parts[0]));
+                wearPrefixes.Add(parts.Length > 1 ? PrefixType(parts[1]) : 0);
+            }
         }
         var npcTypes = spawns.Select(s => (Spec: s, Type: NpcType(s.Npc))).ToList();
         var tileTypes = tiles.Select(t => t.Kind == TileOpKind.Tile ? TileType(t.Name!) : t.Kind == TileOpKind.Wall ? WallType(t.Name!) : -1).ToList();
@@ -290,7 +297,7 @@ public static class DevSetupCommands
             pl.RemoveAllGrapplingHooks();
         }
         foreach (var (spec, type) in itemTypes) given.Add(Give(pl, type, spec.Count));
-        var worn = wearTypes.Count > 0 || Params.Has(p, "wear") ? Wear(pl, wearTypes) : null;
+        var worn = wearTypes.Count > 0 || Params.Has(p, "wear") ? Wear(pl, wearTypes, wearPrefixes) : null;
         // hook: "none" empties the grappling hook slot (a fall test without the grapple rescue), or a hook's name.
         string? hook = null;
         if (Params.Has(p, "hook"))
@@ -549,14 +556,16 @@ public static class DevSetupCommands
     }
 
     /// <summary>Armour into slots 0-2 (by the piece it is), accessories into 3-9 in order; the rest are emptied.</summary>
-    private static object Wear(Player pl, List<int> types)
+    private static object Wear(Player pl, List<int> types, List<int> prefixes)
     {
         for (int i = 0; i < 10; i++) pl.armor[i].TurnToAir();
         int acc = 3;
         var names = new List<string>();
-        foreach (int t in types)
+        for (int k = 0; k < types.Count; k++)
         {
-            var it = new Item(t);
+            var it = new Item(types[k]);
+            if (prefixes[k] > 0 && !it.Prefix(prefixes[k]))
+                throw new CommandError(ErrorCodes.BadParams, $"wear: {it.Name} can't have the prefix {Lang.prefix[prefixes[k]].Value}");
             int slot = it.headSlot >= 0 ? 0 : it.bodySlot >= 0 ? 1 : it.legSlot >= 0 ? 2 : it.accessory ? acc++ : -1;
             if (slot < 0 || slot > 9) throw new CommandError(ErrorCodes.BadParams, $"wear: {it.Name} is not armour or an accessory (or too many accessories)");
             // Classic has 5 accessory slots (6th: Demon Heart/Expert, 7th: Master): an item in a locked slot does nothing.
@@ -565,6 +574,13 @@ public static class DevSetupCommands
             names.Add(it.Name);
         }
         return names;
+    }
+
+    private static int PrefixType(string name)
+    {
+        for (int i = 1; i < PrefixLoader.PrefixCount; i++)
+            if (string.Equals(Lang.prefix[i].Value, name, StringComparison.OrdinalIgnoreCase)) return i;
+        throw new CommandError(ErrorCodes.BadParams, $"no prefix named '{name}'");
     }
 
     private static int BuffType(string name)
