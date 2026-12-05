@@ -459,6 +459,7 @@ public static class CombatKit
             bool attackable = TargetRules.IsAttackable(traits);
             // Can't be hurt but hurts on contact (a Tortured Soul): dodged and kept off a rim, never shot at.
             if (!attackable && !TargetRules.IsUntouchableHazard(traits, n.damage)) continue;
+            if (ThreatRules.Harmless(n.damage, IsShooter(n) || LosShooter(n), n.velocity.LengthSquared() > 0.01f)) continue;
             var off = Offset(p, n);
             float d = off.Length();
             float range = ThreatRules.Range(w.Style, w.Reach, int.MaxValue, IsShooter(n));

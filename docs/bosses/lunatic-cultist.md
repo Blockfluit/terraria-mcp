@@ -11,8 +11,8 @@ is written down.
 ## TL;DR
 
 - **Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Plan with the real kit](#plan-with-the-real-kit-2026-12).**
-  As it is: 2 of 15. With Wrath, Endurance, Lifeforce, a Heart Lantern and a Campfire: 23 of 37. The rest of this
-  TL;DR is the older Shroomite / Venus Magnum kit.
+  With the "laps" movement (round 2): the **reachable kit** (+ Wrath, Endurance, Heart Lantern, Campfire) wins **14 of
+  20 (70%)**; the kit alone 7 of 19. The rest of this TL;DR is the older Shroomite / Venus Magnum kit.
 - **Kill the devotees, then fight on open flat ground.** The Cultist rises from the tablet when the last Lunatic
   Devotee dies. Every run here was won on a plain 320-wide floor in the open sky, no platforms.
 - **Best kit: 3 of 3 kills in ~115 s, 0-1 potion.**
@@ -85,6 +85,44 @@ Reading it:
   rule, see [golem.md](golem.md)).
 - **Kite 24** is no better than `auto`.
 
+### Round 2 (2026-12-05): the mod runs laps; the reachable kit
+
+Lifeforce is out of reach: its Prismite needs Hallow water, and no Hallow was found. So the reachable kit is the real
+kit + Wrath + Endurance + Heart Lantern + Campfire, with Unholy Arrows.
+
+**Why the bolts hit:** `hitCtx` showed 11 of 12 Lightning Orb Arc hits found the player at 0-2 px/tick. The kite band
+turned the player around every time the Cultist teleported to the other side, and each turn stops the player for
+about 1 s. The bolts come in at ~35 px/tick (7 px per update, 5 updates a tick), often from the top of the screen,
+which is too fast to dodge from a standstill. The player also ran into the slow Ice Mist (1 px/tick, 60×60): the
+shot forecast assumed the player stood still.
+
+**What changed (Core, tested):**
+- `BossMoveInputs.RunOn` (the Cultist): the plan runs laps across the arena (`BossMovement.RunOnDir`). It keeps the
+  direction it runs and turns only at an arena end; a stop becomes a run on. Evasion still overrides it, and the
+  ritual goal still comes first.
+- `ProjectileThreats.Select` with the player's velocity: a shot the player would run into counts too (Cultist only
+  for now).
+- `ThreatRules.Harmless`: auto-defend no longer engages a still hostile with no contact damage and no shots (the
+  devotees). The walk-up with auto-defend on passed 3 of 3 (it stalled before). A moving one, such as a Martian
+  Probe, is still fought.
+- Counting the bolts' extra updates in the forecast was tried and doesn't help (with laps: W 6/10, A 5/10;
+  without: the same). It stays off.
+
+| Variant (Unholy, `auto`, ground, emergency item cleared) | Build | Runs | Kills | Kill s | Hits | Greater potions |
+|---|---|---|---|---|---|---|
+| (W) reachable kit | before | 10 | 3 | 142 | 20 | 1.4 |
+| (A) real kit alone | before | 10 | 1 | 126 | 20 | 1.4 |
+| **(W) reachable kit** | **laps** | **20** | **14 (70%)** | **160** | 22 | 2.0 |
+| (A) real kit alone | laps | 19 | 7 (37%) | 166 | 21 | 1.9 |
+| (W) / (A), bolts' extra updates counted too | laps | 10 / 10 | 6 / 5 | 155 / 169 | 21 | 1.9 |
+
+Ice Mist hits fell from ~4.5 to ~1.5 a fight. Lightning Orb Arcs (~8-12) and Fireballs (~6-8, homing at 6-10
+px/tick) are still most of the hits. The fight takes ~25 s longer: the shots land less often while the player runs.
+
+**The goal of 80% is not reached.** The next levers are a real dodge for the arcs (they zigzag around the line from
+the orb toward where the player was; a jump as one closes in), and for the homing Fireballs (a sharp turn when one is
+close). Tactics stay the same as below. Expect about 1.4 tries with the reachable kit.
+
 ### When the devotees appear (wiki, 1.4.4.9 `CheckRitual`)
 
 Hardmode with Skeletron and Golem down, no boss alive and no event running (invasion, Blood Moon and the like), and
@@ -108,7 +146,7 @@ other side, or on a platform row that starts within ~12 tiles of the tablet (ext
 
 ```json
 set_reflexes {"auto_defend": false, "quick_heal_threshold": 0.6, "emergency_item": ""}
-use_item {"item": "Ironskin Potion"}   (also Regeneration, Swiftness, Archery, Wrath, Endurance, Lifeforce)
+use_item {"item": "Ironskin Potion"}   (also Regeneration, Swiftness, Archery, Wrath, Endurance; Lifeforce if you have it)
 run_plan {"steps": [
   {"method": "move_to", "params": {"x": TABLET_X -/+ 30, "y": GROUND_Y}},
   {"method": "attack", "params": {"target": "all", "radius": 40, "weapon": "Hallowed Repeater", "ammo": "Unholy Arrow",
@@ -120,15 +158,15 @@ wait_for_task {"timeout_s": 240}
 set_reflexes {"emergency_item": "Magic Mirror", "emergency_below": 0.3}
 ```
 
-- **Auto-defend off for the walk-up:** with it on, `move_to` stalled for 40 s+ in most runs of one round,
-  "paused: auto-defend vs Lunatic Devotee". It engaged the harmless devotees 24-36 tiles away and barely hurt them.
-  `attack target "all"` kills devotees and archers in ~4 s.
+- **Auto-defend off for the walk-up:** a build before round 2 stalled `move_to` for 40 s+ ("paused: auto-defend vs
+  Lunatic Devotee"). Round 2's builds leave the devotees alone, but turning it off costs nothing. `attack target
+  "all"` kills devotees and archers in ~4 s.
 - If the boss attack is refused (`no boss is alive`, it is still rising), repeat it after a second.
 - Its death starts the Lunar Events at once ([lunar-pillars.md](lunar-pillars.md)). A loss is a death (softcore:
   coins drop there). The devotees return after the delay.
-- Without the fished potions, expect ~1 win in 8 tries.
+- Round 2 (laps): the reachable kit wins ~70%, and the kit alone ~37%.
 
-**Next lever if 62% is too low:** the hits. Lightning Orb Arcs and Fireballs are ~15 of ~21 per fight, so a better
+**Next lever (round 1's wording; see round 2):** the hits. Lightning Orb Arcs and Fireballs are ~15 of ~21 per fight, so a better
 dodge of those (or a Core fix) would pay more than any arrow. The older measured kit (Shroomite, Venus Magnum or
 Megashark with Crystal Bullets, Ranger Emblem, the full buff set) won 9 of 9; see below.
 

@@ -508,14 +508,17 @@ public sealed class MinionFocus
 /// (<see cref="FistDodge"/>); with flight they are anticipated like dashes (<see cref="DashThreat.PunchSpeed"/>).
 /// <see cref="SightLeft"/> / <see cref="SightRight"/>: how far the screen reaches left / right of the player's centre
 /// (tiles): the Wall of Flesh run keeps the wall inside it (<see cref="WallRunner.Plan"/>). <see cref="KeepMoving"/>: a
-/// part can shoot straight at the player any moment (Golem's head): never stand still (<see cref="FistDodge"/>).</summary>
+/// part can shoot straight at the player any moment (Golem's head): never stand still (<see cref="FistDodge"/>).
+/// <see cref="RunOn"/>: the Cultist: its Lightning Orb bolts fly at where the player is at ~1.5-2 tiles/tick (often from
+/// above the screen), too fast to dodge from a standstill or a turn, so the plan runs laps across the arena and a
+/// stop becomes a run on (<see cref="RunOnDir"/>).</summary>
 public readonly record struct BossMoveInputs(
     PlayerKinematics Me, ITileGrid Grid, ArenaBounds? Arena, EnemyMotion Boss, IReadOnlyList<EnemyMotion>? Others,
     WeaponStyle Style, float ReachTiles, bool CanSeeBoss, bool LineOfSight,
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
     IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null,
-    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false);
+    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false, bool RunOn = false);
 
 /// <summary>A place the plan heads for instead of kiting (tiles, the player's centre): within <see cref="Within"/>
 /// tiles of (<see cref="X"/>, <see cref="Y"/>) vertically and 2 horizontally, flying up with wings when it is above
@@ -641,6 +644,8 @@ public sealed class BossMovement
             goalClimb = below > goal.Within;
             goalHover = !goalClimb && below > goal.Within - GoalBandTiles && !me.OnGround;
         }
+        // Laps instead of the kite band: every turn costs ~1 s near a standstill, and the Cultist's bolts find a slow player.
+        if (i.RunOn && i.Goal == null) plan = RunOnDir(me, i.Arena);
         float floor = ContactPredictor.FloorBelow(i.Grid, me);
         bool fire = i.CanSeeBoss && (i.Style == WeaponStyle.Ranged
             ? i.LineOfSight && dist <= BossFireTiles(i.Strategy, i.KeepTiles)
@@ -873,8 +878,21 @@ public sealed class BossMovement
     private static BossMoveDecision Finish(in BossMoveInputs i, in PlayerKinematics me, int dir, bool jump, bool drop,
         bool evading, bool started, bool fire, float dist, bool cornered, bool crossing, bool flying = false, bool hover = false)
     {
+        if (i.RunOn && dir == 0) dir = RunOnDir(me, i.Arena);
         if (i.Arena is { } a && BrakeFor(a, me) is var brake && brake != 0) dir = brake;
         return new BossMoveDecision(dir, jump, drop, evading, started, fire, dist, cornered, crossing, Flying: flying, Hover: hover);
+    }
+
+    /// <summary>Where a stop goes instead under <see cref="BossMoveInputs.RunOn"/>: on in the way the player moves
+    /// (engine: 11 of 12 Lightning Orb Arc hits found the player at 0-2 px/tick), toward the arena's middle from a
+    /// standstill or where the arena ends that way.</summary>
+    public static int RunOnDir(in PlayerKinematics me, ArenaBounds? arena)
+    {
+        int dir = me.VelX > 0.05f ? 1 : me.VelX < -0.05f ? -1 : 0;
+        if (arena is not { } a) return dir == 0 ? 1 : dir;
+        var stand = NavMath.StandingTile(me);
+        if (dir != 0 && a.Allows(stand.X, dir)) return dir;
+        return stand.X < (a.X1 + a.X2) / 2 ? 1 : -1;
     }
 
     public const float CornerTiles = 8f, CornerNearTiles = 12f;

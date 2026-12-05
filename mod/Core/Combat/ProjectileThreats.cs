@@ -69,16 +69,21 @@ public static class ProjectileThreats
     /// centre (<paramref name="playerCx"/>, <paramref name="playerCy"/>, tiles) is within <see cref="MissTiles"/> plus
     /// the projectile's size, and within <see cref="HorizonTicks"/>; one already within that distance counts too.
     /// Moving away (closest approach now and farther than that) never counts. Bouncing ones bounce off
-    /// <paramref name="floorBottom"/> (the floor under the player, top edge, tiles).
+    /// <paramref name="floorBottom"/> (the floor under the player, top edge, tiles). With the player's velocity
+    /// (<paramref name="playerVx"/>, <paramref name="playerVy"/>, tiles/tick) a shot the player would run into counts too
+    /// (the Cultist's Ice Mist drifts at 1 px/tick: engine, the bot ran into it at 5-6 px/tick, never dodging).
     /// </summary>
     public static List<EnemyMotion> Select(IEnumerable<EnemyMotion> projectiles, float playerCx, float playerCy,
-        float floorBottom = float.PositiveInfinity)
+        float floorBottom = float.PositiveInfinity, float playerVx = 0f, float playerVy = 0f)
     {
         var picked = new List<(float T, EnemyMotion M)>();
         foreach (var p in projectiles)
         {
+            float reach = MissTiles + MathF.Max(p.HalfW, p.HalfH);
             var (t, miss) = ClosestApproach(p, playerCx, playerCy, floorBottom);
-            if (t > HorizonTicks || miss > MissTiles + MathF.Max(p.HalfW, p.HalfH)) continue;
+            if ((t > HorizonTicks || miss > reach) && (playerVx != 0f || playerVy != 0f))
+                (t, miss) = ClosestApproach(p with { VX = p.VX - playerVx, VY = p.VY - playerVy }, playerCx, playerCy, floorBottom);
+            if (t > HorizonTicks || miss > reach) continue;
             picked.Add((t, p));
         }
         return picked.OrderBy(x => x.T).Take(MaxThreats).Select(x => x.M).ToList();

@@ -76,6 +76,10 @@ def arrows(name):
 
 VARIANTS = [
     ("A", "(A) Unholy, auto, ground, emergency item cleared", steps(), None),
+    ("A2", "(A2) A again", steps(), None),
+    ("W", "(W) reachable kit: A + Wrath + Endurance + Heart Lantern + Campfire (no Lifeforce: no Hallow water)", steps(),
+     {"buffs": LAMP["buffs"] + FISHED[:2]}),
+    ("W2", "(W2) W again", steps(), {"buffs": LAMP["buffs"] + FISHED[:2]}),
     ("B", "(B) A with the Magic Mirror at 0.3 kept", steps(reflexes=REAL), None),
     ("C", "(C) Wooden Arrows", steps(arrow="Wooden Arrow"), None),
     ("D", "(D) A, kite keep_distance 24", steps(strategy="kite", keep_distance=24), None),
