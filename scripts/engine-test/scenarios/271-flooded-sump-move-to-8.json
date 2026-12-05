@@ -1,0 +1,85 @@
+{
+ "name": "move_to through a flooded sump under an 8-wide block with full breath: swims straight through, no surfacing",
+ "why": "instance 0: move_to looped 'surfacing for air' in a small flooded underground pocket the route passed through (no progress, cancelled). A stone floor with a 3-deep water sump; an 8-wide stone block sits on the sump's middle, so the way passes 8+ tiles with the head under and the ceiling closed. Full breath covers it many times over: swim through, never surface",
+ "anchor": {
+  "dx": -1450
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -20,
+    "x2": 62,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -6,
+    "y1": 1,
+    "x2": 56,
+    "y2": 8,
+    "tile": "Stone"
+   },
+   {
+    "x1": -6,
+    "y1": -8,
+    "x2": -5,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 16,
+    "y1": 1,
+    "x2": 31,
+    "y2": 3,
+    "clear": true
+   },
+   {
+    "x1": 20,
+    "y1": -6,
+    "x2": 27,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": 16,
+    "y1": 1,
+    "x2": 31,
+    "y2": 3,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "x": 2,
+  "y": 0,
+  "clear_inventory": true,
+  "life_max": 300,
+  "life": 300,
+  "clear_buffs": true,
+  "god": false
+ },
+ "settle_s": 3,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 45,
+    "y": 0
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "alive": true,
+  "near": {
+   "x": 45,
+   "y": 0,
+   "tol": 2
+  },
+  "recent_excludes": "surfacing for air"
+ }
+}

@@ -55,4 +55,14 @@ public static class BreathMath
         long air = (long)Math.Max(0, breathMax) * Math.Max(1, ticksPerBreath);
         return (int)Math.Clamp(air / (TicksPerSubmergedStep * SafetyFactor), MinSteps, MaxSteps);
     }
+    /// <summary>Estimate margin and breath kept in reserve for <see cref="CoversAhead"/>.</summary>
+    public const int AheadMargin = 2;
+    public const float AheadReserve = 0.25f;
+
+    /// <summary>The breath left covers <paramref name="wetSteps"/> more submerged steps twice over and still keeps a
+    /// quarter of the maximum: the task swims on to the air ahead instead of the surfacing reflex turning back to the
+    /// nearest air (often behind) and the walk diving in again. Seen in play: move_to through a flooded pocket kept being
+    /// paused on "surfacing for air" without getting through.</summary>
+    public static bool CoversAhead(int wetSteps, int breath, int breathMax, int ticksPerBreath) =>
+        (long)wetSteps * TicksPerSubmergedStep * AheadMargin <= (breath - (long)(AheadReserve * breathMax)) * Math.Max(1, ticksPerBreath);
 }
