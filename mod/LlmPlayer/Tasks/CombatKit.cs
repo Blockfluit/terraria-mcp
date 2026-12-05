@@ -37,7 +37,11 @@ public static class CombatKit
             seen.Add(pr.identity);
             // A new shot: the NPC it was aimed at (Overkill).
             // Ranged shots only: Titanium armour's orbiting shards (own, friendly, 1000 damage) held fire for seconds.
-            if (!SkySeen.Contains(pr.identity) && LastAimNpc >= 0 && pr.CountsAsClass(DamageClass.Ranged)) ShotTarget[pr.identity] = (LastAimNpc, Main.npc[LastAimNpc].type);
+            if (!SkySeen.Contains(pr.identity) && LastAimNpc >= 0 && pr.CountsAsClass(DamageClass.Ranged))
+            {
+                ShotTarget[pr.identity] = (LastAimNpc, Main.npc[LastAimNpc].type);
+                FutileShots.Shot(LastAimNpc, Main.npc[LastAimNpc].type, Main.GameUpdateCount);
+            }
             // A new arrow while the Daedalus Stormbow is held: where its volley starts (high above the player).
             if (stormbow && !SkySeen.Contains(pr.identity) && pr.arrow) Sky.Observe(pr.Center.X, pr.Center.Y, p.Center.Y, LastAimPx);
             b.Observe(pr.identity, pr.type, pr.velocity.X, pr.velocity.Y);
@@ -50,6 +54,10 @@ public static class CombatKit
 
     /// <summary>Ticks a shot was held because the shots in flight kill the target (dev measurement).</summary>
     public static int OverkillHoldTicks;
+
+    /// <summary>Ranged targets the defence's shots never reach (<see cref="FutileFire"/>): skipped by
+    /// <see cref="DefendScan"/> for a while.</summary>
+    public static readonly FutileFire FutileShots = new();
 
     /// <summary>Own shots in flight (projectile identity) and the NPC (slot, type) each was aimed at.</summary>
     private static readonly Dictionary<int, (int Npc, int Type)> ShotTarget = new();
@@ -473,7 +481,7 @@ public static class CombatKit
                 if (!attackable || CultistRules.NeverShoot(n.type) || d > range) continue;
                 if (n.type == NPCID.VoodooDemon && VoodooHold(p, n, grid ??= new GameTileGrid(p))) continue;
                 float ps = ThreatRules.Priority(d, 0f, IsShooter(n), IsCaster(n));
-                if (ps < passingScore && ClearHit(p, n, w.Style) && (w.Style != WeaponStyle.Ranged || ShotClear(p, n)))
+                if (ps < passingScore && ClearHit(p, n, w.Style) && (w.Style != WeaponStyle.Ranged || (ShotClear(p, n) && !Futile(n))))
                 {
                     passing = n;
                     passingScore = ps;
@@ -499,7 +507,7 @@ public static class CombatKit
             if (score >= bestScore && !held) continue;
             // A straight shot that would hit a ledge's corner or a lip on the way is no target either: the line-of-fire
             // reflex steps to where one gets through (Reflexes.ShooterTick).
-            if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && (!LineOfSight(p, n) || !ShotClear(p, n))) continue;
+            if (ThreatRules.NeedsLineOfSight(w.Style, sinceContact) && (!LineOfSight(p, n) || !ShotClear(p, n) || Futile(n))) continue;
             // A swing at a reachable hostile behind a block (around a corner) does nothing yet: it stays nearby (dodged)
             // and becomes the target once the swing gets through.
             if (w.Style == WeaponStyle.Melee && !ThreatRules.RecentContact(sinceContact) && !ClearHit(p, n, w.Style)) continue;
@@ -523,6 +531,8 @@ public static class CombatKit
         }
         return new DefendView(best, danger, nearby, flyer, best ?? passing, unreachable);
     }
+
+    private static bool Futile(NPC n) => FutileShots.Blocked(n.whoAmI, n.type, Main.GameUpdateCount);
 
     /// <summary>Auto-defend's target hysteresis (<see cref="TargetHold"/>).</summary>
     public static readonly TargetHold DefendHold = new();
@@ -1066,6 +1076,7 @@ public sealed class CombatContactTracker : ModPlayer
         if (Player.whoAmI == Main.myPlayer)
         {
             CombatKit.LastHitNpcTick = Main.GameUpdateCount;
+            CombatKit.FutileShots.Hit(target.whoAmI);
             Reflexes.Siege.Landed();
         }
     }

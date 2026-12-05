@@ -2278,6 +2278,7 @@ public static partial class Reflexes
     {
         Arbiter.Reset();
         SurfaceLoop.Reset();
+        CombatKit.FutileShots.Clear();
         _lastTask = null;
         CancelEscape();
         Rescue.Reset();
