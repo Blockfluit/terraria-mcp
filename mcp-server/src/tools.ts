@@ -385,6 +385,7 @@ const TOOLS: ToolDef[] = [
       "at (4210,301), 40s ago)\", \"attack: attack uptime 41% (hittable 3100 ticks, weapon used 1270)\", \"auto-defend: 63% of dodge ticks without attacking a hittable enemy\", \"craft: 2 crafted result(s) dropped (inventory full)\". " +
       "kinds: per task kind (move_to, explore, attack, mine, dig_shaft, … plus auto-defend / auto-pickup / surfacing while a reflex owns the controls, and idle = you hold control but no task runs) the non-zero counters: ticks, seconds, wallS, runs/succeeded/failed/cancelled, " +
       "stuckCancels; movement while following a path: pathTicks, slowTicks/slowPct (below half the top running speed on flat ground), stops (full stops mid-path, planned waits excluded), webTicks, overshoots (airborne stretches more than 6 tiles above both ends: wings held past the needed height), " +
+      "airTicks/airFlips (ticks airborne on a path and Left/Right reversals pressed in them: each turns the sprite), " +
       "replans, routeSwitches (a new route that leaves the one still ahead), " +
       "oscillations (A→B→A), walked/straight/route tiles and walkPerRoute; " +
       "combat: hittableTicks (a visible enemy in your weapon's reach / range with line of sight), attackTicks, uptimePct, dodges, dodgeTicks, dodgeNoAttackPct, dodgeHits (a hit within 0.75 s of a dodge's start), ceilingJumps, hits (contact/projectile/other), " +

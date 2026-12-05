@@ -30,6 +30,9 @@ public enum Metric
     /// <summary>Airborne stretches on a path that peaked more than <see cref="PlayMetrics.OvershootTiles"/> above both
     /// their takeoff and landing (wings held past the needed height: user "it jumps forward and flies up").</summary>
     Overshoots,
+    /// <summary>Ticks airborne on a path, and Left/Right reversals pressed in them (each turns the sprite; user: "if it
+    /// flies straight up it goes from left to right very fast").</summary>
+    AirTicks, AirFlips,
     /// <summary>Plans after a run's first one.</summary>
     Replans,
     /// <summary>Replans whose new route mostly leaves the route still ahead (a route switch a few tiles in).</summary>
@@ -126,6 +129,8 @@ public struct MetricSample
     public bool LowCeiling;
     /// <summary>The AI pressed nothing this tick and no item is in use.</summary>
     public bool NoInput;
+    /// <summary>The move key pressed: -1 Left, +1 Right, 0 none.</summary>
+    public int MoveKey;
     /// <summary>New swings this tick with a placeable item at a solid block.</summary>
     public int PlaceableSwings;
     /// <summary>Wall-clock milliseconds since the previous sample.</summary>
@@ -163,6 +168,7 @@ public sealed class PlayMetrics
     private bool _wasRunning, _stopped, _prevJump;
     private float _airFrom = float.NaN, _airPeak;
     private bool _airOnPath;
+    private int _lastKey;
     /// <summary>A plain jump rises 5.8 tiles: more than this above both ends of an airborne stretch is a wasted climb.</summary>
     public const float OvershootTiles = 6f;
     private long _lastDodgeTick = -1_000_000, _lastHitTick = -1_000_000;
@@ -445,6 +451,12 @@ public sealed class PlayMetrics
         }
         else _stopped = false;
         _wasRunning = speed >= 1f || s.VelY != 0f;
+        if (s.VelY != 0f && s.OnPath)
+        {
+            Add(k, Metric.AirTicks, 1);
+            if (s.MoveKey != 0 && _lastKey != 0 && s.MoveKey != _lastKey) Add(k, Metric.AirFlips, 1, example: true);
+        }
+        if (s.MoveKey != 0) _lastKey = s.MoveKey;
         if (s.VelY != 0f)
         {
             if (float.IsNaN(_airFrom)) _airFrom = _airPeak = s.Y;
@@ -705,7 +717,8 @@ public sealed class PlayMetrics
     // ---- flags: thresholds (tuned on engine scenarios; docs/FAST-DEV.md "Play metrics") ---------------------------
 
     public const double SlowPctFlag = 5, StopsPerMinFlag = 3, UptimePctFlag = 60, DodgeNoAttackPctFlag = 40,
-        DodgeHitPctFlag = 40, DeadSwingPctFlag = 15, StillPctFlag = 30, WalkPerRouteFlag = 1.5;
+        DodgeHitPctFlag = 40, DeadSwingPctFlag = 15, StillPctFlag = 30, WalkPerRouteFlag = 1.5,
+        AirFlipsPerSFlag = 2;
 
     private void Flag(string kind, int k, long[] v, List<(double, string)> flags, bool recent = false)
     {
@@ -728,6 +741,9 @@ public sealed class PlayMetrics
         if (web >= 30) F(web / 30.0, $"{kind}: {web} ticks wading through cobwebs (speed ~1/3; any swing breaks one)", Metric.WebTicks);
         long over = V(Metric.Overshoots);
         if (over >= 2) F(over / 2.0, $"{kind}: {over} jumps climbed more than {OvershootTiles:0} tiles above both ends (wing time spent going up)", Metric.Overshoots);
+        long air = V(Metric.AirTicks), flips = V(Metric.AirFlips);
+        if (flips >= 10 && flips * 60.0 / Math.Max(1, air) >= AirFlipsPerSFlag)
+            F(flips * 60.0 / air / AirFlipsPerSFlag, $"{kind}: {flips} Left/Right reversals in {air / 60.0:0} s airborne on paths (the sprite flutters)", Metric.AirFlips);
         long sw = V(Metric.RouteSwitches), osc = V(Metric.Oscillations);
         if (osc >= 1) F(1.5 + osc, $"{kind}: {osc} route oscillation(s) A→B→A ({sw} switches in {V(Metric.Replans)} replans)", Metric.Oscillations);
         else if (sw >= 3) F(sw / 3.0, $"{kind}: {sw} route switches a few tiles in ({V(Metric.Replans)} replans)", Metric.RouteSwitches);
