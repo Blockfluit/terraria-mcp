@@ -118,6 +118,8 @@ Venus Magnum) is cheaper.
     ([Shroomite armor](https://terraria.wiki.gg/wiki/Shroomite_armor)). The **Truffle** needs a house in a
     **surface** Glowing Mushroom biome.
   - Venus Magnum + 1000 Crystal Bullets, the full buff kit.
+- **Real kit (2026-12, measured):** Hallowed Repeater + Chlorophyte loses (2 of 15). Wrath, Endurance and Lifeforce
+  (fishing) plus a Heart Lantern and a Campfire win 23 of 37 ([plan](lunatic-cultist.md#plan-with-the-real-kit-2026-12)).
 - **Arena (measured):** open flat ground around the tablet, `strategy "auto"`. 3 of 3 won in ~115 s; the Megashark won
   6 of 6 in ~210 s. Without the accessories and extra buffs: 0 of 5.
 - **Danger:** fireballs, ice mist, lightning orbs, Ancient Light, and clone decoys. The mod shoots only the real one

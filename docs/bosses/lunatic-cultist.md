@@ -10,6 +10,9 @@ is written down.
 
 ## TL;DR
 
+- **Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Plan with the real kit](#plan-with-the-real-kit-2026-12).**
+  As it is: 2 of 15. With Wrath, Endurance, Lifeforce, a Heart Lantern and a Campfire: 23 of 37. The rest of this
+  TL;DR is the older Shroomite / Venus Magnum kit.
 - **Kill the devotees, then fight on open flat ground.** The Cultist rises from the tablet when the last Lunatic
   Devotee dies. Every run here was won on a plain 320-wide floor in the open sky, no platforms.
 - **Best kit: 3 of 3 kills in ~115 s, 0-1 potion.**
@@ -26,6 +29,108 @@ is written down.
 - attack: `{"target": "boss", "weapon": "Venus Magnum", "ammo": "Crystal Bullet", "strategy": "auto",
   "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}`.
 - **Its death starts the Lunar Events at once** ([lunar-pillars.md](lunar-pillars.md)).
+
+## Plan with the real kit (2026-12)
+
+**Verdict: the real kit as it is loses (2 of 15). With Wrath, Endurance and Lifeforce potions plus a Heart Lantern and
+a Campfire it wins 23 of 37 (62%), in ~140 s, with ~1.6 Greater Healing Potions. No single cheap item gets there.**
+Measured 2026-12-04/05 in test instance 3 with `scripts/engine-test/gen-cultist-real-kit.py` → `219-cultist-real-kit.json`.
+
+**The scene:** a Dungeon-entrance mock in the sky at 0.57 × the surface depth (the first try at 0.45 had Harpies and
+Wyverns: that height counts as the sky for spawns). It has a 400-wide grass and dirt ground and a hollow 41×40 Blue
+Dungeon Brick tower, with an open doorway and platform stairs inside, east of the ritual. The tablet and devotees
+stand on the ground 10 tiles west of the doorway. The fight is by day with natural spawns on (slimes, a Corruptor, a
+Martian Probe) at instance 0's window (1363×1360, 75 tiles across). Nothing comes from the copy world's Dungeon.
+
+**The kit in every run:** 500 life; Chlorophyte Helmet, Plate Mail and Greaves (Leaf Crystal); Harpy Wings, Hermes
+Boots, Cloud in a Bottle, Cross Necklace, Band of Regeneration; Dual Hook; Hallowed Repeater with 2800 Wooden and 1100
+Unholy Arrows; Golem Fist; 8 Greater and 117 Healing Potions. Ironskin, Regeneration, Swiftness and Archery are drunk
+with `use_item`. Reflexes: `quick_heal_threshold 0.6`, auto-defend on.
+
+**The flow (the player's calls, see below):** the ritual is started 140 tiles away, then the player waits 20 s and
+walks to 60 tiles short of the tablet. It turns auto-defend off and drinks, walks to 30 tiles short, and runs `attack
+{target: "all"}` on the devotees and archers. Then it sets the fight reflexes, waits for the boss and attacks it.
+
+| Variant (5 runs unless noted) | Runs | Kills | Kill s | Greater potions | Hits | Boss left % (losses) |
+|---|---|---|---|---|---|---|
+| (A) real kit, Unholy, `auto`, ground, emergency item cleared (two rounds) | 10 | 1 | 126 | 1.4 | 21 | 7-61 |
+| (R) A on a platform row 14 up | 5 | 1 | 129 | 1.6 | 19 | 27 |
+| (B) A with the Magic Mirror at 0.3 kept | 5 | 0 (5 Mirror escapes) | - | 1.0 | 14 | 52 |
+| (C) Wooden Arrows / (D) `kite` 24 | 5 / 5 | 0 / 0 | - | 2.0 / 1.6 | 23 / 21 | 28 / 29 |
+| (F) Cursed / (G) Holy / (H) Chlorophyte Arrows | 5 / 5 / 5 | 0 / 1 / 0 | 124 | 1.4 | 18-20 | 37 / 20 / 38 |
+| (E) Heart Lantern + Campfire | 5 | 0 | - | 1.6 | 20 | 28 |
+| (I) E + Cursed Arrows (I, I2, I3, S on the row) | 20 | 4 | 135 | 1.3 | 19 | 9-42 |
+| (J) E + Holy Arrows | 4 | 0 | - | 1.5 | 20 | 50 |
+| (N1/N2/N3) A + Lifeforce / Endurance / Wrath alone | 5 / 5 / 5 | 1 / 2 / 1 | 128-153 | 1.2-1.6 | 19-22 | 25 / 12 / 33 |
+| (N4, L) A + all three fished potions, no lantern (Unholy / Cursed) | 10 | 5 | 113 | 1.5 | 22 | 15-17 |
+| **(M, M2, M3) all three + Heart Lantern + Campfire, Unholy, ground** | **14** | **9** | **145** | **1.6** | **22** | 7-15 |
+| (K, K2, K3) the same with Cursed Arrows | 14 | 8 | 140 | 1.6 | 22 | 4-14 |
+| (Q, Q2) the same on a platform row 14 up from 12 tiles beside the ritual | 9 | 6 | 117 | 1.4 | 22 | 3-16 |
+
+Reading it:
+
+- **The fight is lost on life, not damage.** Every loss is a death at 60-120 s after ~900 damage taken in ~21 hits.
+  The quick heal can only drink once a minute (Potion Sickness), so a fight uses 1-2 Greater Healing Potions. About
+  70% of the hits are Lightning Orb Arcs (~8 a fight) and Fireballs (~7). Ice Mist adds ~4, and the Phantasm Dragon
+  and Ancient Light ~1-2 each. Fireballs add On Fire! (the only debuff the Cultist inflicts, 4 life/s).
+- **The three fished potions are the lever.** Lifeforce gives +20% max life, Endurance −10% damage taken, Wrath +10%
+  damage. Each one alone wins 1-2 of 5; all three win 5 of 10; with the Heart Lantern and Campfire 23 of 37.
+- **Arrows barely matter.** Cursed and Unholy do about the same (8 of 14 vs 9 of 14). Holy is no better.
+  Chlorophyte homes, and the Cultist takes 75% from homing shots, so they curve into the decoys: don't use them
+  here, even though the player has 5250.
+- **Platform row vs ground: the same** (6 of 9 vs 17 of 28), *if* the row starts next to the ritual. A row that
+  starts 65 tiles away (the real one) failed: the flight there after the devotees died took over 20 s, with
+  auto-defend pausing `move_to` against the Cultist.
+- **The Magic Mirror at 0.3 must be off.** It fired in all 5 runs (B), with the boss at ~50% (the close-to-death
+  rule, see [golem.md](golem.md)).
+- **Kite 24** is no better than `auto`.
+
+### When the devotees appear (wiki, 1.4.4.9 `CheckRitual`)
+
+Hardmode with Skeletron and Golem down, no boss alive and no event running (invasion, Blood Moon and the like), and
+no tablet in the world. **No time-of-day rule.** **No player may be inside 144 × 81 tiles around the Dungeon point**
+(the Old Man's spot), i.e. within ~72 tiles to either side or ~40 above or below. The tile 7 above that spot must be
+free, and the tablet stands there. A lost try brings them back after the ritual's delay (the wiki says "12 in-game
+hours", ambiguous); reopening the world resets it at once. **Standing at the entrance keeps them from ever
+spawning:** go more than ~75 tiles away (and off screen), let a few in-game minutes pass, then come back. They show
+on screen from ~37 tiles away. The mod's own `dev_setup cultist_ritual` has to reset `CultistRitual.delay`/`recheck`
+for the same reason.
+
+### The calls for instance 0
+
+Before: get the three fished potions (`fish`). Wrath needs an Ebonkoi (Corruption water) + Deathweed. Endurance needs
+an Armored Cavefish (underground/cavern water) + Blinkroot. Lifeforce needs a Prismite (Hallow water) + Moonglow +
+Shiverthorn. Craft a Heart Lantern (Life Crystal + Chain) and a Campfire. Life 500/500 by waiting, not by a potion.
+Approach from >75 tiles away by day and check `get_entities` for the Mysterious Tablet and Lunatic Devotees from ~40
+tiles out. Pick the side away from hazards (the real west side has cacti and thorns): stand on open ground on the
+other side, or on a platform row that starts within ~12 tiles of the tablet (extend the existing row with
+`build_platforms` first). Place the Heart Lantern and Campfire ~10-20 tiles from where you will fight, then:
+
+```json
+set_reflexes {"auto_defend": false, "quick_heal_threshold": 0.6, "emergency_item": ""}
+use_item {"item": "Ironskin Potion"}   (also Regeneration, Swiftness, Archery, Wrath, Endurance, Lifeforce)
+run_plan {"steps": [
+  {"method": "move_to", "params": {"x": TABLET_X -/+ 30, "y": GROUND_Y}},
+  {"method": "attack", "params": {"target": "all", "radius": 40, "weapon": "Hallowed Repeater", "ammo": "Unholy Arrow",
+     "retreat_below": 0}},
+  {"method": "set_reflexes", "params": {"auto_defend": true}},
+  {"method": "attack", "params": {"target": "boss", "weapon": "Hallowed Repeater", "ammo": "Unholy Arrow",
+     "strategy": "auto", "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}}]}
+wait_for_task {"timeout_s": 240}
+set_reflexes {"emergency_item": "Magic Mirror", "emergency_below": 0.3}
+```
+
+- **Auto-defend off for the walk-up:** with it on, `move_to` stalled for 40 s+ in most runs of one round,
+  "paused: auto-defend vs Lunatic Devotee". It engaged the harmless devotees 24-36 tiles away and barely hurt them.
+  `attack target "all"` kills devotees and archers in ~4 s.
+- If the boss attack is refused (`no boss is alive`, it is still rising), repeat it after a second.
+- Its death starts the Lunar Events at once ([lunar-pillars.md](lunar-pillars.md)). A loss is a death (softcore:
+  coins drop there). The devotees return after the delay.
+- Without the fished potions, expect ~1 win in 8 tries.
+
+**Next lever if 62% is too low:** the hits. Lightning Orb Arcs and Fireballs are ~15 of ~21 per fight, so a better
+dodge of those (or a Core fix) would pay more than any arrow. The older measured kit (Shroomite, Venus Magnum or
+Megashark with Crystal Bullets, Ranger Emblem, the full buff set) won 9 of 9; see below.
 
 ## The boss (Classic, 1.4.4)
 
