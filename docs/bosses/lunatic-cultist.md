@@ -138,6 +138,16 @@ Arrows, `auto`, laps, emergency item cleared.
 | (W) reachable kit, no Warding | 9 | 6 | 170 | ~1090 | 24 | 2.1 |
 | (A) real kit alone | 10 | 4 | 177 | ~1030 | 21 | 2.0 |
 
+Without the fished potions (bait is hard to get), measured on the build that ships:
+
+| Variant (no Wrath, no Endurance) | Runs | Kills | Kill s | Damage taken | Hits | Greater potions |
+|---|---|---|---|---|---|---|
+| (Z) real kit + Warding on all 5 + Heart Lantern + Campfire | 10 | 7 (70%) | 182 | ~1065 | 26.5 | 2.0 |
+| (Z3) the same with the wings Armored (+2) instead of Warding | 10 | 7 (70%) | 185 | ~1080 | 27 | 2.2 |
+
+So Wrath + Endurance are worth ~25 points on top of Warding (95% vs 70%). Armored instead of Warding on the 5th
+accessory made no measurable difference.
+
 These rows pool two builds: one with the arc dodge below, and the shipped one without it. On the shipped build alone,
 Y won 10 of 10 and X 8 of 9. The Warding kits take ~200 less damage a fight: 23 hits at ~9 less damage each.
 
@@ -189,7 +199,8 @@ set_reflexes {"emergency_item": "Magic Mirror", "emergency_below": 0.3}
 - If the boss attack is refused (`no boss is alive`, it is still rising), repeat it after a second.
 - Its death starts the Lunar Events at once ([lunar-pillars.md](lunar-pillars.md)). A loss is a death (softcore:
   coins drop there). The devotees return after the delay.
-- Round 3: with Warding on all 5 accessories the reachable kit wins 19 of 20; without Warding 14 of 20.
+- Round 3: with Warding on all 5 accessories the reachable kit wins 19 of 20; without Warding 14 of 20. Warding
+  without Wrath/Endurance: 7 of 10 (one Armored instead: also 7 of 10).
 
 **Next lever (round 1's wording; see round 2):** the hits. Lightning Orb Arcs and Fireballs are ~15 of ~21 per fight, so a better
 dodge of those (or a Core fix) would pay more than any arrow. The older measured kit (Shroomite, Venus Magnum or
