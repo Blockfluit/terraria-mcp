@@ -181,4 +181,13 @@ public class BouncingShotTests
         Assert.True(bouncing.Contact, $"gap {bouncing.MinGap}");
         Assert.False(stopping.Contact, $"gap {stopping.MinGap}");
     }
+
+    [Fact]
+    public void Select_WithThePlayersVelocity_KeepsAMistItRunsInto()
+    {
+        var mist = new EnemyMotion(115f, 20f, 1.9f, 1.9f, -1f / 16f, 0f); // Ice Mist 15 tiles ahead, drifting 1 px/tick
+        Assert.Empty(ProjectileThreats.Select(new[] { mist }, 100f, 20f));
+        Assert.Single(ProjectileThreats.Select(new[] { mist }, 100f, 20f, playerVx: 6f / 16f));
+        Assert.Empty(ProjectileThreats.Select(new[] { mist }, 100f, 20f, playerVx: -6f / 16f)); // running away
+    }
 }

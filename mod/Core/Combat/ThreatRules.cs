@@ -71,6 +71,12 @@ public static class ThreatRules
     /// <see cref="int.MaxValue"/> when it never did.</param>
     public static bool RecentContact(int ticksSinceContact) => ticksSinceContact is >= 0 and <= ContactMemoryTicks;
 
+    /// <summary>A hostile that can't hurt the player at all: no contact damage, no shots, standing still (the Lunatic
+    /// Devotees, 0 damage: engine, auto-defend engaged them 24-36 tiles away and held move_to 40 s+ while barely hurting
+    /// them; a hit on one also wakes the Cultist Archers). A moving one still counts (a Martian Probe that gets away
+    /// calls the Martian Madness). Auto-defend leaves it alone; attack still takes it.</summary>
+    public static bool Harmless(int contactDamage, bool shooter, bool moving) => contactDamage <= 0 && !shooter && !moving;
+
     /// <summary>How far away (tiles) the NPC may be and still count as a threat.</summary>
     public static float Range(WeaponStyle style, float weaponReach, int ticksSinceContact, bool shooter = false)
     {

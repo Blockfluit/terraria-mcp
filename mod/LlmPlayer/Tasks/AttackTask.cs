@@ -803,7 +803,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // Golem: its shots go to the fist dodge's path check instead (evasion's own dodge of them overrode it, turning
         // back into a punch's line).
         if (_dodgeShots && !_isGolem) others.AddRange(ProjectileThreats.Select(shots, p.Center.X / 16f, p.Center.Y / 16f,
-            ContactPredictor.FloorBelow(ctx.Grid, k, BossMovement.FlightFloorDepth)));
+            ContactPredictor.FloorBelow(ctx.Grid, k, BossMovement.FlightFloorDepth),
+            _isCultist ? p.velocity.X / 16f : 0f, _isCultist ? p.velocity.Y / 16f : 0f)); // shortcut: Cultist only until the boss regression set runs with it
         others.AddRange(ProjectileThreats.Select(fliers, p.Center.X / 16f, p.Center.Y / 16f));
         // Golem's head shoots Fireballs and Eye Beams straight at the player's centre too: the fist dodge's path check
         // keeps clear of them as well (engine: ~20 of them hit a fight once the fists missed).
@@ -829,7 +830,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, floorFight ? _fightArena ?? _arena : _arena, bossMotion, others, w.Style, w.Reach, visible, los,
             awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
-            SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen)));
+            SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen),
+            RunOn: _isCultist));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
         PlayMetricsHost.NoteEvasion(d.DodgeStarted, d.Evading);
