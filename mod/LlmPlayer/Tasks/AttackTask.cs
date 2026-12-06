@@ -99,6 +99,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// last stand on it (where a fall through a hole climbs back to).</summary>
     private List<FloorHole>? _holes;
     private ArenaBounds? _fightArena;
+    /// <summary>The move arena cut at the walls beside the stand (<see cref="ArenaFloor.WallClip"/>), from the last tick on the ground.</summary>
+    private ArenaBounds? _wallArena;
     private string? _holesWarning;
     private bool _holesNoted, _belowNoted;
     private uint _floorScanTick;
@@ -847,6 +849,12 @@ public sealed class AttackTask : IGameTask<GameCtx>
             sightR = screen.Right + 1f - pcxT;
         }
         var moveArena = floorFight ? _fightArena ?? _arena : _arena;
+        if (!_isWall && moveArena is { } ma)
+        {
+            var (wsx, wsy) = StateReader.StandingTile(p);
+            if (k.OnGround) _wallArena = ArenaFloor.WallClip(ctx.Grid, new TilePoint(wsx, wsy), ma);
+            if (_wallArena is { } wa && wa.Contains(wsx)) moveArena = wa; // in the air: the last cut while it still holds
+        }
         if (_pillar != null && PillarRules.PillarOf(npc.type) is { } pkm)
             moveArena = PillarRules.FightArena(moveArena, npc.Center.X / 16f, PillarRules.StepFor(PillarShield(pkm)) == PillarRules.Step.FightPillar);
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, moveArena, bossMotion, others, w.Style, w.Reach, visible, los,

@@ -212,6 +212,27 @@ public class ArenaFloorTests
     }
 
     [Fact]
+    public void WallClip_CutsTheArenaAtAPillarOnTheRow()
+    {
+        // Instance 0's Cultist row: a platform row over open air (row 20), a 1-wide mud pillar 5 tall on it at x 30 with
+        // a cap at 31, a 1-wide gap at 10, a 1-tile step at 60. The arena 5..75 spans the pillar.
+        var g = new GridBuilder(80, 30).Fill(0, 20, 79, 20, '=').Fill(10, 20, 10, 20, '.')
+            .Fill(30, 15, 30, 19, '#').Fill(31, 15, 31, 15, '#').Fill(60, 19, 60, 19, '#').Parse().Grid;
+        var arena = new ArenaBounds(5, 75);
+        Assert.Equal(new ArenaBounds(31, 75), ArenaFloor.WallClip(g, new TilePoint(40, 19), arena)); // east of it
+        Assert.Equal(new ArenaBounds(5, 29), ArenaFloor.WallClip(g, new TilePoint(20, 19), arena));  // west: over the gap
+        Assert.Equal(new ArenaBounds(31, 75), ArenaFloor.WallClip(g, new TilePoint(31, 19), arena)); // pressed against it
+        // No pillar: the arena as given (the step and the gap are no walls); outside the arena: unchanged.
+        var open = new GridBuilder(80, 30).Fill(0, 20, 79, 20, '=').Fill(60, 19, 60, 19, '#').Parse().Grid;
+        Assert.Equal(arena, ArenaFloor.WallClip(open, new TilePoint(40, 19), arena));
+        Assert.Equal(arena, ArenaFloor.WallClip(g, new TilePoint(78, 19), arena));
+        // The kite with the clipped arena turns 4 columns before the pillar instead of running into it.
+        var k = new Kiter();
+        Assert.Equal(-1, k.Plan(40, ArenaFloor.WallClip(g, new TilePoint(40, 19), arena), 10f, true, true));
+        Assert.Equal(1, k.Plan(34, ArenaFloor.WallClip(g, new TilePoint(34, 19), arena), 10f, true, true));
+    }
+
+    [Fact]
     public void DropFloor_OnlyOntoAnOpenSpot()
     {
         // A platform row over a wide floor: the drop is a way out. Over a 4-wide pit under the platforms: it is not.
