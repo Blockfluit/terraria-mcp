@@ -1105,11 +1105,12 @@ const TOOLS: ToolDef[] = [
       "Use it to make a room dug out of mud count as jungle again (check_biome): each seed turns one Mud tile into Jungle Grass (+1 jungle tile); " +
       "underground grass spreads only a few tiles per 10 minutes, so plant as many as the deficit. " +
       "Seeds: ~1 in 70-100 jungle plants cut drops one (mine the plants). " +
+      "Herb seeds (Daybloom Seeds, ...) go into the empty tile above each visible Planter Box or Clay Pot in the area: give the planter row or the row above it, both work. " +
       "Result {planted, spots, skipped, skippedDetail, seedsLeft}." +
       COORDS +
       STARTS_TASK,
     shape: {
-      item: z.string().min(1).describe('Seed item, e.g. "Jungle Grass Seeds"'),
+      item: z.string().min(1).describe('Seed item, e.g. "Jungle Grass Seeds" or "Daybloom Seeds"'),
       x1: tileX(),
       y1: tileY(),
       x2: tileX().describe("Opposite corner (area at most 200 wide x 100 tall)"),
@@ -1678,14 +1679,16 @@ const TOOLS: ToolDef[] = [
       'diggers (Devourers, worms) and some projectiles still can, and arrows/bullets cannot leave the shelter: set_reflexes weapon to a sword while inside (it hits through blocks; ' +
       'in tests this halved the damage Devourers did). ' +
       'Uses item (a plain solid block) or the cheapest one you carry enough of (dirt, stone, mud, ash, clay, ebonstone, wood...); ' +
-      'never platforms, sand, ores or gems; never builds on protected tiles. ' +
+      'never platforms, sand, ores or gems; never breaks protected tiles and never builds in NPC houses, but empty tiles near the spawn are fine (a box at the spawn for Martian Madness works). ' +
       'Called in the air (a jump, knockback, an auto-defend dodge) it waits up to ~1.5 s for the landing, auto-defend still active, then plans; ' +
       'still airborne then (falling into a pit, on a hook) the task fails saying so. ' +
-      'Refused at once (or, after a landing wait, failed) with the reason when impossible: no blocks / too few, no pickaxe for a hole, no floor, nothing for blocks to attach to, lava, protected area (spawn, NPC houses); ' +
+      'Refused at once (or, after a landing wait, failed) with the reason when impossible: no blocks / too few, no pickaxe for a hole, no floor, nothing for blocks to attach to, lava, an NPC house or protected tiles in the shell; ' +
       'in auto the reason lists every mode. Uninterruptible while building (a few seconds); ' +
       'quick-heal still works. report.result: {mode, block, blocksUsed, dug, shell: {x1,y1,x2,y2}, open?, fallback?, leave (how to get out: mine a wall/roof block, or just move_to, which digs), note}. ' +
       'Then wait (repeatedly) until morning. window (box only): a 1-tile gap mined out of the finished shell to shoot through (report.result.window {x, y, side, depth}); ' +
-      'the Underworld arrival uses window "down" at the shaft bottom on the cavern roof (get_playbook underworld-arrival).' +
+      'the Underworld arrival uses window "down" at the shaft bottom on the cavern roof (get_playbook underworld-arrival). ' +
+      'A left / right / sides window that would face a wall within 6 tiles is refused when a box spot with clear windows lies within 8 tiles (the refusal names it: move_to it and shelter again); ' +
+      'with none it builds and says so in the start reply (warning).' +
       STARTS_TASK,
     shape: {
       mode: z
@@ -1872,18 +1875,21 @@ const TOOLS: ToolDef[] = [
     name: "chest_withdraw",
     description:
       "Take items out of the open chest into the inventory. " +
-      "Exactly one of: item (+ optional count, default all of it) or all: true (vanilla 'Loot All'). " +
+      "Exactly one of: item (+ optional count, default all of it), items (a list of names, all of each) or all: true (vanilla 'Loot All'). " +
       "Items go in the way vanilla picks things up (stacking onto existing stacks first); " +
       "whatever doesn't fit stays in the chest — nothing is ever dropped or deleted (error inventory_full if nothing fit). " +
-      "Returns {moved: [{name, count}], chest, items} like chest_deposit." +
+      "Returns {moved: [{name, count}], chest, items, missing?: [why]} like chest_deposit (missing: listed items the chest lacks; " +
+      "error only when none of them moved)." +
       INSTANT_ACTION,
     shape: {
       item: z.string().min(1).optional().describe("Item name (case-insensitive)"),
+      items: z.array(z.string().min(1)).min(1).optional().describe("Several item names, all of each"),
       count: int().min(1).optional().describe("How many, default all of them (only with item)"),
       all: z.boolean().optional().describe("Loot All"),
     },
     check: (a) => {
-      if ((a.item !== undefined) === (a.all === true)) return "give exactly one of item or all: true";
+      if ([a.item !== undefined, a.items !== undefined, a.all === true].filter(Boolean).length !== 1)
+        return "give exactly one of item, items or all: true";
       if (a.count !== undefined && a.item === undefined) return "count only goes with item";
       return undefined;
     },

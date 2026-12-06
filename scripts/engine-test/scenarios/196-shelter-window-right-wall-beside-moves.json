@@ -1,6 +1,6 @@
 {
- "name": "shelter window right: a box next to an old wall: the result warns that the window faces the wall",
- "why": "the right window's row meets the old wall 4 tiles out: no line of fire; the reason and result.warning say so and suggest 'up'",
+ "name": "shelter window right: a box next to an old wall is refused with a nearby spot whose windows are clear; there it builds",
+ "why": "the right window's row meets the old wall 4 tiles out: no line of fire. Real play: a sides box warned 'window left faces a wall' after building; now it names a clear spot within 8 tiles first",
  "anchor": {
   "dx": 0
  },
@@ -169,15 +169,40 @@
     "window": "right",
     "item": "Stone Block"
    },
+   "timeout_s": 10,
+   "expect_error": "bad_params",
+   "expect_error_contains": [
+    "faces a wall",
+    "a spot with clear windows is at"
+   ],
+   "print_reply": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -5,
+    "y": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "shelter",
+   "params": {
+    "mode": "box",
+    "window": "right",
+    "item": "Stone Block"
+   },
    "timeout_s": 60
   }
  ],
  "expect": {
   "alive": true,
   "task": "succeeded",
-  "reason_contains": "WARNING: window right faces a wall at x",
-  "result": {
-   "warning": "try 'up'"
+  "near": {
+   "x": -5,
+   "y": 0,
+   "tol": 1
   }
  },
  "print_result": true

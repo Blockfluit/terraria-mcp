@@ -799,6 +799,9 @@ describe("registerTools", () => {
       expect((await call(client, "chest_withdraw", { item: "Wood" })).isError).toBeFalsy();
       expect((await call(client, "chest_withdraw", { item: "Wood", all: true })).isError).toBe(true);
       expect((await call(client, "chest_withdraw", {})).isError).toBe(true);
+      expect((await call(client, "chest_withdraw", { items: ["Wood", "Gel"] })).isError).toBeFalsy();
+      expect((await call(client, "chest_withdraw", { items: ["Wood"], item: "Gel" })).isError).toBe(true);
+      expect(conn.calls.at(-1)?.params).toEqual({ items: ["Wood", "Gel"] });
       const full = await call(client, "chest_withdraw", { item: "Gel" });
       expect(full.isError).toBe(true);
       expect(full.content[0].text).toContain("inventory_full");

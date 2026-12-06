@@ -505,6 +505,35 @@ public class ShelterPlanTests
     }
 
     [Fact]
+    public void Box_NearTheSpawn_PlacesIntoProtectedEmptyTiles_ButNotOverAProtectedPlatform()
+    {
+        var (g, s) = Scene("......", "......", "......", "..S...", "######");
+        for (int x = 0; x < 6; x++)
+            for (int y = 0; y < 4; y++)
+                g.Set(x, y, new TileInfo(TileKind.Air, Protected: true)); // the spawn area: empty but protected
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.Null(l.Refusal);
+        Assert.Empty(l.Unanchored); // the roof's corner helper goes into protected air too
+        Assert.Null(ShelterPlan.WindowRefusal(g, new TilePoint(1, 2), 65));
+        g.Set(4, 2, new TileInfo(TileKind.Platform, Protected: true));
+        Assert.Contains("protected", ShelterPlan.Enclose(g, s).Refusal);
+    }
+
+    [Fact]
+    public void ClearWindowStand_ShiftsAwayFromAWallBesideTheWindow()
+    {
+        var (g, s) = Scene(
+            "........................#.....",
+            "........................#.....",
+            "....................S...#.....",
+            "##############################");
+        var l = ShelterPlan.Enclose(g, s);
+        Assert.NotNull(ShelterPlan.WindowFacesWall(g, ShelterPlan.WindowCells(g, l.Cavity, s, ShelterWindow.Sides, 65), ShelterWindow.Sides));
+        Assert.Equal(new TilePoint(15, 2), ShelterPlan.ClearWindowStand(g, s, ShelterWindow.Sides, 65, 50));
+        Assert.Null(ShelterPlan.ClearWindowStand(g, s, ShelterWindow.Sides, 65, 50, _ => true)); // nowhere to build
+    }
+
+    [Fact]
     public void WindowFacesWall_WarnsForASideWindowWithAWallWithinSixTiles()
     {
         var (g, s) = Scene(

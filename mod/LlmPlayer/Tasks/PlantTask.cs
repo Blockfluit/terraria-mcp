@@ -6,7 +6,8 @@ using Terraria;
 namespace LlmPlayer.Tasks;
 
 /// <summary>
-/// plant: grass seeds (e.g. Jungle Grass Seeds) on every chosen exposed soil tile of an area, one
+/// plant: grass seeds (e.g. Jungle Grass Seeds) on every chosen exposed soil tile of an area (herb seeds: the empty
+/// tile above each Planter Box / Clay Pot), one
 /// <see cref="PlaceTask"/> per spot (walks within reach, aims at the soil, vanilla turns it into grass). The spots
 /// (visible soil touching air, thinned to <c>spacing</c>, nearest-first chain) are picked by the command from what the
 /// player sees (<see cref="GrassSeeds.Spots"/>). A spot that can't be reached or planted is skipped and reported; the
@@ -79,7 +80,7 @@ public sealed class PlantTask : IGameTask<GameCtx>
             if (slot < 0) return Done(_planted > 0 ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, $"out of {_itemName}");
             int createTile = p.inventory[slot].createTile;
             if (t.HasTile && t.TileType == createTile) continue; // grass already (spread meanwhile)
-            if (!t.HasTile || t.TileType != GrassSeeds.SoilFor(createTile)) continue;
+            if (createTile == Terraria.ID.TileID.ImmatureHerbs ? t.HasTile : !t.HasTile || t.TileType != GrassSeeds.SoilFor(createTile)) continue;
             _curSpot = s;
             _cur = new PlaceTask(p, slot, s, stand);
             Progress = $"{_planted}/{_total} planted, next {s}";

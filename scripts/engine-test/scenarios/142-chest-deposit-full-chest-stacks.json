@@ -336,6 +336,21 @@
    }
   },
   {
+   "method": "chest_withdraw",
+   "params": {
+    "items": [
+     "Lens",
+     "Silk",
+     "Unicorn Horn"
+    ]
+   },
+   "print_reply": true,
+   "expect_reply": {
+    "moved.length": 2,
+    "missing.length": 1
+   }
+  },
+  {
    "method": "close_chest",
    "params": {}
   }
@@ -344,7 +359,9 @@
   "alive": true,
   "inventory": {
    "Wood": "==0",
-   "Stone Block": "==50"
+   "Stone Block": "==50",
+   "Lens": "==3",
+   "Silk": "==3"
   }
  }
 }

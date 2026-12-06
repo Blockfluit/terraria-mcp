@@ -127,7 +127,7 @@ public static class ChestCommands
     }
 
     /// <summary>
-    /// chest_deposit {item, count?} | {all: true} | {quick_stack: true}; chest_withdraw {item, count?} | {all: true}.
+    /// chest_deposit {item, count?} | {all: true} | {quick_stack: true}; chest_withdraw {item, count?} | {items: [...]} | {all: true}.
     /// Returns {moved: [{name, count}], chest: {x, y, name}, items: [{slot, name, stack}]} (moved counts are what left
     /// the inventory for a deposit, what arrived for a withdrawal).
     /// </summary>
@@ -136,9 +136,14 @@ public static class ChestCommands
         var pl = Main.LocalPlayer;
         var items = ChestAccess.OpenItems(pl) ?? throw new CommandError(ErrorCodes.BadParams, "no chest is open (use open_chest first)");
         bool all = Params.Bool(p, "all", false), quick = deposit && Params.Bool(p, "quick_stack", false);
+        // chest_withdraw {items: [...]}: several items in one call (seen in play: a run_plan step listed them and was refused).
+        var list = !deposit && Params.Has(p, "items")
+            ? p.GetProperty("items").EnumerateArray().Select(e => e.GetString() ?? "").Where(s => s.Trim().Length > 0).ToList()
+            : null;
+        if (list is { Count: 0 }) throw new CommandError(ErrorCodes.BadParams, "items must name at least one item");
         bool hasItem = Params.Has(p, "item");
-        if ((all ? 1 : 0) + (quick ? 1 : 0) + (hasItem ? 1 : 0) != 1)
-            throw new CommandError(ErrorCodes.BadParams, deposit ? "give exactly one of item, all: true or quick_stack: true" : "give exactly one of item or all: true");
+        if ((all ? 1 : 0) + (quick ? 1 : 0) + (hasItem ? 1 : 0) + (list != null ? 1 : 0) != 1)
+            throw new CommandError(ErrorCodes.BadParams, deposit ? "give exactly one of item, all: true or quick_stack: true" : "give exactly one of item, items or all: true");
         int? count = null;
         if (Params.Has(p, "count"))
         {
@@ -150,7 +155,18 @@ public static class ChestCommands
         var before = ChestAccess.Snapshot(items);
         var invBefore = deposit ? InventoryCounts(pl) : null;
         string? query0 = hasItem ? Params.String(p, "item") : null;
-        if (hasItem)
+        var missing = new List<string>();
+        if (list != null)
+        {
+            foreach (var q in list)
+            {
+                ChestAccess.WithdrawItem(pl, items, q, null, out string? error);
+                if (error != null) missing.Add(error);
+            }
+            if (missing.Count == list.Count)
+                throw new CommandError(missing.All(m => m.StartsWith("no '")) ? ErrorCodes.MissingItem : ErrorCodes.BadParams, string.Join("; ", missing));
+        }
+        else if (hasItem)
         {
             string query = Params.String(p, "item");
             string? error;
@@ -198,6 +214,7 @@ public static class ChestCommands
         {
             Moved = moved, Chest = ChestAccess.OpenInfo(pl), FreeSlots = free,
             NotMoved = notMoved.Count > 0 ? notMoved : null,
+            Missing = missing.Count > 0 ? missing : null,
             Note = notMoved.Count > 0 ? "the container is full: notMoved didn't fit (only stacks it already holds take more)" : null,
             Items = after,
         };
