@@ -157,6 +157,8 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
 
     // Getting underground and tunnelling out of exhausted pockets.
     private ExploreTask? _descend, _tunnel, _relocTask;
+    private MoveToTask? _outWalk; // out of a pocket of water to the nearest dry stand (Decide)
+    private bool _outTried;
     private MoveToTask? _tunnelWalk;
     private TunnelChoice? _tunnelChoice;
     private RelocateChoice? _reloc;
@@ -300,6 +302,16 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
         if (_descend != null) { using (Perf.Measure("caves.descend")) return TickDescend(ctx, here); }
         if (_tunnelWalk != null || _tunnel != null) { using (Perf.Measure("caves.tunnel")) return TickTunnel(ctx, here); }
         if (_relocTask != null) { using (Perf.Measure("caves.relocate")) return TickRelocate(ctx, here); }
+        if (_outWalk != null)
+        {
+            var os = _outWalk.Tick(ctx);
+            if (os == GameTaskStatus.Running) return os;
+            if (os != GameTaskStatus.Succeeded)
+                return Finish(ctx, GameTaskStatus.Failed, StuckInWater(here, $"the walk out to {_outWalk.Goal} failed: {_outWalk.Reason}"));
+            _torchesPlaced += _outWalk.TorchesPlaced;
+            _outWalk = null;
+            _outTried = false; // out: a later pocket gets its own try
+        }
         if (!_descendTried)
         {
             _descendTried = true;
@@ -384,6 +396,21 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
             ControlState.Pending = default;
             return GameTaskStatus.Running;
         }
+        if (pick == null && Reflexes.HeadInLiquid(ctx.Player))
+        {
+            // Nothing to walk to and the head under water: tunnels and relocations can't start here (they'd flood), and
+            // each surfacing hands back to a task that sinks again. Seen in play: a deep glowing-mushroom pocket, 30 s of
+            // underwater tunnel tries and surfacing until the loop guard stopped the task. Walk out first, else stop.
+            if (!_outTried && AirEscape.NearestDry(new GameTileGrid(ctx.Player, breathView: true, fillLiquid: true), here) is { } dry)
+            {
+                _outTried = true;
+                _outWalk = new MoveToTask(dry, allowDig: true, allowBuild: true, tolerance: 1, name: Name) { Budget = _budget, PassingFire = true };
+                _mode = $"getting out of the water to {dry}";
+                Note($"no opening to walk to with the head under water at {here}: walking out to the dry stand {dry}");
+                return GameTaskStatus.Running;
+            }
+            return Finish(ctx, GameTaskStatus.Failed, StuckInWater(here, _outTried ? "no dry stand reached" : "no dry stand in view"));
+        }
         if (pick == null)
         {
             if (!_pocketExhausted)
@@ -460,6 +487,10 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
 
 
 
+
+    private static string StuckInWater(TilePoint at, string why) =>
+        $"stuck in water at {at}: no opening to walk to and tunnels can't start under water ({why}); get out of the water first "
+        + "(move_to a dry stand, place platforms/blocks at the surface to stand on, or dig out), then explore_caves again";
 
     private void StartRelocate(RelocateChoice r)
     {
@@ -1229,6 +1260,7 @@ public sealed class ExploreCavesTask : IGameTask<GameCtx>, LlmPlayer.Inventory.I
     {
         _leg?.OnCancel(ctx);
         if (_leg != null) _torchesPlaced += _leg.TorchesPlaced;
+        _outWalk?.OnCancel(ctx);
         if (_tunnelWalk != null) _torchesPlaced += _tunnelWalk.TorchesPlaced;
         _torch?.OnCancel(ctx);
         _collect?.OnCancel(ctx);

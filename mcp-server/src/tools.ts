@@ -428,7 +428,8 @@ const TOOLS: ToolDef[] = [
   {
     name: "cancel_task",
     description: "Stop the running task (or the running run_plan with its step's task); " +
-      "the player stops moving. A paused plan stays (cancel_plan ends it)." + INSTANT_ACTION,
+      "the player stops moving. A paused plan stays (cancel_plan ends it). " +
+      "With nothing running it returns cancelled false and a note on how the last task ended (a get_state sent alongside wait_for_task can still show a task the wait then reports ended)." + INSTANT_ACTION,
   },
   {
     name: "run_plan",
