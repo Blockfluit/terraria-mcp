@@ -224,6 +224,14 @@ public sealed class GameTileGrid : ITileGrid
         // top cell, water streaming down a hole just mined into a lake's floor.
         if (tile.LiquidAmount > 0 && tile.LiquidType is LiquidID.Water or LiquidID.Honey)
             return new TileInfo(TileKind.Air, Protected: prot, ThinLiquid: true);
+        // Plants the map should show (passable air all the same): herbs, also in Planter Boxes ('&', so nothing is
+        // placed on an occupied box), and bait plants ('"': cut_plants makes bait from them).
+        if (tile.HasTile && !tile.IsActuated)
+        {
+            if (Finder.HerbName(tile) is { } herb) return new TileInfo(TileKind.Air, Protected: prot, Glyph: '&', Name: herb);
+            if (BaitPlants.Of(tile.TileType, tile.TileFrameX, tile.TileFrameY) is { } bait)
+                return new TileInfo(TileKind.Air, Protected: prot, Glyph: '"', Name: bait.Name + " (bait plant: cut_plants)");
+        }
         return prot ? new TileInfo(TileKind.Air, Protected: true) : TileInfo.Air;
     }
 

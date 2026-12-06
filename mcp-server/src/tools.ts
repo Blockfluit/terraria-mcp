@@ -85,7 +85,7 @@ export const PLAN_METHODS = [
   "pick_up_items", "place", "plant", "blast", "build_platforms", "build_house", "shelter", "attack", "wait",
   "use_item", "craft", "equip", "unequip", "select_hotbar", "swap_slots", "drop_item", "open_chest", "close_chest",
   "chest_deposit", "chest_withdraw", "loot_chest", "door", "use_bed", "talk_to_npc", "buy", "sell", "nurse_heal", "fish",
-  "catch", "reforge",
+  "catch", "cut_plants", "reforge",
   "set_reflexes", "cancel_task",
 ] as const;
 
@@ -226,6 +226,7 @@ const TOOLS: ToolDef[] = [
     description:
       "ASCII map with a legend and the top-left corner's coordinates. " +
       "'@' player, '#' solid, '.' air, '=' platform, '~' water, 'L' lava, 'T' tree, 'C' chest, 'W' crafting station, 'D' closed door (move_to opens and closes doors on its way), lowercase letters = ores (see legend), 'E' enemy, 'N' town NPC, 'i' dropped item, " +
+      "'&' herb (also growing in a Planter Box: the box is taken), '\"' bait plant (cut_plants), " +
       "'?' unknown (not yet seen — may be anything). " +
       "Row r, column c is tile (left+c, top+r). " +
       "Window: by default a square of `radius` around the player; " +
@@ -285,11 +286,14 @@ const TOOLS: ToolDef[] = [
       "one result per visible pool, named with its size, e.g. " +
       "'Honey (52 tiles)', at its tile nearest you): where to fill an Empty Bucket (use_item at it) or to stand for 'Near honey' / 'Near water' recipes such as Bottled Honey (within 4 tiles beside / 3 above or below). " +
       "'Larva (breaking it summons Queen Bee)' and \"Plantera's Bulb (breaking it summons Plantera)\" (pink, 2x2, on Jungle Grass in the Underground Jungle once all three mechanical bosses are dead) are valuables too (collect with allow_boss_summon). " +
+      "bait_plant: plants that release bait critters when cut (grass, tall grass, jungle plants, big jungle plants, small rubble piles; " +
+      "get_map shows them as air), one result per patch 20 tiles across, named with its count and range, e.g. " +
+      "'14 bait plants x 2700-2719 (Tall Grass 10, Grass 4)': give that range to cut_plants. " +
       "Objects report their top-left tile. Only searches tiles the player has seen; " +
       "explore / explore_caves to reveal more." +
       COORDS,
     shape: {
-      category: z.enum(["ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant", "liquid"]),
+      category: z.enum(["ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant", "liquid", "bait_plant"]),
       name: z.string().optional().describe("Name filter: any part of the name, ignoring case, spaces and a plural 's' (e.g. " +
         "'Copper Ore', 'work bench', 'Guide'); required for block ('Stone Block', 'Pink Brick', 'Dungeon Brick')"),
       radius: int().min(1).optional().describe("Search radius in tiles, default 60"),
@@ -866,7 +870,8 @@ const TOOLS: ToolDef[] = [
       "Never targets town NPCs; lava critters need a lava-proof net. " +
       "Bait for fishing (measured): Worm 25, Maggot 22, Firefly 20, Grasshopper 10, Stinkbug 10, Snail 10, Butterflies 5-25; " +
       "the result gives each catch's bait power. " +
-      "Few critters spawn outside towns: cut grass/jungle plants with mine_area to make them (see get_playbook, Fishing bait). " +
+      "Few critters spawn outside towns: make them with cut_plants. " +
+      "A full pack stops it with 'inventory full' (vanilla would drop the catch where it can't be picked up). " +
       "Stops at count caught or max_seconds. " +
       "report.result: {net, caught: [{name, baitPower}], swings, stopped}." +
       STARTS_TASK,
@@ -874,6 +879,24 @@ const TOOLS: ToolDef[] = [
       name: z.string().min(1).optional().describe("Critter name, e.g. \"Worm\", \"Snail\", \"Firefly\" (default: the nearest catchable one)"),
       count: int().min(1).max(20).optional().describe("How many to catch, default 1"),
       max_seconds: z.number().min(1).max(600).optional().describe("Give up after this many seconds, default 60"),
+    },
+  },
+  {
+    name: "cut_plants",
+    description:
+      "Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle (find category bait_plant shows where they are) a few at a time with your pickaxe from within reach, and between batches catches every bait critter that pops out with your Bug Net (as catch). " +
+      "Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 4000 tiles (e.g. 200 across x 20 down). " +
+      "Chance per cut: Tall Grass 1/50 Grasshopper (+1/200 Worm), Grass 1/100 (+1/400), Jungle Plant 1/80 Grubby, Tall Jungle Plant 1/40, Big Jungle Plant 1/10, small rubble piles underground 1/6 Worm; " +
+      "in a Graveyard Worms come out as Maggots. " +
+      "Measured: ~100 plants a game-minute. " +
+      "Without a Bug Net it only cuts. " +
+      "Stops at count bait caught, when no bait plant is left and no bait critter is in sight, at max_seconds, or when the pack is full. " +
+      "report.result: {cut, caught: [{name, baitPower}], stopped}." +
+      STARTS_TASK,
+    shape: {
+      x1: int(), y1: int(), x2: int(), y2: int(),
+      count: int().min(1).max(20).optional().describe("Bait critters to catch, default 5"),
+      max_seconds: z.number().min(1).max(600).optional().describe("Give up after this many seconds, default 120"),
     },
   },
   {

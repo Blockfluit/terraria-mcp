@@ -101,7 +101,7 @@ The index below is generated; do not edit between the markers.
 
 <!-- BEGIN GENERATED TOOL INDEX (npm run docs) -->
 
-69 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
+70 tools. Full parameters and descriptions: [MCP-tools.md](MCP-tools.md).
 
 **Control**
 
@@ -178,6 +178,7 @@ The index below is generated; do not edit between the markers.
 | [`plant`](MCP-tools.md#plant) | async task | Plant grass seeds (e.g. Jungle Grass Seeds on Mud) on every reachable exposed soil tile of an area. |
 | [`fish`](MCP-tools.md#fish) | async task | Fish a water pool with real clicks: walk to its edge, cast, reel in on each bite, until max catches/time or no bait. |
 | [`catch`](MCP-tools.md#catch) | async task | Catch critters (bait) with a Bug Net: follow the nearest or a named one and swing until caught. |
+| [`cut_plants`](MCP-tools.md#cut_plants) | async task | Make bait: cut the bait plants (grass, jungle plants, rubble) in an area and catch the critters that pop out. |
 | [`build_platforms`](MCP-tools.md#build_platforms) | async task | Lay rows of platforms or blocks (bridges, floors, boss arenas). |
 | [`build_house`](MCP-tools.md#build_house) | async task | Build a valid town-NPC house from your own materials, crafting what is missing. |
 | [`shelter`](MCP-tools.md#shelter) | async task | Wall yourself in where you stand (box), dig a covered hole or build a partial pillbox (auto picks), e.g. to wait out a night in the wild. |

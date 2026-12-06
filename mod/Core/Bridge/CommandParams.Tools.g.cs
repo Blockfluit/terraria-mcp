@@ -23,6 +23,7 @@ public static partial class CommandParams
         ["close_chest"] = new string[] { },
         ["collect"] = new string[] { "x", "y", "allow_orb", "allow_boss_summon", "allow_altar", "torches" },
         ["craft"] = new string[] { "item", "count", "items", "with_intermediates" },
+        ["cut_plants"] = new string[] { "x1", "y1", "x2", "y2", "count", "max_seconds" },
         ["dig_column"] = new string[] { "x", "width", "from_y", "to_y", "torches_every", "liquid", "wall_liquid", "max_drain_tiles", "drops", "rope_bottom", "lava_margin" },
         ["dig_shaft"] = new string[] { "x", "y", "to_y", "rope", "platforms_every", "torches", "ignore_junk" },
         ["door"] = new string[] { "x", "y", "action" },

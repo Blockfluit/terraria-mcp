@@ -39,9 +39,11 @@ public sealed class CatchTask : IGameTask<GameCtx>
     private NpcApproach? _approach;
     private int _lostSight, _target = -1, _targetType, _catchType, _catchBefore, _goneTicks, _swingsOnTarget, _nearTicks, _swings, _ticks;
     private bool _pressed, _wasSwinging, _jumpHeld;
-    private string? _stopped, _lastSkip;
+    private string? _stopped, _lastSkip, _noRoom;
 
     public string Name => "catch";
+    /// <summary>Catch only this NPC (cut_plants: the bait critter it saw), -1 = any.</summary>
+    public int OnlyId { get; init; } = -1;
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
     public object? Result => new CatchResult(_netName, _caught, _swings, _stopped);
@@ -123,6 +125,8 @@ public sealed class CatchTask : IGameTask<GameCtx>
             ControlState.Pending = default;
             return GameTaskStatus.Running;
         }
+        if (_target < 0 && _noRoom != null && (_query == null || NpcNames.Match(Catchable(p, _lavaproof), _query) >= 0))
+            return End(ctx, $"inventory full: can't catch the {_noRoom} (free a slot, then catch again)");
         if (_target < 0)
             return End(ctx, (_query == null ? "no visible critter to catch" : $"no visible '{_query.Trim()}' to catch (visible: {NpcNames.List(Catchable(p, _lavaproof))})")
                             + (_skip.Count > 0 ? $"; skipped {_skip.Count} out of reach or dodging" + (_lastSkip != null ? $" (last: {_lastSkip})" : "") : "")
@@ -190,7 +194,11 @@ public sealed class CatchTask : IGameTask<GameCtx>
 
     private bool PickTarget(Player p)
     {
+        // A full pack: vanilla drops the catch on the ground where it can't be picked up, so don't swing at all.
         var cands = Catchable(p, _lavaproof, _skip);
+        var full = cands.Where(c => !Fits(p, Main.npc[c.Id].catchItem)).ToList();
+        _noRoom = full.Count > 0 ? full[0].Name : null;
+        cands = cands.Except(full).Where(c => OnlyId < 0 || c.Id == OnlyId).ToList();
         int id = _query != null ? NpcNames.Match(cands, _query) : cands.OrderBy(c => c.Distance).Select(c => c.Id).DefaultIfEmpty(-1).First();
         if (id < 0) return false;
         var n = Main.npc[id];
@@ -203,6 +211,9 @@ public sealed class CatchTask : IGameTask<GameCtx>
         _approach = new NpcApproach(n, Name, Reach, Reach, JumpReach, dig: true, maxWalks: 30);
         return true;
     }
+
+    /// <summary>Would a caught critter of this item type fit in the inventory?</summary>
+    public static bool Fits(Player p, int itemType) => p.ItemSpace(new Item(itemType)).CanTakeItem;
 
     private void Skip(GameCtx ctx)
     {

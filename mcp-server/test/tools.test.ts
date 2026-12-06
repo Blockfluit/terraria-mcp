@@ -51,7 +51,7 @@ describe("registerTools", () => {
         "get_inventory", "observe", "get_task", "cancel_task", "move_to", "explore", "dig_shaft", "mine", "mine_area",
         "chop_tree", "pick_up_items", "select_hotbar", "equip", "use_item", "place", "craft",
         "list_recipes", "attack", "set_reflexes", "wait", "talk_to_npc", "wait_for_task",
-        "build_platforms", "unequip", "buy", "sell", "nurse_heal", "mine_vein", "reforge", "catch",
+        "build_platforms", "unequip", "buy", "sell", "nurse_heal", "mine_vein", "reforge", "catch", "cut_plants",
         "open_chest", "chest_deposit", "chest_withdraw", "close_chest", "use_bed",
         "collect", "loot_chest", "explore_caves", "blast",
         "get_boss_info", "inspect", "door", "drop_item", "swap_slots",
