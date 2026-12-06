@@ -16,10 +16,11 @@ namespace LlmPlayer.Core.Combat;
 /// <see cref="Homing"/>: a homing shot's speed (tiles/tick; 0 = flies on): each tick its velocity turns toward the
 /// player's centre as vanilla's AI 107 does, v = (v × (<see cref="HomingInertia"/> − 1) + dir × speed) / inertia, except
 /// within <see cref="HomingStopTiles"/> (the Nebula Sphere: 5 px/tick, inertia 10, through blocks, 7 s; 1.4.4 source).
+/// <see cref="Lunge"/>: it walks on as given, then lunges at the player (<see cref="Combat.Lunge"/>).
 /// </summary>
 public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float HalfH, float VX, float VY,
     float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue, float Growth = 1f,
-    float Bounce = 0f, float Homing = 0f, int HomingInertia = 10)
+    float Bounce = 0f, float Homing = 0f, int HomingInertia = 10, Lunge? Lunge = null)
 {
     /// <summary>Within this many tiles (centre to centre) a homing shot stops turning (vanilla AI 107: 40 px).</summary>
     public const float HomingStopTiles = 2.5f;
@@ -53,6 +54,24 @@ public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float
         float sp = MathF.Sqrt(vx * vx + vy * vy);
         float k = sp * growth > MaxSpeedTiles ? (sp > 0f ? MathF.Max(1f, MaxSpeedTiles / sp) : 1f) : growth;
         return (vx * k, vy * k);
+    }
+}
+
+/// <summary>A lunge an enemy is about to make: on tick <see cref="At"/> (1 = the next tick) it leaps at
+/// <see cref="Speed"/> tiles/tick at the player's head as it is then (the top of the hitbox, <see cref="AimUp"/> tiles
+/// higher, plus <see cref="AimUpPerDx"/> × the horizontal distance: a lob), then falls under its gravity; landed, its
+/// horizontal speed shrinks by <see cref="LandFriction"/> a tick. Aimed in the forecast at the simulated player, so a
+/// maneuver started before the lunge changes where it goes, as in the game. 1.4.4 source: a Selenian (AI_003 type
+/// 419) winds up 6 ticks and leaps at 16 px/tick at 30 px over the head; a Sroller (AI_039) curls 30 ticks and rolls
+/// at 16 px/tick at the head, 0.2 × dx higher.</summary>
+public readonly record struct Lunge(int At, float Speed, float AimUp, float AimUpPerDx = 0f, float LandFriction = 1f)
+{
+    /// <summary>The lunge's velocity from the enemy's centre (<paramref name="ex"/>, <paramref name="ey"/>) at a player
+    /// whose hitbox is centred on <paramref name="pcx"/> with its top at <paramref name="ptop"/>.</summary>
+    public (float VX, float VY) Aim(float ex, float ey, float pcx, float ptop)
+    {
+        float dx = pcx - ex, dy = ptop - AimUp - AimUpPerDx * MathF.Abs(dx) - ey, d = MathF.Sqrt(dx * dx + dy * dy);
+        return d < 1e-4f ? (0f, -Speed) : (dx / d * Speed, dy / d * Speed);
     }
 }
 
@@ -114,7 +133,7 @@ public static class ContactPredictor
         bool onGround = me.OnGround;
         if (onGround || me.VelY >= 0f) jumpLeft = 0;
 
-        float ex = e.CX, ey = e.CY, evx = e.VX, evy = e.VY;
+        float ex = e.CX, ey = e.CY, evx = e.VX, evy = e.VY, friction = e.GroundFriction;
         bool clampEnemy = e.Gravity > 0f && e.CY + e.HalfH <= floorBottom + 0.01f;
 
         float minGap = Gap(px, bottom - HalfH, ex, ey, e);
@@ -154,10 +173,16 @@ public static class ContactPredictor
                 onGround = true;
             }
 
+            if (e.Lunge is { } lg && t == lg.At)
+            {
+                (evx, evy) = lg.Aim(ex, ey, px, bottom - 2f * HalfH);
+                friction = lg.LandFriction;
+                enemyGrounded = false;
+            }
             if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
             if (e.Growth != 1f) (evx, evy) = EnemyMotion.Grow(evx, evy, e.Growth);
             if (e.Homing > 0f) (evx, evy) = e.Home(evx, evy, ex, ey, px, bottom - HalfH);
-            if (enemyGrounded) evx *= e.GroundFriction;
+            if (enemyGrounded) evx *= friction;
             else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
             ex += evx;
             ey += evy;
@@ -185,7 +210,7 @@ public static class ContactPredictor
         float px = me.X + HalfW, bottom = me.Y + 1f, vx = me.VelX * 16f;
         var body = new FlightBody(me.VelY * 16f, me.OnGround, fl, jumpLeft);
 
-        float ex = e.CX, ey = e.CY, evx = e.VX, evy = e.VY;
+        float ex = e.CX, ey = e.CY, evx = e.VX, evy = e.VY, friction = e.GroundFriction;
         bool clampEnemy = e.Gravity > 0f && e.CY + e.HalfH <= floorBottom + 0.01f;
 
         float minGap = Gap(px, bottom - HalfH, ex, ey, e);
@@ -208,10 +233,16 @@ public static class ContactPredictor
             }
             else if (body.Vy == 0f && bottom >= floorBottom - 0.001f) body.OnGround = true;
 
+            if (e.Lunge is { } lg && t == lg.At)
+            {
+                (evx, evy) = lg.Aim(ex, ey, px, bottom - 2f * HalfH);
+                friction = lg.LandFriction;
+                enemyGrounded = false;
+            }
             if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
             if (e.Growth != 1f) (evx, evy) = EnemyMotion.Grow(evx, evy, e.Growth);
             if (e.Homing > 0f) (evx, evy) = e.Home(evx, evy, ex, ey, px, bottom - HalfH);
-            if (enemyGrounded) evx *= e.GroundFriction;
+            if (enemyGrounded) evx *= friction;
             else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
             ex += evx;
             ey += evy;

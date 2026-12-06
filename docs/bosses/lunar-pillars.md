@@ -7,7 +7,7 @@ spawned 70 tiles from the player (`dev_setup spawn LunarTower*`), its shield at 
 spawns on** (the pillar's own enemies come in as in the real event). Nothing in the copy's terrain was used; where the
 real pillars stand is only known in instance 0 from their map icons.
 
-**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12). Round 3 (2026-12-07: research, Beetle + Unholy Arrows, the walk-in): see [Round 3](#round-3-2026-12-07-research-the-2026-12-07-kit-selenians-walk-in); Nebula shots and the dodge: [Nebula](#nebula-what-shoots-and-the-dodge-2026-12-07).**
+**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12). Round 3 (2026-12-07: research, Beetle + Unholy Arrows, the walk-in): see [Round 3](#round-3-2026-12-07-research-the-2026-12-07-kit-selenians-walk-in); Nebula shots and the dodge: [Nebula](#nebula-what-shoots-and-the-dodge-2026-12-07); Solar leaps and rolls: [Solar](#solar-selenian-leaps-sroller-rolls-2026-12-07).**
 
 ## TL;DR
 
@@ -22,6 +22,9 @@ real pillars stand is only known in instance 0 from their map icons.
   - **Solar Pillar, life 2 (shield already down):** **2 of 3 destroyed the pillar in ~50 s**, the third left it at 6%.
   - Vortex and Nebula second lives take the pillar down to 29-79% before dying; Stardust's shield is the slowest
     (5-45 kills a life).
+- **Solar (2026-12-07): Selenian leaps and Sroller rolls are forecast** (they leap/roll at 16 px/tick at the head;
+  the dodge must start before): Selenian damage a life 444 → 248, the pillar 67% → 86% a life with the shield down,
+  walk-ins 43-67% → 75-84%. Crawltipedes (dive only at a player with no ground within 15 tiles below) are the open gap.
 - **What the research said, and what held up in the engine** (round 2 below):
   - Selenians reflect bullets: real (half the Solar hits). Shooting only when no Selenian is near the line of fire
     halved that.
@@ -426,6 +429,50 @@ the controls when a shot was coming). Nebula walk-in, 6 runs each try: the laser
 walk stalled dodging (or, kept to the walk's direction, still stopped once the run speed fell to 0), Brain Sucklers
 caught up and latched on (14-26 hits a life vs 3), and the pillar took 14-32% a life. The walk-in fix that works is to
 start the attack at the zone edge.
+
+### Solar: Selenian leaps, Sroller rolls (2026-12-07)
+
+Real play (Beetle def 91, Hallowed Repeater + Unholy Arrows, 500 life, wings): 5 deaths in ~10 min (Selenian ×3,
+Crawltipede, Sroller); a move_to walk-in took 21 hits, 19 of them contact.
+
+**What they do (1.4.4.9 source, `NPC.AI` decompiled):**
+
+| Enemy | Motion | Telegraph | Counter in the mod |
+|---|---|---|---|
+| Selenian (419, AI_003) | walks at up to 6 px/tick; leaps at **16 px/tick** at a point 30 px over the player's head, gravity 0.3 (+0.15 after 10 ticks), reflects shots and takes ×3 damage while spinning; landed: a 60-tick walk (ai[2] cooldown), then 6 ticks of wind-up | leaps whenever the cooldown is over, it faces the player and has a **clear line** (any range) | the leap is forecast (below) |
+| Sroller (417, AI_039) | walks 1-1.5 px/tick; after a timer (faster from >12 tiles with sight) curls 30 ticks, then rolls at **16 px/tick** at the player's head + 0.2 × dx higher (a lob), damage ×1.8, bounces off tiles with 0.9 of its speed 2-4 times; brakes while on top of the player (so it hits again) | the 30-tick curl | the roll is forecast from the curl; a rolling one is forecast bouncing |
+| Crawltipede (412, AI_006 worm) | 10 px/tick: aims at a spot **50 tiles over the floor** (and 600 px aside) while there is a solid tile within 15 rows under the player's centre (±2 columns); with none it dives at the player at 14 px/tick | none | (gap) |
+
+A leap from the ground can't be dodged once it starts within ~12 tiles (sim: standing, running either way, jumping
+all get hit); from ~15+ tiles gravity brings it to the floor short of the player. So the dodge has to start before
+the leap.
+
+**Change:** `EnemyMotion.Lunge` (`ContactPredictor`): the enemy walks on as seen, then on tick N leaps at the
+player's head *as the forecast has the player then* (a dodge started before the leap changes its aim, as in the
+game), falls, and brakes on landing. `PillarRules.SelenianLungeIn` reads N from ai[2] (cooldown + wind-up), only
+with a clear line; `SrollerRollIn` from the curl (ai[0] = 1, ai[1]); a rolling Sroller gets `Bounce` 0.9. Attack
+and auto-defend get it through `CombatKit.Motion`, so the evasion picks the maneuvers (mostly: keep away, don't hop
+into the arc). The dev hit list now tells a Selenian's state (walk / windup / spin) and a Sroller's (roll), ground or air.
+
+Engine, Solar variants of 220 (`now Beetle Unholy auto`) and the new Solar walk-ins of 225, 6 lives before / 12 after
+(two batches of 6 agreed):
+
+| Variant | Before | After |
+|---|---|---|
+| L1: Selenian damage / hits a life | 444 / 13.0 | **248 / 7.4** |
+| L1: life, shield kills a life (mean, median) | 96 s; 22, 20 | **131 s**; 26, 22 |
+| L2: pillar taken a life (destroyed in one life) | 67% (2 of 6) | **86% (8 of 12)** |
+| Walk-in, `move_to defend:true` then attack: pillar a life (died) | 43% (5 of 6) | **75% (5 of 12)** |
+| Walk-in, `attack` from the zone edge: pillar a life (died) | 67% (5 of 6) | **84% (7 of 12)** |
+
+What still hurts a life, after: L1 Sroller ~400, Crawltipede ~290 (it was 88: the lives are longer and the flying
+dodges go high), Selenian ~250, Solar Flare ~150; L2 Solar Flare ~310, Sroller ~260, Crawltipede ~130. Selenians'
+leaps hit mostly while the player is in the air (the hop/flight dodges); reflected Unholy Arrows do 1 damage each.
+
+**Tried and dropped:** a 10-tile cap on climbing flight dodges at Solar (Crawltipede): its hits still came at 12-34
+tiles over the floor (the height comes from elsewhere: knockback, jumps), and L2 / walk-ins measured no better.
+Regression: Nebula L1 3 lives 26-37 kills (doc after: 22); Golem 218 R4 alive at 100% left (as before); Moon Lord 223 S0
+died at 73% left (before: 74%).
 
 ## Plan for instance 0 (older kit: Beetle armour, Venus Magnum, Megashark)
 

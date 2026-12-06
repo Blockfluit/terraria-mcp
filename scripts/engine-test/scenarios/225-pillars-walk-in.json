@@ -943,6 +943,261 @@
       "stop_when_done": true
      }
     ]
+   },
+   {
+    "label": "solar walk-in move_to defend:false",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerSolar",
+       "x": 140,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "solar": 0
+     }
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": ""
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 80,
+       "y": -1,
+       "defend": false
+      },
+      "timeout_s": 120
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "pillar",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 190
+       }
+      },
+      "run_s": 300,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "solar walk-in move_to defend:true",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerSolar",
+       "x": 140,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "solar": 0
+     }
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": ""
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 80,
+       "y": -1,
+       "defend": true
+      },
+      "timeout_s": 120
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "pillar",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 190
+       }
+      },
+      "run_s": 300,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "solar walk-in attack from the zone edge",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerSolar",
+       "x": 140,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "solar": 0
+     }
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": ""
+      }
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "pillar",
+       "radius": 40,
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -190,
+        "x2": 190
+       }
+      },
+      "run_s": 300,
+      "stop_when_done": true
+     }
+    ]
    }
   ]
  }

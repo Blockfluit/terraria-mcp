@@ -1786,6 +1786,10 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
     Spheres (through blocks, 7 s, slower than you: run straight away, don't sidestep). The attack dodges all of them;
     a move_to doesn't (it never stops in a zone), so on open ground start the attack at the zone edge (engine: 41% of
     the pillar a life vs 32% for move_to then attack).
+  - Solar: Selenians leap at your head at 16 px/tick whenever they face you with a clear line (any range; from ~15+
+    tiles they fall short), Srollers curl ~0.5 s then roll and bounce at you; the attack forecasts both and dodges
+    (engine: 86% of the pillar a life shield down, walk-ins 75-84%). Use the attack, not a bare move_to, near them.
+    Crawltipedes dive only when there is no ground within 15 tiles under you: don't fly high there.
   - After the kill its leftover monsters stay a while: wait them out. Fragments float (no gravity, up to ~25 tiles over
     the ground) and pick_up_items/move_to can't fly to them yet: `build_platforms` a row under them, then pick up.
 - When a move/mine stalls ("path changed at Jump", "stuck"), log it in the issues file WITH a get_map crop (~30x20) around the spot: the devs can only fix what they can rebuild.
