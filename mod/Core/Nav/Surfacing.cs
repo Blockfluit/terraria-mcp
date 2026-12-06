@@ -39,6 +39,11 @@ public sealed record SurfaceChoice(TilePoint? Air, IReadOnlyList<TilePoint> Path
 public static class SurfaceDirection
 {
     public const int MaxRadius = 24;
+    /// <summary>A swimmer's search reach: across a cavern lake to its shore (the one seen in play was ~34 wide).</summary>
+    public const int SwimRadius = 36;
+    /// <summary>Swimmers: extra cost of a step with the head under, so the way to a stand goes up first and along the
+    /// surface (breathing) rather than along the bottom.</summary>
+    private const int WetExtra = 6;
     /// <summary>How many path tiles <see cref="SurfaceChoice.Dx"/> / <see cref="SurfaceChoice.Up"/> look at.</summary>
     public const int Lookahead = 3;
     private const int UpCost = 9, SideCost = 10, DownCost = 11, DiagExtra = 4, UnknownExtra = 20;
@@ -141,7 +146,9 @@ public static class SurfaceDirection
         int waterJumpUp = JumpModel.VanillaWaterJumpUp, int honeyJumpUp = JumpModel.VanillaHoneyJumpUp, bool startIsAir = true,
         TilePoint? prefer = null, int breathTicks = int.MaxValue)
     {
-        if (startIsAir && Breathable(g, body)) return new SurfaceChoice(body, Array.Empty<TilePoint>(), 0, false);
+        // A swimmer floating with the head out but nothing to stand on goes on to a stand (below).
+        if (startIsAir && Breathable(g, body) && (!canSwim || Supported(g, body)))
+            return new SurfaceChoice(body, Array.Empty<TilePoint>(), 0, false);
         if (!canSwim)
         {
             var w = ChooseWading(g, body, maxRadius, waterJumpUp, Math.Min(honeyJumpUp, waterJumpUp), prefer, breathTicks);
@@ -150,7 +157,10 @@ public static class SurfaceDirection
             // never jumped, and drowned.
             return w.ThroughUnknown && InHoney(g, body) ? new SurfaceChoice(null, Array.Empty<TilePoint>(), 0, true) : w;
         }
+        maxRadius = Math.Max(maxRadius, SwimRadius);
         int keep = prefer != null ? KeepBonus : 0, bestCost = int.MaxValue;
+        TilePoint? fastest = null; // the first air reached, standing or not
+        int fastestCost = 0;
 
         var dist = new Dictionary<TilePoint, int> { [body] = 0 };
         var parent = new Dictionary<TilePoint, TilePoint>();
@@ -162,15 +172,26 @@ public static class SurfaceDirection
         {
             if (pr.Item1 != dist[p]) continue; // stale
             if ((long)pr.Item1 >= (long)bestCost + keep) break;
-            if (p != body && Breathable(g, p))
+            if ((p != body || startIsAir) && Breathable(g, p))
             {
-                int c = pr.Item1 - (p == prefer ? keep : 0);
-                if (c < bestCost)
+                if (fastest == null)
                 {
-                    bestCost = c;
-                    found = p;
+                    fastest = p;
+                    fastestCost = pr.Item1;
                 }
-                continue;
+                // Air with something to stand on ends the way. Air over open water doesn't: swim on along the surface to
+                // the shore. Seen in play (a Hallow cavern lake ~34x17, winged player): the reflex swam straight up to the
+                // surface, stopped there with nothing to stand on, sank to the floor and swam up again until a Recall Potion.
+                if (Supported(g, p))
+                {
+                    int c = pr.Item1 - (p == prefer ? keep : 0);
+                    if (c < bestCost)
+                    {
+                        bestCost = c;
+                        found = p;
+                    }
+                    continue;
+                }
             }
             for (int dy = -1; dy <= 1; dy++)
                 for (int dx = -1; dx <= 1; dx++)
@@ -180,10 +201,11 @@ public static class SurfaceDirection
                     if (Math.Abs(t.X - body.X) > maxRadius || Math.Abs(t.Y - body.Y) > maxRadius) continue;
                     int b = Body(g, t);
                     if (b < 0) continue;
+                    if (dy < 0 && !WaterWithin(g, t, SwimJumpUp)) continue; // out of the water only as high as a jump
                     if (dx != 0 && dy != 0 && Body(g, new TilePoint(t.X, p.Y)) < 0 && Body(g, new TilePoint(p.X, t.Y)) < 0)
                         continue; // no corner cutting
                     int c = (dy < 0 ? UpCost : dy > 0 ? DownCost : SideCost) + (dx != 0 && dy != 0 ? DiagExtra : 0)
-                            + b * UnknownExtra;
+                            + b * UnknownExtra + (HeadWetAt(g, t) ? WetExtra : 0);
                     int nd = dist[p] + c;
                     if (dist.TryGetValue(t, out int od) && od <= nd) continue;
                     dist[t] = nd;
@@ -192,16 +214,48 @@ public static class SurfaceDirection
                 }
         }
 
+        // No stand in reach, or the way to it stays under longer than the breath: the nearest air first.
+        if (found is { } stand && fastest is { } f && f != stand && fastestCost < WetPrefix(stand) && TicksFor(WetPrefix(stand)) > breathTicks)
+            found = f;
+        found ??= fastest;
         if (found is not { } air) return new SurfaceChoice(null, Array.Empty<TilePoint>(), 0, true); // just try up
         var path = new List<TilePoint>();
         for (var q = air; q != body; q = parent[q]) path.Add(q);
         path.Reverse();
+        if (path.Count == 0) return new SurfaceChoice(body, path, 0, false);
 
         var look = path[Math.Min(Lookahead, path.Count) - 1];
         bool up = false;
         for (int i = 0; i < Math.Min(Lookahead, path.Count); i++) up |= path[i].Y < body.Y;
         return new SurfaceChoice(air, path, Math.Sign(look.X - body.X), up)
             { Standing = Supported(g, air), ThroughUnknown = path.Any(q => Body(g, q) > 0) };
+
+        // Cost of the way to q up to its first position with the head out (the part under water).
+        int WetPrefix(TilePoint q)
+        {
+            var first = q;
+            for (var r = q; r != body; r = parent[r])
+                if (Breathable(g, r)) first = r;
+            return fastest == body ? 0 : dist[first];
+        }
+    }
+
+    /// <summary>Rows a swimmer gets above the water: a jump out of it (Flippers: a normal jump; wings fly higher, but the
+    /// way out of a lake is the shore, not the sky).</summary>
+    public const int SwimJumpUp = 6;
+
+    /// <summary>Liquid in the body at <paramref name="p"/> or within <paramref name="rows"/> rows under its feet (both
+    /// columns, until a solid tile).</summary>
+    private static bool WaterWithin(ITileGrid g, TilePoint p, int rows)
+    {
+        for (int x = p.X; x <= p.X + 1; x++)
+            for (int y = p.Y - 2; y <= p.Y + rows; y++)
+            {
+                var t = g.Get(x, y);
+                if (Wet(t)) return true;
+                if (y > p.Y && t.Kind == TileKind.Solid) break;
+            }
+        return false;
     }
 
     /// <summary>Non-swimmer search over (position, water-jump state): 0 = on ground, 1..waterJumpUp = tiles risen

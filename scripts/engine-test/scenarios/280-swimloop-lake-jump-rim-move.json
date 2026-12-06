@@ -1,0 +1,141 @@
+{
+ "anchor": {
+  "dx": -1300
+ },
+ "settle_s": 1,
+ "print_metrics": true,
+ "name": "swimmer (wings) dropped mid-way down a 36x18 lake, the only dry exit a 4-row jump above the water on the right rim, move: gets out onto dry ground",
+ "why": "instance 0: a winged non-flipper player in a Hallow cavern lake (~34x17) looped surfacing (swim up for air, sink, again) and never got out; only a Recall Potion saved it",
+ "terrain": [
+  {
+   "x1": -10,
+   "y1": -10,
+   "x2": 95,
+   "y2": 50,
+   "clear": true
+  },
+  {
+   "x1": 0,
+   "y1": 0,
+   "x2": 90,
+   "y2": 45,
+   "tile": "Stone"
+  },
+  {
+   "x1": 10,
+   "y1": 10,
+   "x2": 45,
+   "y2": 31,
+   "clear": true
+  },
+  {
+   "x1": 5,
+   "y1": 20,
+   "x2": 9,
+   "y2": 31,
+   "clear": true
+  },
+  {
+   "x1": 38,
+   "y1": 4,
+   "x2": 45,
+   "y2": 9,
+   "clear": true
+  },
+  {
+   "x1": 46,
+   "y1": 4,
+   "x2": 88,
+   "y2": 9,
+   "clear": true
+  },
+  {
+   "x1": 5,
+   "y1": 14,
+   "x2": 45,
+   "y2": 31,
+   "liquid": "water"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "time": "noon",
+  "no_spawns": true,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "items": [
+   {
+    "name": "Harpy Wings"
+   },
+   {
+    "name": "Hermes Boots"
+   },
+   {
+    "name": "Cloud in a Bottle"
+   },
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Torch",
+    "count": 100
+   },
+   {
+    "name": "Mud Block",
+    "count": 154
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "x": 27,
+  "y": 28,
+  "sync_jobs": true
+ },
+ "steps": [
+  {
+   "method": "equip",
+   "params": {
+    "item": "Harpy Wings"
+   },
+   "wait": false
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Hermes Boots"
+   },
+   "wait": false
+  },
+  {
+   "method": "equip",
+   "params": {
+    "item": "Cloud in a Bottle"
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 86,
+    "y": 9
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {
+   "x": 86,
+   "y": 9,
+   "tol": 1
+  },
+  "metrics": {
+   "surfacing.seconds": "<=15"
+  }
+ }
+}

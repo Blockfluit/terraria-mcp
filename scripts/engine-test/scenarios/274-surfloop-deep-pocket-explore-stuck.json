@@ -6,8 +6,8 @@
  "settle_s": 1,
  "print_result": true,
  "print_metrics": true,
- "name": "explore_caves on the floor of a deep water pocket with no way out stops at once with a stuck-in-water reason",
- "why": "instance 0: underwater tunnel tries and surfacing loops for ~33 s until the surface loop guard stopped explore_caves. Before: 29 s of explore, 25 s surfacing, ended 'succeeded: nothing left to explore' still under water. The tunnel's floor is one row above the water: the planner finds no way out (no water jump off the floor reaches it, nothing to build with).",
+ "name": "explore_caves on the floor of a deep water pocket whose tunnel floor is a row above the water: a swimmer (wings) gets up into the tunnel at once",
+ "why": "instance 0: underwater tunnel tries and surfacing loops for ~33 s until the surface loop guard stopped explore_caves. Before: 29 s of explore, 25 s surfacing, ended 'succeeded: nothing left to explore' still under water. The tunnel's floor is one row above the water: the planner finds no way out (no water jump off the floor reaches it, nothing to build with). 2026-12-06 (swimloop): the test character wears wings, so it swims; surfacing now heads for air it can stand in (the tunnel's floor) instead of the open water overhead, so it is out of the water before explore_caves decides anything (before: failed 'stuck in water' still in the pocket).",
  "terrain": [
   {
    "x1": -14,
@@ -100,7 +100,7 @@
    "method": "explore_caves",
    "params": {
     "radius": 40,
-    "max_seconds": 30,
+    "max_seconds": 10,
     "stop_on": [],
     "avoid": [
      "glowing_mushroom"
@@ -111,8 +111,13 @@
  ],
  "expect": {
   "alive": true,
-  "task": "failed",
-  "reason_contains": "stuck in water",
+  "breath_full": true,
+  "near": {
+   "x": 39,
+   "y": 16,
+   "tol_x": 4,
+   "tol_y": 0
+  },
   "metrics": {
    "surfacing.seconds": "<=12"
   }
