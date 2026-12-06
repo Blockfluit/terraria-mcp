@@ -1,0 +1,7 @@
+{"name":"pick_up_items of mining drops scattered over uneven mud: steps, a pit, a ledge and a pocket under the floor","why":"instance 0, Chlorophyte mining: 'pick_up_items: 99% of ticks standing still with no input (131 s)' and '13 task(s) ended with notable drops left lying near'","anchor":{"dx":-1500},
+"setup":{"place_tiles":[{"x1":-14,"y1":-20,"x2":70,"y2":12,"clear":true},{"x1":-12,"y1":1,"x2":66,"y2":10,"tile":"Mud"},{"x1":10,"y1":-1,"x2":16,"y2":0,"tile":"Mud"},{"x1":22,"y1":1,"x2":23,"y2":4,"clear":true},{"x1":30,"y1":-3,"x2":36,"y2":0,"tile":"Mud"},{"x1":26,"y1":2,"x2":28,"y2":3,"clear":true}],
+"clear_inventory":true,"life":500,"life_max":500,"clear_hostiles":true,"clear_items":true,"no_spawns":true,"time":"noon","x":2,"y":0,
+"items":[{"name":"Picksaw"},{"name":"Terra Blade"}],
+"drop_items":[{"name":"Chlorophyte Ore","count":3,"x":8,"y":0},{"name":"Mud Block","count":2,"x":13,"y":-2},{"name":"Chlorophyte Ore","count":2,"x":22,"y":4},{"name":"Chlorophyte Ore","count":2,"x":33,"y":-4},{"name":"Chlorophyte Ore","count":2,"x":27,"y":3},{"name":"Chlorophyte Ore","count":4,"x":28,"y":0},{"name":"Stinger","count":1,"x":38,"y":0}]},
+"settle_s":2,"steps":[{"method":"pick_up_items","params":{"radius":40},"timeout_s":120}],"print_metrics":true,
+"expect":{"task":"succeeded","alive":true,"inventory":{"Chlorophyte Ore":13,"Mud Block":2,"Stinger":1},"metrics":{"pick_up_items.stillPct":"<=30"}}}

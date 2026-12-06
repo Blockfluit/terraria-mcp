@@ -182,9 +182,14 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         }
         _waitTicks = 0;
 
+        // A drop lying still that the planner can't get to won't become reachable by retrying (PlanFailure.IsFinal).
+        bool resting = item.velocity.LengthSquared() < 0.01f;
         _move ??= _viaStands.Contains(_target)
-            ? GrabStands(p, item)
-            : new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name);
+            ? GrabStands(p, item, resting)
+            : new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name)
+            {
+                UnreachableFinal = resting,
+            };
         var s = _move.Tick(ctx);
         if (s == GameTaskStatus.Running) return GameTaskStatus.Running;
         _lastWalkReason = _move.Reason;
@@ -204,13 +209,13 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     /// walks back out afterwards: <see cref="ReturnThenFinish"/>). Seen in the engine test "collect a Life Crystal ...
     /// in water": the crystal dropped onto the pool floor beside a pressure plate, and the walk to the item itself was
     /// goal_not_standable (head under water), so collect ended with nothing picked up.</summary>
-    private MoveToTask GrabStands(Player p, Item it)
+    private MoveToTask GrabStands(Player p, Item it, bool resting)
     {
         var stands = GrabMath.Stands((int)it.position.X, (int)it.position.Y, it.width, it.height, p.GetItemGrabRange(it));
         var (x, y) = EntityReader.TileOf(it);
         return new MoveToTask(new TilePoint(x, y), allowDig: false, allowBuild: true, tolerance: 0, name: Name)
         {
-            GoalSet = stands, EndSubmergedOk = true,
+            GoalSet = stands, EndSubmergedOk = true, UnreachableFinal = resting,
         };
     }
 
