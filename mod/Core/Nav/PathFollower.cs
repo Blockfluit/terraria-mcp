@@ -124,6 +124,7 @@ public sealed class PathFollower
     private int? _shaft;
     private bool _shaftCleared;
     private TilePoint? _prev;
+    private bool _flyProgress;
     private int _index;
     private FollowerStatus _terminal = FollowerStatus.Running;
 
@@ -704,7 +705,7 @@ public sealed class PathFollower
             // that the descent would then land on.
             _ceiling ??= Pathfinder.JumpPlatformCeiling(grid, s, t, 30);
             bool ballistic = _phys.Flight?.CanFly != true; // the arc RunningArc predicts (no flight to come)
-            if (_phys.Flight?.CanFly == true && _carryJump == null && (_flyLevel ??= FlyLevel(grid, s, t, _ceiling.Value)) > 0)
+            if (_phys.Flight?.CanFly == true && _carryJump == null && (_flyLevel ??= FlyLevel(grid, s, t, Pathfinder.JumpPlatformCeiling(grid, s, t, 30, spikes: false))) > 0)
             {
                 // Wings: climb only to the crossing level, keep that height (the key held only while the ballistic apex
                 // is below it: hover), then let go over the target. Held to the apex instead, the wings kept climbing
@@ -834,7 +835,7 @@ public sealed class PathFollower
     {
         int dir = Math.Sign(t.X - s.X);
         _ceiling ??= Pathfinder.JumpPlatformCeiling(grid, s, t, 30);
-        if ((_flyLevel ??= FlyLevel(grid, s, t, _ceiling.Value)) <= 0) return null;
+        if ((_flyLevel ??= FlyLevel(grid, s, t, Pathfinder.JumpPlatformCeiling(grid, s, t, 30, spikes: false))) <= 0) return null;
         return RiseLimit(grid, k.X, k.Y, k.VelX, vy, _phys.RunAcceleration / PlayerPhysics.TilePx, s, s.Y - _flyLevel.Value, dir, t.X)
             is { } lim ? EdgeX(new TilePoint(lim, s.Y), dir) : null;
     }
@@ -2107,6 +2108,20 @@ public sealed class PathFollower
             _noProgress = 0;
         }
         float dist = Math.Abs(Tx(s.Pos) - k.X) + Math.Abs(s.Pos.Y - k.Y);
+        // A winged jump flies an L (up to its crossing level, across, down): progress is the way left along it. Straight
+        // to the target, a rise over a wall as high as the gap is wide counted as no progress (instance 0, thorns above
+        // a mud pillar: "stuck at Jump (5727,616)" mid-flight, 90 ticks in).
+        bool fly = s.Kind == MoveKind.Jump && _flyLevel is > 0 && _prev != null;
+        if (fly)
+        {
+            float row = _prev!.Value.Y - _flyLevel!.Value;
+            dist = Math.Abs(Tx(s.Pos) - k.X) + Math.Abs(k.Y - row) + Math.Abs(s.Pos.Y - row);
+        }
+        if (fly != _flyProgress)
+        {
+            _flyProgress = fly; // (the level is known from takeoff on: the best distance so far was the other measure)
+            _bestDist = float.MaxValue;
+        }
         if (s.Kind == MoveKind.Climb && _ride != null)
         {
             _noProgress = 0; // RopeRide has its own stall limits

@@ -742,7 +742,7 @@ public sealed class MiniPhysics
         switch (tool)
         {
             case SimTool.Pickaxe:
-                if (info.Kind is not (TileKind.Solid or TileKind.Platform)) return; // a swing at air
+                if (info.Kind is not (TileKind.Solid or TileKind.Platform) && !info.Thorns) return; // a swing at air (thorns: any hit cuts them)
                 if (info.PickPowerRequired > PickPower) return;
                 int p = _digProgress.GetValueOrDefault(t) + 1;
                 _digProgress[t] = p;
