@@ -192,7 +192,11 @@ public static partial class Reflexes
         var cover = through ? SafeSpot.Pick(grid, here, new List<(float X, float Y)> { (sx, sy) })
             : LineOfFire.CoverStands(grid, here, sx, sy, SafeFall(p));
         string stopped = "";
-        if (task != null && PhaseOf(task) == TaskPhase.Defendable)
+        // With a boss alive (a Martian Saucer whose Deathray passes blocks) cover can't help and stopping the task kills the
+        // escape the LLM started (dig_shaft down, a potion, the Mirror): instance 0 died three times that way.
+        bool bossUp = false;
+        foreach (var n in Main.npc) if (n.active && n.life > 0 && EntityReader.IsBoss(n)) { bossUp = true; break; }
+        if (task != null && !bossUp && PhaseOf(task) == TaskPhase.Defendable)
         {
             stopped = $"; {task.Name} was stopped";
             TaskHost.Cancel($"under fire from an unseen shooter ({shot.Name}) from direction ({dx},{dy}): taking cover");
