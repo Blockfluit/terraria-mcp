@@ -1350,7 +1350,8 @@ const TOOLS: ToolDef[] = [
       'Fight hostile enemies: closes in for melee or keeps its distance for ranged/magic (per strategy), and does not trade hits — when an enemy is about to touch you (from its hitbox and velocity) it backs off or jumps, never into a hole or lava, ' +
       'still swinging/shooting (melee becomes hit-and-run). ' +
       'target: an entity id from get_entities, "nearest", "boss" (the nearest boss in sight, else a living boss not on screen yet: the boss list of get_state counts, see BOSS FIGHTS) or "all" = every visible hostile within radius, nearest first, until none remain (one call clears a group). ' +
-      'With "all", a hostile it can\'t hit from where you are and whose body can\'t get at you (a Demon behind the terrain) is skipped after ~1.5 s and never picked: the task then ends succeeded "no reachable hostiles left …". ' +
+      'With "all", a hostile it can\'t hit from where you are and whose body can\'t get at you (a Demon behind the terrain) is skipped after ~1.5 s and never picked (one its walk is still heading for is kept): the task then ends succeeded "no reachable hostiles left (N in sight …)" while any skipped one is still in sight within radius. ' +
+      'With "all" and a ranged weapon, a target in a clear line of fire within 40 tiles is shot at once and approached only by plain steps along the floor you stand on (never off a platform row, down a drop or onto hot blocks). ' +
       'The weapon is used every tick on whatever can be hit right now, whatever the movement is doing (closing in, kiting, dodging, walking a path, retreating): the target when it is in reach (melee) or in line of sight and range (ranged), else the best other visible hostile that is (casters and shooters first, ' +
       'then the one nearest soon; never town NPCs or critters), and progress says \"hitting <name> on the way\"; ' +
       'target \"all\" also switches to a hostile that has been hittable for 1/3 s, or much nearer (8+ tiles) for 3/4 s, instead of walking on to a far or unreachable one. ' +
@@ -1434,8 +1435,10 @@ const TOOLS: ToolDef[] = [
       STARTS_TASK,
     shape: {
       target: z
-        .union([int(), z.literal("nearest"), z.literal("boss"), z.literal("all"), z.literal("pillar")])
-        .describe('Entity id of a hostile enemy, "nearest", "boss" (nearest living boss), "all" (clear every visible hostile within radius) or "pillar" (Lunar Events: the nearest Celestial Pillar: its enemies until the shield drops, then the pillar)'),
+        // some MCP clients send a number in a string|number union as a string ("123")
+        .union([int(), z.string().regex(/^\d+$/).transform(Number), z.literal("nearest"), z.literal("boss"), z.literal("all"), z.literal("pillar")])
+        .describe('Entity id of a hostile enemy (a number; "123" also works), "nearest", "boss" (nearest living boss), "all" (clear every visible hostile within radius) ' +
+          'or "pillar" (Lunar Events: the nearest Celestial Pillar: its enemies until the shield drops, then the pillar)'),
       radius: z.number().min(1).max(40).optional().describe('For target "all": search radius in tiles, default 25'),
       retreat_below: z
         .number()

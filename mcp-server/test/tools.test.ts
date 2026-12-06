@@ -422,9 +422,10 @@ describe("registerTools", () => {
     const client = await setup(conn);
     expect((await call(client, "attack", { target: 7 })).isError).toBeFalsy();
     expect((await call(client, "attack", { target: "nearest" })).isError).toBeFalsy();
+    expect((await call(client, "attack", { target: "12" })).isError).toBeFalsy();
     expect((await call(client, "attack", { target: "king" })).isError).toBe(true);
     expect((await call(client, "attack", { target: "all", retreat_below: 1 })).isError).toBe(true);
-    expect(conn.calls.map((c) => c.params)).toEqual([{ target: 7 }, { target: "nearest" }]);
+    expect(conn.calls.map((c) => c.params)).toEqual([{ target: 7 }, { target: "nearest" }, { target: 12 }]);
   });
 
   it("attack description explains evasion, all and the result", async () => {
