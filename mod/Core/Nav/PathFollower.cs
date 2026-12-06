@@ -1220,7 +1220,9 @@ public sealed class PathFollower
         int dir = Math.Sign(t.X - s.X);
         bool Clear(int a)
         {
-            if (a >= ceiling) return false;
+            // At the ceiling is allowed, as JumpModel flies it (spike / thorn cap: head just under them); strict, a jump
+            // under a thorn row one level up hopped instead and fell short (instance 0: "path changed at Jump (5861,577) (repeatedly)").
+            if (a > ceiling) return false;
             for (int r = s.Y - a; r < s.Y; r++) // the rise in the source column
                 if (!Free(grid, s.X, r)) return false;
             for (int x = s.X; ; x += dir) // then across
