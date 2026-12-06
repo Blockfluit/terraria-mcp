@@ -14,6 +14,9 @@ is written down.
   **Plan: the reachable kit (+ Wrath, Endurance, Heart Lantern, Campfire) with all 5 accessories reforged to Warding
   (wings too): 19 of 20** (round 3). The kit without Warding wins 14 of 20; the bare kit 7 of 19. The rest of this
   TL;DR is the older Shroomite / Venus Magnum kit.
+- **No wall inside the arena** (instance 0: 3 deaths with a Heart Lantern pillar on the row inside it). The mod now ends
+  the arena at a wall on the player's wider side ([round 4](#round-4-2026-12-07-a-wall-inside-the-arena-beetle-vs-chlorophyte)).
+  Without Wrath and Endurance, Beetle armour wins more than Chlorophyte (8 of 10 vs 4 of 10).
 - **Kill the devotees, then fight on open flat ground.** The Cultist rises from the tablet when the last Lunatic
   Devotee dies. Every run here was won on a plain 320-wide floor in the open sky, no platforms.
 - **Best kit: 3 of 3 kills in ~115 s, 0-1 potion.**
@@ -156,6 +159,39 @@ visible orb, or from where the bolt was first seen, at its measured mean speed, 
 Fireballs within 12 tiles were forecast as coming straight at the player. Arc hits stayed at ~11-14 a fight and
 Fireball hits at ~7-10, and the win rates matched the build without it (W 6 of 9, A 4 of 10). The bolts come too fast
 to dodge with the controls the forecast can use (~1.5 tiles/tick). The code is not in the branch.
+
+### Round 4 (2026-12-07): a wall inside the arena; Beetle vs Chlorophyte
+
+**Instance 0:** 3 deaths with the arena x870-950 on the platform row y394. The Heart Lantern hung from a 5-tall mud
+pillar the player had built on the row (x888). The Lightning Orb Arc hits came at x889-890 again and again: the laps
+ran into the pillar and stood there. The 4th try, with the arena x893-960 east of the pillar, won in 118 s.
+
+**Scenario:** `745-cultist-real-arena-lantern-pillar.json` (from `gen-cultist-real-arena.py`). It rebuilds that row
+from the fair map crop: the pillar, the lantern, the campfire and the gap. It adds a ground 11 rows below on the
+Dungeon side, where the ritual is. The kit is the one of those tries: Beetle armour, Warding accessories, Repeater +
+Unholy Arrows, Ironskin, Regeneration and Archery, no Wrath or Endurance. The player kills the devotees, flies to the
+row and attacks with the arena across the pillar.
+
+**Fix (Core `ArenaFloor.WallClip`, glue in `AttackTask`):** the attack's arena now ends at the nearest wall on each
+side of the stand. A wall is a column with a solid tile in body height that is no one-tile step. The kite and the laps
+turn before it as at an arena end. The arena is not cut on the narrow side of a wall: a first version kept the player
+on the 18 columns west of the pillar, and 4 of 10 runs died there.
+
+| Arena x870-950 across the pillar, Beetle | Runs | Kills | Kill s | Damage | Hits | Arc hits | s at the pillar | s west of it |
+|---|---|---|---|---|---|---|---|---|
+| before (feat/v1 c15df0d) | 5 | 5 | 319 | 1521 | 75 | 27.4 | 29 (19-38) | 36 |
+| first cut (both sides) | 10 | 6 | 291 | 1403 | 65 | 24.8 | 8 (5-13) | 40 |
+| **shipped (no cut on the narrow side)** | **10** | **8** | 303 | 1505 | 69 | 25.8 | 15 (4-29) | 13 |
+
+"At the pillar" counts every tick within 3 columns of it, including the lap turns at the new arena end. In this sky
+copy the stall cost less than in the real fights: 5 of 5 won before the fix. The fix halves the time pinned there but
+does not change the win rate measurably. **In instance 0, still give an arena with no wall in it** (the row east of the
+pillar, as in the win).
+
+**Beetle vs Chlorophyte** (the same scene, Chlorophyte Helmet, Plate Mail and Greaves, 10 runs on the first-cut build):
+4 of 10 kills in ~123 s, ~1000 damage taken, 26 hits. Beetle wins 8 of 10 (above), but each fight takes ~300 s and
+~70 hits. Chlorophyte's ranged bonus makes the Repeater kill 2.5× faster, but it takes ~8 damage a second against
+Beetle's ~5. **Without Wrath and Endurance, wear Beetle**. With them, Chlorophyte + Warding won 19 of 20 (round 3).
 
 ### When the devotees appear (wiki, 1.4.4.9 `CheckRitual`)
 

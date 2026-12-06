@@ -326,6 +326,38 @@ public static class ArenaFloor
         return new ArenaBounds(x1, Math.Max(x1, x2));
     }
 
+    /// <summary>The <paramref name="arena"/> cut at the nearest wall on each side of <paramref name="stand"/> along the
+    /// floor (a column with a solid tile in body height that is no one-tile step, e.g. a pillar built on a platform row
+    /// to hang a Heart Lantern from): a run into one stops dead, so the kite turns before it like at an end (instance 0:
+    /// three Cultist deaths stuck at such a pillar inside the arena). A wall with more arena beyond it than the stretch
+    /// the player is on is not cut (the fight goes over to the wider side). Gaps are crossed; a hazard, lava or the unknown
+    /// ends the look without a cut. Unchanged when the stand is outside the arena.</summary>
+    public static ArenaBounds WallClip(ITileGrid g, TilePoint stand, ArenaBounds arena)
+    {
+        if (!arena.Contains(stand.X)) return arena;
+        int x1 = arena.X1, x2 = arena.X2;
+        for (int dir = -1; dir <= 1; dir += 2)
+        {
+            int row = stand.Y;
+            for (int x = dir < 0 ? stand.X - 1 : stand.X + 2; dir < 0 ? x >= arena.X1 : x <= arena.X2; x += dir)
+            {
+                var st = Probe(g, x, row, out int next);
+                if (st == Col.Floor) row = next;
+                if (st != Col.Stop) continue;
+                bool wall = false;
+                for (int y = row - 2; y <= row; y++) wall |= g.Get(x, y).Kind == TileKind.Solid;
+                for (int y = row - 2; y <= row + 1; y++) wall &= g.Get(x, y).Kind is not (TileKind.Unknown or TileKind.Lava or TileKind.Hazard);
+                if (wall && dir < 0) x1 = x + 1;
+                else if (wall) x2 = x - 1;
+                break;
+            }
+        }
+        // On the narrow side of a wall: no cut there, so the fight crosses over to the wider side (engine 745: kept on
+        // the 18 columns west of the pillar, 4 of 10 runs died by it).
+        int width = x2 - x1 + 1;
+        return new ArenaBounds(x1 - arena.X1 > width ? arena.X1 : x1, arena.X2 - x2 > width ? arena.X2 : x2);
+    }
+
     /// <summary>
     /// Is the spot where a body lands with its feet on <paramref name="feetRow"/> at columns <paramref name="x"/>..x+1 as
     /// open a place to fight as an arena floor: <see cref="BossFacts.ChargeDodgeHeadroom"/> rows free of solid tiles above
