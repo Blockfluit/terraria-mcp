@@ -218,7 +218,7 @@ public static class TargetParts
         switch (s?.Trim().ToLowerInvariant())
         {
             case "head" or "main" or "boss": part = TargetPart.Main; return true;
-            case "hands_first" or "parts_first" or "hands": part = TargetPart.PartsFirst; return true;
+            case "hands_first" or "parts_first" or "hands" or "enemies_first": part = TargetPart.PartsFirst; return true;
             case "spazmatism_first" or "spazmatism" or "spaz_first": part = TargetPart.SpazmatismFirst; return true;
             case "retinazer_first" or "retinazer" or "reti_first": part = TargetPart.RetinazerFirst; return true;
             default: return false;

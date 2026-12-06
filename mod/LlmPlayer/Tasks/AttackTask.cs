@@ -317,7 +317,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
         or NPCID.StardustJellyfishBig or NPCID.StardustSpiderBig or NPCID.VortexHornetQueen;
 
     /// <summary>While a pillar's shield holds: the enemy to shoot (<see cref="PillarRules.PickEnemy"/>), or null.</summary>
-    private NPC? PickPillarEnemy(Player p, float range)
+    private NPC? PickPillarEnemy(Player p, float range) =>
+        PillarRules.PickEnemy(PillarEnemies(p), range) is { } id ? Main.npc[id] : null;
+
+    /// <summary>Shield down, target_part enemies_first: a threat to shoot before the pillar (<see cref="PillarRules.PickThreat"/>).</summary>
+    private NPC? PickPillarThreat(Player p) => PillarRules.PickThreat(PillarEnemies(p)) is { } id ? Main.npc[id] : null;
+
+    /// <summary>The visible attackable enemies other than the pillar, as <see cref="PillarRules.Enemy"/>.</summary>
+    private List<PillarRules.Enemy> PillarEnemies(Player p)
     {
         var screen = Visibility.Screen;
         var list = new List<PillarRules.Enemy>();
@@ -330,7 +337,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             list.Add(new PillarRules.Enemy(n.whoAmI, o.Length(), CombatKit.LineOfSight(p, n), n.life, IsCelestialShooter(n.type),
                 n.type == NPCID.SolarSolenian && SelenianReflects(p, n), ReflectorInLine(p, n, reflectors)));
         }
-        return PillarRules.PickEnemy(list, range) is { } id ? Main.npc[id] : null;
+        return list;
     }
 
     private GameTaskStatus TickInner(GameCtx ctx)
@@ -942,7 +949,14 @@ public sealed class AttackTask : IGameTask<GameCtx>
             // Shield down: the pillar (a huge target: out to the long range); with a Selenian in the line of fire the
             // shot would come back, so an enemy instead meanwhile.
             float range = Math.Max(LongFireTiles, BossMovement.BossFireTiles(strategy, _keep));
-            if (npc.type == NPCID.LunarTowerSolar && ReflectorInLine(p, npc, Reflectors(p, Visibility.Screen)))
+            if (_targetPart == TargetPart.PartsFirst && PickPillarThreat(p) is { } th)
+            {
+                // target_part enemies_first: a near enemy or a near shooter before the pillar.
+                aimAt = th;
+                fire = true;
+                if (_minion?.Id != th.whoAmI) _minion = (th.whoAmI, th.type, Main.GameUpdateCount);
+            }
+            else if (npc.type == NPCID.LunarTowerSolar && ReflectorInLine(p, npc, Reflectors(p, Visibility.Screen)))
             {
                 if (PickPillarEnemy(p, range) is { } pe2)
                 {

@@ -111,6 +111,18 @@ public static class PillarRules
         return shooter ?? ok.OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
     }
 
+    /// <summary>Shield down, target_part "enemies_first": a shooter this close (tiles) is shot before the pillar.</summary>
+    public const float GuardShooterTiles = 25f;
+
+    /// <summary>Shield down, target_part "enemies_first": the enemy to shoot before the pillar: the nearest within
+    /// <see cref="CloseTiles"/>, else the nearest shooter within <see cref="GuardShooterTiles"/>; null: the pillar.</summary>
+    public static int? PickThreat(IEnumerable<Enemy> enemies)
+    {
+        var ok = enemies.Where(e => e.LineOfSight && e.Life > 0 && !e.Reflecting && !e.Blocked).ToList();
+        return ok.Where(e => e.Dist <= CloseTiles || e.Shooter && e.Dist <= GuardShooterTiles)
+            .OrderBy(e => e.Dist > CloseTiles).ThenBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
+    }
+
     /// <summary>"Solar Pillar shield: 37 kills left" / "Solar Pillar shield down: 12000/20000 life", for progress.</summary>
     public static string Status(Pillar p, int shieldLeft, int life, int lifeMax) =>
         shieldLeft > 0 ? $"{Name(p)} shield: {shieldLeft} kills left (kill its enemies near it)"
