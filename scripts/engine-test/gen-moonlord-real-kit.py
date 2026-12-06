@@ -80,6 +80,7 @@ ROWS = [
     row("h4 g3 + Honey (stone, Greater Healing)", FULL_BUFFS + HONEY, GREATER, wear=BEETLE, **VB),
     row("h5 g3 on a platform floor (no Honey, Greater Healing)", FULL_BUFFS, GREATER, tile="Platforms", wear=BEETLE, **VB),
 ]
+LADDER = floor("Platforms") + [{"x1": -200, "y1": -h, "x2": 200, "y2": -h, "tile": "Platforms"} for h in (5, 10, 15, 20, 25)]
 # Strategy at fixed gear (docs/bosses/moon-lord.md 'Strategy at fixed gear (2026-12)'): e3's kit (no Beetle) and b's,
 # only the attack call changes.
 E3 = dict(buffs=FULL_BUFFS + HONEY, potions=SUPER, tile="Platforms")
@@ -93,6 +94,10 @@ STRATEGY = [
     row("S5 e3 kite 40", **E3, **VB, keep_distance=40),
     row("S6 e3 hold", **E3, **VB, strategy="hold"),
     row("S7 e3 kite 24, no projectile dodging", **E3, **VB, dodge_projectiles=False),
+    # Deathray climb (BeamThreat.ClimbFrom) is in every row once built; a platform ladder: rows 5 apart up to 25 above
+    # the floor (the attack climbs a row above when nothing threatens), to fight high above the hands.
+    row("H1 e3 kite 24 hands_first, platform rows up to 25 high", **E3, **VB) | {"terrain": LADDER},
+    row("H2 e3 fly_kite 24 hands_first, platform rows up to 25 high", **E3, **VB, strategy="fly_kite") | {"terrain": LADDER},
     row("B0 b kite 24 hands_first", **B),
     row("B1 b kite 24 head first", **B, target_part="head"),
     row("B2 b fly_kite 24", **B, strategy="fly_kite"),
