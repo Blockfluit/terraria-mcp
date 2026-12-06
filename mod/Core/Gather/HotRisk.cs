@@ -63,6 +63,17 @@ public static class HotRisk
     /// Land Mine (glyph '^': harmless beside it) or shimmer.</summary>
     public static bool Hurts(TileInfo t) => t.Hot || IsSpike(t);
 
+    /// <summary>Thorns (Corruption 10, Crimson 10, Jungle 17 touch damage in 1.4.4.9) are cheap to walk through: vanilla
+    /// breaks a touched thorn (TileID.Sets.TouchDamageDestroyTile, even during immunity) and hurts once per immunity
+    /// window, by <paramref name="raw"/> less <paramref name="defense"/> times <paramref name="defenseFactor"/> (0.5 /
+    /// 0.75 expert / 1 master), at least 1. Cheap = <see cref="ThornTouchesAffordable"/> such hits leave the player
+    /// alive; the mod then reads thorns as passable air (Thorns flag kept, <see cref="Nav.Pathfinder.ThornCost"/>).</summary>
+    public static bool ThornsCheap(int raw, int defense, float defenseFactor, int life) =>
+        Math.Max(1, raw - (int)MathF.Ceiling(defense * defenseFactor)) * ThornTouchesAffordable < life;
+
+    /// <summary>Thorn hits <see cref="ThornsCheap"/> wants the current life to cover.</summary>
+    public const int ThornTouchesAffordable = 5;
+
     /// <summary>A touch-damage hazard tile (<see cref="Hurts"/> without the hot blocks).</summary>
     public static bool IsSpike(TileInfo t) => t.Kind == TileKind.Hazard && t.Glyph != '^' && t.Name != "shimmer";
 

@@ -16,10 +16,12 @@ public class MudBridgeTests(ITestOutputHelper output)
     public const int OX = 5830, OY = 565;
 
     /// <summary>The real kit: Harpy Wings, Hermes Boots (as JungleFallJumpTests).</summary>
-    private static readonly FlightStats Kit = new(130, 0, 6.25f, 6f, FlightStats.SprintAccelFactor * 0.08f, true);
+    internal static readonly FlightStats Kit = new(130, 0, 6.25f, 6f, FlightStats.SprintAccelFactor * 0.08f, true);
 
     /// <summary>A real crop at its real coordinates (origin from the first comment line: "# origin x=.. y=..").</summary>
-    private static ArrayTileGrid Fixture(string name = "mud_bridge_real")
+    /// <param name="cheapThorns">Thorns as the mod reads them when their touch is cheap (HotRisk.ThornsCheap): passable
+    /// air that keeps the Thorns flag.</param>
+    internal static ArrayTileGrid Fixture(string name = "mud_bridge_real", bool cheapThorns = false)
     {
         var head = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "RealTerrain", name + ".txt")).First();
         var m = System.Text.RegularExpressions.Regex.Match(head, @"x=(\d+) y=(\d+)");
@@ -27,7 +29,7 @@ public class MudBridgeTests(ITestOutputHelper output)
         var tiles = new TileInfo[g.Width, g.Height];
         for (int y = 0; y < g.Height; y++)
             for (int x = 0; x < g.Width; x++)
-                tiles[x, y] = g.Get(x, y);
+                tiles[x, y] = g.Get(x, y) is { Thorns: true } t && cheapThorns ? t with { Kind = TileKind.Air, Glyph = 't' } : g.Get(x, y);
         return new ArrayTileGrid(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), tiles);
     }
 

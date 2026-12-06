@@ -1,5 +1,5 @@
 // Generates the 294-*-real.json scenarios: thorny spots on the way east of instance 0's town rebuilt in a test world
-// from mod/Core.Tests/Fixtures/RealTerrain/<fixture>.txt (real fair-vision tiles; 't' Jungle thorns). Scenario (0,0) =
+// from mod/Core.Tests/Fixtures/RealTerrain/<fixture>.txt (real fair-vision tiles; 't' thorns). Scenario (0,0) =
 // the fixture's origin. Instance 0 there: move_to "path changed at Jump (5861,577) (repeatedly)" on the mud bridge (a
 // winged jump under the thorns hopped instead of flying), "Jump (5727,616)" beside a thorn over a mud pillar, "Jump
 // (5085,549)" in a thorn field (MudBridgeTests).
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-function gen(file, fixture, name, why, dx, legsReal) {
+function gen(file, fixture, name, why, dx, legsReal, thorn = "JungleThorns", lifeMin = 500) {
 const text = fs.readFileSync(path.join(HERE, `../../mod/Core.Tests/Fixtures/RealTerrain/${fixture}.txt`), "utf8");
 const [, OX, OY] = text.match(/x=(\d+) y=(\d+)/).map(Number);
 const rows = text.split("\n").filter((l) => l.length && !l.startsWith("# "));
@@ -31,7 +31,7 @@ function terrain() {
     switch (c) {
       case "#": return { tile: "Mud" };
       case "=": return { tile: "Platforms" };
-      case "t": return { tile: "JungleThorns" };
+      case "t": return { tile: thorn };
       default: return null;
     }
   };
@@ -65,7 +65,7 @@ const sc = {
   },
   settle_s: 1, print_metrics: true, print_result: true,
   steps: legs.slice(1).map((g) => ({ method: "move_to", params: { x: g.x, y: g.y }, timeout_s: 60 })),
-  expect: { alive: true, task: "succeeded", life_min: 500 },
+  expect: { alive: true, task: "succeeded", life_min: lifeMin },
 };
 fs.writeFileSync(path.join(HERE, "scenarios", file), JSON.stringify(sc) + "\n");
 console.log(`${file}: ${sc.terrain.length} terrain entries`);
@@ -86,3 +86,14 @@ gen("294-thorns-5085-real.json", "thorns_5085_real",
   "real thorn field under a mud slab (x5060-5090): move_to through it with the real kit",
   "instance 0: move_to failed 'path changed at Jump (5085,549)' in this thorn field",
   1900, [[5056, 541], [5085, 549], [5100, 543], [5085, 549], [5056, 541]]);
+// Thorns are cheap for this kit (HotRisk.ThornsCheap: 1 a touch, the touched thorn breaks): walked through, a few life.
+// An underground Corruption cave over a floor of thorns: every move_to from (5293,627) failed "searched 2 nodes".
+gen("294-cave-5293-real.json", "cave_5293_real",
+  "real Corruption cave over a thorn floor: move_to out of it with the real kit",
+  "instance 0: every move_to/explore from (5293,627) failed 'unreachable: searched 2 nodes' (Magic Mirror was the way out)",
+  2000, [[5293, 627], [5280, 630], [5300, 627], [5285, 627]], "CorruptThorns", 450);
+// A Corruption thorn forest: east over the pillar, west into the thicket, east again.
+gen("294-thorns-6074-real.json", "thorns_6074_real",
+  "real Corruption thorn forest (x6060-6090): move_to through it with the real kit",
+  "instance 0: move_to looped 'path changed at Jump (6074,541)'",
+  2100, [[6074, 541], [6084, 545], [6062, 547], [6084, 545]], "CorruptThorns", 450);

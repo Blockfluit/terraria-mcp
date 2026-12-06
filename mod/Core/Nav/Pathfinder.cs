@@ -91,6 +91,11 @@ public static class Pathfinder
     /// walked tile and a half), far cheaper than wading through it (about 1 px/tick until it tears) but still a reason to
     /// prefer a clear way of the same length.</summary>
     public const float WebCost = 1.5f;
+    /// <summary>Per thorn the body enters when thorns are passable (Kind Air with <see cref="TileInfo.Thorns"/>: the mod
+    /// reads them so when their touch is cheap for the player, <see cref="Gather.HotRisk.ThornsCheap"/>). Vanilla 1.4.4
+    /// breaks a thorn the player touches (TileID.Sets.TouchDamageDestroyTile) and hurts once per immunity window, so
+    /// a few tiles of detour still win, a long one doesn't.</summary>
+    public const float ThornCost = 3f;
     /// <summary>Extra cost of a position whose body touches a hot block (<see cref="TileInfo.Hot"/>: Hellstone or
     /// Meteorite without fire-block immunity), under the feet or beside the body. Touching one sets the player on fire
     /// (Burning: ~27 life a second and half speed, while in contact and a moment after; measured in the engine: ~5 life
@@ -898,7 +903,7 @@ public static class Pathfinder
             }
             if (_t.AnyWeb && WebsEntered(parent, x, y) is > 0 and var webs)
             {
-                g += WebCost * webs;
+                g += webs;
                 if (idx >= 0 && g >= _nodes[idx].G) return;
             }
             if (HotTouch(x, y) || (kind == MoveKind.Jump && HotCeiling(x, y))
@@ -967,15 +972,16 @@ public static class Pathfinder
             return fatal;
         }
 
-        /// <summary>Cobwebs in the body at (x, y) that the parent's body didn't already hold (each one is cleared with a
-        /// swing on the way: <see cref="WebCost"/>).</summary>
-        private int WebsEntered(int parent, int x, int y)
+        /// <summary>Cost of the cobwebs (each one is cleared with a swing on the way: <see cref="WebCost"/>) and passable
+        /// thorns (<see cref="ThornCost"/>) in the body at (x, y) that the parent's body didn't already hold.</summary>
+        private float WebsEntered(int parent, int x, int y)
         {
             ref var pp = ref _nodes[parent];
-            int n = 0;
+            float n = 0;
             for (int r = y - 2; r <= y; r++)
                 for (int c = x; c <= x + 1; c++)
-                    if (_t.Web(c, r) && !(c >= pp.X && c <= pp.X + 1 && r >= pp.Y - 2 && r <= pp.Y)) n++;
+                    if (!(c >= pp.X && c <= pp.X + 1 && r >= pp.Y - 2 && r <= pp.Y))
+                        n += _t.Web(c, r) ? WebCost : _t.Thorn(c, r) ? ThornCost : 0;
             return n;
         }
 
@@ -2786,9 +2792,9 @@ public static class Pathfinder
         private readonly bool _waterWalk, _lavaWalk, _chop;
         private readonly bool _wetStart;
         private readonly ushort[] _f;
-        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid, 8 = falling block, 16 = spikes (<see cref="Gather.HotRisk.IsSpike"/> but not cactus or thorns: those are cut through).</summary>
+        /// <summary>Window-indexed extra bits (the flag ushort is full): 1 = hot (<see cref="TileInfo.Hot"/>), 2 = cobweb, 4 = thin liquid, 8 = falling block, 16 = spikes (<see cref="Gather.HotRisk.IsSpike"/> but not cactus or thorns: those are cut through), 32 = passable thorns.</summary>
         private readonly byte[] _extra;
-        /// <summary>A cobweb was classified (<see cref="Web"/> can only be true then).</summary>
+        /// <summary>A cobweb or passable thorn was classified (<see cref="Web"/> / <see cref="Thorn"/> can only be true then).</summary>
         public bool AnyWeb { get; private set; }
         /// <summary>A hot tile was classified (the hot rules only run then).</summary>
         public bool AnyHot { get; private set; }
@@ -2816,6 +2822,14 @@ public static class Pathfinder
             if (!TryIndex(x, y, out int i)) return _g.Get(x, y).Web;
             if (_f[i] == 0) F(x, y);
             return (_extra[i] & 2) != 0;
+        }
+
+        /// <summary>A passable thorn (Kind Air with <see cref="TileInfo.Thorns"/>). Cached like <see cref="Hot"/>.</summary>
+        public bool Thorn(int x, int y)
+        {
+            if (!TryIndex(x, y, out int i)) return _g.Get(x, y) is { Thorns: true, Kind: TileKind.Air };
+            if (_f[i] == 0) F(x, y);
+            return (_extra[i] & 32) != 0;
         }
 
         /// <summary>Water/honey under half full (<see cref="TileInfo.ThinLiquid"/>): air for the body, wet for a head.
@@ -2976,8 +2990,9 @@ public static class Pathfinder
             {
                 var t = _g.Get(x, y);
                 _f[i] = b = Classify(t, x, y);
-                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0) | (t.Falling ? 8 : 0) | (Gather.HotRisk.IsSpike(t) && !t.Cactus && !t.Thorns ? 16 : 0));
-                if (t.Web) AnyWeb = true;
+                _extra[i] = (byte)((t.Hot ? 1 : 0) | (t.Web ? 2 : 0) | (t.ThinLiquid ? 4 : 0) | (t.Falling ? 8 : 0) | (Gather.HotRisk.IsSpike(t) && !t.Cactus && !t.Thorns ? 16 : 0)
+                    | (t is { Thorns: true, Kind: TileKind.Air } ? 32 : 0));
+                if (t.Web || t.Thorns) AnyWeb = true;
                 if (t.Hot) AnyHot = true;
             }
             return b;
