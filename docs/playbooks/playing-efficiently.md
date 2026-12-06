@@ -74,6 +74,11 @@ rule below cost time or a life once. Read this before every play session, togeth
   next bridge piece; if you fall into lava without immunity, cancel everything and get out.
 - **Never idle at the Underworld roof** (enemies hit through it): go down and fight on open ground, or leave.
 - **Water:** move_to is breath-safe; never finish a bridge over water with solid blocks (it seals the surface).
+- **Deep water pockets** (a chest on the floor of a flooded glowing-mushroom pocket): without Flippers or platforms the
+  bot may not plan its way out from the floor. Carry platforms; a task stopped "stuck in water" means: move_to a dry
+  stand at the pocket's rim (or place a platform at the surface), then go on.
+- **Reads beside a wait are older than the wait's reply:** a `get_state` sent in the same message as `wait_for_task`
+  can show a task "paused: surfacing" that the wait then reports ended; trust the wait (cancel_task's `note` says so).
 - **Suffocation:** falling Sand/Silt buries you (20 life/s); the dig-out reflex mines you free — don't mine the tile
   that holds up sand above your own head.
 - **Traps:** Explosives and pressure plates in caves; Dead Man's Chests (trapped gold chests) — skip them.
