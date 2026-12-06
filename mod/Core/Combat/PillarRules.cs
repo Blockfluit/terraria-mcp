@@ -68,6 +68,23 @@ public static class PillarRules
     /// grenades and even Rocket I came back at the player, ~40% of the Solar hits).</summary>
     public const float ReflectorLineTiles = 4f, ReflectorLeadTicks = 15f;
 
+    /// <summary>Ticks a Selenian winds up (slowing down) before its spin (1.4.4 AI_003: ai[2] counts -1 to -6, then it
+    /// lunges at the player's head at 16 px/tick).</summary>
+    public const int SelenianWindupTicks = 6;
+
+    /// <summary>Does a Selenian send back a shot that reaches it in <paramref name="flightTicks"/>? Only its spin
+    /// reflects (1.4.4 AI_003, type 419). After landing it walks for a 60-tick cooldown
+    /// (<paramref name="cooldownTicks"/>, its ai[2] counting down: the visible "landed and walking" pause the wiki gives
+    /// as 1.1 s), then winds up and spins as soon as it faces the player with a clear line. So a walking Selenian is a
+    /// fair target when the shot lands before its cooldown runs out; before, every Selenian was skipped and their
+    /// contact hits were most of the Solar damage (engine: 7-17 of ~25 hits a life).</summary>
+    public static bool SelenianReflects(bool spinning, float cooldownTicks, float flightTicks) =>
+        spinning || cooldownTicks <= flightTicks + SelenianWindupTicks;
+
+    /// <summary>Ticks a shot at <paramref name="shotSpeed"/> px/tick needs for <paramref name="distTiles"/> (a slow or
+    /// unknown speed counts as 8 px/tick).</summary>
+    public static float FlightTicks(float distTiles, float shotSpeed) => distTiles * 16f / Math.Max(shotSpeed, 8f);
+
     /// <summary>(<paramref name="sx"/>, <paramref name="sy"/>) is within <paramref name="radius"/> tiles of the segment from
     /// the player (<paramref name="px"/>, <paramref name="py"/>) to the target (<paramref name="tx"/>, <paramref name="ty"/>).</summary>
     public static bool InLineOfFire(float px, float py, float tx, float ty, float sx, float sy, float radius = ReflectorLineTiles)
@@ -79,11 +96,17 @@ public static class PillarRules
     }
 
 
-    /// <summary>While the shield holds: the nearest shooter in line of sight within <paramref name="range"/> tiles, else
-    /// the nearest enemy (the near ones are the ones about to hit); never a reflecting Selenian. Null: none.</summary>
+    /// <summary>An enemy this close (tiles) is shot before any shooter farther off: it is about to hit (Star Cells charge
+    /// at 8+ px/tick, Selenians lunge, Srollers roll).</summary>
+    public const float CloseTiles = 10f;
+
+    /// <summary>While the shield holds: the nearest enemy within <see cref="CloseTiles"/>, else the nearest shooter in
+    /// line of sight within <paramref name="range"/> tiles, else the nearest enemy; never a reflecting Selenian.
+    /// Null: none.</summary>
     public static int? PickEnemy(IEnumerable<Enemy> enemies, float range)
     {
         var ok = enemies.Where(e => e.LineOfSight && e.Life > 0 && e.Dist <= range && !e.Reflecting && !e.Blocked).ToList();
+        if (ok.Where(e => e.Dist <= CloseTiles).OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault() is { } close) return close;
         var shooter = ok.Where(e => e.Shooter).OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
         return shooter ?? ok.OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
     }

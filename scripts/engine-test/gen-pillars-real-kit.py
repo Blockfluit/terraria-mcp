@@ -68,6 +68,11 @@ for life in ("L1", "L2"):
     VARIANTS += [variant(p, life, "fished (Endurance, Wrath) Chlorophyte auto", buffs=BUFFS + FISHED,
                          **({"wear": GROUND} if p == "solar" else {})) for p in NPC]
 
+# The kit of 2026-12-07 (second event): Beetle Helmet/Shell/Leggings, Hallowed Repeater + Unholy Arrows, wings on.
+NOW = ["Beetle Helmet", "Beetle Shell", "Beetle Leggings"] + WEAR[3:]
+for life in ("L1", "L2"):
+    VARIANTS += [variant(p, life, "now Beetle Unholy auto", wear=NOW, ammo="Unholy Arrow") for p in NPC]
+
 only = os.environ.get("PILLAR_ONLY")  # "label|label"
 if only:
     VARIANTS = [v for v in VARIANTS if v["label"] in only.split("|")]

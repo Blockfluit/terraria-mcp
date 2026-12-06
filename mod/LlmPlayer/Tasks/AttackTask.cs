@@ -286,9 +286,15 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private bool _pillarDownNoted;
 
-    /// <summary>Visible Selenians (they send most projectiles back: bullets, grenades, rockets).</summary>
-    private static List<NPC> Reflectors(Player p, LlmPlayer.Core.Observe.ScreenRect screen) =>
-        Main.npc.Where(n => n.active && n.life > 0 && n.type == NPCID.SolarSolenian && Visibility.IsEntityVisible(n, screen, p)).ToList();
+    /// <summary>Visible Selenians that would send a shot back (spinning, or about to before it arrives:
+    /// <see cref="PillarRules.SelenianReflects"/>).</summary>
+    private List<NPC> Reflectors(Player p, LlmPlayer.Core.Observe.ScreenRect screen) =>
+        Main.npc.Where(n => n.active && n.life > 0 && n.type == NPCID.SolarSolenian && Visibility.IsEntityVisible(n, screen, p)
+                            && SelenianReflects(p, n)).ToList();
+
+    /// <summary>The Selenian reflects a shot fired now (its spin, read as <see cref="PillarRules.SelenianReflects"/>).</summary>
+    private bool SelenianReflects(Player p, NPC n) =>
+        PillarRules.SelenianReflects(n.reflectsProjectiles, n.ai[2], PillarRules.FlightTicks(CombatKit.Offset(p, n).Length(), _weapon?.Stats.ShootSpeed ?? 0f));
 
     /// <summary>A Selenian other than <paramref name="target"/> near the line of fire to it.</summary>
     private static bool ReflectorInLine(Player p, NPC target, List<NPC> reflectors)
@@ -304,9 +310,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return false;
     }
 
-    /// <summary>Celestial enemies that hurt from afar (shot first while a pillar's shield holds).</summary>
+    /// <summary>Celestial enemies that hurt from afar or keep sending more (shot first while a pillar's shield holds; the
+    /// wiki's kill-first lists: Flow Invaders soon after they come, Twinkle Poppers, Alien Queens).</summary>
     private static bool IsCelestialShooter(int type) => type is NPCID.VortexRifleman or NPCID.VortexSoldier or NPCID.NebulaBrain
-        or NPCID.NebulaSoldier or NPCID.NebulaBeast or NPCID.StardustSoldier or NPCID.SolarDrakomire or NPCID.SolarDrakomireRider;
+        or NPCID.NebulaSoldier or NPCID.NebulaBeast or NPCID.StardustSoldier or NPCID.SolarDrakomire or NPCID.SolarDrakomireRider
+        or NPCID.StardustJellyfishBig or NPCID.StardustSpiderBig or NPCID.VortexHornetQueen;
 
     /// <summary>While a pillar's shield holds: the enemy to shoot (<see cref="PillarRules.PickEnemy"/>), or null.</summary>
     private NPC? PickPillarEnemy(Player p, float range)
@@ -320,7 +328,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if (!Visibility.IsEntityVisible(n, screen, p)) continue;
             var o = CombatKit.Offset(p, n);
             list.Add(new PillarRules.Enemy(n.whoAmI, o.Length(), CombatKit.LineOfSight(p, n), n.life, IsCelestialShooter(n.type),
-                n.type == NPCID.SolarSolenian, ReflectorInLine(p, n, reflectors)));
+                n.type == NPCID.SolarSolenian && SelenianReflects(p, n), ReflectorInLine(p, n, reflectors)));
         }
         return PillarRules.PickEnemy(list, range) is { } id ? Main.npc[id] : null;
     }
