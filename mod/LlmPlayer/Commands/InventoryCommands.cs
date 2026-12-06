@@ -130,6 +130,13 @@ public static class InventoryCommands
         CommandRouter.Register("use_item", p =>
         {
             var pl = Main.LocalPlayer;
+            // Crates, Treasure Bags, Lock Boxes, presents…: vanilla opens them with a right click in the inventory, not "use".
+            if (!Params.Has(p, "x") && !Params.Has(p, "y") && ResolveItemOrSlot(pl, p) is var cs && ItemLoader.CanRightClick(pl.inventory[cs]))
+            {
+                var open = new OpenContainerTask(pl, cs, LlmPlayer.Core.Inventory.ContainerOpen.Opens(Params.Has(p, "count") ? Params.Int(p, "count") : null, pl.inventory[cs].stack));
+                TaskHost.Start(open);
+                return new { Started = true, Task = open.Name, Item = pl.inventory[cs].Name, Queued = (int?)null, SightFirst = false, Note = (string?)"opened with a right click in the inventory, like vanilla: result lists the inventory change" };
+            }
             // A target seen before but not in view now: walk up to it first, then check (reach, protection, …) and use
             // the item as usual. Never-seen tiles are still refused (not_visible).
             if (Params.Has(p, "x") && Params.Has(p, "y") && Target(p) is var far && LlmPlayer.Observe.SeenTiles.Remembered(far.X, far.Y))

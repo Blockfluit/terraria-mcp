@@ -1,0 +1,36 @@
+{
+ "name": "use_item opens a Pearlwood Crate stack (count) and a King Slime Treasure Bag with the vanilla inventory right click; result lists the loot",
+ "anchor": { "dx": 560 },
+ "setup": {
+  "place_tiles": [
+   { "x1": -10, "y1": -20, "x2": 20, "y2": 10, "clear": true },
+   { "x1": -10, "y1": 0, "x2": 20, "y2": 4, "tile": "Stone" }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 1,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   { "name": "Pearlwood Crate", "count": 3 },
+   { "name": "KingSlimeBossBag", "count": 1 },
+   { "name": "Copper Pickaxe" }
+  ],
+  "life": 160,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 2,
+ "print_result": true,
+ "steps": [
+  { "method": "use_item", "params": { "item": "Pearlwood Crate", "count": 5 }, "timeout_s": 15 },
+  { "method": "use_item", "params": { "item": "Treasure Bag (King Slime)" }, "timeout_s": 10 }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "inventory": { "Pearlwood Crate": 0, "Treasure Bag (King Slime)": 0 },
+  "result": { "opened": 1, "item": "Treasure Bag (King Slime)" }
+ },
+ "why": "seen in game: use_item on a Pearlwood Crate failed ('the game didn't use'): vanilla opens crates and bags with a right click in the inventory"
+}

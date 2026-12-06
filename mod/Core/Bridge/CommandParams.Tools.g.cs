@@ -70,7 +70,7 @@ public static partial class CommandParams
         ["talk_to_npc"] = new string[] { "entity_id", "name", "option" },
         ["unequip"] = new string[] { "item", "slot" },
         ["use_bed"] = new string[] { "x", "y", "sleep", "until", "seconds", "next" },
-        ["use_item"] = new string[] { "item", "slot", "x", "y", "force" },
+        ["use_item"] = new string[] { "item", "slot", "x", "y", "force", "count" },
         ["wait"] = new string[] { "seconds" },
     };
 }
