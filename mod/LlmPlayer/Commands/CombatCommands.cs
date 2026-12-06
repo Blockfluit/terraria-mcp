@@ -513,7 +513,7 @@ public static class CombatCommands
             throw new CommandError(ErrorCodes.BadParams, $"no NPC {id} (ids come from get_entities; items can't be attacked)");
         var npc = Main.npc[id];
         string name = npc.GivenOrTypeName;
-        switch (LongBosses.StaysTarget(npc.type) || GolemRules.IsPiece(npc.type) || MoonLordRules.IsPiece(npc.type)
+        switch (LongBosses.StaysTarget(npc.type) || GolemRules.IsPiece(npc.type) || MoonLordRules.IsPiece(npc.type) || SaucerRules.IsPiece(npc.type)
                     ? TargetVerdict.Ok : TargetRules.Check(CombatKit.Traits(npc))) // Golem: its head first; Moon Lord: an eye
         {
             case TargetVerdict.TownNpc: throw new CommandError(ErrorCodes.BadParams, $"{name} is a town NPC; attacking town NPCs is not allowed");

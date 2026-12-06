@@ -28,6 +28,20 @@ public static class PillarRules
 
     public static Step StepFor(int shieldLeft) => shieldLeft > 0 ? Step.ClearShield : Step.FightPillar;
 
+    /// <summary>Shield down: the kite stays within this many tiles of the pillar's column (on screen, in range).</summary>
+    public const int PillarSideTiles = 30;
+
+    /// <summary>The arena to kite in: with the shield down, the given one clipped to <see cref="PillarSideTiles"/> around
+    /// the pillar (engine, Hallowed Repeater on a 380-wide floor: the kite ran laps 70-260 tiles from the pillar, off
+    /// screen, and shot it 0% in most lives); else the given one.</summary>
+    public static ArenaBounds? FightArena(ArenaBounds? arena, float pillarX, bool shieldDown)
+    {
+        if (!shieldDown || arena is not { } a) return arena;
+        int lo = (int)MathF.Floor(pillarX) - PillarSideTiles, hi = (int)MathF.Ceiling(pillarX) + PillarSideTiles;
+        int x1 = Math.Max(a.X1, lo), x2 = Math.Min(a.X2, hi);
+        return x2 - x1 + 1 >= ArenaBounds.MinWidth ? new ArenaBounds(x1, x2) : new ArenaBounds(lo, hi);
+    }
+
     /// <summary>The pillar nearest to (x, y) among the living ones (their map icons show where they are), or null.</summary>
     public static (int Id, Pillar Kind)? Nearest(IEnumerable<(int Id, int Type, float X, float Y)> npcs, float x, float y)
     {

@@ -155,6 +155,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private readonly Dictionary<int, (uint Tick, float Angle, float AngVel)> _beams = new();
     /// <summary>The Lunatic Cultist: only the real one is shot (<see cref="PickCultistPart"/>), never a decoy.</summary>
     private bool _isCultist;
+    /// <summary>The Martian Saucer: its guns first (the core can't be hurt until they are down), <see cref="PickSaucerPart"/>.</summary>
+    private bool _isSaucer;
     private readonly SegmentTracker _segments = new();
     private readonly ProbeFocus _probes = new();
     private readonly bool _killMinions;
@@ -841,7 +843,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
             sightL = pcxT - screen.Left;
             sightR = screen.Right + 1f - pcxT;
         }
-        var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, floorFight ? _fightArena ?? _arena : _arena, bossMotion, others, w.Style, w.Reach, visible, los,
+        var moveArena = floorFight ? _fightArena ?? _arena : _arena;
+        if (_pillar != null && PillarRules.PillarOf(npc.type) is { } pkm)
+            moveArena = PillarRules.FightArena(moveArena, npc.Center.X / 16f, PillarRules.StepFor(PillarShield(pkm)) == PillarRules.Step.FightPillar);
+        var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, moveArena, bossMotion, others, w.Style, w.Reach, visible, los,
             awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
             SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen),
             RunOn: _isCultist));
@@ -937,6 +942,17 @@ public sealed class AttackTask : IGameTask<GameCtx>
                 else fire = false;
             }
             else fire = visible && los && d.DistTiles <= range;
+        }
+        else if (_isSaucer)
+        {
+            // The Martian Saucer: a gun (least life first), the core once they are down.
+            if (PickSaucerPart(p) is { } sp)
+            {
+                aimAt = sp;
+                fire = LongFire(w, CombatKit.Offset(p, sp).Length(), strategy);
+                if (sp != npc && _minion?.Id != sp.whoAmI) _minion = (sp.whoAmI, sp.type, Main.GameUpdateCount);
+            }
+            else fire = false;
         }
         else if (_isMoonLord)
         {
@@ -1394,6 +1410,18 @@ public sealed class AttackTask : IGameTask<GameCtx>
         return GolemRules.Pick(parts, _targetPart == TargetPart.PartsFirst) is { } id ? Main.npc[id] : null;
     }
 
+    /// <summary>Martian Saucer: what to shoot now (<see cref="SaucerRules.Pick"/>), or null.</summary>
+    private NPC? PickSaucerPart(Player p)
+    {
+        var screen = Visibility.Screen;
+        var parts = new List<SaucerRules.Part>();
+        foreach (var n in Main.npc)
+            if (n.active && n.life > 0 && n.type is SaucerRules.Turret or SaucerRules.Cannon or SaucerRules.Core)
+                parts.Add(new SaucerRules.Part(n.whoAmI, n.type, TargetRules.IsAttackable(CombatKit.Traits(n)),
+                    Visibility.IsEntityVisible(n, screen, p), CombatKit.LineOfSight(p, n), n.life));
+        return SaucerRules.Pick(parts) is { } id ? Main.npc[id] : null;
+    }
+
     /// <summary>Moon Lord: what to shoot now (<see cref="MoonLordRules.Pick"/>), or null.</summary>
     private NPC? PickMoonLordPart(Player p)
     {
@@ -1733,6 +1761,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (MoonLordRules.IsPiece(npc.type))
             foreach (var c in Main.npc)
                 if (c.active && c.type == NPCID.MoonLordCore && c.life > 0) { npc = c; break; }
+        // A Martian Saucer piece (hull, turret, cannon): the core is the boss (its death ends the fight).
+        if (SaucerRules.IsPiece(npc.type))
+            foreach (var c in Main.npc)
+                if (c.active && c.type == SaucerRules.Core && c.life > 0) { npc = c; break; }
         // A Cultist decoy (never shot): the real Cultist is the target.
         if (CultistRules.NeverShoot(npc.type))
             foreach (var c in Main.npc)
@@ -1747,6 +1779,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _isGolem = npc.type == NPCID.Golem;
         _isCultist = npc.type == NPCID.CultistBoss;
         _isMoonLord = npc.type == NPCID.MoonLordCore;
+        _isSaucer = npc.type == SaucerRules.Core;
         // A worm: the Destroyer, or any NPC whose segments share its life (a Wyvern's 15, a Bone Serpent's ...); never
         // the Golem (its pieces are handled by GolemRules).
         _isWorm = npc.type == NPCID.TheDestroyer || (!_isWall && !_isGolem && HasSegments(npc.whoAmI));

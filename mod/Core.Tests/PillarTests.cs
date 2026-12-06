@@ -63,4 +63,15 @@ public class PillarTests
         Assert.Contains("37 kills left", PillarRules.Status(Pillar.Solar, 37, 20000, 20000));
         Assert.Contains("shield down: 12000/20000", PillarRules.Status(Pillar.Nebula, 0, 12000, 20000));
     }
+
+    [Fact]
+    public void FightArena_ShieldDownKeepsNearThePillar()
+    {
+        var a = new ArenaBounds(-190, 190);
+        Assert.Equal(a, PillarRules.FightArena(a, 70f, shieldDown: false));
+        Assert.Equal(new ArenaBounds(40, 100), PillarRules.FightArena(a, 70f, shieldDown: true));
+        Assert.Equal(new ArenaBounds(150, 190), PillarRules.FightArena(a, 180f, shieldDown: true)); // clipped by the arena end
+        Assert.Equal(new ArenaBounds(270, 330), PillarRules.FightArena(a, 300f, shieldDown: true)); // pillar beyond the arena
+        Assert.Null(PillarRules.FightArena(null, 70f, shieldDown: true));
+    }
 }
