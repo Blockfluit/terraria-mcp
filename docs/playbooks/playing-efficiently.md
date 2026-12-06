@@ -38,7 +38,7 @@ rule below cost time or a life once. Read this before every play session, togeth
   Re-check after every death or reload.
 - Keep ≥5 free inventory slots; sell or stash junk first (Merchant, `sell`). An "inventory full, not picked up" note
   lists each left drop's value and rarity next to your cheapest stacks: trash one of those when the drop is worth more.
-  Digging trashes dug junk that takes a new slot once only 2 slots are free; keep one stack of Stone/Mud you build with so it keeps stacking.
+  Listed junk is trashed below 5 free slots and digging trashes dug junk that takes a new slot at 5 free; keep one stack of Stone/Mud you build with so it keeps stacking.
 - `chop_tree` replants an Acorn after each tree (keep a few Acorns); herb seeds go with `place` on the tile above grass,
   a Clay Pot or a Planter Box.
 - Carry torches, platforms, rope, a pickaxe, an axe (`chop_tree` needs one), potions.

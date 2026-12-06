@@ -38,7 +38,7 @@ const FULL_INVENTORY =
   "see freeSlots in get_state / get_inventory) stay on the ground, and the task's reason ends with \"inventory full, not picked up (most valuable first): <item> (<sell value>, rarity N) at (x,y), …; " +
   "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\" (plus an inventory_full event per item with value, rarity and the 2 cheapest stacks): if an item is worth more to you, drop_item {trash: true} a cheap stack and pick_up_items again. " +
   "set_reflexes trash_when_full makes room for valuables automatically (and for any drop selling for at least 1 silver and twice the listed stack). " +
-  "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) trashes dug junk (Dirt/Mud/Stone/Silt/Ash… Block) that takes a new slot right after pickup while only 2 main slots are free (vanilla trash slot; " +
+  "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) trashes dug junk (Dirt/Mud/Stone/Silt/Ash… Block) that takes a new slot right after pickup while only 5 main slots are free (vanilla trash slot; " +
   "junk stacking onto a stack you carry is kept; " +
   "a recent event says so once, the reason lists it), and its sweeps leave such junk lying. " +
   "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. " +
@@ -672,7 +672,7 @@ const TOOLS: ToolDef[] = [
       "walking, jumping or a detour always win). " +
       "Building on the way (bridges over chasms and ponds, a few platforms to get over a tall cactus) follows move_to's platform reserve; " +
       "a cactus too tall to jump that boxes you in is cut (one cut brings the whole cactus down) rather than pillared over. " +
-      "Full inventory: set_reflexes trash_when_full keeps a slot free as in every task; " +
+      "Full inventory: set_reflexes trash_when_full keeps 5 slots free as in every task; " +
       "ignore_junk: true leaves the common dug blocks (Dirt/Mud/Sand/Silt/Slush/Ash/Stone/Clay/Snow/Ice/Sandstone/Ebonstone/Crimstone… Block, Cobweb) that don't fit lying without an inventory-full note; " +
       "down: a valuable drop (ore, gems, coins, potions, crystals, anything above white rarity) that still doesn't fit pauses it, standing, with \"paused at (x,y): inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); " +
       "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\": free a slot (drop_item trash), pick_up_items it and call again. " +
@@ -702,7 +702,7 @@ const TOOLS: ToolDef[] = [
       "Nothing is remembered by the mod: write the result's x / top / bottom into your notes. " +
       "Needs a pickaxe, and Rope (1 per row; Vine/Silk/Web Rope too) unless rope:false. " +
       "Full inventory: digging never stops for junk. " +
-      "set_reflexes trash_when_full keeps a slot free as in every task; " +
+      "set_reflexes trash_when_full keeps 5 slots free as in every task; " +
       "ignore_junk (default true) leaves the shaft's own common blocks (Dirt/Mud/Sand/Silt/Slush/Ash/Stone/Clay/Snow/Ice/Sandstone/Ebonstone/Crimstone… Block, Cobweb) that don't fit lying, without an inventory-full note (the reason only ends with \"junk left on the ground (inventory (nearly) full, " +
       "ignore_junk): Mud Block x120, …\"); a valuable drop (ore, gems, coins, potions, crystals, anything above white rarity) that still doesn't fit pauses the shaft (the rope is finished down to you first) and fails with \"paused at (x,y), N rows down: inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); " +
       "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\": free a slot (drop_item trash, or trash_when_full), pick_up_items it, then dig_shaft again without x to go on. " +
@@ -838,7 +838,7 @@ const TOOLS: ToolDef[] = [
       "Apprentice/Journeyman/Master Bait from crates and Angler quests). " +
       "Vanilla uses the first bait in the ammo slots, then the main inventory; bait puts the named one there. " +
       "A Truffle Worm first in line is refused unless named (it summons Duke Fishron). " +
-      "Stops on max_catches, max_seconds, no bait left, or no free main slot (set_reflexes trash_when_full keeps one free for junk). " +
+      "Stops on max_catches, max_seconds, no bait left, or no free main slot (set_reflexes trash_when_full keeps 5 free). " +
       "Auto-defend pauses it for a hostile and it casts again afterwards; in a run_plan use stop_on hostile_near / life_below to stop instead. " +
       "Catches depend on biome and depth: Armored Cavefish (Endurance) underground/caverns, Ebonkoi (Wrath) Corruption, Hemopiranha (Rage) Crimson, Prismite (Lifeforce, Hallow), Variegated Lardfish (Summoning) underground Jungle. " +
       "Result: {catches: [{name, count}], total, casts, bites, escaped (got away: 1 in 7 without a Fishing Line), baitUsed, baitLeft, fishingPower, poolTiles}." +
@@ -1580,7 +1580,7 @@ const TOOLS: ToolDef[] = [
       "[\"Jester's Arrow\", \"Unholy Arrow\"], default []: a weapon with only reserved ammo left counts as out of ammo for auto-defend (it falls back to another weapon); " +
       "attack fires reserved ammo only when you name it with ammo, or when nothing else of that class is left; " +
       "works for ammo you don't carry yet; [] = reserve nothing), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; " +
-      "default 20, 0 = use all), trash_when_full (junk item names, default [] = never: while a task runs and fewer than 2 main slots are free, the largest listed stack is trashed at once so a slot stays free for the next drop; " +
+      "default 20, 0 = use all), trash_when_full (junk item names, default [] = never: while a task runs and fewer than 5 main slots are free, the largest listed stack is trashed at once so 5 slots stay free for real loot; " +
       "also, when a valuable item — coins, potions, ores, bars, gems, Life Crystal/Fruit, Mana Crystal, Fallen Star, anything above white rarity such as boss drops, or any drop selling for at least 1 silver and twice the listed stack — can't be picked up because the inventory is full, " +
       "one stack of a listed item, earliest in the list first and smallest stack first, " +
       "never favorited, goes to the trash slot (gone for good) so it fits; " +
@@ -2082,7 +2082,7 @@ const TOOLS: ToolDef[] = [
       "started inside one, it leads out: within 30 tiles of the start (and of each spot inside it on the way out) only openings leading out count (none deeper, none back toward where it started), and walks may cross the biome. " +
       "max_damage: fails with 'took N damage during this call …' once the life lost in this call reaches it (default 40% of max life; " +
       "0 = no limit) instead of wandering on — heal, leave or steer away, then call again. " +
-      "Full inventory: set_reflexes trash_when_full keeps a slot free as in every task (listed junk goes first); " +
+      "Full inventory: set_reflexes trash_when_full keeps 5 slots free as in every task (listed junk goes first); " +
       "ignore_junk (default true) leaves the common dug blocks (Dirt/Mud/Sand/Silt/Stone/Sandstone… and Cobweb) that don't fit lying without an event or note; " +
       "a valuable drop (ore, gem, potion, coins, anything above white rarity) that still doesn't fit FAILS it with 'paused at (x,y): inventory full: <item> at (x,y) not picked up … cheapest stacks: …' — free a slot (drop_item {trash: true} or trash_when_full), " +
       "pick_up_items it, call again; it never trashes anything beyond your trash_when_full list. " +

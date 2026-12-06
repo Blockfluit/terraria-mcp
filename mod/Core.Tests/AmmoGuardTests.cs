@@ -159,11 +159,11 @@ public class DigJunkTests
     }
 
     [Fact]
-    public void LeaveOnGround_OnlyNewSlotJunk_WhenTwoOrFewerFree()
+    public void LeaveOnGround_OnlyNewSlotJunk_WhenFiveOrFewerFree()
     {
         var mud = new ItemWorth("Mud Block");
-        Assert.True(DigJunk.LeaveOnGround(mud, true, 2, false));
-        Assert.False(DigJunk.LeaveOnGround(mud, true, 3, false));  // room to spare
+        Assert.True(DigJunk.LeaveOnGround(mud, true, 5, false));
+        Assert.False(DigJunk.LeaveOnGround(mud, true, 6, false));  // room to spare
         Assert.False(DigJunk.LeaveOnGround(mud, true, 1, true));   // stacks onto the Mud carried
         Assert.False(DigJunk.LeaveOnGround(mud, false, 0, false)); // ignore_junk off
         Assert.False(DigJunk.LeaveOnGround(new ItemWorth("Gold Ore"), true, 0, false));

@@ -87,9 +87,9 @@ public static class InventorySpace
         TrashNewJunk(p);
         if (++_ticks < ScanTicks) return;
         _ticks = 0;
-        // Keep two slots free: digging refills a single freed slot with new Mud/Dirt before a valuable drop gets it
-        // (seen: an Emerald left behind right after the junk rule had trashed a stack).
-        if (FreeSlots(p) < 2 && KeepSlotFree(p)) return;
+        // Keep KeepFree slots free: digging and auto-pickup refill a freed slot with new listed junk before a valuable
+        // drop gets it (seen: an Emerald left behind at 1 free; long mining trips stuck at 2-3 free).
+        if (KeepSlotFree(p)) return;
         if (FreeSlots(p) > 0) return; // a free slot takes anything
         // Keep a slot free: with the inventory full, one listed junk stack goes to the trash right away, so whatever
         // drops next (a Life Crystal, Stingers, a key) fits. Seen in game: explore_caves left a mined Life Crystal and
@@ -147,25 +147,18 @@ public static class InventorySpace
         return false;
     }
 
-    /// <summary>Trash the largest stack of a trash_when_full item (the inventory is full). True if one was trashed.</summary>
+    /// <summary>Trash the largest trash_when_full stack while fewer than <see cref="FullInventory.KeepFree"/> slots are free.
+    /// True if one was trashed.</summary>
     private static bool KeepSlotFree(Player p)
     {
-        if (TrashWhenFull.Count == 0) return false;
-        int best = -1;
-        for (int i = 0; i < FullInventory.MainSlots; i++)
-        {
-            var it = p.inventory[i];
-            if (it == null || it.IsAir || it.favorited) continue;
-            if (!TrashWhenFull.Any(n => string.Equals(n, it.Name, StringComparison.OrdinalIgnoreCase))) continue;
-            if (best < 0 || it.stack > p.inventory[best].stack) best = i;
-        }
+        int best = FullInventory.ChooseKeepFree(Slots(p), TrashWhenFull, FreeSlots(p));
         if (best < 0) return false;
         var junk = p.inventory[best];
         string name = junk.Name;
         int count = junk.stack;
         p.trashItem = junk.Clone();
         junk.TurnToAir();
-        ReportTrash(name, count, best, "a free slot", "to keep an inventory slot free");
+        ReportTrash(name, count, best, "a free slot", $"to keep {FullInventory.KeepFree} inventory slots free");
         return true;
     }
 
@@ -236,7 +229,7 @@ public static class InventorySpace
             junk[it.Name] = junk.GetValueOrDefault(it.Name) + it.stack;
         }
         if (DigJunk.IgnoredNote(junk) is { } jn) note = note == null ? jn : note + "; " + jn;
-        if (DigJunk.IgnoredNote(TrashedJunk, head: "dug junk trashed to keep 2 slots free (ignore_junk): ") is { } tn) note = note == null ? tn : note + "; " + tn;
+        if (DigJunk.IgnoredNote(TrashedJunk, head: $"dug junk trashed to keep {FullInventory.KeepFree} slots free (ignore_junk): ") is { } tn) note = note == null ? tn : note + "; " + tn;
         BeginTask();
         return note;
     }
