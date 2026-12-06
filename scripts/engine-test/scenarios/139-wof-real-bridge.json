@@ -4850,8 +4850,7 @@
    "method": "move_to",
    "params": {
     "x": 13,
-    "y": -1,
-    "tolerance": 0
+    "y": -1
    },
    "timeout_s": 30,
    "stop_unless_succeeded": true
@@ -4924,8 +4923,7 @@
       "method": "move_to",
       "params": {
        "x": 13,
-       "y": -1,
-       "tolerance": 0
+       "y": -1
       },
       "timeout_s": 30,
       "stop_unless_succeeded": true
@@ -4986,8 +4984,7 @@
       "method": "move_to",
       "params": {
        "x": 13,
-       "y": -1,
-       "tolerance": 0
+       "y": -1
       },
       "timeout_s": 30,
       "stop_unless_succeeded": true
@@ -5065,8 +5062,7 @@
       "method": "move_to",
       "params": {
        "x": 13,
-       "y": -1,
-       "tolerance": 0
+       "y": -1
       },
       "timeout_s": 30,
       "stop_unless_succeeded": true
@@ -5152,8 +5148,7 @@
       "method": "move_to",
       "params": {
        "x": 13,
-       "y": -1,
-       "tolerance": 0
+       "y": -1
       },
       "timeout_s": 30,
       "stop_unless_succeeded": true

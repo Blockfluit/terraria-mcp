@@ -83,7 +83,7 @@ def stand():
 def walk(x1=-200, x2=600):
     # 800-tile legs along the floor (the real sessions walked ~1000-tile legs), about 85 game s each: a leg ends when
     # it arrives (or after 120 s), so the run lasts about MINUTES; read the rates per game minute actually run.
-    return [{"method": "move_to", "params": {"x": (x2 if i % 2 == 0 else x1), "y": -1, "tolerance": 3},
+    return [{"method": "move_to", "params": {"x": (x2 if i % 2 == 0 else x1), "y": -1},
              "run_s": 120, "stop_when_done": True} for i in range(max(2, round(MINUTES * 60 / 85)))]
 
 def hop(x1=-200, x2=600, stride=160, stand_s=45, start=None):
@@ -94,7 +94,7 @@ def hop(x1=-200, x2=600, stride=160, stand_s=45, start=None):
         xs = xs[xs.index(start) + 1:] + xs[:xs.index(start) + 1]
     steps = []
     for i in range(max(2, round(MINUTES * 60 / (stand_s + 22)))):
-        steps.append({"method": "move_to", "params": {"x": xs[i % len(xs)], "y": -1, "tolerance": 3},
+        steps.append({"method": "move_to", "params": {"x": xs[i % len(xs)], "y": -1},
                       "run_s": 60, "stop_when_done": True})
         steps.append({"method": "wait", "params": {"seconds": stand_s}, "timeout_s": 240})
     return steps

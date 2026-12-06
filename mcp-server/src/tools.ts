@@ -2140,6 +2140,14 @@ const TOOLS: ToolDef[] = [
   },
 ];
 
+/** The params each tool sends to the mod: its schema keys without the MCP-side verbose / wake / wait_s. The mod refuses
+ * any other key (npm run docs writes this table into mod/Core/Bridge/CommandParams.Tools.g.cs). */
+export function modParams(): Record<string, string[]> {
+  return Object.fromEntries(
+    TOOLS.map((d) => [d.name, Object.keys(d.shape ?? {}).filter((k) => k !== "verbose" && !(d.waits && (k === "wake" || k === "wait_s")))]),
+  );
+}
+
 function stripUndefined(args: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
 }

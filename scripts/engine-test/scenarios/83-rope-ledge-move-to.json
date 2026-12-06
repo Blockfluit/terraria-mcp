@@ -83,8 +83,7 @@
    "method": "move_to",
    "params": {
     "x": 8,
-    "y": 33,
-    "tolerance": 1
+    "y": 33
    },
    "timeout_s": 240
   }

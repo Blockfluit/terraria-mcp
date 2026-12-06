@@ -216,8 +216,7 @@
    "method": "move_to",
    "params": {
     "x": 30,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "timeout_s": 60,
    "may_fail": true

@@ -68,13 +68,13 @@ const why = "instance 0: the bot sat in a flooded pocket at (4291,744) (1-wide w
 const UP_LEFT = P(4283, 733), RIGHT = P(4301, 737), DOWN = P(4300, 759);
 const cases = [
   { file: "167-wedge-pocket-real-move-left", name: "flooded pocket (4291,744): move_to up-left onto the wall top (4283,733), full kit",
-    items: KIT, steps: [{ method: "move_to", params: { ...UP_LEFT, tolerance: 1 }, timeout_s: 120 }], near: UP_LEFT },
+    items: KIT, steps: [{ method: "move_to", params: { ...UP_LEFT }, timeout_s: 120 }], near: UP_LEFT },
   { file: "167-wedge-pocket-real-move-right", name: "flooded pocket (4291,744): move_to right onto the mound (4301,737), full kit",
-    items: KIT, steps: [{ method: "move_to", params: { ...RIGHT, tolerance: 1 }, timeout_s: 120 }], near: RIGHT },
+    items: KIT, steps: [{ method: "move_to", params: { ...RIGHT }, timeout_s: 120 }], near: RIGHT },
   { file: "167-wedge-pocket-real-move-down", name: "flooded pocket (4291,744): move_to down into the cave below (4300,759), full kit",
-    items: KIT, steps: [{ method: "move_to", params: { ...DOWN, tolerance: 1 }, timeout_s: 150 }], near: DOWN },
+    items: KIT, steps: [{ method: "move_to", params: { ...DOWN }, timeout_s: 150 }], near: DOWN },
   { file: "167-wedge-pocket-real-move-right-bare", name: "flooded pocket (4291,744): move_to right onto the mound (4301,737), no pickaxe, no blocks",
-    items: [{ name: "Torch", count: 20 }], steps: [{ method: "move_to", params: { ...RIGHT, tolerance: 1 }, timeout_s: 120 }], near: RIGHT },
+    items: [{ name: "Torch", count: 20 }], steps: [{ method: "move_to", params: { ...RIGHT }, timeout_s: 120 }], near: RIGHT },
   { file: "167-wedge-pocket-real-mine-area", name: "flooded pocket (4291,744): mine_area of the stone right under and beside the body (dark, under water)",
     items: KIT, steps: [{ method: "mine_area", params: { x1: BODY.x, y1: BODY.y + 1, x2: BODY.x + 3, y2: BODY.y + 1 }, timeout_s: 90 }], mined: 4 },
   { file: "167-wedge-pocket-real-mine-area-dark", name: "flooded pocket (4291,744), map not revealed: mine_area of the stone under the body (touching it, dark, under water)",
