@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using LlmPlayer.Control;
+using LlmPlayer.Core.Interact;
 using LlmPlayer.Core.Npc;
 using LlmPlayer.Core.Tasks;
 using Terraria;
@@ -14,7 +15,8 @@ public sealed record ShopEntry(string Name, string Price);
 /// <summary>What talk_to_npc reports in the task's <c>result</c>. <c>Shop</c> is omitted for NPCs without a shop.</summary>
 public sealed record TalkResult(string Name, string Chat,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<ShopEntry>? Shop,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Option = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Option = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<ItemDelta>? Rewards = null);
 
 /// <summary>
 /// Walk within talk range of a town NPC (<see cref="NpcApproach"/>: to the nearest reachable stand from which it is in
@@ -42,6 +44,9 @@ public sealed class TalkToNpcTask : IGameTask<GameCtx>
     /// <summary>Chat options this task can press after opening the chat: the Old Man's "Curse" (night only), which
     /// summons Skeletron exactly like the button (vanilla: <c>NPC.SpawnSkeletron</c> in single player).</summary>
     public const string Curse = "curse";
+    /// <summary>The Angler's "Quest" button: shows today's quest fish (the chat says where it is caught) and turns it in
+    /// when carried, exactly like vanilla Main.GUIChatDrawInner (Player.GetAnglerReward; one quest a day).</summary>
+    public const string Quest = "quest";
 
     public string Name => "talk_to_npc";
     public string? Reason { get; private set; }
@@ -81,6 +86,11 @@ public sealed class TalkToNpcTask : IGameTask<GameCtx>
                 p.SetTalkNPC(-1);
                 Result = talk with { Option = "cursed: Skeletron is summoned (attack target \"boss\" once it is in sight)" };
             }
+            if (_option == Quest)
+            {
+                if (npc.type != NPCID.Angler) return Finish(ctx, GameTaskStatus.Failed, $"{_npcName} has no Quest button (only the Angler)");
+                Result = PressQuest(p, npc, talk);
+            }
             return GameTaskStatus.Succeeded;
         }
 
@@ -114,6 +124,46 @@ public sealed class TalkToNpcTask : IGameTask<GameCtx>
         SoundEngine.PlaySound(SoundID.Chat);
         // GetChat can transform a bound NPC into its town form (same slot): read the name afterwards.
         return new TalkResult(npc.FullName, Main.npcChatText, ShopOf(p, npc));
+    }
+
+    /// <summary>The Angler's Quest button, as vanilla Main.GUIChatDrawInner (single player / client side).</summary>
+    private static TalkResult PressQuest(Player p, NPC npc, TalkResult talk)
+    {
+        if (!NPCLoader.PreChatButtonClicked(firstButton: true)) return talk with { Option = "quest: a mod blocked the Quest button" };
+        NPCLoader.OnChatButtonClicked(firstButton: true);
+        Main.npcChatCornerItem = 0;
+        SoundEngine.PlaySound(SoundID.MenuTick);
+        int fish = Main.anglerQuestItemNetIDs[Main.anglerQuest];
+        string fishName = Lang.GetItemNameValue(fish);
+        bool turnedIn = false;
+        var before = CollectTask.InventorySnapshot(p);
+        if (!Main.anglerQuestFinished && !Main.anglerWhoFinishedToday.Contains(p.name))
+        {
+            int slot = p.FindItem(fish);
+            if (slot != -1)
+            {
+                if (--p.inventory[slot].stack <= 0) p.inventory[slot] = new Item();
+                turnedIn = true;
+                SoundEngine.PlaySound(SoundID.Chat); // vanilla PlaySound(24)
+                p.anglerQuestsFinished++;
+                p.GetAnglerReward(npc, fish);
+            }
+        }
+        bool doneBefore = Main.anglerQuestFinished;
+        Main.npcChatText = Lang.AnglerQuestChat(turnedIn);
+        if (turnedIn)
+        {
+            Main.anglerQuestFinished = true;
+            if (Main.netMode == NetmodeID.MultiplayerClient) NetMessage.SendData(MessageID.AnglerQuestFinished);
+            else Main.anglerWhoFinishedToday.Add(p.name);
+            Terraria.GameContent.Achievements.AchievementsHelper.HandleAnglerService();
+            var rewards = InteractMath.Diff(before, CollectTask.InventorySnapshot(p)).Where(d => d.Count > 0).ToList();
+            return talk with { Chat = Main.npcChatText, Rewards = rewards,
+                Option = $"quest: turned in {fishName} (quest {p.anglerQuestsFinished}); a new quest comes the next morning (4:30 AM); rewards that didn't fit lie at your feet" };
+        }
+        return talk with { Chat = Main.npcChatText, Option = doneBefore || Main.anglerWhoFinishedToday.Contains(p.name)
+            ? "quest: today's quest is already done; a new one comes the next morning (4:30 AM)"
+            : $"quest: today's fish is {fishName} (not in your inventory; the chat says where it is caught); catch one with fish and talk_to_npc option \"quest\" again to turn it in before 4:30 AM" };
     }
 
     private static List<ShopEntry>? ShopOf(Player p, NPC npc)

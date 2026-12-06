@@ -1,0 +1,104 @@
+{
+ "name": "catch: a Grubby in a water pocket under a 1-wide shaft (no stand within the net's reach until 2 tiles are dug)",
+ "why": "play gap: catch said 'out of reach' with 0 swings on a Grubby in a pocket under a 1-wide shaft; it worked after mining 2 tiles by hand (in play the rock around the shaft was on the map: reveal_map gives the same knowledge)",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 40,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 40,
+    "y2": 12,
+    "tile": "Stone"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 14,
+    "y2": 4,
+    "clear": true
+   },
+   {
+    "x1": 12,
+    "y1": 5,
+    "x2": 17,
+    "y2": 6,
+    "clear": true
+   },
+   {
+    "x1": 12,
+    "y1": 6,
+    "x2": 17,
+    "y2": 6,
+    "liquid": "water"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Bug Net"
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Grubby",
+    "x": 14,
+    "y": 6
+   }
+  ],
+  "despawn": [
+   "Snail",
+   "Grubby",
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false,
+  "reveal_map": {
+   "x1": 8,
+   "y1": 0,
+   "x2": 20,
+   "y2": 8
+  }
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "catch",
+   "params": {
+    "name": "Grubby",
+    "count": 1,
+    "max_seconds": 60
+   },
+   "timeout_s": 80
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Grubby": "==1"
+  }
+ },
+ "print_result": true
+}

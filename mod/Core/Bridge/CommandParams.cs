@@ -28,7 +28,7 @@ public static partial class CommandParams
             "lunar_event", "cultist_ritual", "time", "wear", "x", "y", "keep_task", "forget_map", "reveal_map", "screen",
             "unreveal_map", "clear_hostiles", "despawn", "clear_items", "hang", "clear_inventory", "hook", "life_max", "life",
             "mana_max", "mana", "clear_buffs", "falling_stars", "drop_items", "place_tiles", "buffs", "downed",
-            "pillar_shields", "boss", "items", "spawn",
+            "pillar_shields", "boss", "items", "spawn", "angler_quest",
         },
     };
 

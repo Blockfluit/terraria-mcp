@@ -860,7 +860,9 @@ const TOOLS: ToolDef[] = [
     description:
       "Catch critters with a Bug Net (any net in the inventory; " +
       "the Merchant sells the Bug Net): walks within the net's reach of the nearest visible catchable critter (or the nearest one named), follows it as it moves, aims at it every tick and swings until the swing touches it (vanilla catches it). " +
-      "A critter that dodges 8 swings or can't be reached is skipped for the next. " +
+      "The walk digs (2 wide) to a spot within the net's reach when none is open, e.g. down beside a critter in a pocket under a 1-wide shaft. " +
+      "A critter that dodges 8 swings or can't be reached is skipped for the next; " +
+      "one that goes out of sight is swapped for the nearest visible one of the kind. " +
       "Never targets town NPCs; lava critters need a lava-proof net. " +
       "Bait for fishing (measured): Worm 25, Firefly 20, Snail 10; the result gives each catch's bait power. " +
       "Stops at count caught or max_seconds. " +
@@ -1731,17 +1733,20 @@ const TOOLS: ToolDef[] = [
       "Fails with a hint if no such spot is reachable (wait for the NPC to come outside, or build a way/platform). " +
       "When the task succeeds, wait_for_task's report.result is {name, chat, shop?: [{name, price}]} (shop only if the NPC sells things; " +
       "price after happiness discounts, e.g. '1 gold 50 silver'). " +
-      "Use buy to purchase. option \"curse\" (Old Man, night only) presses his Curse button: Skeletron spawns right away, so stand on your prepared arena first." +
+      "Use buy to purchase. option \"curse\" (Old Man, night only) presses his Curse button: Skeletron spawns right away, so stand on your prepared arena first. " +
+      "option \"quest\" (Angler) presses his Quest button as a player does: chat = today's quest text, which names the fish and where it is caught; " +
+      "if that fish is in your inventory it is turned in and report.result.rewards lists what you got (bait, fishing gear, potions, crates, coins); " +
+      "one quest a day, a new one each morning at 4:30 AM." +
       STARTS_TASK,
     shape: {
       entity_id: int().optional().describe("Town NPC id from get_entities"),
       name: z.string().min(1).optional().describe("Instead of entity_id: the NPC's name or profession, e.g. 'Demetrius' or 'Arms Dealer'"),
       option: z
-        .literal("curse")
+        .enum(["curse", "quest"])
         .optional()
         .describe(
           'Press a chat button after the chat opens: "curse" = the Old Man\'s Curse button at the Dungeon entrance, which SUMMONS SKELETRON at once (night only; ' +
-          'be on your arena, buffed, first)',
+          'be on your arena, buffed, first); "quest" = the Angler\'s Quest button (shows today\'s fish, turns it in when carried)',
         ),
     },
     check: oneNpc,

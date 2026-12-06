@@ -112,6 +112,49 @@ public class TalkStandsTests
         Assert.Equal(new TilePoint(6, 2), r.Steps[^1].Pos);
     }
 
+    // catch: a critter (G) in a water pocket under a 1-wide shaft (as in play); the 2-wide body can't go down it.
+    private static readonly string[] ShaftPocket =
+    {
+        "................",
+        "................",
+        "...S............",
+        "##############.#",
+        "##############.#",
+        "##############.#",
+        "##############.#",
+        "##############.#",
+        "############....",
+        "############~G~~",
+        "################",
+        "################",
+    };
+
+    [Fact]
+    public void Find_NetReach_NoExtraReachDownward_DigsBesideAPocketUnderAShaft()
+    {
+        var (g, m) = ArrayTileGrid.Parse(ShaftPocket);
+        int nx = m['G'].X * 16, ny = m['G'].Y * 16 + 4; // a Grubby-sized critter (12x12) on the pocket floor
+        // Jumping only helps upward: no stand on the surface reaches it, so without digging there is none.
+        Assert.Empty(TalkStands.Find(g, nx, ny, 12, 12, 2, 2, jumpUp: 4));
+        var dig = TalkStands.Find(g, nx, ny, 12, 12, 2, 2, jumpUp: 4, dig: true);
+        Assert.NotEmpty(dig);
+        Assert.All(dig, t => Assert.True(TalkStands.InRangeFrom(t, 2, 2, nx, ny, 12, 12), $"{t}")); // no jump from a dug hole
+        Assert.All(dig, t => Assert.True(t.Y >= 8, $"{t}")); // only down at the pocket
+        var pick = JumpModel.Apply(new MovementProfile(PickPower: 100), PlayerPhysics.Vanilla);
+        var r = Pathfinder.FindPath(g, m['S'], m['G'], pick, new PathOptions(AllowDig: true, AllowBuild: false, GoalSet: dig));
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Contains(r.Steps[^1].Pos, dig);
+    }
+
+    [Fact]
+    public void InReach_JumpReachOnlyAbove()
+    {
+        // Player 20x42 at (100, 100): the box is ±32 px around its centre; a 12x12 critter 4 tiles above or below.
+        Assert.True(NpcMath.InReach(100, 100, 20, 42, 2, 2, 4, 104, 100 - 64, 12, 12));
+        Assert.False(NpcMath.InReach(100, 100, 20, 42, 2, 2, 0, 104, 100 - 64, 12, 12));
+        Assert.False(NpcMath.InReach(100, 100, 20, 42, 2, 2, 4, 104, 142 + 52, 12, 12));
+    }
+
     private static readonly NpcCandidate[] Town =
     {
         new(3, "Demetrius", "Arms Dealer", 12),

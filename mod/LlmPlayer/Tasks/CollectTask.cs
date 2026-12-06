@@ -145,7 +145,7 @@ public sealed class CollectTask : IGameTask<GameCtx>
     }
 
     /// <summary>Main inventory, coins and ammo (slots 0..57) as name/stack pairs.</summary>
-    private static List<SlotItem> InventorySnapshot(Player p)
+    internal static List<SlotItem> InventorySnapshot(Player p)
     {
         var list = new List<SlotItem>();
         for (int i = 0; i < 58; i++)
