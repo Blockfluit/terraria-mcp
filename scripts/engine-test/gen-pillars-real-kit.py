@@ -129,7 +129,7 @@ def walk_steps(defend, ammo="Unholy Arrow"):
 
 
 WALK = []
-for p in ("stardust", "vortex"):
+for p in ("stardust", "vortex", "nebula"):
     WALK += [walk_variant(p, "move_to defend:false", walk_steps(False)),
              walk_variant(p, "move_to defend:true", walk_steps(True)),
              walk_variant(p, "attack from the zone edge",

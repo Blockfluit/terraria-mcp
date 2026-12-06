@@ -7,7 +7,7 @@ spawned 70 tiles from the player (`dev_setup spawn LunarTower*`), its shield at 
 spawns on** (the pillar's own enemies come in as in the real event). Nothing in the copy's terrain was used; where the
 real pillars stand is only known in instance 0 from their map icons.
 
-**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12). Round 3 (2026-12-07: research, Beetle + Unholy Arrows, the walk-in): see [Round 3](#round-3-2026-12-07-research-the-2026-12-07-kit-selenians-walk-in).**
+**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12). Round 3 (2026-12-07: research, Beetle + Unholy Arrows, the walk-in): see [Round 3](#round-3-2026-12-07-research-the-2026-12-07-kit-selenians-walk-in); Nebula shots and the dodge: [Nebula](#nebula-what-shoots-and-the-dodge-2026-12-07).**
 
 ## TL;DR
 
@@ -377,6 +377,52 @@ is not dying on the way in and spending each life's ~30 s on the pillar.
 `pick_up_items` / `move_to` ("goal_not_standable"); build a platform row up to them (`build_platforms`) until pickup
 can fly. A roofed or walled arena (Star Cells charge only with a clear line; Vortex lasers stop at blocks) and the
 Star Cell regrow farm weren't measured with this kit.
+
+### Nebula: what shoots and the dodge (2026-12-07)
+
+Real play: deaths to Nebula shots on the walk-in (4 hits of 69-83 in under 10 s from Floaters off screen, the walk going
+straight on) and at the zone edge (445 damage in a 122 s attack).
+
+**The shots (1.4.4.9 source, `Projectile.AI` / `NPC.AI` decompiled; Classic damage from the wiki):**
+
+| Shot | From | Motion | Blocks | When |
+|---|---|---|---|---|
+| Nebula Laser (576), 130 | Nebula Floater (420)'s 3 Nebula Eyes (574, orbiting it) | straight, 8 px/tick × 3 updates a tick = **24 px/tick**, ±50 px aim noise × 0.8-1.2, 300 tiles | stopped | each eye every 3 s (~1 laser/s a Floater), **only with a clear line from the eye**, no range limit; the Floater keeps within 25 tiles, teleports every 8 s (1/6 when hit) to a spot 12-20 tiles from you |
+| Nebula Piercer (573) | Predictor (424): 4 at once | hangs by it 90 ticks, then flies at **20 px/tick** at you (±50 px noise) | stopped | its ranged attack |
+| Nebula Sphere (575), 100 | Evolution Beast (423) | **homes**: 5 px/tick, v = (9v + 5·dir)/10 each tick (turns in ~10 ticks), stops turning within 40 px; 7 s | **passes** | standing on the ground within 31 tiles, 500-780 ticks apart, 30-tick wind-up |
+
+So Floaters out of sight still hit (any distance, one clear line from an eye is enough), blocks between you and the
+Floater stop the lasers, and a sphere can't be sidestepped or blocked, only outrun (Hermes Boots + Swiftness ~7 px/tick
+beat its 5) until its 7 s end.
+
+**What was wrong in the dodge:** shots were forecast at their per-update velocity, so the Floater lasers (and the
+Vortex Storm Divers' lasers, also 3 updates a tick) looked 3 times slower than they are and the dodge started too late;
+the homing sphere was forecast as a straight shot, so a sidestep looked clear while it turned after the player.
+
+**Changes:** in a pillar zone (the game's tower-zone flags) every shot is forecast at its real speed (velocity × (1 +
+extraUpdates); before only Golem's fight); a Nebula Sphere is forecast homing (`EnemyMotion.Homing`, used by
+`ContactPredictor` and `ProjectileThreats`), so the dodge runs away from it. Engine, 220/225 Nebula variants, Beetle +
+Hallowed Repeater + Unholy Arrows, 12 lives before / 18 after (6 after for the walk):
+
+| Variant | Before | After |
+|---|---|---|
+| L1 (shield up): shield kills a life | 14 (15, 13) | **22** (21, 24, 21) |
+| L2 (shield down): pillar taken a life | 27% (32, 23) | **34%** (31, 34, 36) |
+| Walk-in, `attack` from the zone edge: pillar a life | 25% (23, 28) | **41%** (49, 30, 43; 1 of 18 lived) |
+| Walk-in, `move_to defend:true` then attack: pillar a life | 23% (24, 22) | 32% (6 runs) |
+| Nebula Laser hit / passed near (L1) | 41% (86/210) | 25% (92/369) |
+| Nebula Sphere hit / near (all attack variants) | 29% (59/206) | 20% (50/256) |
+
+Nebula Piercer hits went up in L1 (~210 → ~450 damage a life; L2 down 246 → 199): the bot now lives longer among more
+Predictors; their bolts are forecast only once they fly (20 px/tick, ~16 ticks from 20 tiles). Not fixed.
+Regression (code paths outside pillar zones unchanged): Golem 218 R4 1 run alive (100% left, the Mirror); Moon Lord
+223 S0 1 run, died at 74% left (doc range 78-108%).
+
+**Tried and dropped: a dodge during the pillar-zone walk** (move_to in a zone never stops to fight; the shot dodge took
+the controls when a shot was coming). Nebula walk-in, 6 runs each try: the lasers hit far less (2.8 a life vs 7) but the
+walk stalled dodging (or, kept to the walk's direction, still stopped once the run speed fell to 0), Brain Sucklers
+caught up and latched on (14-26 hits a life vs 3), and the pillar took 14-32% a life. The walk-in fix that works is to
+start the attack at the zone edge.
 
 ## Plan for instance 0 (older kit: Beetle armour, Venus Magnum, Megashark)
 

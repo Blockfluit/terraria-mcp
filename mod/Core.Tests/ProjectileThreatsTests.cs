@@ -190,4 +190,42 @@ public class BouncingShotTests
         Assert.Single(ProjectileThreats.Select(new[] { mist }, 100f, 20f, playerVx: 6f / 16f));
         Assert.Empty(ProjectileThreats.Select(new[] { mist }, 100f, 20f, playerVx: -6f / 16f)); // running away
     }
+
+    // The Evolution Beast's Nebula Sphere (1.4.4 AI 107): 5 px/tick, turns toward the player with inertia 10.
+    private static EnemyMotion Sphere(float cx, float cy, float vx, float vy) =>
+        new(cx, cy, 0.75f, 0.75f, vx, vy, Homing: 5f / 16f, HomingInertia: 10);
+
+    [Fact]
+    public void Select_AHomingSphereFiredPast_Counts_AStraightShotDoesNot()
+    {
+        // Fired straight up 6 tiles to the left of the player: flying on it misses, homing it turns in.
+        Assert.Empty(ProjectileThreats.Select(new[] { new EnemyMotion(94f, 20f, 0.75f, 0.75f, 0f, -7f / 16f) }, 100f, 20f));
+        Assert.Single(ProjectileThreats.Select(new[] { Sphere(94f, 20f, 0f, -7f / 16f) }, 100f, 20f));
+    }
+
+    [Fact]
+    public void Home_TurnsTowardThePlayer_StopsTurningClose()
+    {
+        var s = Sphere(0f, 0f, 0f, 0f);
+        var (vx, vy) = s.Home(0f, 0f, 0f, 0f, 10f, 0f);
+        Assert.Equal(0.5f / 16f, vx, 5);  // (0 × 9 + 5 px/tick) / 10
+        Assert.Equal(0f, vy, 5);
+        Assert.Equal((0.1f, 0.2f), s.Home(0.1f, 0.2f, 0f, 0f, 2f, 0f)); // within 40 px: flies on
+        Assert.Equal((0.1f, 0.2f), new EnemyMotion(0f, 0f, 0.4f, 0.4f, 0f, 0f).Home(0.1f, 0.2f, 0f, 0f, 10f, 0f)); // not homing
+    }
+
+    [Fact]
+    public void Forecast_AHomingSphere_CatchesAStandingPlayer_NotOneRunningAwayFasterThanIt()
+    {
+        var me = new Nav.PlayerKinematics(50f, 39f, 0f, 0f, true);
+        var sphere = Sphere(40f, 36f, 7f / 16f, 0f); // 10 tiles left, a bit above, fired at 7 px/tick
+        var fast = Nav.PlayerPhysics.Vanilla with { MaxRunSpeed = 7f, RunAcceleration = 0.3f }; // Hermes Boots + Swiftness
+        var stand = ContactPredictor.Forecast(me, sphere, new Maneuver(0, false), 40f, fast, 120);
+        var away = ContactPredictor.Forecast(me, sphere, new Maneuver(1, false), 40f, fast, 120);
+        var toward = ContactPredictor.Forecast(me, sphere, new Maneuver(-1, false), 40f, fast, 120);
+        Assert.True(stand.Contact);
+        Assert.True(toward.Contact);
+        Assert.False(away.Contact, $"gap {away.MinGap}");
+        Assert.True(toward.FirstContactTick < stand.FirstContactTick);
+    }
 }

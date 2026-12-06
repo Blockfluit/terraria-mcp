@@ -66,8 +66,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
     public bool Defend { get; init; } = true;
     /// <summary>Inside a Celestial Pillar's zone auto-defend never pauses the walk either (<see cref="PillarRules.WalkUninterruptible"/>);
     /// passing fire still shoots.</summary>
-    public bool Uninterruptible => PillarRules.WalkUninterruptible(Defend, Main.LocalPlayer is { } lp
-        && (lp.ZoneTowerSolar || lp.ZoneTowerVortex || lp.ZoneTowerNebula || lp.ZoneTowerStardust));
+    public bool Uninterruptible => PillarRules.WalkUninterruptible(Defend, Main.LocalPlayer is { } lp && CombatKit.InPillarZone(lp));
 
     /// <summary>move_to passing_fire (default on): with auto-defend on, a hostile auto-defend would shoot at
     /// (<see cref="Reflexes.PassingTarget"/>) is shot at while walking, on plain walking steps only, without slowing the walk

@@ -188,6 +188,11 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
     fire still shoots), so `defend:true` and `defend:false` both walk through; before this fix `defend:true` died on
     the walk 11 of 12 times in the engine. Put a bed in a valid room (placed background walls) near each pillar.
   - Don't switch to shooting the enemies once the shield is down: it took 4% of the pillar a life instead of 14-25%.
+  - Nebula: the hits are Floater lasers (each Floater: 3 eyes, a laser a second, only with a clear line, from any
+    distance: blocks between you and it stop them), Predictor Piercers, Evolution Beast rams and its homing Nebula
+    Spheres (through blocks, 7 s, slower than you: run straight away, don't sidestep). The attack dodges all of them;
+    a move_to doesn't (it never stops in a zone), so on open ground start the attack at the zone edge (engine: 41% of
+    the pillar a life vs 32% for move_to then attack).
   - After the kill its leftover monsters stay a while: wait them out. Fragments float (no gravity, up to ~25 tiles over
     the ground) and pick_up_items/move_to can't fly to them yet: `build_platforms` a row under them, then pick up.
 - When a move/mine stalls ("path changed at Jump", "stuck"), log it in the issues file WITH a get_map crop (~30x20) around the spot: the devs can only fix what they can rebuild.

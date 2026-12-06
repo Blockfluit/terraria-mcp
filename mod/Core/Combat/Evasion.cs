@@ -13,11 +13,27 @@ namespace LlmPlayer.Core.Combat;
 /// speeding up along its line, 0.2 → 12 px/tick), up to <see cref="MaxSpeedTiles"/>; 1 = steady.
 /// <see cref="Bounce"/>: landing faster than <see cref="BounceMinFall"/> it bounces back up with this share of its fall
 /// speed (Plantera's Thorn Ball: 0.9) instead of stopping on the floor; 0 = lands.
+/// <see cref="Homing"/>: a homing shot's speed (tiles/tick; 0 = flies on): each tick its velocity turns toward the
+/// player's centre as vanilla's AI 107 does, v = (v × (<see cref="HomingInertia"/> − 1) + dir × speed) / inertia, except
+/// within <see cref="HomingStopTiles"/> (the Nebula Sphere: 5 px/tick, inertia 10, through blocks, 7 s; 1.4.4 source).
 /// </summary>
 public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float HalfH, float VX, float VY,
     float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue, float Growth = 1f,
-    float Bounce = 0f)
+    float Bounce = 0f, float Homing = 0f, int HomingInertia = 10)
 {
+    /// <summary>Within this many tiles (centre to centre) a homing shot stops turning (vanilla AI 107: 40 px).</summary>
+    public const float HomingStopTiles = 2.5f;
+
+    /// <summary>The velocity one tick on for a shot at (<paramref name="ex"/>, <paramref name="ey"/>) homing on
+    /// (<paramref name="tx"/>, <paramref name="ty"/>) (unchanged when <see cref="Homing"/> is 0).</summary>
+    public (float VX, float VY) Home(float vx, float vy, float ex, float ey, float tx, float ty)
+    {
+        float dx = tx - ex, dy = ty - ey, d = MathF.Sqrt(dx * dx + dy * dy);
+        if (Homing <= 0f || d <= HomingStopTiles) return (vx, vy);
+        int k = Math.Max(1, HomingInertia);
+        return ((vx * (k - 1) + dx / d * Homing) / k, (vy * (k - 1) + dy / d * Homing) / k);
+    }
+
     public const float DashSlow = 0.9f;
 
     /// <summary>Slower landings than this (tiles/tick; vanilla's Thorn Ball: 3 px/tick) don't bounce: it rolls.</summary>
@@ -140,6 +156,7 @@ public static class ContactPredictor
 
             if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
             if (e.Growth != 1f) (evx, evy) = EnemyMotion.Grow(evx, evy, e.Growth);
+            if (e.Homing > 0f) (evx, evy) = e.Home(evx, evy, ex, ey, px, bottom - HalfH);
             if (enemyGrounded) evx *= e.GroundFriction;
             else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
             ex += evx;
@@ -193,6 +210,7 @@ public static class ContactPredictor
 
             if (t > e.MoveTicks) { evx *= EnemyMotion.DashSlow; evy *= EnemyMotion.DashSlow; }
             if (e.Growth != 1f) (evx, evy) = EnemyMotion.Grow(evx, evy, e.Growth);
+            if (e.Homing > 0f) (evx, evy) = e.Home(evx, evy, ex, ey, px, bottom - HalfH);
             if (enemyGrounded) evx *= e.GroundFriction;
             else evy = Math.Min(evy + e.Gravity, e.Gravity > 0f ? Math.Max(e.MaxFall, evy) : float.MaxValue);
             ex += evx;
