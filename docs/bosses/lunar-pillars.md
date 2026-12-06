@@ -7,7 +7,7 @@ spawned 70 tiles from the player (`dev_setup spawn LunarTower*`), its shield at 
 spawns on** (the pillar's own enemies come in as in the real event). Nothing in the copy's terrain was used; where the
 real pillars stand is only known in instance 0 from their map icons.
 
-**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12).**
+**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12). Round 3 (2026-12-07: research, Beetle + Unholy Arrows, the walk-in): see [Round 3](#round-3-2026-12-07-research-the-2026-12-07-kit-selenians-walk-in).**
 
 ## TL;DR
 
@@ -33,8 +33,9 @@ real pillars stand is only known in instance 0 from their map icons.
   is always known (it is on the map and never moves).
 - **What the mod does:** `attack target "pillar"` (the nearest pillar; their map icons show where they are):
   - The pillar anchors the fight: kite around it inside the arena, evasion against everything near.
-  - While the shield holds, the shots go at its enemies: shooters first, then the nearest; never a Selenian and
-    never with a Selenian near the line of fire.
+  - While the shield holds, the shots go at its enemies: shooters first (Flow Invaders, Twinkle Poppers and Alien
+    Queens count), then the nearest; never a spinning Selenian and never with one near the line of fire (a walking
+    Selenian is shot).
   - Once the shield is down, the shots go at the pillar out to 50 tiles. At Solar, while a Selenian blocks the line,
     an enemy is shot instead.
   - Progress, `result.shieldKillsLeft` and `get_state.lunar` show each shield's kills left.
@@ -73,7 +74,8 @@ From the wiki ([Lunar Events](https://terraria.wiki.gg/wiki/Lunar_Events),
     watches every hostile and projectile near, wings fly the dodges.
   - **Shield up:** aims at its enemies (`PillarRules.PickEnemy`): a shooter in line of sight within 50 tiles first
     (Storm Diver, Vortexian, Nebula Floater, Predictor, Evolution Beast, Stargazer, Drakomire and rider), else the
-    nearest; never a Selenian that is rolling (it reflects shots).
+    nearest; never a Selenian that is spinning or about to before the shot lands (only the spin reflects;
+    `PillarRules.SelenianReflects`). Flow Invader, Twinkle Popper and Alien Queen count as shooters.
   - **Shield down:** the pillar itself (a recent event says so). Succeeds with `destroyed the X Pillar`.
     The kite then stays within 30 tiles of the pillar's column (`PillarRules.FightArena`): on screen and in range.
   - Progress starts with `X Pillar shield: N kills left` / `shield down: life/max`.
@@ -334,7 +336,15 @@ Heart Lamp, Cozy Fire; `attack {target: "pillar", strategy: "auto", heal_below: 
 `now Beetle Unholy …` in `gen-pillars-real-kit.py`). 6 lives each; "kills" = shield kills in the life (L1, from a full
 shield), "pillar %" = the pillar's life taken in the life (L2, shield down).
 
-BASELINE_TABLE
+| Pillar | Shield kills a life (L1): mean, median | Pillar life taken a life (L2): mean, median | Life s (L1 / L2) | Lives for the pillar (die and retry) |
+|---|---|---|---|---|
+| Solar | 16, 15 (n 18) | 62%, 62% (n 12; 2 destroyed in one life) | 80 / 74 | ~6 + 2 |
+| Vortex | 10, 10 (n 12) | 20%, 21% (n 18) | 40 / 26 | ~10 + 5 |
+| Nebula | 16, 16 (n 12) | 36%, 30% (n 12) | 60 / 40 | ~6 + 3 |
+| Stardust | 38, 33 (n 12) | 13%, 12% (n 18) | 64 / 35 | ~3 + 8 |
+
+(The 18-run rows pool three 6-run batches on the same code: single 6-run means moved by up to ±12, so only big
+differences count.)
 
 **Every life drinks exactly one Greater Healing**: lives last 26-93 s and Potion Sickness lasts 60 s, so a life is
 ~500 + 150 life and ends at ~650-900 damage taken. What takes it (hits a life, most first):
@@ -346,7 +356,27 @@ BASELINE_TABLE
 | Nebula | Nebula Laser, Piercer, Evolution Beast, Brain Suckler | Nebula Laser, Piercer, Evolution Beast, Sphere |
 | Stardust | Milkyway Weaver, Star Cell, Twinkle, Flow Invader minions | Milkyway Weaver, Star Cell, Stargazer, Flow Invader (lives 25-53 s, the pillar loses only ~14%) |
 
-CHANGES_AND_RESULTS
+### What was tried, and what changed
+
+| Change (pillar) | Before | After | Verdict |
+|---|---|---|---|
+| **Walk-in: `move_to defend:true` through the zone** (Stardust, Vortex; 330-tile walk, shield down; `225-pillars-walk-in.json`) | died on the walk 11 of 12 (auto-defend stopped the walk for every enemy), pillar 1% a life | **0 of 12 died on the walk**, pillar 18% (Stardust) / 15% (Vortex) a life | **kept:** in a pillar zone auto-defend no longer pauses move_to (`PillarRules.WalkUninterruptible`, the game's tower-zone flag); passing fire still shoots |
+| Walk-in: `move_to defend:false` (Stardust, Vortex) | | 1 of 12 died on the walk; pillar 18% / 16% a life | the old recipe, fine |
+| **Walk-in: `attack target "pillar"` started at the zone edge** (arena = the whole walk, Stardust, Vortex) | | 0 of 12 died on the walk; **pillar 21% / 23% a life, lives 55 / 40 s** | best on open ground: the kite walks in fighting |
+| Selenians: only a spinning one (or one whose cooldown ends before the arrow lands) counts as reflecting; walking ones are shot and no longer block the line (Solar, 12 lives each) | L1 16 kills (median 15); L2 62%, 2 of 12 destroyed in one life | L1 18 (median 17); L2 68%, 4 of 12 destroyed in one life | kept (source-exact; the gain is inside the noise; Selenian contact hits stayed ~12 a life) |
+| Near enemies (≤10 tiles) before shooters while the shield holds (all four, 6 lives) | Stardust 46, Solar 20 | Stardust 31, Solar 14 | dropped |
+| Shield down: near enemies / shooters within 25 tiles before the pillar ("enemies_first"; Stardust, Vortex, 6 lives) | 14% / 25% a life | 4% / 4% a life, lives no longer | dropped: the pillar is the fastest way to end it |
+| Kill-first list (wiki): Flow Invader, Twinkle Popper and Alien Queen join the shooters shot first while the shield holds | | (in every "after" run above) | kept |
+
+**Why the deaths come so fast and what does not fix them:** every life is one Greater Healing (Potion Sickness 60 s,
+lives 26-93 s). At Vortex and Stardust with the shield down a life is 25-35 s whatever the target choice: the lasers and
+Milkyway Weavers decide it. Shooting the threats instead of the pillar only lost pillar damage. The lever that works
+is not dying on the way in and spending each life's ~30 s on the pillar.
+
+**Not done (gaps):** floating fragments (they ignore gravity, ~25 tiles up after the kill) can't be reached by
+`pick_up_items` / `move_to` ("goal_not_standable"); build a platform row up to them (`build_platforms`) until pickup
+can fly. A roofed or walled arena (Star Cells charge only with a clear line; Vortex lasers stop at blocks) and the
+Star Cell regrow farm weren't measured with this kit.
 
 ## Plan for instance 0 (older kit: Beetle armour, Venus Magnum, Megashark)
 
