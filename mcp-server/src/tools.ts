@@ -1044,6 +1044,8 @@ const TOOLS: ToolDef[] = [
     description:
       "Use an item once (potion, tool, summon), aiming at tile x,y if given. " +
       "Identify it by item name or inventory slot. " +
+      "Items vanilla opens with a right click in the inventory (crates, Treasure Bags, Goodie / Herb Bags, Lock Boxes with a Golden Key, presents) are opened that way instead (without x,y): count opens that many (default 1, more than the stack opens all), " +
+      "the loot spawns and is picked up as in vanilla, and report.result is {item, opened, requested, gained: [{name, count}]} (the inventory change, the containers themselves included). " +
       "A target tile seen before but not in view now is walked up to first (then the usual checks: reach, protection); " +
       "a never-seen one is refused with not_visible. " +
       "Explosives are refused: use blast. Waits for any swing still running, then checks the use really happened (a consumable lost one, a buff item's buff is active) and fails with a reason otherwise. " +
@@ -1075,6 +1077,7 @@ const TOOLS: ToolDef[] = [
         .boolean()
         .optional()
         .describe("Use a teleport item (Recall Potion, mirrors, phones, conches) even while Horrified or with Queen Bee alive"),
+      count: int().min(1).optional().describe("Containers (crates, bags, …) only: how many to open (default 1; more than the stack opens all)"),
     },
     check: (a) => {
       if ((a.item === undefined) === (a.slot === undefined)) return "give exactly one of item or slot";
