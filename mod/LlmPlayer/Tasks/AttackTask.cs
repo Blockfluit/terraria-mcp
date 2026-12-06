@@ -825,7 +825,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         // keeps clear of them as well (engine: ~20 of them hit a fight once the fists missed).
         if (_isGolem) punchers.AddRange(shots.Where(s => MathF.Abs(s.VX) + MathF.Abs(s.VY) >= FistDodge.WindupMaxSpeed));
         // Sweeping beams (Moon Lord's Phantasmal Deathray): points along the beam moving with its sweep.
-        int beams = BeamPoints(p, others, out float? beamClimbX);
+        int beams = BeamPoints(p, others);
 
         bool los = CombatKit.LineOfSight(p, npc);
         // hit_and_run's rhythm goes by last tick's distance (from the fair boss motion, not its hidden position).
@@ -849,7 +849,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, moveArena, bossMotion, others, w.Style, w.Reach, visible, los,
             awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
             SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen),
-            RunOn: _isCultist, BeamClimbX: beamClimbX));
+            RunOn: _isCultist));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
         PlayMetricsHost.NoteEvasion(d.DodgeStarted, d.Evading);
@@ -1457,12 +1457,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     /// <summary>Beams near the player (<see cref="BeamThreat"/>): each one's sweep from its angle a tick ago. A beam
     /// crosses the whole screen, so one within its length of the player is seen. Returns how many there are.</summary>
-    /// <paramref name="climbX"/>: the source of a beam sweeping toward the player below it (<see cref="BeamThreat.ClimbFrom"/>),
-    /// flown up to; its points are left out of evasion meanwhile (they would pull the dodge back down/sideways).
-    private int BeamPoints(Player p, List<EnemyMotion> others, out float? climbX)
+    private int BeamPoints(Player p, List<EnemyMotion> others)
     {
         int count = 0;
-        climbX = null;
         float pcx = p.Center.X / 16f, pcy = p.Center.Y / 16f;
         foreach (var pr in Main.projectile)
         {
@@ -1483,8 +1480,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             }
             else if (_beams.TryGetValue(pr.identity, out var older)) w = older.AngVel;
             _beams[pr.identity] = (Main.GameUpdateCount, angle, w);
-            if (climbX == null && BeamThreat.ClimbFrom(ox, oy, angle, w, pcx, pcy)) climbX = ox;
-            else others.AddRange(BeamThreat.Virtual(ox, oy, angle, w, len, BeamHalfWidthTiles, pcx, pcy));
+            others.AddRange(BeamThreat.Virtual(ox, oy, angle, w, len, BeamHalfWidthTiles, pcx, pcy));
             count++;
         }
         return count;

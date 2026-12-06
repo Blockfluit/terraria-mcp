@@ -1077,6 +1077,157 @@
     ]
    },
    {
+    "label": "H1 e3 kite 24 hands_first, platform rows up to 25 high",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      },
+      {
+       "name": "Lifeforce",
+       "seconds": 1200
+      },
+      {
+       "name": "Wrath",
+       "seconds": 1200
+      },
+      {
+       "name": "Rage",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Honey",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 80
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Chlorophyte Helmet",
+      "Chlorophyte Plate Mail",
+      "Chlorophyte Greaves",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet"
+    },
+    "terrain": [
+     {
+      "x1": -200,
+      "y1": -90,
+      "x2": 200,
+      "y2": 6,
+      "clear": true
+     },
+     {
+      "x1": -200,
+      "y1": 0,
+      "x2": 200,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": -200,
+      "y1": -5,
+      "x2": 200,
+      "y2": -5,
+      "tile": "Platforms"
+     },
+     {
+      "x1": -200,
+      "y1": -10,
+      "x2": 200,
+      "y2": -10,
+      "tile": "Platforms"
+     },
+     {
+      "x1": -200,
+      "y1": -15,
+      "x2": 200,
+      "y2": -15,
+      "tile": "Platforms"
+     },
+     {
+      "x1": -200,
+      "y1": -20,
+      "x2": 200,
+      "y2": -20,
+      "tile": "Platforms"
+     },
+     {
+      "x1": -200,
+      "y1": -25,
+      "x2": 200,
+      "y2": -25,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
     "label": "B0 b kite 24 hands_first",
     "setup": {
      "buffs": [

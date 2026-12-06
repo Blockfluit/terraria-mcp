@@ -518,8 +518,7 @@ public readonly record struct BossMoveInputs(
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
     IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null,
-    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false, bool RunOn = false,
-    float? BeamClimbX = null);
+    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false, bool RunOn = false);
 
 /// <summary>A place the plan heads for instead of kiting (tiles, the player's centre): within <see cref="Within"/>
 /// tiles of (<see cref="X"/>, <see cref="Y"/>) vertically and 2 horizontally, flying up with wings when it is above
@@ -730,13 +729,6 @@ public sealed class BossMovement
             {
                 hold = true;
                 if (i.Arena is { } fa) plan = Math.Sign((fa.X1 + fa.X2) / 2f - pcx);
-            }
-            else if (i.BeamClimbX is { } bx)
-            {
-                // A Deathray sweeping toward the player (BeamThreat.ClimbFrom): fly up toward its source.
-                hold = true;
-                float bdx = bx - pcx;
-                plan = MathF.Abs(bdx) <= GoalSlackTiles ? 0 : bdx < 0 ? (canL ? -1 : 0) : (canR ? 1 : 0);
             }
             else if (i.Strategy != AttackStrategy.Hold && !spinning && _breakout.Plan(i.Arena, pcx, pcy, b) is { } bo)
             {
