@@ -62,7 +62,11 @@ public static class FullInventory
     /// <summary>set_reflexes trash_when_full accepts it: junk, and common ores the player no longer needs (Copper/Tin/Iron
     /// Ore late in the game); not bars, potions, gems or the precious ores (Demonite, Crimtane, Hellstone, Meteorite).</summary>
     public static bool Trashable(string name) =>
-        !IsValuable(new ItemWorth(name)) || (name.EndsWith(" Ore", StringComparison.OrdinalIgnoreCase) && !Precious.Contains(name));
+        !IsHerb(name) && (!IsValuable(new ItemWorth(name)) || (name.EndsWith(" Ore", StringComparison.OrdinalIgnoreCase) && !Precious.Contains(name)));
+
+    // Herbs and their seeds are cheap but brew every buff potion; instance 0 lost its only Moonglow to a trash list.
+    static bool IsHerb(string name) => LlmPlayer.Core.Observe.Herbs.Names.Any(h =>
+        string.Equals(name, h, StringComparison.OrdinalIgnoreCase) || string.Equals(name, h + " Seeds", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Whether <paramref name="name"/> is on the trash list (case-insensitive).</summary>
     public static bool Listed(IReadOnlyList<string> trashList, string name) =>

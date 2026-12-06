@@ -46,6 +46,8 @@ public class FullInventoryTests
     [InlineData("Iron Bar", false)]
     [InlineData("Healing Potion", false)]
     [InlineData("Diamond", false)]
+    [InlineData("Moonglow", false)]
+    [InlineData("Daybloom Seeds", false)]
     public void Trashable_JunkAndCommonOres(string name, bool expected) => Assert.Equal(expected, FullInventory.Trashable(name));
 
     [Fact]
