@@ -5,8 +5,8 @@
 `scripts/engine-test/gen-saucer-real-kit.py` → `221-saucer-real-kit.json`.
 
 **The scene:** 400-wide grass ground in the sky at 0.57 × the surface depth (no Harpies), by day, natural spawns and a
-Martian Madness centred on the player (`dev_setup invasion: "martians"`: Grays, Officers, Drones, Walkers come in as in
-the real event), the Saucer (`MartianSaucerCore`) spawned 20 tiles away, instance 0's window (75 tiles across).
+Martian Madness (`dev_setup invasion: "martians"`: Grays, Officers, Drones, Walkers come in as in the real event; the
+Saucer runs were 1500 tiles from the spawn, so few of them), the Saucer (`MartianSaucerCore`) spawned 20 tiles away, instance 0's window (75 tiles across).
 
 **The kit:** 500 life; Chlorophyte Helmet, Plate Mail, Greaves; Band of Regeneration, Hermes Boots, Cross Necklace,
 Cloud in a Bottle (Warding), Harpy Wings (Guarding); Hallowed Repeater + Chlorophyte Arrows; 15 Greater Healing;
@@ -40,6 +40,31 @@ Ironskin, Regeneration, Swiftness, Archery, Heart Lamp, Cozy Fire. Reflexes: qui
 ~15-20 hits a life (Rockets, Saucer Laser, Deathray ≈ 1/3 each, plus Martian Laser Rays), one Greater Healing a
 life (Potion Sickness). The guns die at ~40-60 s, about when the player does.
 
+## The rules that matter (1.4.4 source, decompiled from tModLoader.dll)
+
+- **The Saucer doesn't keep its damage across a death.** With its target dead it sets `ai[0] = -1`, climbs and calls
+  `EncourageDespawn(10)`: it is gone before the respawn. The next one has full life. It must die within one life.
+- **The invasion never ends by itself.** Only kills lower its size. Its centre always drifts to the world spawn
+  (`Main.UpdateInvasion`), and its enemies spawn only near a player within 3000 px (~187 tiles) of that centre and
+  above `worldSurface` + one screen. Far away or underground: no new Martians; the ones out despawn like other mobs;
+  the progress stays.
+
+## Ending the invasion (`gen-martians-real-kit.py` → `222-martians-real-kit.json`)
+
+The same kit on a 400-wide stone floor 280 tiles above the world spawn (the invasion's centre), Saucers included. Each
+run is one life from a full invasion (2 runs each, a first round at 1500 tiles from the spawn spawned too little to
+count):
+
+| Variant | Life s | Invasion done per life | Hit by |
+|---|---|---|---|
+| open floor, `attack all` kite | 12, 45 | 13%, 20% | Ray Gunner Laser Rays, Brain Scrambler bolts |
+| **2x3 stone box, 1-tile windows both sides at the middle row, auto-defend turret (`wait` 30 s)** | **258, 423** | **39%, 72%** | Tesla Turret bolts, Martian Drones, a Saucer late on |
+| the same + Battle + Water Candle | 130, 274 | 17%, 40% | the same |
+
+So ~1-2 lives in the box for a half-done invasion, against ~3-4 on open ground. The box is the pirates' bunker
+([invasions.md](../playbooks/invasions.md)); most Martian shooters fire only with vanilla `CanHit`, which treats a 1-tall
+gap as closed. Tesla Turrets (built by Engineers), Drones and the Saucer's Deathray and rockets still get in.
+
 ## What changed in the mod
 
 - `attack {target: "boss"}` finds the Saucer (before: "no boss is alive", its core can't be hurt) and shoots its guns
@@ -49,7 +74,13 @@ life (Potion Sickness). The guns die at ~40-60 s, about when the player does.
 
 ## Call sequence for instance 0
 
-1. **Don't fight it in town.** When `get_state` lists the Martian Saucer: `move_to` 200+ tiles away along the surface
+0. **Ending the invasion:** leave the zone (190+ tiles from the spawn, or underground) until the camp has despawned. Then
+   on flat ground 5-15 tiles from the spawn bed (so a death respawns next to the box): `set_reflexes {auto_defend: true,
+   quick_heal_threshold: 0.6, weapon: "Hallowed Repeater", ammo: "Chlorophyte Arrow", emergency_item: ""}`, `shelter
+   {mode: "box", window: "sides", item: "Stone Block"}`, then `wait {seconds: 30}` again and again. A Tesla Turret in
+   view: `attack` it by id. When a Saucer comes and life is under ~50%, a death costs nothing (the progress stays,
+   the Saucer leaves); otherwise run 190+ tiles off.
+1. **Don't fight the Saucer in town.** When `get_state` lists the Martian Saucer: `move_to` 200+ tiles away along the surface
    (any direction away from it; Hermes Boots), keep moving until it is gone from the boss list (~30 s), then come back.
    The rest of the invasion (Grays, Officers, Walkers) is fine to fight with auto-defend.
 2. **If it must die** (its loot: Influx Waver, Xenopopper, Laser Machinegun, Charged Blaster Cannon, Electrosphere

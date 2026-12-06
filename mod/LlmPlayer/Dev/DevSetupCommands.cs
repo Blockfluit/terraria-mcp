@@ -368,8 +368,9 @@ public static class DevSetupCommands
                 : invasion is "pirates" or "pirate invasion" ? Terraria.ID.InvasionID.PirateInvasion : Terraria.ID.InvasionID.GoblinArmy);
             if (invasionSize is { } isz) Main.invasionSize = Main.invasionSizeStart = Main.invasionProgressMax = isz;
             Main.invasionDelay = 0;
-            // Martian Madness comes where the probe saw the player (vanilla): here, where the player stands after setup.
-            Main.invasionX = martians ? pl.Center.X / 16f : Main.spawnTileX;
+            // Every invasion's centre drifts to the world spawn (Main.UpdateInvasion); its enemies spawn only within
+            // ~187 tiles of it: scenes go above the spawn (anchor dx 0).
+            Main.invasionX = Main.spawnTileX;
         }
         if (downedPlant is { } dp) NPC.downedPlantBoss = dp;
         if (downedGolem is { } dg) NPC.downedGolemBoss = dg;
