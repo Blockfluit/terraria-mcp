@@ -1,0 +1,169 @@
+{
+ "name": "floating pillar fragments: pick_up_items flies to them",
+ "why": "real play, every pillar: Lunar Fragments ignore gravity and float 5-25 tiles above where the pillar died; pick_up_items failed on them (unreachable / goal_not_standable). 15 stacks over a flat floor, Harpy Wings; how many come in and how fast.",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -280
+ },
+ "report": true,
+ "terrain": [
+  {
+   "x1": -60,
+   "y1": -60,
+   "x2": 60,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 0,
+   "x2": 60,
+   "y2": 2,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "x": 5,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood Platform",
+    "count": 200
+   },
+   {
+    "name": "Iron Pickaxe"
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "no_spawns": true,
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  },
+  "wear": [
+   "Harpy Wings",
+   "Hermes Boots"
+  ],
+  "drop_items": [
+   {
+    "name": "Solar Fragment",
+    "count": 3,
+    "x": -4,
+    "y": -6
+   },
+   {
+    "name": "Vortex Fragment",
+    "count": 4,
+    "x": -1,
+    "y": -19
+   },
+   {
+    "name": "Nebula Fragment",
+    "count": 5,
+    "x": 1,
+    "y": -10
+   },
+   {
+    "name": "Stardust Fragment",
+    "count": 6,
+    "x": 4,
+    "y": -24
+   },
+   {
+    "name": "Solar Fragment",
+    "count": 3,
+    "x": 6,
+    "y": -14
+   },
+   {
+    "name": "Vortex Fragment",
+    "count": 4,
+    "x": 8,
+    "y": -7
+   },
+   {
+    "name": "Nebula Fragment",
+    "count": 5,
+    "x": 11,
+    "y": -21
+   },
+   {
+    "name": "Stardust Fragment",
+    "count": 6,
+    "x": 13,
+    "y": -12
+   },
+   {
+    "name": "Solar Fragment",
+    "count": 3,
+    "x": 15,
+    "y": -26
+   },
+   {
+    "name": "Vortex Fragment",
+    "count": 4,
+    "x": 17,
+    "y": -17
+   },
+   {
+    "name": "Nebula Fragment",
+    "count": 5,
+    "x": 19,
+    "y": -8
+   },
+   {
+    "name": "Stardust Fragment",
+    "count": 6,
+    "x": 21,
+    "y": -23
+   },
+   {
+    "name": "Solar Fragment",
+    "count": 3,
+    "x": 23,
+    "y": -13
+   },
+   {
+    "name": "Vortex Fragment",
+    "count": 4,
+    "x": 25,
+    "y": -20
+   },
+   {
+    "name": "Nebula Fragment",
+    "count": 5,
+    "x": 27,
+    "y": -9
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "pick_up_items",
+   "params": {
+    "radius": 40
+   },
+   "run_s": 60,
+   "stop_when_done": true,
+   "print_reply": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "inventory": {
+   "Solar Fragment": 12,
+   "Vortex Fragment": 16,
+   "Nebula Fragment": 20,
+   "Stardust Fragment": 18
+  }
+ }
+}
