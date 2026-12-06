@@ -166,6 +166,22 @@ public class PlayMetricsTests
     }
 
     [Fact]
+    public void DeadTicksAreNotMeasured()
+    {
+        // Respawn time near the Vortex Pillar: the reflex "defends" the corpse, no weapon can be used.
+        var m = new PlayMetrics();
+        for (int i = 0; i < 600; i++)
+        {
+            m.NoteEvasion(started: i % 60 == 0, evading: true);
+            m.Sample(new MetricSample { Kind = "auto-defend", Hittable = true, Dead = true, WallMs = 16 }, _tick++);
+        }
+        Assert.Equal(0, m.Get("auto-defend", Metric.HittableTicks));
+        Assert.Equal(0, m.Get("auto-defend", Metric.DodgeTicks));
+        Assert.Equal(0, m.Get("auto-defend", Metric.Dodges));
+        Assert.DoesNotContain(m.Report().Flags, f => f.Contains("uptime") || f.Contains("dodge"));
+    }
+
+    [Fact]
     public void DodgeJumpsUnderALowCeilingAreCounted()
     {
         var m = new PlayMetrics();
