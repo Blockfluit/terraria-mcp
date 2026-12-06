@@ -139,3 +139,9 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 - Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
 - Catch bait critters with a Bug Net: Snails and Worms in the cavern layer, Grubby/Sluggy/Buggy in the underground
   jungle (the most reliable), Fireflies at dusk in a forest, Lightning Bugs in the Hallow at night. Birds aren't bait.
+
+## Lunar Event
+- While a Celestial Pillar stands, its monsters roam ~150 tiles around it on the surface: don't walk past a pillar on
+  the way to something else (instance 0 died at the Stardust Pillar's edge going for Cactus). Go underground or around.
+- Martian Madness centres on the world spawn and only spawns Martians within ~187 tiles of it on the surface; the
+  Martian Saucer fully heals when you die and its Deathray/rockets pass blocks (docs/bosses/martian-saucer.md).
