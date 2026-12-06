@@ -872,7 +872,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, moveArena, bossMotion, others, w.Style, w.Reach, visible, los,
             awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
             SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen),
-            RunOn: _isCultist, MaxFlyHeight: p.ZoneTowerSolar ? PillarRules.CrawltipedeSafeHeight : null));
+            RunOn: _isCultist));
         _lastBossDist = d.DistTiles;
         if (d.DodgeStarted) _stats.AddDodge();
         PlayMetricsHost.NoteEvasion(d.DodgeStarted, d.Evading);

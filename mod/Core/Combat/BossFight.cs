@@ -550,7 +550,7 @@ public readonly record struct BossMoveInputs(
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
     IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null,
-    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false, bool RunOn = false, float? MaxFlyHeight = null);
+    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false, bool RunOn = false);
 
 /// <summary>A place the plan heads for instead of kiting (tiles, the player's centre): within <see cref="Within"/>
 /// tiles of (<see cref="X"/>, <see cref="Y"/>) vertically and 2 horizontally, flying up with wings when it is above
@@ -768,8 +768,7 @@ public sealed class BossMovement
                 hold = bo.Climb;
             }
             var fd = _evasion.Tick(new EvasionInputs(me, b, i.Style, plan, hold || hover, ContactPredictor.FloorBelow(i.Grid, me, FlightFloorDepth),
-                safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers, i.Punchers), leftOk, rightOk, f2, hover,
-                MaxFlyHeight: i.MaxFlyHeight));
+                safeL, safeR, dropFloor, WithDashes(me, i.Others, i.Dashers, i.Punchers), leftOk, rightOk, f2, hover));
             if (fell)
             {
                 bool outside = i.Arena is { } oa && !oa.Contains(stand.X);

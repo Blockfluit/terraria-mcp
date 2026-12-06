@@ -362,15 +362,13 @@ public readonly record struct BodySpace(float Ceiling, float MinLeft, float MaxR
 /// hostiles (a dodge hop must still be clear when it lands), and with them a dodge may wait before it starts
 /// (<see cref="Evasion.ShotDelays"/>): a hop timed for when the shot arrives, not when it is first seen.
 /// <see cref="NoHop"/>: no dodge hops (near a fatal drop: a hit mid-hop at a bridge's tip carried the player into the
-/// lava in the hellmobs benchmarks); steps away and standing still remain.
-/// <see cref="MaxFlyHeight"/>: with flight, no climbing dodge once the feet are this many tiles over the floor (the
-/// Solar zone: <see cref="PillarRules.CrawltipedeSafeHeight"/>).</summary>
+/// lava in the hellmobs benchmarks); steps away and standing still remain.</summary>
 public readonly record struct EvasionInputs(
     PlayerKinematics Me, EnemyMotion Enemy, WeaponStyle Style, int PlanDir, bool PlanJump, float FloorBottom,
     bool SafeLeft, bool SafeRight, float DropFloorBottom = float.PositiveInfinity,
     IReadOnlyList<EnemyMotion>? Others = null, bool LeftOk = true, bool RightOk = true,
     FlightNow? Flight = null, bool PlanHover = false, BodySpace Space = default,
-    IReadOnlyList<EnemyMotion>? Shots = null, bool NoHop = false, float? MaxFlyHeight = null);
+    IReadOnlyList<EnemyMotion>? Shots = null, bool NoHop = false);
 
 /// <param name="Evading">True: move with <see cref="Dir"/>/<see cref="Jump"/>/<see cref="Drop"/> instead of the
 /// attack's plan.</param>
@@ -515,7 +513,6 @@ public sealed class Evasion
                 if (v == 1 && (i.NoHop || i.Space.SpikesOver) && i.Me.OnGround) continue;
                 if (v == 2 && !canDrop) continue;
                 if (v == 3 && (!flies || i.Me.OnGround)) continue;
-                if (v == 1 && flies && !i.Me.OnGround && i.MaxFlyHeight is { } mh && i.FloorBottom - (i.Me.Y + 1f) >= mh) continue;
                 if (delay > 0 && (v == 2 || (dir == 0 && v == 0))) continue; // waiting to stand still is standing still
                 var m = new Maneuver(dir, v == 1, v == 2, v == 3, delay);
                 var f = Forecast(i, m, horizon);
