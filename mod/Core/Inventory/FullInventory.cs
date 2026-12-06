@@ -59,6 +59,11 @@ public static class FullInventory
         || t.Name.EndsWith(" Ore", StringComparison.OrdinalIgnoreCase) || t.Name.EndsWith(" Bar", StringComparison.OrdinalIgnoreCase)
         || t.Name.EndsWith(" Potion", StringComparison.OrdinalIgnoreCase) || t.Name.Contains("Treasure Bag", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>set_reflexes trash_when_full accepts it: junk, and common ores the player no longer needs (Copper/Tin/Iron
+    /// Ore late in the game); not bars, potions, gems or the precious ores (Demonite, Crimtane, Hellstone, Meteorite).</summary>
+    public static bool Trashable(string name) =>
+        !IsValuable(new ItemWorth(name)) || (name.EndsWith(" Ore", StringComparison.OrdinalIgnoreCase) && !Precious.Contains(name));
+
     /// <summary>Whether <paramref name="name"/> is on the trash list (case-insensitive).</summary>
     public static bool Listed(IReadOnlyList<string> trashList, string name) =>
         trashList.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));

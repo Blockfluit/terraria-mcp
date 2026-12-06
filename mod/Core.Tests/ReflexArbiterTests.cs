@@ -102,6 +102,16 @@ public class ReflexArbiterTests
     }
 
     [Fact]
+    public void QuickHeal_NotAfterRespawn_UntilDamageTaken()
+    {
+        var a = new ReflexArbiter();
+        Assert.False(a.Tick(Calm() with { Life = 0 }).QuickHeal); // dead
+        for (int i = 0; i < 100; i++) Assert.False(a.Tick(Calm() with { Life = 30 }).QuickHeal); // respawned at half life
+        Assert.False(a.Tick(Calm() with { Life = 31 }).QuickHeal); // regen
+        Assert.True(a.Tick(Calm() with { Life = 25 }).QuickHeal); // hit
+    }
+
+    [Fact]
     public void QuickHeal_FiresDuringBusyTaskAndAlongsideDefense()
     {
         var a = new ReflexArbiter();
