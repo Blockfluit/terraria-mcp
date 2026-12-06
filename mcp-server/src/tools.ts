@@ -52,6 +52,8 @@ const TOGGLE_HINT =
   "Observation tools still work meanwhile.";
 
 const int = () => z.number().int();
+/** One item of a chest items list: a name (all of it) or {name, count}. */
+const ITEM_ENTRY = z.union([z.string().min(1), z.object({ name: z.string().min(1), count: int().min(1).optional() })]);
 /** talk_to_npc / buy: the NPC by entity_id or by name, exactly one. */
 const oneNpc = (a: Record<string, unknown>) =>
   (a.entity_id === undefined) === (a.name === undefined) ? "give exactly one of entity_id or name" : undefined;
@@ -885,7 +887,7 @@ const TOOLS: ToolDef[] = [
     name: "cut_plants",
     description:
       "Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle (find category bait_plant shows where they are) a few at a time with your pickaxe from within reach, and between batches catches every bait critter that pops out with your Bug Net (as catch). " +
-      "Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 4000 tiles (e.g. 200 across x 20 down). " +
+      "Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 12000 tiles (e.g. 400 across x 30 down). " +
       "Chance per cut: Tall Grass 1/50 Grasshopper (+1/200 Worm), Grass 1/100 (+1/400), Jungle Plant 1/80 Grubby, Tall Jungle Plant 1/40, Big Jungle Plant 1/10, small rubble piles underground 1/6 Worm; " +
       "in a Graveyard Worms come out as Maggots. " +
       "Measured: ~100 plants a game-minute. " +
@@ -895,7 +897,7 @@ const TOOLS: ToolDef[] = [
       STARTS_TASK,
     shape: {
       x1: int(), y1: int(), x2: int(), y2: int(),
-      count: int().min(1).max(20).optional().describe("Bait critters to catch, default 5"),
+      count: int().min(1).max(100).optional().describe("Bait critters to catch, default 5"),
       max_seconds: z.number().min(1).max(600).optional().describe("Give up after this many seconds, default 120"),
     },
   },
@@ -1891,7 +1893,8 @@ const TOOLS: ToolDef[] = [
     description:
       "Put items into the open chest. Exactly one of: item (+ optional count, default the whole amount; " +
       "like shift-clicking stacks into the chest, fills partial stacks first; " +
-      "favorited items are never moved), all: true (vanilla 'Deposit All': main inventory and coins, never the hotbar or favorites), quick_stack: true (vanilla 'Quick Stack': only items the chest already holds). " +
+      "favorited items are never moved), items (a list of names or {name, count}: several items in one call; " +
+      "missing?: [why] lists the ones you don't have, error only when none moved), all: true (vanilla 'Deposit All': main inventory and coins, never the hotbar or favorites), quick_stack: true (vanilla 'Quick Stack': only items the chest already holds). " +
       "Returns {moved: [{name, count}], chest: {x, y, name} (x,y = the chest's origin, its top-left tile: any of its tiles names the same chest), freeSlots, notMoved?: [{name, count}] (what didn't fit once the chest is full), note?, items: [{slot, " +
       "name, stack}]}; " +
       "what doesn't fit stays in the inventory (error chest_full if nothing fit: no empty slot and no stack of it with room; " +
@@ -1899,13 +1902,14 @@ const TOOLS: ToolDef[] = [
       INSTANT_ACTION,
     shape: {
       item: z.string().min(1).optional().describe("Item name (case-insensitive)"),
+      items: z.array(ITEM_ENTRY).min(1).optional().describe("Several items: a name (all of it) or {name, count}"),
       count: int().min(1).optional().describe("How many, default all of them (only with item)"),
       all: z.boolean().optional().describe("Deposit All"),
       quick_stack: z.boolean().optional().describe("Quick Stack onto matching stacks"),
     },
     check: (a) => {
-      const modes = [a.item !== undefined, a.all === true, a.quick_stack === true].filter(Boolean).length;
-      if (modes !== 1) return "give exactly one of item, all: true or quick_stack: true";
+      const modes = [a.item !== undefined, a.items !== undefined, a.all === true, a.quick_stack === true].filter(Boolean).length;
+      if (modes !== 1) return "give exactly one of item, items, all: true or quick_stack: true";
       if (a.count !== undefined && a.item === undefined) return "count only goes with item";
       return undefined;
     },
@@ -1914,7 +1918,7 @@ const TOOLS: ToolDef[] = [
     name: "chest_withdraw",
     description:
       "Take items out of the open chest into the inventory. " +
-      "Exactly one of: item (+ optional count, default all of it), items (a list of names, all of each) or all: true (vanilla 'Loot All'). " +
+      "Exactly one of: item (+ optional count, default all of it), items (a list of names, all of each, or {name, count}) or all: true (vanilla 'Loot All'). " +
       "Items go in the way vanilla picks things up (stacking onto existing stacks first); " +
       "whatever doesn't fit stays in the chest — nothing is ever dropped or deleted (error inventory_full if nothing fit). " +
       "Returns {moved: [{name, count}], chest, items, missing?: [why]} like chest_deposit (missing: listed items the chest lacks; " +
@@ -1922,7 +1926,7 @@ const TOOLS: ToolDef[] = [
       INSTANT_ACTION,
     shape: {
       item: z.string().min(1).optional().describe("Item name (case-insensitive)"),
-      items: z.array(z.string().min(1)).min(1).optional().describe("Several item names, all of each"),
+      items: z.array(ITEM_ENTRY).min(1).optional().describe("Several items: a name (all of it) or {name, count}"),
       count: int().min(1).optional().describe("How many, default all of them (only with item)"),
       all: z.boolean().optional().describe("Loot All"),
     },

@@ -625,7 +625,7 @@ Catch critters with a Bug Net (any net in the inventory; the Merchant sells the 
 
 Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
 
-Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle (find category bait_plant shows where they are) a few at a time with your pickaxe from within reach, and between batches catches every bait critter that pops out with your Bug Net (as catch). Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 4000 tiles (e.g. 200 across x 20 down). Chance per cut: Tall Grass 1/50 Grasshopper (+1/200 Worm), Grass 1/100 (+1/400), Jungle Plant 1/80 Grubby, Tall Jungle Plant 1/40, Big Jungle Plant 1/10, small rubble piles underground 1/6 Worm; in a Graveyard Worms come out as Maggots. Measured: ~100 plants a game-minute. Without a Bug Net it only cuts. Stops at count bait caught, when no bait plant is left and no bait critter is in sight, at max_seconds, or when the pack is full. report.result: {cut, caught: [{name, baitPower}], stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle (find category bait_plant shows where they are) a few at a time with your pickaxe from within reach, and between batches catches every bait critter that pops out with your Bug Net (as catch). Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 12000 tiles (e.g. 400 across x 30 down). Chance per cut: Tall Grass 1/50 Grasshopper (+1/200 Worm), Grass 1/100 (+1/400), Jungle Plant 1/80 Grubby, Tall Jungle Plant 1/40, Big Jungle Plant 1/10, small rubble piles underground 1/6 Worm; in a Graveyard Worms come out as Maggots. Measured: ~100 plants a game-minute. Without a Bug Net it only cuts. Stops at count bait caught, when no bait plant is left and no bait critter is in sight, at max_seconds, or when the pack is full. report.result: {cut, caught: [{name, baitPower}], stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -633,7 +633,7 @@ Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle
 | `y1` | `integer` | yes |  |  |  |
 | `x2` | `integer` | yes |  |  |  |
 | `y2` | `integer` | yes |  |  |  |
-| `count` | `integer` | no | ≥ 1, ≤ 20 |  | Bait critters to catch, default 5 |
+| `count` | `integer` | no | ≥ 1, ≤ 100 |  | Bait critters to catch, default 5 |
 | `max_seconds` | `number` | no | ≥ 1, ≤ 600 |  | Give up after this many seconds, default 120 |
 
 ### build_platforms
@@ -899,11 +899,12 @@ Walk within reach of a chest (or dresser, piggy bank, safe, defender's forge, vo
 
 Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
 
-Put items into the open chest. Exactly one of: item (+ optional count, default the whole amount; like shift-clicking stacks into the chest, fills partial stacks first; favorited items are never moved), all: true (vanilla 'Deposit All': main inventory and coins, never the hotbar or favorites), quick_stack: true (vanilla 'Quick Stack': only items the chest already holds). Returns {moved: [{name, count}], chest: {x, y, name} (x,y = the chest's origin, its top-left tile: any of its tiles names the same chest), freeSlots, notMoved?: [{name, count}] (what didn't fit once the chest is full), note?, items: [{slot, name, stack}]}; what doesn't fit stays in the inventory (error chest_full if nothing fit: no empty slot and no stack of it with room; it says how many slots are free). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+Put items into the open chest. Exactly one of: item (+ optional count, default the whole amount; like shift-clicking stacks into the chest, fills partial stacks first; favorited items are never moved), items (a list of names or {name, count}: several items in one call; missing?: [why] lists the ones you don't have, error only when none moved), all: true (vanilla 'Deposit All': main inventory and coins, never the hotbar or favorites), quick_stack: true (vanilla 'Quick Stack': only items the chest already holds). Returns {moved: [{name, count}], chest: {x, y, name} (x,y = the chest's origin, its top-left tile: any of its tiles names the same chest), freeSlots, notMoved?: [{name, count}] (what didn't fit once the chest is full), note?, items: [{slot, name, stack}]}; what doesn't fit stays in the inventory (error chest_full if nothing fit: no empty slot and no stack of it with room; it says how many slots are free). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
 | `item` | `string` | no | non-empty |  | Item name (case-insensitive) |
+| `items` | `string \| {name: string, count?: integer}[]` | no |  |  | Several items: a name (all of it) or {name, count} |
 | `count` | `integer` | no | ≥ 1 |  | How many, default all of them (only with item) |
 | `all` | `boolean` | no |  |  | Deposit All |
 | `quick_stack` | `boolean` | no |  |  | Quick Stack onto matching stacks |
@@ -912,12 +913,12 @@ Put items into the open chest. Exactly one of: item (+ optional count, default t
 
 Kind: **instant action** · annotations: readOnlyHint=false, destructiveHint=false
 
-Take items out of the open chest into the inventory. Exactly one of: item (+ optional count, default all of it), items (a list of names, all of each) or all: true (vanilla 'Loot All'). Items go in the way vanilla picks things up (stacking onto existing stacks first); whatever doesn't fit stays in the chest — nothing is ever dropped or deleted (error inventory_full if nothing fit). Returns {moved: [{name, count}], chest, items, missing?: [why]} like chest_deposit (missing: listed items the chest lacks; error only when none of them moved). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
+Take items out of the open chest into the inventory. Exactly one of: item (+ optional count, default all of it), items (a list of names, all of each, or {name, count}) or all: true (vanilla 'Loot All'). Items go in the way vanilla picks things up (stacking onto existing stacks first); whatever doesn't fit stays in the chest — nothing is ever dropped or deleted (error inventory_full if nothing fit). Returns {moved: [{name, count}], chest, items, missing?: [why]} like chest_deposit (missing: listed items the chest lacks; error only when none of them moved). Instant action (no task). Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
 | `item` | `string` | no | non-empty |  | Item name (case-insensitive) |
-| `items` | `string[]` | no |  |  | Several item names, all of each |
+| `items` | `string \| {name: string, count?: integer}[]` | no |  |  | Several items: a name (all of it) or {name, count} |
 | `count` | `integer` | no | ≥ 1 |  | How many, default all of them (only with item) |
 | `all` | `boolean` | no |  |  | Loot All |
 
@@ -1731,13 +1732,16 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 
 ## Fishing bait
 - Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
+- The Wood Fishing Pole takes plain Wood (vanilla: Ebonwood, Pearlwood etc. don't count); "Any Iron Bar" style
+  ingredients take every member. Junk catches (Bass, Tin Can, Old Shoe…) fill the pack: put them on
+  set_reflexes trash_when_full before a long fishing run, and bank catches with one `chest_deposit {items: [...]}`.
 - Don't wander looking for bait critters: outside a town only ~1 in 15 surface spawns is a critter (the rest are
   slimes), and they appear 60-85 tiles off-screen. Measured: 6 game-minutes standing on open grass by day, far from
   town: 0 Grasshoppers/Worms/Butterflies (a few Stinkbugs after 1 PM). Our town is a Graveyard: its spawns are mostly
   zombies/ghosts, and its critters are Maggots (bait 22) and Ravens.
 - Make them instead: cutting plants releases bait (vanilla `KillTile_DropBait`). `find {category:"bait_plant"}` lists
   patches ("14 bait plants x 2700-2719 (Tall Grass 10, Grass 4)"; get_map shows them as `"`), then
-  `cut_plants {x1, y1, x2, y2, count}` over the patch (a few rows tall, up to 4000 tiles): it cuts only plants (never
+  `cut_plants {x1, y1, x2, y2, count}` over the patch (a few rows tall, up to 12000 tiles): it cuts only plants (never
   blocks, herbs, mushrooms) and catches each bait critter that pops out. Don't use mine_area for this: it digs the
   ground wherever the terrain steps. Free 2-3 slots first (a full pack stops catch: "inventory full").
   Chances per plant: tall grass 1/50 Grasshopper (bait 10) + 1/200 Worm (25); short grass 1/100 + 1/400; jungle plants

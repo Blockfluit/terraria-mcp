@@ -126,10 +126,10 @@ public static class GatherCommands
             var pl = Main.LocalPlayer;
             int x1 = Params.Int(p, "x1"), y1 = Params.Int(p, "y1"), x2 = Params.Int(p, "x2"), y2 = Params.Int(p, "y2");
             long area = MiningOrder.RectCount(x1, y1, x2, y2);
-            if (area > 4000) throw new CommandError(ErrorCodes.BadParams, $"area has {area} tiles; at most 4000 (e.g. 200 across x 20 down)");
+            if (area > CutPlantsTask.MaxArea) throw new CommandError(ErrorCodes.BadParams, $"area has {area} tiles; at most {CutPlantsTask.MaxArea} (e.g. 400 across x 30 down)");
             int count = Params.Int(p, "count", 5);
             float maxSeconds = Params.Float(p, "max_seconds", 120f);
-            if (count is < 1 or > CatchTask.MaxCount) throw new CommandError(ErrorCodes.BadParams, $"count must be 1..{CatchTask.MaxCount}");
+            if (count is < 1 or > CutPlantsTask.MaxCount) throw new CommandError(ErrorCodes.BadParams, $"count must be 1..{CutPlantsTask.MaxCount}");
             if (!float.IsFinite(maxSeconds) || maxSeconds is < 1 or > 600) throw new CommandError(ErrorCodes.BadParams, "max_seconds must be 1..600");
             int plants = CutPlantsTask.Plants(pl, Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2)).Count;
             if (plants == 0)

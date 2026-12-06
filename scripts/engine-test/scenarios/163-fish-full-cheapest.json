@@ -1,0 +1,280 @@
+{
+ "name": "fish: a full pack stops with the cheapest stacks to free",
+ "anchor": {
+  "dx": 620
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -15,
+    "x2": 35,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 5,
+    "x2": 30,
+    "y2": 7,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 5,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 26,
+    "y1": 0,
+    "x2": 30,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "x2": 25,
+    "y2": 4,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood Fishing Pole"
+   },
+   {
+    "name": "Master Bait",
+    "count": 30
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   },
+   {
+    "name": "Dirt Block",
+    "count": 10
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 3,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Stone Block",
+      "count": 5
+     },
+     {
+      "name": "Sand Block",
+      "count": 5
+     },
+     {
+      "name": "Clay Block",
+      "count": 5
+     },
+     {
+      "name": "Mud Block",
+      "count": 5
+     },
+     {
+      "name": "Ash Block",
+      "count": 5
+     },
+     {
+      "name": "Ebonstone Block",
+      "count": 5
+     },
+     {
+      "name": "Granite Block",
+      "count": 5
+     },
+     {
+      "name": "Marble Block",
+      "count": 5
+     },
+     {
+      "name": "Snow Block",
+      "count": 5
+     },
+     {
+      "name": "Ice Block",
+      "count": 5
+     }
+    ]
+   }
+  },
+  {
+   "method": "fish",
+   "params": {
+    "max_seconds": 300,
+    "max_catches": 20
+   },
+   "timeout_s": 660
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "failed",
+  "reason_contains": "cheapest stacks: "
+ },
+ "why": "instance 0: the pack filled with junk fish and fish said only 'inventory full'"
+}

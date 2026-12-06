@@ -16,7 +16,7 @@ public static partial class CommandParams
         ["check_biome"] = new string[] { "x1", "x2", "y" },
         ["check_bridge"] = new string[] { "x1", "x2", "y", "doll" },
         ["check_housing"] = new string[] { "x", "y" },
-        ["chest_deposit"] = new string[] { "item", "count", "all", "quick_stack" },
+        ["chest_deposit"] = new string[] { "item", "items", "count", "all", "quick_stack" },
         ["chest_withdraw"] = new string[] { "item", "items", "count", "all" },
         ["chop_tree"] = new string[] { "x", "y", "replant" },
         ["clear_column"] = new string[] { "x", "width", "from_y", "to_y", "keep_rope_bottom" },
