@@ -74,7 +74,7 @@ const trips = [
 const why = "instance 0: move_to from (4048,2150) looped 'HookHang ... the throw from this hang wouldn't hold' hanging at (4001,2147); with allow_hook:false 'unreachable: no progress'";
 const terr = terrain();
 for (const tr of trips) {
-  const params = { x: tr.goal.x, y: tr.goal.y, tolerance: 1 };
+  const params = { x: tr.goal.x, y: tr.goal.y };
   if (tr.nohook) params.allow_hook = false;
   const sc = {
     name: tr.name, why,

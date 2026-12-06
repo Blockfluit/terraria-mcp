@@ -678,8 +678,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -695,8 +694,7 @@
    "method": "move_to",
    "params": {
     "x": 1050,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -712,8 +710,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -729,8 +726,7 @@
    "method": "move_to",
    "params": {
     "x": 450,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -746,8 +742,7 @@
    "method": "move_to",
    "params": {
     "x": 150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -763,8 +758,7 @@
    "method": "move_to",
    "params": {
     "x": -150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -780,8 +774,7 @@
    "method": "move_to",
    "params": {
     "x": 150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -797,8 +790,7 @@
    "method": "move_to",
    "params": {
     "x": 450,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -814,8 +806,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -831,8 +822,7 @@
    "method": "move_to",
    "params": {
     "x": 1050,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -848,8 +838,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -865,8 +854,7 @@
    "method": "move_to",
    "params": {
     "x": 450,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -882,8 +870,7 @@
    "method": "move_to",
    "params": {
     "x": 150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -899,8 +886,7 @@
    "method": "move_to",
    "params": {
     "x": -150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -916,8 +902,7 @@
    "method": "move_to",
    "params": {
     "x": 150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -933,8 +918,7 @@
    "method": "move_to",
    "params": {
     "x": 450,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -950,8 +934,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -967,8 +950,7 @@
    "method": "move_to",
    "params": {
     "x": 1050,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -984,8 +966,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1001,8 +982,7 @@
    "method": "move_to",
    "params": {
     "x": 450,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1018,8 +998,7 @@
    "method": "move_to",
    "params": {
     "x": 150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1035,8 +1014,7 @@
    "method": "move_to",
    "params": {
     "x": -150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1052,8 +1030,7 @@
    "method": "move_to",
    "params": {
     "x": 150,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1069,8 +1046,7 @@
    "method": "move_to",
    "params": {
     "x": 450,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1086,8 +1062,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1103,8 +1078,7 @@
    "method": "move_to",
    "params": {
     "x": 1050,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true
@@ -1120,8 +1094,7 @@
    "method": "move_to",
    "params": {
     "x": 750,
-    "y": -1,
-    "tolerance": 3
+    "y": -1
    },
    "run_s": 60,
    "stop_when_done": true

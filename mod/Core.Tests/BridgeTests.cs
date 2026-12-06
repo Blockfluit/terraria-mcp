@@ -136,11 +136,23 @@ public class CommandRegistryTests
     }
 
     [Fact]
-    public void RejectUnknown_NamesTheStrayKey()
+    public void UnknownParams_AreRefusedNamingTheKeyAndTheAcceptedOnes()
     {
-        Params.RejectUnknown(P("{\"a\":1}"), "a", "b");
-        var e = Assert.Throws<CommandError>(() => Params.RejectUnknown(P("{\"a\":1,\"quick_heal\":0.5}"), "a", "b"));
-        Assert.Contains("quick_heal", e.Message);
+        var reg = new CommandRegistry();
+        bool ran = false;
+        reg.Register("explore_caves", _ => ran = true, isAction: true);
+        var reply = reg.Handle(1, "explore_caves", P("{\"bounds\":{\"x_min\":1},\"radius\":40}"));
+        Assert.Contains("\"code\":\"bad_params\"", reply);
+        Assert.Contains("unknown param(s) bounds", reply);
+        Assert.Contains("x_min", reply); // the accepted list
+        Assert.False(ran);
+        Assert.Contains("\"result\":true", reg.Handle(2, "explore_caves", P("{\"x_min\":1,\"radius\":40}")));
+
+        // Keys only the mod reads (MCP-internal / debug) are accepted; methods without a list are not checked.
+        Assert.Null(Record.Exception(() => CommandParams.Check("get_task", P("{\"wake\":\"step_done\",\"since\":{}}"))));
+        Assert.Contains("dig_shaft accepts:", Assert.Throws<CommandError>(() => CommandParams.Check("dig_shaft", P("{\"depth\":70}"))).Message);
+        Assert.Null(Record.Exception(() => CommandParams.Check("no_such_list", P("{\"anything\":1}"))));
+        Assert.Contains("no params", Assert.Throws<CommandError>(() => CommandParams.Check("cancel_task", P("{\"x\":1}"))).Message);
     }
 
     [Fact]

@@ -70,7 +70,7 @@ const sc = {
     life_max: 420, life: 420, clear_buffs: true, god: true, hook: "Dual Hook",
   },
   settle_s: 1, print_metrics: true, print_result: true,
-  steps: legs.slice(1).map((g) => ({ method: "move_to", params: { x: g.x, y: g.y, tolerance: 1 }, timeout_s: 90 })),
+  steps: legs.slice(1).map((g) => ({ method: "move_to", params: { x: g.x, y: g.y }, timeout_s: 90 })),
   expect: { alive: true },
 };
 fs.writeFileSync(path.join(HERE, "scenarios", "205-jungle-falljump-real.json"), JSON.stringify(sc) + "\n");

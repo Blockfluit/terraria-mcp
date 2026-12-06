@@ -329,6 +329,8 @@ public sealed class CommandPlan
         return null;
     }
 
+    private static readonly string[] StepKeys = { "method", "params", "when", "on_guard_fail", "on_fail" };
+
     /// <summary>Parse a JSON array of {method, params?, when?, on_guard_fail?, on_fail?} into steps and <see cref="Validate"/>
     /// them; null with the error. A set_reflexes step may not set on_respawn.</summary>
     public static List<PlanStep>? ParseSteps(JsonElement v, string what, out string? error, bool allowEmpty = false,
@@ -344,12 +346,16 @@ public sealed class CommandPlan
             if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("method", out var m) || m.ValueKind != JsonValueKind.String
                 || string.IsNullOrEmpty(m.GetString()))
             { error = $"{sw} ({Short(e)}) is not {{method, params}}"; return null; }
+            if (e.EnumerateObject().Select(o => o.Name).FirstOrDefault(k => !StepKeys.Contains(k)) is { } stray)
+            { error = $"{sw} {m.GetString()}: unknown key '{stray}' (a step is {{method, params, when, on_guard_fail, on_fail}}; the tool's own params go in params)"; return null; }
             string ps = "{}";
             if (e.TryGetProperty("params", out var pv) && pv.ValueKind != JsonValueKind.Null)
             {
                 if (pv.ValueKind != JsonValueKind.Object) { error = $"{sw} params must be an object"; return null; }
                 if (m.GetString() == "set_reflexes" && pv.TryGetProperty("on_respawn", out _))
                 { error = $"{sw}: a step may not set on_respawn"; return null; }
+                try { Bridge.CommandParams.Check(m.GetString()!, pv, $"{sw} {m.GetString()}"); }
+                catch (Bridge.CommandError ce) { error = ce.Message; return null; }
                 ps = pv.GetRawText();
             }
             StepGuard? when = null;

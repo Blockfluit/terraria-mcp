@@ -71,7 +71,7 @@ const trips = [
 const why = "instance 0: plan steps move_to (4384,1366) and (4330,1270) both failed 'path changed at HookHang (4404,1390) (repeatedly)', 19 hooks thrown";
 const terr = terrain();
 for (const tr of trips) {
-  const params = { x: tr.goal.x, y: tr.goal.y, tolerance: 1 };
+  const params = { x: tr.goal.x, y: tr.goal.y };
   if (tr.nohook) params.allow_hook = false;
   const sc = {
     name: tr.name, why,

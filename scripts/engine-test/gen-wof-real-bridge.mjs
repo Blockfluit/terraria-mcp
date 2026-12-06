@@ -84,7 +84,7 @@ const attack = (weapon, over = {}) => ({
 
 /** Steps: the doll thrown west off the tip, then the fight. `first` = seconds of Musket before the Beenades (0: Musket only). */
 const steps = (first, over = {}, before = []) => [
-  { method: "move_to", params: { x: 13, y: -1, tolerance: 0 }, timeout_s: 30, stop_unless_succeeded: true },
+  { method: "move_to", params: { x: 13, y: -1 }, timeout_s: 30, stop_unless_succeeded: true },
   { method: "dev_setup", params: { spawn: [{ npc: "Guide", x: 60, y: -1 }] }, wait: false },
   { await: "time", timeout_s: 1 },
   { method: "drop_item", params: { item: "Guide Voodoo Doll", direction: "left" }, wait: false },

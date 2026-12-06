@@ -187,8 +187,7 @@
    "method": "move_to",
    "params": {
     "x": 3,
-    "y": 169,
-    "tolerance": 1
+    "y": 169
    },
    "timeout_s": 300
   }

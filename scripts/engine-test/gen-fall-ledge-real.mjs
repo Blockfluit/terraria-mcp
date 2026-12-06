@@ -81,7 +81,7 @@ for (const tr of trips) {
     terrain: terr,
     setup: setup(tr.start),
     settle_s: 1, print_result: true, print_metrics: true,
-    steps: [{ method: "move_to", params: { x: tr.goal.x, y: tr.goal.y, tolerance: 1 }, timeout_s: 180 }],
+    steps: [{ method: "move_to", params: { x: tr.goal.x, y: tr.goal.y }, timeout_s: 180 }],
     // One call, no fall damage, and no fall rescue taking the controls from the walk.
     expect: { task: "succeeded", alive: true, life_min: 400, near: { x: tr.goal.x, y: tr.goal.y, tol: 2 }, recent_excludes: "reflex: grappling" },
   };

@@ -94,6 +94,11 @@ public class CommandPlanTests
         Assert.Null(CommandPlan.ParseSteps(JsonDocument.Parse("[{\"method\":\"wait\",\"when\":{\"bogus\":1}}]").RootElement, "x", out err));
         Assert.Contains("bogus", err);
         Assert.Null(CommandPlan.ParseSteps(JsonDocument.Parse("[{\"method\":\"wait\",\"on_guard_fail\":\"maybe\"}]").RootElement, "x", out err));
+        // Unknown keys: in a step's params (checked against the tool's accepted list) and beside them (x/y outside params).
+        Assert.Null(CommandPlan.ParseSteps(JsonDocument.Parse("[{\"method\":\"wait\",\"params\":{\"seconds\":1}},{\"method\":\"dig_shaft\",\"params\":{\"depth\":70}}]").RootElement, "run_plan", out err));
+        Assert.StartsWith("run_plan: step 2 dig_shaft: unknown param(s) depth; dig_shaft accepts: ", err);
+        Assert.Null(CommandPlan.ParseSteps(JsonDocument.Parse("[{\"method\":\"move_to\",\"x\":3,\"y\":4}]").RootElement, "run_plan", out err));
+        Assert.Contains("unknown key 'x'", err);
     }
 
     [Fact]

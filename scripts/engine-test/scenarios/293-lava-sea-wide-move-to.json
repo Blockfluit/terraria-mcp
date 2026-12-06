@@ -1,0 +1,789 @@
+{
+ "name": "move_to across a wide lava pool / sea",
+ "why": "real play: move_to built a bridge over a lava pool at the Underworld edge and the bot dropped into the lava",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -62,
+    "y1": -22,
+    "x2": 62,
+    "y2": 16,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -60,
+    "y1": -20,
+    "x2": 60,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -60,
+    "y1": 1,
+    "x2": -21,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": 20,
+    "y1": 1,
+    "x2": 60,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": -20,
+    "y1": 3,
+    "x2": 19,
+    "y2": 14,
+    "liquid": "lava"
+   }
+  ],
+  "reveal_map": {
+   "x1": -62,
+   "y1": -22,
+   "x2": 62,
+   "y2": 16
+  },
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -45,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 45,
+    "y": 0
+   },
+   "timeout_s": 90
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 1,
+  "variants": [
+   {
+    "label": "40 wide",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 100
+      },
+      {
+       "name": "Stone Block",
+       "count": 100
+      },
+      {
+       "name": "Torch",
+       "count": 20
+      }
+     ]
+    }
+   },
+   {
+    "label": "60 wide (lava sea)",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -31,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 30,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -30,
+       "y1": 3,
+       "x2": 29,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 100
+      },
+      {
+       "name": "Stone Block",
+       "count": 100
+      },
+      {
+       "name": "Torch",
+       "count": 20
+      }
+     ]
+    }
+   },
+   {
+    "label": "40 wide, lava 1 below",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 2,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 100
+      },
+      {
+       "name": "Stone Block",
+       "count": 100
+      },
+      {
+       "name": "Torch",
+       "count": 20
+      }
+     ]
+    }
+   },
+   {
+    "label": "40 wide, only 15 platforms",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 15
+      }
+     ]
+    }
+   },
+   {
+    "label": "40 wide, only 25 stone",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Stone Block",
+       "count": 25
+      }
+     ]
+    }
+   },
+   {
+    "label": "40 wide, no build items",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 40 wide",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 100
+      },
+      {
+       "name": "Stone Block",
+       "count": 100
+      },
+      {
+       "name": "Torch",
+       "count": 20
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 60 wide (lava sea)",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -31,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 30,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -30,
+       "y1": 3,
+       "x2": 29,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 100
+      },
+      {
+       "name": "Stone Block",
+       "count": 100
+      },
+      {
+       "name": "Torch",
+       "count": 20
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 40 wide, lava 1 below",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 2,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 100
+      },
+      {
+       "name": "Stone Block",
+       "count": 100
+      },
+      {
+       "name": "Torch",
+       "count": 20
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 40 wide, only 15 platforms",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Wood Platform",
+       "count": 15
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 40 wide, only 25 stone",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      },
+      {
+       "name": "Stone Block",
+       "count": 25
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 40 wide, no build items",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -62,
+       "y1": -22,
+       "x2": 62,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -60,
+       "y1": -20,
+       "x2": 60,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -60,
+       "y1": 1,
+       "x2": -21,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 20,
+       "y1": 1,
+       "x2": 60,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -20,
+       "y1": 3,
+       "x2": 19,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "items": [
+      {
+       "name": "Nightmare Pickaxe"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

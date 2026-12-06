@@ -67,9 +67,9 @@ const LEDGE = P(5988, 1252);
 const MIRROR = [...KIT, { name: "Magic Mirror" }];
 const cases = [
   { file: "168-jungle-lake-real-move-ledge", name: "jungle lake (6000,1265), no Flippers: move_to the ledge (5988,1252), full kit",
-    items: KIT, steps: [{ method: "move_to", params: { ...LEDGE, tolerance: 1 }, timeout_s: 120 }], near: LEDGE },
+    items: KIT, steps: [{ method: "move_to", params: { ...LEDGE }, timeout_s: 120 }], near: LEDGE },
   { file: "168-jungle-lake-real-move-ledge-bare", name: "jungle lake (6000,1265), no Flippers: move_to the ledge (5988,1252), no pickaxe, no blocks",
-    items: [{ name: "Torch", count: 20 }], steps: [{ method: "move_to", params: { ...LEDGE, tolerance: 1 }, timeout_s: 120 }], task: "failed" }, // ends with the breath reason (was: paused for good)
+    items: [{ name: "Torch", count: 20 }], steps: [{ method: "move_to", params: { ...LEDGE }, timeout_s: 120 }], task: "failed" }, // ends with the breath reason (was: paused for good)
   { file: "168-jungle-lake-real-mirror", name: "jungle lake (6000,1265), no Flippers: use_item Magic Mirror is never paused by surfacing",
     items: MIRROR, steps: [{ method: "use_item", params: { item: "Magic Mirror" }, timeout_s: 20 }] },
   { file: "168-jungle-lake-real-mirror-while-surfacing", name: "jungle lake (6000,1265), no Flippers: use_item Magic Mirror after 5 s in the water (surfacing running) is not paused",

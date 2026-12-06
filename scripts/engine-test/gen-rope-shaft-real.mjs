@@ -83,7 +83,7 @@ for (const tr of trips) {
     terrain: terr,
     setup: setup(tr.start),
     settle_s: 1, print_result: true, print_metrics: true,
-    steps: tr.legs.map((g, i) => ({ method: "move_to", params: { x: g.x, y: g.y, tolerance: 1 }, timeout_s: 600, ...(i < tr.legs.length - 1 ? { stop_unless_succeeded: true } : {}) })),
+    steps: tr.legs.map((g, i) => ({ method: "move_to", params: { x: g.x, y: g.y }, timeout_s: 600, ...(i < tr.legs.length - 1 ? { stop_unless_succeeded: true } : {}) })),
     // 0 fall damage (life stays full), no failed walk, and no stop on every row of the platform stack (instance 0
     // counted 125-179 full stops mid-path there).
     expect: { task: "succeeded", alive: true, life_min: 400, near: { x: last.x, y: last.y, tol: 2 }, metrics: { "move_to.stops": "<=8" } },
