@@ -712,6 +712,11 @@ public sealed class PathFollower
             // (Only on the way up to that level: afterwards the hitbox is over the target, maybe settling on a slope.)
             if (_shaft > 0 && k.Y <= s.Y - _shaft.Value + 0.05f) _shaftCleared = true;
             if (_shaft > 0 && !_shaftCleared && k.VelY < 0) Steer(EdgeX(s, dir), k, ref intent);
+            // Wings below the crossing level: drift only as far as the body stays clear up to that level. The flight is an
+            // L (FlyLevel), but steered at the target from takeoff the body cut the corner of the ledge / hole on the way
+            // (user: "the bot keeps flying into walls"; sim: up through a hole beside the stand, stuck under the slab).
+            else if (_flyLevel > 0 && _carryJump == null && dir != 0 && WingLimit(s, t, k, grid, k.VelY) is { } e)
+                Press(LimitKey(e, dir, k.X, k.VelX, _brake), ref intent);
             // Keep the speed when the arc (predicted, key held) lands on the path ahead and can stop before the run's
             // end; otherwise aim for this jump's own landing spot: carrying speed past it lands wherever the arc ends
             // (e.g. on a platform above the planned row).
@@ -783,8 +788,22 @@ public sealed class PathFollower
         if (ready && !_jumpHeld && WingsRefilled) intent.Jump = true;
 
         if (dir == 0) Steer(txs, k, ref intent);
+        // A winged L whose rise must stay near the source (a hole beside it, an overhang): no faster at takeoff than stops
+        // by the drift limit (at a full run the body sailed past a 3-wide hole and stuck under the slab beside it).
+        else if (_phys.Flight?.CanFly == true && WingLimit(s, t, k, grid, -_phys.JumpSpeed / PlayerPhysics.TilePx) is { } e
+                 && (e - k.X) * dir < k.VelX * dir * k.VelX * dir / (2f * _brake)) Steer(e, k, ref intent);
         else Flow(k, ref intent);
         return null;
+    }
+
+    /// <summary>The hitbox x a winged jump from s to t may drift to while rising at vy (<see cref="RiseLimit"/>), if limited.</summary>
+    private float? WingLimit(TilePoint s, TilePoint t, PlayerKinematics k, ITileGrid grid, float vy)
+    {
+        int dir = Math.Sign(t.X - s.X);
+        _ceiling ??= Pathfinder.JumpPlatformCeiling(grid, s, t, 30);
+        if ((_flyLevel ??= FlyLevel(grid, s, t, _ceiling.Value)) <= 0) return null;
+        return RiseLimit(grid, k.X, k.Y, k.VelX, vy, _phys.RunAcceleration / PlayerPhysics.TilePx, s, s.Y - _flyLevel.Value, dir, t.X)
+            is { } lim ? EdgeX(new TilePoint(lim, s.Y), dir) : null;
     }
 
     /// <summary>A winged takeoff waits for one update on the ground: vanilla refills the flight time only in an update
@@ -1199,8 +1218,59 @@ public sealed class PathFollower
             }
         }
         for (int a = t.Y < s.Y ? s.Y - t.Y + 1 : 1; a <= 30; a++)
-            if (Clear(a)) return Clear(a + 1) ? a + 1 : a;
+            // The margin row only with a row of headroom over it: the hover overshoots its level by a few px, and right
+            // under a roof the head hit it (jungle sim: a stalactite tip, ~20 of 40 bumps in 60 winged walks).
+            if (Clear(a)) return Clear(a + 1) && Clear(a + 2) ? a + 1 : a;
         return 0;
+    }
+
+    /// <summary>
+    /// Rising from source <paramref name="s"/> to feet row <paramref name="levelRow"/> (feet-left at x, y, moving vx, vy
+    /// tiles a tick): the last body column (feet-left) from s toward <paramref name="tx"/> the body can drift into, when it
+    /// is short of tx; null when there is no limit (already up there, the way to tx is clear, or the source column isn't:
+    /// nothing to hold the body in). A column counts when the body there is clear from the level down to the feet row it
+    /// would have by the time it got there at the current speeds (the rise is the L of <see cref="FlyLevel"/>, cut
+    /// diagonally only where nothing is in the way).
+    /// </summary>
+    public static int? RiseLimit(ITileGrid grid, float x, float y, float vx, float vy, float accel, TilePoint s, int levelRow, int dir, int tx)
+    {
+        int low = (int)MathF.Ceiling(y - 0.01f);
+        if (low <= levelRow) return null;
+        // The lowest feet row from which the body at column c is clear up to the level (levelRow - 1: not even there).
+        int ClearFrom(int c)
+        {
+            int r = levelRow;
+            while (r <= low && Free(grid, c, r)) r++;
+            return r - 1;
+        }
+        int col = s.X;
+        if (ClearFrom(col) < low) return null;
+        float v0 = Math.Max(0f, vx * dir);
+        for (; (tx - col) * dir > 0; col += dir)
+        {
+            int next = col + dir, from = ClearFrom(next);
+            if (from >= low) continue;
+            // Ticks until the hitbox enters the next body column's far tile, pressing on all the way (at the current speed
+            // alone a slow body looked late and was let go, then braked once it sped up: Left/Right flutter), and the feet
+            // row then.
+            float d = Math.Max(0f, dir > 0 ? next + 1 - (x + PlayerPhysics.HitboxWidth) : x - next);
+            float n = (MathF.Sqrt(v0 * v0 + 2f * accel * d) - v0) / accel;
+            float feet = y + Math.Min(0f, vy) * n;
+            if (from < levelRow || (int)MathF.Ceiling(feet - 0.01f) > from) return col;
+        }
+        return null;
+    }
+
+    /// <summary>The key that drifts toward <paramref name="dir"/> no further than <paramref name="edge"/>: on while coasting
+    /// (vanilla's air drag, half of <paramref name="brake"/>) still stops short of it, the other key only when coasting
+    /// would not; every reversal turns the sprite, and resting against the edge a bang-bang pressed Left and Right on
+    /// alternate ticks.</summary>
+    internal static int LimitKey(float edge, int dir, float x, float vx, float brake)
+    {
+        float room = (edge - x) * dir, toward = vx * dir, drag = brake / 2f;
+        // (Slower than a px a tick, coasting into the edge only grazes it: no reversal for that.)
+        if (room < -0.2f || toward >= 1f / PlayerPhysics.TilePx && toward * toward / (2f * drag) > room + 0.1f) return -dir;
+        return room > 0.3f && toward < MathF.Sqrt(2f * drag * (room - 0.3f)) ? dir : 0;
     }
 
     /// <summary>The 2x3 body with its feet at row r of feet-left column x is clear of blocks and hazards.</summary>

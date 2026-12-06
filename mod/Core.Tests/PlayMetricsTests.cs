@@ -128,6 +128,27 @@ public class PlayMetricsTests
     }
 
     [Fact]
+    public void WallAndCeilingBumpsInFlightAreFlagged()
+    {
+        // Airborne on a path: running into a wall (3 px/tick to 0 in a tick) or rising into a ceiling (-5 to 0.01), six
+        // times; an air brake (-0.28 a tick) and a landing are no bumps.
+        var bad = new PlayMetrics();
+        for (int i = 0; i < 3; i++)
+        {
+            Run(bad, 5, _ => Walk() with { VelX = 3f, VelY = -4f, Flat = false });
+            Run(bad, 2, _ => Walk() with { VelX = 0f, VelY = -4f, Flat = false });
+            Run(bad, 5, _ => Walk() with { VelX = 0f, VelY = -5f, Flat = false });
+            Run(bad, 2, _ => Walk() with { VelX = 0f, VelY = 0.01f, Flat = false });
+        }
+        Assert.Equal(6, bad.Get("move_to", Metric.AirBumps));
+        Assert.Contains(bad.Report().Flags, f => f.Contains("bumps in flight"));
+        var ok = new PlayMetrics();
+        Run(ok, 12, i => Walk() with { VelX = 3f - 0.28f * i, VelY = 2f, Flat = false });
+        Run(ok, 5, _ => Walk() with { VelX = 3f, VelY = 0f });
+        Assert.Equal(0, ok.Get("move_to", Metric.AirBumps));
+    }
+
+    [Fact]
     public void AttackWalkingPastAHittableGoblinShowsLowUptime()
     {
         var m = new PlayMetrics();

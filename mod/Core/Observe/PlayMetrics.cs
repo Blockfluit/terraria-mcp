@@ -33,6 +33,9 @@ public enum Metric
     /// <summary>Ticks airborne on a path, and Left/Right reversals pressed in them (each turns the sprite; user: "if it
     /// flies straight up it goes from left to right very fast").</summary>
     AirTicks, AirFlips,
+    /// <summary>Airborne on a path, a wall or ceiling stopped the body (<see cref="PlayMetrics.AirBump"/>; user: "the bot
+    /// keeps flying into walls").</summary>
+    AirBumps,
     /// <summary>Plans after a run's first one.</summary>
     Replans,
     /// <summary>Replans whose new route mostly leaves the route still ahead (a route switch a few tiles in).</summary>
@@ -171,6 +174,12 @@ public sealed class PlayMetrics
     private float _airFrom = float.NaN, _airPeak;
     private bool _airOnPath;
     private int _lastKey;
+    private float _prevVx, _prevVy;
+
+    /// <summary>A tick in the air whose speed a block took away: running into a wall (|vx| from 1+ to ~0 in a tick; an
+    /// air brake takes 0.28) or rising into a ceiling (vy from under -1 to ~0).</summary>
+    public static bool AirBump(float pvx, float pvy, float vx, float vy) =>
+        pvy != 0f && ((vy != 0f && Math.Abs(pvx) >= 1f && Math.Abs(vx) < 0.1f) || (pvy < -1f && Math.Abs(vy) < 0.05f));
     /// <summary>A plain jump rises 5.8 tiles: more than this above both ends of an airborne stretch is a wasted climb.</summary>
     public const float OvershootTiles = 6f;
     private long _lastDodgeTick = -1_000_000, _lastHitTick = -1_000_000;
@@ -464,7 +473,10 @@ public sealed class PlayMetrics
         {
             Add(k, Metric.AirTicks, 1);
             if (s.MoveKey != 0 && _lastKey != 0 && s.MoveKey != _lastKey) Add(k, Metric.AirFlips, 1, example: true);
+            if (AirBump(_prevVx, _prevVy, s.VelX, s.VelY)) Add(k, Metric.AirBumps, 1, example: true);
         }
+        _prevVx = s.VelX;
+        _prevVy = s.VelY;
         if (s.MoveKey != 0) _lastKey = s.MoveKey;
         if (s.VelY != 0f)
         {
@@ -753,6 +765,8 @@ public sealed class PlayMetrics
         long air = V(Metric.AirTicks), flips = V(Metric.AirFlips);
         if (flips >= 10 && flips * 60.0 / Math.Max(1, air) >= AirFlipsPerSFlag)
             F(flips * 60.0 / air / AirFlipsPerSFlag, $"{kind}: {flips} Left/Right reversals in {air / 60.0:0} s airborne on paths (the sprite flutters)", Metric.AirFlips);
+        long bumps = V(Metric.AirBumps);
+        if (bumps >= 5) F(bumps / 5.0, $"{kind}: {bumps} wall/ceiling bumps in flight on paths", Metric.AirBumps);
         long sw = V(Metric.RouteSwitches), osc = V(Metric.Oscillations);
         if (osc >= 1) F(1.5 + osc, $"{kind}: {osc} route oscillation(s) A→B→A ({sw} switches in {V(Metric.Replans)} replans)", Metric.Oscillations);
         else if (sw >= 3) F(sw / 3.0, $"{kind}: {sw} route switches a few tiles in ({V(Metric.Replans)} replans)", Metric.RouteSwitches);
