@@ -111,9 +111,14 @@ public sealed class PathFollower
     /// <summary>Flight: the feet level (tiles above the source) a winged jump holds while crossing (<see cref="FlyLevel"/>).</summary>
     private int? _flyLevel;
     private bool _airRising;
+    /// <summary>The winged jump has been over its target: the rest is the drop onto it, no climb back to the level.</summary>
+    private bool _flyOver;
+    private bool? _flyTight;
     /// <summary>A hover aims this far above its level: the bang-bang dips about a pixel under the aim, and a body dipping
     /// under its crossing row catches the obstacle's top (seen in the jungle sim: stopped mid-flight against a ledge).</summary>
     internal const float HoverAbovePx = 3f;
+    /// <summary>The hover's aim (after one more held tick) under a ceiling right over the crossing level: under its 6 px.</summary>
+    internal const float TightHoverPx = 5f;
     /// <summary>Jump out of a shaft: feet level the body must reach before moving sideways (0 = none), see
     /// <see cref="ShaftLaunch"/>.</summary>
     private int? _shaft;
@@ -428,6 +433,8 @@ public sealed class PathFollower
         _attempts = 0;
         _ceiling = null;
         _flyLevel = null;
+        _flyOver = false;
+        _flyTight = null;
         _shaft = null;
         _shaftCleared = false;
         _closeTicks = 0;
@@ -702,8 +709,17 @@ public sealed class PathFollower
                 // Wings: climb only to the crossing level, keep that height (the key held only while the ballistic apex
                 // is below it: hover), then let go over the target. Held to the apex instead, the wings kept climbing
                 // until the flight time ran out (user: "it jumps forward and flies up").
-                bool over = (k.X - Tx(t)) * dir >= -0.5f;
-                intent.Jump = over ? k.Y > t.Y + 1f : !ApexAbove(k, s, _flyLevel.Value, HoverAbovePx);
+                // Latched: a drop that drifted back past the target (a landing steered onto it) climbed to the level again
+                // (town sim: back up into a house wall beside the target).
+                bool over = _flyOver |= (k.X - Tx(t)) * dir >= -0.5f;
+                // No row of headroom over the level (6 px over the 2.625-row body): one more held tick can lift the apex
+                // ~6 px past the aim, into the ceiling (real play: "14 bumps (5662,618) ceiling, flight across", flying
+                // into a 3-row pocket under an overhang). There, hold only while the apex after one more held tick (the
+                // speed up to 0.5 px/tick faster) stays under the ceiling; under the level the feet catch its floor.
+                _flyTight ??= !LevelClear(grid, s, t, _flyLevel.Value + 1, _ceiling.Value);
+                intent.Jump = over ? k.Y > t.Y + 1f
+                    : _flyTight.Value ? !ApexAbove(k with { VelY = k.VelY - 0.5f / PlayerPhysics.TilePx }, s, _flyLevel.Value, TightHoverPx)
+                    : !ApexAbove(k, s, _flyLevel.Value, HoverAbovePx);
                 // Let go over the target: the rest is a plain fall, so a landing that keeps the speed into the next jump
                 // can be predicted (it used to brake to a standstill on every stand between two flights: engine 205
                 // "14 full stops, mostly Jump").
@@ -743,6 +759,7 @@ public sealed class PathFollower
             // Landed, but Satisfied() didn't accept it: back on the source (retry), a little short of the target on
             // its row (an obstacle on the way ate some air time: walk the rest), or somewhere else (off the path).
             _airborne = false;
+            _flyOver = false;
             var here = Pathfinder.NormalizeStart(grid, NavMath.StandingTile(k, grid));
             if (StandingAt(s, k)) here = s;
             if (here.Y == t.Y && Math.Abs(here.X - t.X) <= 2) _walkRest = true;
@@ -794,8 +811,12 @@ public sealed class PathFollower
             // is only a couple of ticks wide, and running into a 1-tile bump would auto-step us off the source.
             var next = k with { X = k.X + k.VelX };
             float along = (next.X - txs) * dir;
+            // (Or held at a winged L's drift limit short of the window: it waited there for good, "stuck at Jump", in a
+            // 2-wide pit and under a ledge's lip in the town / corrupt sims.)
             ready = along >= -0.25f
-                    && (along >= 0.375f || LosingSupport(k, grid, s.Y + 1) || Blocked(next, grid, dir));
+                    && (along >= 0.375f || LosingSupport(k, grid, s.Y + 1) || Blocked(next, grid, dir)
+                        || _phys.Flight?.CanFly == true && WingLimit(s, t, k, grid, -_phys.JumpSpeed / PlayerPhysics.TilePx) is { } lim
+                        && (k.X - lim) * dir >= -0.05f);
         }
         if (ready && !_jumpHeld && WingsRefilled) intent.Jump = true;
 
@@ -1217,23 +1238,26 @@ public sealed class PathFollower
     /// </summary>
     internal static int FlyLevel(ITileGrid grid, TilePoint s, TilePoint t, int ceiling)
     {
-        int dir = Math.Sign(t.X - s.X);
-        bool Clear(int a)
-        {
-            if (a >= ceiling) return false;
-            for (int r = s.Y - a; r < s.Y; r++) // the rise in the source column
-                if (!Free(grid, s.X, r)) return false;
-            for (int x = s.X; ; x += dir) // then across
-            {
-                if (!Free(grid, x, s.Y - a)) return false;
-                if (x == t.X || dir == 0) return true;
-            }
-        }
+        bool Clear(int a) => LevelClear(grid, s, t, a, ceiling);
         for (int a = t.Y < s.Y ? s.Y - t.Y + 1 : 1; a <= 30; a++)
             // The margin row only with a row of headroom over it: the hover overshoots its level by a few px, and right
             // under a roof the head hit it (jungle sim: a stalactite tip, ~20 of 40 bumps in 60 winged walks).
             if (Clear(a)) return Clear(a + 1) && Clear(a + 2) ? a + 1 : a;
         return 0;
+    }
+
+    /// <summary>The body clears the L from s up <paramref name="a"/> rows (under the platform ceiling), then across to t.</summary>
+    private static bool LevelClear(ITileGrid grid, TilePoint s, TilePoint t, int a, int ceiling)
+    {
+        int dir = Math.Sign(t.X - s.X);
+        if (a >= ceiling) return false;
+        for (int r = s.Y - a; r < s.Y; r++) // the rise in the source column
+            if (!Free(grid, s.X, r)) return false;
+        for (int x = s.X; ; x += dir) // then across
+        {
+            if (!Free(grid, x, s.Y - a)) return false;
+            if (x == t.X || dir == 0) return true;
+        }
     }
 
     /// <summary>
@@ -1265,7 +1289,7 @@ public sealed class PathFollower
             // Ticks until the hitbox enters the next body column's far tile, pressing on all the way (at the current speed
             // alone a slow body looked late and was let go, then braked once it sped up: Left/Right flutter), and the feet
             // row then.
-            float d = Math.Max(0f, dir > 0 ? next + 1 - (x + PlayerPhysics.HitboxWidth) : x - next);
+            float d = Math.Max(0f, dir > 0 ? next + 1 - (x + PlayerPhysics.HitboxWidth) : x - (next + 1));
             float n = (MathF.Sqrt(v0 * v0 + 2f * accel * d) - v0) / accel;
             float feet = y + Math.Min(0f, vy) * n;
             if (from < levelRow || (int)MathF.Ceiling(feet - 0.01f) > from) return col;

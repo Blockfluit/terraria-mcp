@@ -170,6 +170,7 @@ public static class PlayMetricsHost
             PlannedWait = plannedWait,
             StopCause = stopCause,
             AirMode = onPath ? follower!.AirMode : null,
+            OnRope = p.pulley,
             Flat = !p.wet && FlatUnder(tx, ty),
             InWeb = InWeb(p),
             Hittable = !p.dead && Hittable(p),

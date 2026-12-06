@@ -188,13 +188,13 @@ public sealed class MoveToSim
     {
         float pvx = _sim.VX, pvy = _sim.VY;
         _sim.Step(intent, tool);
-        if (PlayMetrics.BumpKind(pvx, pvy, _sim.VX, _sim.VY) is { } bump)
+        if (!_sim.OnRope && PlayMetrics.BumpKind(pvx, pvy, _sim.VX, _sim.VY) is { } bump)
         {
             AirBumps++;
             AirBumpsAll++;
             string key = $"{bump}, {_follower?.AirMode ?? "no path"}";
             lock (BumpKindsAll) BumpKindsAll[key] = BumpKindsAll.GetValueOrDefault(key) + 1;
-            if (Environment.GetEnvironmentVariable("BUMP_TRACE") != null) _log?.Invoke($"BUMP {key} at {_sim.Kinematics.X:0.0},{_sim.Kinematics.Y:0.0} from {_follower?.StepFrom} step {_follower?.CurrentStep}");
+            if (Environment.GetEnvironmentVariable("BUMP_TRACE") != null) _log?.Invoke($"BUMP {key} v {pvx:0.00},{pvy:0.00}->{_sim.VX:0.00},{_sim.VY:0.00} rope {_sim.OnRope} at {_sim.Kinematics.X:0.0},{_sim.Kinematics.Y:0.0} from {_follower?.StepFrom} step {_follower?.CurrentStep}");
         }
         bool touch = !_sim.Kinematics.OnGround && Touching(_sim.X, _sim.Y);
         if (touch) AirTouchTicks++;
