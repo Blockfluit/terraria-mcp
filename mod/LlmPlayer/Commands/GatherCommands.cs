@@ -148,9 +148,11 @@ public static class GatherCommands
 
             var grid = new GameTileGrid(pl);
             LiquidBody? pool;
+            var (sx, sy) = StateReader.StandingTile(pl);
+            var near = new TilePoint(sx, sy); // the stand nearest this wins: the given water tile, else the player
             if (Params.Has(p, "x") || Params.Has(p, "y"))
             {
-                var t = new TilePoint(Params.Int(p, "x"), Params.Int(p, "y"));
+                var t = near = new TilePoint(Params.Int(p, "x"), Params.Int(p, "y"));
                 pool = LiquidBody.Measure(grid, t, 2000);
                 if (pool == null || pool.Kind != TileKind.Water) throw new CommandError(ErrorCodes.BadParams, $"({t.X},{t.Y}) is not visible water");
             }
@@ -163,8 +165,7 @@ public static class GatherCommands
             }
             if (pool.Tiles < 75 && !pool.OpenEdge)
                 throw new CommandError(ErrorCodes.BadParams, $"{pool.Describe()}: vanilla needs 75+ water tiles to catch anything (300+ for full power)");
-            var (sx, sy) = StateReader.StandingTile(pl);
-            var spot = FishingSpot.Pick(grid, pool, new TilePoint(sx, sy))
+            var spot = FishingSpot.Pick(grid, pool, near)
                 ?? throw new CommandError(ErrorCodes.BadParams, $"no dry place to stand beside the {pool.Describe()}");
             var task = new FishTask(pl, pl.inventory[rodSlot], spot.Stand, spot.Aim, pool.Tiles, maxCatches, maxSeconds);
             TaskHost.Start(task);

@@ -507,6 +507,17 @@ describe("registerTools", () => {
     expect(conn.calls).toEqual([]);
   });
 
+  it("list_recipes forwards the name filter and refuses query (seen in play: query was dropped, every recipe came back)", async () => {
+    const conn = new FakeConn(() => ({ recipes: [], total: 0 }));
+    const client = await setup(conn);
+    expect((await call(client, "list_recipes", { name: "Chlorophyte Bullet" })).isError).toBeFalsy();
+    expect((await call(client, "list_recipes", { name: "potion", craftable_only: false })).isError).toBeFalsy();
+    const bad = await call(client, "list_recipes", { query: "Chlorophyte Bullet" });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain("query");
+    expect(conn.calls.map((c) => c.params)).toEqual([{ name: "Chlorophyte Bullet" }, { name: "potion", craftable_only: false }]);
+  });
+
   it("set_reflexes forwards the auto-defend weapon and ammo", async () => {
     const conn = new FakeConn(() => ({ autoDefend: true, weapon: "Wooden Bow", ammo: "auto" }));
     const client = await setup(conn);
