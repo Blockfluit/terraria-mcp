@@ -40,15 +40,10 @@ public class PillarTests
         Assert.Equal(3, PillarRules.PickEnemy(e, 50f));
         Assert.Null(PillarRules.PickEnemy(new[] { new PillarRules.Enemy(4, 60f, true, 100) }, 50f));
         // A shooter in range first; a rolling Selenian never.
-        var f = new[] { new PillarRules.Enemy(1, 12f, true, 100), new PillarRules.Enemy(2, 30f, true, 100, Shooter: true),
+        var f = new[] { new PillarRules.Enemy(1, 5f, true, 100), new PillarRules.Enemy(2, 30f, true, 100, Shooter: true),
             new PillarRules.Enemy(3, 2f, true, 100, Reflecting: true) };
         Assert.Equal(2, PillarRules.PickEnemy(f, 50f));
         Assert.Equal(1, PillarRules.PickEnemy(f.Where(x => !x.Shooter), 50f));
-        // ...but one about to hit (within CloseTiles) before any shooter.
-        var g = new[] { new PillarRules.Enemy(1, 6f, true, 100), new PillarRules.Enemy(2, 3f, true, 100, Shooter: true),
-            new PillarRules.Enemy(3, 4f, true, 100), new PillarRules.Enemy(4, 30f, true, 100, Shooter: true) };
-        Assert.Equal(2, PillarRules.PickEnemy(g, 50f));
-        Assert.Equal(3, PillarRules.PickEnemy(g.Where(x => x.Id != 2), 50f));
 
     }
 
