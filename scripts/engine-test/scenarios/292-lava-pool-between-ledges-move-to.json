@@ -1,0 +1,559 @@
+{
+ "name": "move_to across a sunken 15-20 wide lava pool between two ledges (bridge must not drop the bot in)",
+ "why": "real play: move_to built a bridge over a lava pool at the Underworld edge and the bot dropped into the lava",
+ "anchor": {
+  "dx": 300,
+  "y": 2290
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -42,
+    "y1": -22,
+    "x2": 42,
+    "y2": 16,
+    "tile": "Obsidian"
+   },
+   {
+    "x1": -40,
+    "y1": -20,
+    "x2": 40,
+    "y2": 14,
+    "clear": true
+   },
+   {
+    "x1": -40,
+    "y1": 1,
+    "x2": -8,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": 8,
+    "y1": 1,
+    "x2": 40,
+    "y2": 14,
+    "tile": "Ash"
+   },
+   {
+    "x1": -7,
+    "y1": 4,
+    "x2": 7,
+    "y2": 14,
+    "liquid": "lava"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -18,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Nightmare Pickaxe"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 100
+   },
+   {
+    "name": "Stone Block",
+    "count": 100
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "life_max": 260,
+  "life": 260,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": false
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 18,
+    "y": 0
+   },
+   "timeout_s": 60
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": -18,
+    "y": 0
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {
+   "x": -18,
+   "y": 0,
+   "tol": 1
+  }
+ },
+ "benchmark": {
+  "repeat": 1,
+  "variants": [
+   {
+    "label": "15 wide, lava 3 below the ledges",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -8,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 8,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -7,
+       "y1": 4,
+       "x2": 7,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ]
+    }
+   },
+   {
+    "label": "20 wide, lava 3 below",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -11,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 10,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -10,
+       "y1": 4,
+       "x2": 9,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ]
+    }
+   },
+   {
+    "label": "15 wide, lava to the brim",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -8,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 8,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -7,
+       "y1": 1,
+       "x2": 7,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ]
+    }
+   },
+   {
+    "label": "15 wide, far ledge 3 lower",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -8,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 8,
+       "y1": 4,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -7,
+       "y1": 4,
+       "x2": 7,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ]
+    }
+   },
+   {
+    "label": "20 wide, lava 6 below",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -11,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 10,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -10,
+       "y1": 7,
+       "x2": 9,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 15 wide, lava 3 below the ledges",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -8,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 8,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -7,
+       "y1": 4,
+       "x2": 7,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 20 wide, lava 3 below",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -11,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 10,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -10,
+       "y1": 4,
+       "x2": 9,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 15 wide, lava to the brim",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -8,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 8,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -7,
+       "y1": 1,
+       "x2": 7,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 15 wide, far ledge 3 lower",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -8,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 8,
+       "y1": 4,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -7,
+       "y1": 4,
+       "x2": 7,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   },
+   {
+    "label": "Obsidian Skin, 20 wide, lava 6 below",
+    "setup": {
+     "place_tiles": [
+      {
+       "x1": -42,
+       "y1": -22,
+       "x2": 42,
+       "y2": 16,
+       "tile": "Obsidian"
+      },
+      {
+       "x1": -40,
+       "y1": -20,
+       "x2": 40,
+       "y2": 14,
+       "clear": true
+      },
+      {
+       "x1": -40,
+       "y1": 1,
+       "x2": -11,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": 10,
+       "y1": 1,
+       "x2": 40,
+       "y2": 14,
+       "tile": "Ash"
+      },
+      {
+       "x1": -10,
+       "y1": 7,
+       "x2": 9,
+       "y2": 14,
+       "liquid": "lava"
+      }
+     ],
+     "buffs": [
+      {
+       "name": "Obsidian Skin",
+       "seconds": 300
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
