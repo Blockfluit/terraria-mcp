@@ -57,15 +57,18 @@ public class JungleFallJumpTests(ITestOutputHelper output)
     {
         // A measurement (~30 s), not a gate: JUNGLE_WALKS=1 [JUNGLE_VANILLA=1] [JUNGLE_TRIP=i] [STOP_TRACE=1].
         if (Environment.GetEnvironmentVariable("JUNGLE_WALKS") == null) return;
-        var g = RealTerrainFuzzTests.Grid("jungle_falljump");
+        // JUNGLE_FIXTURE=desert_surface ...: the same walks on another capture.
+        var fixture = Environment.GetEnvironmentVariable("JUNGLE_FIXTURE") ?? "jungle_falljump";
+        var g = RealTerrainFuzzTests.Grid(fixture);
         MoveToSim.StopsAll = MoveToSim.PathTicksAll = MoveToSim.OvershootsAll = MoveToSim.AirBumpsAll = 0;
+        lock (MoveToSim.BumpKindsAll) MoveToSim.BumpKindsAll.Clear();
         int flight = 0, platforms = 0, air = 0, flips = 0, replans = 0, switches = 0, hurt = 0;
         lock (MoveToSim.StopCausesAll) MoveToSim.StopCausesAll.Clear();
         int arrived = 0, ticks = 0, n = 0;
         var only = Environment.GetEnvironmentVariable("JUNGLE_TRIP");
         foreach (var (a, b) in Trips(g).Where((_, i) => only == null || i.ToString() == only))
         {
-            g = RealTerrainFuzzTests.Grid("jungle_falljump"); // the walks dig and build: each starts on the capture
+            g = RealTerrainFuzzTests.Grid(fixture); // the walks dig and build: each starts on the capture
             int s0 = MoveToSim.StopsAll;
             var sim = new MiniPhysics(g, a) { Platforms = 60, Blocks = 200, PickPower = 100, Flight = Phys.Flight };
             // JUNGLE_FOG=1: only what the player has seen (a 10-tile square around it, and the goal's), so the walks replan as they learn.
@@ -88,5 +91,6 @@ public class JungleFallJumpTests(ITestOutputHelper output)
         double perMin = MoveToSim.StopsAll * 3600.0 / Math.Max(1, MoveToSim.PathTicksAll);
         output.WriteLine($"arrived {arrived}/{n} in {ticks} ticks; full stops {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {perMin:F1}/min; flight ticks {flight}, platforms {platforms}, overshoots {MoveToSim.OvershootsAll}, air bumps {MoveToSim.AirBumpsAll}, air flips {flips} in {air} air ticks, replans {replans}, switches {switches}, hurt {hurt}; causes: "
                          + string.Join(", ", MoveToSim.StopCausesAll.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
+        output.WriteLine("bumps: " + string.Join("; ", MoveToSim.BumpKindsAll.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
     }
 }

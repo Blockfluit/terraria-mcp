@@ -138,10 +138,11 @@ public class PlayMetricsTests
             Run(bad, 5, _ => Walk() with { VelX = 3f, VelY = -4f, Flat = false });
             Run(bad, 2, _ => Walk() with { VelX = 0f, VelY = -4f, Flat = false });
             Run(bad, 5, _ => Walk() with { VelX = 0f, VelY = -5f, Flat = false });
-            Run(bad, 2, _ => Walk() with { VelX = 0f, VelY = 0.01f, Flat = false });
+            Run(bad, 2, _ => Walk() with { VelX = 0f, VelY = 0.01f, Flat = false, AirMode = "carry jump" });
         }
         Assert.Equal(6, bad.Get("move_to", Metric.AirBumps));
-        Assert.Contains(bad.Report().Flags, f => f.Contains("bumps in flight"));
+        // The example names the last bump's kind and what the follower was doing in the air.
+        Assert.Contains(bad.Report().Flags, f => f.Contains("bumps in flight") && f.Contains("ceiling, carry jump"));
         var ok = new PlayMetrics();
         Run(ok, 12, i => Walk() with { VelX = 3f - 0.28f * i, VelY = 2f, Flat = false });
         Run(ok, 5, _ => Walk() with { VelX = 3f, VelY = 0f });

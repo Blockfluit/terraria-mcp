@@ -110,6 +110,7 @@ public sealed class PathFollower
     private int? _ceiling;
     /// <summary>Flight: the feet level (tiles above the source) a winged jump holds while crossing (<see cref="FlyLevel"/>).</summary>
     private int? _flyLevel;
+    private bool _airRising;
     /// <summary>A hover aims this far above its level: the bang-bang dips about a pixel under the aim, and a body dipping
     /// under its crossing row catches the obstacle's top (seen in the jungle sim: stopped mid-flight against a ledge).</summary>
     internal const float HoverAbovePx = 3f;
@@ -230,6 +231,16 @@ public sealed class PathFollower
     /// <summary>The step being followed (null when done) and where the path ends (play metrics: planned waits, braking
     /// near the end).</summary>
     public PathStep? CurrentStep => _index < _steps.Count ? _steps[_index] : null;
+
+    /// <summary>What the body does in the air on this step, for the bump metric: "carry jump" (a running jump that keeps
+    /// its speed), "plain jump", "flight rising" / "flight across" (a winged L, below / at its crossing level), "flight, no
+    /// level"; otherwise the step kind.</summary>
+    public string? AirMode => CurrentStep is not { } st ? null
+        : _carryJump != null ? "carry jump"
+        : st.Kind != MoveKind.Jump ? st.Kind.ToString()
+        : _phys.Flight?.CanFly != true ? "plain jump"
+        : _flyLevel > 0 ? (_airRising ? "flight rising" : "flight across")
+        : "flight, no level";
     public TilePoint? FinalPos => _steps.Count > 0 ? _steps[^1].Pos : null;
 
     /// <summary>Where the current step starts (the previous step's stand, or the start): the failing move's source when
@@ -703,6 +714,7 @@ public sealed class PathFollower
             // (instance 0, jungle: "move_to: 10 jumps climbed more than 6 tiles above both ends").
             else intent.Jump = _jumpHeld && k.VelY < 0 && !ApexAbove(k, s, _phys.Flight?.CanFly == true && _carryJump == null
                 ? Math.Min(_ceiling.Value, Math.Max(0, s.Y - t.Y) + 2) : _ceiling.Value);
+            _airRising = _flyLevel is > 0 && k.Y > s.Y - _flyLevel.Value + 0.05f;
             var arc = ArcPlan(s, _ceiling.Value);
             if (_carryJump != null)
                 intent.Jump &= _sustain > 0 && !RunningArc.Release(arc, (k.Y + 1f) * PlayerPhysics.TilePx, k.VelY * PlayerPhysics.TilePx, _gravityPx);

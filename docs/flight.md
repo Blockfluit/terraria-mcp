@@ -105,7 +105,9 @@ movement are not modelled (they are treated like standard wings).
   not a reversal), and a winged takeoff is no faster than stops by it. `FlyLevel` adds its margin row only with a row of
   headroom over it (the hover overshoots its level by a few px: a stalactite tip right over the level was most of the
   jungle sim's bumps). Play metric `airBumps` (flag at 5) counts airborne ticks a wall or ceiling took the speed away
-  (|vx| from 1+ px/tick to ~0, or a rise into a ceiling). Measured: jungle sim (60 winged walks) bumps 40 → 23 (the rest:
+  (|vx| from 1+ px/tick to ~0, or a rise into a ceiling); its example names the kind (ceiling / wall going up / down) and
+  the follower's air mode (`PathFollower.AirMode`: carry jump, plain jump, flight rising / across, flight no level, or the
+  step kind), e.g. "(e.g. at (5152,579) ceiling, carry jump, 12s ago)". Measured: jungle sim (60 winged walks) bumps 40 → 23 (the rest:
   pillaring platforms under a roof, not flight), ticks 27339 → 26885, full stops 131 → 122, reversals 727 → 691;
   `FlyCornerTests` ledges/lips 5-10 tick wall contacts → none and up to 16% faster, hole 357 ticks + a replan → 152;
   `FlyStraightTests` reversals 3 → 2.
