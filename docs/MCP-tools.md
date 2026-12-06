@@ -1723,6 +1723,7 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
   the way to something else (instance 0 died at the Stardust Pillar's edge going for Cactus). Go underground or around.
 - Martian Madness centres on the world spawn and only spawns Martians within ~187 tiles of it on the surface; the
   Martian Saucer fully heals when you die and its Deathray/rockets pass blocks (docs/bosses/martian-saucer.md).
+- You respawn at 50% life (vanilla, max(100, max/2)); quick-heal waits for the first hit after a respawn, so top up before re-entering a fight.
 - Pillar fights (Stardust took 8 lives): `attack {target:"pillar"}` doesn't walk there — run_plan the walk-in
   (`move_to … defend:false` hops) and start the attack within ~70 tiles with sight of the pillar. A bed only sets the
   spawn inside a valid room (placed background walls; natural walls don't count). Quick-heal firing on the walk-in
