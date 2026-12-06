@@ -39,7 +39,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
 
     /// <summary>What <see cref="Plan"/> decided.</summary>
     private sealed record Planned(ShelterMode Mode, int BlockType, string BlockName, List<TilePoint> Dig, int Have,
-        ShelterLayout Layout, string? Fallback, TilePoint? Window, List<TilePoint> WindowCells);
+        ShelterLayout Layout, string? Fallback, TilePoint? Window, List<TilePoint> WindowCells, string? Warning = null);
 
     private readonly ShelterMode _requested;
     private readonly string? _itemName;
@@ -72,6 +72,8 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
     /// <summary>The mode in use ("auto" until a plan is made after landing).</summary>
     public string ModeName => _landing != null ? ShelterPlan.Name(_requested) : ShelterPlan.Name(_mode);
     public string? Fallback { get; private set; }
+    /// <summary>Said before building: a side window will face a wall and no nearby spot is better.</summary>
+    public string? Warning { get; private set; }
 
     private ShelterTask(ShelterMode requested, string? itemName, ShelterWindow window)
     {
@@ -90,6 +92,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         _blocksAtStart = pl.Have;
         _layout = pl.Layout;
         Fallback = pl.Fallback;
+        Warning = pl.Warning;
         _open = pl.Layout.Open;
         if (pl.Mode == ShelterMode.Pillbox) _pillbox = pl.Layout.ToPlace.ToList();
         _windowCell = pl.Window;
@@ -140,7 +143,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         var (sx, sy) = StateReader.StandingTile(p);
         var stand = new TilePoint(sx, sy);
         var choice = ShelterPlan.Choose(grid, stand, mode, HeldItemLease.PickPower(p), blocks,
-            t => Protection.IsProtectedArea(t.X, t.Y), t => Protection.IsProtected(t.X, t.Y));
+            NoBuild, t => Protection.IsProtected(t.X, t.Y));
         if (!choice.Ok)
         {
             string code = choice.Kind switch
@@ -160,14 +163,27 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
         TilePoint? cell = ShelterPlan.WindowCell(choice.Layout!.Cavity, stand, window);
         foreach (var w in ShelterPlan.Openings(window))
             if (ShelterPlan.WindowCell(choice.Layout!.Cavity, stand, w) is { } wc
-                && ShelterPlan.WindowRefusal(grid, wc, HeldItemLease.PickPower(p), t => Protection.IsProtected(t.X, t.Y)) is { } bad)
+                && ShelterPlan.WindowRefusal(grid, wc, HeldItemLease.PickPower(p), NoBuild) is { } bad)
                 throw new CommandError(ErrorCodes.BadParams, "can't open a window here: " + bad + " (try another window side)");
         var block = p.inventory[slot];
-        var cells = ShelterPlan.WindowCells(grid, choice.Layout!.Cavity, stand, window, HeldItemLease.PickPower(p),
-            t => Protection.IsProtected(t.X, t.Y));
+        var cells = ShelterPlan.WindowCells(grid, choice.Layout!.Cavity, stand, window, HeldItemLease.PickPower(p), NoBuild);
+        string? warning = null;
+        if (ShelterPlan.WindowFacesWall(grid, cells, window) is { } blind)
+        {
+            if (ShelterPlan.ClearWindowStand(grid, stand, window, HeldItemLease.PickPower(p), blocks, NoBuild,
+                    t => Protection.IsProtected(t.X, t.Y)) is { } spot)
+                throw new CommandError(ErrorCodes.BadParams, $"{blind}; a spot with clear windows is at ({spot.X},{spot.Y}), "
+                    + $"{Math.Abs(spot.X - stand.X)} tile{(Math.Abs(spot.X - stand.X) == 1 ? "" : "s")} {(spot.X < stand.X ? "left" : "right")}: move_to it and shelter again");
+            warning = $"{blind}; no spot within {ShelterPlan.WindowShift} tiles has clear windows (building anyway)";
+        }
         return new Planned(choice.Mode, block.type, block.Name, choice.Dig.ToList(), CountOf(p, block.type), choice.Layout!,
-            choice.Fallback, cell, cells);
+            choice.Fallback, cell, cells, warning);
     }
+
+    /// <summary>No building in an NPC house or over a protected thing (platform, furniture, torch); placing into empty
+    /// space (or over grass) near the spawn breaks nothing, as for place.</summary>
+    private static bool NoBuild(TilePoint t) => !WorldGen.InWorld(t.X, t.Y) || Protection.RoomAt(t.X, t.Y) != null
+        || (Main.tile[t.X, t.Y] is { HasTile: true } k && !Main.tileCut[k.TileType] && Protection.IsProtected(t.X, t.Y));
 
     private static int MaxPlainBlocks(Player p)
     {
@@ -259,7 +275,7 @@ public sealed class ShelterTask : IGameTask<GameCtx>, IUninterruptibleTask
             todo = _pillbox.Where(c => !learnt.Get(c).IsSolid).ToList();
         else
         {
-            _layout = ShelterPlan.Enclose(learnt, stand, t => Protection.IsProtectedArea(t.X, t.Y));
+            _layout = ShelterPlan.Enclose(learnt, stand, NoBuild);
             if (_layout.Refusal != null) return Finish(ctx, GameTaskStatus.Failed, _layout.Refusal);
             todo = _layout.ToPlace.Concat(_layout.Unanchored).ToList();
         }

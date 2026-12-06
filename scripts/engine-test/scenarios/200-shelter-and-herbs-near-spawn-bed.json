@@ -1,0 +1,185 @@
+{
+ "name": "near the spawn bed: plant herb seeds over a Planter Box row given as the seed row, then a sides shelter box 14 tiles from the bed",
+ "why": "instance 0: shelter box was refused as 'protected tile' within the spawn radius (Martian Madness centres on the spawn), and plant refused herb seeds over Planter Boxes ('goes on the empty tile ABOVE its anchor')",
+ "anchor": {
+  "dx": 2250
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -20,
+    "y1": -30,
+    "x2": 40,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -18,
+    "y1": 1,
+    "x2": 38,
+    "y2": 6,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -18,
+    "y1": 1,
+    "x2": 38,
+    "y2": 1,
+    "tile": "Grass"
+   },
+   {
+    "x1": -8,
+    "y1": -6,
+    "x2": -8,
+    "y2": 0,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 7,
+    "y1": -6,
+    "x2": 7,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -8,
+    "y1": -6,
+    "x2": 7,
+    "y2": -6,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -8,
+    "y1": 1,
+    "x2": 7,
+    "y2": 1,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": -7,
+    "y1": -5,
+    "x2": 6,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 7,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": -5,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": -2,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": -6,
+    "y1": -4,
+    "tile": "Torches"
+   },
+   {
+    "x1": 2,
+    "y1": 0,
+    "tile": "Beds"
+   },
+   {
+    "x1": 20,
+    "y1": 0,
+    "x2": 26,
+    "y2": 0,
+    "tile": "PlanterBox"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Stone Block",
+    "count": 50
+   },
+   {
+    "name": "Daybloom Seeds",
+    "count": 10
+   }
+  ]
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "use_bed",
+   "params": {
+    "x": 3,
+    "y": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "plant",
+   "params": {
+    "item": "Daybloom Seeds",
+    "x1": 20,
+    "y1": -1,
+    "x2": 26,
+    "y2": -1
+   },
+   "timeout_s": 60,
+   "stop_unless_succeeded": true,
+   "print_reply": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 16,
+    "y": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "shelter",
+   "params": {
+    "mode": "box",
+    "window": "sides",
+    "item": "Stone Block"
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {
+   "x": 16,
+   "y": 0,
+   "tol": 0
+  }
+ },
+ "print_result": true
+}

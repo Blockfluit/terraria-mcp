@@ -149,6 +149,21 @@ public static class GrassSeeds
         return all;
     }
 
+    /// <summary>Herb seed spots of an area: the empty cell above each herb anchor (Planter Box, Clay Pot), counted when
+    /// the anchor's row or the row above it is in the area, so the planter row and the seed row both work (seen in
+    /// play: an area on the seed row over Planter Boxes was refused). <paramref name="anchor"/>: (x,y) holds an anchor;
+    /// <paramref name="empty"/>: nothing at (x,y) yet.</summary>
+    public static List<TilePoint> HerbSpots(int x1, int y1, int x2, int y2, Func<int, int, bool> anchor, Func<int, int, bool> empty)
+    {
+        if (x2 < x1) (x1, x2) = (x2, x1);
+        if (y2 < y1) (y1, y2) = (y2, y1);
+        var all = new List<TilePoint>();
+        for (int y = y1 - 1; y <= y2; y++)
+            for (int x = x1; x <= x2; x++)
+                if (anchor(x, y + 1) && empty(x, y)) all.Add(new TilePoint(x, y));
+        return all;
+    }
+
     /// <summary>Keep a spot only when no kept spot is within spacing-1 tiles (Chebyshev), in the given order, at most
     /// <paramref name="max"/>: seeds spread evenly and grass fills the gaps by itself.</summary>
     public static List<TilePoint> Thin(IEnumerable<TilePoint> spots, int spacing, int max)

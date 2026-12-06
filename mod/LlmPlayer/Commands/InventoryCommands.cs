@@ -210,10 +210,10 @@ public static class InventoryCommands
             int slot = ItemLookup.FindSlot(pl, Params.ItemOrSlot(p, "item"));
             var item = pl.inventory[slot];
             int soil = LlmPlayer.Core.Observe.GrassSeeds.SoilFor(item.createTile);
-            if (soil < 0 && item.createTile is TileID.ImmatureHerbs or TileID.Saplings)
-                throw new CommandError(ErrorCodes.BadParams, $"{item.Name} goes on the empty tile ABOVE its anchor (herb seeds: Grass, a Clay Pot or a Planter Box; " +
-                    "Acorns: grass): place {item, x, y} one per tile (chop_tree replants Acorns by itself)");
-            if (soil < 0) throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is not a grass seed (plant takes Jungle Grass Seeds, Grass Seeds, Mushroom Grass Seeds, ...)");
+            bool herb = item.createTile == TileID.ImmatureHerbs;
+            if (item.createTile == TileID.Saplings)
+                throw new CommandError(ErrorCodes.BadParams, $"{item.Name} goes on the empty tile ABOVE its grass: place {{item, x, y}} one per tile (chop_tree replants Acorns by itself)");
+            if (soil < 0 && !herb) throw new CommandError(ErrorCodes.BadParams, $"{item.Name} is not a grass seed (plant takes Jungle Grass Seeds, Grass Seeds, Mushroom Grass Seeds, ...)");
             int x1 = Params.Int(p, "x1"), y1 = Params.Int(p, "y1"), x2 = Params.Int(p, "x2"), y2 = Params.Int(p, "y2");
             if (Math.Abs(x2 - x1) + 1 > 200 || Math.Abs(y2 - y1) + 1 > 100) throw new CommandError(ErrorCodes.BadParams, "area is at most 200 wide x 100 tall");
             int spacing = Params.Int(p, "spacing", 1), max = Params.Int(p, "max", 200);
@@ -236,7 +236,13 @@ public static class InventoryCommands
             var me = new TilePoint(sx, sy);
             var grid = new GameTileGrid(pl);
             var reach = new LlmPlayer.Core.Gather.ReachSpec(Player.tileRangeX, Player.tileRangeY, item.tileBoost);
-            var exposed = LlmPlayer.Core.Observe.GrassSeeds.Exposed(x1, y1, x2, y2, soil, TypeAt, Open);
+            // Herb seeds: the empty cell above each visible Planter Box / Clay Pot (placing into it breaks nothing,
+            // so the spawn area doesn't matter; as for place).
+            bool Pot(int x, int y) => WorldGen.InWorld(x, y, 2) && Visibility.IsTileVisible(x, y, screen, pl)
+                && Main.tile[x, y] is { HasTile: true } t && t.TileType is TileID.PlanterBox or TileID.ClayPot;
+            var exposed = herb
+                ? LlmPlayer.Core.Observe.GrassSeeds.HerbSpots(x1, y1, x2, y2, Pot, (x, y) => !Main.tile[x, y].HasTile)
+                : LlmPlayer.Core.Observe.GrassSeeds.Exposed(x1, y1, x2, y2, soil, TypeAt, Open);
             // Only spots some visible floor reaches (a 24-tall room's ceiling doesn't), nearest first, then thinned.
             var reachable = exposed
                 .Select(s => (Spot: s, Stand: LlmPlayer.Core.Observe.GrassSeeds.StandFor(grid, s, reach, me)))
@@ -244,7 +250,11 @@ public static class InventoryCommands
                 .OrderBy(s => (long)(s.Spot.X - sx) * (s.Spot.X - sx) + (long)(s.Spot.Y - sy) * (s.Spot.Y - sy))
                 .ToList();
             var kept = LlmPlayer.Core.Observe.GrassSeeds.Thin(reachable.Select(s => s.Spot), spacing, Math.Min(max, CountOf(pl, item.type)));
-            string soilName = LlmPlayer.Observe.TileClass.Name(soil);
+            string soilName = herb ? "Planter Box / Clay Pot" : LlmPlayer.Observe.TileClass.Name(soil);
+            if (kept.Count == 0 && herb)
+                throw new CommandError(ErrorCodes.BadParams, exposed.Count == 0
+                    ? $"no visible Planter Box or Clay Pot with an empty tile above it in ({x1},{y1})..({x2},{y2}) (give the planter row or the row above it)"
+                    : $"{exposed.Count} free planter spots in the area, but none within reach of a floor you could stand on");
             if (kept.Count == 0)
                 throw new CommandError(ErrorCodes.BadParams, exposed.Count == 0
                     ? $"no visible {soilName} touching air in ({x1},{y1})..({x2},{y2}) (seeds need an exposed {soilName} face)"

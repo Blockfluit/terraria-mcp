@@ -1,5 +1,6 @@
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Nav;
 
 namespace LlmPlayer.Core.Build;
 
@@ -100,7 +101,9 @@ public static class ShelterPlan
                 var t = g.Get(n);
                 if (t.IsSolid) continue;
                 if (t.Kind == TileKind.Lava) return Refuse(cavity, $"lava next to the spot at {n}");
-                if (isProtected?.Invoke(n) == true || t.Protected)
+                // Placing into empty space breaks nothing: only a protected thing standing there (a platform) or the
+                // caller's rule (NPC houses) refuses (seen in play: a box near the spawn bed was refused).
+                if (isProtected?.Invoke(n) == true || (t.Protected && t.Kind is not (TileKind.Air or TileKind.Water or TileKind.Honey)))
                 {
                     if (!leaveProtectedOpen)
                         return Refuse(cavity, $"{n} is protected (spawn area or an NPC house): build the shelter elsewhere");
@@ -157,7 +160,7 @@ public static class ShelterPlan
         {
             if (cavity.Contains(p) || need.Contains(p)) return false;
             var t = g.Get(p);
-            if (t.Kind is not (TileKind.Air or TileKind.Water or TileKind.Honey) || t.Protected) return false;
+            if (t.Kind is not (TileKind.Air or TileKind.Water or TileKind.Honey)) return false;
             if (isProtected?.Invoke(p) == true) return false;
             return Reach.FromStand(stand, p, reach);
         }
@@ -324,6 +327,30 @@ public static class ShelterPlan
         return said.Count == 0 ? null : string.Join("; ", said);
     }
 
+    /// <summary>How far <see cref="ClearWindowStand"/> looks sideways for a box spot whose side windows see open air.</summary>
+    public const int WindowShift = 8;
+
+    /// <summary>The nearest stand within <see cref="WindowShift"/> columns (rows -2..+2) where a box with
+    /// <paramref name="window"/> can be built and no side window faces a wall (<see cref="WindowFacesWall"/>); null
+    /// when none. Seen in real play: a sides box put its left window 1 tile from a wall, no line of fire.</summary>
+    public static TilePoint? ClearWindowStand(ITileGrid g, TilePoint stand, ShelterWindow window, int pickPower, int blocks,
+        Func<TilePoint, bool>? areaProtected = null, Func<TilePoint, bool>? tileProtected = null)
+    {
+        for (int d = 1; d <= WindowShift; d++)
+            foreach (int sign in new[] { -1, 1 })
+                foreach (int dy in new[] { 0, -1, 1, -2, 2 })
+                {
+                    var s = new TilePoint(stand.X + sign * d, stand.Y + dy);
+                    if (!Pathfinder.CanStand(g, s)) continue;
+                    var c = Try(g, s, ShelterMode.Box, pickPower, blocks, areaProtected, tileProtected);
+                    if (!c.Ok) continue;
+                    if (Openings(window).Any(w => WindowCell(c.Layout!.Cavity, s, w) is not { } wc
+                            || WindowRefusal(g, wc, pickPower, tileProtected) != null)) continue;
+                    if (WindowFacesWall(g, WindowCells(g, c.Layout!.Cavity, s, window, pickPower, tileProtected), window) == null) return s;
+                }
+        return null;
+    }
+
     /// <summary>Why <paramref name="cell"/> can't be the window (null = fine): it must be known, not lava/liquid next to
     /// the body, and mineable with <paramref name="pickPower"/> when it is solid.</summary>
     public static string? WindowRefusal(ITileGrid g, TilePoint cell, int pickPower, Func<TilePoint, bool>? isProtected = null)
@@ -331,7 +358,7 @@ public static class ShelterPlan
         var t = g.Get(cell);
         if (t.Kind == TileKind.Unknown) return $"the window cell {cell} isn't seen yet";
         if (t.Kind is TileKind.Lava or TileKind.Water or TileKind.Honey) return $"liquid at the window cell {cell}";
-        if (t.Protected || isProtected?.Invoke(cell) == true) return $"the window cell {cell} is protected";
+        if ((t.Protected && t.Kind != TileKind.Air) || isProtected?.Invoke(cell) == true) return $"the window cell {cell} is protected";
         if (t.IsSolid && pickPower <= 0) return $"the window cell {cell} is solid and there is no pickaxe to open it";
         if (t.IsSolid && t.PickPowerRequired > pickPower)
             return $"the window cell {cell} needs pick power {(t.PickPowerRequired == int.MaxValue ? "(unbreakable)" : t.PickPowerRequired.ToString())}";

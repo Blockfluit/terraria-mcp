@@ -109,6 +109,17 @@ public class GrassSeedsTests
     [InlineData(19, -1)]  // platforms
     public void SoilFor(int createTile, int soil) => Assert.Equal(soil, GrassSeeds.SoilFor(createTile));
 
+    [Fact]
+    public void HerbSpots_TheSeedRowOrThePlanterRowGiveTheSameSpots()
+    {
+        string[] rows = { "......", ".h....", "PPPP.P" }; // 'P' planter box, 'h' a herb already growing
+        bool Anchor(int x, int y) => y >= 0 && y < rows.Length && x >= 0 && x < rows[y].Length && rows[y][x] == 'P';
+        bool Empty(int x, int y) => y >= 0 && y < rows.Length && x >= 0 && x < rows[y].Length && rows[y][x] == '.';
+        var want = new[] { new TilePoint(0, 1), new TilePoint(2, 1), new TilePoint(3, 1), new TilePoint(5, 1) };
+        Assert.Equal(want, GrassSeeds.HerbSpots(0, 1, 5, 1, Anchor, Empty));
+        Assert.Equal(want, GrassSeeds.HerbSpots(0, 2, 5, 2, Anchor, Empty));
+    }
+
     // 'M' mud, '.' air, '#' stone, '?' unseen mud.
     private static (Func<int, int, int> TypeAt, Func<int, int, bool> Open) Parse(string[] rows) => (
         (x, y) => y < 0 || y >= rows.Length || x < 0 || x >= rows[y].Length ? -1 : rows[y][x] switch { 'M' => GrassSeeds.Mud, '#' => 1, _ => -1 },

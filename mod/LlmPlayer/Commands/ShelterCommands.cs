@@ -40,7 +40,7 @@ public static class ShelterCommands
             var pl = Main.LocalPlayer;
             var task = ShelterTask.Create(pl, new GameTileGrid(pl), mode, item, window);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Mode = task.ModeName, task.Fallback, task.Progress };
+            return new { Started = true, Task = task.Name, Mode = task.ModeName, task.Fallback, task.Warning, task.Progress };
         }, isAction: true);
     }
 }
