@@ -286,6 +286,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
     /// <summary><see cref="PathOptions.EndSubmergedOk"/>: a goal-set stand may be under water (item pickup).</summary>
     public bool EndSubmergedOk { get; init; }
 
+    /// <summary>The goal is at rest (a dropped item lying still): a plan that fails "unreachable" ends the walk at once
+    /// instead of retrying (<see cref="PlanFailure.IsFinal"/>).</summary>
+    public bool UnreachableFinal { get; init; }
+
     private bool InGoalSet(TilePoint t) => _goalSet != null && _goalSet.Contains(t);
 
     public GameTaskStatus Tick(GameCtx ctx)
@@ -654,7 +658,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
             ControlState.Pending = default;
             // A fixed goal inside rock won't improve by retrying; other failures may (tiles revealed, player moved,
             // a moving target).
-            bool deterministic = _entityId == null && r.FailureReason?.StartsWith("goal_not_standable") == true;
+            bool deterministic = PlanFailure.IsFinal(r.FailureReason, _entityId != null, UnreachableFinal);
             // No route within the platform reserve: replan at once with every build item (not counted as a failure).
             if (TryReleaseReserve(ctx.Player, r.FailureReason))
             {
