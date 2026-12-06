@@ -279,7 +279,8 @@ const TOOLS: ToolDef[] = [
       "the third summons a boss — never broken by the AI) and 'Fallen Star' items on the ground; " +
       "or plant: harvestable herbs and mushrooms ('Daybloom', 'Moonglow', 'Blinkroot', 'Deathweed', 'Waterleaf', 'Fireblossom', 'Shiverthorn', '… (blooming)' = blooming now, cut it for the herb plus seeds (a grown herb without it gives no seeds; " +
       "name 'blooming' lists only those), 'Mushroom', 'Vile Mushroom' (Vile Powder → Worm Food), 'Vicious Mushroom', " +
-      "'Glowing Mushroom'): harvest one with mine at its x,y; " +
+      "'Glowing Mushroom') and Hallow crystals ('Crystal Shard', 'Gelatin Crystal' = Queen Slime's summon; " +
+      "a pickaxe breaks them): harvest one with mine at its x,y; " +
       "or liquid: visible pools by liquid name ('Water', 'Honey', 'Lava', 'Shimmer'; " +
       "one result per visible pool, named with its size, e.g. " +
       "'Honey (52 tiles)', at its tile nearest you): where to fill an Empty Bucket (use_item at it) or to stand for 'Near honey' / 'Near water' recipes such as Bottled Honey (within 4 tiles beside / 3 above or below). " +

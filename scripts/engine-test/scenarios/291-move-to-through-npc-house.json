@@ -1,0 +1,179 @@
+{
+ "name": "move_to east then west through a 2-storey NPC house (doors both sides, platform floor upstairs, NPCs at home)",
+ "why": "real play: move_to east across a 2-storey NPC house failed 'path changed at Jump (3936,537)'; not reproduced with this house (all passes), kept as a regression check",
+ "anchor": {
+  "dx": -2200
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "invasion": "none",
+  "time": "noon",
+  "x": 105,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Wood Platform",
+    "count": 50
+   },
+   {
+    "name": "Torch",
+    "count": 20
+   }
+  ],
+  "place_tiles": [
+   {
+    "x1": 100,
+    "y1": -30,
+    "x2": 200,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": 100,
+    "y1": 1,
+    "x2": 200,
+    "y2": 3,
+    "tile": "Stone"
+   },
+   {
+    "x1": 141,
+    "y1": -12,
+    "x2": 141,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 156,
+    "y1": -12,
+    "x2": 156,
+    "y2": -3,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 141,
+    "y1": -12,
+    "x2": 156,
+    "y2": -12,
+    "tile": "WoodBlock"
+   },
+   {
+    "x1": 142,
+    "y1": -11,
+    "x2": 155,
+    "y2": 0,
+    "wall": "Wood"
+   },
+   {
+    "x1": 141,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 156,
+    "y1": -2,
+    "tile": "ClosedDoor"
+   },
+   {
+    "x1": 142,
+    "y1": -6,
+    "x2": 155,
+    "y2": -6,
+    "tile": "Platforms"
+   },
+   {
+    "x1": 144,
+    "y1": 0,
+    "tile": "Tables"
+   },
+   {
+    "x1": 147,
+    "y1": 0,
+    "tile": "Chairs"
+   },
+   {
+    "x1": 143,
+    "y1": -4,
+    "tile": "Torches"
+   },
+   {
+    "x1": 144,
+    "y1": -7,
+    "tile": "Tables"
+   },
+   {
+    "x1": 147,
+    "y1": -7,
+    "tile": "Chairs"
+   },
+   {
+    "x1": 143,
+    "y1": -10,
+    "tile": "Torches"
+   }
+  ],
+  "despawn": [
+   "Arms Dealer",
+   "Merchant",
+   "Nurse",
+   "Guide"
+  ],
+  "spawn": [
+   {
+    "npc": "Guide",
+    "x": 145,
+    "y": 0,
+    "home": true
+   },
+   {
+    "npc": "Merchant",
+    "x": 152,
+    "y": 0,
+    "home": true
+   },
+   {
+    "npc": "Nurse",
+    "x": 150,
+    "y": -7,
+    "home": true
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "move_to",
+   "params": {
+    "x": 168,
+    "y": 0
+   },
+   "timeout_s": 60,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 105,
+    "y": 0
+   },
+   "timeout_s": 60
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 105,
+   "y": 0,
+   "tol": 1
+  },
+  "alive": true
+ }
+}

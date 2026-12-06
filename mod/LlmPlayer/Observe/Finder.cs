@@ -165,8 +165,9 @@ public static class Finder
         Core.Observe.Herbs.Describe(tile.TileType, tile.TileFrameX,
             WorldGen.IsHarvestableHerbWithSeed(tile.TileType, tile.TileFrameX / 18));
 
-    /// <summary>A plant worth harvesting (cut it with mine / any swing): a grown herb (blooming ones also drop seeds) or
-    /// a mushroom (forest Mushroom, Vile / Vicious Mushroom, Glowing Mushroom). Sprouts and grass decoration are null.
+    /// <summary>A plant worth harvesting (cut it with mine / any swing): a grown herb (blooming ones also drop seeds),
+    /// a mushroom (forest Mushroom, Vile / Vicious Mushroom, Glowing Mushroom) or a Hallow crystal (Crystal Shard,
+    /// Gelatin Crystal: mine them with a pickaxe). Sprouts and grass decoration are null.
     /// The mushroom is style 8 (frameX 144) of the forest and corruption plant sheets and style 15 (frameX 270) of the
     /// crimson one.</summary>
     internal static string? PlantName(Tile tile)
@@ -177,7 +178,7 @@ public static class Finder
         if (type == Terraria.ID.TileID.CorruptPlants && fx == 144) return "Vile Mushroom";
         if (type == Terraria.ID.TileID.CrimsonPlants && fx == 270) return "Vicious Mushroom";
         if (type == Terraria.ID.TileID.MushroomPlants) return "Glowing Mushroom";
-        return null;
+        return Core.Observe.Crystals.Name(type, fx);
     }
 
     /// <summary>Bottom segment of a cactus: it rests on a solid block that isn't cactus (an arm's elbow hangs beside the

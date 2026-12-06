@@ -1,0 +1,197 @@
+{
+ "name": "Crystal Shards in a Hallow-like cave: find them by name, walk and jump through them, mine them",
+ "why": "real play: find had no category or name for Crystal Shards (tile 129), the player scanned tiles one by one with inspect; in a crystal-studded Hallow cave move_to/mine stalled 'stuck at Jump (3299,1394)'. Shards stand on the floor, sit on the ledge's top and side and hang from the ceiling over the jump; one Gelatin Crystal (style 18)",
+ "anchor": {
+  "dx": -900
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -20,
+    "x2": 40,
+    "y2": 8,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 1,
+    "x2": 38,
+    "y2": 3,
+    "tile": "Pearlstone"
+   },
+   {
+    "x1": -12,
+    "y1": -12,
+    "x2": 38,
+    "y2": -9,
+    "tile": "Pearlstone"
+   },
+   {
+    "x1": -12,
+    "y1": -8,
+    "x2": -10,
+    "y2": 0,
+    "tile": "Pearlstone"
+   },
+   {
+    "x1": 36,
+    "y1": -8,
+    "x2": 38,
+    "y2": 0,
+    "tile": "Pearlstone"
+   },
+   {
+    "x1": 12,
+    "y1": -2,
+    "x2": 35,
+    "y2": 0,
+    "tile": "Pearlstone"
+   },
+   {
+    "x1": 4,
+    "y1": 0,
+    "x2": 5,
+    "y2": 0,
+    "tile": "Crystals",
+    "style": 0
+   },
+   {
+    "x1": 9,
+    "y1": 0,
+    "x2": 11,
+    "y2": 0,
+    "tile": "Crystals",
+    "style": 3
+   },
+   {
+    "x1": 11,
+    "y1": -2,
+    "x2": 11,
+    "y2": -1,
+    "tile": "Crystals",
+    "style": 5
+   },
+   {
+    "x1": 12,
+    "y1": -3,
+    "x2": 14,
+    "y2": -3,
+    "tile": "Crystals",
+    "style": 1
+   },
+   {
+    "x1": 8,
+    "y1": -8,
+    "x2": 15,
+    "y2": -8,
+    "tile": "Crystals",
+    "style": 2
+   },
+   {
+    "x1": 20,
+    "y1": -3,
+    "x2": 20,
+    "y2": -3,
+    "tile": "Crystals",
+    "style": 18
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Molten Pickaxe"
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "inspect",
+   "params": {
+    "x": 12,
+    "y": -3
+   },
+   "wait": false,
+   "print_reply": true
+  },
+  {
+   "method": "find",
+   "params": {
+    "category": "plant",
+    "name": "Crystal Shard"
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "results.length": ">=4"
+   }
+  },
+  {
+   "method": "find",
+   "params": {
+    "category": "plant",
+    "name": "Gelatin Crystal"
+   },
+   "wait": false,
+   "print_reply": true,
+   "expect_reply": {
+    "results.length": "==1"
+   }
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 25,
+    "y": -3
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "mine",
+   "params": {
+    "x": 14,
+    "y": -3
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 0,
+    "y": 0
+   },
+   "timeout_s": 30,
+   "stop_unless_succeeded": true
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 25,
+    "y": -3
+   },
+   "timeout_s": 30
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "near": {
+   "x": 25,
+   "y": -3,
+   "tol": 1
+  },
+  "alive": true
+ },
+ "print_result": true
+}

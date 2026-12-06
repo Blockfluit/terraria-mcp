@@ -20,3 +20,14 @@ public class HerbsTests
     public void Describe(int type, int frameX, bool blooming, string? expected) =>
         Assert.Equal(expected, Herbs.Describe(type, frameX, blooming));
 }
+
+/// <summary>Real play: find had no name for Hallow crystals (tile 129); the player scanned tiles one by one.</summary>
+public class CrystalsTests
+{
+    [Theory]
+    [InlineData(129, 0, "Crystal Shard")]
+    [InlineData(129, 306, "Crystal Shard")]   // style 17, the last shard
+    [InlineData(129, 324, "Gelatin Crystal")] // style 18: Queen Slime's summon
+    [InlineData(12, 0, null)]                 // Life Crystal: not this tile
+    public void Name(int type, int frameX, string? expected) => Assert.Equal(expected, Crystals.Name(type, frameX));
+}
