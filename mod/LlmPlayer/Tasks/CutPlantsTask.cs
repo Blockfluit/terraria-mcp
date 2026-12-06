@@ -20,6 +20,9 @@ public sealed class CutPlantsTask : IGameTask<GameCtx>
 {
     public const int Batch = 6, CatchSeconds = 15, CritterRadius = 25;
 
+    /// <summary>Bait to catch and rectangle size per call (seen in play: 20 and 4000 tiles were too small for a real bait run).</summary>
+    public const int MaxCount = 100, MaxArea = 12000;
+
     private readonly int _x1, _y1, _x2, _y2, _count, _maxTicks;
     private readonly Item? _net;
     private readonly HashSet<TilePoint> _tried = new();

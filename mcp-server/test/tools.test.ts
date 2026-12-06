@@ -792,12 +792,15 @@ describe("registerTools", () => {
       expect((await call(client, "chest_deposit", { item: "Wood", count: 50 })).isError).toBeFalsy();
       expect((await call(client, "chest_deposit", { all: true })).isError).toBeFalsy();
       expect((await call(client, "chest_deposit", { quick_stack: true })).isError).toBeFalsy();
-      for (const args of [{}, { item: "Wood", all: true }, { all: true, quick_stack: true }, { all: true, count: 3 }]) {
+      expect((await call(client, "chest_deposit", { items: ["Gel", { name: "Wood", count: 5 }] })).isError).toBeFalsy();
+      for (const args of [{}, { item: "Wood", all: true }, { all: true, quick_stack: true }, { all: true, count: 3 },
+        { items: ["Wood"], all: true }]) {
         const res = await call(client, "chest_deposit", args);
         expect(res.isError).toBe(true);
         expect(res.content[0].text).toMatch(/^bad_params:/);
       }
-      expect(conn.calls.map((c) => c.params)).toEqual([{ item: "Wood", count: 50 }, { all: true }, { quick_stack: true }]);
+      expect(conn.calls.map((c) => c.params)).toEqual([{ item: "Wood", count: 50 }, { all: true }, { quick_stack: true },
+        { items: ["Gel", { name: "Wood", count: 5 }] }]);
     });
 
     it("chest_withdraw takes item or all, and passes mod errors through", async () => {

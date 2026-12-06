@@ -1,0 +1,91 @@
+{
+ "name": "fish: Apprentice Bait and a Buggy in the pack: both count as bait",
+ "anchor": {
+  "dx": 620
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -15,
+    "x2": 35,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 5,
+    "x2": 30,
+    "y2": 7,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 5,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 26,
+    "y1": 0,
+    "x2": 30,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "x2": 25,
+    "y2": 4,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood Fishing Pole"
+   },
+   {
+    "name": "Dirt Block",
+    "count": 5
+   },
+   {
+    "name": "Apprentice Bait",
+    "count": 1
+   },
+   {
+    "name": "Buggy",
+    "count": 1
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 3,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "fish",
+   "params": {
+    "max_seconds": 120,
+    "max_catches": 1
+   },
+   "timeout_s": 660
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "result": {
+   "total": ">=1"
+  }
+ },
+ "why": "instance 0: fish said 0 bait left with Apprentice Bait and a Buggy in the pack"
+}

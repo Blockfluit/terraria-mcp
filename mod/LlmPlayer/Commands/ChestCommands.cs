@@ -127,7 +127,8 @@ public static class ChestCommands
     }
 
     /// <summary>
-    /// chest_deposit {item, count?} | {all: true} | {quick_stack: true}; chest_withdraw {item, count?} | {items: [...]} | {all: true}.
+    /// chest_deposit {item, count?} | {items: [name | {name, count}]} | {all: true} | {quick_stack: true};
+    /// chest_withdraw {item, count?} | {items: [...]} | {all: true}.
     /// Returns {moved: [{name, count}], chest: {x, y, name}, items: [{slot, name, stack}]} (moved counts are what left
     /// the inventory for a deposit, what arrived for a withdrawal).
     /// </summary>
@@ -136,14 +137,15 @@ public static class ChestCommands
         var pl = Main.LocalPlayer;
         var items = ChestAccess.OpenItems(pl) ?? throw new CommandError(ErrorCodes.BadParams, "no chest is open (use open_chest first)");
         bool all = Params.Bool(p, "all", false), quick = deposit && Params.Bool(p, "quick_stack", false);
-        // chest_withdraw {items: [...]}: several items in one call (seen in play: a run_plan step listed them and was refused).
-        var list = !deposit && Params.Has(p, "items")
-            ? p.GetProperty("items").EnumerateArray().Select(e => e.GetString() ?? "").Where(s => s.Trim().Length > 0).ToList()
+        // items: [...]: several items in one call, each a name (all of it) or {name, count} (seen in play: a run_plan
+        // step listed them and was refused; depositing a haul took one call per item).
+        var list = Params.Has(p, "items")
+            ? p.GetProperty("items").EnumerateArray().Select(ListEntry).Where(q => q.Query.Trim().Length > 0).ToList()
             : null;
         if (list is { Count: 0 }) throw new CommandError(ErrorCodes.BadParams, "items must name at least one item");
         bool hasItem = Params.Has(p, "item");
         if ((all ? 1 : 0) + (quick ? 1 : 0) + (hasItem ? 1 : 0) + (list != null ? 1 : 0) != 1)
-            throw new CommandError(ErrorCodes.BadParams, deposit ? "give exactly one of item, all: true or quick_stack: true" : "give exactly one of item, items or all: true");
+            throw new CommandError(ErrorCodes.BadParams, deposit ? "give exactly one of item, items, all: true or quick_stack: true" : "give exactly one of item, items or all: true");
         int? count = null;
         if (Params.Has(p, "count"))
         {
@@ -151,28 +153,22 @@ public static class ChestCommands
             count = Params.Int(p, "count");
             if (count < 1) throw new CommandError(ErrorCodes.BadParams, "count must be at least 1");
         }
+        var queries = hasItem ? new List<(string Query, int? Count)> { (Params.String(p, "item"), count) } : list;
 
         var before = ChestAccess.Snapshot(items);
         var invBefore = deposit ? InventoryCounts(pl) : null;
-        string? query0 = hasItem ? Params.String(p, "item") : null;
         var missing = new List<string>();
-        if (list != null)
+        if (queries != null)
         {
-            foreach (var q in list)
+            foreach (var (q, n) in queries)
             {
-                ChestAccess.WithdrawItem(pl, items, q, null, out string? error);
+                string? error;
+                if (deposit) ChestAccess.DepositItem(pl, q, n, out error);
+                else ChestAccess.WithdrawItem(pl, items, q, n, out error);
                 if (error != null) missing.Add(error);
             }
-            if (missing.Count == list.Count)
+            if (missing.Count == queries.Count)
                 throw new CommandError(missing.All(m => m.StartsWith("no '")) ? ErrorCodes.MissingItem : ErrorCodes.BadParams, string.Join("; ", missing));
-        }
-        else if (hasItem)
-        {
-            string query = Params.String(p, "item");
-            string? error;
-            if (deposit) ChestAccess.DepositItem(pl, query, count, out error);
-            else ChestAccess.WithdrawItem(pl, items, query, count, out error);
-            if (error != null) throw new CommandError(error.StartsWith("no '") ? ErrorCodes.MissingItem : ErrorCodes.BadParams, error);
         }
         else if (deposit)
         {
@@ -194,14 +190,16 @@ public static class ChestCommands
         var notMoved = new List<ItemDelta>();
         if (deposit && free == 0)
         {
-            var invAfter = InventoryCounts(pl, hasItem ? 0 : 10);
-            if (hasItem)
+            var invAfter = InventoryCounts(pl, queries != null ? 0 : 10);
+            if (queries != null)
             {
                 foreach (var (name, had) in invBefore!)
                 {
                     int left = invAfter.GetValueOrDefault(name);
-                    if (left == 0 || !InteractMath.MatchAll(new Core.Observe.ItemName?[] { new(name, name) }, query0!).Any()) continue;
-                    int want = count is { } c ? Math.Min(c, had) : had;
+                    if (left == 0) continue;
+                    var q = queries.FirstOrDefault(q => InteractMath.MatchAll(new Core.Observe.ItemName?[] { new(name, name) }, q.Query).Any());
+                    if (q.Query == null) continue;
+                    int want = q.Count is { } c ? Math.Min(c, had) : had;
                     int miss = want - (had - left);
                     if (miss > 0) notMoved.Add(new ItemDelta(name, miss));
                 }
@@ -218,6 +216,19 @@ public static class ChestCommands
             Note = notMoved.Count > 0 ? "the container is full: notMoved didn't fit (only stacks it already holds take more)" : null,
             Items = after,
         };
+    }
+
+    /// <summary>One items entry: "Wood" (all of it) or {name, count}.</summary>
+    private static (string Query, int? Count) ListEntry(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.String) return (e.GetString() ?? "", null);
+        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String)
+            throw new CommandError(ErrorCodes.BadParams, "each items entry is a name or {name, count}");
+        int? c = null;
+        if (e.TryGetProperty("count", out var ce))
+            c = ce.ValueKind == JsonValueKind.Number && ce.TryGetInt32(out int v) ? v : 0;
+        if (c < 1) throw new CommandError(ErrorCodes.BadParams, "items count must be at least 1");
+        return (n.GetString()!, c);
     }
 
     /// <summary>Depositable inventory items by name from slot <paramref name="from"/> to 49 (favorites, coin/ammo slots and the item in use left out).</summary>

@@ -356,7 +356,7 @@ public static class Crafting
                 + $"and 3 up/down of the player's centre{NearestStations(p, stations)}");
         var missing = RecipeMath.Missing(Ingredients(p, r));
         if (missing.Count > 0)
-            return new CommandError(ErrorCodes.MissingItem, $"{r.createItem.Name} needs {RecipeMath.Describe(missing)}");
+            return new CommandError(ErrorCodes.MissingItem, $"{r.createItem.Name} needs {RecipeMath.Describe(missing)}{PlainOnlyNote(p, r)}");
         return new CommandError(ErrorCodes.MissingItem, $"{r.createItem.Name} can't be crafted right now (a mod or hidden condition blocks it)");
     }
 
@@ -447,6 +447,24 @@ public static class Crafting
         };
         Add(open, open?.Length ?? 0);
         return owned;
+    }
+
+    /// <summary>" (this recipe takes Wood itself: your Ebonwood doesn't count, as in vanilla)" for an ingredient the recipe
+    /// doesn't accept a group for while the player holds other members of a group it belongs to. Seen in play: Wood Fishing
+    /// Pole "needs Wood x8" with 86 Ebonwood in the pack read like a bug; vanilla's own recipe takes plain Wood only.</summary>
+    private static string PlainOnlyNote(Player p, Recipe r)
+    {
+        var owned = OwnedItems(p);
+        var notes = new List<string>();
+        foreach (var req in r.requiredItem)
+        {
+            if (req.IsAir || IngredientName(r, req) != req.Name) continue; // group ingredients ("Any Wood") take every member
+            var others = RecipeGroup.recipeGroups.Values.Where(g => g.ContainsItem(req.type))
+                .SelectMany(g => g.ValidItems).Where(t => t != req.type && owned.ContainsKey(t)).Distinct()
+                .Select(t => Lang.GetItemNameValue(t)).ToList();
+            if (others.Count > 0) notes.Add($"{req.Name} itself: your {string.Join(", ", others)} doesn't count");
+        }
+        return notes.Count > 0 ? $" (this recipe takes {string.Join("; ", notes)}, as in vanilla)" : "";
     }
 
     private static string IngredientName(Recipe r, Item req)

@@ -80,7 +80,7 @@ public sealed class FishTask : IGameTask<GameCtx>
                 if (Total >= _maxCatches) return Done(GameTaskStatus.Succeeded, $"caught {_maxCatches}");
                 if (Main.GameUpdateCount >= _end) return Done(GameTaskStatus.Succeeded, "time is up");
                 if (BaitCount(p) == 0) return Done(Total > 0 ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, "out of bait");
-                if (!FreeSlot(p)) return Done(Total > 0 ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, "inventory full");
+                if (!FreeSlot(p)) return Done(Total > 0 ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, FullReason(p));
                 if (!_lease.HoldItem(p, _rod)) { Progress = "taking out the rod"; _ticks = 0; break; }
                 if (p.itemAnimation > 0 || p.itemTime > 0) break;
                 if (_ticks > CastTimeoutTicks) return Done(GameTaskStatus.Failed, "the game didn't cast the rod");
@@ -164,6 +164,12 @@ public sealed class FishTask : IGameTask<GameCtx>
         for (int i = 0; i < 50; i++) if (!p.inventory[i].IsAir && p.inventory[i].bait > 0) return i;
         return -1;
     }
+
+    /// <summary>"inventory full (cheapest stacks: Bass 12 (…), …)": seen in play, the pack filled with junk fish and the
+    /// bare "inventory full" left the LLM guessing what to free.</summary>
+    private static string FullReason(Player p) =>
+        $"inventory full (cheapest stacks: {string.Join(", ", Core.Inventory.FullInventory.Cheapest(LlmPlayer.Inventory.InventorySpace.SlotsOf(p)))}; "
+        + "drop_item {item, trash: true} or sell them, or set_reflexes trash_when_full with the junk fish to keep 5 slots free while fishing)";
 
     private static bool FreeSlot(Player p)
     {

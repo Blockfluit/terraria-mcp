@@ -142,13 +142,16 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 
 ## Fishing bait
 - Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
+- The Wood Fishing Pole takes plain Wood (vanilla: Ebonwood, Pearlwood etc. don't count); "Any Iron Bar" style
+  ingredients take every member. Junk catches (Bass, Tin Can, Old Shoe…) fill the pack: put them on
+  set_reflexes trash_when_full before a long fishing run, and bank catches with one `chest_deposit {items: [...]}`.
 - Don't wander looking for bait critters: outside a town only ~1 in 15 surface spawns is a critter (the rest are
   slimes), and they appear 60-85 tiles off-screen. Measured: 6 game-minutes standing on open grass by day, far from
   town: 0 Grasshoppers/Worms/Butterflies (a few Stinkbugs after 1 PM). Our town is a Graveyard: its spawns are mostly
   zombies/ghosts, and its critters are Maggots (bait 22) and Ravens.
 - Make them instead: cutting plants releases bait (vanilla `KillTile_DropBait`). `find {category:"bait_plant"}` lists
   patches ("14 bait plants x 2700-2719 (Tall Grass 10, Grass 4)"; get_map shows them as `"`), then
-  `cut_plants {x1, y1, x2, y2, count}` over the patch (a few rows tall, up to 4000 tiles): it cuts only plants (never
+  `cut_plants {x1, y1, x2, y2, count}` over the patch (a few rows tall, up to 12000 tiles): it cuts only plants (never
   blocks, herbs, mushrooms) and catches each bait critter that pops out. Don't use mine_area for this: it digs the
   ground wherever the terrain steps. Free 2-3 slots first (a full pack stops catch: "inventory full").
   Chances per plant: tall grass 1/50 Grasshopper (bait 10) + 1/200 Worm (25); short grass 1/100 + 1/400; jungle plants
