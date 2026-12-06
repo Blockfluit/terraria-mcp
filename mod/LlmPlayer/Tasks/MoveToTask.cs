@@ -64,7 +64,10 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
     /// in the Goblin Army engine scenario move_to with auto-defend on stalled 20+ s at the door, fighting each goblin).
     /// Quick-heal still works.</summary>
     public bool Defend { get; init; } = true;
-    public bool Uninterruptible => !Defend;
+    /// <summary>Inside a Celestial Pillar's zone auto-defend never pauses the walk either (<see cref="PillarRules.WalkUninterruptible"/>);
+    /// passing fire still shoots.</summary>
+    public bool Uninterruptible => PillarRules.WalkUninterruptible(Defend, Main.LocalPlayer is { } lp
+        && (lp.ZoneTowerSolar || lp.ZoneTowerVortex || lp.ZoneTowerNebula || lp.ZoneTowerStardust));
 
     /// <summary>move_to passing_fire (default on): with auto-defend on, a hostile auto-defend would shoot at
     /// (<see cref="Reflexes.PassingTarget"/>) is shot at while walking, on plain walking steps only, without slowing the walk

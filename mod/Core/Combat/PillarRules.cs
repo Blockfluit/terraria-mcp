@@ -122,6 +122,12 @@ public static class PillarRules
             .OrderBy(e => e.Dist > CloseTiles).ThenBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
     }
 
+    /// <summary>May auto-defend pause a walk (move_to) to fight? Not with defend false, and not inside a pillar's zone
+    /// (<paramref name="inPillarZone"/>: the game's own tower-zone flag, its coloured sky): the zone sends enemies
+    /// without end, so the walk never got on (engine 225, shield down, 330-tile walk-in: move_to defend true died on the
+    /// walk in 11 of 12 runs, defend false in 1 of 12).</summary>
+    public static bool WalkUninterruptible(bool defend, bool inPillarZone) => !defend || inPillarZone;
+
     /// <summary>"Solar Pillar shield: 37 kills left" / "Solar Pillar shield down: 12000/20000 life", for progress.</summary>
     public static string Status(Pillar p, int shieldLeft, int life, int lifeMax) =>
         shieldLeft > 0 ? $"{Name(p)} shield: {shieldLeft} kills left (kill its enemies near it)"

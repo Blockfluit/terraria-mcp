@@ -291,6 +291,63 @@ wait_for_task {"timeout_s": 300}
    the whole event; brew or buy more before the Cultist.
 6. **After the fourth:** Moon Lord in 60 s ([moon-lord.md](moon-lord.md)).
 
+## Round 3 (2026-12-07): research, the 2026-12-07 kit, Selenians, walk-in
+
+Real play that day: 14 deaths, 10 at Stardust (Star Cells, Flow Invaders, Milkyway Weavers, Twinkles: life 290 → 37 in
+~10 s with Potion Sickness up), most of the later ones on the **walk-in** (before the attack or within 17 s of it), one
+walking the surface through the Vortex zone (Storm Diver lasers, Alien Hornets).
+
+### What strong players do (1.4.4)
+
+Sources: [Celestial Pillars](https://terraria.wiki.gg/wiki/Celestial_Pillars) (tips),
+[Guide:Lunar Events strategies](https://terraria.wiki.gg/wiki/Lunar_Events_strategies),
+[Star Cell](https://terraria.wiki.gg/wiki/Star_Cell), [Flow Invader](https://terraria.wiki.gg/wiki/Flow_Invader),
+[Selenian](https://terraria.wiki.gg/wiki/Selenian), [Stardust Pillar](https://terraria.wiki.gg/wiki/Stardust_Pillar),
+[practicalgameguide: mostly surviving the pillars](https://practicalgameguide.blogspot.com/2018/03/terraria-mostly-surviving-lunar-pillars.html),
+and the 1.4.4.9 source (tModLoader's `NPC.AI`, decompiled) for the mechanics marked "source".
+
+- **General:** wings, defense potions (Ironskin, Endurance, Lifeforce), Heart Lantern + Campfire, Archery/Wrath; fight
+  near the zone's edge and pull back to heal (the shield count stays); weapons from the first pillar help with the
+  rest; a fragment trail from a kill to the pillar shows the kill counted.
+- **Solar:** stay on the ground (Crawltipedes go for flyers); kill Corites first; Selenians reflect bullets, arrows and
+  darts **only while they spin** (source, `AI_003` type 419: `reflectsProjectiles` is set only in the spin; after
+  landing a Selenian walks ~60 ticks before it can wind up for 6 ticks and lunge at the player's head at 16 px/tick).
+  Rockets are never reflected. A spinning Selenian takes triple damage from what it can't reflect.
+- **Vortex:** Storm Divers first (Nano Bullets confuse them); Alien Queens' goop gives Distorted, which leaves you
+  open to the Divers; kill Larvae before they grow; weave up and down; on the ground the Hornets and Divers reach you
+  less; its enemies and lasers don't pass blocks, so cover works (slowly); a 2×4 tunnel under the pillar.
+- **Nebula:** Brain Sucklers at once (they blind); Evolution Beasts hit grounded players, so stay airborne; Floaters
+  teleport when hit, don't fly straight lines near them; a small sky room blocks the Floater lasers.
+- **Stardust:** keep away from the pillar (its enemies come above it); Star Cells split into 1-4 Mini Star Cells
+  (fewer while many are alive) that grow back; the minis don't count, the regrown ones do (a farm: pop one away from
+  the pillar and let it regrow); splash weapons clear a split; Star Cells **charge only with a clear line to the
+  player** (source: they fall back to wandering without one), so blocks stop them; Flow Invaders hover ~15 tiles
+  above the player, fire their orbiting minions (120 damage each, ~1 every 1.2 s) and throw all left when they die:
+  kill them soon after they come and be ready to dodge their death; Stargazers need a line of sight; 2-block walls
+  stop all but Milkyway Weavers (only their head can be hurt).
+
+### What the engine says with the 2026-12-07 kit
+
+Kit: Beetle Helmet/Shell/Leggings, Harpy Wings (Guarding), Band of Regeneration, Hermes Boots, Cross Necklace, Cloud in
+a Bottle (Warding), Hallowed Repeater + **Unholy Arrows**, 15 Greater Healing, Ironskin/Regeneration/Swiftness/Archery,
+Heart Lamp, Cozy Fire; `attack {target: "pillar", strategy: "auto", heal_below: 0.6}` on the 220 sky floor (variants
+`now Beetle Unholy …` in `gen-pillars-real-kit.py`). 6 lives each; "kills" = shield kills in the life (L1, from a full
+shield), "pillar %" = the pillar's life taken in the life (L2, shield down).
+
+BASELINE_TABLE
+
+**Every life drinks exactly one Greater Healing**: lives last 26-93 s and Potion Sickness lasts 60 s, so a life is
+~500 + 150 life and ends at ~650-900 damage taken. What takes it (hits a life, most first):
+
+| Pillar | Shield up (L1) | Shield down (L2) |
+|---|---|---|
+| Solar | **Selenian contact 7-17** (it was never shot), own Unholy Arrows reflected 3-15, Sroller, Corite, Solar Flare | Sroller, Solar Flare, Drakomire (+ rider), Selenian |
+| Vortex | Storm Diver lasers (6-11, ~450-650 damage), Alien Goop / Queen | Storm Diver lasers (320-730 damage in **15-30 s lives**) |
+| Nebula | Nebula Laser, Piercer, Evolution Beast, Brain Suckler | Nebula Laser, Piercer, Evolution Beast, Sphere |
+| Stardust | Milkyway Weaver, Star Cell, Twinkle, Flow Invader minions | Milkyway Weaver, Star Cell, Stargazer, Flow Invader (lives 25-53 s, the pillar loses only ~14%) |
+
+CHANGES_AND_RESULTS
+
 ## Plan for instance 0 (older kit: Beetle armour, Venus Magnum, Megashark)
 
 Play fair: the pillars' places come from their map icons (`get_state.lunar`). Prepare **before** killing the

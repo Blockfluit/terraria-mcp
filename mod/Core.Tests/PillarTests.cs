@@ -98,4 +98,12 @@ public class PillarTests
         Assert.Null(PillarRules.PickThreat(new[] { new PillarRules.Enemy(5, 5f, true, 100, Reflecting: true) }));
         Assert.True(TargetParts.TryParse("enemies_first", out var tp) && tp == TargetPart.PartsFirst);
     }
+
+    [Fact]
+    public void Walk_InAPillarZoneAutoDefendNeverPausesIt()
+    {
+        Assert.False(PillarRules.WalkUninterruptible(defend: true, inPillarZone: false));
+        Assert.True(PillarRules.WalkUninterruptible(defend: true, inPillarZone: true));
+        Assert.True(PillarRules.WalkUninterruptible(defend: false, inPillarZone: false));
+    }
 }
