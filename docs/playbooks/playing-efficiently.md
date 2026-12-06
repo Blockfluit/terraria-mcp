@@ -156,3 +156,4 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
   spawn inside a valid room (placed background walls; natural walls don't count). Quick-heal firing on the walk-in
   leaves potion sickness for the fight: arrive at full life (Regeneration, or heal before entering the zone).
   After the kill its leftover monsters stay a while: wait them out before collecting fragments and death piles.
+- When a move/mine stalls ("path changed at Jump", "stuck"), log it in the issues file WITH a get_map crop (~30x20) around the spot: the devs can only fix what they can rebuild.
