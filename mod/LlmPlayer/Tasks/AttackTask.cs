@@ -147,6 +147,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     /// <see cref="PickGolemPart"/>.</summary>
     private bool _isGolem;
     private bool _golemEnrageNoted;
+    private int _golemOnRow;
     /// <summary>target "pillar": the Celestial Pillar (its shield first: its enemies are killed until it drops).</summary>
     private readonly (int Id, int Type, uint Since)? _pillar;
     /// <summary>Moon Lord: the core is the target (its death ends the fight); an open eye is aimed at first
@@ -748,6 +749,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
         _weapon = _loadout.Tick(p, npc.defense);
         if (_weapon is not { } w) return Finish(ctx, GameTaskStatus.Failed, _loadout.StopReason ?? "no usable weapon (out of ammo or mana?)");
+        if (_isGolem && (_golemOnRow = GolemRules.OnRowCount(_golemOnRow, npc.velocity.Y == 0f, OnPlatform(npc))) >= GolemRules.OnRowTicks)
+            return Finish(ctx, GameTaskStatus.Failed, GolemRules.OnRowReason);
         var strategy = Strategies.Effective(_loadout.Strategy, w.Style);
         UpdateStats(p, w, strategy);
 
@@ -1548,6 +1551,16 @@ public sealed class AttackTask : IGameTask<GameCtx>
             }
         }
         return CultistRules.Phase(ritual, decoys, dragon, visions, lights);
+    }
+
+    /// <summary>A platform under the NPC's feet (its middle or either quarter column).</summary>
+    private static bool OnPlatform(NPC n)
+    {
+        int y = (int)(n.Bottom.Y / 16f);
+        foreach (float f in new[] { 0.25f, 0.5f, 0.75f })
+            if (Main.tile[(int)((n.position.X + n.width * f) / 16f), y] is { HasTile: true } t && TileID.Sets.Platforms[t.TileType])
+                return true;
+        return false;
     }
 
     /// <summary>Golem progress: the head's life (the body can't be hurt until it is down) and the enrage warning.</summary>

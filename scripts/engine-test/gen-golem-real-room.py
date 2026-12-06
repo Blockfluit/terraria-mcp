@@ -80,6 +80,18 @@ def plan_steps():
     return pre + [{"method": "run_plan", "params": {"steps": plan}, "run_s": 600, "stop_when_done": True}]
 
 
+def reset_plan_steps():
+    """R5 + twice the on-row reset (attack ends when Golem stands on the row: floor, 2 s, back up, attack again)."""
+    s = plan_steps()
+    plan = s[-1]["params"]["steps"]
+    attack = plan[-1] | {"on_fail": "skip"}
+    reset = [{"method": "set_reflexes", "params": {"auto_defend": False}}, {"method": "move_to", "params": {"x": 44, "y": -1}},
+             {"method": "wait", "params": {"seconds": 2}}, {"method": "move_to", "params": {"x": 48, "y": -ROW - 1}},
+             {"method": "set_reflexes", "params": {"auto_defend": True}}]
+    s[-1]["params"]["steps"] = plan[:-1] + [attack] + reset + [attack] + reset + [plan[-1]]
+    return s
+
+
 REAL = {"auto_defend": True, "quick_heal_threshold": 0.6, "emergency_item": "Magic Mirror", "emergency_below": 0.3}
 FIGHT = REAL | {"emergency_item": ""}
 VARIANTS = [
@@ -99,6 +111,8 @@ VARIANTS = [
     ("(R4) R2 with the Magic Mirror at 0.3 kept", steps(climb=(48, -ROW - 1), reflexes=REAL, settle=2,
                                                        arena={"x1": 22, "x2": W - 3})),
     ("(R5) R2 sent as the player will: one run_plan from the summon to the attack", plan_steps()),
+    # 2026-12-06 instance 0 lost 3 of 4 with Golem up on the row (body hits); attack now ends then (GolemRules.OnRowTicks).
+    ("(R6) R5 + the on-row reset twice (floor, 2 s, back up, attack again)", reset_plan_steps()),
     ("(R3) R1 with the Magic Mirror at 0.3 kept", steps(climb=(48, -ROW - 1), reflexes=REAL, arena={"x1": 22, "x2": W - 3})),
 ]
 

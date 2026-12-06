@@ -103,4 +103,14 @@ public class GolemTests
         Assert.Throws<CommandError>(() => DevSetup.ParseTiles(J("""{"place_tiles":[{"x1":0,"y1":0,"tile":"Traps","dir":"up"}]}""")));
         Assert.Throws<CommandError>(() => DevSetup.ParseTiles(J("""{"place_tiles":[{"x1":0,"y1":0,"wire":false}]}""")));
     }
+
+    [Fact]
+    public void OnRow_CountsOnlyWhileTheBodyStandsOnAPlatform()
+    {
+        int n = 0;
+        for (int i = 0; i < GolemRules.OnRowTicks; i++) n = GolemRules.OnRowCount(n, true, true);
+        Assert.Equal(GolemRules.OnRowTicks, n);
+        Assert.Equal(0, GolemRules.OnRowCount(n, false, true));  // mid-jump
+        Assert.Equal(0, GolemRules.OnRowCount(n, true, false));  // on the brick floor
+    }
 }

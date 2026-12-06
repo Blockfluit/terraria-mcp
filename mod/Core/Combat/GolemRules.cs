@@ -66,6 +66,20 @@ public static class GolemRules
     public const string EnragedNote =
         ", GOLEM ENRAGED: you are outside the Underground Jungle (it jumps faster): fight in the temple's altar room";
 
+    /// <summary>Golem's body standing on a platform row (the arena row: the temple floor is brick) this long ends the
+    /// attack: up there its fists and body kill the player in ~30-60 s (engine 218, ROW: 0 of 12; instance 0 2026-12-06:
+    /// 3 deaths, 150-330 body damage each); dropping to the floor, letting it follow and land, then flying back up won
+    /// (ROWRESET: 4 of 4). It gets up when solid blocks cut its sight of the player (it then leaps through blocks).</summary>
+    public const int OnRowTicks = 45;
+
+    public const string OnRowReason = "Golem is standing on your platform row (it leaps up through solid blocks that cut its "
+        + "line of sight to you: clear blocks between the floor and the row): drop to the floor (move_to the floor), wait 2 s "
+        + "after it lands there, fly back up onto the row and attack again";
+
+    /// <summary>Ticks the body has stood on a platform (feeds <see cref="OnRowTicks"/>): grounded on one counts up, anything
+    /// else resets.</summary>
+    public static int OnRowCount(int ticks, bool grounded, bool platformUnder) => grounded && platformUnder ? ticks + 1 : 0;
+
     /// <summary>"head 80%" / "head down, body 60%": where the fight stands, for progress.</summary>
     public static string Phase(int headLife, int headLifeMax, bool headAlive, int bodyLife, int bodyLifeMax) =>
         headAlive && headLifeMax > 0
