@@ -225,6 +225,57 @@ the honey share of the gain is optimistic. Minions (Stardust Dragon Staff, 18 St
 kite over 100 tiles can't reach her) weren't measured. The first Moon Lord of instance 0 came in town and is not
 in the bench (spawns off here).
 
+## Strategy at fixed gear (2026-12)
+
+**Verdict: it is the gear. With the e3 kit (no Beetle armour: Chlorophyte ranged set, Vortex Beater + Chlorophyte
+Bullets, full buffs, Super Healing, platform floor + Honey) every attack call won 2-3 of 10 and died at 90-125 s;
+no strategy got near Beetle armour's 10 of 10 (f1). Keep the f1 call (Beetle armour, `kite` 24, `hands_first`).**
+Measured 2026-12-06 in test instance 3 with `scripts/engine-test/gen-moonlord-real-kit.py` →
+`223-moon-lord-strategy.json` (same scene as above; only the attack call changes). Damage taken per source from
+`dev_status.god.damageBy` (new: BENCH `[damage by: ...]`).
+
+| Row | Call (e3 kit unless b) | Wins | Moon Lord dealt (median, range) | Life s (median, deaths) | Damage taken / hits | Potions | Damage taken by source |
+|---|---|---|---|---|---|---|---|
+| S0 | kite 24 hands_first (the old call) | 2/10 | 85% (78-108) | 100 | 1215 / 36 | 1.4 | Deathray 30%, Phantasmal Eye 27%, Sphere 24%, Bolt 14%, True Eye 3% |
+| S1 | kite 24, head first (`target_part` omitted) | 2/10 | 106% (75-110) | 124 | 1377 / 42 | 1.9 | Eye 29%, Sphere 28%, Deathray 26%, Bolt 13%, True Eye 1% |
+| S2 | flee_and_shoot 24 | 3/10 | 102% (74-108) | 117 | 1330 / 40 | 1.7 | Eye 29%, Deathray 27%, Sphere 26%, Bolt 13%, True Eye 3% |
+| S3 | fly_kite 24 | 2/10 | 92% (79-108) | 110 | 1300 / 39 | 1.7 | Deathray 31%, Eye 30%, Sphere 20%, Bolt 13%, True Eye 2% |
+| S4 | kite 16 (5 runs) | 2/5 | 79% (74-108) | 89 | 1213 / 35 | 1.4 | Eye 31%, Deathray 31%, Sphere 21%, Bolt 12%, True Eye 3% |
+| B0 | b kit (Hallowed Repeater, Greater Healing, stone), kite 24 hands_first | 0/10 | 30% (19-34) | 120 | 1061 / 35 | 1.7 | Deathray 34%, Eye 29%, Sphere 19%, Bolt 16% |
+| B1 | b kit, kite 24 head first | 0/10 | 30% (17-43) | 119 | 1047 / 35 | 1.7 | Deathray 33%, Eye 29%, Sphere 20%, Bolt 16% |
+(Clots that reach the mouth heal it, so "dealt" passes 100% without a kill. The same S0 call measured 1 of 10 and 74%
+as e3 above: about ±10 points and ±1 win is noise at 10 runs.)
+
+**What the numbers say:**
+
+- **The b anchor** (no fragments) lived 120 s and dealt 30% either way, short of a win by a factor of three (row b above
+  measured 18% and 89 s on an older build); with the Repeater no call comes close.
+- **No call changes the outcome.** Head first (the wiki's advice: the head's eye fires the Deathray and the leeches)
+  lived ~25 s longer and dealt the most; flee_and_shoot won 3. Both are within noise of the old call. kite 40, hold
+  and no projectile dodging (rows S5-S7 in the generator) weren't run: the first five rows were all the same.
+- **Where the damage comes from (S0, every row alike):** the Phantasmal Deathray ~30%, Phantasmal Eyes ~27%,
+  Spheres ~24%, Bolts ~14%, True Eyes ~3%, Moon Leech Clots and contact 0 (the Moon Lord's body does no contact
+  damage). Of the shots that came within 4 tiles, 42% of the Eyes, 43% of the Spheres and 32% of the Bolts hit; **every
+  Deathray that came near hit** (223 hits from 211 near beams over 45 runs, ~90 life each).
+- **Tried and reverted: outrunning the Deathray.** A beam sweeping toward the player was run from at full speed the way it
+  sweeps (`BeamThreat.RunDir`, left out of evasion while running): the beams still hit 22 of 20 near (4 runs, no
+  gain). The Moon Lord keeps the player under its head and moves with the player, so a horizontal run doesn't get out
+  of the sweep. The wiki's dodges are vertical: stay close to the head (the sweep is slow near its origin) and fly up
+  around or over it; Harpy Wings' flight time may not be enough. That is the next thing to try for the Deathray.
+
+**Research (Terraria wiki [Moon Lord](https://terraria.wiki.gg/wiki/Moon_Lord) and
+[Guide:Moon Lord strategies](https://terraria.wiki.gg/wiki/Guide:Moon_Lord_strategies), 1.4.4):**
+
+1. Kill the head's eye first (no more Deathray or leeches): S1, no win gain, a little longer life.
+2. Keep moving on a long skybridge (700-1000 platforms), heal from Honey + Campfire + Heart Lantern: S2 and the e-rows.
+3. Deathray: it starts 60° off the player and sweeps 120° in 3 s; dodge by flying over the head or staying close to it
+   and moving around it (slow near the origin); a solid roof under the head blocks it only partly. Not in the tool yet.
+4. Hand attacks: Spheres aimed at a player 0-22 tiles above the hand go diagonally down instead; Phantasmal Eyes dive
+   only while homing and ignore a player straight above them. Staying high above the hands should cut both (~50% of
+   the damage); fly_kite (S3) hovers only 7-13 tiles up and didn't. Untested: a platform row 20+ tiles above the floor.
+5. Bolts aim 0.33 s ahead and lock 1.18 s before: a sudden change of speed or direction dodges them.
+   Mobility (Master Ninja Gear's dash, faster wings, a minecart track) and Star Veil are the wiki's cheap survival items.
+
 ## Plan for instance 0
 
 1. **After the pillars:** Moon Lord comes 60 s after the fourth ("Impending doom approaches...": `get_state.lunar.moonLordCountdownS`).
