@@ -44,6 +44,8 @@ def attack(**extra):
 
 
 BEETLE = ["Beetle Helmet", "Beetle Shell", "Beetle Leggings"] + WEAR[3:]  # Turtle armour + Beetle Husks (Golem)
+SCALE = ["Beetle Helmet", "Beetle Scale Mail", "Beetle Leggings"] + WEAR[3:]  # what instance 0 crafted (Beetle Might: melee)
+SCALE_CH = ["Chlorophyte Helmet", "Beetle Scale Mail", "Beetle Leggings"] + WEAR[3:]  # no set bonus either way
 TURTLE = ["Turtle Helmet", "Turtle Scale Mail", "Turtle Leggings"] + WEAR[3:]
 
 
@@ -70,6 +72,8 @@ ROWS = [
         arena={"x1": -50, "x2": 50}, **VB),
     row("f1 e3 in Beetle armour (Shell)", FULL_BUFFS + HONEY, SUPER, tile="Platforms", wear=BEETLE, **VB),
     row("f2 f1 in a 100-wide arena", FULL_BUFFS + HONEY, SUPER, tile="Platforms", wear=BEETLE, arena={"x1": -50, "x2": 50}, **VB),
+    row("f3 f1 with Beetle Scale Mail instead of the Shell", FULL_BUFFS + HONEY, SUPER, tile="Platforms", wear=SCALE, **VB),
+    row("f4 f3 with the Chlorophyte Helmet (ranged)", FULL_BUFFS + HONEY, SUPER, tile="Platforms", wear=SCALE_CH, **VB),
     row("g1 a (real kit as is) in Beetle armour", wear=BEETLE),
     row("g2 b in Beetle armour (Repeater, no fragments)", FULL_BUFFS, GREATER, wear=BEETLE),
     row("g3 c1 in Beetle armour (stone, Greater Healing)", FULL_BUFFS, GREATER, wear=BEETLE, **VB),

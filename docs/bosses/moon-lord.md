@@ -149,6 +149,9 @@ opened the core.
 | e5 | e3 in a 100-wide arena | 0 | 81% (62-96) | 8 | 103 | 1.3 |
 | **f1** | **e3 in Beetle armour** | **10** | kill | 10 | **244 (kill)** | 2.9 |
 | f2 | f1 in a 100-wide arena | **10** | kill | 10 | 244 (kill) | 3.0 |
+| f1′ | f1 again (same-build control for f3/f4, 5 runs) | **5 of 5** | kill | 5 | 245 (kill; 379 life left) | 2.4 |
+| f3 | f1 with Beetle **Scale Mail** instead of the Shell | 1 | 94% (72-kill) | 9 | 192 | 2.4 |
+| f4 | f3 with the Chlorophyte Helmet (ranged) instead of the Beetle Helmet | 0 | 87% (80-111) | 10 | 151 | 2.1 |
 | g1 | a (real kit as is) in Beetle armour | 0 | 5% (3-6) | 0 | 118 | 2.0 |
 | g2 | b in Beetle armour (Repeater, no fragments) | 0 | ~100% (18-100, clots heal) | 4 | 729 | 10.5 |
 | g3 | c1 in Beetle armour (stone, Greater Healing, no Honey) | 1 | 84% (71-100) | 8 | 248 | 3.0 |
@@ -172,6 +175,12 @@ opened the core.
   Beetle + Vortex Beater each one adds wins: 1 of 10 bare (g3), Super Healing 4, platforms 5, Honey 7, platforms +
   Honey 9, all three 10 (f1, f2). Turtle armour (no Beetle Husks yet) is close to Beetle on stone (80% against 84%
   a life) but didn't win.
+- **It has to be the Beetle Shell, not the Scale Mail** (measured 2026-12-06, instance 3, same build: Shell 5 of 5,
+  Scale Mail 1 of 10). The Scale Mail's set bonus (Beetle Might) is melee only, so it is just armour, and the Shell's
+  Beetle Endurance is what keeps a hit small: ~20 a hit in the Shell, ~28 in the Scale Mail, ~31 with the Chlorophyte
+  Helmet on top (f4: more ranged damage, but dead sooner). A kill takes ~245 s; in the Scale Mail the bot lives
+  ~190 s and gets the Moon Lord to ~94%. The Shell costs another Turtle Scale Mail (24 Chlorophyte Bars + Turtle
+  Shell) + 8 Beetle Husks.
 - **The fished buffs** (Endurance, Lifeforce, Wrath, Rage) and Archery matter: without them e3 dropped from 74% to
   57% a life and f1 from 10 wins to 3 (h3).
 - **Arena width:** 100 wide (Heart Lantern and Campfire range) is as good as 400 (f2 = f1).
@@ -197,7 +206,8 @@ Super Healing = 35 Vortex; ~30 Nebula/Stardust make 2 Sigils or 1 Sigil + 20-ish
 
 1. **Before the next Cultist** (the pillars start at once when it dies):
    - Beetle armour: 3 Turtle Shells (Giant Tortoises, Underground Jungle) + 54 Chlorophyte Bars → Turtle armour; 18
-     Beetle Husks (Golem: summon it again with a Lihzahrd Power Cell) → Beetle Helmet, Shell, Leggings.
+     Beetle Husks (Golem: summon it again with a Lihzahrd Power Cell) → Beetle Helmet, **Shell** (not the
+     Scale Mail: f3), Leggings.
    - 3000 Chlorophyte Bullets (~900 a fight; Musket Balls + Chlorophyte Bars), 30+ Greater Healing Potions, the buff potions (Endurance, Lifeforce, Wrath, Rage need fishing/herbs), a Heart Lantern, a
      Campfire, a Honey source (Honey Bucket from a hive pool).
 2. **Pillar cycle:** as in [lunar-pillars.md](lunar-pillars.md). Pick up every fragment stack right after each pillar
