@@ -81,4 +81,15 @@ public class FullInventoryTests
         var many = Enumerable.Range(0, 6).Select(i => new LeftItem("Gold Ore", 3, i, 0)).ToList();
         Assert.Contains("(+2 more)", FullInventory.Note(many, Array.Empty<string>())!);
     }
+
+    [Fact]
+    public void ChooseKeepFree_BelowFiveFree_LargestListedStack_NeverUnlisted()
+    {
+        Assert.Equal(12, FullInventory.ChooseKeepFree(Inv(), Junk, 4));             // was only at < 2 free
+        Assert.Equal(-1, FullInventory.ChooseKeepFree(Inv(), Junk, FullInventory.KeepFree));
+        Assert.Equal(13, FullInventory.ChooseKeepFree(Inv(), new[] { "Ebonstone Block" }, 0)); // not the favorited 15
+        Assert.Equal(-1, FullInventory.ChooseKeepFree(Inv(), Array.Empty<string>(), 0));
+        Assert.Equal(-1, FullInventory.ChooseKeepFree(Inv(), new[] { "Gel" }, 0));   // nothing listed carried: Gold Ore stays
+        Assert.Equal(5, DigJunk.KeepFree);
+    }
 }

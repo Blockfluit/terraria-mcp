@@ -195,6 +195,9 @@ export function check(expect = {}, seen) {
     const got = slotItem(inventory, Number(slot));
     if ((got ?? null) !== want) f.push(`slot ${slot}: ${got ?? "empty"}, expected ${want ?? "empty"}`);
   }
+  // free_slots: comparison on get_inventory's freeSlots (empty main slots 0-49), e.g. ">=5".
+  if (expect.free_slots !== undefined && !compare(expect.free_slots, inventory?.freeSlots))
+    f.push(`free slots ${inventory?.freeSlots}, expected ${expect.free_slots}`);
   for (const [name, spec] of Object.entries(expect.inventory ?? {})) {
     const n = countItem(inventory, name);
     if (!compare(spec, n)) f.push(`inventory ${name}: ${n}, expected ${spec}`);

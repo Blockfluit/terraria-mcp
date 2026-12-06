@@ -45,7 +45,7 @@ public static class DigJunk
     }
 
     /// <summary>Free slots a digging task with ignore_junk keeps for drops worth having.</summary>
-    public const int KeepFree = 2;
+    public const int KeepFree = FullInventory.KeepFree;
 
     /// <summary>Dug junk must not keep a new slot (it is trashed, or not fetched): ignore_junk, at most <see cref="KeepFree"/>
     /// slots left and it doesn't stack onto a stack already carried (that one keeps growing, so a reserve of Stone, Mud…

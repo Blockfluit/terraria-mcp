@@ -1,0 +1,325 @@
+{
+ "name": "6 free slots, auto-pickup walking over 8 piles of listed junk then a Gold Bar: listed junk is trashed so 5 slots stay free, the Gold Bar is taken",
+ "why": "real play: trash_when_full only acted at 2 free slots, so mining trips kept the pack at 2-3 free and the player trashed by hand; listed junk must not eat the slots loot needs (FullInventory.KeepFree)",
+ "anchor": {
+  "dx": 3900
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -30,
+    "x2": 40,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 38,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 2,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Iron Pickaxe"
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   },
+   {
+    "name": "Wood",
+    "count": 10
+   }
+  ],
+  "life": 300,
+  "life_max": 300,
+  "clear_buffs": true,
+  "time": "noon",
+  "drop_items": [
+   {
+    "name": "Mud Block",
+    "count": 30,
+    "x": 5,
+    "y": -1
+   },
+   {
+    "name": "Gel",
+    "count": 30,
+    "x": 7,
+    "y": -1
+   },
+   {
+    "name": "Tungsten Ore",
+    "count": 30,
+    "x": 9,
+    "y": -1
+   },
+   {
+    "name": "Silt Block",
+    "count": 30,
+    "x": 11,
+    "y": -1
+   },
+   {
+    "name": "Ash Block",
+    "count": 30,
+    "x": 13,
+    "y": -1
+   },
+   {
+    "name": "Sand Block",
+    "count": 30,
+    "x": 15,
+    "y": -1
+   },
+   {
+    "name": "Clay Block",
+    "count": 30,
+    "x": 17,
+    "y": -1
+   },
+   {
+    "name": "Cobweb",
+    "count": 30,
+    "x": 19,
+    "y": -1
+   },
+   {
+    "name": "Gold Bar",
+    "count": 3,
+    "x": 21,
+    "y": -1
+   }
+  ]
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Wood",
+      "count": 10
+     },
+     {
+      "name": "Wood",
+      "count": 10
+     },
+     {
+      "name": "Wood",
+      "count": 10
+     },
+     {
+      "name": "Wood",
+      "count": 10
+     }
+    ]
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "trash_when_full": [
+     "Mud Block",
+     "Gel",
+     "Tungsten Ore",
+     "Silt Block",
+     "Ash Block",
+     "Sand Block",
+     "Clay Block",
+     "Cobweb"
+    ],
+    "auto_pickup": {
+     "enabled": true
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 26,
+    "y": -1
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "trash_when_full": []
+   },
+   "wait": false
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "inventory": {
+   "Gold Bar": 3,
+   "Wood": 430
+  },
+  "free_slots": ">=4",
+  "recent_contains": "to keep 5 inventory slots free"
+ },
+ "print_result": true
+}

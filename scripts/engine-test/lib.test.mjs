@@ -34,6 +34,12 @@ test("check slots: the item in an inventory slot, null = empty", () => {
   assert.deepEqual(check({ slots: { 0: "Stone Block" } }, seen), ["slot 0: Nightmare Pickaxe, expected Stone Block"]);
 });
 
+test("check free_slots: get_inventory's freeSlots", () => {
+  const seen = { report: null, state: {}, inventory: { freeSlots: 4 }, deathsBefore: 0, deathsAfter: 0 };
+  assert.deepEqual(check({ free_slots: ">=4" }, seen), []);
+  assert.deepEqual(check({ free_slots: ">=5" }, seen), ["free slots 4, expected >=5"]);
+});
+
 test("check passes and reports each failure", () => {
   const seen = { report: { name: "move_to", status: "succeeded" }, state: { x: 10, y: 5, life: 80, buffs: ["Water Walking"] }, inventory: {}, deathsBefore: 0, deathsAfter: 0 };
   assert.deepEqual(check({ task: "succeeded", near: { x: 11, y: 5 }, alive: true, buff: "water walking", life_min: 50 }, seen), []);

@@ -93,6 +93,23 @@ public static class FullInventory
         return -1;
     }
 
+    /// <summary>Main slots kept free for real loot (the playbook's "≥5 at all times"): below this, listed junk is trashed
+    /// (<see cref="ChooseKeepFree"/>) and dug junk doesn't take a new slot (<see cref="DigJunk.KeepFree"/>). Seen in play:
+    /// at 2, auto-pickup filled the pack with listed Mud/Gel/Tungsten Ore on long mining trips and the player trashed by hand.</summary>
+    public const int KeepFree = 5;
+
+    /// <summary>The listed stack to trash so <see cref="KeepFree"/> main slots stay free, or -1 (enough free, empty list, no
+    /// listed stack): the largest listed, non-favorited, not-in-use main stack (a full stack takes no more pickups).</summary>
+    public static int ChooseKeepFree(IReadOnlyList<InvSlot> slots, IReadOnlyList<string> trashList, int freeSlots)
+    {
+        if (freeSlots >= KeepFree || trashList.Count == 0) return -1;
+        int best = -1, stack = 0;
+        foreach (var s in slots)
+            if (s.Slot is >= 0 and < MainSlots && !s.Favorited && !s.InUse && s.Stack > stack && Listed(trashList, s.Name))
+                (best, stack) = (s.Slot, s.Stack);
+        return best;
+    }
+
     public const int MaxListed = 4;
 
     /// <summary>The cheapest stacks to free a slot with (for the LLM to choose from): never favorited or in-use slots,
