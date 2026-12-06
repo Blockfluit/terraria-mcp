@@ -24,6 +24,10 @@ public static class MoonLordRules
 
     public static bool IsCore(int type) => type == Core;
 
+    /// <summary>A head or hand whose eye was killed stays active at full life with ai[0] = -2 (engine-measured), so
+    /// progress must not count it as an eye left.</summary>
+    public static bool IsDeadEye(float ai0) => ai0 == -2f;
+
     /// <summary>A piece other than the core (an attack on it means the whole Moon Lord).</summary>
     public static bool IsPiece(int type) => type is Head or Hand or TrueEye;
 

@@ -43,6 +43,9 @@ public class MoonLordTests
         Assert.Contains("2 hand eyes left", s);
         Assert.Contains("core shut", s);
         Assert.Contains("CORE OPEN", MoonLordRules.Phase(0, 45000, false, 0, 0, true, 3));
+        // A killed eye keeps its full life with ai[0] = -2: not an eye left.
+        Assert.True(MoonLordRules.IsDeadEye(-2f));
+        Assert.False(MoonLordRules.IsDeadEye(1f));
     }
 
     [Fact]
