@@ -121,6 +121,46 @@ set_reflexes {"emergency_item": "Magic Mirror", "emergency_below": 0.3}
 
 Round 1 (above) is kept for the numbers; its call sequence is superseded.
 
+**Round 3 (2026-12-06): Golem up on the row.** Instance 0 won 1 of 4 Chlorophyte fights with round 2's calls; the 3
+deaths came at 58-68 s, each with fists 326-423, **Golem body 149-330** and one quick heal then Potion Sickness, and
+the Golem Head 3-7 rows above the player on the row when it died: Golem was standing on the row. Not a regression
+(copy of the room, 8 runs each, current build vs the build before the flight-corner merge deb3704): D 8/8 vs 8/8,
+R5 8/8 vs 8/8, same damage (~1050-1300), fist (~430) and body (0-50) damage. Not the light (R5 without the ceiling
+torches 4/4), not a spike at the take-off (Wooden Spikes at x6454-6455: 4/4, no burn), only partly the buffs (R5
+without Ironskin and Regeneration: 3/4, the death at 157 s to Eye Beams and fists, no body hits). What matches the
+real deaths is Golem on the row:
+
+| Copy of the room, round 2's calls except | Runs | Deaths | Died at | Fist | Body | Potions |
+|---|---|---|---|---|---|---|
+| (ROW) test teleport onto the row right after the summon (Golem lands on the row), both builds | 12 | 12 | 30-55 s | 312-656 | 81-342 | 1 |
+| (R5slab) a 6x2 brick slab just under the row beside the altar (x6444-6449 y1141-1142) | 4 | 4 | 42-62 s | 423-679 | 99-266 | 1 |
+| (ROWRESET) as ROW, then floor, 2 s, back up, attack | 4 | 0 (4 kills, ~199 s) | | 405-554 | 0 | 2-4 |
+
+Golem leaps through blocks onto the player when solid blocks cut its line of sight (wiki), and once up on the
+platform row it stays there. In instance 0 Golem's fists showed up 16 rows above the player right after the summon
+(copy: 27 up, a third of the way down from the ceiling): the real room has something solid lower over the altar
+than the copy. **Before the next fight: `get_map` the room (x6406-6480, y1122-1168) and mine every solid block between
+the floor and the row (platforms are fine) and any block over the altar below the ceiling.**
+
+`attack` now ends (failed, "Golem is standing on your platform row ...") once Golem's body has stood on platforms for
+0.75 s. The calls: round 2's `run_plan`, the attack with `"on_fail": "skip"`, then the reset (twice), so no thinking
+pause leaves the bot under it (R6 in `218-golem-real-room.json`: 4 of 4 kills without blocks; with the slab the
+resets kept 2 of 4 alive but Golem kept leaping up: clear the blocks):
+
+```json
+  {"method": "attack", "params": {...round 2's attack...}, "on_fail": "skip"},
+  {"method": "set_reflexes", "params": {"auto_defend": false}},
+  {"method": "move_to", "params": {"x": 6450, "y": 1167}},
+  {"method": "wait", "params": {"seconds": 2}},
+  {"method": "move_to", "params": {"x": 6454, "y": 1139}},
+  {"method": "set_reflexes", "params": {"auto_defend": true}},
+  {"method": "attack", "params": {...the same...}, "on_fail": "skip"},
+  ...the same 5 reset steps again, then the attack once more
+```
+
+- Drink all four buffs every fight (some real fights had only Archery + Swiftness).
+- After the kill the remaining reset steps run once (harmless: the last attack finds no Golem).
+
 
 ## Plan with the real kit (2026-12)
 

@@ -1535,6 +1535,207 @@
     ]
    },
    {
+    "label": "(R6) R5 + the on-row reset twice (floor, 2 s, back up, attack again)",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "emergency_below": 0.3
+      }
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Ironskin Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Regeneration Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Swiftness Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "use_item",
+      "params": {
+       "item": "Archery Potion"
+      },
+      "timeout_s": 5
+     },
+     {
+      "method": "run_plan",
+      "params": {
+       "steps": [
+        {
+         "method": "collect",
+         "params": {
+          "x": 36,
+          "y": -1,
+          "allow_boss_summon": true
+         }
+        },
+        {
+         "method": "wait",
+         "params": {
+          "seconds": 2
+         }
+        },
+        {
+         "method": "set_reflexes",
+         "params": {
+          "auto_defend": false
+         }
+        },
+        {
+         "method": "move_to",
+         "params": {
+          "x": 48,
+          "y": -29
+         }
+        },
+        {
+         "method": "set_reflexes",
+         "params": {
+          "auto_defend": true
+         }
+        },
+        {
+         "method": "attack",
+         "params": {
+          "target": "boss",
+          "weapon": "Hallowed Repeater",
+          "ammo": "Unholy Arrow",
+          "strategy": "auto",
+          "target_part": "hands_first",
+          "keep_distance": 28,
+          "heal_below": 0.6,
+          "retreat_below": 0,
+          "arena": {
+           "x1": 22,
+           "x2": 72
+          }
+         },
+         "on_fail": "skip"
+        },
+        {
+         "method": "set_reflexes",
+         "params": {
+          "auto_defend": false
+         }
+        },
+        {
+         "method": "move_to",
+         "params": {
+          "x": 44,
+          "y": -1
+         }
+        },
+        {
+         "method": "wait",
+         "params": {
+          "seconds": 2
+         }
+        },
+        {
+         "method": "move_to",
+         "params": {
+          "x": 48,
+          "y": -29
+         }
+        },
+        {
+         "method": "set_reflexes",
+         "params": {
+          "auto_defend": true
+         }
+        },
+        {
+         "method": "attack",
+         "params": {
+          "target": "boss",
+          "weapon": "Hallowed Repeater",
+          "ammo": "Unholy Arrow",
+          "strategy": "auto",
+          "target_part": "hands_first",
+          "keep_distance": 28,
+          "heal_below": 0.6,
+          "retreat_below": 0,
+          "arena": {
+           "x1": 22,
+           "x2": 72
+          }
+         },
+         "on_fail": "skip"
+        },
+        {
+         "method": "set_reflexes",
+         "params": {
+          "auto_defend": false
+         }
+        },
+        {
+         "method": "move_to",
+         "params": {
+          "x": 44,
+          "y": -1
+         }
+        },
+        {
+         "method": "wait",
+         "params": {
+          "seconds": 2
+         }
+        },
+        {
+         "method": "move_to",
+         "params": {
+          "x": 48,
+          "y": -29
+         }
+        },
+        {
+         "method": "set_reflexes",
+         "params": {
+          "auto_defend": true
+         }
+        },
+        {
+         "method": "attack",
+         "params": {
+          "target": "boss",
+          "weapon": "Hallowed Repeater",
+          "ammo": "Unholy Arrow",
+          "strategy": "auto",
+          "target_part": "hands_first",
+          "keep_distance": 28,
+          "heal_below": 0.6,
+          "retreat_below": 0,
+          "arena": {
+           "x1": 22,
+           "x2": 72
+          }
+         }
+        }
+       ]
+      },
+      "run_s": 600,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
     "label": "(R3) R1 with the Magic Mirror at 0.3 kept",
     "steps": [
      {
