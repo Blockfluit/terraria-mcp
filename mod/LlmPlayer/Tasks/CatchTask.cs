@@ -34,6 +34,7 @@ public sealed class CatchTask : IGameTask<GameCtx>
     private readonly string _netName;
     private readonly HeldItemLease _lease = new();
     private readonly HashSet<int> _skip = new();
+    private readonly Dictionary<int, int> _retryAt = new(); // fliers out of reach for now (whoAmI -> tick to try again)
     private readonly List<CaughtCritter> _caught = new();
     private NpcApproach? _approach;
     private int _lostSight, _target = -1, _targetType, _catchType, _catchBefore, _goneTicks, _swingsOnTarget, _nearTicks, _swings, _ticks;
@@ -111,7 +112,18 @@ public sealed class CatchTask : IGameTask<GameCtx>
             }
         }
 
-        if (_target < 0 && !PickTarget(p))
+        foreach (var id in _retryAt.Where(kv => kv.Value <= _ticks).Select(kv => kv.Key).ToList())
+        {
+            _retryAt.Remove(id);
+            _skip.Remove(id);
+        }
+        if (_target < 0 && !PickTarget(p) && _retryAt.Keys.Any(id => Visibility.IsEntityVisible(Main.npc[id])))
+        {
+            Progress = "waiting for a flier to come within reach";
+            ControlState.Pending = default;
+            return GameTaskStatus.Running;
+        }
+        if (_target < 0)
             return End(ctx, (_query == null ? "no visible critter to catch" : $"no visible '{_query.Trim()}' to catch (visible: {NpcNames.List(Catchable(p, _lavaproof))})")
                             + (_skip.Count > 0 ? $"; skipped {_skip.Count} out of reach or dodging" + (_lastSkip != null ? $" (last: {_lastSkip})" : "") : "")
                             + (_lostSight > 0 ? $"; lost sight of a target {_lostSight} times" : ""));
@@ -133,6 +145,8 @@ public sealed class CatchTask : IGameTask<GameCtx>
             if (s == GameTaskStatus.Failed)
             {
                 _lastSkip = why;
+                // A Butterfly hovering high over open ground comes back down: try it again in 2 s, not never.
+                if (_approach.NoStand && npc.noGravity) _retryAt[_target] = _ticks + 120;
                 Skip(ctx); // can't reach this one: try the next
             }
             return GameTaskStatus.Running;
@@ -186,7 +200,7 @@ public sealed class CatchTask : IGameTask<GameCtx>
         _catchBefore = Count(p, _catchType);
         _goneTicks = _swingsOnTarget = _nearTicks = 0;
         // Under a flier: jump to it. dig: a critter in a pocket under a 1-wide shaft is reached by digging down beside it.
-        _approach = new NpcApproach(n, Name, Reach, Reach, JumpReach, dig: true);
+        _approach = new NpcApproach(n, Name, Reach, Reach, JumpReach, dig: true, maxWalks: 30);
         return true;
     }
 

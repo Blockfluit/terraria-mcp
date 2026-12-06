@@ -613,7 +613,7 @@ Fish with real clicks: walks to a dry stand at the pool's edge, holds your best 
 
 Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
 
-Catch critters with a Bug Net (any net in the inventory; the Merchant sells the Bug Net): walks within the net's reach of the nearest visible catchable critter (or the nearest one named), follows it as it moves, aims at it every tick and swings until the swing touches it (vanilla catches it). The walk digs (2 wide) to a spot within the net's reach when none is open, e.g. down beside a critter in a pocket under a 1-wide shaft. A critter that dodges 8 swings or can't be reached is skipped for the next; one that goes out of sight is swapped for the nearest visible one of the kind. Never targets town NPCs; lava critters need a lava-proof net. Bait for fishing (measured): Worm 25, Firefly 20, Snail 10; the result gives each catch's bait power. Stops at count caught or max_seconds. report.result: {net, caught: [{name, baitPower}], swings, stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+Catch critters with a Bug Net (any net in the inventory; the Merchant sells the Bug Net): walks within the net's reach of the nearest visible catchable critter (or the nearest one named), follows it as it moves, aims at it every tick and swings until the swing touches it (vanilla catches it). The walk digs (2 wide) to a spot within the net's reach when none is open, e.g. down beside a critter in a pocket under a 1-wide shaft. A critter that dodges 8 swings or can't be reached is skipped for the next (a flier hovering out of reach is tried again 2 s later, and the task waits for it when it is the last one); one that goes out of sight is swapped for the nearest visible one of the kind. Never targets town NPCs; lava critters need a lava-proof net. Bait for fishing (measured): Worm 25, Maggot 22, Firefly 20, Grasshopper 10, Stinkbug 10, Snail 10, Butterflies 5-25; the result gives each catch's bait power. Few critters spawn outside towns: cut grass/jungle plants with mine_area to make them (see get_playbook, Fishing bait). Stops at count caught or max_seconds. report.result: {net, caught: [{name, baitPower}], swings, stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -1716,8 +1716,18 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 
 ## Fishing bait
 - Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
-- Catch bait critters with a Bug Net: Snails and Worms in the cavern layer, Grubby/Sluggy/Buggy in the underground
-  jungle (the most reliable), Fireflies at dusk in a forest, Lightning Bugs in the Hallow at night. Birds aren't bait.
+- Don't wander looking for bait critters: outside a town only ~1 in 15 surface spawns is a critter (the rest are
+  slimes), and they appear 60-85 tiles off-screen. Measured: 6 game-minutes standing on open grass by day, far from
+  town: 0 Grasshoppers/Worms/Butterflies (a few Stinkbugs after 1 PM). Our town is a Graveyard: its spawns are mostly
+  zombies/ghosts, and its critters are Maggots (bait 22) and Ravens.
+- Make them instead: cutting plants releases bait (vanilla `KillTile_DropBait`). `mine_area` over the row you stand in
+  (feet row, up to 200 tiles: air is skipped, each plant is cut with one hit) on flat grass, then `catch {count}` at once
+  (they hop off). Chances per plant: tall grass 1/50 Grasshopper (bait 10) + 1/200 Worm (25); short grass 1/100 + 1/400;
+  jungle plants 1/80 (short) / 1/40 (tall) / 1/10 (big jungle bushes) Grubby; small stone rubble piles underground 1/6
+  Worm. In a Graveyard the Worms come out as Maggots. Measured: 392 tall-grass plants gave 7 Grasshoppers + 4 Worms;
+  the cutting runs ~100 plants a game-minute. Best yield: the underground jungle's plants and big bushes (Grubby 1/10).
+- Also: Worms spawn on surface grass while it rains; Snails/Worms in the cavern layer; Fireflies at night and
+  Butterflies by day only on some days (vanilla rolls a daily chance; some days none). Birds and Bunnies aren't bait.
 - The Angler's daily quest is the big bait source: `talk_to_npc {name:"Angler", option:"quest"}` shows today's fish and
   where it's caught; with that fish in the inventory the same call turns it in (rewards: Apprentice/Journeyman/Master
   Bait, Fishing Potions, crates, better rods, coins). One quest a day: ask every morning, fish it, turn it in.

@@ -19,7 +19,7 @@ internal sealed class NpcApproach
 {
     public const int MaxWalks = 6, RetargetTicks = 60;
 
-    private readonly int _npc, _rangeX, _rangeY, _jumpUp;
+    private readonly int _npc, _rangeX, _rangeY, _jumpUp, _maxWalks;
     private readonly bool _dig;
     private readonly string _npcName, _taskName;
     private MoveToTask? _move;
@@ -27,12 +27,18 @@ internal sealed class NpcApproach
     private TilePoint _plannedFor;
 
     public string? Progress { get; private set; }
+    /// <summary>The last failure was "no known spot to stand within range" (e.g. a flier hovering high over open ground).</summary>
+    public bool NoStand { get; private set; }
 
     /// <param name="rangeX">Range half-widths in tiles around the player's centre (default: vanilla talk range;
     /// catch passes the Bug Net's reach).</param>
     /// <param name="jumpUp">Extra reach above the head, <paramref name="dig"/>: stands to dig out (<see cref="TalkStands.Find"/>).</param>
-    public NpcApproach(NPC npc, string taskName, int rangeX = -1, int rangeY = -1, int jumpUp = 0, bool dig = false)
+    /// <param name="maxWalks">Walks before giving up (default <see cref="MaxWalks"/>). Catch passes more: a Grasshopper
+    /// hops off every time you arrive, so 6 walks ran out before the net was ever in reach.</param>
+    public NpcApproach(NPC npc, string taskName, int rangeX = -1, int rangeY = -1, int jumpUp = 0, bool dig = false,
+        int maxWalks = MaxWalks)
     {
+        _maxWalks = maxWalks;
         _jumpUp = jumpUp;
         _dig = dig;
         _npc = npc.whoAmI;
@@ -67,7 +73,7 @@ internal sealed class NpcApproach
 
         if (_move == null)
         {
-            if (_walks >= MaxWalks)
+            if (_walks >= _maxWalks)
             {
                 reason = $"could not get within talk range of {_npcName} (it keeps moving)";
                 return GameTaskStatus.Failed;
@@ -75,6 +81,7 @@ internal sealed class NpcApproach
             var stands = Stands(ctx, npc);
             if (stands.Count == 0)
             {
+                NoStand = true;
                 reason = $"no known spot to stand within range of {_npcName} at {npcTile} (range: {_rangeX} tiles across, " +
                          $"{_rangeY} up/down from your centre): explore around it, wait for it to come outside, or build a platform nearby";
                 return GameTaskStatus.Failed;
