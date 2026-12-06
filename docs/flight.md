@@ -127,7 +127,10 @@ movement are not modelled (they are treated like standard wings).
   rope (vanilla `pulley`) count no bumps. Sim (all pairs, every column): town flight bumps 18 → 0, fails 17 → 0, ticks
   504790 → 492394 (22 "wall going down, Fall" left: the head clips a door frame on a 1-row drop under it); hut bumps
   471 → 0, fails 323 → 0, ticks 549473 → 398209. Jungle sim (60 winged walks) bumps 23 → 20 (the rest pillaring),
-  ticks 26885 → 27006, full stops 122 → 127; desert surface bumps 7 → 1, ticks 42251 → 40045, full stops 79 → 90.
+  ticks 26885 → 27006, full stops 122 → 127; desert surface bumps 7 → 1, ticks 42251 → 40045, full stops 79 → 90. Engine: `277-fly-town-hut` bumps 3 → 1, 20.4 → 12.3 s,
+  replans 5 → 1; `277-fly-town-town` 0 → 0; `205` airBumps 16 → 10, full stops 11 → 9; `218`, `270-*`, `275-*`,
+  `276-*` unchanged; `129-ropeshaft-real-stack-down` 1 → 0, `-waypoint-down` 2 → 1. Left: `129-…-top-down-up` 53 → 51
+  "ceiling, Climb": jumping off a rope's top sideways under a low roof bonks (a real bump, not fixed here).
 - **Cloud in a Bottle** (measured): a jump pressed again in the air uses the extra jump first (−4.61 for 11 ticks), then
   the wings. A hover re-presses, so the first re-press of a flight is the cloud jump; the hover lets go the next tick
   (its apex is already above the level), a 1-2 tile bump. Harpy Wings: 130 flight ticks.
