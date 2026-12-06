@@ -109,11 +109,11 @@ public static class DevSetupCommands
         if (Params.Has(p, "sync_jobs")) LlmPlayer.Core.Grid.BackgroundWait.Enabled = Params.Bool(p, "sync_jobs", false);
         // hardmode: Main.hardMode in this throwaway world (hardmode spawns and boss behaviour; no V-stripe conversion).
         bool? hardmode = Params.Has(p, "hardmode") ? Params.Bool(p, "hardmode", false) : null;
-        // invasion: "goblin army" / "pirates" (or "none"): start one that has already arrived at the world spawn (no march
+        // invasion: "goblin army" / "pirates" / "martians" (or "none"): start one that has already arrived at the world spawn (no march
         // from the world's edge), optionally with invasion_size points; "none" ends any. Benchmarks of fighting an army.
         string? invasion = Params.Has(p, "invasion") ? Params.String(p, "invasion").Trim().ToLowerInvariant() : null;
-        if (invasion is not (null or "none" or "goblin army" or "goblins" or "pirates" or "pirate invasion"))
-            throw new CommandError(ErrorCodes.BadParams, "invasion must be \"goblin army\", \"pirates\" or \"none\"");
+        if (invasion is not (null or "none" or "goblin army" or "goblins" or "pirates" or "pirate invasion" or "martians" or "martian madness"))
+            throw new CommandError(ErrorCodes.BadParams, "invasion must be \"goblin army\", \"pirates\", \"martians\" or \"none\"");
         int? invasionSize = Params.Has(p, "invasion_size") ? Math.Clamp(Params.Int(p, "invasion_size"), 1, 2000) : null;
         // downed_plantera / downed_golem: the world's defeated flags (the Lihzahrd Altar and Door need Plantera dead).
         bool? downedPlant = Params.Has(p, "downed_plantera") ? Params.Bool(p, "downed_plantera", false) : null;
@@ -363,10 +363,13 @@ public static class DevSetupCommands
         {
             Main.invasionType = 0;
             Main.invasionSize = 0;
-            Main.StartInvasion(invasion is "pirates" or "pirate invasion" ? Terraria.ID.InvasionID.PirateInvasion : Terraria.ID.InvasionID.GoblinArmy);
+            bool martians = invasion is "martians" or "martian madness";
+            Main.StartInvasion(martians ? Terraria.ID.InvasionID.MartianMadness
+                : invasion is "pirates" or "pirate invasion" ? Terraria.ID.InvasionID.PirateInvasion : Terraria.ID.InvasionID.GoblinArmy);
             if (invasionSize is { } isz) Main.invasionSize = Main.invasionSizeStart = Main.invasionProgressMax = isz;
             Main.invasionDelay = 0;
-            Main.invasionX = Main.spawnTileX;
+            // Martian Madness comes where the probe saw the player (vanilla): here, where the player stands after setup.
+            Main.invasionX = martians ? pl.Center.X / 16f : Main.spawnTileX;
         }
         if (downedPlant is { } dp) NPC.downedPlantBoss = dp;
         if (downedGolem is { } dg) NPC.downedGolemBoss = dg;

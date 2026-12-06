@@ -107,9 +107,10 @@ public static class CultistRules
 
 /// <summary>Bosses that stay attack's target while they can't be hurt for a while: Golem's body (until its head is
 /// down), the Lunatic Cultist (its rise from the tablet), Moon Lord's core (until its eyes are down) and the Celestial
-/// Pillars (while their shield is up). <c>target "boss"</c> finds them anyway.</summary>
+/// Pillars (while their shield is up), the Martian Saucer's core (while a gun lives). <c>target "boss"</c> finds them anyway.</summary>
 public static class LongBosses
 {
     public static bool StaysTarget(int type) =>
-        type is GolemRules.Body or CultistRules.Boss || MoonLordRules.IsCore(type) || PillarRules.PillarOf(type) != null;
+        type is GolemRules.Body or CultistRules.Boss || MoonLordRules.IsCore(type) || PillarRules.PillarOf(type) != null
+        || type == SaucerRules.Core;
 }

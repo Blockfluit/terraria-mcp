@@ -167,7 +167,7 @@ client anyway, which is what a test instance with `render off` is.
   back, one in lava and one beyond it skipped; the `-off` files are the timing controls — fight loot after auto-defend,
   a full inventory (nothing trashed unless named), targeted `pick_up_items {items, max_detour_s, trash}`).
 - `buffs: [{"name": "Ironskin", "seconds": 300}]`: potion buffs by display or internal name.
-- `invasion: "goblin army" | "pirates" | "none"` (`invasion_size: N` points, default the game's: 120 on this world): starts a Goblin
+- `invasion: "goblin army" | "pirates" | "martians" | "none"` (Martian Madness centred on the player after setup, not the spawn) (`invasion_size: N` points, default the game's: 120 on this world): starts a Goblin
   Army or a Pirate Invasion (`190`-`193-pirates-*`, [playbooks/invasions.md](playbooks/invasions.md)) that has already reached the world spawn (`Main.StartInvasion`, then `invasionX = spawnTileX`, no delay), or ends
   any invasion; the reply's `invasion` shows type, size and x. The runner ends it after a scenario that set it.
   get_state's `worldEvents` then reads e.g. `goblin army (62% left)` (the progress bar).
