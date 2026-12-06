@@ -23,6 +23,7 @@ public sealed class DevGodPlayer : ModPlayer
     private static bool? _testInstance;
     private static int _worstHit, _kills, _arrowHits, _potionsAtReset, _dodgesAtReset, _fireAlertsAt, _fireTorchesAt, _fireRetreatsAt, _blindAt, _placeableAt, _reachChecksAt, _reachBudgetAt;
     private static readonly Dictionary<string, int> HitsBy = new();
+    private static readonly Dictionary<string, int> DamageBy = new();  // life lost per source (same keys as HitsBy)
     // Kill time per hostile type: the tick each NPC slot was first seen (fair vision) and the seconds from then to its
     // death; the hostile projectiles that came near the body (per type, distinct projectiles) and how many hit; lava entries.
     private static readonly (int Type, uint Tick)[] _firstSeen = new (int, uint)[Main.maxNPCs];
@@ -47,6 +48,7 @@ public sealed class DevGodPlayer : ModPlayer
         _hits = _saves = _worstHit = _kills = _arrowHits = 0;
         _damageTaken = _bossDamage = _ticks = _damageDealt = _hittableTicks = _useTicks = _burningTicks = _onFireTicks = _lavaTicks = 0;
         HitsBy.Clear();
+        DamageBy.Clear();
         Array.Clear(_firstSeen);
         _killSeconds.Clear();
         _shotsNear.Clear();
@@ -94,6 +96,7 @@ public sealed class DevGodPlayer : ModPlayer
         UnderFire = LlmPlayer.Tasks.Reflexes.FireAlerts == _fireAlertsAt ? null
             : $"{LlmPlayer.Tasks.Reflexes.FireAlerts - _fireAlertsAt} alerts, {LlmPlayer.Tasks.Reflexes.FireTorches - _fireTorchesAt} torches, {LlmPlayer.Tasks.Reflexes.BlindShots - _blindAt} blind fire, {LlmPlayer.Tasks.Reflexes.FireRetreats - _fireRetreatsAt} retreats",
         HitsBy = HitsBy.Count == 0 ? null : string.Join(", ", HitsBy.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
+        DamageBy = DamageBy.Count == 0 ? null : string.Join(", ", DamageBy.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")),
         // Swings at a solid block with a placeable in hand (should be 0: ToolRule).
         PlaceableBreakSwings = LlmPlayer.Control.AiModPlayer.PlaceableBreakSwings - _placeableAt,
         // Ticks with the Burning debuff (touching Hellstone / Meteorite), with On Fire! and with the body in lava:
@@ -272,6 +275,7 @@ public sealed class DevGodPlayer : ModPlayer
             : src.SourceProjectileType > 0 ? "projectile " + Lang.GetProjectileName(src.SourceProjectileType).Value
             : "other";
         HitsBy[by] = HitsBy.GetValueOrDefault(by) + 1;
+        DamageBy[by] = DamageBy.GetValueOrDefault(by) + info.Damage;
         if (src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs && LlmPlayer.Tasks.CombatKit.IsShotNpc(Main.npc[src.SourceNPCIndex]))
         {
             int i = src.SourceNPCIndex;

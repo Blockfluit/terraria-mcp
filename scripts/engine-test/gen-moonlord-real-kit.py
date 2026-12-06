@@ -80,9 +80,32 @@ ROWS = [
     row("h4 g3 + Honey (stone, Greater Healing)", FULL_BUFFS + HONEY, GREATER, wear=BEETLE, **VB),
     row("h5 g3 on a platform floor (no Honey, Greater Healing)", FULL_BUFFS, GREATER, tile="Platforms", wear=BEETLE, **VB),
 ]
+LADDER = floor("Platforms") + [{"x1": -200, "y1": -h, "x2": 200, "y2": -h, "tile": "Platforms"} for h in (5, 10, 15, 20, 25)]
+# Strategy at fixed gear (docs/bosses/moon-lord.md 'Strategy at fixed gear (2026-12)'): e3's kit (no Beetle) and b's,
+# only the attack call changes.
+E3 = dict(buffs=FULL_BUFFS + HONEY, potions=SUPER, tile="Platforms")
+B = dict(buffs=FULL_BUFFS, potions=GREATER)
+STRATEGY = [
+    row("S0 e3 kite 24 hands_first", **E3, **VB),
+    row("S1 e3 kite 24 head first", **E3, **VB, target_part="head"),
+    row("S2 e3 flee_and_shoot 24", **E3, **VB, strategy="flee_and_shoot"),
+    row("S3 e3 fly_kite 24", **E3, **VB, strategy="fly_kite"),
+    row("S4 e3 kite 16", **E3, **VB, keep_distance=16),
+    row("S5 e3 kite 40", **E3, **VB, keep_distance=40),
+    row("S6 e3 hold", **E3, **VB, strategy="hold"),
+    row("S7 e3 kite 24, no projectile dodging", **E3, **VB, dodge_projectiles=False),
+    # Deathray climb (BeamThreat.ClimbFrom) is in every row once built; a platform ladder: rows 5 apart up to 25 above
+    # the floor (the attack climbs a row above when nothing threatens), to fight high above the hands.
+    row("H1 e3 kite 24 hands_first, platform rows up to 25 high", **E3, **VB) | {"terrain": LADDER},
+    row("H2 e3 fly_kite 24 hands_first, platform rows up to 25 high", **E3, **VB, strategy="fly_kite") | {"terrain": LADDER},
+    row("B0 b kite 24 hands_first", **B),
+    row("B1 b kite 24 head first", **B, target_part="head"),
+    row("B2 b fly_kite 24", **B, strategy="fly_kite"),
+]
 only = os.environ.get("ML_ONLY")
 if only:
     ROWS = [v for v in ROWS if v["label"] in only.split("|")]
+    STRATEGY = [v for v in STRATEGY if v["label"] in only.split("|")] or STRATEGY
 
 BASE_SETUP = {"clear_hostiles": True, "clear_items": True, "lunar_event": False, "x": 0, "y": -1,
               "clear_inventory": True, "items": GUNS + REAL_POTIONS, "life_max": 500, "life": 500, "clear_buffs": True,
@@ -126,8 +149,13 @@ drop = {
         for p, n in NPC.items()]},
 }
 
-for name, sc in (("221-moon-lord-real-kit.json", moon), ("221-pillar-fragment-drop.json", drop)):
+strategy = moon | {"name": "Moon Lord, strategy at fixed gear (e3 / b kits), 400-wide sky floor, instance 0's window",
+                   "why": "Is it only gear? The attack call varied at a fixed kit; docs/bosses/moon-lord.md "
+                          "'Strategy at fixed gear (2026-12)'.",
+                   "benchmark": moon["benchmark"] | {"variants": STRATEGY}}
+for name, sc in (("221-moon-lord-real-kit.json", moon), ("221-pillar-fragment-drop.json", drop),
+                 ("223-moon-lord-strategy.json", strategy)):
     with open(os.path.join(out, name), "w") as f:
         json.dump(sc, f, indent=1)
         f.write("\n")
-print(f"wrote 221-moon-lord-real-kit.json ({len(ROWS)} rows) and 221-pillar-fragment-drop.json")
+print(f"wrote 221-moon-lord-real-kit.json ({len(ROWS)} rows), 221-pillar-fragment-drop.json, 223-moon-lord-strategy.json ({len(STRATEGY)} rows)")

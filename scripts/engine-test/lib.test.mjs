@@ -277,9 +277,9 @@ test("hellmobs bench detail: hits by source, shots hit/near, seen-to-dead times"
   assert.equal(meanCounts([{ A: 2 }, { A: 1, B: 1 }]), "A 1.5, B 0.5");
   assert.equal(meanRatios(["Burning Sphere 1/4", "Burning Sphere 2/4, Demon Sickle 0/2"]), "Burning Sphere 3/8 (38%), Demon Sickle 0/2 (0%)");
   assert.equal(meanKillTimes(["Fire Imp 2 x 3.0 s +1 alive", "Fire Imp 1 x 6.0 s, Demon 0 +2 alive"]), "Fire Imp 3 x 4.0 s, 1 alive; Demon 0 x - s, 2 alive");
-  const rows = [benchRow("v", { god: { hits: 2, hitsBy: "Hellbat 1, projectile Burning Sphere 1", shotsNear: "Burning Sphere 1/3", killTimes: "Hellbat 1 x 2.0 s", lavaEntries: 1 }, deathsBefore: 0, deathsAfter: 0 })];
+  const rows = [benchRow("v", { god: { hits: 2, hitsBy: "Hellbat 1, projectile Burning Sphere 1", damageBy: "projectile Burning Sphere 30, Hellbat 20", shotsNear: "Burning Sphere 1/3", killTimes: "Hellbat 1 x 2.0 s", lavaEntries: 1 }, deathsBefore: 0, deathsAfter: 0 })];
   const t = summaryTable(summarize(rows));
-  assert.match(t, /- v: hits\/run by Hellbat 1\.0, Burning Sphere 1\.0; shots hit\/near Burning Sphere 1\/3 \(33%\); seen→dead Hellbat 1 x 2\.0 s; lava entries\/run 1\.0/);
+  assert.match(t, /- v: hits\/run by Hellbat 1\.0, Burning Sphere 1\.0; damage\/run by Burning Sphere 30\.0, Hellbat 20\.0; shots hit\/near Burning Sphere 1\/3 \(33%\); seen→dead Hellbat 1 x 2\.0 s; lava entries\/run 1\.0/);
 });
 
 test("planGapAfter / expect.plan_gaps / gaps metrics: the queue running dry between two plan steps", () => {
