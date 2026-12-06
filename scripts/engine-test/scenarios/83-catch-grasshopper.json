@@ -1,0 +1,99 @@
+{
+ "name": "catch: a Grasshopper on open grass by day (it hops/flies off as you come: chase it)",
+ "why": "real play: catch skipped every Grasshopper/Butterfly ('could not get within talk range (it keeps moving)'): the approach's 6 walks ran out",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -40,
+    "y1": -24,
+    "x2": 60,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -40,
+    "y1": 0,
+    "x2": 60,
+    "y2": 3,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -40,
+    "y1": 0,
+    "x2": 60,
+    "y2": 0,
+    "tile": "Grass"
+   },
+   {
+    "x1": -40,
+    "y1": -4,
+    "x2": -40,
+    "y2": -1,
+    "tile": "Dirt"
+   },
+   {
+    "x1": 60,
+    "y1": -4,
+    "x2": 60,
+    "y2": -1,
+    "tile": "Dirt"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Bug Net"
+   }
+  ],
+  "spawn": [
+   {
+    "npc": "Grasshopper",
+    "x": 14,
+    "y": -1
+   }
+  ],
+  "despawn": [
+   "Grasshopper",
+   "Butterfly",
+   "Firefly",
+   "Worm",
+   "Snail",
+   "Stinkbug",
+   "Merchant",
+   "Nurse"
+  ],
+  "god": false
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "catch",
+   "params": {
+    "count": 1,
+    "name": "Grasshopper",
+    "max_seconds": 60
+   },
+   "timeout_s": 80
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Grasshopper": "==1"
+  }
+ },
+ "print_result": true
+}
