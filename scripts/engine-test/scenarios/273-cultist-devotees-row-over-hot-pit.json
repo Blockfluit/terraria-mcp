@@ -1,0 +1,156 @@
+{
+ "name": "attack all from a platform row: devotees at the ritual below-left, a Meteorite pit between",
+ "why": "instance 0, Cultist try 1+2: attack all from a platform row walked into a hot pit (burn_escape loops, ~240 damage) and later ended 'no hostiles left' with a wounded devotee still at the ritual. Pass: both devotees die (the Cultist rises), no burning, the bot stays off the pit. Before the fix (feat/v1 11ca6f2) the attack left the row and jumped the pit to x -42 (2 of 2 runs); a devotee 34 tiles off in plain sight was skipped as 'can't be hit from here' (ranged reach 25)",
+ "anchor": {
+  "dx": -1500
+ },
+ "report": true,
+ "print_result": true,
+ "terrain": [
+  {
+   "x1": -150,
+   "y1": -40,
+   "x2": 80,
+   "y2": 16,
+   "clear": true
+  },
+  {
+   "x1": -150,
+   "y1": 7,
+   "x2": -9,
+   "y2": 12,
+   "tile": "Stone"
+  },
+  {
+   "x1": -8,
+   "y1": 9,
+   "x2": -3,
+   "y2": 12,
+   "tile": "Meteorite"
+  },
+  {
+   "x1": -2,
+   "y1": 4,
+   "x2": 0,
+   "y2": 12,
+   "tile": "Stone"
+  },
+  {
+   "x1": 1,
+   "y1": 1,
+   "x2": 80,
+   "y2": 1,
+   "tile": "Platforms"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "despawn": [
+   "CultistTablet",
+   "CultistDevote",
+   "CultistBoss",
+   "CultistArcherBlue",
+   "CultistBossClone"
+  ],
+  "x": 75,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 20
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed": {
+   "skeletron": true,
+   "golem": true,
+   "plantera": true,
+   "cultist": false
+  },
+  "no_spawns": true,
+  "god": true,
+  "wear": [
+   "ShroomiteHelmet",
+   "ShroomiteBreastplate",
+   "ShroomiteLeggings"
+  ],
+  "cultist_ritual": {
+   "x": -33,
+   "y": 6
+  },
+  "lunar_event": false
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 55
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "timeout_s": 55
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "x": 3,
+    "y": 0
+   }
+  },
+  {
+   "await": "time",
+   "timeout_s": 1
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "weapon": "Megashark",
+    "ammo": "ChlorophyteBullet",
+    "retreat_below": 0
+   },
+   "run_s": 40,
+   "stop_when_done": true,
+   "print_reply": true
+  },
+  {
+   "method": "get_entities",
+   "params": {},
+   "print_reply": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "god": {
+   "burningTicks": "<=0"
+  },
+  "x_range": {
+   "min": -2,
+   "max": 80
+  },
+  "result": {
+   "killed": ">=1"
+  },
+  "reason_contains": "no hostiles left"
+ }
+}
