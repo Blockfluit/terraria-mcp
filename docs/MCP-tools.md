@@ -1732,6 +1732,9 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 
 ## Fishing bait
 - Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
+- The Wood Fishing Pole takes plain Wood (vanilla: Ebonwood, Pearlwood etc. don't count); "Any Iron Bar" style
+  ingredients take every member. Junk catches (Bass, Tin Can, Old Shoe…) fill the pack: put them on
+  set_reflexes trash_when_full before a long fishing run, and bank catches with one `chest_deposit {items: [...]}`.
 - Don't wander looking for bait critters: outside a town only ~1 in 15 surface spawns is a critter (the rest are
   slimes), and they appear 60-85 tiles off-screen. Measured: 6 game-minutes standing on open grass by day, far from
   town: 0 Grasshoppers/Worms/Butterflies (a few Stinkbugs after 1 PM). Our town is a Graveyard: its spawns are mostly
