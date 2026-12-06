@@ -372,7 +372,8 @@ const TOOLS: ToolDef[] = [
       "craftable_only=false with a name searches all recipes producing that item.",
     shape: {
       craftable_only: z.boolean().optional().describe("Default true"),
-      name: z.string().optional().describe("Result item name to search for (useful with craftable_only=false)"),
+      name: z.string().optional().describe("Only recipes whose result name contains this (case-insensitive); " +
+        "with craftable_only=true only the craftable ones of those"),
     },
     readOnly: true,
   },
@@ -832,6 +833,7 @@ const TOOLS: ToolDef[] = [
       "Fish with real clicks: walks to a dry stand at the pool's edge, holds your best fishing rod, casts at the water, clicks again when the bobber bites (vanilla bounces it), and repeats. " +
       "Pool: the water body holding x,y, else the nearest visible water of 75+ tiles (vanilla catches nothing in less; " +
       "300+ for full fishing power; 1000+ for the Ocean). " +
+      "Stand: the one nearest x,y (else nearest you) with a clear throw to open water (not under a ledge or ceiling); the reply shows stand and aim. " +
       "Needs a rod (Wood Fishing Pole: 8 Wood at a Work Bench; " +
       "Reinforced: 8 Iron/Lead Bars at an Anvil; " +
       "Fisher of Souls / Fleshcatcher: 8 Demonite / Crimtane Bars) and bait in the inventory (worms, fireflies need a Bug Net; " +

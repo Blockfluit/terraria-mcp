@@ -1,0 +1,105 @@
+{
+ "name": "fish: a cavern lake under a low ceiling with a rock ledge over the near water: casts past the ledge, catches",
+ "anchor": {
+  "dx": 620
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -15,
+    "x2": 40,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 5,
+    "x2": 35,
+    "y2": 7,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 5,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 31,
+    "y1": 0,
+    "x2": 35,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": 1,
+    "x2": 30,
+    "y2": 4,
+    "liquid": "water"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "x2": 20,
+    "y2": 0,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": -6,
+    "x2": 35,
+    "y2": -6,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood Fishing Pole"
+   },
+   {
+    "name": "Master Bait",
+    "count": 30
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 3,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "fish",
+   "params": {
+    "max_seconds": 60,
+    "max_catches": 200
+   },
+   "timeout_s": 120,
+   "print_reply": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "result": {
+   "total": ">=1",
+   "casts": ">=1",
+   "poolTiles": ">=75"
+  },
+  "near": {
+   "x": 16,
+   "y": -1,
+   "tol": 4
+  }
+ },
+ "why": "Seen in instance 0: the stand on a cavern lake's rock ledge aimed under the ledge; the bobber landed on the rock 3 times (\"bobber didn't land in water\")"
+}

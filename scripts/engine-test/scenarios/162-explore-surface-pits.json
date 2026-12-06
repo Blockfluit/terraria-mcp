@@ -1,0 +1,78 @@
+{
+ "name": "explore surface left over a strip with two 21-wide, 18-deep sheer pits: covered matches the real distance walked",
+ "why": "instance 0: explore {direction: left, surface: true} reported success 'covered 299' while the bot was stuck at pits ~30 tiles on",
+ "anchor": {
+  "dx": -700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -160,
+    "y1": -30,
+    "x2": 12,
+    "y2": 22,
+    "clear": true
+   },
+   {
+    "x1": -150,
+    "y1": 0,
+    "x2": 10,
+    "y2": 20,
+    "tile": "Dirt"
+   },
+   {
+    "x1": -50,
+    "y1": 0,
+    "x2": -30,
+    "y2": 18,
+    "clear": true
+   },
+   {
+    "x1": -90,
+    "y1": 0,
+    "x2": -70,
+    "y2": 18,
+    "clear": true
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 2,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "explore",
+   "params": {
+    "direction": "left",
+    "distance": 120,
+    "surface": true
+   },
+   "timeout_s": 180
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "near": {
+   "x": -115,
+   "y": -1,
+   "tol": 6
+  },
+  "result": {
+   "covered": ">=119"
+  }
+ }
+}
