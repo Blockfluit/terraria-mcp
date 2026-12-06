@@ -32,4 +32,13 @@ public static class NpcMath
         int r = l + rangeX * 16 * 2, b = t + rangeY * 16 * 2;
         return l < nX + nWidth && nX < r && t < nY + nHeight && nY < b;
     }
+
+    /// <summary>
+    /// <see cref="InTalkRange"/>, plus <paramref name="jumpUp"/> more tiles upward for an NPC wholly above the player's
+    /// head (catch jumps to swing the net at a flier). Never extra reach downward: a jump doesn't bring the net lower.
+    /// </summary>
+    public static bool InReach(float pX, float pY, int pWidth, int pHeight, int rangeX, int rangeY, int jumpUp,
+        int nX, int nY, int nWidth, int nHeight) =>
+        InTalkRange(pX, pY, pWidth, pHeight, rangeX, rangeY, nX, nY, nWidth, nHeight)
+        || (jumpUp > 0 && nY + nHeight < pY && InTalkRange(pX, pY, pWidth, pHeight, rangeX, rangeY + jumpUp, nX, nY, nWidth, nHeight));
 }

@@ -858,7 +858,9 @@ const TOOLS: ToolDef[] = [
     description:
       "Catch critters with a Bug Net (any net in the inventory; " +
       "the Merchant sells the Bug Net): walks within the net's reach of the nearest visible catchable critter (or the nearest one named), follows it as it moves, aims at it every tick and swings until the swing touches it (vanilla catches it). " +
-      "A critter that dodges 8 swings or can't be reached is skipped for the next. " +
+      "The walk digs (2 wide) to a spot within the net's reach when none is open, e.g. down beside a critter in a pocket under a 1-wide shaft. " +
+      "A critter that dodges 8 swings or can't be reached is skipped for the next; " +
+      "one that goes out of sight is swapped for the nearest visible one of the kind. " +
       "Never targets town NPCs; lava critters need a lava-proof net. " +
       "Bait for fishing (measured): Worm 25, Firefly 20, Snail 10; the result gives each catch's bait power. " +
       "Stops at count caught or max_seconds. " +

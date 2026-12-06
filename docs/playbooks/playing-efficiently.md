@@ -144,6 +144,9 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 - Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
 - Catch bait critters with a Bug Net: Snails and Worms in the cavern layer, Grubby/Sluggy/Buggy in the underground
   jungle (the most reliable), Fireflies at dusk in a forest, Lightning Bugs in the Hallow at night. Birds aren't bait.
+- The Angler's daily quest is the big bait source: `talk_to_npc {name:"Angler", option:"quest"}` shows today's fish and
+  where it's caught; with that fish in the inventory the same call turns it in (rewards: Apprentice/Journeyman/Master
+  Bait, Fishing Potions, crates, better rods, coins). One quest a day: ask every morning, fish it, turn it in.
 
 ## Lunar Event
 - While a Celestial Pillar stands, its monsters roam ~150 tiles around it on the surface: don't walk past a pillar on

@@ -19,7 +19,8 @@ internal sealed class NpcApproach
 {
     public const int MaxWalks = 6, RetargetTicks = 60;
 
-    private readonly int _npc, _rangeX, _rangeY;
+    private readonly int _npc, _rangeX, _rangeY, _jumpUp;
+    private readonly bool _dig;
     private readonly string _npcName, _taskName;
     private MoveToTask? _move;
     private int _walks, _sinceRetarget;
@@ -29,8 +30,11 @@ internal sealed class NpcApproach
 
     /// <param name="rangeX">Range half-widths in tiles around the player's centre (default: vanilla talk range;
     /// catch passes the Bug Net's reach).</param>
-    public NpcApproach(NPC npc, string taskName, int rangeX = -1, int rangeY = -1)
+    /// <param name="jumpUp">Extra reach above the head, <paramref name="dig"/>: stands to dig out (<see cref="TalkStands.Find"/>).</param>
+    public NpcApproach(NPC npc, string taskName, int rangeX = -1, int rangeY = -1, int jumpUp = 0, bool dig = false)
     {
+        _jumpUp = jumpUp;
+        _dig = dig;
         _npc = npc.whoAmI;
         _rangeX = rangeX > 0 ? rangeX : Player.tileRangeX;
         _rangeY = rangeY > 0 ? rangeY : Player.tileRangeY;
@@ -44,7 +48,7 @@ internal sealed class NpcApproach
 
     /// <summary>Is the NPC within this approach's range (talk range unless given)?</summary>
     public bool InReach(Player p, NPC npc) =>
-        NpcMath.InTalkRange(p.position.X, p.position.Y, p.width, p.height, _rangeX, _rangeY,
+        NpcMath.InReach(p.position.X, p.position.Y, p.width, p.height, _rangeX, _rangeY, _jumpUp,
             (int)npc.position.X, (int)npc.position.Y, npc.width, npc.height);
 
     /// <summary>One tick of walking (call only while out of range). Running, or Failed with <paramref name="reason"/>;
@@ -68,7 +72,7 @@ internal sealed class NpcApproach
                 reason = $"could not get within talk range of {_npcName} (it keeps moving)";
                 return GameTaskStatus.Failed;
             }
-            var stands = Stands(ctx, npc, _rangeX, _rangeY);
+            var stands = Stands(ctx, npc);
             if (stands.Count == 0)
             {
                 reason = $"no known spot to stand within range of {_npcName} at {npcTile} (range: {_rangeX} tiles across, " +
@@ -82,7 +86,7 @@ internal sealed class NpcApproach
         }
         else if (++_sinceRetarget >= RetargetTicks && Chebyshev(npcTile, _plannedFor) > 1)
         {
-            var stands = Stands(ctx, npc, _rangeX, _rangeY);
+            var stands = Stands(ctx, npc);
             if (stands.Count > 0)
             {
                 _move.Retarget(npcTile, stands);
@@ -114,11 +118,13 @@ internal sealed class NpcApproach
     /// <summary>Stands well inside talk range (one tile of margin, so a wandering NPC is still in range on arrival) when
     /// there are any, else every stand in range. Without the margin, walks kept ending on the range's edge just as a
     /// Merchant in the open stepped out of it ("keeps moving" after 6 walks, engine scenario 83-town-sell).</summary>
-    private static HashSet<TilePoint> Stands(GameCtx ctx, NPC npc, int rx, int ry)
+    private HashSet<TilePoint> Stands(GameCtx ctx, NPC npc)
     {
-        int x = (int)npc.position.X, y = (int)npc.position.Y;
-        var inner = TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, rx - 1, ry - 1);
-        return inner.Count > 0 ? inner : TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, rx, ry);
+        int x = (int)npc.position.X, y = (int)npc.position.Y, rx = _rangeX, ry = _rangeY;
+        // Not for catch (dig): a 1-tile margin of the net's 2-tile reach left only stands in the pocket's water that the
+        // walk can't dig to, while a ledge 2 tiles off was reachable (engine scenario 83-catch-grubby-shaft-pocket).
+        var inner = _dig ? new HashSet<TilePoint>() : TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, rx - 1, ry - 1, _jumpUp);
+        return inner.Count > 0 ? inner : TalkStands.Find(ctx.Grid, x, y, npc.width, npc.height, rx, ry, _jumpUp, _dig);
     }
 
     private static int Chebyshev(TilePoint a, TilePoint b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));

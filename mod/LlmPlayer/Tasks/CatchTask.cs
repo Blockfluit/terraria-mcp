@@ -36,7 +36,7 @@ public sealed class CatchTask : IGameTask<GameCtx>
     private readonly HashSet<int> _skip = new();
     private readonly List<CaughtCritter> _caught = new();
     private NpcApproach? _approach;
-    private int _target = -1, _targetType, _catchType, _catchBefore, _goneTicks, _swingsOnTarget, _nearTicks, _swings, _ticks;
+    private int _lostSight, _target = -1, _targetType, _catchType, _catchBefore, _goneTicks, _swingsOnTarget, _nearTicks, _swings, _ticks;
     private bool _pressed, _wasSwinging, _jumpHeld;
     private string? _stopped, _lastSkip;
 
@@ -113,9 +113,18 @@ public sealed class CatchTask : IGameTask<GameCtx>
 
         if (_target < 0 && !PickTarget(p))
             return End(ctx, (_query == null ? "no visible critter to catch" : $"no visible '{_query.Trim()}' to catch (visible: {NpcNames.List(Catchable(p, _lavaproof))})")
-                            + (_skip.Count > 0 ? $"; skipped {_skip.Count} out of reach or dodging" + (_lastSkip != null ? $" (last: {_lastSkip})" : "") : ""));
+                            + (_skip.Count > 0 ? $"; skipped {_skip.Count} out of reach or dodging" + (_lastSkip != null ? $" (last: {_lastSkip})" : "") : "")
+                            + (_lostSight > 0 ? $"; lost sight of a target {_lostSight} times" : ""));
 
         var npc = Main.npc[_target];
+        if (!Visibility.IsEntityVisible(npc))
+        {
+            // Out of sight (it moved off or behind blocks): take the nearest visible one of the kind instead; this one
+            // stays a candidate once it is seen again.
+            _lostSight++;
+            DropTarget(ctx);
+            return GameTaskStatus.Running;
+        }
         if (!_approach!.InReach(p, npc))
         {
             _pressed = false;
@@ -176,7 +185,8 @@ public sealed class CatchTask : IGameTask<GameCtx>
         _catchType = n.catchItem;
         _catchBefore = Count(p, _catchType);
         _goneTicks = _swingsOnTarget = _nearTicks = 0;
-        _approach = new NpcApproach(n, Name, Reach, Reach + JumpReach); // under a flier: jump to it
+        // Under a flier: jump to it. dig: a critter in a pocket under a 1-wide shaft is reached by digging down beside it.
+        _approach = new NpcApproach(n, Name, Reach, Reach, JumpReach, dig: true);
         return true;
     }
 

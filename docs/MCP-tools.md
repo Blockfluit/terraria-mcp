@@ -613,7 +613,7 @@ Fish with real clicks: walks to a dry stand at the pool's edge, holds your best 
 
 Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
 
-Catch critters with a Bug Net (any net in the inventory; the Merchant sells the Bug Net): walks within the net's reach of the nearest visible catchable critter (or the nearest one named), follows it as it moves, aims at it every tick and swings until the swing touches it (vanilla catches it). A critter that dodges 8 swings or can't be reached is skipped for the next. Never targets town NPCs; lava critters need a lava-proof net. Bait for fishing (measured): Worm 25, Firefly 20, Snail 10; the result gives each catch's bait power. Stops at count caught or max_seconds. report.result: {net, caught: [{name, baitPower}], swings, stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+Catch critters with a Bug Net (any net in the inventory; the Merchant sells the Bug Net): walks within the net's reach of the nearest visible catchable critter (or the nearest one named), follows it as it moves, aims at it every tick and swings until the swing touches it (vanilla catches it). The walk digs (2 wide) to a spot within the net's reach when none is open, e.g. down beside a critter in a pocket under a 1-wide shaft. A critter that dodges 8 swings or can't be reached is skipped for the next; one that goes out of sight is swapped for the nearest visible one of the kind. Never targets town NPCs; lava critters need a lava-proof net. Bait for fishing (measured): Worm 25, Firefly 20, Snail 10; the result gives each catch's bait power. Stops at count caught or max_seconds. report.result: {net, caught: [{name, baitPower}], swings, stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -806,13 +806,13 @@ Configure automatic behaviour while you drive: auto_defend (hit hostile enemies 
 
 Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
 
-Walk within talk range of a visible town NPC and open its chat. Pick the NPC by entity_id or by name (personal name like 'Demetrius' or profession like 'Arms Dealer', case-insensitive; the nearest visible match). Talk range is vanilla's (about 5 tiles across and 4 up/down from your centre) and works through walls: the walk goes to the nearest reachable spot within range, e.g. outside the NPC's house when its door is shut off. Fails with a hint if no such spot is reachable (wait for the NPC to come outside, or build a way/platform). When the task succeeds, wait_for_task's report.result is {name, chat, shop?: [{name, price}]} (shop only if the NPC sells things; price after happiness discounts, e.g. '1 gold 50 silver'). Use buy to purchase. option "curse" (Old Man, night only) presses his Curse button: Skeletron spawns right away, so stand on your prepared arena first. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+Walk within talk range of a visible town NPC and open its chat. Pick the NPC by entity_id or by name (personal name like 'Demetrius' or profession like 'Arms Dealer', case-insensitive; the nearest visible match). Talk range is vanilla's (about 5 tiles across and 4 up/down from your centre) and works through walls: the walk goes to the nearest reachable spot within range, e.g. outside the NPC's house when its door is shut off. Fails with a hint if no such spot is reachable (wait for the NPC to come outside, or build a way/platform). When the task succeeds, wait_for_task's report.result is {name, chat, shop?: [{name, price}]} (shop only if the NPC sells things; price after happiness discounts, e.g. '1 gold 50 silver'). Use buy to purchase. option "curse" (Old Man, night only) presses his Curse button: Skeletron spawns right away, so stand on your prepared arena first. option "quest" (Angler) presses his Quest button as a player does: chat = today's quest text, which names the fish and where it is caught; if that fish is in your inventory it is turned in and report.result.rewards lists what you got (bait, fishing gear, potions, crates, coins); one quest a day, a new one each morning at 4:30 AM. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
 | `entity_id` | `integer` | no |  |  | Town NPC id from get_entities |
 | `name` | `string` | no | non-empty |  | Instead of entity_id: the NPC's name or profession, e.g. 'Demetrius' or 'Arms Dealer' |
-| `option` | `"curse"` | no |  |  | Press a chat button after the chat opens: "curse" = the Old Man's Curse button at the Dungeon entrance, which SUMMONS SKELETRON at once (night only; be on your arena, buffed, first) |
+| `option` | `"curse" \| "quest"` | no |  |  | Press a chat button after the chat opens: "curse" = the Old Man's Curse button at the Dungeon entrance, which SUMMONS SKELETRON at once (night only; be on your arena, buffed, first); "quest" = the Angler's Quest button (shows today's fish, turns it in when carried) |
 
 ### buy
 
@@ -1717,6 +1717,9 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 - Fishing needs bait (no bait, no cast). Shops near town sell none; the Angler sells nothing (quest rewards only).
 - Catch bait critters with a Bug Net: Snails and Worms in the cavern layer, Grubby/Sluggy/Buggy in the underground
   jungle (the most reliable), Fireflies at dusk in a forest, Lightning Bugs in the Hallow at night. Birds aren't bait.
+- The Angler's daily quest is the big bait source: `talk_to_npc {name:"Angler", option:"quest"}` shows today's fish and
+  where it's caught; with that fish in the inventory the same call turns it in (rewards: Apprentice/Journeyman/Master
+  Bait, Fishing Potions, crates, better rods, coins). One quest a day: ask every morning, fish it, turn it in.
 
 ## Lunar Event
 - While a Celestial Pillar stands, its monsters roam ~150 tiles around it on the surface: don't walk past a pillar on
