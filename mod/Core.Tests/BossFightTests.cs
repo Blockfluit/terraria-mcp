@@ -220,7 +220,9 @@ public class ArenaFloorTests
             .Fill(30, 15, 30, 19, '#').Fill(31, 15, 31, 15, '#').Fill(60, 19, 60, 19, '#').Parse().Grid;
         var arena = new ArenaBounds(5, 75);
         Assert.Equal(new ArenaBounds(31, 75), ArenaFloor.WallClip(g, new TilePoint(40, 19), arena)); // east of it
-        Assert.Equal(new ArenaBounds(5, 29), ArenaFloor.WallClip(g, new TilePoint(20, 19), arena));  // west: over the gap
+        // West of it, the narrow side (25 columns vs 45): no cut, the fight crosses over; the wider side: cut, over the gap.
+        Assert.Equal(arena, ArenaFloor.WallClip(g, new TilePoint(20, 19), arena));
+        Assert.Equal(new ArenaBounds(5, 29), ArenaFloor.WallClip(g, new TilePoint(20, 19), new ArenaBounds(5, 45)));
         Assert.Equal(new ArenaBounds(31, 75), ArenaFloor.WallClip(g, new TilePoint(31, 19), arena)); // pressed against it
         // No pillar: the arena as given (the step and the gap are no walls); outside the arena: unchanged.
         var open = new GridBuilder(80, 30).Fill(0, 20, 79, 20, '=').Fill(60, 19, 60, 19, '#').Parse().Grid;

@@ -329,7 +329,8 @@ public static class ArenaFloor
     /// <summary>The <paramref name="arena"/> cut at the nearest wall on each side of <paramref name="stand"/> along the
     /// floor (a column with a solid tile in body height that is no one-tile step, e.g. a pillar built on a platform row
     /// to hang a Heart Lantern from): a run into one stops dead, so the kite turns before it like at an end (instance 0:
-    /// three Cultist deaths stuck at such a pillar inside the arena). Gaps are crossed; a hazard, lava or the unknown
+    /// three Cultist deaths stuck at such a pillar inside the arena). A wall with more arena beyond it than the stretch
+    /// the player is on is not cut (the fight goes over to the wider side). Gaps are crossed; a hazard, lava or the unknown
     /// ends the look without a cut. Unchanged when the stand is outside the arena.</summary>
     public static ArenaBounds WallClip(ITileGrid g, TilePoint stand, ArenaBounds arena)
     {
@@ -351,7 +352,10 @@ public static class ArenaFloor
                 break;
             }
         }
-        return new ArenaBounds(x1, x2);
+        // On the narrow side of a wall: no cut there, so the fight crosses over to the wider side (engine 745: kept on
+        // the 18 columns west of the pillar, 4 of 10 runs died by it).
+        int width = x2 - x1 + 1;
+        return new ArenaBounds(x1 - arena.X1 > width ? arena.X1 : x1, arena.X2 - x2 > width ? arena.X2 : x2);
     }
 
     /// <summary>
