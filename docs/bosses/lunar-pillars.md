@@ -11,6 +11,9 @@ real pillars stand is only known in instance 0 from their map icons.
 
 ## TL;DR
 
+- **Loading the world resets every live pillar's shield to 100** (vanilla `WorldFile` load sets `ShieldStrengthTower* = ShieldStrengthTowerMax`;
+  real play lost a Nebula shield at ~30 left to a redeploy). Finish a pillar's shield in one game session: no `dev-reload.sh`,
+  no quitting while a shield is part-way down. Deaths and recalls keep the count.
 - **A pillar falls mortal over two lives; not yet in one.** The shield count stays when the player dies (the pillar
   stays too, and in the second-life test it started at full life), so this is a real route, not a test shortcut (only the walk back is skipped in the engine).
   - **Solar Pillar, life 1:** grounded (no wings, so Crawltipedes leave the player alone), Venus Magnum + Crystal
