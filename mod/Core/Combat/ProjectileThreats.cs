@@ -37,7 +37,7 @@ public static class ProjectileThreats
     public static (float Ticks, float MissTiles) ClosestApproach(in EnemyMotion p, float playerCx, float playerCy,
         float floorBottom = float.PositiveInfinity)
     {
-        if (p.Gravity <= 0f && p.Growth == 1f) return ClosestApproach(p.CX - playerCx, p.CY - playerCy, p.VX, p.VY);
+        if (p.Gravity <= 0f && p.Growth == 1f && p.Homing <= 0f) return ClosestApproach(p.CX - playerCx, p.CY - playerCy, p.VX, p.VY);
         float x = p.CX - playerCx, y = p.CY - playerCy, vx = p.VX, vy = p.VY;
         // Only a ball that starts above the floor bounces off it (one below it is in another room).
         float floor = p.Bounce > 0f && p.CY + p.HalfH <= floorBottom + 0.01f ? floorBottom - playerCy : float.PositiveInfinity;
@@ -46,6 +46,7 @@ public static class ProjectileThreats
         {
             if (p.Gravity > 0f) vy = Math.Min(vy + p.Gravity, Math.Max(p.MaxFall, p.VY));
             (vx, vy) = EnemyMotion.Grow(vx, vy, p.Growth);
+            (vx, vy) = p.Home(vx, vy, x, y, 0f, 0f); // the player (still) is the origin
             x += vx;
             y += vy;
             if (y + p.HalfH > floor)

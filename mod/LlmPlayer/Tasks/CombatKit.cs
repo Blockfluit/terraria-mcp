@@ -372,11 +372,14 @@ public static class CombatKit
     /// Main.maxProjectiles + 1; stingers drop after a few ticks). Fair: only projectiles on screen and lit.</summary>
     /// <param name="extraUpdates">Count the shot's extra updates per tick in its speed (Golem's Eye Beam moves twice a
     /// tick: forecast at half its speed the dodge started ~11 ticks before the hit). Shortcut: only Golem's fight asks
-    /// for it; the other bosses' forecasts were tuned without it (needs the boss regression before turning it on).</param>
+    /// for it; the other bosses' forecasts were tuned without it (needs the boss regression before turning it on). Always on
+    /// in a Celestial Pillar's zone: the Floaters' Nebula Lasers and the Storm Divers' Vortex Lasers move 3 times a tick
+    /// (8 px/tick × 3), forecast at a third of their speed the dodge started far too late.</param>
     public static List<EnemyMotion> HostileShots(Player p, (uint Tick, int Type, int Identity, float VX, float VY)[] seen, ScreenRect screen,
         bool extraUpdates = false)
     {
         var shots = new List<EnemyMotion>();
+        extraUpdates |= InPillarZone(p);
         foreach (var pr in Main.projectile)
         {
             if (!pr.active || !pr.hostile || pr.damage <= 0 || !Visibility.IsEntityVisible(pr, screen, p)) continue;
@@ -395,11 +398,18 @@ public static class CombatKit
             // Plantera's Thorn Ball (vanilla AI 14): falls at 0.2 px/tick², bounces off floors and walls at 0.9, rolls at 0.97
             // a tick. Forecast as a stopping shot it hit 46 times in 5 fights while counted "near" 37 times (engine).
             bool ball = pr.type == ProjectileID.ThornBall;
+            // The Evolution Beast's Nebula Sphere homes on the player (AI 107: 5 px/tick, inertia 10): forecast as a straight
+            // shot, every sidestep looked clear while it turned after the player.
+            float homing = pr.type == ProjectileID.NebulaSphere ? 5f / 16f : 0f;
             shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
-                vx, vy, ball ? 0.2f / 16f : g, MaxFall: 1f, GroundFriction: ball ? 0.97f : 0f, Growth: growth, Bounce: ball ? 0.9f : 0f));
+                vx, vy, ball || homing > 0f ? (ball ? 0.2f / 16f : 0f) : g, MaxFall: 1f, GroundFriction: ball ? 0.97f : 0f,
+                Growth: homing > 0f ? 1f : growth, Bounce: ball ? 0.9f : 0f, Homing: homing));
         }
         return shots;
     }
+
+    /// <summary>The player is in a Celestial Pillar's zone (the game's tower-zone flags: its coloured sky).</summary>
+    public static bool InPillarZone(Player p) => p.ZoneTowerSolar || p.ZoneTowerVortex || p.ZoneTowerNebula || p.ZoneTowerStardust;
 
     /// <summary>Beams: they hurt along a long line from where they start (the Phantasmal Deathray of Moon Lord and its
     /// True Eyes), not as a box at their position.</summary>
