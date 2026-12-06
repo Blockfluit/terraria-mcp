@@ -135,6 +135,15 @@ movement are not modelled (they are treated like standard wings).
   the wings. A hover re-presses, so the first re-press of a flight is the cloud jump; the hover lets go the next tick
   (its apex is already above the level), a 1-2 tile bump. Harpy Wings: 130 flight ticks.
 
+- **Floating drops** (`AirFetch`, `pick_up_items` / `collect`; real play: Lunar Fragments float up to ~25 tiles over a
+  dead pillar, the walk failed with unreachable / goal_not_standable and the player built platform rows up to them):
+  with wings, a resting drop with no floor within 5 rows under it is flown to: steer the hitbox centre at it, climb
+  while the apex after letting go stays under it, hover there (vanilla's 42 px grab range pulls it in), glide down to
+  refill when the flight time is gone; 8 s per drop, then the old walk (platforms). No obstacle avoidance (open sky).
+  Measured: engine `282-floating-fragments-pickup` (15 stacks 6-26 tiles up, Harpy Wings) 30 of 66 fragments, 23
+  platforms, 20 s time limit → 66 of 66 in 10.3 s, 0 platforms (2 runs each); a real Solar pillar kill (`221` with a
+  pick_up_items step) 10 stacks in 3 s, 0 platforms; sim `AirFetchSimTests` 25 tiles up 50-72 ticks.
+
 ## Benchmarks
 
 - [bosses/twins.md](bosses/twins.md) rounds 6-13: kite + flight dodges, keep_distance 28, spazmatism_first: 7 wins in 9

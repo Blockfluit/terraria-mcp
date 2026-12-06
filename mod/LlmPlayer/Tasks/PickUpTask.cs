@@ -2,6 +2,8 @@ using LlmPlayer.Control;
 using LlmPlayer.Core.Gather;
 using LlmPlayer.Core.Inventory;
 using LlmPlayer.Core.Grid;
+using LlmPlayer.Core.Nav;
+using LlmPlayer.Nav;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Inventory;
 using LlmPlayer.Observe;
@@ -177,9 +179,9 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         }
         if (_targetWasClose)
         {
-            // Vanilla pulls it in; stand still and wait.
+            // Vanilla pulls it in; stand still (hover in the air) and wait.
             StopMove(ctx);
-            ControlState.Pending = default;
+            ControlState.Pending = new ControlIntent { Jump = _fly != null && !p.wet && p.velocity.Y > 0f };
             if (++_waitTicks > GrabWaitTicks) SkipTarget(ctx);
             return GameTaskStatus.Running;
         }
@@ -187,6 +189,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
 
         // A drop lying still that the planner can't get to won't become reachable by retrying (PlanFailure.IsFinal).
         bool resting = item.velocity.LengthSquared() < 0.01f;
+        if (_move == null && FlyTo(ctx, p, item, resting)) return GameTaskStatus.Running;
         _move ??= _viaDig.Contains(_target)
             ? GrabStands(p, item, resting: false, dig: true)
             : _viaStands.Contains(_target)
@@ -221,6 +224,37 @@ public sealed class PickUpTask : IGameTask<GameCtx>
             SkipTarget(ctx);
         }
         return GameTaskStatus.Running;
+    }
+
+    /// <summary>Per-target budget for <see cref="FlyTo"/> (a glide down to refill and a climb back fit in it).</summary>
+    private const int FlyBudgetTicks = 8 * 60;
+    private AirFetch? _fly;
+    private int _flyTicks;
+    private readonly HashSet<int> _noFly = new();
+
+    /// <summary>With wings, fly to a drop resting in the air with no floor under it (Lunar Fragments float up to ~25
+    /// tiles over a dead pillar: the walk failed with unreachable / goal_not_standable and platforms were built up to
+    /// them). Over budget: the walk (and its platforms) as before.</summary>
+    private bool FlyTo(GameCtx ctx, Player p, Item item, bool resting)
+    {
+        if (!resting || _noFly.Contains(_target) || _viaStands.Contains(_target) || _viaDig.Contains(_target)) return false;
+        if (ProfileBuilder.FlightLeft(p, false) is not { } flight || p.wingTimeMax <= 0 || p.wet) return false;
+        var (x, y) = EntityReader.TileOf(item);
+        if (_flyTicks == 0 && !AirFetch.Floating(ctx.Grid, x, y)) return false;
+        if (++_flyTicks > FlyBudgetTicks)
+        {
+            _noFly.Add(_target);
+            _flyTicks = 0;
+            ControlState.Pending = default;
+            return false;
+        }
+        if (_flyTicks == 1) RecentEvents.Add($"pick_up_items: flying to {item.Name} at ({x},{y}) (in the air, no floor under it)");
+        _fly ??= new AirFetch();
+        var k = NavMath.FromPixels(p.position.X, p.position.Y, p.velocity.X, p.velocity.Y, p.height);
+        var (dir, hold) = _fly.Tick(k, item.Center.X, item.Center.Y, flight);
+        ControlState.Pending = new ControlIntent { Left = dir < 0, Right = dir > 0, Jump = hold };
+        Progress += _fly.Refilling ? ", flying (gliding down to refill the wings)" : ", flying to a drop in the air";
+        return true;
     }
 
     /// <summary>A walk to any standing spot whose grab range covers the item, which may be under water (the player
@@ -473,6 +507,7 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         StopMove(ctx);
         _target = -1;
         _waitTicks = 0;
+        _flyTicks = 0;
         _targetWasClose = false;
     }
 

@@ -1002,6 +1002,7 @@ const TOOLS: ToolDef[] = [
       "Fallen Stars on a star night: they fall visibly at night, glow, and vanish at dawn; " +
       "find category item name \"Fallen Star\" lists them). " +
       "Progress: \"picked up N, M left in range, K don't fit (inventory full)\". " +
+      "With wings, drops resting in the air with no floor under them (Lunar Fragments over a dead pillar) are flown to and hovered at, gliding down to refill the wings when needed (no platforms built). " +
       "Without lava immunity, drops lying in, over or right beside lava are never fetched (nor by auto-pickup): the reason names them (\"Gold Coin x3 lies in or next to lava at (x,y): skipped\"); " +
       "a task the lava reflex has to pull out of one pool twice in 20 s is stopped (\"… kept walking into lava at (x,y)\"). " +
       "With an Encumbering Stone in the inventory vanilla picks up nothing: the call is refused with pickups_blocked (get_state shows pickupsBlocked; " +
