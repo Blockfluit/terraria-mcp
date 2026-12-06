@@ -7,6 +7,8 @@ spawned 70 tiles from the player (`dev_setup spawn LunarTower*`), its shield at 
 spawns on** (the pillar's own enemies come in as in the real event). Nothing in the copy's terrain was used; where the
 real pillars stand is only known in instance 0 from their map icons.
 
+**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12).**
+
 ## TL;DR
 
 - **A pillar falls mortal over two lives; not yet in one.** The shield count stays when the player dies (the pillar
@@ -73,6 +75,7 @@ From the wiki ([Lunar Events](https://terraria.wiki.gg/wiki/Lunar_Events),
     (Storm Diver, Vortexian, Nebula Floater, Predictor, Evolution Beast, Stargazer, Drakomire and rider), else the
     nearest; never a Selenian that is rolling (it reflects shots).
   - **Shield down:** the pillar itself (a recent event says so). Succeeds with `destroyed the X Pillar`.
+    The kite then stays within 30 tiles of the pillar's column (`PillarRules.FightArena`): on screen and in range.
   - Progress starts with `X Pillar shield: N kills left` / `shield down: life/max`.
 - **`get_state.lunar`:** `{pillars: [{name, alive, shieldKillsLeft, x, y}], moonLordCountdownS}` while the event is
   up; pillars count as seen in the boss list (their positions).
@@ -192,7 +195,103 @@ the zone 0 / 9.
 Earlier round-2 runs with a stone corridor (roof over the floor) and the fight right next to the pillar: no better.
 Probe: Rocket I at six Selenians came back once in ~7 shots; Crystal Bullets 5 of 6.
 
-## Plan for instance 0
+## Real kit (2026-12)
+
+**Verdict: no pillar falls in one life with the real kit (0 of 40 first lives). Die and retry works, because the shield
+count and the pillar's damage both stay through a death. Expected lives: Solar ~6, Nebula ~7, Stardust ~9, Vortex
+~11, ~34 in all. That needs a fix that ships with this: once the shield was down, the bot used to run laps far from
+the pillar and hardly shot it.** Measured 2026-12-06 in test instance 2 with
+`scripts/engine-test/gen-pillars-real-kit.py` → `220-pillars-real-kit.json`.
+
+**The scene:** the 81-pillar floor (400-wide stone, the pillar 70 tiles from the player) at 0.57 × the surface depth.
+The first try in the open sky had Wyverns. Natural spawns on, `downedMoonlord` off (100-kill shields), instance 0's
+window (1363×1360, 75 tiles across). Every run is one life: "L1" starts from a full shield, "L2" with the shield
+already down and the pillar at full life.
+
+**The kit:** 500 life; Chlorophyte Helmet (ranged), Plate Mail, Greaves; Band of Regeneration, Hermes Boots, Cross
+Necklace, Cloud in a Bottle (Warding) + Harpy Wings (Guarding); Hallowed Repeater + Chlorophyte Arrows; 15 Greater
+Healing; Ironskin, Regeneration, Swiftness, Archery, Heart Lamp, Cozy Fire. Reflexes: quick heal 0.6, auto-defend on,
+no emergency item. Call: `attack {target: "pillar", weapon: "Hallowed Repeater", ammo: "Chlorophyte Arrow", strategy:
+"auto", heal_below: 0.6, retreat_below: 0, arena: the floor}`.
+
+**The fix (Core `PillarRules.FightArena`, tested):** once the shield is down, the kite's arena is clipped to the
+pillar's column ±30 tiles. Before, `auto` ran laps over the whole 380-wide arena, 70-260 tiles from the pillar. It
+was off screen (37 tiles to each side) and out of range, so it got shot in 4 of 50 lives (pillar damage per life: 0%
+in 46 lives, at most 50%). With the fix every life damages it (table below). While the shield holds, nothing
+changes: a ±60 arena around the pillar made L1 no better (below).
+
+| Pillar | Life | Setup (10 runs each) | Kills per life (shield) | Pillar damage per life | Destroyed | Life s |
+|---|---|---|---|---|---|---|
+| Solar | L1 | **wings on**, auto | 14-47, median 31 | - | 0 | 77 |
+| Solar | L1 | wings off (grounded), auto | 7-21, median 16 | - | 0 | 40 |
+| Solar | L1 | wings off, Unholy Arrows (2 runs) | 15, 36 | - | 0 | 50 |
+| Solar | L1 | wings, arena pillar ±60 | 18-51, median 31 | - | 0 | 653 (7 of 10 lived 900 s) |
+| Solar | L2 | **wings on**, auto | - | 51-100%, median 68% | **3** | 49 |
+| Solar | L2 | wings off | - | 22-54%, median 37% | 0 | 34 |
+| Nebula | L1 | auto | 16-38, median 22 | - | 0 | 49 |
+| Nebula | L1 | + Endurance, Wrath | 11-42, median 22 | - | 0 | 50 |
+| Nebula | L1 | fly_kite 24 (2 runs) | 13, 16 | - | 0 | 35 |
+| Nebula | L2 | auto | - | 36-66%, median 42% | 0 | 29 |
+| Vortex | L1 | auto | 6-19, median 15 | - | 0 | 37 |
+| Vortex | L1 | + Endurance, Wrath | 5-29, median 15 | - | 0 | 45 |
+| Vortex | L1 | kite 20 (2 runs) | 8, 12 | - | 0 | 30 |
+| Vortex | L2 | auto | - | 11-64%, median 27% | 0 | 22 |
+| Stardust | L1 | auto | 9-71, median 37 | - | 0 | 57 |
+| Stardust | L1 | arena pillar ±60 | 6-28, median 16 | - | 0 | 27 |
+| Stardust | L2 | auto | - | 10-27%, median 18% | 0 | 25 |
+| Solar | L1 | upgrade: Beetle Helmet/Shell/Leggings instead of Chlorophyte | 4-20, median 10 | - | 0 | 83 |
+| Solar | L1 | upgrade: Megashark + Chlorophyte Bullets | 20-53, median 36 | - | 0 | 81 |
+| Vortex | L1 | upgrade: Beetle armour | 1-6, median 4 | - | 0 | 32 |
+| Vortex | L1 | upgrade: Megashark + Chlorophyte Bullets | 3-18, median 10 | - | 0 | 30 |
+
+**Upgrades:** Beetle armour is far worse: it drops the ranged Chlorophyte set (its damage and the Leaf Crystal) for
+melee defense. The Megashark is about even (a little better at Solar, worse at Vortex). Neither is worth the trip. Martian
+Madness loot wasn't measured: the Saucer can't be farmed with this kit ([martian-saucer.md](martian-saucer.md)).
+
+**Die and retry** (a Monte Carlo over the measured lives: L1 lives until the shield is down, then L2 lives until the
+pillar dies). The pillar keeps its damage: in the 1.4.4 source its +200/s heal while the player is over 125 tiles
+away never fires, because its counter is reset every tick it doesn't reach 60. Each life drinks one Greater Healing
+Potion (Potion Sickness).
+
+| Pillar | Lives: mean (median, 90%) | Fight time (no walks) | Greater Healing |
+|---|---|---|---|
+| Solar (wings on) | 5.6 (6, 7) | ~6.5 min | ~6 |
+| Nebula | 7.2 (7, 8) | ~5 min | ~7 |
+| Stardust | 9.4 (9, 11) | ~5.5 min | ~9 |
+| Vortex | 11.4 (11, 13) | ~6 min | ~11 |
+
+Each death adds the respawn plus the walk from the bed to the pillar, which takes minutes.
+Endurance + Wrath save ~1 life at Vortex and nothing elsewhere.
+
+**What the hits are:** Solar: Solar Flares, Selenians, Corites, Srollers, Drakomires, now and then a reflected
+Chlorophyte Arrow. Nebula: Nebula Lasers, Piercers, Spheres. Vortex: Storm Diver lasers (most), Alien Goop, Vortex
+Lightning. Stardust: Twinkles, Star Cells, Milkyway Weavers, Flow Invaders.
+
+### Plan for instance 0 (real kit)
+
+1. **Order:** Solar (fewest lives, and its fragments come first) → Nebula → Stardust → Vortex. Before each one, put
+   a bed (spawn point) at the nearest safe spot you have: every death walks from there.
+2. **Arena:** the flattest open ground within ~60 tiles of the pillar, a ~100-200 tile stretch, from the map. No roof
+   is needed. Keep the wings on everywhere, Solar too (grounded did worse here).
+3. **Each life:**
+   - `set_reflexes {auto_defend: true, quick_heal_threshold: 0.6, emergency_item: ""}`
+   - drink Ironskin, Regeneration, Swiftness, Archery (+ Endurance, Wrath if you have them)
+   - place the Heart Lantern + Campfire at the arena's edge on the first trip
+   - walk to within ~60 tiles of the pillar, then call:
+
+```json
+attack {"target": "pillar", "weapon": "Hallowed Repeater", "ammo": "Chlorophyte Arrow", "strategy": "auto",
+        "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}
+wait_for_task {"timeout_s": 300}
+```
+
+4. **After a death:** respawn, re-buff, walk back and send the same call. `get_state.lunar` shows the shield kills
+   left. With the shield down the same call goes at the pillar and keeps within 30 tiles of it.
+5. **Ammo:** 30-290 Chlorophyte Arrows a life (median ~100), ~3500-4000 for all four: 5000 is enough. **Potions:** ~35 Greater Healing for
+   the whole event; brew or buy more before the Cultist.
+6. **After the fourth:** Moon Lord in 60 s ([moon-lord.md](moon-lord.md)).
+
+## Plan for instance 0 (older kit: Beetle armour, Venus Magnum, Megashark)
 
 Play fair: the pillars' places come from their map icons (`get_state.lunar`). Prepare **before** killing the
 Cultist (the event starts at once).
@@ -221,8 +320,9 @@ wait_for_task {"timeout_s": 300}
 
 ## Gaps
 
-- **One life per pillar isn't reached.** Every route needs several lives. Death, respawn and the walk back weren't
-  run in the engine: the second life starts with the shield already down, as the game keeps it.
+- **One life per pillar isn't reached.** Every route needs several lives (real kit: ~6-11 a pillar). Death, respawn and
+  the walk back weren't run in the engine: an L2 life starts with the shield already down, as the game keeps it, and
+  the die-and-retry estimate adds up measured single lives.
 - **Selenians** still hit hard by contact (we never shoot them). When does one reflect? Not measured; a state check
   could let the AI shoot them while they stand.
 - **Survival is the gap.** Projectile dodging against several shooters at once (Storm Divers' bursts, Nebula lasers)

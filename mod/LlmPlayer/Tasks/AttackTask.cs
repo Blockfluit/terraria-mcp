@@ -830,7 +830,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
             sightL = pcxT - screen.Left;
             sightR = screen.Right + 1f - pcxT;
         }
-        var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, floorFight ? _fightArena ?? _arena : _arena, bossMotion, others, w.Style, w.Reach, visible, los,
+        var moveArena = floorFight ? _fightArena ?? _arena : _arena;
+        if (_pillar != null && PillarRules.PillarOf(npc.type) is { } pkm)
+            moveArena = PillarRules.FightArena(moveArena, npc.Center.X / 16f, PillarRules.StepFor(PillarShield(pkm)) == PillarRules.Step.FightPillar);
+        var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, moveArena, bossMotion, others, w.Style, w.Reach, visible, los,
             awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
             SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen),
             RunOn: _isCultist));

@@ -26,10 +26,12 @@ WEAR = ARMOUR + [WINGS] + ACC
 GROUND = ARMOUR + ACC                                  # Solar: wings off (Crawltipedes chase flyers only)
 ITEMS = [{"name": "Hallowed Repeater"}, {"name": "Chlorophyte Arrow", "count": 999}, {"name": "Chlorophyte Arrow", "count": 999},
          {"name": "Unholy Arrow", "count": 999}, {"name": "Wooden Arrow", "count": 999},
-         {"name": "Greater Healing Potion", "count": 15}]
+         {"name": "Greater Healing Potion", "count": 15},
+         {"name": "Megashark"}, {"name": "Chlorophyte Bullet", "count": 999}, {"name": "Chlorophyte Bullet", "count": 999}]  # upgrade variants
 BUFFS = [{"name": b, "seconds": 1200} for b in ("Ironskin", "Regeneration", "Swiftness", "Archery", "Heart Lamp", "Cozy Fire")]
 FISHED = [{"name": b, "seconds": 1200} for b in ("Endurance", "Wrath")]
 REFLEXES = {"auto_defend": True, "quick_heal_threshold": 0.6, "emergency_item": ""}
+BEETLE = ["Beetle Helmet", "Beetle Shell", "Beetle Leggings"] + WEAR[3:]  # upgrade: Turtle armour + 7 Beetle Husks
 NPC = {"solar": "LunarTowerSolar", "vortex": "LunarTowerVortex", "nebula": "LunarTowerNebula", "stardust": "LunarTowerStardust"}
 
 
@@ -58,6 +60,11 @@ for life in ("L1", "L2"):
         variant("stardust", life, "Chlorophyte auto"),
         variant("stardust", life, "Chlorophyte kite 20", strategy="kite", keep_distance=20),
     ]
+    VARIANTS += [variant(p, life, "Chlorophyte auto, arena pillar ±60", arena={"x1": 10, "x2": 130})
+                 for p in NPC]  # wings on everywhere (Solar too: wings won more kills a life)
+    VARIANTS += [variant(p, life, "upgrade Beetle armour, Chlorophyte auto", wear=BEETLE) for p in ("solar", "vortex")]
+    VARIANTS += [variant(p, life, "upgrade Megashark + Chlorophyte Bullet auto", weapon="Megashark", ammo="Chlorophyte Bullet")
+                 for p in ("solar", "vortex")]
     VARIANTS += [variant(p, life, "fished (Endurance, Wrath) Chlorophyte auto", buffs=BUFFS + FISHED,
                          **({"wear": GROUND} if p == "solar" else {})) for p in NPC]
 
