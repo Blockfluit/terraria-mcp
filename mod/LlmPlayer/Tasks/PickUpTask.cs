@@ -25,17 +25,18 @@ namespace LlmPlayer.Tasks;
 /// </summary>
 public sealed class PickUpTask : IGameTask<GameCtx>
 {
-    /// <summary>Dropped-item slots the AI threw away on purpose (drop_item): skipped by pick_up_items. A slot reused
-    /// by another item type is no longer ignored.</summary>
-    private static readonly Dictionary<int, int> Ignored = new();
+    /// <summary>Dropped items the AI threw away on purpose (drop_item): skipped by pick_up_items. Keyed by the Item
+    /// object, not slot + type: Item.NewItem puts a new object in the slot, so a later drop reusing it (same type or
+    /// not, or after dev_setup clear_items) is not ignored.</summary>
+    private static readonly Dictionary<int, Item> Ignored = new();
 
     public static void Ignore(int itemIndex)
     {
-        if (itemIndex >= 0 && itemIndex < Main.maxItems) Ignored[itemIndex] = Main.item[itemIndex].type;
+        if (itemIndex >= 0 && itemIndex < Main.maxItems) Ignored[itemIndex] = Main.item[itemIndex];
     }
 
     public static bool IsIgnored(int itemIndex) =>
-        Ignored.TryGetValue(itemIndex, out int type) && Main.item[itemIndex].active && Main.item[itemIndex].type == type;
+        Ignored.TryGetValue(itemIndex, out var it) && ReferenceEquals(Main.item[itemIndex], it) && it.active;
 
     public const int DefaultTimeoutTicks = 20 * 60;
     private const int GrabWaitTicks = 90;

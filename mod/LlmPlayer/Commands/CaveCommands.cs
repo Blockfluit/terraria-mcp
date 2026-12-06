@@ -123,8 +123,7 @@ public static class CaveCommands
             {
                 var pl = Main.LocalPlayer;
                 var at = NavMath.StandingTile(NavMath.FromPixels(pl.position.X, pl.position.Y, pl.velocity.X, pl.velocity.Y, pl.height));
-                if (!bounds.Contains(at))
-                    throw new CommandError(ErrorCodes.BadParams, $"you are at ({at.X},{at.Y}), outside the bounds ({bounds}): move_to inside them first");
+                if (bounds.RefuseStart(at) is { } why) throw new CommandError(ErrorCodes.BadParams, why);
             }
             var avoid = new List<string>();
             if (Params.Has(p, "avoid"))
