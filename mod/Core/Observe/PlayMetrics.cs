@@ -124,6 +124,8 @@ public struct MetricSample
     public bool InWeb;
     public bool Hittable;
     public bool WeaponUse;
+    /// <summary>The player is dead (waiting to respawn): nothing is measured, it isn't the bot's play.</summary>
+    public bool Dead;
     public bool JumpHeld;
     /// <summary>Solid tiles 1-2 rows above the head (only read while evading).</summary>
     public bool LowCeiling;
@@ -395,6 +397,13 @@ public sealed class PlayMetrics
     {
         Advance(tick);
         if (_sessionStart < 0) _sessionStart = tick;
+        // While dead the reflexes still "defend" the corpse (no weapon can be used): instance 0 near the Vortex Pillar
+        // flagged "auto-defend: attack uptime 1%", almost all of it respawn time at the death spots.
+        if (s.Dead)
+        {
+            _evading = _dodgeStarted = false;
+            return;
+        }
         int k = ReferenceEquals(s.Kind, _lastKindName) && _lastKind >= 0 ? _lastKind : KindIndex(s.Kind);
         _lastKindName = s.Kind;
         _lastKind = k;

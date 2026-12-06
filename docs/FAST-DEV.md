@@ -667,6 +667,9 @@ The runner resets the metrics right before a scenario's steps and reads them (wi
 - `"expect": {"no_flags": ["cobwebs", "half speed"]}`: no flag may contain these texts.
 - `"print_metrics": true` (implied by `report`, `expect.metrics`, `expect.no_flags`) prints a `play:` line (headline
   numbers per kind) and the flags under the scenario's PASS/FAIL or BENCH line. A benchmark only shows them.
+- `81-pillar-vortex-idle-defend-death` (pass/fail): dies idle at the Vortex Pillar; respawn time is not measured (the
+  reflex "defending" the corpse read as auto-defend uptime 1% in instance 0). `81-pillar-vortex-idle-defend-uptime`
+  (benchmark): the real kit (Hallowed Repeater, Chlorophyte) idle with auto-defend, god mode: uptime ~98%.
 - `87-metrics-cobweb-cut` (pass/fail): scenario 86's cobweb corridor with a pickaxe must stay below every movement
   flag; `87-metrics-cobweb-wade-control`: the same without a tool must count ≥ 60 web ticks (the flag fires).
   `87-metrics-ledge-run`: scenario 86's ledge course (no natural spawns): at most 1 full stop, slowPct < 5,
