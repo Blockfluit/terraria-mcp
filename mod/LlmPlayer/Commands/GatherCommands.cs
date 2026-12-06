@@ -121,6 +121,25 @@ public static class GatherCommands
             return new { Started = true, Task = task.Name, Net = pl.inventory[net].Name };
         }, isAction: true);
 
+        CommandRouter.Register("cut_plants", p =>
+        {
+            var pl = Main.LocalPlayer;
+            int x1 = Params.Int(p, "x1"), y1 = Params.Int(p, "y1"), x2 = Params.Int(p, "x2"), y2 = Params.Int(p, "y2");
+            long area = MiningOrder.RectCount(x1, y1, x2, y2);
+            if (area > 4000) throw new CommandError(ErrorCodes.BadParams, $"area has {area} tiles; at most 4000 (e.g. 200 across x 20 down)");
+            int count = Params.Int(p, "count", 5);
+            float maxSeconds = Params.Float(p, "max_seconds", 120f);
+            if (count is < 1 or > CatchTask.MaxCount) throw new CommandError(ErrorCodes.BadParams, $"count must be 1..{CatchTask.MaxCount}");
+            if (!float.IsFinite(maxSeconds) || maxSeconds is < 1 or > 600) throw new CommandError(ErrorCodes.BadParams, "max_seconds must be 1..600");
+            int plants = CutPlantsTask.Plants(pl, Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2)).Count;
+            if (plants == 0)
+                throw new CommandError(ErrorCodes.BadParams, "no visible bait plant in that area (find category bait_plant lists patches nearby)");
+            int net = CatchTask.NetSlot(pl);
+            var task = new CutPlantsTask(x1, y1, x2, y2, net >= 0 ? pl.inventory[net] : null, count, maxSeconds);
+            TaskHost.Start(task);
+            return new { Started = true, Task = task.Name, Plants = plants, Net = net >= 0 ? pl.inventory[net].Name : null };
+        }, isAction: true);
+
         // fish: the given water tile's pool, else the nearest visible water of at least 75 tiles (vanilla catches nothing below).
         CommandRouter.Register("fish", p =>
         {

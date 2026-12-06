@@ -15,7 +15,7 @@ namespace LlmPlayer.Observe;
 /// </summary>
 public static class Finder
 {
-    public static readonly string[] Categories = { "ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant", "liquid" };
+    public static readonly string[] Categories = { "ore", "tree", "chest", "station", "bed", "npc", "item", "block", "valuable", "plant", "liquid", "bait_plant" };
     public const int DefaultRadius = 60;
     public const int MaxRadius = 100;
     private const int OreClusterRadius = 3;
@@ -48,6 +48,9 @@ public static class Finder
                 .Select(h => new FindCandidate(h.Name, h.X, h.Y));
             return FindSelector.Select(hits, px, py, FindSelector.MaxResults, 0, name);
         }
+
+        if (cat == "bait_plant")
+            return FindSelector.Select(BaitPlants.Patches(ScanBaitPlants(p, px, py, radius), px, py), px, py, FindSelector.MaxResults, 0, name);
 
         if (cat == "liquid")
             return FindSelector.Select(ScanLiquids(p, px, py, radius), px, py, FindSelector.MaxResults, 0, name);
@@ -104,6 +107,28 @@ public static class Finder
                 "block" => BlockCandidate(type, rx, ry),
                 _ => new FindCandidate(TileClass.Name(type), rx, ry, TileClass.InternalName(type)),
             });
+        }
+        return list;
+    }
+
+    /// <summary>Every visible plant that releases a bait critter when cut (<see cref="BaitPlants"/>), one entry per
+    /// object (a big jungle plant or a rubble pile at its top-left tile).</summary>
+    internal static List<(int X, int Y, string Name)> ScanBaitPlants(Player p, int px, int py, int radius)
+    {
+        var screen = Visibility.Screen;
+        var seen = new HashSet<(int, int)>();
+        var list = new List<(int, int, string)>();
+        long r2 = (long)radius * radius;
+        for (int y = py - radius; y <= py + radius; y++)
+        for (int x = px - radius; x <= px + radius; x++)
+        {
+            long dx = x - px, dy = y - py;
+            if (dx * dx + dy * dy > r2 || !WorldGen.InWorld(x, y)) continue;
+            var tile = Main.tile[x, y];
+            if (!tile.HasTile || BaitPlants.Of(tile.TileType, tile.TileFrameX, tile.TileFrameY) is not { } b) continue;
+            if (!Visibility.IsTileVisible(x, y, screen, p)) continue;
+            var o = TileClass.ObjectOrigin(x, y, tile);
+            if (seen.Add(o)) list.Add((o.Item1, o.Item2, b.Name));
         }
         return list;
     }

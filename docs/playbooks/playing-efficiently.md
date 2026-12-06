@@ -146,12 +146,16 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
   slimes), and they appear 60-85 tiles off-screen. Measured: 6 game-minutes standing on open grass by day, far from
   town: 0 Grasshoppers/Worms/Butterflies (a few Stinkbugs after 1 PM). Our town is a Graveyard: its spawns are mostly
   zombies/ghosts, and its critters are Maggots (bait 22) and Ravens.
-- Make them instead: cutting plants releases bait (vanilla `KillTile_DropBait`). `mine_area` over the row you stand in
-  (feet row, up to 200 tiles: air is skipped, each plant is cut with one hit) on flat grass, then `catch {count}` at once
-  (they hop off). Chances per plant: tall grass 1/50 Grasshopper (bait 10) + 1/200 Worm (25); short grass 1/100 + 1/400;
-  jungle plants 1/80 (short) / 1/40 (tall) / 1/10 (big jungle bushes) Grubby; small stone rubble piles underground 1/6
-  Worm. In a Graveyard the Worms come out as Maggots. Measured: 392 tall-grass plants gave 7 Grasshoppers + 4 Worms;
-  the cutting runs ~100 plants a game-minute. Best yield: the underground jungle's plants and big bushes (Grubby 1/10).
+- Make them instead: cutting plants releases bait (vanilla `KillTile_DropBait`). `find {category:"bait_plant"}` lists
+  patches ("14 bait plants x 2700-2719 (Tall Grass 10, Grass 4)"; get_map shows them as `"`), then
+  `cut_plants {x1, y1, x2, y2, count}` over the patch (a few rows tall, up to 4000 tiles): it cuts only plants (never
+  blocks, herbs, mushrooms) and catches each bait critter that pops out. Don't use mine_area for this: it digs the
+  ground wherever the terrain steps. Free 2-3 slots first (a full pack stops catch: "inventory full").
+  Chances per plant: tall grass 1/50 Grasshopper (bait 10) + 1/200 Worm (25); short grass 1/100 + 1/400; jungle plants
+  1/80 (short) / 1/40 (tall) / 1/10 (big bushes) Grubby/Sluggy/Buggy (15-25+); small rubble piles underground 1/6 Worm.
+  In a Graveyard Worms come out as Maggots. Measured (engine 83-cut-plants-bait, ~100 plants: 50 tall grass + 50 tall
+  jungle plants): 1-6 bait per run, 3 on average, in ~28 game-s (~6 bait a game-minute). Best: the underground jungle's
+  plants (the surface jungle is mostly thorns); surface forest grass is sparse near town (1 plant per 180 tiles seen).
 - Also: Worms spawn on surface grass while it rains; Snails/Worms in the cavern layer; Fireflies at night and
   Butterflies by day only on some days (vanilla rolls a daily chance; some days none). Birds and Bunnies aren't bait.
 - The Angler's daily quest is the big bait source: `talk_to_npc {name:"Angler", option:"quest"}` shows today's fish and

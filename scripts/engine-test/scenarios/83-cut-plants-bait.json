@@ -1,0 +1,34 @@
+{
+ "name": "cut_plants: a sky strip of tall grass and jungle plants with a stone step: cuts only the plants, catches the bait that pops out",
+ "why": "real play: mine_area over a 'plant row' dug the ground where the terrain stepped (100 Mud, a pit, full pack) and 40 game-min gave 0 bait",
+ "anchor": {"dx": -1500},
+ "setup": {
+  "clear_hostiles": true, "clear_items": true, "no_spawns": true, "x": 3, "y": -1, "clear_buffs": true, "god": true,
+  "place_tiles": [
+   {"x1": -12, "y1": -24, "x2": 112, "y2": -1, "clear": true},
+   {"x1": -12, "y1": 0, "x2": 112, "y2": 3, "tile": "Dirt"},
+   {"x1": -12, "y1": 0, "x2": 55, "y2": 0, "tile": "Grass"},
+   {"x1": 56, "y1": 0, "x2": 112, "y2": 3, "tile": "Mud"},
+   {"x1": 56, "y1": 0, "x2": 112, "y2": 0, "tile": "JungleGrass"},
+   {"x1": -12, "y1": -4, "x2": -12, "y2": -1, "tile": "Dirt"},
+   {"x1": 112, "y1": -4, "x2": 112, "y2": -1, "tile": "Dirt"},
+   {"x1": 6, "y1": -1, "x2": 54, "y2": -1, "tile": "Plants2"},
+   {"x1": 28, "y1": -1, "x2": 30, "y2": -1, "tile": "Stone"},
+   {"x1": 58, "y1": -1, "x2": 110, "y2": -1, "tile": "JunglePlants2"}
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [{"name": "Copper Pickaxe"}, {"name": "Bug Net"}],
+  "despawn": ["Grasshopper", "Worm", "Grubby", "Sluggy", "Buggy", "Merchant", "Nurse"]
+ },
+ "settle_s": 1,
+ "steps": [
+  {"method": "cut_plants", "params": {"x1": -10, "y1": -3, "x2": 110, "y2": -1, "count": 20, "max_seconds": 300}, "timeout_s": 330}
+ ],
+ "expect": {
+  "task": "succeeded",
+  "result": {"cut": ">=90"},
+  "inventory": {"Stone Block": "==0", "Dirt Block": "==0", "Mud Block": "==0"}
+ },
+ "print_result": true
+}
