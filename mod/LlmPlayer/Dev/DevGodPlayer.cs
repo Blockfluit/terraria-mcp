@@ -304,6 +304,14 @@ public sealed class DevGodPlayer : ModPlayer
             int down = (int)MathF.Round(MathF.Atan2(sv.Y, MathF.Abs(sv.X)) * 180f / MathF.PI / 30f) * 30; // + = coming down
             ctx += $" {(sv.X > 0 ? "from left" : "from right")} {(down > 0 ? $"{down}° down" : down < 0 ? $"{-down}° up" : "level")} {(_prevVel.Y == 0f ? "ground" : "air")} {sv.Length():0}px/t p{MathF.Abs(_prevVel.X):0}px/t";
         }
+        // Moon Lord's Deathray: which way the beam crosses the player's row (its sweep), the player's and the head's vx.
+        if (src.SourceProjectileType == Terraria.ID.ProjectileID.PhantasmalDeathray && src.SourceProjectileLocalIndex >= 0 && src.SourceProjectileLocalIndex < Main.maxProjectiles)
+        {
+            var b = Main.projectile[src.SourceProjectileLocalIndex];
+            int beamDir = -MathF.Sign((Player.Center.Y - b.Center.Y) * b.ai[0]);
+            float headVx = Main.npc.FirstOrDefault(n => n.active && n.type == Terraria.ID.NPCID.MoonLordHead)?.velocity.X ?? 0f;
+            ctx += $" beam{(beamDir > 0 ? "→" : beamDir < 0 ? "←" : "|")} pvx{_prevVel.X:+0;-0} headvx{headVx:+0;-0} dy{(Player.Center.Y - b.Center.Y) / 16f:0}";
+        }
         // Golem's fists: punching (ai 2) or going home (ai 0), its heading, and the player's speed (fist-dodge tuning).
         if (src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs && Main.npc[src.SourceNPCIndex].type is Terraria.ID.NPCID.GolemFistLeft or Terraria.ID.NPCID.GolemFistRight)
         {
