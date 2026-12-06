@@ -299,7 +299,7 @@ public static class BossFacts
         Tips: new[]
         {
             "attack target \"pillar\" (the nearest one): it kites around the pillar and shoots its enemies (shooters first) until the shield is down, then the pillar; progress shows the shield's kills left. Engine: no pillar fell in one life; the shield count survives deaths, and the Solar Pillar fell over two lives (no wings, Venus Magnum + Crystal Bullets, never shooting through a Selenian). See docs/bosses/lunar-pillars.md. See docs/bosses/lunar-pillars.md.",
-            "Solar: Selenians reflect most projectiles; Crawltipedes hit flying players. Vortex: Storm Divers' shotguns, Alien Queens' Distorted debuff. Nebula: Brain Sucklers blind, Predictors and Floaters shoot fast. Stardust: Stargazers' lasers, Flow Invaders.",
+            "Solar: Selenians reflect arrows and bullets only while spinning; Crawltipedes hit flying players. Vortex: Storm Divers' shotguns, Alien Queens' Distorted debuff. Nebula: Brain Sucklers blind, Predictors and Floaters shoot fast. Stardust: Stargazers' lasers, Flow Invaders (kill early, dodge their death), Star Cells split. Walk-in: inside a pillar zone move_to never stops to fight; on open ground start attack target \"pillar\" at the zone edge.",
             "Each pillar drops its fragments (the Moon Lord's Celestial Sigil and lunar gear). After the fourth, Moon Lord comes 60 s later.",
         });
 

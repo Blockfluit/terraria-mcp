@@ -74,4 +74,24 @@ public class PillarTests
         Assert.Equal(new ArenaBounds(270, 330), PillarRules.FightArena(a, 300f, shieldDown: true)); // pillar beyond the arena
         Assert.Null(PillarRules.FightArena(null, 70f, shieldDown: true));
     }
+
+    [Fact]
+    public void Selenian_ReflectsOnlyWhileSpinningOrAboutTo()
+    {
+        Assert.True(PillarRules.SelenianReflects(spinning: true, 40, 10));
+        Assert.False(PillarRules.SelenianReflects(spinning: false, 40, 10));   // landed, walking: the arrow lands first
+        Assert.True(PillarRules.SelenianReflects(spinning: false, 12, 10));    // cooldown ends before the shot arrives
+        Assert.True(PillarRules.SelenianReflects(spinning: false, 0, 5));      // ready (or winding up: ai[2] < 0)
+        Assert.True(PillarRules.SelenianReflects(spinning: false, -3, 5));
+        Assert.Equal(20f, PillarRules.FlightTicks(20f, 16f));
+        Assert.Equal(40f, PillarRules.FlightTicks(20f, 0f));                   // unknown speed: 8 px/tick
+    }
+
+    [Fact]
+    public void Walk_InAPillarZoneAutoDefendNeverPausesIt()
+    {
+        Assert.False(PillarRules.WalkUninterruptible(defend: true, inPillarZone: false));
+        Assert.True(PillarRules.WalkUninterruptible(defend: true, inPillarZone: true));
+        Assert.True(PillarRules.WalkUninterruptible(defend: false, inPillarZone: false));
+    }
 }

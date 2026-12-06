@@ -171,9 +171,23 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 - Martian Madness centres on the world spawn and only spawns Martians within ~187 tiles of it on the surface; the
   Martian Saucer fully heals when you die and its Deathray/rockets pass blocks (docs/bosses/martian-saucer.md).
 - You respawn at 50% life (vanilla, max(100, max/2)); quick-heal waits for the first hit after a respawn, so top up before re-entering a fight.
-- Pillar fights (Stardust took 8 lives): `attack {target:"pillar"}` doesn't walk there — run_plan the walk-in
-  (`move_to … defend:false` hops) and start the attack within ~70 tiles with sight of the pillar. A bed only sets the
-  spawn inside a valid room (placed background walls; natural walls don't count). Quick-heal firing on the walk-in
-  leaves potion sickness for the fight: arrive at full life (Regeneration, or heal before entering the zone).
-  After the kill its leftover monsters stay a while: wait them out before collecting fragments and death piles.
+- Pillar fights (docs/bosses/lunar-pillars.md "Round 3"): each life is ONE Greater Healing (Potion Sickness 60 s) and
+  lasts 25-90 s, so the fight is die and retry: the shield count and the pillar's damage stay through a death. Lives
+  needed with Beetle + Repeater/Unholy (engine): Solar ~6 shield + 2 pillar, Nebula ~6 + 3, Stardust ~3 + 8,
+  Vortex ~10 + 5. What decides it: not dying on the way in, and spending each life on the pillar.
+  - Before each life: `set_reflexes {auto_defend: true, quick_heal_threshold: 0.6}`, drink Ironskin/Regeneration/
+    Swiftness/Archery (+Endurance/Wrath), and arrive at FULL life (a quick-heal on the walk-in leaves Potion Sickness
+    for the fight: heal or wait at Regeneration outside the zone; you respawn at 50%).
+  - Walk-in on open, walkable ground: start the attack at the zone edge and let it walk in fighting (engine: no walk
+    deaths, the most pillar damage a life): `attack {target:"pillar", weapon:"Hallowed Repeater", ammo:"Unholy Arrow",
+    strategy:"auto", heal_below:0.6, retreat_below:0, arena:{x1: <your x>, x2: <pillar x + 30>}}` then
+    `wait_for_task {timeout_s: 300}`. The same call works shield up (its enemies, shooters and Flow Invaders first) and
+    shield down (the pillar; Solar: not through a spinning Selenian).
+  - Walk-in over rough ground (cactus, hot tiles, pits): `move_to` hops, then the attack within ~60 tiles with sight
+    of the pillar. Inside a pillar zone move_to no longer stops to fight (auto-defend can't pause it there; passing
+    fire still shoots), so `defend:true` and `defend:false` both walk through; before this fix `defend:true` died on
+    the walk 11 of 12 times in the engine. Put a bed in a valid room (placed background walls) near each pillar.
+  - Don't switch to shooting the enemies once the shield is down: it took 4% of the pillar a life instead of 14-25%.
+  - After the kill its leftover monsters stay a while: wait them out. Fragments float (no gravity, up to ~25 tiles over
+    the ground) and pick_up_items/move_to can't fly to them yet: `build_platforms` a row under them, then pick up.
 - When a move/mine stalls ("path changed at Jump", "stuck"), log it in the issues file WITH a get_map crop (~30x20) around the spot: the devs can only fix what they can rebuild.

@@ -2935,6 +2935,518 @@
       "x2": 190
      }
     }
+   },
+   {
+    "label": "solar L1 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerSolar",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "solar": 100
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
+   },
+   {
+    "label": "vortex L1 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerVortex",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "vortex": 100
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
+   },
+   {
+    "label": "nebula L1 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerNebula",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "nebula": 100
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
+   },
+   {
+    "label": "stardust L1 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerStardust",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "stardust": 100
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
+   },
+   {
+    "label": "solar L2 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerSolar",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "solar": 0
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
+   },
+   {
+    "label": "vortex L2 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerVortex",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "vortex": 0
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
+   },
+   {
+    "label": "nebula L2 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerNebula",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "nebula": 0
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
+   },
+   {
+    "label": "stardust L2 now Beetle Unholy auto",
+    "setup": {
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "spawn": [
+      {
+       "npc": "LunarTowerStardust",
+       "x": 70,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "stardust": 0
+     }
+    },
+    "params": {
+     "target": "pillar",
+     "radius": 40,
+     "weapon": "Hallowed Repeater",
+     "ammo": "Unholy Arrow",
+     "strategy": "auto",
+     "heal_below": 0.6,
+     "retreat_below": 0,
+     "arena": {
+      "x1": -190,
+      "x2": 190
+     }
+    }
    }
   ]
  }
