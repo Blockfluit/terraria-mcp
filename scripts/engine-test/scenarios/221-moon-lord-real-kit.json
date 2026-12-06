@@ -1525,6 +1525,238 @@
     ]
    },
    {
+    "label": "f3 f1 with Beetle Scale Mail instead of the Shell",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      },
+      {
+       "name": "Lifeforce",
+       "seconds": 1200
+      },
+      {
+       "name": "Wrath",
+       "seconds": 1200
+      },
+      {
+       "name": "Rage",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Honey",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 80
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Scale Mail",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet"
+    },
+    "terrain": [
+     {
+      "x1": -200,
+      "y1": -90,
+      "x2": 200,
+      "y2": 6,
+      "clear": true
+     },
+     {
+      "x1": -200,
+      "y1": 0,
+      "x2": 200,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
+    "label": "f4 f3 with the Chlorophyte Helmet (ranged)",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      },
+      {
+       "name": "Lifeforce",
+       "seconds": 1200
+      },
+      {
+       "name": "Wrath",
+       "seconds": 1200
+      },
+      {
+       "name": "Rage",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Honey",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 80
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Chlorophyte Helmet",
+      "Beetle Scale Mail",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet"
+    },
+    "terrain": [
+     {
+      "x1": -200,
+      "y1": -90,
+      "x2": 200,
+      "y2": 6,
+      "clear": true
+     },
+     {
+      "x1": -200,
+      "y1": 0,
+      "x2": 200,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
     "label": "g1 a (real kit as is) in Beetle armour",
     "setup": {
      "buffs": [],
