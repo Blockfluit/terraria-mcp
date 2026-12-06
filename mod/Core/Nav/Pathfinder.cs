@@ -181,15 +181,18 @@ public static class Pathfinder
     /// ending up over a platform that lies above both feet rows (it would be risen through and then catch the
     /// player on the way down): the feet must stay strictly below that many tiles. int.MaxValue when there is none within <paramref name="maxLevels"/> + 3 rows.
     /// Same rule the search applies to jump edges; the follower uses it to release jump early.
+    /// <paramref name="spikes"/>: also cap under spikes / thorns over the span (a ballistic arc bonks into them); a winged
+    /// flight passes false, it holds its level and checks its own L path for hazards (as the search's box path does).
     /// </summary>
-    public static int JumpPlatformCeiling(ITileGrid grid, TilePoint s, TilePoint t, int maxLevels)
+    public static int JumpPlatformCeiling(ITileGrid grid, TilePoint s, TilePoint t, int maxLevels, bool spikes = true)
     {
         int x0 = Math.Min(s.X, t.X), x1 = Math.Max(s.X, t.X) + 1, lim = Math.Min(s.Y, t.Y);
         int cap = int.MaxValue;
         // Spikes over the span (a temple corridor's Wooden Spike ceiling): the real arc rises until it bonks, so the head
         // must stay under them: feet below 3 rows under the spike row (head 42 px; seen in the engine, 258: every jump
         // over a floor strip hit the ceiling spikes, 80 a touch). The search's box path already stays under them.
-        for (int x = x0; x <= x1; x++)
+        if (spikes)
+            for (int x = x0; x <= x1; x++)
             for (int r = lim; r >= s.Y - maxLevels - 3; r--)
             {
                 var k = grid.Get(x, r);

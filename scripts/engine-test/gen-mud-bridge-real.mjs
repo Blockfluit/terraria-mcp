@@ -1,17 +1,21 @@
-// Generates 294-mud-bridge-real.json: the mud bridge at the jungle edge east of instance 0's town rebuilt in a test
-// world from mod/Core.Tests/Fixtures/RealTerrain/mud_bridge_real.txt (real fair-vision tiles; 't' Jungle thorns, '?' as
-// mud). Scenario (0,0) = fixture (5830,565). Instance 0 there, 3 sessions: move_to east "path changed at Jump (5861,577)
-// (repeatedly)" (a winged jump under the thorns hopped instead of flying: MudBridgeTests).
+// Generates the 294-*-real.json scenarios: thorny spots on the way east of instance 0's town rebuilt in a test world
+// from mod/Core.Tests/Fixtures/RealTerrain/<fixture>.txt (real fair-vision tiles; 't' Jungle thorns). Scenario (0,0) =
+// the fixture's origin. Instance 0 there: move_to "path changed at Jump (5861,577) (repeatedly)" on the mud bridge (a
+// winged jump under the thorns hopped instead of flying), "Jump (5727,616)" beside a thorn over a mud pillar, "Jump
+// (5085,549)" in a thorn field (MudBridgeTests).
 // Usage: node scripts/engine-test/gen-mud-bridge-real.mjs
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FIX = path.join(HERE, "../../mod/Core.Tests/Fixtures/RealTerrain/mud_bridge_real.txt");
-const rows = fs.readFileSync(FIX, "utf8").split("\n").filter((l) => l.length && !l.startsWith("# "));
-const W = Math.max(...rows.map((r) => r.length)), H = rows.length, OX = 5830, OY = 565;
-const P = (x, y) => ({ x: x - OX, y: y - OY });
+
+function gen(file, fixture, name, why, dx, legsReal) {
+const text = fs.readFileSync(path.join(HERE, `../../mod/Core.Tests/Fixtures/RealTerrain/${fixture}.txt`), "utf8");
+const [, OX, OY] = text.match(/x=(\d+) y=(\d+)/).map(Number);
+const rows = text.split("\n").filter((l) => l.length && !l.startsWith("# "));
+const W = Math.max(...rows.map((r) => r.length)), H = rows.length;
+const P = ([x, y]) => ({ x: x - OX, y: y - OY });
 
 function terrain() {
   const t = [
@@ -46,12 +50,10 @@ function terrain() {
   return t;
 }
 
-// West ground -> over the bridge and down to the slab; back onto the bridge; mid-bridge -> the slab.
-const legs = [P(5833, 579), P(5885, 589), P(5845, 577), P(5888, 589)];
+const legs = legsReal.map(P);
 const sc = {
-  name: "real mud bridge under jungle thorns (east of town): move_to across with the real kit",
-  why: "instance 0, 3 sessions: move_to east failed 'path changed at Jump (5861,577) (repeatedly)' (also Jump (5879,589), (5873,584))",
-  anchor: { dx: 1700, y: 300 },
+  name, why,
+  anchor: { dx, y: 300 },
   terrain: terrain(),
   setup: {
     clear_hostiles: true, clear_items: true, no_spawns: true, forget_map: true, time: "noon",
@@ -65,5 +67,22 @@ const sc = {
   steps: legs.slice(1).map((g) => ({ method: "move_to", params: { x: g.x, y: g.y }, timeout_s: 60 })),
   expect: { alive: true, task: "succeeded", life_min: 500 },
 };
-fs.writeFileSync(path.join(HERE, "scenarios", "294-mud-bridge-real.json"), JSON.stringify(sc) + "\n");
-console.log(`294-mud-bridge-real.json: ${sc.terrain.length} terrain entries`);
+fs.writeFileSync(path.join(HERE, "scenarios", file), JSON.stringify(sc) + "\n");
+console.log(`${file}: ${sc.terrain.length} terrain entries`);
+}
+
+// West ground -> over the bridge and down to the slab; back onto the bridge; mid-bridge -> the slab.
+gen("294-mud-bridge-real.json", "mud_bridge_real",
+  "real mud bridge under jungle thorns (east of town): move_to across with the real kit",
+  "instance 0, 3 sessions: move_to east failed 'path changed at Jump (5861,577) (repeatedly)' (also Jump (5879,589), (5873,584))",
+  1700, [[5833, 579], [5885, 589], [5845, 577], [5888, 589]]);
+// Beside a thorn over a mud pillar: east over it, back, east again.
+gen("294-thorns-5727-real.json", "thorns_5727_real",
+  "real thorns beside a mud pillar (jungle edge): move_to over it with the real kit",
+  "instance 0: move_to east failed 'path changed at Jump (5727,616)' / '(5735,620)', standing at (5708,616)",
+  1800, [[5708, 616], [5727, 616], [5708, 616], [5743, 618], [5708, 616]]);
+// A thorn field under and beside a mud slab: down into the pocket, out east, back west.
+gen("294-thorns-5085-real.json", "thorns_5085_real",
+  "real thorn field under a mud slab (x5060-5090): move_to through it with the real kit",
+  "instance 0: move_to failed 'path changed at Jump (5085,549)' in this thorn field",
+  1900, [[5056, 541], [5085, 549], [5100, 543], [5085, 549], [5056, 541]]);
