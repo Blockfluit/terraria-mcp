@@ -96,11 +96,6 @@ public static class PillarRules
     }
 
 
-    /// <summary>Shield down, target_part "enemies_first": an enemy this close (tiles) is shot before the pillar (Star
-    /// Cells charge at 8+ px/tick, Selenians lunge, Srollers roll). While the shield holds it is not put before the
-    /// shooters: engine, 6 lives a pillar, no gain (Stardust 46 → 31 kills a life, inside the noise).</summary>
-    public const float CloseTiles = 10f;
-
     /// <summary>While the shield holds: the nearest shooter in line of sight within <paramref name="range"/> tiles, else
     /// the nearest enemy (the near ones are the ones about to hit); never a reflecting Selenian. Null: none.</summary>
     public static int? PickEnemy(IEnumerable<Enemy> enemies, float range)
@@ -108,18 +103,6 @@ public static class PillarRules
         var ok = enemies.Where(e => e.LineOfSight && e.Life > 0 && e.Dist <= range && !e.Reflecting && !e.Blocked).ToList();
         var shooter = ok.Where(e => e.Shooter).OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
         return shooter ?? ok.OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
-    }
-
-    /// <summary>Shield down, target_part "enemies_first": a shooter this close (tiles) is shot before the pillar.</summary>
-    public const float GuardShooterTiles = 25f;
-
-    /// <summary>Shield down, target_part "enemies_first": the enemy to shoot before the pillar: the nearest within
-    /// <see cref="CloseTiles"/>, else the nearest shooter within <see cref="GuardShooterTiles"/>; null: the pillar.</summary>
-    public static int? PickThreat(IEnumerable<Enemy> enemies)
-    {
-        var ok = enemies.Where(e => e.LineOfSight && e.Life > 0 && !e.Reflecting && !e.Blocked).ToList();
-        return ok.Where(e => e.Dist <= CloseTiles || e.Shooter && e.Dist <= GuardShooterTiles)
-            .OrderBy(e => e.Dist > CloseTiles).ThenBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
     }
 
     /// <summary>May auto-defend pause a walk (move_to) to fight? Not with defend false, and not inside a pillar's zone

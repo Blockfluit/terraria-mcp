@@ -72,8 +72,6 @@ for life in ("L1", "L2"):
 NOW = ["Beetle Helmet", "Beetle Shell", "Beetle Leggings"] + WEAR[3:]
 for life in ("L1", "L2"):
     VARIANTS += [variant(p, life, "now Beetle Unholy auto", wear=NOW, ammo="Unholy Arrow") for p in NPC]
-VARIANTS += [variant(p, "L2", "now Beetle Unholy enemies_first", wear=NOW, ammo="Unholy Arrow", target_part="enemies_first")
-             for p in NPC]  # shield down: near enemies / near shooters before the pillar
 
 only = os.environ.get("PILLAR_ONLY")  # "label|label"
 if only:

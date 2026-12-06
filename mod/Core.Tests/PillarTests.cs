@@ -88,18 +88,6 @@ public class PillarTests
     }
 
     [Fact]
-    public void PickThreat_NearOnesThenNearShooters()
-    {
-        var e = new[] { new PillarRules.Enemy(1, 14f, true, 100), new PillarRules.Enemy(2, 20f, true, 100, Shooter: true),
-            new PillarRules.Enemy(3, 40f, true, 100, Shooter: true) };
-        Assert.Equal(2, PillarRules.PickThreat(e));
-        Assert.Equal(4, PillarRules.PickThreat(e.Append(new PillarRules.Enemy(4, 8f, true, 100))));
-        Assert.Null(PillarRules.PickThreat(e.Where(x => x.Id != 2)));     // far ones: the pillar
-        Assert.Null(PillarRules.PickThreat(new[] { new PillarRules.Enemy(5, 5f, true, 100, Reflecting: true) }));
-        Assert.True(TargetParts.TryParse("enemies_first", out var tp) && tp == TargetPart.PartsFirst);
-    }
-
-    [Fact]
     public void Walk_InAPillarZoneAutoDefendNeverPausesIt()
     {
         Assert.False(PillarRules.WalkUninterruptible(defend: true, inPillarZone: false));

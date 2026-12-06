@@ -1542,7 +1542,7 @@ const TOOLS: ToolDef[] = [
           "Skeletron: the gap kept from the spinning head; " +
           "Wall of Flesh: the gap kept ahead of its front edge (default 44)"),
       target_part: z
-        .enum(["head", "hands_first", "spazmatism_first", "retinazer_first", "enemies_first"])
+        .enum(["head", "hands_first", "spazmatism_first", "retinazer_first"])
         .optional()
         .describe(
           'Bosses with parts (Skeletron, Skeletron Prime, Golem): "head" (default) shoots the head; ' +
@@ -1550,9 +1550,7 @@ const TOOLS: ToolDef[] = [
           'Golem: its fists; least life first) while one is alive, then the head (Golem: the head, then the body). ' +
           'Movement and dodging always follow the head. ' +
           'The Twins: "spazmatism_first" targets Spazmatism (cursed flames) while it is alive and in sight, then Retinazer; ' +
-          '"retinazer_first" the other way round (without either: the nearer eye first, then the other). ' +
-          'A Celestial Pillar with its shield down: "enemies_first" shoots an enemy within 10 tiles or a shooter within 25 before the pillar; ' +
-          '"head" only the pillar.',
+          '"retinazer_first" the other way round (without either: the nearer eye first, then the other).',
         ),
       fallback: z
         .boolean()
