@@ -129,6 +129,45 @@ public class SurfaceDirectionTests(ITestOutputHelper output)
         Assert.True(moved >= 18, $"only {moved} tiles toward the shore");
     }
 
+    /// <summary>
+    /// A swimmer (wings) in a lake 36 wide and 17 deep whose only dry stand is on the right rim (level with the water, or a
+    /// 3-row jump above it up a chimney): the way goes to that stand, not to the open water right overhead (seen in play,
+    /// a Hallow cavern lake: up for air, nothing to stand on, sink to the floor, up again until a Recall Potion), also
+    /// once the head is out at the surface.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 19, 25, false)]
+    [InlineData(true, 19, 25, false)]
+    [InlineData(false, 19, 8, true)]
+    [InlineData(true, 19, 8, true)]
+    [InlineData(true, 3, 25, false)]
+    public void Swimmer_GoesToTheDryRimNotTheOpenWaterOverhead(bool jumpRim, int x, int y, bool headOut)
+    {
+        var b = new GridBuilder(52, 30).Fill(0, 0, 51, 29, 'X').Fill(2, 6, 37, 25, '.').Fill(2, 9, 37, 25, '~');
+        if (jumpRim) b.Fill(32, 2, 37, 5, '.').Fill(38, 2, 50, 5, '.');
+        else b.Fill(38, 6, 50, 8, '.');
+        var (g, _) = ArrayTileGrid.Parse(b.Rows);
+        var body = new TilePoint(x, y);
+        var c = SurfaceDirection.Choose(g, body, canSwim: true, startIsAir: !headOut ? false : true);
+        output.WriteLine($"{c.Air} standing {c.Standing}: {string.Join(" ", c.Path)}");
+        Assert.True(c.Known);
+        Assert.True(c.Standing);
+        Assert.True(c.Air!.Value.X >= 36 && c.Air.Value.Y <= (jumpRim ? 5 : 8), $"air {c.Air}");
+        Assert.NotEmpty(c.Path);
+    }
+
+    /// <summary>No stand within reach (a lake under a lid with only open water): the nearest air, as before.</summary>
+    [Fact]
+    public void Swimmer_NoStand_NearestAir()
+    {
+        var b = new GridBuilder(80, 30).Fill(0, 0, 79, 29, 'X').Fill(2, 6, 77, 25, '.').Fill(2, 8, 77, 25, '~');
+        var (g, _) = ArrayTileGrid.Parse(b.Rows);
+        var c = SurfaceDirection.Choose(g, new TilePoint(39, 25), canSwim: true, startIsAir: false);
+        Assert.True(c.Found);
+        Assert.Equal(39, c.Air!.Value.X);
+        Assert.True(c.Up);
+    }
+
     /// <summary>Vanilla's drown box: 10 px wide, centred, from 2 px above the hitbox top, 12 px tall (no liquid in it).</summary>
     private static bool HeadDry(ArrayTileGrid g, MiniPhysics sim)
     {

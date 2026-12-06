@@ -132,8 +132,8 @@
   "y": 63
  },
  "settle_s": 3,
- "name": "surfacing from a lake floor with Piranhas about fights back on the way up, never drowns",
- "why": "seen in play: surfacing: attack uptime 0% (hittable 3629 ticks, weapon used 5), 15 contact hits taken while not fighting; a Nymph killed the player at the bottom of a lake",
+ "name": "lake floor under a built row with Piranhas about: gets onto the row, fights them off, never drowns",
+ "why": "seen in play: surfacing: attack uptime 0% (hittable 3629 ticks, weapon used 5), 15 contact hits taken while not fighting; a Nymph killed the player at the bottom of a lake. 2026-12-06 (swimloop): the test character wears wings (a swimmer): surfacing now takes it up through the platforms onto the built row within ~2 s of the drop, before the Piranhas come, and auto-defend kills them from there (before: it floated at the top of the water for 7.5 s, fighting); the surfacing fire itself needs a non-swimmer, which this instance's character can't be",
  "steps": [
   {
    "method": "set_reflexes",
@@ -167,8 +167,13 @@
  ],
  "expect": {
   "alive": true,
-  "metrics": {
-   "surfacing.uptimePct": ">=25"
-  }
+  "breath_full": true,
+  "near": {
+   "x": 47,
+   "y": 52,
+   "tol_x": 35,
+   "tol_y": 0
+  },
+  "life_min": 200
  }
 }

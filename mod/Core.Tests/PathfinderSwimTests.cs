@@ -229,13 +229,17 @@ public class PathfinderSwimTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Surface_Swimmer_GoesStraightUp()
+    public void Surface_Swimmer_SwimsUpTowardTheShore()
     {
+        // Air to stand in (the shore slope) wins over the open water overhead: up, then along the surface to it.
         var (g, m) = SlopedLake(deepWidth: 20);
         var c = SurfaceDirection.Choose(g, m['S'], canSwim: true);
+        output.WriteLine($"air {c.Air} dx {c.Dx} up {c.Up}: " + string.Join(" ", c.Path));
         Assert.True(c.Found);
-        Assert.Equal(0, c.Dx);
-        Assert.True(c.Up);
+        Assert.True(c.Standing);
+        Assert.True(c.Air!.Value.X >= 20, $"air at {c.Air}");
+        Assert.True(c.Up); // up first, then along the surface with the head out
+        Assert.True(c.Path.Skip(10).All(q => !SurfaceDirection.HeadInLiquid(g, q)), "the rest of the way breathes");
     }
 
     [Fact]
