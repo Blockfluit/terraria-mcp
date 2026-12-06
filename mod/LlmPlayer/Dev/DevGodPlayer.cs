@@ -325,9 +325,16 @@ public sealed class DevGodPlayer : ModPlayer
         {
             string st = sol.type == Terraria.ID.NPCID.SolarSolenian ? (sol.ai[2] < -6f ? "spin" : sol.ai[2] < 0f ? "windup" : "walk")
                 : sol.type == Terraria.ID.NPCID.SolarSroller ? (sol.ai[0] == 6f ? "roll" : $"ai{sol.ai[0]:0}") : "worm";
-            ctx += $" {st} {(_prevVel.Y == 0f ? "ground" : "air")} {(sol.Center.X < Player.Center.X ? "from left" : "from right")} dy{(sol.Center.Y - Player.Center.Y) / 16f:0}";
+            ctx += $" {st} {(_prevVel.Y == 0f ? "ground" : "air")} {(sol.Center.X < Player.Center.X ? "from left" : "from right")} dy{(sol.Center.Y - Player.Center.Y) / 16f:0}{(st == "worm" ? $" h{FeetHeight()}" : "")}";
         }
         string hk = $"{by.Replace("projectile ", "")}: {ctx}";
+        int FeetHeight()
+        {
+            int x = (int)(Player.Center.X / 16f), y0 = (int)((Player.position.Y + Player.height) / 16f);
+            for (int y = y0; y < y0 + 60; y++)
+                if (WorldGen.InWorld(x, y) && WorldGen.SolidTile2(x, y)) return y - y0;
+            return 99;
+        }
         _hitCtx[hk] = _hitCtx.GetValueOrDefault(hk) + 1;
         if (_lastHits.Count >= 10) _lastHits.RemoveAt(0);
         _lastHits.Add(new

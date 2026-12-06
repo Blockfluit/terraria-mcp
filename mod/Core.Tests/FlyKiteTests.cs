@@ -80,6 +80,23 @@ public class FlyKiteTests
         Assert.False(d.Hover); // hovering stays in the line
     }
 
+    /// <summary>The same dash with a floor 12 tiles under the feet and a 10-tile cap (Solar: Crawltipedes dive at a player
+    /// with no ground within 15 rows): the dodge never climbs.</summary>
+    [Fact]
+    public void FlightEvasion_OverTheHeightCap_NeverClimbs()
+    {
+        var me = Air(50, 30, 0f, 0f);
+        float pcx = 50 + PlayerPhysics.HitboxWidth / 2f, pcy = 30 + 1f - PlayerPhysics.HitboxHeightPx / 32f;
+        var dash = new EnemyMotion(pcx - 16f, pcy, 2.5f, 2.5f, 0.8f, 0f, MoveTicks: 14);
+        var free = new Evasion(Phys).Tick(new EvasionInputs(me, dash, WeaponStyle.Ranged, 0, false, 43f, true, true,
+            Flight: new FlightNow(80, 0, false), PlanHover: true));
+        var capped = new Evasion(Phys).Tick(new EvasionInputs(me, dash, WeaponStyle.Ranged, 0, false, 43f, true, true,
+            Flight: new FlightNow(80, 0, false), PlanHover: true, MaxFlyHeight: PillarRules.CrawltipedeSafeHeight));
+        Assert.True(capped.Evading);
+        Assert.False(capped.Jump);
+        Assert.True(free.Jump || !free.Evading || free.Dir != 0); // uncapped: free to climb
+    }
+
     [Fact]
     public void FlyKiteStrategy_ParsesAndNeedsARangedWeapon()
     {

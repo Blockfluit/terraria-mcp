@@ -102,6 +102,12 @@ public static class PillarRules
     /// <summary>A rolling Sroller bounces off what it hits with 0.9 of its speed (Collision_MoveSolarSroller), 2-4 times.</summary>
     public const float SrollerBounce = 0.9f;
 
+    /// <summary>Crawltipedes (1.4.4 AI_006 type 412) circle ~50 tiles over the ground while there is a solid tile within
+    /// 15 rows under the player's centre, and dive at the player only when there is none: at Solar the flying dodges stop
+    /// climbing this many tiles (feet) over the floor (engine: the leap forecast's climbing dodges tripled the
+    /// Crawltipede damage, 88 → 265 a life).</summary>
+    public const float CrawltipedeSafeHeight = 10f;
+
     /// <summary>Ticks a shot at <paramref name="shotSpeed"/> px/tick needs for <paramref name="distTiles"/> (a slow or
     /// unknown speed counts as 8 px/tick).</summary>
     public static float FlightTicks(float distTiles, float shotSpeed) => distTiles * 16f / Math.Max(shotSpeed, 8f);
