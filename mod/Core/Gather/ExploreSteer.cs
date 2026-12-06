@@ -16,6 +16,12 @@ public sealed record ExploreBounds(int? XMin = null, int? XMax = null, int? YMin
     public bool ContainsBody(TilePoint feet) =>
         Contains(new TilePoint(feet.X, feet.Y - 2)) && Contains(new TilePoint(feet.X + 1, feet.Y));
 
+    /// <summary>Why explore_caves can't start from <paramref name="feet"/> (null = fine): every stand must hold the whole
+    /// body inside, so a body sticking out finds nothing and the task would end at once.</summary>
+    public string? RefuseStart(TilePoint feet) => ContainsBody(feet) ? null :
+        $"the bot at ({feet.X},{feet.Y}) is outside the bounds ({this}): its body (x {feet.X}..{feet.X + 1}, y {feet.Y - 2}..{feet.Y}) "
+        + "must fit inside; move_to inside them first";
+
     /// <summary>How many tiles a tunnel <paramref name="dir"/> from the stand can run before its corridor leaves the
     /// bounds (int.MaxValue when unbounded that way).</summary>
     public int Room(TilePoint start, TunnelDir dir) => dir switch

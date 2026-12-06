@@ -118,6 +118,16 @@ public class ExploreSteerTests
         Assert.Equal(5, b.Room(new TilePoint(4, 5), TunnelDir.Down));
     }
 
+    [Fact]
+    public void RefuseStart_WhenTheBodySticksOutOfTheBounds()
+    {
+        var b = new ExploreBounds(XMin: 0, XMax: 10, YMin: 0, YMax: 10);
+        Assert.Null(b.RefuseStart(new TilePoint(9, 10)));
+        // Feet inside but head row above y_min: the old feet-only check let this start and the task found nothing.
+        Assert.Contains("move_to inside", b.RefuseStart(new TilePoint(5, 1)));
+        Assert.Contains("(40,5)", b.RefuseStart(new TilePoint(40, 5)));
+    }
+
     /// <summary>The exhausted pocket of <see cref="CaveTunnelTests"/>: unknown beyond 4 tiles of rock all round.</summary>
     private static (ArrayTileGrid G, TilePoint S) Pocket()
     {
