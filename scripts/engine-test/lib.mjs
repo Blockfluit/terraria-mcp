@@ -324,7 +324,7 @@ export function formatPlay(play) {
   const parts = [];
   for (const [k, v] of Object.entries(play.kinds ?? {})) {
     const bits = [`${v.seconds ?? 0}s`];
-    for (const [f, label] of [["slowPct", "slow%"], ["stops", "stops"], ["stopsPerMin", "stops/min"], ["webTicks", "web"], ["overshoots", "overshoots"], ["airTicks", "air"], ["airFlips", "airFlips"], ["replans", "replans"], ["routeSwitches", "switches"],
+    for (const [f, label] of [["slowPct", "slow%"], ["stops", "stops"], ["stopsPerMin", "stops/min"], ["webTicks", "web"], ["overshoots", "overshoots"], ["airTicks", "air"], ["airFlips", "airFlips"], ["airBumps", "airBumps"], ["replans", "replans"], ["routeSwitches", "switches"],
       ["oscillations", "osc"],
       ["walkPerRoute", "walk/route"], ["uptimePct", "uptime%"], ["dodgeNoAttackPct", "dodgeNoAtk%"], ["dodges", "dodges"], ["hits", "hits"], ["shaftHits", "shaftHits"],
       ["deadSwings", "deadSwings"], ["stillPct", "still%"]])

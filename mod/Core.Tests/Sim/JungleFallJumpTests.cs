@@ -58,7 +58,7 @@ public class JungleFallJumpTests(ITestOutputHelper output)
         // A measurement (~30 s), not a gate: JUNGLE_WALKS=1 [JUNGLE_VANILLA=1] [JUNGLE_TRIP=i] [STOP_TRACE=1].
         if (Environment.GetEnvironmentVariable("JUNGLE_WALKS") == null) return;
         var g = RealTerrainFuzzTests.Grid("jungle_falljump");
-        MoveToSim.StopsAll = MoveToSim.PathTicksAll = MoveToSim.OvershootsAll = 0;
+        MoveToSim.StopsAll = MoveToSim.PathTicksAll = MoveToSim.OvershootsAll = MoveToSim.AirBumpsAll = 0;
         int flight = 0, platforms = 0, air = 0, flips = 0, replans = 0, switches = 0, hurt = 0;
         lock (MoveToSim.StopCausesAll) MoveToSim.StopCausesAll.Clear();
         int arrived = 0, ticks = 0, n = 0;
@@ -86,7 +86,7 @@ public class JungleFallJumpTests(ITestOutputHelper output)
             else if (sim.Hurt != null) hurt++;
         }
         double perMin = MoveToSim.StopsAll * 3600.0 / Math.Max(1, MoveToSim.PathTicksAll);
-        output.WriteLine($"arrived {arrived}/{n} in {ticks} ticks; full stops {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {perMin:F1}/min; flight ticks {flight}, platforms {platforms}, overshoots {MoveToSim.OvershootsAll}, air flips {flips} in {air} air ticks, replans {replans}, switches {switches}, hurt {hurt}; causes: "
+        output.WriteLine($"arrived {arrived}/{n} in {ticks} ticks; full stops {MoveToSim.StopsAll} in {MoveToSim.PathTicksAll} path ticks = {perMin:F1}/min; flight ticks {flight}, platforms {platforms}, overshoots {MoveToSim.OvershootsAll}, air bumps {MoveToSim.AirBumpsAll}, air flips {flips} in {air} air ticks, replans {replans}, switches {switches}, hurt {hurt}; causes: "
                          + string.Join(", ", MoveToSim.StopCausesAll.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")));
     }
 }

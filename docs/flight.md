@@ -95,6 +95,20 @@ movement are not modelled (they are treated like standard wings).
   times unchanged (2.0 / 2.5 / 2.4 s). Real-terrain fuzz (no wings) 33.9 → 29.2 full stops a minute; jungle sim (60
   winged walks) reversals 2163 → 727, ticks 27781 → ~27400, full stops 118 → 131. A coast band under the limit cut
   more reversals (`205` 60) but landed slower: fuzz 38.6 full stops a minute.
+- **Corners** (user: "the bot keeps flying into walls ... doesn't take corners into account?"): `FlyLevel` plans an L (rise
+  in the source column, then across), but the follower steered at the target from takeoff, so the body cut the corner of
+  a ledge, a lip or a hole's edge (sim: at a full run up through a 3-wide hole in a cave roof it sailed past the hole and
+  stuck under the roof). Now, below the crossing level, `RiseLimit` gives the farthest body column the hitbox may drift
+  into: a column counts when the body there is clear from the level down to the feet row it will have by the time it
+  gets there (pressing on at the current climb), so a diagonal stays where nothing is in the way; `LimitKey` presses on
+  while coasting still stops short of that column, brakes only when coasting wouldn't (and not below 1 px/tick: a graze,
+  not a reversal), and a winged takeoff is no faster than stops by it. `FlyLevel` adds its margin row only with a row of
+  headroom over it (the hover overshoots its level by a few px: a stalactite tip right over the level was most of the
+  jungle sim's bumps). Play metric `airBumps` (flag at 5) counts airborne ticks a wall or ceiling took the speed away
+  (|vx| from 1+ px/tick to ~0, or a rise into a ceiling). Measured: jungle sim (60 winged walks) bumps 40 → 23 (the rest:
+  pillaring platforms under a roof, not flight), ticks 27339 → 26885, full stops 131 → 122, reversals 727 → 691;
+  `FlyCornerTests` ledges/lips 5-10 tick wall contacts → none and up to 16% faster, hole 357 ticks + a replan → 152;
+  `FlyStraightTests` reversals 3 → 2.
 - **Cloud in a Bottle** (measured): a jump pressed again in the air uses the extra jump first (−4.61 for 11 ticks), then
   the wings. A hover re-presses, so the first re-press of a flight is the cloud jump; the hover lets go the next tick
   (its apex is already above the level), a 1-2 tile bump. Harpy Wings: 130 flight ticks.

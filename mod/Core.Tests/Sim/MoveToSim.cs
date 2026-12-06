@@ -1,5 +1,6 @@
 using LlmPlayer.Core.Grid;
 using LlmPlayer.Core.Nav;
+using LlmPlayer.Core.Observe;
 using LlmPlayer.Core.Tasks;
 
 namespace LlmPlayer.Core.Tests.Sim;
@@ -185,7 +186,13 @@ public sealed class MoveToSim
 
     private void Step(ControlIntent intent, SimTool tool = SimTool.None)
     {
+        float pvx = _sim.VX, pvy = _sim.VY;
         _sim.Step(intent, tool);
+        if (PlayMetrics.AirBump(pvx, pvy, _sim.VX, _sim.VY)) { AirBumps++; AirBumpsAll++; }
+        bool touch = !_sim.Kinematics.OnGround && Touching(_sim.X, _sim.Y);
+        if (touch) AirTouchTicks++;
+        if (touch && !_touching) AirTouches++;
+        _touching = touch;
         var k = _sim.Kinematics;
         if (!k.OnGround)
         {
@@ -205,6 +212,22 @@ public sealed class MoveToSim
     /// <summary>Left/Right reversals pressed while airborne (each turns the sprite), and ticks airborne.</summary>
     public int AirFlips { get; private set; }
     public int AirTicks { get; private set; }
+    /// <summary>Airborne ticks a wall or ceiling stopped the body (<see cref="PlayMetrics.AirBump"/>; all sims: AirBumpsAll).</summary>
+    public int AirBumps { get; private set; }
+    public static int AirBumpsAll;
+    /// <summary>Airborne contacts with a block's side or underside (episodes, and ticks), however slow.</summary>
+    public int AirTouches { get; private set; }
+    public int AirTouchTicks { get; private set; }
+    private bool _touching;
+
+    private bool Touching(float x, float y)
+    {
+        const float W = MiniPhysics.W, H = MiniPhysics.H, T = 16f;
+        bool Solid(float px, float py) => _g.Get((int)MathF.Floor(px / T), (int)MathF.Floor(py / T)).BlocksBody;
+        for (float py = y + 1f; py < y + H - 3f; py += 8f)
+            if (Solid(x - 0.5f, py) || Solid(x + W + 0.5f, py)) return true;
+        return Solid(x + 1f, y - 0.5f) || Solid(x + W - 1f, y - 0.5f);
+    }
 
     private float? _airFrom;
     private float _airPeak = float.MaxValue;
