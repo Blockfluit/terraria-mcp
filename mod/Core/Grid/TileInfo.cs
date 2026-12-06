@@ -30,6 +30,9 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// one as a last resort (<see cref="Nav.MovementProfile.CanChopCactus"/>); every other hazard but thorns is never entered or broken.
 /// Thorns: a <see cref="TileKind.Hazard"/> that is a thorny bush (Corruption, Crimson, Jungle): hurts on touch, but any
 /// pickaxe hit breaks it, so the pathfinder may mine one from beside it as a last resort (like a cactus, with the pickaxe).
+/// When their touch is cheap for the player (<see cref="Gather.HotRisk.ThornsCheap"/>: vanilla breaks a touched thorn for
+/// one small hit) the mod reads them as Kind Air with Thorns set (glyph 't'): walked, jumped and fallen through at
+/// <see cref="Nav.Pathfinder.ThornCost"/> each.
 /// LavaSource: breaking this solid tile leaves lava (Hellstone in the Underworld, for a player without lava immunity):
 /// walks never dig it (the lava would pour onto the player in the hole); mine/mine_vein still may, with
 /// <see cref="Gather.LavaRisk"/> choosing the stand.
