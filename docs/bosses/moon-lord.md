@@ -241,6 +241,7 @@ Measured 2026-12-06 in test instance 3 with `scripts/engine-test/gen-moonlord-re
 | S2 | flee_and_shoot 24 | 3/10 | 102% (74-108) | 117 | 1330 / 40 | 1.7 | Eye 29%, Deathray 27%, Sphere 26%, Bolt 13%, True Eye 3% |
 | S3 | fly_kite 24 | 2/10 | 92% (79-108) | 110 | 1300 / 39 | 1.7 | Deathray 31%, Eye 30%, Sphere 20%, Bolt 13%, True Eye 2% |
 | S4 | kite 16 (5 runs) | 2/5 | 79% (74-108) | 89 | 1213 / 35 | 1.4 | Eye 31%, Deathray 31%, Sphere 21%, Bolt 12%, True Eye 3% |
+| H1 | S0 on a platform ladder (rows every 5 tiles up to 25 over the floor) | 2/10 | 97% (72-108) | 116 | 1272 / 37 | 1.7 | Deathray 30%, Eye 28%, Sphere 25%, Bolt 13%, True Eye 2% |
 | B0 | b kit (Hallowed Repeater, Greater Healing, stone), kite 24 hands_first | 0/10 | 30% (19-34) | 120 | 1061 / 35 | 1.7 | Deathray 34%, Eye 29%, Sphere 19%, Bolt 16% |
 | B1 | b kit, kite 24 head first | 0/10 | 30% (17-43) | 119 | 1047 / 35 | 1.7 | Deathray 33%, Eye 29%, Sphere 20%, Bolt 16% |
 (Clots that reach the mouth heal it, so "dealt" passes 100% without a kill. The same S0 call measured 1 of 10 and 74%
@@ -257,11 +258,24 @@ as e3 above: about ±10 points and ±1 win is noise at 10 runs.)
   Spheres ~24%, Bolts ~14%, True Eyes ~3%, Moon Leech Clots and contact 0 (the Moon Lord's body does no contact
   damage). Of the shots that came within 4 tiles, 42% of the Eyes, 43% of the Spheres and 32% of the Bolts hit; **every
   Deathray that came near hit** (223 hits from 211 near beams over 45 runs, ~90 life each).
-- **Tried and reverted: outrunning the Deathray.** A beam sweeping toward the player was run from at full speed the way it
-  sweeps (`BeamThreat.RunDir`, left out of evasion while running): the beams still hit 22 of 20 near (4 runs, no
-  gain). The Moon Lord keeps the player under its head and moves with the player, so a horizontal run doesn't get out
-  of the sweep. The wiki's dodges are vertical: stay close to the head (the sweep is slow near its origin) and fly up
-  around or over it; Harpy Wings' flight time may not be enough. That is the next thing to try for the Deathray.
+- **The Deathray can't be dodged by moving (three dodges tried, all reverted).** With the e3 kit and the S0 call:
+  | Deathray rule (wings: Harpy Wings) | Runs | Beams hit / came near | Wins |
+  |---|---|---|---|
+  | none (the usual evasion of points along the beam) | 45 | 223 / 211 | 11/45 |
+  | run along the floor the way it sweeps (`RunDir`) | 4 | 22 / 20 | 0/4 |
+  | fly straight up toward the head (`ClimbFrom`) | 3 | 22 / 20 | 0/3 |
+  | fly up and the way it sweeps (`EscapeDir`) | 4 | 27 / 25 | 1/4 |
+  A dev hit context for Deathray hits (`beam→/← pvx dy` in BENCH `[hits while: ...]`) shows why: 12 of 21 hits came
+  while the player ran at full speed (6-7 px/tick) the way the beam swept, 14-17 tiles under its source, where the
+  beam's crossing point moves only ~3 px/tick. The Moon Lord moves with the player (it keeps the player under its
+  head), so the sweep always reaches the player; and the height under the source stayed 14-17 tiles even while flying up
+  (Harpy Wings' flight is short). What could still work, untested: wings that hover long enough to stay beside the head,
+  or more immunity per hit (Star Veil, Cross Necklace's longer immunity is already worn).
+- **A platform ladder** (rows every 5 tiles up to 25 over the floor: the bot climbs them; H1) changed nothing: 2/10,
+  97% (72-108), 116 s, the same damage split. The Moon Lord sets its height from the player's, so the hands stay at the
+  same height relative to the player wherever the fight is.
+- **So the non-Beetle e3 kit stays at 2-3 of 10.** The ≥8/10 goal needs damage taken per hit down (Beetle armour, f1),
+  not movement.
 
 **Research (Terraria wiki [Moon Lord](https://terraria.wiki.gg/wiki/Moon_Lord) and
 [Guide:Moon Lord strategies](https://terraria.wiki.gg/wiki/Guide:Moon_Lord_strategies), 1.4.4):**
@@ -269,10 +283,11 @@ as e3 above: about ±10 points and ±1 win is noise at 10 runs.)
 1. Kill the head's eye first (no more Deathray or leeches): S1, no win gain, a little longer life.
 2. Keep moving on a long skybridge (700-1000 platforms), heal from Honey + Campfire + Heart Lantern: S2 and the e-rows.
 3. Deathray: it starts 60° off the player and sweeps 120° in 3 s; dodge by flying over the head or staying close to it
-   and moving around it (slow near the origin); a solid roof under the head blocks it only partly. Not in the tool yet.
+   and moving around it (slow near the origin); a solid roof under the head blocks it only partly. Tried with Harpy
+   Wings: no gain (above).
 4. Hand attacks: Spheres aimed at a player 0-22 tiles above the hand go diagonally down instead; Phantasmal Eyes dive
    only while homing and ignore a player straight above them. Staying high above the hands should cut both (~50% of
-   the damage); fly_kite (S3) hovers only 7-13 tiles up and didn't. Untested: a platform row 20+ tiles above the floor.
+   the damage), but the Moon Lord follows the player's height: fly_kite (S3) and a 25-tile platform ladder (H1) didn't help.
 5. Bolts aim 0.33 s ahead and lock 1.18 s before: a sudden change of speed or direction dodges them.
    Mobility (Master Ninja Gear's dash, faster wings, a minecart track) and Star Veil are the wiki's cheap survival items.
 

@@ -65,17 +65,4 @@ public class MoonLordTests
         // Nothing near a player far away from the beam.
         Assert.Empty(BeamThreat.Virtual(0, 0, down, 0.01f, 60, 1.5f, 100, 0));
     }
-
-    [Fact]
-    public void BeamEscapeDir_UpAndTheWayTheSweepGoes()
-    {
-        float down = MathF.PI / 2f;
-        // Head at (0,0), player 25 below and 5 right; ω < 0 turns a down beam toward +x: coming from the left -> right.
-        Assert.Equal(1, BeamThreat.EscapeDir(0, 0, down + 0.8f, -0.012f, 5, 25));
-        Assert.Equal(-1, BeamThreat.EscapeDir(0, 0, down - 0.8f, 0.012f, -5, 25));
-        // Already past the player, not sweeping, or the player about level with the head: nothing.
-        Assert.Equal(0, BeamThreat.EscapeDir(0, 0, down - 0.8f, -0.012f, 5, 25));
-        Assert.Equal(0, BeamThreat.EscapeDir(0, 0, down + 0.8f, 0f, 5, 25));
-        Assert.Equal(0, BeamThreat.EscapeDir(0, 0, 0.3f, -0.012f, 30, 2));
-    }
 }

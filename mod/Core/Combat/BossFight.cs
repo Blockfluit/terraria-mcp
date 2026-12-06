@@ -518,8 +518,7 @@ public readonly record struct BossMoveInputs(
     AttackStrategy Strategy = AttackStrategy.Auto, float KeepTiles = Strategies.DefaultKeepTiles, bool BackOff = false,
     bool? Spinning = null, float SpinGap = SpinnerDodge.DefaultSpinGap, bool Wall = false, FlightNow? Flight = null,
     IReadOnlyList<EnemyMotion>? Dashers = null, IReadOnlyList<EnemyMotion>? Punchers = null, MoveGoal? Goal = null,
-    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false, bool RunOn = false,
-    int BeamEscape = 0);
+    float? SightLeft = null, float? SightRight = null, bool KeepMoving = false, bool RunOn = false);
 
 /// <summary>A place the plan heads for instead of kiting (tiles, the player's centre): within <see cref="Within"/>
 /// tiles of (<see cref="X"/>, <see cref="Y"/>) vertically and 2 horizontally, flying up with wings when it is above
@@ -730,13 +729,6 @@ public sealed class BossMovement
             {
                 hold = true;
                 if (i.Arena is { } fa) plan = Math.Sign((fa.X1 + fa.X2) / 2f - pcx);
-            }
-            else if (i.BeamEscape != 0)
-            {
-                // A Deathray sweeping toward the player (BeamThreat.EscapeDir): fly up and the way it sweeps.
-                // shortcut: wings only (no flight = the usual evasion of its points), not under fly_kite (FlyTick).
-                hold = true;
-                plan = i.BeamEscape < 0 ? (canL ? -1 : 0) : (canR ? 1 : 0);
             }
             else if (i.Strategy != AttackStrategy.Hold && !spinning && _breakout.Plan(i.Arena, pcx, pcy, b) is { } bo)
             {

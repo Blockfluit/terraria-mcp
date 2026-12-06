@@ -96,23 +96,6 @@ public static class BeamThreat
         return pts.OrderBy(p => p.D).Take(MaxPoints).Select(p => p.M).ToList();
     }
 
-    /// <summary>A beam sweeping toward a player below its origin: which way to fly (-1 left, +1 right; always up), 0 =
-    /// nothing to escape. The beam starts 60° off the player and sweeps 120°, and the Moon Lord moves with the player, so
-    /// a run along the floor stays in the sweep (engine: a full-speed run the way it swept was still hit by every beam,
-    /// and so was a climb straight up toward the head). Rising while moving the way it sweeps takes the player's angle
-    /// around the head past the sweep's end (beside the head, ~30° off level).</summary>
-    public static int EscapeDir(float ox, float oy, float angle, float angVel, float px, float py)
-    {
-        if (angVel == 0f || py < oy + MinClimbBelowTiles) return 0;
-        float gap = MathF.Atan2(py - oy, px - ox) - angle; // the angle still to sweep to reach the player
-        while (gap > MathF.PI) gap -= 2f * MathF.PI;
-        while (gap < -MathF.PI) gap += 2f * MathF.PI;
-        return MathF.Sign(gap) == MathF.Sign(angVel) ? -MathF.Sign(angVel) : 0; // below the origin: -sign(ω) is the sweep's way
-    }
-
-    /// <summary>Closer below the source than this (about level with it), the escape is no longer up and sideways.</summary>
-    public const float MinClimbBelowTiles = 4f;
-
     /// <summary>The player's centre is inside the beam now (within its half-width of the segment).</summary>
     public static bool Inside(float ox, float oy, float angle, float length, float halfWidth, float px, float py)
     {
