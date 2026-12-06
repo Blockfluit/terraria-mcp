@@ -1625,7 +1625,9 @@ const TOOLS: ToolDef[] = [
       trash_when_full: z
         .array(z.string().min(1))
         .optional()
-        .describe('Junk to trash when a valuable drop does not fit, e.g. ["Ebonstone Block", "Dirt Block"]; [] = never (default)'),
+        .describe('Junk (or common ores you no longer need, e.g. ' +
+          '"Copper Ore"; not bars, potions, gems or Demonite/Crimtane Ore) to trash when a valuable drop does not fit, e.g. ' +
+          '["Ebonstone Block", "Dirt Block"]; [] = never (default)'),
       auto_pickup: z
         .object({
           enabled: z.boolean().optional(),
@@ -1647,7 +1649,7 @@ const TOOLS: ToolDef[] = [
           "a step that starts a task runs until it ends, then the next is sent; " +
           "each step shows as a recent event 'on_respawn: <method> started/done', and the end as 'on_respawn succeeded/failed: …'). " +
           "Your calls are seconds slow: a spawn bed camped by an invasion kills you before the first lands. " +
-          "Max 20 steps; dying again restarts it; the user taking control, a new task call or run_plan stops it; " +
+          "Max 20 steps; dying again restarts it; the user taking control, a new run_plan or a task call other than wait stops it (a wait leaves it running and starts nothing); " +
           "get_plan shows it. [] = none (default). E.g. " +
           "Goblin Army at the bed: [{method:'move_to',params:{x,y,defend:false}}, {method:'set_reflexes',params:{weapon:'Platinum Bow',ammo:\"Jester's Arrow\"}}] (defend:false walks without stopping to fight and still fires in passing; " +
           "do not switch auto_defend off for it). A plan that switched auto_defend off itself and does not run to its end (a failed step, a stop condition, replaced, a death) gets it switched back on by the mod, with a recent event.",
@@ -1660,6 +1662,7 @@ const TOOLS: ToolDef[] = [
       "Stand still for N seconds (max 60), with reflexes still active (auto-defend shoots and dodges, quick-heal heals). " +
       "It ends when its time is up even while auto-defend is busy (a turret wait in a bunker). " +
       "report.result is {damageTaken, potionsUsed, life, lifeMax}: if a wait cost life, don't just wait again. " +
+      "While the set_reflexes on_respawn plan runs, wait starts nothing and leaves that plan running (use wait_for_task to wait for it). " +
       "At night in the wild don't wait in the open (flyers such as Eaters of Souls and Demon Eyes keep coming): build a shelter first (shelter) or go home, then wait until morning (dawn = 4:30 AM)." +
       STARTS_TASK,
     shape: { seconds: z.number().positive().max(60) },

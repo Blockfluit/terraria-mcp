@@ -37,6 +37,17 @@ public class FullInventoryTests
         Assert.Equal(12, FullInventory.ChooseTrash(Inv(), new[] { "Dirt Block", "Ebonstone Block" }, new ItemWorth("Life Crystal", Rarity: 2)));
     }
 
+    [Theory]
+    [InlineData("Dirt Block", true)]
+    [InlineData("Copper Ore", true)]
+    [InlineData("iron ore", true)]
+    [InlineData("Demonite Ore", false)]
+    [InlineData("Hellstone", false)]
+    [InlineData("Iron Bar", false)]
+    [InlineData("Healing Potion", false)]
+    [InlineData("Diamond", false)]
+    public void Trashable_JunkAndCommonOres(string name, bool expected) => Assert.Equal(expected, FullInventory.Trashable(name));
+
     [Fact]
     public void ChooseTrash_OnlyForValuables_AndOnlyWithAList()
     {

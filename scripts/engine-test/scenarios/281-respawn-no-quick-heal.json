@@ -1,0 +1,136 @@
+{
+ "name": "respawn at half life: quick-heal (threshold 0.9) drinks nothing until damage is taken; a client wait leaves the running on_respawn plan alone",
+ "why": "instance 0, Lunar Pillar retries: quick_heal_threshold 0.6 drank a Greater Healing Potion at every respawn (vanilla respawns at max(100, half life)), and a wait sent after the respawn stopped the on_respawn plan",
+ "anchor": {
+  "dx": 2700
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -10,
+    "y1": -30,
+    "x2": 60,
+    "y2": 16,
+    "clear": true
+   },
+   {
+    "x1": -8,
+    "y1": 0,
+    "x2": 58,
+    "y2": 10,
+    "tile": "Stone"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "invasion": "none",
+  "x": 3,
+  "y": -1,
+  "time": "noon",
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Copper Broadsword"
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 10
+   }
+  ],
+  "life_max": 400,
+  "clear_buffs": true,
+  "no_spawns": true,
+  "god": false
+ },
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "quick_heal_threshold": 0,
+    "on_respawn": [
+     {
+      "method": "wait",
+      "params": {
+       "seconds": 40
+      }
+     }
+    ]
+   }
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "place_tiles": [
+     {
+      "x1": 18,
+      "y1": -14,
+      "x2": 32,
+      "y2": 0,
+      "tile": "Stone"
+     },
+     {
+      "x1": 20,
+      "y1": -14,
+      "x2": 30,
+      "y2": -1,
+      "clear": true
+     },
+     {
+      "x1": 20,
+      "y1": -10,
+      "x2": 30,
+      "y2": -1,
+      "liquid": "lava"
+     }
+    ],
+    "x": 24,
+    "y": -1,
+    "life": 60
+   },
+   "wait": false
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "quick_heal_threshold": 0.9
+   },
+   "think_s": 3,
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "think_s": 22,
+   "wait": false,
+   "expect_reply": {
+    "started": false
+   }
+  },
+  {
+   "method": "get_task",
+   "think_s": 30,
+   "wait": false,
+   "expect_reply": {
+    "lastFinished.result.name": "on_respawn",
+    "lastFinished.status": "succeeded"
+   }
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "on_respawn": [],
+    "quick_heal_threshold": 0.35
+   }
+  }
+ ],
+ "expect": {
+  "inventory": {
+   "Greater Healing Potion": 10
+  },
+  "recent_contains": [
+   "on_respawn succeeded"
+  ]
+ }
+}

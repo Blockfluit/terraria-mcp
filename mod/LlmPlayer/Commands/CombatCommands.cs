@@ -105,6 +105,10 @@ public static class CombatCommands
             float seconds = Params.Float(p, "seconds");
             if (!float.IsFinite(seconds) || seconds <= 0 || seconds > WaitTask.MaxSeconds)
                 throw new CommandError(ErrorCodes.BadParams, $"seconds must be > 0 and <= {WaitTask.MaxSeconds:0}");
+            // A client's wait right after a respawn (its calls are seconds slow) would stop the on_respawn plan: leave it running.
+            if (!PlanRunner.Dispatching && PlanRunner.Active is { Running: true, IsRespawn: true })
+                return new { Started = false, Task = (string?)null, Seconds = seconds,
+                    Note = "the on_respawn plan is running: wait left it running (wait_for_task waits for it; cancel_plan stops it)" };
             var task = new WaitTask(seconds);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name, Seconds = seconds };
@@ -138,8 +142,8 @@ public static class CombatCommands
                     if (e.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(e.GetString()))
                         throw new CommandError(ErrorCodes.BadParams, $"trash_when_full: {e} is not an item name");
                     var name = e.GetString()!.Trim();
-                    if (FullInventory.IsValuable(new ItemWorth(name)))
-                        throw new CommandError(ErrorCodes.BadParams, $"trash_when_full: {name} counts as valuable (ores, bars, potions, gems, crystals…); list junk only");
+                    if (!FullInventory.Trashable(name))
+                        throw new CommandError(ErrorCodes.BadParams, $"trash_when_full: {name} counts as valuable (bars, potions, gems, crystals, Demonite/Crimtane Ore…); list junk or common ores only");
                     if (!trash.Contains(name, StringComparer.OrdinalIgnoreCase)) trash.Add(name);
                 }
             }

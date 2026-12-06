@@ -71,7 +71,8 @@ public readonly record struct ReflexDecision(bool QuickHeal, bool Defend, bool D
 /// <item>Quick-heal, at any time (also during Busy tasks, defending and surfacing): below
 /// <c>HealThreshold × LifeMax</c>, no Potion Sickness and a healing potion in the inventory. It is a direct game call
 /// (the quick-heal hotkey's action), not a control, so it conflicts with nothing. Retried at most every
-/// <see cref="HealRetryTicks"/>.</item>
+/// <see cref="HealRetryTicks"/>. Not after a respawn until life drops once: vanilla respawns at half life (at least 100), so a
+/// threshold above that drank a potion (and took Potion Sickness) at every respawn in town.</item>
 /// <item>Auto-defend owns the controls when enabled, the task phase is Idle or Defendable (idle, moving, gathering,
 /// placing, picking up, …), and a threat is in reach. It keeps them until no threat has been in reach for
 /// <see cref="ReleaseGraceTicks"/> (so a slime bouncing in and out doesn't flip control every tick) and the current
@@ -121,6 +122,8 @@ public sealed class ReflexArbiter
     private int _noThreatTicks;
     private int _releaseWait;
     private int _healCooldown;
+    private bool _respawnHold;
+    private int _lastLife;
 
     public bool Defending { get; private set; }
     public bool Surfacing { get; private set; }
@@ -129,7 +132,11 @@ public sealed class ReflexArbiter
     {
         bool heal = false;
         if (_healCooldown > 0) _healCooldown--;
-        if (_healCooldown == 0 && i.Life > 0 && i.Life < i.HealThreshold * i.LifeMax && !i.PotionSick && i.HasHealingPotion)
+        // Dead (life 0) -> hold healing after the respawn until real damage is taken.
+        if (i.Life <= 0) _respawnHold = true;
+        else if (i.Life < _lastLife) _respawnHold = false;
+        _lastLife = i.Life;
+        if (_healCooldown == 0 && !_respawnHold && i.Life > 0 && i.Life < i.HealThreshold * i.LifeMax && !i.PotionSick && i.HasHealingPotion)
         {
             heal = true;
             _healCooldown = HealRetryTicks;

@@ -278,7 +278,7 @@ public static partial class Reflexes
         using (Observe.Perf.Measure("reflex.air_ahead")) airAhead = headWet && task != null && !Arbiter.Surfacing && AirAhead(p);
         BurnDecision burn;
         using (Observe.Perf.Measure("reflex.burn")) burn = BurnDecide(p, task);
-        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, engaged, p.statLife, p.statLifeMax2,
+        var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, engaged, p.dead ? 0 : p.statLife, p.statLifeMax2,
             healAt, p.HasBuff(BuffID.PotionSickness) || p.potionDelay > 0,
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p),
