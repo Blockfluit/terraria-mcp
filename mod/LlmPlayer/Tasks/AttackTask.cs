@@ -1443,7 +1443,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         bool headAlive = false;
         foreach (var n in Main.npc)
         {
-            if (!n.active || n.life <= 0) continue;
+            if (!n.active || n.life <= 0 || MoonLordRules.IsDeadEye(n.ai[0])) continue;
             switch (MoonLordRules.PartOf(n.type))
             {
                 case MoonLordPart.Head: headAlive = true; headLife = n.life; headMax = n.lifeMax; break;

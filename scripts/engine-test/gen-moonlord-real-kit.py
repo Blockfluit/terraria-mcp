@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Writes 221-moon-lord-real-kit.json (Moon Lord against the real 2026-12 kit and its cheap upgrades, one life per run)
+and 221-pillar-fragment-drop.json (how many fragments a destroyed pillar drops). Sky floor built from scratch (400 wide,
+stone or platforms), natural spawns off, instance 0's window. Nothing comes from the copy world's terrain.
+Real kit (docs/bosses/lunar-pillars.md 'Real kit (2026-12)'): 500 life, Chlorophyte Helmet (ranged) / Plate Mail /
+Greaves, Hallowed Repeater + Chlorophyte Arrows, Band of Regeneration, Hermes Boots, Cross Necklace, Cloud in a Bottle
+(all Warding), Harpy Wings (Guarding), 80 Healing + 3 Greater Healing Potions, no buffs.
+The Moon Lord despawns when the player dies, so a run is one life and "how much of it died" is damage dealt / 145000.
+Results: docs/bosses/moon-lord.md 'Real kit (2026-12)'.
+Usage: python3 scripts/engine-test/gen-moonlord-real-kit.py [scenarios-dir]   (ML_REPEAT=10, ML_ONLY="label|label")
+ML_ONLY regenerates the file with just those rows."""
+import json, os, sys
+
+out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "scenarios")
+
+
+def floor(tile):
+    return [{"x1": -200, "y1": -90, "x2": 200, "y2": 6, "clear": True},
+            {"x1": -200, "y1": 0, "x2": 200, "y2": 0 if tile == "Platforms" else 2, "tile": tile}]
+
+
+ARMOUR = ["Chlorophyte Helmet", "Chlorophyte Plate Mail", "Chlorophyte Greaves"]
+WEAR = ARMOUR + ["Harpy Wings@Guarding", "Band of Regeneration@Warding", "Hermes Boots@Warding",
+                 "Cross Necklace@Warding", "Cloud in a Bottle@Warding"]
+REAL_POTIONS = [{"name": "Healing Potion", "count": 80}, {"name": "Greater Healing Potion", "count": 3}]
+GUNS = [{"name": "Hallowed Repeater"}, {"name": "Chlorophyte Arrow", "count": 999}, {"name": "Chlorophyte Arrow", "count": 999},
+        {"name": "Vortex Beater"}, {"name": "Phantasm"},
+        {"name": "Chlorophyte Bullet", "count": 999}, {"name": "Chlorophyte Bullet", "count": 999}]
+FULL_BUFFS = [{"name": b, "seconds": 1200} for b in ("Ironskin", "Regeneration", "Swiftness", "Archery", "Endurance",
+                                                       "Lifeforce", "Wrath", "Rage", "Heart Lamp", "Cozy Fire")]
+GREATER = [{"name": "Healing Potion", "count": 80}, {"name": "Greater Healing Potion", "count": 20}]
+SUPER = [{"name": "Healing Potion", "count": 80}, {"name": "Super Healing Potion", "count": 20}]
+CHEAP_BUFFS = [b for b in FULL_BUFFS if b["name"] in ("Ironskin", "Regeneration", "Swiftness", "Heart Lamp", "Cozy Fire")]
+HONEY = [{"name": "Honey", "seconds": 1200}]  # shortcut: the buff all fight long; a real pool gives it only after a dip
+REFLEXES = {"auto_defend": True, "quick_heal_threshold": 0.6, "emergency_item": ""}
+VB = {"weapon": "Vortex Beater", "ammo": "Chlorophyte Bullet"}
+PH = {"weapon": "Phantasm", "ammo": "Chlorophyte Arrow"}
+
+
+def attack(**extra):
+    return {"target": "boss", "weapon": "Hallowed Repeater", "ammo": "Chlorophyte Arrow", "strategy": "kite",
+            "keep_distance": 24, "target_part": "hands_first", "heal_below": 0.6, "retreat_below": 0,
+            "arena": {"x1": -190, "x2": 190}} | extra
+
+
+BEETLE = ["Beetle Helmet", "Beetle Shell", "Beetle Leggings"] + WEAR[3:]  # Turtle armour + Beetle Husks (Golem)
+TURTLE = ["Turtle Helmet", "Turtle Scale Mail", "Turtle Leggings"] + WEAR[3:]
+
+
+def row(label, buffs=(), potions=REAL_POTIONS, tile="Stone", wear=WEAR, **params):
+    v = {"label": label, "setup": {"buffs": list(buffs), "items": GUNS + potions, "wear": wear}, "params": params}
+    if tile != "Stone":
+        v["terrain"] = floor(tile)
+    return v
+
+
+ROWS = [
+    row("a real kit, kite 24 hands_first"),
+    row("a real kit, auto", strategy="auto"),
+    row("b + full buffs + Greater Healing", FULL_BUFFS, GREATER),
+    row("c1 b + Vortex Beater + Chlorophyte Bullets", FULL_BUFFS, GREATER, **VB),
+    row("c2 b + Phantasm + Chlorophyte Arrows", FULL_BUFFS, GREATER, **PH),
+    row("c3 c1 + Super Healing", FULL_BUFFS, SUPER, **VB),
+    row("d c1 on a platform floor + Honey", FULL_BUFFS + HONEY, GREATER, tile="Platforms", **VB),
+    row("e1 c1 + Honey (stone floor)", FULL_BUFFS + HONEY, GREATER, **VB),
+    row("e2 c1 on a platform floor", FULL_BUFFS, GREATER, tile="Platforms", **VB),
+    row("e3 c3 on a platform floor + Honey", FULL_BUFFS + HONEY, SUPER, tile="Platforms", **VB),
+    row("e4 e3 with cheap buffs only (no Endurance, Lifeforce, Wrath, Rage, Archery)", CHEAP_BUFFS + HONEY, SUPER, tile="Platforms", **VB),
+    row("e5 e3 in a 100-wide arena (Heart Lantern/Campfire range)", FULL_BUFFS + HONEY, SUPER, tile="Platforms",
+        arena={"x1": -50, "x2": 50}, **VB),
+    row("f1 e3 in Beetle armour (Shell)", FULL_BUFFS + HONEY, SUPER, tile="Platforms", wear=BEETLE, **VB),
+    row("f2 f1 in a 100-wide arena", FULL_BUFFS + HONEY, SUPER, tile="Platforms", wear=BEETLE, arena={"x1": -50, "x2": 50}, **VB),
+    row("g1 a (real kit as is) in Beetle armour", wear=BEETLE),
+    row("g2 b in Beetle armour (Repeater, no fragments)", FULL_BUFFS, GREATER, wear=BEETLE),
+    row("g3 c1 in Beetle armour (stone, Greater Healing)", FULL_BUFFS, GREATER, wear=BEETLE, **VB),
+    row("g4 c1 in Turtle armour (no Beetle Husks)", FULL_BUFFS, GREATER, wear=TURTLE, **VB),
+    row("h1 g3 + Super Healing (stone, no Honey)", FULL_BUFFS, SUPER, wear=BEETLE, **VB),
+    row("h2 g3 on a platform floor + Honey (Greater Healing)", FULL_BUFFS + HONEY, GREATER, tile="Platforms", wear=BEETLE, **VB),
+    row("h3 f1 with cheap buffs only", CHEAP_BUFFS + HONEY, SUPER, tile="Platforms", wear=BEETLE, **VB),
+    row("h4 g3 + Honey (stone, Greater Healing)", FULL_BUFFS + HONEY, GREATER, wear=BEETLE, **VB),
+    row("h5 g3 on a platform floor (no Honey, Greater Healing)", FULL_BUFFS, GREATER, tile="Platforms", wear=BEETLE, **VB),
+]
+only = os.environ.get("ML_ONLY")
+if only:
+    ROWS = [v for v in ROWS if v["label"] in only.split("|")]
+
+BASE_SETUP = {"clear_hostiles": True, "clear_items": True, "lunar_event": False, "x": 0, "y": -1,
+              "clear_inventory": True, "items": GUNS + REAL_POTIONS, "life_max": 500, "life": 500, "clear_buffs": True,
+              "time": "noon", "hardmode": True,
+              "downed": {"skeletron": True, "golem": True, "plantera": True, "cultist": True},
+              "no_spawns": True, "god": False, "screen": {"width": 1363, "height": 1360}, "wear": WEAR}
+ANCHOR = {"dx": -1500, "below_surface": -280}  # as 220-pillars-real-kit: below the Wyvern line
+
+moon = {
+    "name": "Moon Lord, real 2026-12 kit and cheap upgrades, 400-wide sky floor, instance 0's window",
+    "why": "Real-kit Moon Lord plan (generated by scripts/engine-test/gen-moonlord-real-kit.py); results: "
+           "docs/bosses/moon-lord.md 'Real kit (2026-12)'.",
+    "anchor": ANCHOR, "report": True, "terrain": floor("Stone"),
+    "setup": BASE_SETUP | {"boss": "Moon Lord"},
+    "settle_s": 0.5,
+    "steps": [{"method": "set_reflexes", "params": REFLEXES},
+              {"await": "boss_visible", "timeout_s": 40},
+              {"method": "attack", "params": attack(), "run_s": 900, "stop_when_done": True}],
+    "expect": {"alive": True},
+    "bench_items": ["Chlorophyte Arrow", "Chlorophyte Bullet", "Healing Potion", "Greater Healing Potion", "Super Healing Potion"],
+    "benchmark": {"repeat": int(os.environ.get("ML_REPEAT", "10")), "step": 2, "variants": ROWS},
+}
+
+# A destroyed pillar's drop: shield down, god mode, Vortex Beater; get_entities lists the fragment stacks it left.
+NPC = {"Solar": "LunarTowerSolar", "Vortex": "LunarTowerVortex", "Nebula": "LunarTowerNebula", "Stardust": "LunarTowerStardust"}
+drop = {
+    "name": "Celestial Pillar fragment drop (god mode, shield down)",
+    "why": "How many fragments one destroyed pillar drops (Classic, single player); docs/bosses/moon-lord.md 'Real kit (2026-12)'.",
+    "anchor": ANCHOR, "report": True, "terrain": floor("Stone"),
+    "setup": BASE_SETUP | {"god": True, "buffs": FULL_BUFFS, "spawn": [{"npc": NPC["Solar"], "x": 40, "y": -1}],
+                           "pillar_shields": {"solar": 0}},
+    "settle_s": 0.5,
+    "steps": [{"method": "attack", "params": {"target": "pillar", "radius": 40, **VB, "strategy": "auto",
+                                              "retreat_below": 0, "arena": {"x1": -190, "x2": 190}},
+               "run_s": 600, "stop_when_done": True},
+              {"method": "wait", "params": {"seconds": 3}, "run_s": 5},
+              {"method": "get_entities", "params": {"radius": 40}, "print_reply": True}],
+    "expect": {"alive": True},
+    "benchmark": {"repeat": int(os.environ.get("DROP_REPEAT", "3")), "step": 0, "variants": [
+        {"label": f"{p} drop", "setup": {"spawn": [{"npc": n, "x": 40, "y": -1}], "pillar_shields": {p.lower(): 0}}}
+        for p, n in NPC.items()]},
+}
+
+for name, sc in (("221-moon-lord-real-kit.json", moon), ("221-pillar-fragment-drop.json", drop)):
+    with open(os.path.join(out, name), "w") as f:
+        json.dump(sc, f, indent=1)
+        f.write("\n")
+print(f"wrote 221-moon-lord-real-kit.json ({len(ROWS)} rows) and 221-pillar-fragment-drop.json")
