@@ -247,4 +247,15 @@ public class DropRulesTests
         Assert.False(d.Fits);
         Assert.Empty(DropRules.Notable(new[] { d }));
     }
+
+    [Theory]
+    [InlineData(true, "unreachable: searched 16 nodes", 4500L, 0, 100, true)] // ore sealed in a pocket
+    [InlineData(false, "unreachable: searched 16 nodes", 4500L, 0, 100, false)] // still falling
+    [InlineData(true, "unreachable: searched 16 nodes", 0L, 0, 100, false)] // a dug block: not worth digging for
+    [InlineData(true, "unreachable: searched 16 nodes", 0L, 1, 100, true)] // rare, no value
+    [InlineData(true, "unreachable: searched 16 nodes", 4500L, 0, 0, false)] // no pickaxe
+    [InlineData(true, "goal_not_standable", 4500L, 0, 100, false)] // in water etc.: digging won't help
+    [InlineData(true, null, 4500L, 0, 100, false)]
+    public void DigFetch_OnlyForValuableDropsSealedIn(bool resting, string? failure, long value, int rare, int pick, bool expected) =>
+        Assert.Equal(expected, DropRules.DigFetch(resting, failure, value, rare, pick));
 }

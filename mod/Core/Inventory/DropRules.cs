@@ -174,6 +174,15 @@ public static class DropRules
         drops.Where(d => !d.Thrown && d.Fit is DropFit.Stacks or DropFit.FreeSlot && (d.Value > 0 || d.Rarity > 0))
             .OrderByDescending(d => d.Value).ThenBy(d => d.Distance).ToList();
 
+    /// <summary>Most tiles a pick-up walk digs to fetch a sealed-in drop (<see cref="DigFetch"/>).</summary>
+    public const int MaxDigFetchTiles = 12;
+
+    /// <summary>Dig to a drop the walks (no digging) found unreachable: it lies still (sealed in, e.g. ore mine_vein mined
+    /// through a pocket's wall: the pocket stays closed), is worth something (<see cref="Notable"/>'s rule: value or
+    /// rarity; dug blocks aren't) and there is a pickaxe. Seen in instance 0: Chlorophyte Ore left in sealed pockets.</summary>
+    public static bool DigFetch(bool resting, string? walkFailure, long value, int rarity, int pickPower) =>
+        resting && pickPower > 0 && (value > 0 || rarity > 0) && walkFailure?.StartsWith("unreachable") == true;
+
     public const int MaxLeftListed = 4;
 
     /// <summary>"left behind: Lens x2 (100 c) at (120,40) 9 tiles, … — pick_up_items {items: [...]} if worth it". Null when none.</summary>

@@ -45,6 +45,8 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     private readonly HashSet<int> _skipped = new();
     /// <summary>Targets whose plain walk failed and that get one more try through <see cref="GrabStands"/>.</summary>
     private readonly HashSet<int> _viaStands = new();
+    /// <summary>Targets sealed in by blocks: a last try that digs to them (<see cref="DropRules.DigFetch"/>).</summary>
+    private readonly HashSet<int> _viaDig = new();
     /// <summary>Walking back to the dry start after a pickup left the head under water (non-swimmer).</summary>
     private MoveToTask? _return;
     private bool _returned;
@@ -184,13 +186,22 @@ public sealed class PickUpTask : IGameTask<GameCtx>
 
         // A drop lying still that the planner can't get to won't become reachable by retrying (PlanFailure.IsFinal).
         bool resting = item.velocity.LengthSquared() < 0.01f;
-        _move ??= _viaStands.Contains(_target)
+        _move ??= _viaDig.Contains(_target)
+            ? GrabStands(p, item, resting: false, dig: true)
+            : _viaStands.Contains(_target)
             ? GrabStands(p, item, resting)
             : new MoveToTask(EntityReader.ItemIdOffset + _target, allowDig: false, allowBuild: true, tolerance: 1, name: Name)
             {
                 UnreachableFinal = resting,
             };
         var s = _move.Tick(ctx);
+        if (s == GameTaskStatus.Running && _viaDig.Contains(_target) && _move.PlannedDigs > DropRules.MaxDigFetchTiles)
+        {
+            _lastWalkReason = $"sealed in: {_move.PlannedDigs} tiles to dig > {DropRules.MaxDigFetchTiles}";
+            SkipTarget(ctx);
+            ControlState.Pending = default;
+            return GameTaskStatus.Running;
+        }
         if (s == GameTaskStatus.Running) return GameTaskStatus.Running;
         _lastWalkReason = _move.Reason;
         _move = null;
@@ -200,6 +211,12 @@ public sealed class PickUpTask : IGameTask<GameCtx>
         if (Main.item[_target].active && Main.item[_target].type == _targetType && !InGrabRange(p, Main.item[_target]))
         {
             if (_viaStands.Add(_target)) return GameTaskStatus.Running;
+            var t = Main.item[_target];
+            if (!_viaDig.Contains(_target) && DropRules.DigFetch(resting, _lastWalkReason, Drops.Value(t), t.rare, HeldItemLease.PickPower(p)))
+            {
+                _viaDig.Add(_target);
+                return GameTaskStatus.Running;
+            }
             SkipTarget(ctx);
         }
         return GameTaskStatus.Running;
@@ -209,11 +226,11 @@ public sealed class PickUpTask : IGameTask<GameCtx>
     /// walks back out afterwards: <see cref="ReturnThenFinish"/>). Seen in the engine test "collect a Life Crystal ...
     /// in water": the crystal dropped onto the pool floor beside a pressure plate, and the walk to the item itself was
     /// goal_not_standable (head under water), so collect ended with nothing picked up.</summary>
-    private MoveToTask GrabStands(Player p, Item it, bool resting)
+    private MoveToTask GrabStands(Player p, Item it, bool resting, bool dig = false)
     {
         var stands = GrabMath.Stands((int)it.position.X, (int)it.position.Y, it.width, it.height, p.GetItemGrabRange(it));
         var (x, y) = EntityReader.TileOf(it);
-        return new MoveToTask(new TilePoint(x, y), allowDig: false, allowBuild: true, tolerance: 0, name: Name)
+        return new MoveToTask(new TilePoint(x, y), allowDig: dig, allowBuild: true, tolerance: 0, name: Name)
         {
             GoalSet = stands, EndSubmergedOk = true, UnreachableFinal = resting,
         };
