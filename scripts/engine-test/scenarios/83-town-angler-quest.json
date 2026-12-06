@@ -1,0 +1,81 @@
+{
+ "name": "talk_to_npc option quest: turn in the Angler's quest fish, get the reward; a second press says it's done",
+ "why": "play gap: no bait or better rods; the Angler's daily quest (the main source of both) couldn't be taken or turned in",
+ "anchor": {
+  "dx": -1500
+ },
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 3,
+  "y": -1,
+  "clear_buffs": true,
+  "place_tiles": [
+   {
+    "x1": -12,
+    "y1": -24,
+    "x2": 40,
+    "y2": -1,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 40,
+    "y2": 3,
+    "tile": "Stone"
+   }
+  ],
+  "time": "noon",
+  "clear_inventory": true,
+  "angler_quest": "Bonefish",
+  "items": [
+   {
+    "name": "Copper Shortsword"
+   },
+   {
+    "name": "Bonefish"
+   }
+  ],
+  "despawn": [
+   "Angler",
+   "Merchant",
+   "Nurse"
+  ],
+  "spawn": [
+   {
+    "npc": "Angler",
+    "x": 14,
+    "y": -1
+   }
+  ],
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "talk_to_npc",
+   "params": {
+    "name": "Angler",
+    "option": "quest"
+   },
+   "timeout_s": 40
+  },
+  {
+   "method": "talk_to_npc",
+   "params": {
+    "name": "Angler",
+    "option": "quest"
+   },
+   "timeout_s": 40
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Bonefish": "==0"
+  }
+ },
+ "print_result": true
+}

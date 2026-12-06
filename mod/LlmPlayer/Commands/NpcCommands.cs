@@ -30,9 +30,16 @@ public static class NpcCommands
             string? option = Params.StringOrNull(p, "option")?.Trim().ToLowerInvariant();
             if (option != null)
             {
-                if (option != TalkToNpcTask.Curse) throw new CommandError(ErrorCodes.BadParams, "option must be \"curse\" (the Old Man's Curse button)");
-                if (npc.type != NPCID.OldMan) throw new CommandError(ErrorCodes.BadParams, $"{npc.GivenOrTypeName} has no Curse option (only the Old Man at the Dungeon)");
-                if (Main.dayTime) throw new CommandError(ErrorCodes.BadParams, "the Old Man can only be cursed at night (7:30 PM - 4:30 AM)");
+                if (option == TalkToNpcTask.Quest)
+                {
+                    if (npc.type != NPCID.Angler && npc.type != NPCID.SleepingAngler) throw new CommandError(ErrorCodes.BadParams, $"{npc.GivenOrTypeName} has no Quest button (only the Angler)");
+                }
+                else
+                {
+                    if (option != TalkToNpcTask.Curse) throw new CommandError(ErrorCodes.BadParams, "option must be \"curse\" (the Old Man's Curse button) or \"quest\" (the Angler's Quest button)");
+                    if (npc.type != NPCID.OldMan) throw new CommandError(ErrorCodes.BadParams, $"{npc.GivenOrTypeName} has no Curse option (only the Old Man at the Dungeon)");
+                    if (Main.dayTime) throw new CommandError(ErrorCodes.BadParams, "the Old Man can only be cursed at night (7:30 PM - 4:30 AM)");
+                }
             }
             var task = new TalkToNpcTask(npc, option);
             TaskHost.Start(task);

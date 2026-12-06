@@ -129,6 +129,15 @@ public static class DevSetupCommands
         // entrance (vanilla's CultistRitual.TrySpawning: needs Skeletron and Golem down, a floor, no danger nearby).
         (int X, int Y)? ritual = Params.Has(p, "cultist_ritual")
             ? (Params.Int(p.GetProperty("cultist_ritual"), "x"), Params.Int(p.GetProperty("cultist_ritual"), "y")) : null;
+        // angler_quest: "<fish>": today's Angler quest is that fish, not yet done (quest turn-in tests).
+        int? anglerQuest = null;
+        if (Params.Has(p, "angler_quest"))
+        {
+            int fish = ItemType(Params.String(p, "angler_quest"));
+            int i = Array.IndexOf(Main.anglerQuestItemNetIDs, fish);
+            if (i < 0) throw new CommandError(ErrorCodes.BadParams, "angler_quest must be an Angler quest fish, e.g. \"Bonefish\"");
+            anglerQuest = i;
+        }
         var buffTypes = buffs.Select(b => (Spec: b, Type: BuffType(b.Name))).ToList();
         var bossTypes = bosses.Select(b => (Summon: b, Types: b.Npcs.Select(NpcType).ToList())).ToList();
         bool? day = null;
@@ -353,6 +362,12 @@ public static class DevSetupCommands
         if (god is { } gd) DevGodPlayer.Set(gd);
         if (noSpawns is { } ns) DevSpawnControl.NoSpawns = ns;
         if (hardmode is { } hm) Main.hardMode = hm;
+        if (anglerQuest is { } aq)
+        {
+            Main.anglerQuest = aq;
+            Main.anglerQuestFinished = false;
+            Main.anglerWhoFinishedToday.Clear();
+        }
         if (invasion == "none")
         {
             Main.invasionType = 0;
