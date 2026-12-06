@@ -77,6 +77,8 @@ ROWS = [
     row("h1 g3 + Super Healing (stone, no Honey)", FULL_BUFFS, SUPER, wear=BEETLE, **VB),
     row("h2 g3 on a platform floor + Honey (Greater Healing)", FULL_BUFFS + HONEY, GREATER, tile="Platforms", wear=BEETLE, **VB),
     row("h3 f1 with cheap buffs only", CHEAP_BUFFS + HONEY, SUPER, tile="Platforms", wear=BEETLE, **VB),
+    row("h4 g3 + Honey (stone, Greater Healing)", FULL_BUFFS + HONEY, GREATER, wear=BEETLE, **VB),
+    row("h5 g3 on a platform floor (no Honey, Greater Healing)", FULL_BUFFS, GREATER, tile="Platforms", wear=BEETLE, **VB),
 ]
 only = os.environ.get("ML_ONLY")
 if only:
