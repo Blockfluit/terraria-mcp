@@ -146,6 +146,11 @@ public class PlayMetricsTests
         var ok = new PlayMetrics();
         Run(ok, 12, i => Walk() with { VelX = 3f - 0.28f * i, VelY = 2f, Flat = false });
         Run(ok, 5, _ => Walk() with { VelX = 3f, VelY = 0f });
+        // A rope grab while falling sideways (the snap zeroes vx) and the stop at a rope's top are no bumps.
+        Run(ok, 2, _ => Walk() with { VelX = 2f, VelY = 3f, Flat = false });
+        Run(ok, 2, _ => Walk() with { VelX = 0f, VelY = 3f, Flat = false, OnRope = true });
+        Run(ok, 2, _ => Walk() with { VelX = 0f, VelY = -3f, Flat = false, OnRope = true });
+        Run(ok, 2, _ => Walk() with { VelX = 0f, VelY = 0.01f, Flat = false, OnRope = true });
         Assert.Equal(0, ok.Get("move_to", Metric.AirBumps));
     }
 

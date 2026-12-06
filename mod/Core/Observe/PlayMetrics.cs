@@ -125,6 +125,8 @@ public struct MetricSample
     /// <summary>What the follower is doing in the air (<c>PathFollower.AirMode</c>: "carry jump", "flight" ...), for the
     /// bump metric's example; null = unknown.</summary>
     public string? AirMode;
+    /// <summary>Hanging on a rope (vanilla's pulley): the grab snaps the speed to 0 and the top stops the climb, no bumps.</summary>
+    public bool OnRope;
     /// <summary>Standing on flat ground (no slope or half block under the feet, not in liquid).</summary>
     public bool Flat;
     public bool InWeb;
@@ -486,7 +488,7 @@ public sealed class PlayMetrics
         {
             Add(k, Metric.AirTicks, 1);
             if (s.MoveKey != 0 && _lastKey != 0 && s.MoveKey != _lastKey) Add(k, Metric.AirFlips, 1, example: true);
-            if (BumpKind(_prevVx, _prevVy, s.VelX, s.VelY) is { } bump)
+            if (!s.OnRope && BumpKind(_prevVx, _prevVy, s.VelX, s.VelY) is { } bump)
                 Add(k, Metric.AirBumps, 1, example: true, note: s.AirMode is { } am ? $"{bump}, {am}" : bump);
         }
         _prevVx = s.VelX;

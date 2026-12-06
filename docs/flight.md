@@ -111,6 +111,23 @@ movement are not modelled (they are treated like standard wings).
   pillaring platforms under a roof, not flight), ticks 27339 → 26885, full stops 131 → 122, reversals 727 → 691;
   `FlyCornerTests` ledges/lips 5-10 tick wall contacts → none and up to 16% faster, hole 357 ticks + a replan → 152;
   `FlyStraightTests` reversals 3 → 2.
+- **Town / hut bumps** (real play on the bump-metric build: "9-14 bumps (4298,540) wall going up, flight rising" in
+  town, "14 (5662,618) ceiling, flight across" at a roofed hut, "24 (3953,1283) wall going down, Climb" in a rope
+  shaft). Rebuilt from the fair map crops in `FlyTownTests` (every pair of stands, wings) and engine `277-fly-town-*`
+  (`gen-fly-town.mjs`). Causes and fixes: (1) `RiseLimit` timed a leftward drift one tile late (it measured to the
+  far edge of the next body column, not to where the hitbox enters it), so leftward rises past a wall stub weren't
+  held; (2) a drop that drifted back past its target (the landing steering) counted as "not over" again and the hover
+  climbed back up to the level into a house wall: `over` is latched for the flight; (3) a crossing level with no row
+  of headroom (a 3-row pocket: 6 px over the body) took the hover's ~6 px overshoot into the ceiling: there it holds
+  only while the apex after one more held tick (+0.5 px/tick) stays 5 px over the level; (4) a winged jump crossing one
+  row up with no row over that (off a 1-tile ledge under an overhang) bonks however short the press (a press rises
+  ~31 px): the planner adds `BonkJumpPenalty` 6, so the step / walk / fall wins; (5) a takeoff held at the drift limit
+  short of the jump window waited there forever ("stuck at Jump", a 2-wide pit, under a lip): the limit counts as
+  ready. The Climb bumps were the metric: a rope grab snaps vx to 0 and a rope's top stops the climb, so ticks on a
+  rope (vanilla `pulley`) count no bumps. Sim (all pairs, every column): town flight bumps 18 → 0, fails 17 → 0, ticks
+  504790 → 492394 (22 "wall going down, Fall" left: the head clips a door frame on a 1-row drop under it); hut bumps
+  471 → 0, fails 323 → 0, ticks 549473 → 398209. Jungle sim (60 winged walks) bumps 23 → 20 (the rest pillaring),
+  ticks 26885 → 27006, full stops 122 → 127; desert surface bumps 7 → 1, ticks 42251 → 40045, full stops 79 → 90.
 - **Cloud in a Bottle** (measured): a jump pressed again in the air uses the extra jump first (−4.61 for 11 ticks), then
   the wings. A hover re-presses, so the first re-press of a flight is the cloud jump; the hover lets go the next tick
   (its apex is already above the level), a 1-2 tile bump. Harpy Wings: 130 flight ticks.

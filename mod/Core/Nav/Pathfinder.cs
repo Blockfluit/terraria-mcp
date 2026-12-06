@@ -127,6 +127,8 @@ public static class Pathfinder
     /// stays possible. Seen in the engine: with Eaters of Souls around, a 5-tile jump off a bridge over a chasm was knocked
     /// short and fell 25 rows (a hit in mid-air over the void is fatal; on a bridge it only pushes along it).</summary>
     private const float FatalJumpPenalty = 20f;
+    /// <summary>A winged jump whose crossing level has no row of headroom (<see cref="Pathfinder"/> Jumps: it bonks).</summary>
+    private const float BonkJumpPenalty = 6f;
     /// <summary>Extra cost of a stand with lava under one foot (the other floor tile holds the body): a slip, a stop a
     /// little off or a knockback there is a lava touch, so a bridge or a detour of a few tiles wins.</summary>
     public const float LavaUnderfootPenalty = 12f;
@@ -2156,6 +2158,10 @@ public static class Pathfinder
                             if (k > reachK) continue;
                             extra = overFatal ? FatalJumpPenalty : 0f;
                         }
+                        // Wings, crossing one row up with no row over that: the jump press alone rises ~2 rows (31 px)
+                        // and the head bonks (real play: "14 bumps (5662,618) ceiling, flight across", off a 1-tile ledge
+                        // under an overhang); a walk / step / fall that gets there is taken instead when it costs about the same.
+                        if (a == 1 && (rise < 2 || across[2] < k) && _p.Physics?.Flight is { WingTicks: > 0, Glide: true }) extra += BonkJumpPenalty;
                         if (ty >= y)
                         {
                             // Straight down from the crossing row y-a to ty; platforms would catch the body.
