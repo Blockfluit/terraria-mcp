@@ -716,7 +716,7 @@ public sealed class PathFollower
                 // ~6 px past the aim, into the ceiling (real play: "14 bumps (5662,618) ceiling, flight across", flying
                 // into a 3-row pocket under an overhang). There, hold only while the apex after one more held tick (the
                 // speed up to 0.5 px/tick faster) stays under the ceiling; under the level the feet catch its floor.
-                _flyTight ??= !LevelClear(grid, s, t, _flyLevel.Value + 1, _ceiling.Value);
+                _flyTight ??= !LevelClear(grid, s, t, _flyLevel.Value + 1, _ceiling.Value - 1);
                 intent.Jump = over ? k.Y > t.Y + 1f
                     : _flyTight.Value ? !ApexAbove(k with { VelY = k.VelY - 0.5f / PlayerPhysics.TilePx }, s, _flyLevel.Value, TightHoverPx)
                     : !ApexAbove(k, s, _flyLevel.Value, HoverAbovePx);
@@ -1250,7 +1250,9 @@ public sealed class PathFollower
     private static bool LevelClear(ITileGrid grid, TilePoint s, TilePoint t, int a, int ceiling)
     {
         int dir = Math.Sign(t.X - s.X);
-        if (a >= ceiling) return false;
+        // At the ceiling is allowed, as JumpModel flies it (spike / thorn cap: head just under them); strict, a jump under a
+        // thorn row one level up hopped instead and fell short (instance 0: "path changed at Jump (5861,577) (repeatedly)").
+        if (a > ceiling) return false;
         for (int r = s.Y - a; r < s.Y; r++) // the rise in the source column
             if (!Free(grid, s.X, r)) return false;
         for (int x = s.X; ; x += dir) // then across
