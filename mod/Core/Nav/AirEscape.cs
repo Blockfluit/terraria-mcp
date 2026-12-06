@@ -82,6 +82,18 @@ public static class AirEscape
         return best;
     }
 
+    /// <summary>The nearest of <see cref="Stands"/> that is dry ground (no liquid in the body, a block or platform under
+    /// the feet), or null: where a task walks to get out of a pocket of water it can't tunnel or explore from.</summary>
+    public static TilePoint? NearestDry(ITileGrid g, TilePoint body, int radius = Radius) =>
+        Stands(g, body, radius).Where(s =>
+        {
+            for (int y = s.Y - 2; y <= s.Y; y++)
+                for (int x = s.X; x <= s.X + 1; x++)
+                    if (g.Get(x, y).Kind != TileKind.Air) return false;
+            return g.Get(s.X, s.Y + 1).Kind is TileKind.Solid or TileKind.Platform
+                   || g.Get(s.X + 1, s.Y + 1).Kind is TileKind.Solid or TileKind.Platform;
+        }).Select(s => (TilePoint?)s).MinBy(s => (s!.Value.X - body.X) * (s.Value.X - body.X) + (s.Value.Y - body.Y) * (s.Value.Y - body.Y));
+
     /// <summary>Rows above the head <see cref="DigUp"/> looks at (about vanilla's pick reach from under water).</summary>
     public const int DigUpRows = 5;
 

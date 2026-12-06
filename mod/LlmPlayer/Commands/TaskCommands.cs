@@ -231,7 +231,11 @@ public static class TaskCommands
                 return new { Cancelled = true, Task = Core.Control.CommandPlan.DefaultName };
             }
             var name = TaskHost.Cancel("cancelled");
-            return new { Cancelled = name != null, Task = name };
+            // Nothing running: say how the last task ended (a get_state read alongside a wait_for_task can show a task the
+            // wait then reports ended; seen in play as "cancel_task couldn't cancel it").
+            string? note = name == null && TaskHost.LastFinished is { } lf
+                ? $"no task running; the last one ({lf.Name}) already ended {lf.Status.ToString().ToLowerInvariant()}: {lf.Reason}" : null;
+            return new { Cancelled = name != null, Task = name, Note = note };
         }, isAction: true);
 
         CommandRouter.Register("get_task", p =>

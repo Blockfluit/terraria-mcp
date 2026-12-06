@@ -152,4 +152,17 @@ public class AirEscapeTests(ITestOutputHelper output)
         Assert.True(b.Exhausted);
         Assert.Equal(0, b.Cap(100));
     }
+
+    /// <summary>A pocket 12 deep with its air on top over the water and a side tunnel whose floor is the water's top row
+    /// (engine scenarios 274-surfloop-deep-pocket-explore-*): the way out is the tunnel's dry floor, never a spot floating on
+    /// the water.</summary>
+    [Fact]
+    public void DeepPocket_NearestDry_IsTheTunnelFloor()
+    {
+        var (g, _) = new GridBuilder(30, 24).Fill(0, 0, 29, 23, '#').Fill(1, 5, 9, 7, '.').Fill(10, 1, 19, 19, '.')
+            .Fill(10, 8, 19, 19, '~').Parse();
+        var body = new TilePoint(15, 19);
+        Assert.Equal(new TilePoint(9, 7), AirEscape.NearestDry(g, body)); // the tunnel mouth, one foot on its floor
+        Assert.Null(AirEscape.NearestDry(g, body, radius: 3)); // only water and the pocket's empty air near
+    }
 }
