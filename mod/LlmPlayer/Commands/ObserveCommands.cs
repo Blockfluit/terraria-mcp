@@ -145,7 +145,7 @@ public static class ObserveCommands
             return new
             {
                 X = x, Y = y,
-                Tile = t.HasTile ? Finder.HerbName(t) ?? TileClass.Name(t.TileType) : null,
+                Tile = t.HasTile ? Finder.HerbName(t) ?? Core.Observe.Crystals.Name(t.TileType, t.TileFrameX) ?? TileClass.Name(t.TileType) : null,
                 Solid = t.HasTile && Main.tileSolid[t.TileType] && !t.IsActuated,
                 Cuttable = t.HasTile && Main.tileCut[t.TileType],
                 Wall = t.WallType == 0 ? null
