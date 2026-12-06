@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-function gen(file, fixture, name, why, dx, legsReal, thorn = "JungleThorns", lifeMin = 500) {
+function gen(file, fixture, name, why, dx, legsReal, thorn = "JungleThorns", lifeMin = 480) {
 const text = fs.readFileSync(path.join(HERE, `../../mod/Core.Tests/Fixtures/RealTerrain/${fixture}.txt`), "utf8");
 const [, OX, OY] = text.match(/x=(\d+) y=(\d+)/).map(Number);
 const rows = text.split("\n").filter((l) => l.length && !l.startsWith("# "));
@@ -86,14 +86,15 @@ gen("294-thorns-5085-real.json", "thorns_5085_real",
   "real thorn field under a mud slab (x5060-5090): move_to through it with the real kit",
   "instance 0: move_to failed 'path changed at Jump (5085,549)' in this thorn field",
   1900, [[5056, 541], [5085, 549], [5100, 543], [5085, 549], [5056, 541]]);
-// Thorns are cheap for this kit (HotRisk.ThornsCheap: 1 a touch, the touched thorn breaks): walked through, a few life.
+// Thorns are cheap for this kit (HotRisk.ThornsCheap: 1 a touch, the touched thorn breaks): walked through for a few
+// life, hence life_min 480 (it was 500 while thorns were never touched).
 // An underground Corruption cave over a floor of thorns: every move_to from (5293,627) failed "searched 2 nodes".
 gen("294-cave-5293-real.json", "cave_5293_real",
   "real Corruption cave over a thorn floor: move_to out of it with the real kit",
   "instance 0: every move_to/explore from (5293,627) failed 'unreachable: searched 2 nodes' (Magic Mirror was the way out)",
-  2000, [[5293, 627], [5280, 630], [5300, 627], [5285, 627]], "CorruptThorns", 450);
+  2000, [[5293, 627], [5280, 630], [5300, 627], [5285, 627]], "CorruptThorns");
 // A Corruption thorn forest: east over the pillar, west into the thicket, east again.
 gen("294-thorns-6074-real.json", "thorns_6074_real",
   "real Corruption thorn forest (x6060-6090): move_to through it with the real kit",
   "instance 0: move_to looped 'path changed at Jump (6074,541)'",
-  2100, [[6074, 541], [6084, 545], [6062, 547], [6084, 545]], "CorruptThorns", 450);
+  2100, [[6074, 541], [6084, 545], [6062, 547], [6084, 545]], "CorruptThorns");

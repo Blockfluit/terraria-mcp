@@ -81,6 +81,9 @@ rule below cost time or a life once. Read this before every play session, togeth
   can show a task "paused: surfacing" that the wait then reports ended; trust the wait (cancel_task's `note` says so).
 - **Suffocation:** falling Sand/Silt buries you (20 life/s); the dig-out reflex mines you free — don't mine the tile
   that holds up sand above your own head.
+- **Thorns** (Corruption/Crimson 10, Jungle 17 a touch, less defense; a touched thorn breaks): while 5 hits are
+  affordable they show as `t` in get_map and move_to walks through them (about 1 life a thorn in endgame armour); at
+  low life they are hazards again, so heal before crossing a thorn thicket.
 - **Traps:** Explosives and pressure plates in caves; Dead Man's Chests (trapped gold chests) — skip them.
 - **Encumbering Stone** blocks ALL pickups: trash it or put it in a chest.
 - Goblin Army: stand your ground in town with auto-defend (`wait` rounds, the bow), not attack-all or kite
