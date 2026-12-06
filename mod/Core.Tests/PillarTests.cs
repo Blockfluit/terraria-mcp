@@ -1,4 +1,5 @@
 using LlmPlayer.Core.Combat;
+using LlmPlayer.Core.Nav;
 using Xunit;
 
 namespace LlmPlayer.Core.Tests;
@@ -93,5 +94,53 @@ public class PillarTests
         Assert.False(PillarRules.WalkUninterruptible(defend: true, inPillarZone: false));
         Assert.True(PillarRules.WalkUninterruptible(defend: true, inPillarZone: true));
         Assert.True(PillarRules.WalkUninterruptible(defend: false, inPillarZone: false));
+    }
+
+    [Fact]
+    public void SelenianAndSroller_LungeTiming_FromTheirAiState()
+    {
+        Assert.Null(PillarRules.SelenianLungeIn(-7f));            // spinning: its real motion is the forecast
+        Assert.Equal(1, PillarRules.SelenianLungeIn(-6f));        // leaps on the next tick
+        Assert.Equal(6, PillarRules.SelenianLungeIn(-1f));
+        Assert.Equal(7, PillarRules.SelenianLungeIn(0f));
+        Assert.Equal(26, PillarRules.SelenianLungeIn(20f));       // walking after a landing: cooldown + windup
+        Assert.Equal(31, PillarRules.SrollerRollIn(1f, 0f));
+        Assert.Equal(1, PillarRules.SrollerRollIn(1f, 30f));
+        Assert.Null(PillarRules.SrollerRollIn(0f, 300f));         // walking: its curl is the telegraph
+    }
+
+    // Player standing on a floor whose top edge is row 10 (feet row 9), the Selenian (22 x 56 px) on it to the right.
+    private static PlayerKinematics Standing(float x) => new(x + 0.375f, 9f, 0f, 0f, true);
+    private static EnemyMotion Selenian(float cx, int? at) =>
+        new(cx, 10f - 1.75f, 11f / 16f, 1.75f, 0f, 0f, Gravity: 0.3f / 16f, Lunge: at is { } t ? PillarRules.SelenianLunge(t) : null);
+
+    [Fact]
+    public void SelenianLeap_ForecastHitsAStandingPlayer_ThatItsWalkNeverReaches()
+    {
+        var still = ContactPredictor.Forecast(Standing(10), Selenian(19f, null), new Maneuver(0, false), 10f, PlayerPhysics.Vanilla, 36);
+        var leap = ContactPredictor.Forecast(Standing(10), Selenian(19f, 3), new Maneuver(0, false), 10f, PlayerPhysics.Vanilla, 36);
+        Assert.False(still.Contact);
+        Assert.True(leap.Contact);
+        Assert.InRange(leap.FirstContactTick!.Value, 8, 16);       // 3 ticks + ~8 tiles at 1 tile/tick
+    }
+
+    [Fact]
+    public void SelenianLeap_FromFarFallsShortOfAStandingPlayer()
+    {
+        // 25 tiles: gravity brings it down on the floor before it gets there (it slides on, braking).
+        var f = ContactPredictor.Forecast(Standing(10), Selenian(36f, 1), new Maneuver(0, false), 10f, PlayerPhysics.Vanilla, 36);
+        Assert.False(f.Contact);
+    }
+
+    [Fact]
+    public void Lunge_AimsAtThePlayerWhereItIsAtTheLeap()
+    {
+        var lg = PillarRules.SelenianLunge(1);
+        var (vx, vy) = lg.Aim(0f, 0f, 10f, 0f);                    // level target 10 tiles right: aimed 30 px over its top
+        Assert.True(vx > 0.98f && vy < 0f);
+        Assert.Equal(1f, MathF.Sqrt(vx * vx + vy * vy), 3);
+        var (rx, ry) = PillarRules.SrollerRoll(1).Aim(0f, 0f, -10f, 0f);
+        Assert.True(rx < 0f);
+        Assert.Equal(-0.2f, ry / MathF.Abs(rx), 3);                // the lob: 0.2 × dx higher
     }
 }

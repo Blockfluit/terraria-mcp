@@ -625,7 +625,22 @@ public static class CombatKit
             (vx, vy) = SegmentLinks.Velocity(true, vx, vy, sx, sy);
         }
         return new(n.Center.X / 16f, n.Center.Y / 16f, n.width / 32f, n.height / 32f, vx, vy,
-            n.noGravity ? 0f : AttackTask.NpcGravityPx / 16f, GroundFriction: n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? 0.8f : 1f);
+            n.noGravity ? 0f : AttackTask.NpcGravityPx / 16f, GroundFriction: n.aiStyle is NPCAIStyleID.Slime or NPCAIStyleID.KingSlime ? 0.8f : 1f,
+            Bounce: n.type == NPCID.SolarSroller && n.ai[0] == 6f ? PillarRules.SrollerBounce : 0f, Lunge: SolarLunge(n));
+    }
+
+    /// <summary>The leap a Selenian or the roll a curling Sroller is about to make at the player (it needs a clear line
+    /// to start: none without one). Read from the windup and the walk after a landing, what the player sees.</summary>
+    private static Lunge? SolarLunge(NPC n)
+    {
+        int? at = n.type switch
+        {
+            NPCID.SolarSolenian => PillarRules.SelenianLungeIn(n.ai[2]),
+            NPCID.SolarSroller => PillarRules.SrollerRollIn(n.ai[0], n.ai[1]),
+            _ => null,
+        };
+        if (at is not { } t || Main.LocalPlayer is not { active: true } p || !LineOfSight(p, n)) return null;
+        return n.type == NPCID.SolarSolenian ? PillarRules.SelenianLunge(t) : PillarRules.SrollerRoll(t);
     }
 
     /// <summary>Where every linked worm segment was seen (shared by attack and auto-defend; fair: only segments that

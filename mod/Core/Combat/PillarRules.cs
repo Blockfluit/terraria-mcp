@@ -81,6 +81,27 @@ public static class PillarRules
     public static bool SelenianReflects(bool spinning, float cooldownTicks, float flightTicks) =>
         spinning || cooldownTicks <= flightTicks + SelenianWindupTicks;
 
+    /// <summary>Ticks until a Selenian that isn't spinning leaps (1 = the next tick), from its ai[2] (1.4.4 AI_003 type
+    /// 419): a cooldown counting down after a landing (> 0; the visible walk), 0 = ready (it winds up as soon as it faces
+    /// the player with a clear line), -1 to -6 = winding up (it leaps when ai[2] reaches -6); below -6 it is spinning (null:
+    /// its real motion is the forecast).</summary>
+    public static int? SelenianLungeIn(float ai2) => ai2 < -SelenianWindupTicks ? null
+        : ai2 > 0f ? (int)MathF.Ceiling(ai2) + SelenianWindupTicks : ai2 == 0f ? SelenianWindupTicks + 1 : SelenianWindupTicks + 1 + (int)ai2;
+
+    /// <summary>A Selenian's leap: 16 px/tick at 30 px over the player's head; landed, it slides on at ×0.85 a tick (its
+    /// walk AI's brake above its 6 px/tick walk).</summary>
+    public static Lunge SelenianLunge(int at) => new(at, 1f, 30f / 16f, 0f, 0.85f);
+
+    /// <summary>Ticks until a curling Sroller (1.4.4 AI_039 type 417: ai[0] = 1 for 30 ticks, ai[1] counting) rolls at the
+    /// player; null when it isn't curling.</summary>
+    public static int? SrollerRollIn(float ai0, float ai1) => ai0 == 1f ? Math.Max(1, 31 - (int)ai1) : null;
+
+    /// <summary>A Sroller's roll: 16 px/tick at the player's head, 0.2 × the horizontal distance higher (a lob).</summary>
+    public static Lunge SrollerRoll(int at) => new(at, 1f, 0f, 0.2f);
+
+    /// <summary>A rolling Sroller bounces off what it hits with 0.9 of its speed (Collision_MoveSolarSroller), 2-4 times.</summary>
+    public const float SrollerBounce = 0.9f;
+
     /// <summary>Ticks a shot at <paramref name="shotSpeed"/> px/tick needs for <paramref name="distTiles"/> (a slow or
     /// unknown speed counts as 8 px/tick).</summary>
     public static float FlightTicks(float distTiles, float shotSpeed) => distTiles * 16f / Math.Max(shotSpeed, 8f);

@@ -319,6 +319,14 @@ public sealed class DevGodPlayer : ModPlayer
             int deg = (int)MathF.Round(MathF.Atan2(f.velocity.Y, MathF.Abs(f.velocity.X)) * 180f / MathF.PI / 30f) * 30;
             ctx += $" {(f.ai[0] == 2f ? "punch" : f.ai[0] == 0f ? "return" : "windup")} {(deg > 0 ? $"{deg}° down" : deg < 0 ? $"{-deg}° up" : "level")} {(_prevVel.Y == 0f ? "ground" : "air")} p{MathF.Abs(_prevVel.X):0}px/t";
         }
+        // Solar enemies: a Selenian's state (walk / windup / spin, AI_003 ai[2]), a Sroller's (roll = ai 6), and the player
+        // on the ground or in the air (Selenian/Sroller/Crawltipede dodge tuning).
+        if (src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs && Main.npc[src.SourceNPCIndex] is { type: Terraria.ID.NPCID.SolarSolenian or Terraria.ID.NPCID.SolarSroller or Terraria.ID.NPCID.SolarCrawltipedeHead or Terraria.ID.NPCID.SolarCrawltipedeBody or Terraria.ID.NPCID.SolarCrawltipedeTail } sol)
+        {
+            string st = sol.type == Terraria.ID.NPCID.SolarSolenian ? (sol.ai[2] < -6f ? "spin" : sol.ai[2] < 0f ? "windup" : "walk")
+                : sol.type == Terraria.ID.NPCID.SolarSroller ? (sol.ai[0] == 6f ? "roll" : $"ai{sol.ai[0]:0}") : "worm";
+            ctx += $" {st} {(_prevVel.Y == 0f ? "ground" : "air")} {(sol.Center.X < Player.Center.X ? "from left" : "from right")} dy{(sol.Center.Y - Player.Center.Y) / 16f:0}";
+        }
         string hk = $"{by.Replace("projectile ", "")}: {ctx}";
         _hitCtx[hk] = _hitCtx.GetValueOrDefault(hk) + 1;
         if (_lastHits.Count >= 10) _lastHits.RemoveAt(0);
