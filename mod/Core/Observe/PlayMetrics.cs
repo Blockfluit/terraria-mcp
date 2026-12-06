@@ -122,6 +122,9 @@ public struct MetricSample
     public bool PlannedWait;
     /// <summary>What a full stop right now would be about (see <see cref="StopCause"/>); null = unknown.</summary>
     public string? StopCause;
+    /// <summary>What the follower is doing in the air (<c>PathFollower.AirMode</c>: "carry jump", "flight" ...), for the
+    /// bump metric's example; null = unknown.</summary>
+    public string? AirMode;
     /// <summary>Standing on flat ground (no slope or half block under the feet, not in liquid).</summary>
     public bool Flat;
     public bool InWeb;
@@ -158,6 +161,7 @@ public sealed class PlayMetrics
     private readonly long[][] _ring = new long[Ring][];
     private readonly long[] _ringBucket = new long[Ring];
     private readonly int[] _exX = new int[MaxKinds * M], _exY = new int[MaxKinds * M];
+    private readonly string?[] _exNote = new string?[MaxKinds * M];
     private readonly long[] _exTick = new long[MaxKinds * M];
     private readonly string[] _kinds = new string[MaxKinds];
     private readonly Dictionary<string, int> _kindIndex = new();
@@ -178,8 +182,16 @@ public sealed class PlayMetrics
 
     /// <summary>A tick in the air whose speed a block took away: running into a wall (|vx| from 1+ to ~0 in a tick; an
     /// air brake takes 0.28) or rising into a ceiling (vy from under -1 to ~0).</summary>
-    public static bool AirBump(float pvx, float pvy, float vx, float vy) =>
-        pvy != 0f && ((vy != 0f && Math.Abs(pvx) >= 1f && Math.Abs(vx) < 0.1f) || (pvy < -1f && Math.Abs(vy) < 0.05f));
+    public static bool AirBump(float pvx, float pvy, float vx, float vy) => BumpKind(pvx, pvy, vx, vy) != null;
+
+    /// <summary><see cref="AirBump"/>'s kind: "ceiling", "wall" (or "wall going up/down"), null for none.</summary>
+    public static string? BumpKind(float pvx, float pvy, float vx, float vy)
+    {
+        if (pvy == 0f) return null;
+        if (pvy < -1f && Math.Abs(vy) < 0.05f) return "ceiling";
+        if (vy != 0f && Math.Abs(pvx) >= 1f && Math.Abs(vx) < 0.1f) return vy < 0f ? "wall going up" : "wall going down";
+        return null;
+    }
     /// <summary>A plain jump rises 5.8 tiles: more than this above both ends of an airborne stretch is a wasted climb.</summary>
     public const float OvershootTiles = 6f;
     private long _lastDodgeTick = -1_000_000, _lastHitTick = -1_000_000;
@@ -212,6 +224,7 @@ public sealed class PlayMetrics
         foreach (var r in _ring) Array.Clear(r);
         Array.Fill(_ringBucket, -1);
         Array.Clear(_exTick);
+        Array.Clear(_exNote);
         _deaths.Clear();
         _gaps.Clear();
         _chained.Clear();
@@ -473,7 +486,8 @@ public sealed class PlayMetrics
         {
             Add(k, Metric.AirTicks, 1);
             if (s.MoveKey != 0 && _lastKey != 0 && s.MoveKey != _lastKey) Add(k, Metric.AirFlips, 1, example: true);
-            if (AirBump(_prevVx, _prevVy, s.VelX, s.VelY)) Add(k, Metric.AirBumps, 1, example: true);
+            if (BumpKind(_prevVx, _prevVy, s.VelX, s.VelY) is { } bump)
+                Add(k, Metric.AirBumps, 1, example: true, note: s.AirMode is { } am ? $"{bump}, {am}" : bump);
         }
         _prevVx = s.VelX;
         _prevVy = s.VelY;
@@ -585,7 +599,7 @@ public sealed class PlayMetrics
         }
     }
 
-    private void Add(int kind, Metric m, long v, bool example = false)
+    private void Add(int kind, Metric m, long v, bool example = false, string? note = null)
     {
         if (kind < 0 || v == 0) return;
         int i = kind * M + (int)m;
@@ -606,6 +620,7 @@ public sealed class PlayMetrics
             _exX[i] = _x;
             _exY[i] = _y;
             _exTick[i] = Math.Max(1, _now);
+            _exNote[i] = note;
         }
     }
 
@@ -816,7 +831,7 @@ public sealed class PlayMetrics
         int i = k * M + (int)m;
         if (_exTick[i] <= 0) return "";
         long ago = Math.Max(0, _now - _exTick[i]) / 60;
-        return $" (e.g. at ({_exX[i]},{_exY[i]}), {(ago >= 60 ? $"{ago / 60}m{ago % 60:00}s" : $"{ago}s")} ago)";
+        return $" (e.g. at ({_exX[i]},{_exY[i]}){(_exNote[i] is { } n ? " " + n : "")}, {(ago >= 60 ? $"{ago / 60}m{ago % 60:00}s" : $"{ago}s")} ago)";
     }
 }
 

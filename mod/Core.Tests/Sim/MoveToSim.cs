@@ -188,7 +188,14 @@ public sealed class MoveToSim
     {
         float pvx = _sim.VX, pvy = _sim.VY;
         _sim.Step(intent, tool);
-        if (PlayMetrics.AirBump(pvx, pvy, _sim.VX, _sim.VY)) { AirBumps++; AirBumpsAll++; }
+        if (PlayMetrics.BumpKind(pvx, pvy, _sim.VX, _sim.VY) is { } bump)
+        {
+            AirBumps++;
+            AirBumpsAll++;
+            string key = $"{bump}, {_follower?.AirMode ?? "no path"}";
+            lock (BumpKindsAll) BumpKindsAll[key] = BumpKindsAll.GetValueOrDefault(key) + 1;
+            if (Environment.GetEnvironmentVariable("BUMP_TRACE") != null) _log?.Invoke($"BUMP {key} at {_sim.Kinematics.X:0.0},{_sim.Kinematics.Y:0.0} from {_follower?.StepFrom} step {_follower?.CurrentStep}");
+        }
         bool touch = !_sim.Kinematics.OnGround && Touching(_sim.X, _sim.Y);
         if (touch) AirTouchTicks++;
         if (touch && !_touching) AirTouches++;
@@ -215,6 +222,8 @@ public sealed class MoveToSim
     /// <summary>Airborne ticks a wall or ceiling stopped the body (<see cref="PlayMetrics.AirBump"/>; all sims: AirBumpsAll).</summary>
     public int AirBumps { get; private set; }
     public static int AirBumpsAll;
+    /// <summary>All sims: bumps by kind and follower air mode ("ceiling, carry jump" ...).</summary>
+    public static readonly Dictionary<string, int> BumpKindsAll = new();
     /// <summary>Airborne contacts with a block's side or underside (episodes, and ticks), however slow.</summary>
     public int AirTouches { get; private set; }
     public int AirTouchTicks { get; private set; }
