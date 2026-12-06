@@ -417,6 +417,7 @@ export function benchRow(label, seen) {
     // bench_all_kills: every kill the player made (god's counter), not only the attack's own targets.
     kills: seen.invasion || seen.allKills ? (g.kills ?? r.killed ?? null) : (r.killed ?? g.kills ?? null),
     hitsBy: g.hitsBy ?? null,
+    damageBy: g.damageBy ?? null,
     // dev_status.god (test instances): "Fire Imp 3 x 4.2 s +1 alive" (seen → dead per type), "Burning Sphere 5/12"
     // (hit / came within 4 tiles), times the body went into lava.
     killTimes: g.killTimes ?? null,
@@ -490,6 +491,7 @@ export function summarize(rows) {
     ...(rs.some((r) => r.shieldLeft != null) ? { shieldLeft: mean(rs.filter((r) => r.shieldLeft != null).map((r) => r.shieldLeft)),
       shieldsBroken: rs.filter((r) => r.shieldLeft === 0).length } : {}),
     ...(rs.some((r) => r.hitsBy) ? { hitsBy: meanCounts(rs.map((r) => parseCounts(r.hitsBy))) } : {}),
+    ...(rs.some((r) => r.damageBy) ? { damageBy: meanCounts(rs.map((r) => parseCounts(r.damageBy))) } : {}),
     ...(rs.some((r) => r.shotsNear) ? { shotsNear: meanRatios(rs.map((r) => r.shotsNear)) } : {}),
     ...(rs.some((r) => r.killTimes) ? { killTimes: meanKillTimes(rs.map((r) => r.killTimes)) } : {}),
     ...(rs.some((r) => r.lavaEntries != null) ? { lavaEntries: mean(rs.map((r) => r.lavaEntries ?? 0)) } : {}),
@@ -564,6 +566,6 @@ export function summaryTable(sum) {
   // Per-source detail (hellmobs benchmarks): one line per variant under the table.
   for (const s of sum)
     if (s.hitsBy || s.shotsNear || s.killTimes || s.lavaEntries)
-      lines.push(`- ${s.label}: hits/run by ${s.hitsBy || "-"}${s.shotsNear ? `; shots hit/near ${s.shotsNear}` : ""}${s.killTimes ? `; seen→dead ${s.killTimes}` : ""}${s.lavaEntries ? `; lava entries/run ${s.lavaEntries.toFixed(1)}` : ""}`);
+      lines.push(`- ${s.label}: hits/run by ${s.hitsBy || "-"}${s.damageBy ? `; damage/run by ${s.damageBy}` : ""}${s.shotsNear ? `; shots hit/near ${s.shotsNear}` : ""}${s.killTimes ? `; seen→dead ${s.killTimes}` : ""}${s.lavaEntries ? `; lava entries/run ${s.lavaEntries.toFixed(1)}` : ""}`);
   return lines.join("\n");
 }
