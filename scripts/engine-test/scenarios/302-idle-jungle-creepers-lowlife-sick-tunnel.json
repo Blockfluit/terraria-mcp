@@ -1,0 +1,229 @@
+{
+ "name": "idle at 245/500 with Potion Sickness, four Jungle Creepers (wall) adjacent in a 200-wide underground jungle tunnel: must survive 12 s",
+ "why": "instance 0 (2026-12-07, Beetle armour, Hallowed Repeater, 500 life, quick heal 0.6) died to Jungle Creepers at (6770,957): explore_caves stopped at 245 life with Creepers adjacent, Super Healing had just been drunk (Potion Sickness 55 s), and idle between LLM calls the Creepers did 232 damage in 5 hits within ~8 s",
+ "anchor": {
+  "above_bottom": 250
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -110,
+    "y1": -20,
+    "x2": 110,
+    "y2": 12,
+    "tile": "Mud"
+   },
+   {
+    "x1": -110,
+    "y1": -20,
+    "x2": 110,
+    "y2": 12,
+    "wall": "MudUnsafe"
+   },
+   {
+    "x1": -100,
+    "y1": -8,
+    "x2": 100,
+    "y2": 0,
+    "clear": true
+   },
+   {
+    "x1": -100,
+    "y1": -8,
+    "x2": 100,
+    "y2": 0,
+    "wall": "MudUnsafe"
+   },
+   {
+    "x1": -96,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": -84,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": -72,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": -60,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": -48,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": -36,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": -24,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": -12,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 0,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 12,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 24,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 36,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 48,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 60,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 72,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 84,
+    "y1": -6,
+    "tile": "Torches"
+   },
+   {
+    "x1": 96,
+    "y1": -6,
+    "tile": "Torches"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "hardmode": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Holy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Torch",
+    "count": 99
+   },
+   {
+    "name": "Mud Block",
+    "count": 500
+   },
+   {
+    "name": "Healing Potion",
+    "count": 30
+   },
+   {
+    "name": "Super Healing Potion",
+    "count": 10
+   }
+  ],
+  "wear": [
+   "Beetle Helmet",
+   "Beetle Shell",
+   "Beetle Leggings",
+   "Harpy Wings@Guarding",
+   "Band of Regeneration@Warding",
+   "Hermes Boots@Warding",
+   "Cross Necklace@Warding",
+   "Cloud in a Bottle@Warding"
+  ],
+  "life_max": 500,
+  "life": 245,
+  "clear_buffs": true,
+  "buffs": [
+   {
+    "name": "Potion Sickness",
+    "seconds": 55
+   }
+  ],
+  "time": "noon",
+  "god": false,
+  "spawn": [
+   {
+    "npc": "JungleCreeperWall",
+    "x": -3,
+    "y": -3
+   },
+   {
+    "npc": "JungleCreeperWall",
+    "x": 3,
+    "y": -4
+   },
+   {
+    "npc": "JungleCreeperWall",
+    "x": -5,
+    "y": -1
+   },
+   {
+    "npc": "JungleCreeperWall",
+    "x": 5,
+    "y": -2
+   }
+  ]
+ },
+ "settle_s": 0,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.6,
+    "weapon": "Hallowed Repeater",
+    "ammo": "auto",
+    "emergency_item": "",
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 12
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}

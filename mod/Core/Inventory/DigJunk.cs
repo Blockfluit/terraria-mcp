@@ -61,9 +61,12 @@ public static class DigJunk
     public static int KeepStack(string name) => string.Equals(name, "Cobweb", StringComparison.OrdinalIgnoreCase) ? KeepCobweb : KeepBlocks;
 
     /// <summary>How many of a junk stack that grew from <paramref name="before"/> to <paramref name="now"/> this tick go to the
-    /// trash: what is past <see cref="KeepStack"/>, never below what was carried before (a stack the player brought along stays).</summary>
-    public static int Excess(ItemWorth item, int before, int now) =>
-        !IsJunk(item.Name) || FullInventory.IsValuable(item) ? 0 : Math.Max(0, now - Math.Max(KeepStack(item.Name), before));
+    /// trash: what is past <see cref="KeepStack"/>, never below <paramref name="carried"/> (the stack at the task's start: a
+    /// stack the player brought along stays, and dug blocks refill what the walk's bridging used of it). Seen in instance 0:
+    /// a move_to bridged with 755 of the player's Mud while every dug Mud was trashed (the cap followed the shrinking stack).</summary>
+    public static int Excess(ItemWorth item, int before, int now, int carried) =>
+        !IsJunk(item.Name) || FullInventory.IsValuable(item) ? 0
+            : Math.Max(0, Math.Min(now - before, now - Math.Max(KeepStack(item.Name), carried)));
 
     /// <summary>"inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); cheapest stacks: …; free a
     /// slot …, pick_up_items it, then dig_shaft again to go on".</summary>

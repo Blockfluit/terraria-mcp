@@ -39,7 +39,7 @@ const FULL_INVENTORY =
   "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\" (plus an inventory_full event per item with value, rarity and the 2 cheapest stacks): if an item is worth more to you, drop_item {trash: true} a cheap stack and pick_up_items again. " +
   "set_reflexes trash_when_full makes room for valuables automatically (and for any drop selling for at least 1 silver and twice the listed stack). " +
   "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) trashes dug junk (Dirt/Mud/Stone/Silt/Ash… Block) that takes a new slot right after pickup while only 5 main slots are free (vanilla trash slot; " +
-  "junk stacking onto a stack you carry is kept up to 250 (Cobweb 100), the excess trashed, and a bigger stack you brought along doesn't grow; " +
+  "junk stacking onto a stack you carry is kept up to 250 (Cobweb 100), the excess trashed, and a bigger stack you brought along doesn't grow past what you carried at the task's start (dug blocks refill what bridging used of it); " +
   "a recent event says so once, the reason lists it), and its sweeps leave such junk lying. " +
   "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. " +
   "Inside a run_plan each step gets one short line instead (\"drops left: N within 12 tiles, top <2 most valuable> at (x,y); " +
@@ -1602,7 +1602,8 @@ const TOOLS: ToolDef[] = [
       "teleports are refused while Horrified or with Queen Bee alive, like use_item; " +
       "a use cancels the running task and plan and leaves a sticky recent event \"emergency item … was used\" and reflex {kind: \"emergency_item\"}; " +
       "\"\" clears it; nothing is set by default: you decide; " +
-      "it is the last resort — the walk-out reflexes (burn escape, lava escape, attack's retreat) come first and spend nothing, so set the threshold low and mind how many you have, the reply shows inInventory), quick_heal_threshold (quick-heal below this life fraction), " +
+      "it is the last resort — the walk-out reflexes (burn escape, lava escape, attack's retreat) come first and spend nothing, so set the threshold low and mind how many you have, the reply shows inInventory), quick_heal_threshold (quick-heal below this life fraction; " +
+      "below it with no heal possible — Potion Sickness, no potion — and a hostile within 6 tiles, auto-defend runs away from the pack while it shoots, over the pack when a wall is close that way: reflex {kind: \"low_life_flee\"}), " +
       "pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; " +
       "\"auto\" = the best weapon by damage per second after the threat's defense, the default; " +
       "auto never picks an explosive (Grenades, Beenades… hurt the thrower: only a weapon you name may be one), reserved stacks, or a magic weapon without mana for 4 shots (one in use keeps firing while a shot is left, then the next weapon takes over); " +
