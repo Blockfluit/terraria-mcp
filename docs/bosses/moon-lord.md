@@ -6,7 +6,7 @@ a 600-wide stone sky bridge in the open sky, built from scratch, Moon Lord summo
 (the Celestial Sigil's call, `WorldGen.StartImpendingDoom`: the 12 s countdown, then it appears over the player).
 
 **Next fight in instance 0: see [No Honey (2026-12-07)](#no-honey-2026-12-07)** (no honey found: Endurance + head
-first, the real 200-wide arena) and [Instance-0 kit (2026-12-07)](#instance-0-kit-2026-12-07) (the character's exact gear
+first, the real 200-wide arena, `set_reflexes keep_buffs ["Endurance Potion"]`: [LLM steering](#llm-steering-2026-12-07)) and [Instance-0 kit (2026-12-07)](#instance-0-kit-2026-12-07) (the character's exact gear
 and buffs). Older: [Real kit (2026-12)](#real-kit-2026-12) (Hallowed Repeater, Chlorophyte, 500 life).
 
 ## TL;DR
@@ -126,9 +126,10 @@ Healing Potions, buffs Ironskin, Regeneration, Swiftness, Well Fed (no Endurance
 bullets). Quick heal 0.6. 20 runs a row, one life a run, test instances 2 and 3 on feat/v1 e20503c (after the Deathray
 fix); `gen-moonlord-real-kit.py` → `250-moon-lord-no-honey.json` (rows N*).
 
-**The call:**
+**The call** (with 2-3 Endurance Potions in the inventory; see [LLM steering](#llm-steering-2026-12-07)):
 
 ```json
+set_reflexes {"quick_heal_threshold": 0.6, "keep_buffs": ["Endurance Potion"]}
 attack {"target": "boss", "weapon": "Vortex Beater", "ammo": "Chlorophyte Bullet", "strategy": "kite",
         "keep_distance": 24, "target_part": "head", "heal_below": 0.6, "retreat_below": 0,
         "arena": {"x1": X1, "x2": X2}}
@@ -160,8 +161,9 @@ wait_for_task {"timeout_s": 420}
 - **Endurance** (10% less damage) is worth the most for its price: 4 → 11 of 20 alone. It is a potion (Bottled Water +
   Blinkroot + Armored Cavefish at an Alchemy Table / Placed Bottle), lasting 4 minutes: drunk just
   before the Sigil it runs out ~225 s into a ~300 s fight, and that cost 4 of 20 (N20: 16/20, the losses with the core
-  2-23% left). **Re-drink it ~3.5 minutes into the fight**: `wait_for_task {"timeout_s": 200}`, `use_item` the
-  Endurance Potion, then the same attack call again (a one-second gap; not measured). Bring 2 (better 3).
+  2-23% left). **Don't re-drink it with `use_item` + a new attack call** (measured: no better than letting it run
+  out); set `keep_buffs: ["Endurance Potion"]` before the fight instead, see [LLM steering](#llm-steering-2026-12-07).
+  Bring 2 (better 3).
 - **Head first** (the wiki's advice: the head fires the Deathray and the Phantasmal Bolts) cut the Deathray's share
   from 42% to 35% and won 10 of 20 alone; with Endurance 39 of 40. With the Charm of Myths it changed nothing (17 vs 18).
 - **Charm of Myths** (Band of Regeneration + Philosopher's Stone from Mimics, ~1 in 7, at a Tinker's Workshop): potion
@@ -179,6 +181,52 @@ wait_for_task {"timeout_s": 420}
   the hits land while airborne (the kite flies most of the time). Deaths came with the core 6-100% left.
 - K1 above (6 of 10, no Honey) had Endurance; N4 (11 of 20) is the same within noise. N0's 4 of 20 is the honest
   number for the character as it is now.
+
+## LLM steering (2026-12-07)
+
+**Question:** once the fight starts it is all mod code; would the LLM steering it between `wait_for_task` wakes help?
+**Verdict: no.** None of the steering policies beat the pure-code call; every attack re-issue costs a little. The one
+real gap, Endurance running out ~225 s into a ~300 s fight, is closed by the mod, not by steering: **set_reflexes
+`keep_buffs: ["Endurance Potion"]`** (new) drinks it again the moment it runs out, inside the running attack, as
+vanilla's Quick Buff key does: **39 of 40**, as good as Endurance all fight long. Re-drinking with `use_item` and a new
+attack call (what the LLM can do without it) won nothing back: 31 of 40 against 30 of 40 not re-drinking.
+
+**How it was measured:** the No Honey scene and kit above with N18's call (Endurance, `target_part "head"`, kite 24,
+heal 0.6, the 200-wide row), 3 Endurance Potions carried, test instances 2 and 3, feat/v1 c8323e1 (+ keep_buffs for
+S9/S10). A simulated LLM (`run.mjs` step `steer`, `lib.mjs` `steerDecide`) wakes every 20-30 game s (sooner for the
+re-drink: it sets the timeout), then "thinks" 3-8 game s while the attack runs on, then acts on what it read before
+thinking: a new attack call replaces the running one at once; `use_item` stops the attack until the next attack call.
+`gen-moonlord-real-kit.py` → `251-moon-lord-steer.json` (rows S*), one life a run.
+
+| Row | Policy | Wins | Fight s (median) | Potions (mean, max) | Damage taken / s | Deathray share |
+|---|---|---|---|---|---|---|
+| S0 | pure code, Endurance all fight (= N18) | **39/40** | 304 | 3.7, 5 | 5.74 | 35% |
+| S1 | pure code, Endurance runs out at 225 s (= N20) | 30/40 | 298 | 3.4, 5 | 5.94 | 38% |
+| S2 | S0 + the same attack call re-issued at every wake (what a restart costs) | 18/20 | 304 | 3.6, 5 | 5.97 | 32% |
+| S3 | S1 + re-drink at ~200 s: use_item, wait_for_task, attack next think cycle (3-8 s with no attack) | 13/20 | 302 | 3.4, 4 | 6.22 | 35% |
+| S4 | S1 + re-drink at ~200 s, attack at once (= run_plan [use_item, attack]) | 31/40 | 302 | 3.8, 5 | 6.39 | 36% |
+| S5 | S0 + phase: hands_first once the head eye is down, kite 20 once the core opens | 18/20 | 300 | 3.8, 5 | 6.15 | 34% |
+| S6 | S0 + kite 32 while CORNERED or under 45% life with Potion Sickness, back to 24 after | 19/20 | 300 | 3.8, 5 | 6.12 | 32% |
+| S7 | S1 + S4 + S5 + S6 | 15/20 | 303 | 3.7, 4 | 6.29 | 35% |
+| S8 | S1 + Endurance refreshed at ~200 s without touching the attack (dev_setup: the upper bound) | 19/20 | 302 | 4.0, 5 | 6.28 | 34% |
+| **S9** | **S1 + set_reflexes keep_buffs ["Endurance Potion"], no steering** | **39/40** | 302 | 3.6, 5 | 5.71 | 35% |
+| S10 | S0 + keep_buffs (never fires: Endurance lasts) | S10RESULT | 303 | 3.5, 5 | 5.98 | 35% |
+
+**What the numbers say:**
+
+- **Steering can't add much:** the pure-code call already wins 39 of 40, and the losses die with the core nearly
+  down (the last 5-20%), not from a phase the LLM could see coming 10-30 s ahead. The things the LLM could change
+  (target part after the head, kite distance, evading when cornered) the mod already does every tick.
+- **A new attack call is not free:** damage taken per second went up in every row that re-issued attack (5.97-6.39 vs
+  5.74), and re-issuing the same call every 25 s alone lost 2 of 20. The restart drops the task's sub-second state.
+- **The Endurance re-drink with use_item doesn't pay:** it stops the attack (S3 with an honest LLM gap: 13 of 20, the
+  worst row; S4 with no gap: 31 of 40 = not re-drinking). With the buff refreshed inside the attack (S8, dev_setup) or
+  by keep_buffs (S9), it is 19 of 20 and 39 of 40.
+
+**The procedure for instance 0:** drink every buff, `set_reflexes {"keep_buffs": ["Endurance Potion"]}` (carry 2-3;
+the reply shows `inInventory`), use the Sigil, the attack call above, then only `wait_for_task {"timeout_s": 420}`
+until it ends: don't re-issue the attack mid-fight. After the fight, `set_reflexes {"keep_buffs": []}` so it doesn't
+keep drinking them.
 
 ## The boss (Classic, 1.4.4)
 

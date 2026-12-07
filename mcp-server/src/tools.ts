@@ -1602,6 +1602,9 @@ const TOOLS: ToolDef[] = [
       "teleports are refused while Horrified or with Queen Bee alive, like use_item; " +
       "a use cancels the running task and plan and leaves a sticky recent event \"emergency item … was used\" and reflex {kind: \"emergency_item\"}; " +
       "\"\" clears it; nothing is set by default: you decide; " +
+      "keep_buffs (buff potion names, e.g. [\"Endurance Potion\"]: whatever task runs, a reflex drinks one again the moment its buff is gone, instantly like vanilla's Quick Buff key, so an attack never has to stop for a use_item; " +
+      "reflex {kind: \"keep_buff\", item, left} and a recent event each time; the reply lists them with inInventory; [] clears; " +
+      "Moon Lord engine: Endurance re-drunk this way won 19 of 20, re-drunk with use_item + a new attack call 31 of 40, not re-drunk 30 of 40), " +
       "it is the last resort — the walk-out reflexes (burn escape, lava escape, attack's retreat) come first and spend nothing, so set the threshold low and mind how many you have, the reply shows inInventory), quick_heal_threshold (quick-heal below this life fraction; " +
       "below it with no heal possible — Potion Sickness, no potion — and a hostile within 6 tiles, auto-defend runs away from the pack while it shoots, over the pack when a wall is close that way: reflex {kind: \"low_life_flee\"}), " +
       "pause_when_idle (singleplayer: pause the game while no task runs so you can think), weapon / ammo (what auto-defend fights with; " +
@@ -1648,6 +1651,8 @@ const TOOLS: ToolDef[] = [
       quick_heal_threshold: z.number().min(0).max(1).optional().describe("Life fraction 0..1, e.g. 0.35"),
       emergency_item: z.string().optional().describe('Item used by itself at very low life, e.g. "Recall Potion" ("" = none)'),
       emergency_below: z.number().gt(0).lt(1).optional().describe("Life fraction below which the emergency item is used, default 0.12"),
+      keep_buffs: z.array(z.string()).optional().describe('Buff potions drunk again by a reflex the moment their buff is gone, e.g. ' +
+        '["Endurance Potion"] ([] = none)'),
       pause_when_idle: z.boolean().optional(),
       weapon: z
         .union([z.string().min(1), int().min(0).max(57)])

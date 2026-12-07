@@ -296,3 +296,18 @@ test("planGapAfter / expect.plan_gaps / gaps metrics: the queue running dry betw
   assert.deepEqual(checkMetrics({ metrics: { "gaps.plan.count": 0 } }, play), ["metrics gaps.plan.count = 1, expected 0"]);
   assert.equal(formatPlay(play), "gaps: plan 1 (median 5 s, total 5 s), chained 2");
 });
+
+test("steerDecide: Endurance once, phase switches once each, evade and back", async () => {
+  const { steerDecide } = await import("./lib.mjs");
+  const cfg = { endurance_at: 200, phase: { head_down: { target_part: "hands_first" }, core_open: { keep_distance: 20 } },
+    evade: { life_below: 0.45, params: { keep_distance: 32 } } };
+  const mem = {}, p0 = { target_part: "head", keep_distance: 24 };
+  assert.deepEqual(steerDecide(cfg, { t: 50, progress: "head eye 80%", lifePct: 1 }, mem, p0), { drink: false, params: null });
+  const a = steerDecide(cfg, { t: 100, progress: "head eye down, CORNERED", lifePct: 1 }, mem, p0);
+  assert.deepEqual(a.params, { target_part: "hands_first", keep_distance: 32 });
+  const b = steerDecide(cfg, { t: 199.5, progress: "head eye down", lifePct: 0.9, sick: true }, mem, a.params);
+  assert.deepEqual(b, { drink: true, params: { target_part: "hands_first", keep_distance: 24 } });
+  assert.equal(steerDecide(cfg, { t: 260, progress: "head eye down", lifePct: 1 }, mem, b.params).drink, false);
+  assert.deepEqual(steerDecide(cfg, { t: 270, progress: "CORE OPEN", lifePct: 0.3, sick: true }, mem, b.params).params,
+    { target_part: "hands_first", keep_distance: 32 });
+});
