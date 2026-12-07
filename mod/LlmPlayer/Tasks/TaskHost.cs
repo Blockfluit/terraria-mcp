@@ -106,7 +106,7 @@ public sealed class TaskHost : ModSystem
         Runner = new TaskRunner<GameCtx>();
         Runner.Finished += OnFinished;
         Runner.FinishNote = FinishNote; // "inventory full: … not picked up", "left behind: …", "auto-picked up: …"
-        Runner.ProgressView = pr => AutoPickup.ProgressView(Reflexes.ProgressView(pr)); // "paused: auto-defend vs Eater of Souls (12 s) | …" 
+        Runner.ProgressView = pr => LacewingNote(AutoPickup.ProgressView(Reflexes.ProgressView(pr))); // "paused: auto-defend vs Eater of Souls (12 s) | …" 
         ControlState.Changed += OnDriverChanged;
         ControlState.TaskLabel = Label;
         BridgeSystem.Tick += OnTick;
@@ -293,6 +293,11 @@ public sealed class TaskHost : ModSystem
         PlayMetricsHost.M.NoteTopLevelEnd(plan: false, Main.GameUpdateCount); // task gaps (get_metrics gaps)
         BridgeSystem.Emit("task_finished", report);
     }
+
+    /// <summary>Every task's progress warns while a Prismatic Lacewing is in view (killing it summons the Empress).</summary>
+    private static string? LacewingNote(string? progress) =>
+        CombatKit.VisibleLacewing(Main.LocalPlayer) is { } l
+            ? (progress != null ? progress + "; " : "") + Core.Combat.LacewingGuard.Warning(l.X, l.Y) : progress;
 
     private static string? Label() =>
         CurrentReport is { } c ? (c.Progress is { } p ? $"{c.Name} ({p})" : c.Name) : null;

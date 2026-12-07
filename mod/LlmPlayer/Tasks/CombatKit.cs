@@ -1030,10 +1030,50 @@ public static class CombatKit
         LastAimPx = c.X;
 
         bool use = fire;
+        if (use && LacewingInLine(p, w, c)) { use = false; LacewingHoldTicks++; }
         if (use && !w.Stats.AutoReuse && !w.Stats.Channel && p.itemAnimation == 0 && lastUse) use = false; // release
         intent.UseItem = use;
         lastUse = use;
         return intent;
+    }
+
+    /// <summary>Ticks fire was held for a Prismatic Lacewing in the line of fire (<see cref="LacewingGuard"/>).</summary>
+    public static int LacewingHoldTicks;
+
+    /// <summary>The visible Prismatic Lacewing nearest the player (tile of its centre), or null: observe and attack
+    /// progress warn with it.</summary>
+    public static (int X, int Y)? VisibleLacewing(Player p)
+    {
+        var screen = Visibility.Screen;
+        (int, int)? best = null;
+        float bestD = float.MaxValue;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.type != NPCID.EmpressButterfly || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            float d = Vector2.DistanceSquared(n.Center, p.Center);
+            if (d < bestD) { bestD = d; best = ((int)(n.Center.X / 16f), (int)(n.Center.Y / 16f)); }
+        }
+        return best;
+    }
+
+    /// <summary>Would a shot (or swing) at <paramref name="aim"/> (px) pass near a visible Prismatic Lacewing? Killing
+    /// one summons the Empress of Light (instance 0: she joined a Moon Lord fight). Critters can't be attack targets, so
+    /// this only stops strays.</summary>
+    private static bool LacewingInLine(Player p, Weapon w, Vector2 aim)
+    {
+        var screen = Visibility.Screen;
+        var c = p.Center / 16f;
+        var a = aim / 16f;
+        // Daedalus Stormbow: the arrows come down from far above the aim point.
+        if (FromSky(w.Item)) c = new Vector2(a.X, c.Y - 40f);
+        float beyond = w.Style == WeaponStyle.Ranged ? LacewingGuard.Beyond : 2f;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.type != NPCID.EmpressButterfly || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var l = n.Center / 16f;
+            if (LacewingGuard.InLine(c.X, c.Y, a.X, a.Y, l.X, l.Y, beyond: beyond)) return true;
+        }
+        return false;
     }
 
     /// <summary>

@@ -177,6 +177,14 @@ wait_for_task {"timeout_s": 420}
 - **Natural spawns don't matter during the fight:** vanilla spawns nothing within ~281 tiles of the Moon Lord's Core
   ([NPC spawning](https://terraria.wiki.gg/wiki/NPC_spawning)); one N12 run with spawns on over Pearlstone saw no
   Hallow enemy. Clear the Pixies before using the Sigil.
+- **Summon in daytime, not over Hallow if possible (instance-0 death, 2026-12-07):** the Sigil at ~11:30 PM over the
+  Pearlstone arena; the Empress of Light joined and did ~570 of the 1015 damage (Sun Dance, Everlasting Rainbow,
+  Prismatic Bolt), death at 112 s. In 1.4.4 she only comes when the player kills a **Prismatic Lacewing** (Hallow surface
+  critter, only 7:30 PM to midnight, despawns outside the Hallow), and stray bullets hit critters. The mod now holds fire
+  while a visible Lacewing is within 3 tiles of the line of fire (out to 25 tiles past the aim point), every task's
+  progress and a recent event warn when one is in view, and killing one logs a sticky recent event. A **Guide to
+  Critter Companionship** in the inventory (Zoologist, 5 gold) stops all player damage to critters: buy it if a
+  Zoologist lives in town.
 - **Damage by source (N0):** Deathray 42%, Phantasmal Spheres 25%, Phantasmal Eyes 22%, Bolts 10%, True Eyes 2%. ~90% of
   the hits land while airborne (the kite flies most of the time). Deaths came with the core 6-100% left.
 - K1 above (6 of 10, no Honey) had Endurance; N4 (11 of 20) is the same within noise. N0's 4 of 20 is the honest

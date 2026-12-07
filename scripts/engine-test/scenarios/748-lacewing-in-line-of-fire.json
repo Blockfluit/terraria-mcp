@@ -1,0 +1,128 @@
+{
+ "name": "Prismatic Lacewing between the bot and slimes it shoots: fire is held near it, the Lacewing lives, no Empress of Light",
+ "why": "instance 0 (2026-12-07): the one-Sigil Moon Lord fight at 11:30 PM over Hallow; a Lacewing killed by a stray shot summoned the Empress of Light (~570 of the 1015 damage that killed the bot)",
+ "anchor": {
+  "dx": -1300
+ },
+ "terrain": [
+  {
+   "x1": -60,
+   "y1": -30,
+   "x2": 60,
+   "y2": 3,
+   "clear": true
+  },
+  {
+   "x1": -60,
+   "y1": 1,
+   "x2": 60,
+   "y2": 3,
+   "tile": "Pearlstone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "hardmode": true,
+  "god": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Megashark"
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "spawn": [
+   {
+    "npc": "Prismatic Lacewing",
+    "x": 10,
+    "y": -1
+   },
+   {
+    "npc": "Green Slime",
+    "x": 24,
+    "y": 0
+   },
+   {
+    "npc": "Green Slime",
+    "x": 27,
+    "y": 0
+   },
+   {
+    "npc": "Green Slime",
+    "x": 30,
+    "y": 0
+   },
+   {
+    "npc": "Green Slime",
+    "x": 33,
+    "y": 0
+   },
+   {
+    "npc": "Green Slime",
+    "x": 36,
+    "y": 0
+   },
+   {
+    "npc": "Green Slime",
+    "x": 39,
+    "y": 0
+   }
+  ],
+  "despawn": [
+   "Prismatic Lacewing",
+   "Empress of Light"
+  ]
+ },
+ "settle_s": 1,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "get_state",
+   "params": {},
+   "expect_reply": {
+    "biome": "hallow"
+   },
+   "print_reply": false
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "all",
+    "radius": 40,
+    "weapon": "Megashark",
+    "strategy": "hold"
+   },
+   "timeout_s": 40,
+   "print_reply": false
+  },
+  {
+   "method": "get_state",
+   "params": {},
+   "expect_reply": {
+    "boss.0": null
+   },
+   "print_reply": false
+  },
+  {
+   "method": "get_entities",
+   "params": {
+    "radius": 30
+   },
+   "print_reply": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "recent_excludes": "killed a Prismatic Lacewing"
+ }
+}
