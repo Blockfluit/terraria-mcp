@@ -1884,7 +1884,8 @@ const TOOLS: ToolDef[] = [
       "Give any tile of it as x,y, or omit both for the nearest visible one you can open. " +
       "A chest seen before but not in view now is walked into sight first, and one with nowhere to stand right at it is opened from any spot within interaction reach (5 across, 4 up/down) or by digging a stand, as loot_chest. " +
       "When the task succeeds, wait_for_task's report.result is {x, y, name, items: [{slot, name, stack}]} — contents are only visible once opened. " +
-      "The chest stays open (get_state shows openChest) for chest_deposit / chest_withdraw until close_chest, another task starts, you walk out of reach (vanilla closes it; chest_deposit / chest_withdraw open it again once you are back in reach) or control goes back to the user. " +
+      "The chest stays open (get_state shows openChest) for chest_deposit / chest_withdraw until close_chest, another task starts, you walk out of reach (vanilla closes it; " +
+      "chest_deposit / chest_withdraw open it again once you are back in reach) or control goes back to the user. " +
       "Fails on locked chests without their key in the inventory ('locked'; " +
       "with the key — Golden Key for a Locked Gold Chest, used up like vanilla; " +
       "Shadow Key kept — it unlocks and opens), trapped Dead Man's Chests ('rigged') and chests another player has open ('in_use')." +
