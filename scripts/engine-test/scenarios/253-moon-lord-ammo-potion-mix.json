@@ -1,0 +1,606 @@
+{
+ "name": "Moon Lord, S9 setup, instance 0's potions left (5 Super, 16 Greater, 57 Healing)",
+ "why": "The real character's exact gear and buffs; docs/bosses/moon-lord.md 'Instance-0 kit (2026-12-07)'.",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -280
+ },
+ "report": true,
+ "terrain": [
+  {
+   "x1": -200,
+   "y1": -90,
+   "x2": 200,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -200,
+   "y1": 0,
+   "x2": 200,
+   "y2": 2,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "lunar_event": false,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Chlorophyte Arrow",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Arrow",
+    "count": 999
+   },
+   {
+    "name": "Vortex Beater"
+   },
+   {
+    "name": "Phantasm"
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Healing Potion",
+    "count": 80
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 3
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed": {
+   "skeletron": true,
+   "golem": true,
+   "plantera": true,
+   "cultist": true
+  },
+  "no_spawns": true,
+  "god": false,
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  },
+  "wear": [
+   "Chlorophyte Helmet",
+   "Chlorophyte Plate Mail",
+   "Chlorophyte Greaves",
+   "Harpy Wings@Guarding",
+   "Band of Regeneration@Warding",
+   "Hermes Boots@Warding",
+   "Cross Necklace@Warding",
+   "Cloud in a Bottle@Warding"
+  ],
+  "boss": "Moon Lord"
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.6,
+    "emergency_item": ""
+   }
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "attack",
+   "params": {
+    "target": "boss",
+    "weapon": "Hallowed Repeater",
+    "ammo": "Chlorophyte Arrow",
+    "strategy": "kite",
+    "keep_distance": 24,
+    "target_part": "hands_first",
+    "heal_below": 0.6,
+    "retreat_below": 0,
+    "arena": {
+     "x1": -190,
+     "x2": 190
+    }
+   },
+   "run_s": 900,
+   "stop_when_done": true
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "bench_items": [
+  "Chlorophyte Bullet",
+  "Musket Ball",
+  "Endless Musket Pouch",
+  "Crystal Bullet",
+  "Cursed Bullet",
+  "High Velocity Bullet",
+  "Exploding Bullet",
+  "Venom Bullet",
+  "Silver Bullet",
+  "Super Healing Potion",
+  "Greater Healing Potion",
+  "Healing Potion"
+ ],
+ "benchmark": {
+  "repeat": 20,
+  "step": 2,
+  "variants": [
+   {
+    "label": "P0 A0 (Chlorophyte) with 5 Super + 16 Greater + 57 Healing",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 225
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Endurance Potion",
+       "count": 3
+      },
+      {
+       "name": "Healing Potion",
+       "count": 57
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 16
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 5
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ],
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "keep_buffs": [
+        "Endurance Potion"
+       ]
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Vortex Beater",
+       "ammo": "Chlorophyte Bullet",
+       "strategy": "kite",
+       "keep_distance": 24,
+       "target_part": "head",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -95,
+        "x2": 95
+       }
+      },
+      "run_s": 900,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "P1 A4 (Cursed) with 5 Super + 16 Greater + 57 Healing",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 225
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Endurance Potion",
+       "count": 3
+      },
+      {
+       "name": "Healing Potion",
+       "count": 57
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 16
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 5
+      },
+      {
+       "name": "Cursed Bullet",
+       "count": 999
+      },
+      {
+       "name": "Cursed Bullet",
+       "count": 999
+      },
+      {
+       "name": "Cursed Bullet",
+       "count": 999
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ],
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "keep_buffs": [
+        "Endurance Potion"
+       ]
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Vortex Beater",
+       "ammo": "Cursed Bullet",
+       "strategy": "kite",
+       "keep_distance": 24,
+       "target_part": "head",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -95,
+        "x2": 95
+       }
+      },
+      "run_s": 900,
+      "stop_when_done": true
+     }
+    ]
+   },
+   {
+    "label": "P2 900 Crystal then 1998 Musket (ammo auto) with 5 Super + 16 Greater + 57 Healing",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 225
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Endurance Potion",
+       "count": 3
+      },
+      {
+       "name": "Healing Potion",
+       "count": 57
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 16
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 5
+      },
+      {
+       "name": "Crystal Bullet",
+       "count": 900
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      },
+      {
+       "name": "Musket Ball",
+       "count": 999
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ],
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "keep_buffs": [
+        "Endurance Potion"
+       ]
+      }
+     },
+     {
+      "await": "boss_visible",
+      "timeout_s": 40
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "boss",
+       "weapon": "Vortex Beater",
+       "ammo": "auto",
+       "strategy": "kite",
+       "keep_distance": 24,
+       "target_part": "head",
+       "heal_below": 0.6,
+       "retreat_below": 0,
+       "arena": {
+        "x1": -95,
+        "x2": 95
+       }
+      },
+      "run_s": 900,
+      "stop_when_done": true
+     }
+    ]
+   }
+  ]
+ }
+}

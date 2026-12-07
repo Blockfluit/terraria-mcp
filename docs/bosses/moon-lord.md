@@ -7,7 +7,7 @@ a 600-wide stone sky bridge in the open sky, built from scratch, Moon Lord summo
 
 **Next fight in instance 0: see [No Honey (2026-12-07)](#no-honey-2026-12-07)** (no honey found: Endurance + head
 first, the real 200-wide arena, `set_reflexes keep_buffs ["Endurance Potion"]`: [LLM steering](#llm-steering-2026-12-07)) and [Instance-0 kit (2026-12-07)](#instance-0-kit-2026-12-07) (the character's exact gear
-and buffs). Older: [Real kit (2026-12)](#real-kit-2026-12) (Hallowed Repeater, Chlorophyte, 500 life).
+and buffs). No Chlorophyte left: [Ammo without Chlorophyte](#ammo-without-chlorophyte-2026-12-07) (Cursed Bullets, carry 2000). Older: [Real kit (2026-12)](#real-kit-2026-12) (Hallowed Repeater, Chlorophyte, 500 life).
 
 ## TL;DR
 
@@ -129,7 +129,7 @@ a Frozen Turtle Shell together with Endurance won 20 of 20 (N15, N16). Without E
 below, Heart Lantern + Campfire buffs. The character's gear (Beetle Helmet/Shell/Leggings, Harpy Wings, Band of
 Regeneration, Hermes Boots, Cross Necklace, Cloud in a Bottle), Vortex Beater + Chlorophyte Bullets, 19 Super + 53
 Healing Potions, buffs Ironskin, Regeneration, Swiftness, Well Fed (no Endurance, no Archery: it does nothing for
-bullets). Quick heal 0.6. 20 runs a row, one life a run, test instances 2 and 3 on feat/v1 e20503c (after the Deathray
+bullets). Quick heal 0.6. 20 runs a row (A0 and A4: 40), one life a run, test instances 2 and 3 on feat/v1 e20503c (after the Deathray
 fix); `gen-moonlord-real-kit.py` → `250-moon-lord-no-honey.json` (rows N*).
 
 **The call** (with 2-3 Endurance Potions in the inventory; see [LLM steering](#llm-steering-2026-12-07)):
@@ -244,6 +244,59 @@ thinking: a new attack call replaces the running one at once; `use_item` stops t
 the reply shows `inInventory`), use the Sigil, the attack call above, then only `wait_for_task {"timeout_s": 420}`
 until it ends: don't re-issue the attack mid-fight. After the fight, `set_reflexes {"keep_buffs": []}` so it doesn't
 keep drinking them.
+
+## Ammo without Chlorophyte (2026-12-07)
+
+Instance 0 ran out of Chlorophyte Ore. **Verdict: Cursed Bullets** (1 Cursed Flame + 150 Musket Balls at a Mythril or
+Orichalcum Anvil; Cursed Flame drops from Hardmode Corruption enemies, Musket Balls from the Arms Dealer) **are as good
+as Chlorophyte within noise: 35 of 40 (A4) and 17 of 20 with the potions left (P1), against 34 of 40 (A0) and 19 of 20 (P0) for Chlorophyte in the same batches**, but the fight takes
+~420 s instead of ~300 s and ~1500 bullets (max 1590) instead of ~1050. **Carry 2000 Cursed Bullets** (14 Cursed Flame +
+2100 Musket Balls). Plain Musket Balls (or the Endless Musket Pouch, the same bullet), Crystal Bullets and the
+Crystal-then-Musket mix the character has now win only 12-14 of 20 in ~540 s fights.
+
+**How it was measured:** S9's exact setup ([LLM steering](#llm-steering-2026-12-07): Endurance kept by `keep_buffs`,
+head first, kite 24, heal 0.6, the 200-wide row, 19 Super + 53 Healing), only the bullet changed (3 stacks of 999 in
+place of the Chlorophyte), 20 runs a row (A0 and A4: 40), one life a run, test instances 2 and 3 on feat/v1 6aa0dfd.
+`gen-moonlord-real-kit.py` → `252-moon-lord-ammo-a/b.json` (rows A*), `253-moon-lord-ammo-potion-mix.json` (rows P*).
+Bullets and potions are per **won** fight (what to carry).
+
+| Row | Bullet (how to get it) | Wins | Won fight s (median) | Bullets a won fight (mean, max) | Potions a won fight (mean, max) | Boss left in losses |
+|---|---|---|---|---|---|---|
+| A0 | **Chlorophyte** (baseline) | 34/40 | 302 | 1050, 1108 | 3.8, 5 | 5-18% |
+| A4 | **Cursed** (Cursed Flame + Musket Ball) | 35/40 | 424 | 1500, 1586 | 5.2, 7 | 3-34% |
+| A7 | Venom (Vial of Venom + Empty Bullet) | 14/20 | 390 | 1340, 1443 | 5.1, 6 | 4-32% |
+| A6 | Exploding (Explosive Powder + Empty Bullet) | 12/20 | 473 | 1690, 1766 | 6.0, 8 | 12-100% |
+| A8 | Silver (Silver Bar + Musket Ball) | 11/20 | 511 | 1800, 1876 | 5.9, 7 | 5-56% |
+| A1 | Musket Ball (Arms Dealer) | 12/20 | 540 | 1910, 1979 | 7.0, 8 | 2-63% |
+| A2 | Endless Musket Pouch (= Musket Ball, never runs out) | 13/20 | 537 | 0 | 7.0, 8 | 2-37% |
+| A3 | Crystal (Crystal Shard + Musket Ball) | 12/20 | 585 | 2005, 2081 | 7.5, 9 | 13-41% |
+| A5 | High Velocity (Cog + Empty Bullet) | 2/20 | 651 | 2200 | 7.5, 8 | 11-85% |
+
+**With the potions instance 0 has left** (5 Super, 16 Greater, 57 Healing; no Stardust for more Super):
+
+| Row | Bullet | Wins | Won fight s | Bullets a won fight (mean, max) | Super / Greater a won fight (mean, max) |
+|---|---|---|---|---|---|
+| P0 | Chlorophyte | 19/20 | 305 | 1050, 1105 | 3.7, 4 / 0 |
+| P1 | Cursed | 17/20 | 420 | 1480, 1549 | 4.8, 5 / 0.4, 2 |
+| P2 | 900 Crystal in the first ammo slot, then ~2000 Musket (`ammo "auto"`) | 14/20 | 544 | 900 + 965 (max 1032) | 4.9, 5 / 1.6, 3 |
+
+**What the numbers say:**
+
+- **Damage per bullet decides it**, not special effects: Cursed (high damage + the Cursed Inferno debuff) and
+  Chlorophyte (homing: nearly every bullet hits an eye) end the fight fastest; every extra minute is ~1.5 more potions
+  and more Deathray sweeps, and the losses die with the boss 10-40% left. Crystal's shards and High Velocity's speed
+  don't help against three big targets (High Velocity lost 18 of 20).
+- **More Super Healing is not worth a Cultist + pillar cycle:** with 5 Super + Greater + Healing the Chlorophyte and
+  Cursed rows win as often as with 19 Super (P0 19/20, P1 17/20); a won fight drinks 4-5 Super and then a Greater or two.
+- **Noise:** A0 won 16 then 18 of 20 here, 19 of 20 in P0 and 39 of 40 as S9: batches of 20 spread a lot; only gaps of
+  ~6 of 20 and more count (Cursed vs Musket/Crystal does).
+- **Not measured:** Ichor Bullets (the world is Corruption: no Ichor), Nano/Party/Golden Bullets (Cyborg / Party Girl
+  / Gold Dust), fragment weapons (Nebula Blaze, Stardust Dragon Staff: 18 fragments each; the spare fragments after
+  the Sigil are 13 Nebula, 3 Stardust: not enough).
+
+**The call** (as [No Honey](#no-honey-2026-12-07), only the ammo): `"ammo": "Cursed Bullet"`. A named ammo is the only
+one fired: when it runs out the attack stops, so carry 2000. To fire a mix (Crystal, then Musket) name `"ammo": "auto"`
+and put the one to fire first in the first ammo slot.
 
 ## The boss (Classic, 1.4.4)
 

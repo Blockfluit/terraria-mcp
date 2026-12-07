@@ -151,7 +151,7 @@ def arena(half=100, rows=(0,)):
 
 
 def n(label, terrain=None, buffs=NB, wear=BEETLE, **params):
-    return row(label, buffs, NP, wear=wear, **VB, **{"arena": {"x1": -95, "x2": 95}} | params) | {"terrain": terrain or arena()}
+    return row(label, buffs, NP, wear=wear, **VB | {"arena": {"x1": -95, "x2": 95}} | params) | {"terrain": terrain or arena()}
 
 
 NOHONEY = [
@@ -216,6 +216,38 @@ STEER = [
     s("S9 N20 + set_reflexes keep_buffs [Endurance Potion] (pure code)", END_OUT, reflexes={"keep_buffs": ["Endurance Potion"]}),
     s("S10 N18 + set_reflexes keep_buffs [Endurance Potion] (pure code)", reflexes={"keep_buffs": ["Endurance Potion"]}),
 ]
+# Ammo without Chlorophyte (2026-12-07): instance 0 ran out of Chlorophyte Ore. S9's exact setup (Endurance kept by
+# keep_buffs, head first, kite 24, heal 0.6, the 200-wide row), only the bullet changes; the Chlorophyte Bullets in the
+# pack are swapped for 3 stacks of the tested one. docs/bosses/moon-lord.md 'Ammo without Chlorophyte'.
+BULLETS = ["Chlorophyte Bullet", "Musket Ball", "Endless Musket Pouch", "Crystal Bullet", "Cursed Bullet",
+           "High Velocity Bullet", "Exploding Bullet", "Venom Bullet", "Silver Bullet"]
+
+
+def a(label, bullet):
+    v = s(label, END_OUT, reflexes={"keep_buffs": ["Endurance Potion"]}, ammo=bullet)
+    v["setup"]["items"] = [i for i in v["setup"]["items"] if i["name"] != "Chlorophyte Bullet"] + \
+        ([{"name": bullet, "count": 1}] if bullet.startswith("Endless") else [{"name": bullet, "count": 999}] * 3)
+    return v
+
+
+AMMO = [a(f"A{i} S9 with {b}", b) for i, b in enumerate(BULLETS)]
+# The potions instance 0 has left (5 Super, 16 Greater, 57 Healing; no Stardust for more Super), and what it carries now:
+# 900 Crystal Bullets (9 Shards) in the first ammo slot, then ~2000 Musket Balls, fired in vanilla order (ammo "auto").
+MIX = [{"name": "Healing Potion", "count": 57}, {"name": "Greater Healing Potion", "count": 16},
+       {"name": "Super Healing Potion", "count": 5}]
+
+
+def pmix(label, bullet, carry=None):
+    v = a(label, bullet)
+    v["setup"]["items"] = [i for i in v["setup"]["items"] if "Healing" not in i["name"] and i["name"] != bullet] + MIX + \
+        (carry or [{"name": bullet, "count": 999}] * 3)
+    return v
+
+
+POTMIX = [pmix("P0 A0 (Chlorophyte) with 5 Super + 16 Greater + 57 Healing", "Chlorophyte Bullet"),
+          pmix("P1 A4 (Cursed) with 5 Super + 16 Greater + 57 Healing", "Cursed Bullet"),
+          pmix("P2 900 Crystal then 1998 Musket (ammo auto) with 5 Super + 16 Greater + 57 Healing", "auto",
+               [{"name": "Crystal Bullet", "count": 900}, {"name": "Musket Ball", "count": 999}, {"name": "Musket Ball", "count": 999}])]
 only = os.environ.get("ML_ONLY")
 if only:
     ROWS = [v for v in ROWS if v["label"] in only.split("|")]
@@ -225,6 +257,8 @@ if only:
     NOHONEY = [v for v in NOHONEY if v["label"].split()[0] in only.split("|")] or NOHONEY
 if only:
     STEER = [v for v in STEER if v["label"].split()[0] in only.split("|")] or STEER
+    AMMO = [v for v in AMMO if v["label"].split()[0] in only.split("|")] or AMMO
+    POTMIX = [v for v in POTMIX if v["label"].split()[0] in only.split("|")] or POTMIX
 
 BASE_SETUP = {"clear_hostiles": True, "clear_items": True, "lunar_event": False, "x": 0, "y": -1,
               "clear_inventory": True, "items": GUNS + REAL_POTIONS, "life_max": 500, "life": 500, "clear_buffs": True,
@@ -287,7 +321,15 @@ for name, sc in (("221-moon-lord-real-kit.json", moon), ("221-pillar-fragment-dr
                  ("250-moon-lord-no-honey.json", kit0("no Honey", NOHONEY) | {
                      "name": "Moon Lord, instance-0 kit without Honey, the real 200-wide platform row over Hallow ground"}),
                  ("251-moon-lord-steer.json", kit0("LLM steering", STEER) | {
-                     "name": "Moon Lord, no Honey, simulated LLM steering between wait_for_task wakes"})):
+                     "name": "Moon Lord, no Honey, simulated LLM steering between wait_for_task wakes"}),
+                 *((f"252-moon-lord-ammo-{h}.json", kit0(f"ammo {h}", AMMO[k::2]) | {
+                     "name": f"Moon Lord, S9 setup, bullets other than Chlorophyte ({h})",
+                     "bench_items": BULLETS + ["Super Healing Potion", "Healing Potion"],
+                     "benchmark": moon["benchmark"] | {"repeat": 20, "variants": AMMO[k::2]}}) for k, h in enumerate("ab")),
+                 ("253-moon-lord-ammo-potion-mix.json", kit0("ammo, potion mix", POTMIX) | {
+                     "name": "Moon Lord, S9 setup, instance 0's potions left (5 Super, 16 Greater, 57 Healing)",
+                     "bench_items": BULLETS + ["Super Healing Potion", "Greater Healing Potion", "Healing Potion"],
+                     "benchmark": moon["benchmark"] | {"repeat": 20, "variants": POTMIX}})):
     with open(os.path.join(out, name), "w") as f:
         json.dump(sc, f, indent=1)
         f.write("\n")
