@@ -1652,7 +1652,12 @@ rule below cost time or a life once. Read this before every play session, togeth
 - Boss fights you mean to finish: clear `emergency_item` first (`set_reflexes {emergency_item: ""}`) — with an
   emergency item set, the reflex Recalls you out when no heal can work and the next hits could kill, which ends the fight.
 - Never raise `keep_distance` against the Wall of Flesh; never melee it. Follow `docs/bosses/*.md` "plan" sections.
-- Summon, then `attack` at once (it waits for the boss to arrive).
+- Summon, then `attack` at once (it waits for the boss to arrive). Moon Lord comes 12 s after the Sigil: `attack`
+  then says "boss spawning ... in N s": wait that long and attack again.
+- **Never kill a Prismatic Lacewing** (rainbow Hallow critter, 7:30 PM to midnight): a player kill summons the Empress of
+  Light, and she killed the bot in its Moon Lord fight. Summon late bosses in daytime and away from Hallow ground; heed
+  the "Prismatic Lacewing in view" warning (fire near it is held). Buy the Guide to Critter Companionship (Zoologist)
+  and keep it in the inventory: your attacks then never hurt critters.
 - Lunatic Cultist: the devotees only spawn while nobody is within ~72 tiles of the Dungeon entrance (any time of
   day): wait away from it, not at it. Walk up with `auto_defend` off (it stalls on the harmless devotees), then
   `attack target "all"` (see lunatic-cultist.md "Plan with the real kit"). Never Chlorophyte Arrows there.
