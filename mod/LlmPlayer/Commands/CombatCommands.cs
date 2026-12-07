@@ -206,6 +206,25 @@ public static class CombatCommands
                 emergencyBelow = t;
             }
 
+            // keep_buffs: buff potions a reflex drinks again the moment their buff is gone (Reflexes.KeepBuffsTick); [] clears.
+            List<int>? keepBuffs = null;
+            if (Params.Has(p, "keep_buffs"))
+            {
+                var v = p.GetProperty("keep_buffs");
+                if (v.ValueKind != JsonValueKind.Array) throw new CommandError(ErrorCodes.BadParams, "keep_buffs must be a list of buff potion names, e.g. [\"Endurance Potion\"], or [] to clear it");
+                keepBuffs = new List<int>();
+                foreach (var e in v.EnumerateArray())
+                {
+                    string name = e.ValueKind == JsonValueKind.String ? e.GetString()?.Trim() ?? "" : "";
+                    int type = ItemLookup.TypeByName(name);
+                    if (type <= 0) throw new CommandError(ErrorCodes.BadParams, $"keep_buffs: {name} is not an item name");
+                    var sample = ContentSamples.ItemsByType[type];
+                    if (sample.buffType <= 0 || sample.buffTime <= 0 || sample.healLife > 0 || !sample.consumable)
+                        throw new CommandError(ErrorCodes.BadParams, $"keep_buffs: {sample.Name} is not a buff potion");
+                    if (!keepBuffs.Contains(type)) keepBuffs.Add(type);
+                }
+            }
+
             // on_respawn: [{method, params}] run by the mod right after a respawn (a run_plan started by the respawn,
             // PlanRunner); [] clears it.
             List<PlanStep>? plan = null;
@@ -226,6 +245,7 @@ public static class CombatCommands
             if (autoPickup != null) AutoPickup.Settings = autoPickup;
             if (hasWeapon || hasAmmo || hasFallback) Reflexes.SetDefendLoadout(pl, defWeapon, defAmmo, defFallback);
             if (reserveAmmo != null) AmmoReserve.Set(reserveAmmo);
+            if (keepBuffs != null) Reflexes.SetKeepBuffs(keepBuffs);
             if (emergencyType != null || emergencyBelow != null)
                 Reflexes.SetEmergency(emergencyType ?? Reflexes.EmergencyItemType, emergencyBelow ?? Reflexes.EmergencyBelow);
             string? emergencyName = Reflexes.EmergencyItemName;
@@ -254,6 +274,7 @@ public static class CombatCommands
                     Note = emergencyHave == 0 ? $"no {emergencyName} in the inventory: nothing will be used"
                         : $"used by itself when life falls below {Reflexes.EmergencyBelow:P0} of max (after the quick-heal), or earlier when no quick-heal can help and 2 of the biggest recent hits would kill, once per emergency; teleports are refused while Horrified or with Queen Bee alive; a use cancels the running task and plan",
                 },
+                KeepBuffs = Reflexes.KeepBuffTypes.Select(t => new { Item = Lang.GetItemNameValue(t), InInventory = pl.inventory.Take(50).Where(i => i.type == t).Sum(i => i.stack) }).ToArray(),
                 OnRespawn = PlanRunner.RespawnSteps.Select(x => x.Method).ToArray(),
                 NoWeapon = Reflexes.NoWeaponNote(pl),
                 Note = cfg.PauseWhenIdle && !sp ? "pause_when_idle only works in singleplayer" : null,

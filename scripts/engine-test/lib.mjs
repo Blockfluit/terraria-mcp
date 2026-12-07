@@ -569,3 +569,24 @@ export function summaryTable(sum) {
       lines.push(`- ${s.label}: hits/run by ${s.hitsBy || "-"}${s.damageBy ? `; damage/run by ${s.damageBy}` : ""}${s.shotsNear ? `; shots hit/near ${s.shotsNear}` : ""}${s.killTimes ? `; seen→dead ${s.killTimes}` : ""}${s.lavaEntries ? `; lava entries/run ${s.lavaEntries.toFixed(1)}` : ""}`);
   return lines.join("\n");
 }
+
+/** A simulated LLM steering an attack (step "steer", run.mjs): what it does at one wake, from what it read then.
+ * obs = {t: fight game s, progress: the attack's progress text, lifePct, sick: Potion Sickness on};
+ * mem = what it already did (updated in place); params = the attack's params now.
+ * cfg: endurance_at (re-drink Endurance at this fight second), phase {head_down: {...}, core_open: {...}} (params to
+ * re-issue once each), evade {life_below, params} (re-issue on CORNERED or low life with Potion Sickness; back to
+ * mem.base when it's over), reissue (the same call at every wake). Returns {drink, params} (params = the new attack params, or null = keep). */
+export function steerDecide(cfg, obs, mem, params) {
+  let drink = false, next = null;
+  const p = obs.progress ?? "";
+  if (cfg.endurance_at !== undefined && !mem.drunk && obs.t >= cfg.endurance_at - 1) { drink = mem.drunk = true; }
+  if (cfg.phase?.head_down && !mem.headDown && /head eye down/.test(p)) { mem.headDown = true; next = { ...params, ...cfg.phase.head_down }; }
+  if (cfg.phase?.core_open && !mem.coreOpen && /CORE OPEN/.test(p)) { mem.coreOpen = true; next = { ...(next ?? params), ...cfg.phase.core_open }; }
+  if (cfg.evade) {
+    const hot = /CORNERED/.test(p) || (obs.lifePct < cfg.evade.life_below && obs.sick);
+    if (hot && !mem.evading) { mem.evading = true; mem.base = Object.fromEntries(Object.keys(cfg.evade.params).map((k) => [k, (next ?? params)[k]])); next = { ...(next ?? params), ...cfg.evade.params }; }
+    else if (!hot && mem.evading) { mem.evading = false; next = { ...(next ?? params), ...mem.base }; }
+  }
+  if (cfg.reissue && !next) next = { ...params }; // the same call again at every wake (what a restart costs)
+  return { drink, params: next };
+}

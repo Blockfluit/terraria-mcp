@@ -7,7 +7,7 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkMetrics, checkPerf, formatPerf, formatPlay, checkReply, terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains, collectRecent } from "./lib.mjs";
+import { checkMetrics, checkPerf, formatPerf, formatPlay, checkReply, terrainBatches, translate, anchorFor, check, validate, metricsOf, formatMetrics, buildItemsOf, expandRuns, benchRow, summarize, summaryTable, itemGains, collectRecent, steerDecide } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -102,6 +102,57 @@ async function waitGame(b, gameSeconds, until) {
     if (Date.now() > wallEnd) return "wall_timeout";
     await sleep(100);
   }
+}
+
+/** "steer" on an attack step with run_s: a simulated LLM (steerDecide) wakes every every_s [lo, hi] game s (or sooner
+ * when wake_on: a decision is due, as a wait_for_task wake would), reads the task and state, thinks think_s [lo, hi]
+ * game s while the attack runs on, then re-issues attack (a new task replaces the old at once) and/or drinks an
+ * Endurance Potion (use_item cancels the attack; drink_gap: game s of no attack after it, e.g. [3, 8] = one more think
+ * cycle, 0 = run_plan [use_item, attack]; drink_free: the buff is refreshed by dev_setup, the attack goes on = a re-drink
+ * inside the attack task, the upper bound). Ends when the attack ends or run_s passes. */
+async function steer(b, step, done) {
+  const cfg = step.steer, rnd = (v) => (Array.isArray(v) ? v[0] + Math.random() * (v[1] - v[0]) : v ?? 0);
+  const tick = async () => (await b.ok("dev_status")).fastDev.gameUpdateCount;
+  const t0 = await tick(), mem = {}, log = [];
+  let params = { ...step.params };
+  const observe = async () => {
+    const [task, st] = [(await b.call("get_task")).result, (await b.call("get_state")).result];
+    return { t: ((await tick()) - t0) / 60, progress: task?.current?.progress ?? "", lifePct: st ? st.life / st.lifeMax : 1, sick: !!st?.buffs?.includes("Potion Sickness") };
+  };
+  for (;;) {
+    const t = ((await tick()) - t0) / 60;
+    if (t >= step.run_s) break;
+    // The LLM picks wait_for_task's timeout so it wakes in time for the re-drink.
+    let span = rnd(cfg.every_s ?? [20, 30]);
+    if (cfg.endurance_at !== undefined && !mem.drunk) span = Math.min(span, Math.max(1, cfg.endurance_at - rnd(cfg.think_s) - t));
+    const due = async () => { if (await done()) return true; const d = steerDecide(cfg, await observe(), { ...mem }, params); return !!d.params; };
+    await waitGame(b, Math.min(span, step.run_s - t), cfg.wake_on ? due : done);
+    if (await done()) break;
+    await waitGame(b, rnd(cfg.think_s), done); // reading the wake's reply while the bot fights on
+    if (await done()) break;
+    const obs = await observe(), d = steerDecide(cfg, obs, mem, params);
+    if (d.drink && cfg.drink_free) { await b.call("dev_setup", { keep_task: true, buffs: [{ name: "Endurance", seconds: 240 }] }); log.push(`${Math.round(obs.t)}s Endurance refreshed (no task change)`); d.drink = false; }
+    if (d.drink) {
+      await b.call("use_item", { item: "Endurance Potion" });
+      await waitGame(b, 5, done); // use_item replaced the attack: done = the drink finished
+      if (cfg.drink_gap) await waitGame(b, rnd(cfg.drink_gap));
+      log.push(`${Math.round(obs.t)}s drink`);
+    }
+    if (d.params) { log.push(`${Math.round(obs.t)}s ${Object.entries(d.params).filter(([k, v]) => params[k] !== v).map(([k, v]) => `${k}=${v}`).join(" ")}`); params = d.params; }
+    if (d.drink || d.params) {
+      // Refused (e.g. not_visible after the drink gap): the LLM reads the error and tries again a think cycle later.
+      let r = await b.call("attack", params);
+      for (let k = 0; r.error && k < 5 && (await b.ok("get_state")).life > 0; k++) {
+        log.push(`attack refused: ${r.error.code}`);
+        await waitGame(b, rnd(cfg.think_s));
+        r = await b.call("attack", params);
+      }
+      if (r.error) { log.push(`attack refused: ${r.error.code}, gave up`); break; }
+    }
+  }
+  const fightS = Math.round(((await tick()) - t0) / 60);
+  console.log(`  steer: ${log.join(", ") || "no action"} (fight ${fightS} s)`);
+  return { fightS, log };
 }
 
 async function runScenario(b, sc) {
@@ -246,10 +297,13 @@ async function runScenario(b, sc) {
     const done = async () => { const r = await b.call("get_task"); if (r.error?.code === "closed") throw new Error("get_task: connection closed"); return !r.error && (!r.result.current || r.result.current.status !== "running"); };
     if (step.run_s) {
       // Run for a fixed game time (e.g. survive a boss for 30 s), then stop the task.
-      const how = await waitGame(b, step.run_s, step.stop_when_done ? done : undefined);
+      const steered = step.steer ? await steer(b, step, done) : null;
+      const how = steered ? "done" : await waitGame(b, step.run_s, step.stop_when_done ? done : undefined);
       if (how === "wall_timeout") return { failures: [`step ${i} ${step.method}: wall-clock timeout`] };
       const t = await b.ok("get_task");
       report = t.current ?? t.lastFinished;
+      // Steered: the last attack covers only its own stretch; time is the whole fight, damage/potions from dev_status.god.
+      if (steered && report?.result) report = { ...report, result: { ...report.result, durationS: steered.fightS, damageTaken: undefined, potionsUsed: undefined } };
       await b.call("cancel_task");
       if (step.method === "attack") attackReport = report;
       // A benchmark run whose player died stops; "stop_if_succeeded": the goal of a repeated step is reached.

@@ -316,6 +316,7 @@ public static partial class Reflexes
                 NotePause(task, "emergency item", null);
                 return true;
             }
+        using (Observe.Perf.Measure("reflex.keep_buffs")) KeepBuffsTick(p);
         // Buried (sand/silt/slush in the body: Suffocation, 20 life/s): dig out and step clear, over every task.
         // Survival order: surfacing > dig-out > burning > rim > fight.
         bool buried;
@@ -2014,6 +2015,36 @@ public static partial class Reflexes
         Emergency.Reset(); // set again by the LLM: armed again
         _emergencyType = type;
         _emergencyBelow = below;
+    }
+
+    /// <summary>set_reflexes keep_buffs (in memory only): buff potions drunk again the moment their buff is gone.</summary>
+    public static IReadOnlyList<int> KeepBuffTypes { get; private set; } = Array.Empty<int>();
+    public static void SetKeepBuffs(IReadOnlyList<int> types) => KeepBuffTypes = types;
+
+    private static int SlotOf(Player p, int type)
+    {
+        for (int i = 0; i < 50; i++)
+            if (p.inventory[i] is { IsAir: false } it && it.type == type && it.stack > 0) return i;
+        return -1;
+    }
+
+    /// <summary>keep_buffs: an instant drink like vanilla's Quick Buff key (no item use, so no task stops).</summary>
+    private static void KeepBuffsTick(Player p)
+    {
+        if (KeepBuffTypes.Count == 0 || Main.GameUpdateCount % 15 != 0) return;
+        var wants = KeepBuffTypes.Select(t => new KeepBuffs.Want(t, p.HasBuff(ContentSamples.ItemsByType[t].buffType), SlotOf(p, t)));
+        int slot = KeepBuffs.Next(wants, !p.dead && !p.cursed && !p.CCed && p.CountBuffs() < Player.MaxBuffs);
+        if (slot < 0) return;
+        var it = p.inventory[slot];
+        if (!Terraria.ModLoader.CombinedHooks.CanUseItem(p, it)) return;
+        string name = it.Name;
+        int type = it.type;
+        p.AddBuff(it.buffType, it.buffTime);
+        if (it.UseSound is { } sound) Terraria.Audio.SoundEngine.PlaySound(sound, p.position);
+        if (it.consumable && Terraria.ModLoader.ItemLoader.ConsumeItem(it, p) && --it.stack <= 0) it.TurnToAir();
+        int left = 0;
+        for (int i = 0; i < 50; i++) if (p.inventory[i].type == type) left += p.inventory[i].stack;
+        Report(new { Kind = "keep_buff", Item = name, Left = left }, $"reflex: drank {name} again (keep_buffs, {left} left)");
     }
 
     private static int EmergencySlot(Player p)

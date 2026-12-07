@@ -180,6 +180,42 @@ NOHONEY = [
     # Vanilla spawns nothing within 281 tiles of the Moon Lord's Core: spawns only matter before the summon.
     n("N12 N0 with natural spawns (Hallow floor, noon)") | {"setup": n("x")["setup"] | {"no_spawns": False}},
 ]
+
+# LLM steering (2026-12-07): N18 / N20 with a simulated LLM re-issuing the attack between wait_for_task wakes (run.mjs
+# "steer": wakes every 20-30 game s, thinks 3-8 s while the attack runs on). docs/bosses/moon-lord.md 'LLM steering'.
+END = [{"name": "Endurance", "seconds": 1200}]
+END_OUT = [{"name": "Endurance", "seconds": 225}]  # drunk ~15 s before the Sigil's countdown ends
+LLM = {"every_s": [20, 30], "think_s": [3, 8]}
+DRINK = {"endurance_at": 200}
+PHASE = {"phase": {"head_down": {"target_part": "hands_first"}, "core_open": {"keep_distance": 20}}}
+EVADE = {"evade": {"life_below": 0.45, "params": {"keep_distance": 32}}}
+
+
+def s(label, buffs=END, steer=None, reflexes=None, **params):
+    v = n(label, buffs=NB + buffs, target_part="head", **params)
+    v["setup"]["items"] = v["setup"]["items"] + [{"name": "Endurance Potion", "count": 3}]
+    # keep_buffs lives on in the instance's memory: every row sets it ([] = off).
+    v["steps"] = [{"method": "set_reflexes", "params": REFLEXES | {"keep_buffs": []} | (reflexes or {})},
+                  {"await": "boss_visible", "timeout_s": 40},
+                  {"method": "attack", "params": attack(**VB) | v.pop("params"), "run_s": 900, "stop_when_done": True}
+                  | ({"steer": LLM | steer} if steer is not None else {})]
+    return v
+
+
+STEER = [
+    s("S0 N18 pure code (Endurance all fight)"),
+    s("S1 N20 pure code (Endurance runs out at 225 s)", END_OUT),
+    s("S2 N18 + the same attack re-issued at every wake (restart cost)", steer={"reissue": True}),
+    s("S3 N20 + re-drink at 200 s, attack again next think cycle (3-8 s gap)", END_OUT, steer=DRINK | {"drink_gap": [3, 8]}),
+    s("S4 N20 + re-drink at 200 s as run_plan [use_item, attack] (no gap)", END_OUT, steer=DRINK),
+    s("S5 N18 + phase: hands_first once the head eye is down, kite 20 once the core opens", steer=PHASE),
+    s("S6 N18 + evade: kite 32 while CORNERED or under 45% life with Potion Sickness", steer=EVADE),
+    s("S7 N20 + S4 + S5 + S6", END_OUT, steer=DRINK | PHASE | EVADE),
+    s("S8 N20 + Endurance refreshed at 200 s without touching the attack (dev_setup: a re-drink inside the task)", END_OUT, steer=DRINK | {"drink_free": True}),
+    # set_reflexes keep_buffs (the mod drinks it again the moment it runs out, inside any task): no LLM steering at all.
+    s("S9 N20 + set_reflexes keep_buffs [Endurance Potion] (pure code)", END_OUT, reflexes={"keep_buffs": ["Endurance Potion"]}),
+    s("S10 N18 + set_reflexes keep_buffs [Endurance Potion] (pure code)", reflexes={"keep_buffs": ["Endurance Potion"]}),
+]
 only = os.environ.get("ML_ONLY")
 if only:
     ROWS = [v for v in ROWS if v["label"] in only.split("|")]
@@ -187,6 +223,8 @@ if only:
     KIT0 = [v for v in KIT0 if v["label"] in only.split("|")] or KIT0
     KIT0_POOL = [v for v in KIT0_POOL if v["label"] in only.split("|")] or KIT0_POOL
     NOHONEY = [v for v in NOHONEY if v["label"].split()[0] in only.split("|")] or NOHONEY
+if only:
+    STEER = [v for v in STEER if v["label"].split()[0] in only.split("|")] or STEER
 
 BASE_SETUP = {"clear_hostiles": True, "clear_items": True, "lunar_event": False, "x": 0, "y": -1,
               "clear_inventory": True, "items": GUNS + REAL_POTIONS, "life_max": 500, "life": 500, "clear_buffs": True,
@@ -247,7 +285,9 @@ for name, sc in (("221-moon-lord-real-kit.json", moon), ("221-pillar-fragment-dr
                  ("249-moon-lord-instance0-kit-pool.json", kit0("Honey pool", KIT0_POOL[:2])),
                  ("249-moon-lord-instance0-kit-pool-upgrades.json", kit0("Honey pool, upgrades", KIT0_POOL[2:])),
                  ("250-moon-lord-no-honey.json", kit0("no Honey", NOHONEY) | {
-                     "name": "Moon Lord, instance-0 kit without Honey, the real 200-wide platform row over Hallow ground"})):
+                     "name": "Moon Lord, instance-0 kit without Honey, the real 200-wide platform row over Hallow ground"}),
+                 ("251-moon-lord-steer.json", kit0("LLM steering", STEER) | {
+                     "name": "Moon Lord, no Honey, simulated LLM steering between wait_for_task wakes"})):
     with open(os.path.join(out, name), "w") as f:
         json.dump(sc, f, indent=1)
         f.write("\n")

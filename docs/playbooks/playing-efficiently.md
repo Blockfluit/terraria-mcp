@@ -130,6 +130,10 @@ rule below cost time or a life once. Read this before every play session, togeth
   clock from 7:19 PM to ~9:15 PM — the window was missed and the buffs weren't drunk). Drink buffs around 7:15 PM, then
   summon at 7:30. Don't stand on the sky arena through the night without a fight running: mechanical bosses spawn
   there by themselves.
+- A boss fight longer than a buff (Moon Lord ~5 min, Endurance 4): `set_reflexes {"keep_buffs": ["Endurance Potion"]}`
+  before the summon (carry 2-3) and only `wait_for_task` during the fight. Don't re-issue attack or `use_item` mid-fight:
+  every restart costs (Moon Lord engine: steering between wakes never beat pure code; use_item + attack again won
+  nothing back, keep_buffs 39 of 40). docs/bosses/moon-lord.md "LLM steering".
 - Compare armor with real numbers (`inspect`/get_state defense) before selling: the Orichalcum Helmet (ranged) gave
   less defense than the Cobalt Helmet (melee) — helmets differ per class.
 - Shops: `buy`/`talk_to_npc` need the NPC in view — walk outside the house first.

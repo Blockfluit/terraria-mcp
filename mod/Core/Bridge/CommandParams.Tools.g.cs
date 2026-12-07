@@ -65,7 +65,7 @@ public static partial class CommandParams
         ["select_hotbar"] = new string[] { "slot" },
         ["sell"] = new string[] { "entity_id", "name", "item", "count" },
         ["set_nameplate"] = new string[] { "text", "subtitle" },
-        ["set_reflexes"] = new string[] { "auto_defend", "quick_heal_threshold", "emergency_item", "emergency_below", "pause_when_idle", "weapon", "ammo", "fallback_weapon", "platform_reserve", "reserve_ammo", "trash_when_full", "auto_pickup", "on_respawn" },
+        ["set_reflexes"] = new string[] { "auto_defend", "quick_heal_threshold", "emergency_item", "emergency_below", "keep_buffs", "pause_when_idle", "weapon", "ammo", "fallback_weapon", "platform_reserve", "reserve_ammo", "trash_when_full", "auto_pickup", "on_respawn" },
         ["shelter"] = new string[] { "mode", "item", "window" },
         ["swap_slots"] = new string[] { "a", "b" },
         ["talk_to_npc"] = new string[] { "entity_id", "name", "option" },
