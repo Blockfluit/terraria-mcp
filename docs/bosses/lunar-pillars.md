@@ -474,6 +474,41 @@ tiles over the floor (the height comes from elsewhere: knockback, jumps), and L2
 Regression: Nebula L1 3 lives 26-37 kills (doc after: 22); Golem 218 R4 alive at 100% left (as before); Moon Lord 223 S0
 died at 73% left (before: 74%).
 
+### Walking to a pillar: passing fire, and an attack started far away (2026-12-07)
+
+Real play (Nebula, Hallowed Repeater + Unholy Arrows, ~1300 tiles of Jungle surface from the bed): "move_to: 117 hits
+taken while not fighting (93 contact, 1499 damage)", "attack uptime 0% (hittable 15287 ticks, weapon used 0)", from the
+moment the Unholy Arrows went into `reserve_ammo` (auto-defend had 60-140 s a window before, 0 after). Reserved ammo is
+never fired by auto-defend, and passing fire uses auto-defend's weapon: with the reserved stack as the Repeater's only
+arrows nothing shot on any walk. Engine `245-jungle-walk-passing-fire.json` (300 tiles, 13 Derplings / Spiked Jungle
+Slimes / Giant Flying Foxes, Beetle kit, 3 runs each):
+
+| Config | Kills | Damage taken | Walk time | Arrows |
+|---|---|---|---|---|
+| Unholy reserved (only arrows), `defend:false` | 0 | 101-257 (10-14 hits) | 15-19 s | 0 |
+| Unholy not reserved, `defend:false` | 10-11 | 35-54 (3-6 hits) | 15-20 s | 34-43 |
+| Unholy not reserved, `defend:true` | 9-10 | 0 | 27-31 s | 43-48 |
+| Unholy reserved + Wooden Arrows, `defend:false` | 7-10 | 63-117 | 18-20 s | 46-59 Wooden |
+
+Change: set_reflexes' reply and get_state `autoDefend` carry `noWeapon` (with the reason and the reserved stack carried)
+whenever auto-defend has no weapon it may fire; the playbook says never to reserve the walk weapon's only ammo.
+
+Attack target "pillar" started far away (instance 0: from 234 tiles it stood at the zone's edge; ~285 s on jungle
+Derplings while no Nebula enemy came): the fight's kite never pathfinds and keeps to ±50 tiles around its start, and
+while the shield held every visible hostile was a target. Now, shield up, the pillar over 110 tiles away and none of its
+enemies in range (`PillarRules.Approach`), the attack walks toward the pillar with a pathfinding move_to, shooting its
+weapon at whatever is hittable on the way, to 90 tiles or until one of its enemies is in range; strays (non-Celestial
+enemies) are shot only within 12 tiles. Engine `246-pillar-far-shield-up.json` (Nebula shield 100, 150 s):
+
+| Variant | Before | After |
+|---|---|---|
+| Start 320 tiles away (outside the zone), Derplings near | 0 shield kills (22-26 sky critters killed, no damage, stood still) | **16-41 shield kills a life** (mean 25, 6 runs; 4 died, as lives in the zone do) |
+| Start 235 tiles away (inside the zone's edge) | 79 / 86 left (no arena / arena at start) | 83 / 86 left: unchanged, its enemies come to the edge anyway |
+
+Shield down nothing changed (the arena is clipped around the pillar and the kite walks in): 225 Nebula/Solar variants
+(3 runs each, before → after twice) moved within their run-to-run spread (e.g. Solar `move_to defend:true` 0 → 3 kills
+of 3 between two identical after-runs). Regression: Golem 218 (A) killed in 196 s; Moon Lord 223 S0 as before (died, 100%).
+
 ## Plan for instance 0 (older kit: Beetle armour, Venus Magnum, Megashark)
 
 Play fair: the pillars' places come from their map icons (`get_state.lunar`). Prepare **before** killing the

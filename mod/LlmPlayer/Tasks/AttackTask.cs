@@ -306,11 +306,11 @@ public sealed class AttackTask : IGameTask<GameCtx>
     {
         var p = ctx.Player;
         if (_approachFailures >= MaxApproachFailures || PillarRules.PillarOf(pn.type) is not { } kind) return null;
-        var w = _loadout.Tick(p, 0);
-        if (w == null) return null; // TickBoss reports it
+        bool down = PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar;
+        // The weapon TickBoss picked last tick (none yet on the first tick: the fight starts, the walk the tick after).
+        if ((down && _approach == null) || _weapon is not { } w) return null;
         float range = Math.Max(LongFireTiles, BossMovement.BossFireTiles(Strategies.Effective(_loadout.Strategy, w.Style), _keep));
         float dist = CombatKit.Offset(p, pn).Length();
-        bool down = PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar;
         if (!PillarRules.Approach(dist, down, PickPillarEnemy(p, range) != null, _approach != null))
         {
             if (_approach == null) return null;

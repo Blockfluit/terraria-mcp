@@ -1,5 +1,5 @@
 {
- "name": "Nebula Pillar far (235 tiles), shield up, Derplings near the start: attack target pillar from the zone edge",
+ "name": "Nebula Pillar far, shield up, Derplings near the start: attack target pillar from the zone edge / from outside the zone",
  "why": "Instance 0: 'attack target pillar from (6400,590) never walks toward the pillar (234 tiles away); stands at the zone edge and dies', and '~285 s no progress killing jungle Derplings when no Nebula enemies spawn'. Reads shield kills left after 150 s, travel, damage, deaths.",
  "anchor": {
   "dx": -1500,
@@ -11,14 +11,14 @@
   {
    "x1": -200,
    "y1": -90,
-   "x2": 300,
+   "x2": 420,
    "y2": 6,
    "clear": true
   },
   {
    "x1": -200,
    "y1": 0,
-   "x2": 300,
+   "x2": 420,
    "y2": 2,
    "tile": "Stone"
   }
@@ -233,6 +233,56 @@
       "stop_when_done": true
      }
     ]
+   },
+   {
+    "label": "nebula 320 tiles (start outside its zone), shield up, no arena",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": ""
+      }
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "pillar",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0
+      },
+      "run_s": 150,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "spawn": [
+      {
+       "npc": "LunarTowerNebula",
+       "x": 300,
+       "y": -1
+      },
+      {
+       "npc": "Derpling",
+       "x": -40,
+       "y": -1
+      },
+      {
+       "npc": "Derpling",
+       "x": 10,
+       "y": -1
+      },
+      {
+       "npc": "Derpling",
+       "x": -60,
+       "y": -1
+      }
+     ]
+    }
    }
   ]
  }
