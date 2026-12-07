@@ -49,6 +49,32 @@ public class PillarTests
     }
 
     [Fact]
+    public void PickEnemy_StraysOnlyClose()
+    {
+        // A jungle Derpling 20 tiles off is no shield kill: left alone; one at 8 tiles is about to hit: shot.
+        Assert.Null(PillarRules.PickEnemy(new[] { new PillarRules.Enemy(1, 20f, true, 100, Stray: true) }, 50f));
+        Assert.Equal(1, PillarRules.PickEnemy(new[] { new PillarRules.Enemy(1, 8f, true, 100, Stray: true) }, 50f));
+        Assert.Equal(2, PillarRules.PickEnemy(new[] { new PillarRules.Enemy(1, 20f, true, 100, Stray: true), new PillarRules.Enemy(2, 40f, true, 100) }, 50f));
+        Assert.True(PillarRules.IsCelestialEnemy(420)); // Nebula Floater
+        Assert.True(PillarRules.IsCelestialEnemy(518)); // Drakanian
+        Assert.False(PillarRules.IsCelestialEnemy(PillarRules.Vortex));
+        Assert.False(PillarRules.IsCelestialEnemy(PillarRules.Nebula));
+        Assert.False(PillarRules.IsCelestialEnemy(1));
+    }
+
+    [Fact]
+    public void Approach_ShieldUpFarAndNoEnemy()
+    {
+        Assert.True(PillarRules.Approach(234f, shieldDown: false, enemyInRange: false, approaching: false));
+        Assert.False(PillarRules.Approach(234f, shieldDown: false, enemyInRange: true, approaching: false));
+        Assert.False(PillarRules.Approach(234f, shieldDown: true, enemyInRange: false, approaching: false));
+        // Hysteresis: starts beyond 110, keeps going down to 90.
+        Assert.False(PillarRules.Approach(100f, false, false, approaching: false));
+        Assert.True(PillarRules.Approach(100f, false, false, approaching: true));
+        Assert.False(PillarRules.Approach(85f, false, false, approaching: true));
+    }
+
+    [Fact]
     public void Reflectors_InTheLineOfFireBlockTheShot()
     {
         Assert.True(PillarRules.InLineOfFire(0, 0, 20, 0, 10, 1.5f));

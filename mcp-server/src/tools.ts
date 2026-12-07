@@ -1458,7 +1458,9 @@ const TOOLS: ToolDef[] = [
       "progress says RITUAL and lists the summons; " +
       "kill_minions shoots the summons when the Cultist can't be shot. " +
       "Celestial Pillars (target \"pillar\" = the nearest one, map icons show them): a boss fight anchored on the pillar (kite around it inside arena, evasion against everything near); " +
-      "while its shield holds it shoots the pillar's enemies (shooters first, then the nearest, never a rolling Selenian, out to 50 tiles), then the pillar; " +
+      "while its shield holds it shoots the pillar's enemies (shooters first, then the nearest, never a rolling Selenian, out to 50 tiles; " +
+      "other hostiles such as jungle Derplings only within 12 tiles: their kills don't count), then the pillar; " +
+      "shield up with the pillar over 110 tiles away and none of its enemies in range, it walks toward it (pathfinding, shooting hostiles in the way without stopping) to 90 tiles, then fights from there (a given arena it walked out of is replaced by the one around the new stand). " +
       "progress shows the shield's kills left; get_state.lunar lists every pillar. " +
       "With a Selenian near the line of fire it holds that shot (they reflect bullets). " +
       "Engine: no pillar fell in one life; the shield count survives deaths, and the Solar Pillar fell over two lives (no wings, Venus Magnum + Crystal Bullets, auto), see docs/bosses/lunar-pillars.md. " +
@@ -1614,6 +1616,7 @@ const TOOLS: ToolDef[] = [
       "e.g. its ammo ran out: item name or slot, \"auto\" = the best melee weapon, the default; " +
       "used only while usable), reserve_ammo (ammo and thrown weapons such as Beenades or Grenades auto-defend never fires or throws, e.g. " +
       "[\"Jester's Arrow\", \"Unholy Arrow\"], default []: a weapon with only reserved ammo left counts as out of ammo for auto-defend (it falls back to another weapon); " +
+      "if that leaves auto-defend no weapon at all, nothing fights back and no walk shoots in passing (engine: 0 kills and 2-5x the damage on a jungle walk): the reply and get_state autoDefend then carry noWeapon with the reason, so carry cheap ammo that isn't reserved; " +
       "attack fires reserved ammo only when you name it with ammo, or when nothing else of that class is left; " +
       "works for ammo you don't carry yet; [] = reserve nothing), platform_reserve (platforms every walk — move_to and the walks of mine, collect, explore_caves … — keeps for later descents unless no route fits without them; " +
       "default 20, 0 = use all), trash_when_full (junk item names, default [] = never: while a task runs and fewer than 5 main slots are free, the largest listed stack is trashed at once so 5 slots stay free for real loot; " +

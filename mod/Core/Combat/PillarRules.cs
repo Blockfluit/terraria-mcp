@@ -60,8 +60,31 @@ public static class PillarRules
     /// Stargazer, Drakomire and its rider: most of the damage at the pillars): shot first.</param>
     /// <param name="Reflecting">A Selenian rolling (it reflects most projectiles back): never shot.</param>
     /// <param name="Blocked">A Selenian is in the line of fire (<see cref="InLineOfFire"/>): a shot would come back.</param>
+    /// <param name="Stray">Not a Celestial enemy (a jungle Derpling, a critter-hunting slime): its kill doesn't count for
+    /// the shield, so it is shot only within <see cref="StrayTiles"/> (instance 0: ~285 s of a shield-up attack spent on
+    /// jungle Derplings while no Nebula enemy came).</param>
     public readonly record struct Enemy(int Id, float Dist, bool LineOfSight, int Life, bool Shooter = false, bool Reflecting = false,
-        bool Blocked = false);
+        bool Blocked = false, bool Stray = false);
+
+    /// <summary>A non-Celestial enemy (<see cref="Enemy.Stray"/>) is shot while the shield holds only this close (tiles):
+    /// about to reach the player.</summary>
+    public const float StrayTiles = 12f;
+
+    /// <summary>The Celestial enemies of the four pillars (1.4.4 NPC ids 402-429 without the Vortex Pillar 422, the
+    /// Drakanian 518 and Solar Goop 519): only their kills take the shields down.</summary>
+    public static bool IsCelestialEnemy(int type) => type is >= 402 and <= 429 and not Vortex or 518 or 519;
+
+    /// <summary>Shield up, a pillar farther than this (tiles) and none of its enemies in range: attack walks toward it
+    /// (<see cref="Approach"/>) until <see cref="ApproachStopTiles"/>.</summary>
+    public const float ApproachStartTiles = 110f, ApproachStopTiles = 90f;
+
+    /// <summary>Walk toward the pillar now (a pathfinding walk, firing in passing)? Only while the shield holds and none of
+    /// its enemies is in range: the fight's kite never pathfinds and keeps to ±50 tiles around where the attack started
+    /// (instance 0: an attack 234 tiles from the Nebula Pillar stood at the zone's edge, where few of its enemies came and
+    /// the zone flag flickered). Shield down the fight's arena is clipped around the pillar and the kite walks in fighting.
+    /// <paramref name="approaching"/>: already walking (stops only within <see cref="ApproachStopTiles"/>).</summary>
+    public static bool Approach(float distTiles, bool shieldDown, bool enemyInRange, bool approaching) =>
+        !shieldDown && !enemyInRange && distTiles > (approaching ? ApproachStopTiles : ApproachStartTiles);
 
     /// <summary>A Selenian this close (tiles) to the line from the gun to the target (where it is and where it rolls in
     /// <see cref="ReflectorLeadTicks"/>) catches the shot (engine: bullets,
@@ -118,10 +141,12 @@ public static class PillarRules
 
 
     /// <summary>While the shield holds: the nearest shooter in line of sight within <paramref name="range"/> tiles, else
-    /// the nearest enemy (the near ones are the ones about to hit); never a reflecting Selenian. Null: none.</summary>
+    /// the nearest enemy (the near ones are the ones about to hit); never a reflecting Selenian, and a stray (non-Celestial)
+    /// one only within <see cref="StrayTiles"/>. Null: none.</summary>
     public static int? PickEnemy(IEnumerable<Enemy> enemies, float range)
     {
-        var ok = enemies.Where(e => e.LineOfSight && e.Life > 0 && e.Dist <= range && !e.Reflecting && !e.Blocked).ToList();
+        var ok = enemies.Where(e => e.LineOfSight && e.Life > 0 && e.Dist <= range && !e.Reflecting && !e.Blocked
+                                    && (!e.Stray || e.Dist <= StrayTiles)).ToList();
         var shooter = ok.Where(e => e.Shooter).OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
         return shooter ?? ok.OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
     }

@@ -1,0 +1,302 @@
+{
+ "name": "jungle-surface walk: 300 tiles through Derplings/Spiked Jungle Slimes/Giant Flying Foxes, Hallowed Repeater + Unholy, move_to (walk-in passing fire)",
+ "why": "Instance 0 walking ~1300 tiles of Jungle surface to the Nebula Pillar: 'move_to: 117 hits taken while not fighting (93 contact), attack uptime 0% (hittable 15287 ticks, weapon used 0)'. Compares the reflex configs and defend modes; reads damage, hits, kills, uptime, walk time.",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -280
+ },
+ "report": true,
+ "print_metrics": true,
+ "terrain": [
+  {
+   "x1": -20,
+   "y1": -60,
+   "x2": 330,
+   "y2": 6,
+   "clear": true
+  },
+  {
+   "x1": -20,
+   "y1": 0,
+   "x2": 330,
+   "y2": 2,
+   "tile": "Mud"
+  },
+  {
+   "x1": -20,
+   "y1": 0,
+   "x2": 330,
+   "y2": 0,
+   "tile": "JungleGrass"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Unholy Arrow",
+    "count": 999
+   },
+   {
+    "name": "Greater Healing Potion",
+    "count": 15
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "god": false,
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  },
+  "wear": [
+   "Beetle Helmet",
+   "Beetle Shell",
+   "Beetle Leggings",
+   "Harpy Wings@Guarding",
+   "Band of Regeneration@Warding",
+   "Hermes Boots@Warding",
+   "Cross Necklace@Warding",
+   "Cloud in a Bottle@Warding"
+  ],
+  "spawn": [
+   {
+    "npc": "Derpling",
+    "x": 40,
+    "y": -1
+   },
+   {
+    "npc": "SpikedJungleSlime",
+    "x": 60,
+    "y": -1
+   },
+   {
+    "npc": "GiantFlyingFox",
+    "x": 80,
+    "y": -8
+   },
+   {
+    "npc": "Derpling",
+    "x": 100,
+    "y": -1
+   },
+   {
+    "npc": "Derpling",
+    "x": 120,
+    "y": -1
+   },
+   {
+    "npc": "SpikedJungleSlime",
+    "x": 140,
+    "y": -1
+   },
+   {
+    "npc": "GiantFlyingFox",
+    "x": 160,
+    "y": -8
+   },
+   {
+    "npc": "Derpling",
+    "x": 180,
+    "y": -1
+   },
+   {
+    "npc": "Derpling",
+    "x": 200,
+    "y": -1
+   },
+   {
+    "npc": "SpikedJungleSlime",
+    "x": 220,
+    "y": -1
+   },
+   {
+    "npc": "GiantFlyingFox",
+    "x": 240,
+    "y": -8
+   },
+   {
+    "npc": "Derpling",
+    "x": 260,
+    "y": -1
+   },
+   {
+    "npc": "Derpling",
+    "x": 280,
+    "y": -1
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.6,
+    "emergency_item": "",
+    "weapon": "Hallowed Repeater",
+    "ammo": "auto",
+    "reserve_ammo": [
+     "Unholy Arrow"
+    ]
+   }
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 310,
+    "y": -1,
+    "defend": false
+   },
+   "timeout_s": 180
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "bench_items": [
+  "Unholy Arrow",
+  "Wooden Arrow",
+  "Greater Healing Potion"
+ ],
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "Unholy reserved (only ammo), defend:false",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "weapon": "Hallowed Repeater",
+       "ammo": "auto",
+       "reserve_ammo": [
+        "Unholy Arrow"
+       ]
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 310,
+       "y": -1,
+       "defend": false
+      },
+      "timeout_s": 180
+     }
+    ]
+   },
+   {
+    "label": "Unholy not reserved, defend:false",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "weapon": "Hallowed Repeater",
+       "ammo": "auto",
+       "reserve_ammo": []
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 310,
+       "y": -1,
+       "defend": false
+      },
+      "timeout_s": 180
+     }
+    ]
+   },
+   {
+    "label": "Unholy not reserved, defend:true",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "weapon": "Hallowed Repeater",
+       "ammo": "auto",
+       "reserve_ammo": []
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 310,
+       "y": -1,
+       "defend": true
+      },
+      "timeout_s": 180
+     }
+    ]
+   },
+   {
+    "label": "Unholy reserved + Wooden Arrows, defend:false",
+    "setup": {
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Unholy Arrow",
+       "count": 999
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 15
+      },
+      {
+       "name": "Wooden Arrow",
+       "count": 999
+      }
+     ]
+    },
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": "",
+       "weapon": "Hallowed Repeater",
+       "ammo": "auto",
+       "reserve_ammo": [
+        "Unholy Arrow"
+       ]
+      }
+     },
+     {
+      "method": "move_to",
+      "params": {
+       "x": 310,
+       "y": -1,
+       "defend": false
+      },
+      "timeout_s": 180
+     }
+    ]
+   }
+  ]
+ }
+}
