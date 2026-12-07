@@ -59,25 +59,22 @@ public class ChasmPocketTests(ITestOutputHelper output)
 
     private static readonly FlightStats Kit = new(130, 0, 6.25f, 6f, FlightStats.SprintAccelFactor * 0.08f, true);
 
+    /// <summary>The walk to the cave floor (5660,751), simulated: from the shaft's ledge, and from the pool's surface once the
+    /// rock over the pocket is dug (the chamber has no dry floor: it builds over the water and digs west to the shaft).</summary>
     [Theory]
-    [InlineData(5645, 723, false)]
-    [InlineData(5648, 725, false)]
-    [InlineData(5660, 727, false)]
-    [InlineData(5652, 742, false)]
-    [InlineData(5645, 723, true)]
-    [InlineData(5648, 725, true)]
-    [InlineData(5659, 729, false)]
-    public void SimWalk(int sx, int sy, bool block)
+    [InlineData(5645, 723)]
+    [InlineData(5648, 725)]
+    [InlineData(5659, 729)]
+    public void WalkToTheCaveFloor_Arrives(int sx, int sy)
     {
         var g = Grid();
-        g.Set(28, 19, new TileInfo(TileKind.Water));
+        g.Set(P(5658, 729).X, P(5658, 729).Y, new TileInfo(TileKind.Water));
         var phys = PlayerPhysics.Vanilla with { Flight = Kit };
         var profile = JumpModel.Apply(new MovementProfile(PickPower: 210, BuildItemCount: 200, BuildPlatformCount: 60), phys);
         var sim = new MiniPhysics(g, P(sx, sy)) { Platforms = 60, Blocks = 200, PickPower = 210, Flight = Kit };
-        var run = new MoveToSim(g, sim, P(5660, 751), profile, new PathOptions(true, true, GoalTolerance: 1), log: s => output.WriteLine(s))
-            { Blocked = (a, b) => block && a.X + OX is >= 5646 and <= 5650 && b.Y > a.Y + 3 };
+        var run = new MoveToSim(g, sim, P(5660, 751), profile, new PathOptions(true, true, GoalTolerance: 1), log: s => output.WriteLine(s));
         var o = run.Run(20000);
-        output.WriteLine($"{o}: {run.Reason}; at {W(sim.StandingTile)} wet {sim.WetTicks} plans {run.Plans} sub {run.MaxSubmergedTicks}");
-        foreach (var e in run.Events) output.WriteLine("  " + e);
+        output.WriteLine($"{o}: {run.Reason}; at {W(sim.StandingTile)} wet {sim.WetTicks} plans {run.Plans} submerged ticks {run.MaxSubmergedTicks}");
+        Assert.Equal(MoveOutcome.Arrived, o);
     }
 }
