@@ -25,6 +25,12 @@ and buffs). Older: [Real kit (2026-12)](#real-kit-2026-12) (Hallowed Repeater, C
   `core shut`/`CORE OPEN`, True Eyes and `DEATHRAY`.
 - attack: `{"target": "boss", "weapon": "Vortex Beater", "ammo": "Chlorophyte Bullet", "strategy": "kite",
   "keep_distance": 24, "target_part": "hands_first", "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}`.
+- **Ammo (real death 2026-12-07):** the Vortex Beater burns **~3.6 Chlorophyte Bullets a second** (engine, N18 call,
+  218 in 60 s; nothing else takes ammo, a full pack with trash_when_full included) = ~1100 a 5-min fight. Check the
+  stack right before the Sigil: auto-defend with set_reflexes ammo Chlorophyte spends it on pillar mobs too (instance 0
+  started the fight with ~65 left, gone in 18 s). When the named ammo runs out the same gun now fires other
+  unreserved bullets (Musket Balls) with a weapon_switch event instead of stopping / switching to the Nimbus Rod.
+  Engine: `253-moon-lord-ammo-*`.
 
 ## Instance-0 kit (2026-12-07)
 

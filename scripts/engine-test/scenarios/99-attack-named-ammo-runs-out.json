@@ -1,6 +1,6 @@
 {
- "name": "attack with named Wooden Arrows: they run out mid-fight -> the task stops, the Flaming Arrows stay",
- "why": "LLM decides strategy: a named ammo is never silently replaced by other ammo of its class",
+ "name": "attack with named Wooden Arrows: they run out mid-fight -> the task stops, the Flaming Arrows stay (reserved)",
+ "why": "LLM decides strategy: a named ammo is never silently replaced by other ammo of its class (since 2026-12-07 a run-out falls back to other UNRESERVED ammo of the class; Flaming Arrows in reserve_ammo keep the old stop/weapon fallback: 253-moon-lord-ammo-run-out-* cover the ammo fallback)",
  "anchor": {
   "dx": 640
  },
@@ -46,7 +46,10 @@
   {
    "method": "set_reflexes",
    "params": {
-    "auto_defend": false
+    "auto_defend": false,
+    "reserve_ammo": [
+     "Flaming Arrow"
+    ]
    },
    "wait": false
   },
@@ -82,14 +85,15 @@
   {
    "method": "set_reflexes",
    "params": {
-    "auto_defend": true
+    "auto_defend": true,
+    "reserve_ammo": []
    },
    "wait": false
   }
  ],
  "expect": {
   "task": "failed",
-  "reason_contains": "Wooden Arrow ran out (ammo was named",
+  "reason_contains": "Wooden Arrow ran out and no other unreserved arrow",
   "inventory": {
    "Flaming Arrow": ">=100"
   }

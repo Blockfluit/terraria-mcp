@@ -1,0 +1,359 @@
+{
+ "name": "Auto-defend: the named Chlorophyte Bullets run out, the Vortex Beater goes on with Musket Balls (not the Nimbus Rod)",
+ "why": "Real death 2026-12-07: Chlorophyte ran out with 1179 Musket Balls in the pack; attack stopped and auto-defend switched to the Nimbus Rod.",
+ "anchor": {
+  "dx": -1500,
+  "below_surface": -280
+ },
+ "report": true,
+ "terrain": [
+  {
+   "x1": -210,
+   "y1": -90,
+   "x2": 210,
+   "y2": 16,
+   "clear": true
+  },
+  {
+   "x1": -210,
+   "y1": 13,
+   "x2": 210,
+   "y2": 15,
+   "tile": "Pearlstone"
+  },
+  {
+   "x1": -100,
+   "y1": 0,
+   "x2": 99,
+   "y2": 0,
+   "tile": "Platforms"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "lunar_event": false,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Hallowed Repeater"
+   },
+   {
+    "name": "Chlorophyte Arrow",
+    "count": 999
+   },
+   {
+    "name": "Chlorophyte Arrow",
+    "count": 999
+   },
+   {
+    "name": "Vortex Beater"
+   },
+   {
+    "name": "Phantasm"
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 60
+   },
+   {
+    "name": "Musket Ball",
+    "count": 999
+   },
+   {
+    "name": "Nimbus Rod"
+   },
+   {
+    "name": "Healing Potion",
+    "count": 53
+   },
+   {
+    "name": "Super Healing Potion",
+    "count": 19
+   },
+   {
+    "name": "Endurance Potion",
+    "count": 3
+   },
+   {
+    "name": "Mud Block",
+    "count": 500
+   },
+   {
+    "name": "Dirt Block",
+    "count": 500
+   },
+   {
+    "name": "Stone Block",
+    "count": 500
+   },
+   {
+    "name": "Ebonsand Block",
+    "count": 500
+   },
+   {
+    "name": "Silt Block",
+    "count": 500
+   },
+   {
+    "name": "Ash Block",
+    "count": 500
+   },
+   {
+    "name": "Clay Block",
+    "count": 500
+   },
+   {
+    "name": "Sand Block",
+    "count": 500
+   },
+   {
+    "name": "Mud Block",
+    "count": 500
+   },
+   {
+    "name": "Dirt Block",
+    "count": 500
+   },
+   {
+    "name": "Stone Block",
+    "count": 500
+   },
+   {
+    "name": "Ebonsand Block",
+    "count": 500
+   },
+   {
+    "name": "Silt Block",
+    "count": 500
+   },
+   {
+    "name": "Ash Block",
+    "count": 500
+   },
+   {
+    "name": "Clay Block",
+    "count": 500
+   },
+   {
+    "name": "Sand Block",
+    "count": 500
+   },
+   {
+    "name": "Mud Block",
+    "count": 500
+   },
+   {
+    "name": "Dirt Block",
+    "count": 500
+   },
+   {
+    "name": "Stone Block",
+    "count": 500
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "clear_buffs": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed": {
+   "skeletron": true,
+   "golem": true,
+   "plantera": true,
+   "cultist": true
+  },
+  "no_spawns": true,
+  "god": false,
+  "screen": {
+   "width": 1363,
+   "height": 1360
+  },
+  "wear": [
+   "Beetle Helmet",
+   "Beetle Shell",
+   "Beetle Leggings",
+   "Harpy Wings@Guarding",
+   "Band of Regeneration@Warding",
+   "Hermes Boots@Warding",
+   "Cross Necklace@Warding",
+   "Cloud in a Bottle@Warding"
+  ],
+  "boss": "Moon Lord",
+  "buffs": [
+   {
+    "name": "Ironskin",
+    "seconds": 1200
+   },
+   {
+    "name": "Regeneration",
+    "seconds": 1200
+   },
+   {
+    "name": "Swiftness",
+    "seconds": 1200
+   },
+   {
+    "name": "Well Fed",
+    "seconds": 1200
+   },
+   {
+    "name": "Heart Lamp",
+    "seconds": 1200
+   },
+   {
+    "name": "Cozy Fire",
+    "seconds": 1200
+   },
+   {
+    "name": "Endurance",
+    "seconds": 1200
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "dev_setup",
+   "params": {
+    "items": [
+     {
+      "name": "Silt Block",
+      "count": 500
+     },
+     {
+      "name": "Ash Block",
+      "count": 500
+     },
+     {
+      "name": "Clay Block",
+      "count": 500
+     },
+     {
+      "name": "Sand Block",
+      "count": 500
+     },
+     {
+      "name": "Mud Block",
+      "count": 500
+     },
+     {
+      "name": "Dirt Block",
+      "count": 500
+     },
+     {
+      "name": "Stone Block",
+      "count": 500
+     },
+     {
+      "name": "Ebonsand Block",
+      "count": 500
+     },
+     {
+      "name": "Silt Block",
+      "count": 500
+     },
+     {
+      "name": "Ash Block",
+      "count": 500
+     },
+     {
+      "name": "Clay Block",
+      "count": 500
+     },
+     {
+      "name": "Sand Block",
+      "count": 500
+     },
+     {
+      "name": "Mud Block",
+      "count": 500
+     },
+     {
+      "name": "Dirt Block",
+      "count": 500
+     },
+     {
+      "name": "Stone Block",
+      "count": 500
+     },
+     {
+      "name": "Ebonsand Block",
+      "count": 500
+     },
+     {
+      "name": "Silt Block",
+      "count": 500
+     },
+     {
+      "name": "Ash Block",
+      "count": 500
+     },
+     {
+      "name": "Clay Block",
+      "count": 500
+     },
+     {
+      "name": "Sand Block",
+      "count": 500
+     },
+     {
+      "name": "Mud Block",
+      "count": 500
+     },
+     {
+      "name": "Dirt Block",
+      "count": 500
+     }
+    ]
+   }
+  },
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "quick_heal_threshold": 0.6,
+    "emergency_item": "",
+    "keep_buffs": [
+     "Endurance Potion"
+    ],
+    "ammo": "Chlorophyte Bullet",
+    "trash_when_full": [
+     "Mud Block",
+     "Dirt Block",
+     "Stone Block",
+     "Ebonsand Block",
+     "Silt Block",
+     "Ash Block",
+     "Clay Block",
+     "Sand Block"
+    ],
+    "weapon": "Vortex Beater"
+   }
+  },
+  {
+   "await": "boss_visible",
+   "timeout_s": 40
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 45
+   },
+   "run_s": 46
+  }
+ ],
+ "bench_items": [
+  "Chlorophyte Bullet",
+  "Musket Ball"
+ ],
+ "expect": {
+  "alive": true,
+  "inventory": {
+   "Musket Ball": "<999"
+  },
+  "recent_contains": "auto-defend: Chlorophyte Bullet ran out, firing Musket Ball"
+ }
+}
