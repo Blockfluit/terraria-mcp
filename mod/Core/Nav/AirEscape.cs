@@ -102,12 +102,17 @@ public static class AirEscape
     /// the solid tiles straight above the head (both body columns, lowest first) up to the first open row, so the next
     /// water jump puts the head into a dry hole and the next walk can climb it. Null when that isn't possible or safe:
     /// a tile the pickaxe can't break or that is protected, lava or a hazard in the way, liquid right above the hole
-    /// (it would pour in), or unknown tiles before any rock to dig. Empty when the column above is already open.
+    /// (it would pour in) unless it is the player's own water (connected to the body's), or unknown tiles before any
+    /// rock to dig. Empty when the column above is already open.
     /// At most <paramref name="maxRows"/> rows (the rest on the next try, from higher up).
+    /// Own water above the rock is no new water: seen in play (fixture chasm_5658_real) a flooded pocket under one rock
+    /// tile, the pool it leaked from right beside and above that tile; the dig was refused and the player drowned to 59
+    /// life while every walk out failed "searched 1 nodes".
     /// </summary>
     public static List<TilePoint>? DigUp(ITileGrid g, TilePoint body, int pickPower, int maxRows = DigUpRows)
     {
         if (pickPower <= 0) return null;
+        HashSet<TilePoint>? own = null;
         var tiles = new List<TilePoint>();
         for (int r = 1; r <= maxRows; r++)
         {
@@ -124,8 +129,9 @@ public static class AirEscape
                         open = false;
                         break;
                     case TileKind.Water or TileKind.Honey:
-                        if (tiles.Count > 0) return null; // a pool above the rock: digging would pour it in
-                        break;                            // still in the player's own water
+                        // A separate pool above the rock: digging would pour it in.
+                        if (tiles.Count > 0 && !(own ??= OwnWater(g, body)).Contains(new TilePoint(x, y))) return null;
+                        break; // still in the player's own water
                     case TileKind.Lava or TileKind.Hazard:
                         return null;
                     case TileKind.Unknown:
@@ -135,6 +141,28 @@ public static class AirEscape
             if (open && tiles.Count > 0) return tiles;
         }
         return tiles;
+    }
+
+    /// <summary>Liquid cells connected (4-way) to the liquid in the body at <paramref name="body"/>, within
+    /// <see cref="Radius"/>.</summary>
+    private static HashSet<TilePoint> OwnWater(ITileGrid g, TilePoint body)
+    {
+        var seen = new HashSet<TilePoint>();
+        var todo = new Stack<TilePoint>();
+        for (int y = body.Y - 2; y <= body.Y; y++)
+            for (int x = body.X; x <= body.X + 1; x++)
+                todo.Push(new TilePoint(x, y));
+        while (todo.Count > 0)
+        {
+            var c = todo.Pop();
+            if (Math.Max(Math.Abs(c.X - body.X), Math.Abs(c.Y - body.Y)) > Radius
+                || g.Get(c.X, c.Y).Kind is not (TileKind.Water or TileKind.Honey) || !seen.Add(c)) continue;
+            todo.Push(new TilePoint(c.X + 1, c.Y));
+            todo.Push(new TilePoint(c.X - 1, c.Y));
+            todo.Push(new TilePoint(c.X, c.Y + 1));
+            todo.Push(new TilePoint(c.X, c.Y - 1));
+        }
+        return seen;
     }
 
     private static bool Breathable(ITileGrid g, TilePoint p)
