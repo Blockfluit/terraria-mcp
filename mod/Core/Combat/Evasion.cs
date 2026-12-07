@@ -20,7 +20,7 @@ namespace LlmPlayer.Core.Combat;
 /// </summary>
 public readonly record struct EnemyMotion(float CX, float CY, float HalfW, float HalfH, float VX, float VY,
     float Gravity = 0f, float MaxFall = 10f / 16f, float GroundFriction = 1f, int MoveTicks = int.MaxValue, float Growth = 1f,
-    float Bounce = 0f, float Homing = 0f, int HomingInertia = 10, Lunge? Lunge = null)
+    float Bounce = 0f, float Homing = 0f, int HomingInertia = 10, Lunge? Lunge = null, bool Heavy = false)
 {
     /// <summary>Within this many tiles (centre to centre) a homing shot stops turning (vanilla AI 107: 40 px).</summary>
     public const float HomingStopTiles = 2.5f;
@@ -528,8 +528,11 @@ public sealed class Evasion
                 double vCost = flies && !i.Me.OnGround ? (planV ? -0.3 : 0) : v != 0 ? verticalCost : 0;
                 bool lowHop = v == 1 && lowCeiling;
                 if (lowHop) vCost = LowCeilingHopCost;
+                // Every move touches something: one that keeps out of a heavy threat (a Deathray: ~50 a hit, and it
+                // stays on the body for a second hit) beats any that doesn't, however late.
+                bool heavy = f.Contact && HeavyContact(i, m, horizon);
                 double score = f.Contact
-                    ? -1000 + f.FirstContactTick!.Value + Math.Clamp(f.MinGap, -5f, 0f) - (lowHop ? LowCeilingHopTicks : 0)
+                    ? -1000 + f.FirstContactTick!.Value - (heavy ? HeavyContactCost : 0) + Math.Clamp(f.MinGap, -5f, 0f) - (lowHop ? LowCeilingHopTicks : 0)
                     : Math.Min(f.MinGap, 3f) + (dir == away ? 1.0 : 0) + (dir == i.PlanDir ? 0.3 : 0) - vCost - delay * DelayCost;
                 if (score > bestScore)
                 {
@@ -542,6 +545,20 @@ public sealed class Evasion
     }
 
     private static readonly int[] NoDelay = { 0 };
+
+    /// <summary>More than any contact tick can make up (horizon + <see cref="ShotExtraTicks"/>).</summary>
+    public const double HeavyContactCost = 200;
+
+    /// <summary>The maneuver touches a <see cref="EnemyMotion.Heavy"/> hostile within the horizon.</summary>
+    private bool HeavyContact(in EvasionInputs i, Maneuver m, int horizon)
+    {
+        if (i.Others is not { Count: > 0 } others) return false;
+        float floor = m.Drop ? i.DropFloorBottom : i.FloorBottom;
+        var fl = Flies(i) ? i.Flight : null;
+        foreach (var o in others)
+            if (o.Heavy && ContactPredictor.Forecast(i.Me, o, m, floor, Phys, horizon, _jumpLeft, fl, i.Space).Contact) return true;
+        return false;
+    }
 
     /// <summary>The maneuver against the target, every other listed hostile and the shots (those
     /// <see cref="ShotExtraTicks"/> further): the earliest contact, the smallest gap.</summary>

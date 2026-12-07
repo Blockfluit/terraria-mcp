@@ -462,6 +462,26 @@ public class EvasionOthersAndDropTests
     }
 
     [Fact]
+    public void NoMoveIsClear_KeepsOutOfTheHeavyBeam_RatherThanTheLatestContact()
+    {
+        var g = new GridBuilder(60, 30).Fill(0, 25, 59, 29, '#').Parse().Grid;
+        var me = new PlayerKinematics(30 + PlayerPhysics.CenterOffset, 24, 0f, 0f, true);
+        var far = new EnemyMotion(30f, 0f, 3f, 3f, 0f, 0f);
+        var floor = ContactPredictor.FloorBelow(g, me);
+        // A tall hostile closing from the left (no hop clears it) and a Deathray sweeping in from the right.
+        var wall = new EnemyMotion(25f, 20f, 0.6f, 6f, 0.3f, 0f);
+        EnemyMotion[] Beam(bool heavy) => Enumerable.Range(0, 6)
+            .Select(k => new EnemyMotion(37f, 14f + 2f * k, 2f, 2f, -0.15f, 0f, Heavy: heavy)).ToArray();
+        var light = new Evasion().Tick(new EvasionInputs(me, far, WeaponStyle.Ranged, 0, false, floor, true, true,
+            Others: Beam(false).Append(wall).ToArray()));
+        var heavy = new Evasion().Tick(new EvasionInputs(me, far, WeaponStyle.Ranged, 0, false, floor, true, true,
+            Others: Beam(true).Append(wall).ToArray()));
+        Assert.True(heavy.Evading);
+        Assert.NotEqual(-1, light.Dir); // latest contact: wait for the beam
+        Assert.Equal(-1, heavy.Dir); // take the light hit, keep out of the beam
+    }
+
+    [Fact]
     public void LeftOkRightOk_BlockMovesEvenInTheAir()
     {
         var me = new PlayerKinematics(30f, 20f, 0f, 0.2f, false);

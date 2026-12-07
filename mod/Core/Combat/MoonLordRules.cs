@@ -91,7 +91,7 @@ public static class BeamThreat
             if (d > NearTiles) continue;
             // d/dt of (cos a, sin a)·r = (-sin a, cos a)·r·ω
             float vx = -cy * r * angVel, vy = cx * r * angVel;
-            pts.Add((d, new EnemyMotion(x, y, halfWidth, halfWidth, vx, vy)));
+            pts.Add((d, new EnemyMotion(x, y, halfWidth, halfWidth, vx, vy, Heavy: true)));
         }
         return pts.OrderBy(p => p.D).Take(MaxPoints).Select(p => p.M).ToList();
     }
