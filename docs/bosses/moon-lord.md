@@ -200,7 +200,7 @@ thinking: a new attack call replaces the running one at once; `use_item` stops t
 
 | Row | Policy | Wins | Fight s (median) | Potions (mean, max) | Damage taken / s | Deathray share |
 |---|---|---|---|---|---|---|
-| S0 | pure code, Endurance all fight (= N18) | **39/40** | 304 | 3.7, 5 | 5.74 | 35% |
+| S0 | pure code, Endurance all fight (= N18) | **39/40**, again 19/20 | 304 | 3.7, 5 | 5.74 | 35% |
 | S1 | pure code, Endurance runs out at 225 s (= N20) | 30/40 | 298 | 3.4, 5 | 5.94 | 38% |
 | S2 | S0 + the same attack call re-issued at every wake (what a restart costs) | 18/20 | 304 | 3.6, 5 | 5.97 | 32% |
 | S3 | S1 + re-drink at ~200 s: use_item, wait_for_task, attack next think cycle (3-8 s with no attack) | 13/20 | 302 | 3.4, 4 | 6.22 | 35% |
@@ -210,10 +210,13 @@ thinking: a new attack call replaces the running one at once; `use_item` stops t
 | S7 | S1 + S4 + S5 + S6 | 15/20 | 303 | 3.7, 4 | 6.29 | 35% |
 | S8 | S1 + Endurance refreshed at ~200 s without touching the attack (dev_setup: the upper bound) | 19/20 | 302 | 4.0, 5 | 6.28 | 34% |
 | **S9** | **S1 + set_reflexes keep_buffs ["Endurance Potion"], no steering** | **39/40** | 302 | 3.6, 5 | 5.71 | 35% |
-| S10 | S0 + keep_buffs (never fires: Endurance lasts) | S10RESULT | 303 | 3.5, 5 | 5.98 | 35% |
+| S10 | S0 + keep_buffs (never fired: 0 drunk in 10 counted runs, so the same play as S0) | 41/50 | 300 | 3.6, 5 | 5.88 | 35% |
 
 **What the numbers say:**
 
+- **Noise:** S10 plays exactly as S0 (keep_buffs never fired) yet won 41 of 50 against S0's 58 of 60: batches of 20
+  spread more than chance alone suggests, so N18's real rate is ~90% and a 2-of-20 difference means nothing. The gaps
+  that count here are 10 of 40 and more (S1/S4 vs S0/S9).
 - **Steering can't add much:** the pure-code call already wins 39 of 40, and the losses die with the core nearly
   down (the last 5-20%), not from a phase the LLM could see coming 10-30 s ahead. The things the LLM could change
   (target part after the head, kite distance, evading when cornered) the mod already does every tick.
