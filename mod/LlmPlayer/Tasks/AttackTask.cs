@@ -179,6 +179,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private (int X, int Y, uint Tick)? _headSeen;
     private const int HeadSeenTicks = 30;
 
+    /// <summary>The last arena given per boss fight, reused by an attack on it without one.</summary>
+    public static readonly ArenaMemory Arenas = new();
+
     // Boss fight state.
     private bool _boss;
     private ArenaBounds? _arena;
@@ -1976,6 +1979,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     {
         Reason = reason;
         Result = _stats.Result(Main.GameUpdateCount);
+        if (_stats.BossKilled) Arenas.Forget();
         Cleanup(ctx);
         return status;
     }

@@ -498,6 +498,23 @@ public class PathfinderAdvancedTests(ITestOutputHelper output)
         Assert.Contains("goal_not_standable", r.FailureReason);
     }
 
+    [Fact]
+    public void FloatingGoal_WideTolerance_EndsOnGroundWithinIt()
+    {
+        // A pillar's tile 20 rows over the ground (instance 0: attack target pillar, "goal_not_standable", never approached).
+        var b = new GridBuilder(80, 40).Fill(0, 35, 79, 39, '#');
+        b.Put(2, 34, 'S');
+        var (g, m) = b.Parse();
+        var goal = new TilePoint(60, 14);
+        var r = Pathfinder.FindPath(g, m['S'], goal, new(), new(AllowDig: false, AllowBuild: false, GoalTolerance: 35));
+        Assert.True(r.Success, r.FailureReason);
+        var end = r.Steps[^1].Pos;
+        Assert.True(Math.Max(Math.Abs(end.X - goal.X), Math.Abs(end.Y - goal.Y)) <= 35, $"{end}");
+        Assert.Equal(34, end.Y);
+        // A tight tolerance still refuses the floating tile.
+        Assert.Contains("goal_not_standable", Pathfinder.FindPath(g, m['S'], goal, new(), new(AllowDig: false, AllowBuild: false, GoalTolerance: 1)).FailureReason);
+    }
+
     /// <summary>
     /// 200x200 world with full-width platform rows every 4 tiles (lots of reachable states) and G
     /// sealed in an unbreakable box in the middle.

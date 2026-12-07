@@ -460,9 +460,13 @@ public static class Pathfinder
                 _gx0 = set.Min(t => t.X); _gx1 = set.Max(t => t.X);
                 _gy0 = set.Min(t => t.Y); _gy1 = set.Max(t => t.Y);
             }
+            bool exactOk = true;
             if (!ResolveGoal(out _goal))
             {
-                if (!_o.BestEffort && _goalSet == null)
+                // A wide tolerance (a floating pillar's tile, 35 around) ends on any standable tile within it: the
+                // requested tile itself never needs to be one.
+                exactOk = false;
+                if (!_o.BestEffort && _goalSet == null && _o.GoalTolerance <= GoalSearchRadius)
                     return new PathResult(false, Array.Empty<PathStep>(),
                         $"goal_not_standable: no standable position within {GoalSearchRadius} tiles of {_requestedGoal}", 0)
                     {
@@ -514,7 +518,7 @@ public static class Pathfinder
                         return Success(ni, expanded) with { ResolvedGoal = end };
                     }
                 }
-                else if (n.X == _goal.X && n.Y == _goal.Y && !EndsOnLiquid(n.X, n.Y)) return Success(ni, expanded);
+                else if (exactOk && n.X == _goal.X && n.Y == _goal.Y && !EndsOnLiquid(n.X, n.Y)) return Success(ni, expanded);
                 if (_goalSet == null && fallback < 0 && Chebyshev(n.X, n.Y) <= _o.GoalTolerance && CanEnd(n))
                 {
                     // Prefer the exact goal, but don't spend much more effort looking for it.

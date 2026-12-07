@@ -1504,7 +1504,7 @@ const TOOLS: ToolDef[] = [
         .object({ x1: tileX(), x2: tileX() })
         .optional()
         .describe("Boss fights: the tile columns to stay within (6-3000 wide; " +
-          "Wall of Flesh: the whole bridge). Default: the walkable ground/platform span around you, up to 50 tiles each way (Wall of Flesh: 1500)"),
+          "Wall of Flesh: the whole bridge). Default: the arena last given for this same boss while it lives (reply arenaNote says so), else the walkable ground/platform span around you, up to 50 tiles each way (Wall of Flesh: 1500)"),
       kill_minions: z
         .boolean()
         .optional()

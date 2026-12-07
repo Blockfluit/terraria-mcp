@@ -22,4 +22,7 @@ public sealed class ReplanGuard(int maxRepeats = 4)
         _seen[key] = n;
         return n >= maxRepeats;
     }
+
+    /// <summary>How often this failure was recorded at this stand.</summary>
+    public int Seen(TilePoint here, string failure) => _seen.GetValueOrDefault((here, failure));
 }
