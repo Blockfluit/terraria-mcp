@@ -21,7 +21,7 @@ public enum MoveOutcome { Arrived, Failed, Hurt, Drowning, TimedOut }
 /// </summary>
 public sealed class MoveToSim
 {
-    public const int MaxConsecutiveFailures = 5, RetryDelayTicks = 20, MaxLearnedReplans = 15, UnknownReplanTicks = 120;
+    public const int MaxConsecutiveFailures = 5, RetryDelayTicks = 20, MaxLearnedReplans = 15, MaxSandReplans = 200, UnknownReplanTicks = 120;
 
     private readonly ArrayTileGrid _g;
     /// <summary>What the planner and follower see: the fog view, or the true grid.</summary>
@@ -63,7 +63,7 @@ public sealed class MoveToSim
     private PathFollower? _follower;
     private bool _partial, _pathCrossesUnknown;
     private TilePoint? _resolvedGoal;
-    private int _failures, _stepsAtPlan, _retryIn, _ticksSincePlan, _learnedReplans;
+    private int _failures, _stepsAtPlan, _retryIn, _ticksSincePlan, _learnedReplans, _sandReplans;
 
     /// <summary>Every successful plan's start and target (the requested goal, or a partial target), in order.</summary>
     public readonly List<(TilePoint Start, TilePoint Target, bool Partial)> PlanLog = new();
@@ -368,11 +368,14 @@ public sealed class MoveToSim
                 string failure = $"{what} at {o.Current?.Kind} {o.Current?.Pos}" + (_follower.RideFailure is { } ride ? $" ({ride})" : "") + (_follower.HookFailure is { } hf ? $" ({hf})" : "");
                 Events.Add($"{failure} (player {here})");
                 _log?.Invoke($"t={_sim.Ticks} {failure} from {here}");
+                bool sandRefill = _follower.SandRefill;
                 var failedMove = FailedMoves.Of(_follower.StepFrom, _follower.Remaining);
                 _follower = null;
                 _abandoned = true;
                 Reason = failure;
                 bool learned = o.Status == FollowerStatus.NeedsReplan && _pathCrossesUnknown && ++_learnedReplans <= MaxLearnedReplans;
+                // Sand beside a dug tunnel fell back in: dig it again (the stack runs out), not a repeat failure. Capped.
+                learned |= o.Status == FollowerStatus.NeedsReplan && sandRefill && ++_sandReplans <= MaxSandReplans;
                 // Like MoveToTask: the failed move is remembered (later plans avoid it); failing again and again without
                 // getting closer ends the walk with what failed, instead of alternating routes until the watchdog.
                 if (Keep && o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, failure, Leg.Distance(here, _goal)))

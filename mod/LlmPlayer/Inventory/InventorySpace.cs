@@ -40,6 +40,7 @@ public static class InventorySpace
     private static int _ticks, _trashes;
     private static bool _junkSaid;
     private static bool[]? _emptyBefore; // main slots empty at the last tick (TrashNewJunk)
+    private static readonly (int Type, int Stack)[] StackBefore = new (int, int)[FullInventory.MainSlots]; // TrashNewJunk's stack cap
     private static readonly Dictionary<string, int> TrashedJunk = new();
 
     /// <summary>Set when the running digging task should stop because a valuable drop doesn't fit (null otherwise);
@@ -229,7 +230,7 @@ public static class InventorySpace
             junk[it.Name] = junk.GetValueOrDefault(it.Name) + it.stack;
         }
         if (DigJunk.IgnoredNote(junk) is { } jn) note = note == null ? jn : note + "; " + jn;
-        if (DigJunk.IgnoredNote(TrashedJunk, head: $"dug junk trashed to keep {FullInventory.KeepFree} slots free (ignore_junk): ") is { } tn) note = note == null ? tn : note + "; " + tn;
+        if (DigJunk.IgnoredNote(TrashedJunk, head: $"dug junk trashed (ignore_junk: no new slot at {FullInventory.KeepFree} free or fewer, stacks kept to {DigJunk.KeepBlocks}, Cobweb {DigJunk.KeepCobweb}): ") is { } tn) note = note == null ? tn : note + "; " + tn;
         BeginTask();
         return note;
     }
@@ -273,10 +274,24 @@ public static class InventorySpace
         }
         var before = _emptyBefore;
         _emptyBefore = empty;
+        var stackBefore = ((int Type, int Stack)[])StackBefore.Clone();
+        for (int i = 0; i < empty.Length; i++) StackBefore[i] = empty[i] ? (0, 0) : (p.inventory[i].type, p.inventory[i].stack);
         if (before == null || Policy is not { IgnoreJunk: true } pol) return;
         for (int i = 0; i < empty.Length; i++)
         {
             var it = p.inventory[i];
+            // A carried junk stack that grew past DigJunk.KeepStack: the excess goes to the trash slot.
+            if (!before[i] && !empty[i] && !it.favorited && stackBefore[i].Type == it.type
+                && DigJunk.Excess(Traits(it), stackBefore[i].Stack, it.stack) is var extra and > 0)
+            {
+                var gone = it.Clone();
+                gone.stack = extra;
+                p.trashItem = gone;
+                it.stack -= extra;
+                StackBefore[i] = (it.type, it.stack);
+                TrashedJunk[it.Name] = TrashedJunk.GetValueOrDefault(it.Name) + extra;
+                continue;
+            }
             if (!before[i] || empty[i] || it.favorited || !DigJunk.LeaveOnGround(Traits(it), true, freeBefore, false)) continue;
             string name = it.Name;
             TrashedJunk[name] = TrashedJunk.GetValueOrDefault(name) + it.stack;

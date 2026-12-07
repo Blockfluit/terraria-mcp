@@ -136,7 +136,8 @@ client anyway, which is what a test instance with `render off` is.
 - Walls: `{"x1":..,"y1":..,"x2":..,"y2":..,"wall":"EbonstoneUnsafe"}` (WallID names) sets the background wall: it keeps
   sunlight out, so a chasm built in the sky stays dark like a real one.
 - `Trees` and `Cactus` columns are placed bottom-up (each piece needs the one below; a trunk vanilla won't place is set
-  directly): trees for the passable-trunk case, cacti (on `Sand`) as touch-damage hazards.
+  directly): trees for the passable-trunk case, cacti (on `Sand`) as touch-damage hazards. Sand/Silt/Slush (falling blocks)
+  go bottom-up too, so a rect replacing other blocks doesn't drop each block as the one under it is swapped.
 - Tiles: TileID names (`Stone`, `Dirt`, `Platforms`, `Heart` = Life Crystal at its bottom-left tile,
   `PressurePlates`, `Torches`, `WoodBlock`); `clear` removes tile, wall and liquid; liquids `water|lava|honey|shimmer`.
   Max 40 000 tiles per call.

@@ -86,8 +86,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
         if (_follower != null) PathOverlayState.Suspend(_follower);
     }
 
-    public const int MaxConsecutiveFailures = 5, MaxLearnedReplans = 15;
-    private int _learnedReplans;
+    public const int MaxConsecutiveFailures = 5, MaxLearnedReplans = 15, MaxSandReplans = 200;
+    private int _learnedReplans, _sandReplans;
     private const int UnknownReplanTicks = 120, EntityReplanTicks = 60, RetryDelayTicks = 20, DoorRetryTicks = 10;
     private int _doorCooldown;
 
@@ -421,6 +421,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
             case FollowerStatus.Stuck:
             case FollowerStatus.NeedsReplan:
                 bool progressed = _stepsAtPlan - _follower.RemainingSteps > 0;
+                bool sandRefill = _follower.SandRefill;
                 string what = o.Status == FollowerStatus.Stuck ? "stuck" : "path changed";
                 if (_follower.UnreachableWork is { } far)
                 {
@@ -445,6 +446,8 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
                 // next plan knows more (seen in game: 5 such replans in a row ended move_to at a cave pool). Capped so
                 // it can't replan forever.
                 bool learned = o.Status == FollowerStatus.NeedsReplan && _pathCrossesUnknown && ++_learnedReplans <= MaxLearnedReplans;
+                // Sand beside a dug tunnel fell back in: dig it again (the stack runs out), not a repeat failure. Capped.
+                learned |= o.Status == FollowerStatus.NeedsReplan && sandRefill && ++_sandReplans <= MaxSandReplans;
                 // Remember the move that failed (the next plans avoid it); failing again and again without getting closer:
                 // stop with what failed instead of alternating between routes until the stall watchdog.
                 if (o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, _lastFailure, Trail.Distance(here, ProgressGoal)))
