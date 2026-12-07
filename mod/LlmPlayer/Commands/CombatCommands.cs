@@ -522,8 +522,12 @@ public static class CombatCommands
         {
             string? word = t.GetString()?.Trim();
             if (string.Equals(word, "boss", StringComparison.OrdinalIgnoreCase))
-                return NearestBoss(player) ?? throw new CommandError(ErrorCodes.NotVisible,
-                    "no boss is alive (get_state lists living bosses). After a summon item the boss is alive at once, still off screen: "
+                return NearestBoss(player) ?? throw new CommandError(ErrorCodes.NotVisible, NPC.MoonLordCountdown > 0
+                    // The Celestial Sigil (and the fourth pillar) start "Impending doom approaches...": Moon Lord comes when it ends.
+                    ? $"boss spawning: Moon Lord appears in {(NPC.MoonLordCountdown + 59) / 60} s (\"Impending doom approaches...\"): "
+                      + $"wait {{seconds: {(NPC.MoonLordCountdown + 59) / 60 + 1}}}, then attack {{target: \"boss\"}} again"
+                    : "no boss is alive (get_state lists living bosses). After a summon item the boss is alive at once (Moon Lord: "
+                    + "12 s after the Celestial Sigil), still off screen: "
                     + "attack {target: \"boss\"} right after use_item waits for it to come into view. A thrown Guide Voodoo Doll "
                     + "summons the Wall of Flesh only when it reaches lava (1-3 s): wait {seconds: 1} and attack again at once, "
                     + "every second counts (the wall comes at 5.6 tiles a second)");

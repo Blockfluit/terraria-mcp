@@ -43,6 +43,22 @@ public sealed class RecentEventsPlayer : ModPlayer
         RecentEvents.Deaths.Clear();
     }
 
+    private static readonly Dictionary<int, uint> LacewingWarned = new();
+
+    /// <summary>A recent event when a Prismatic Lacewing comes into view (once a minute per one): killing it summons the
+    /// Empress of Light (instance 0: she joined a Moon Lord fight).</summary>
+    public override void PostUpdate()
+    {
+        if (Player.whoAmI != Main.myPlayer || Main.GameUpdateCount % 30 != 0) return;
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.type != Terraria.ID.NPCID.EmpressButterfly || !Visibility.IsEntityVisible(n)) continue;
+            if (LacewingWarned.TryGetValue(n.whoAmI, out var t) && Main.GameUpdateCount - t < 3600) continue;
+            LacewingWarned[n.whoAmI] = Main.GameUpdateCount;
+            RecentEvents.Add(LlmPlayer.Core.Combat.LacewingGuard.Warning((int)(n.Center.X / 16f), (int)(n.Center.Y / 16f)));
+        }
+    }
+
     /// <summary>Vanilla's death message ("Bot was slain by a Zombie") as a recent event and a player_died event.</summary>
     public override void Kill(double damage, int hitDirection, bool pvp, PlayerDeathReason damageSource)
     {
@@ -102,6 +118,11 @@ public sealed class RecentEventsNpc : GlobalNPC
 {
     public override void OnKill(NPC npc)
     {
+        if (npc.type == Terraria.ID.NPCID.EmpressButterfly && npc.playerInteraction[Main.myPlayer])
+        {
+            RecentEvents.Add($"killed a Prismatic Lacewing at ({(int)(npc.Center.X / 16f)},{(int)(npc.Center.Y / 16f)}): that summons the Empress of Light", sticky: true);
+            LlmPlayerMod.Log($"[lacewing] killed by the player at ({(int)(npc.Center.X / 16f)},{(int)(npc.Center.Y / 16f)}), held item {Main.LocalPlayer.HeldItem.Name}, task {Tasks.TaskHost.CurrentReport?.Name ?? "-"}");
+        }
         if (npc.playerInteraction[Main.myPlayer] && !npc.townNPC && !npc.CountsAsACritter)
         {
             RecentEvents.Add($"killed {npc.GivenOrTypeName}");

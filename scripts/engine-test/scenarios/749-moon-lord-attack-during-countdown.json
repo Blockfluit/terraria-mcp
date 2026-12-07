@@ -1,0 +1,30 @@
+{
+ "name": "attack target boss during the Celestial Sigil's 12 s countdown: refused with 'boss spawning ... in N s', then works once Moon Lord is up",
+ "why": "instance 0 (2026-12-07): use_item Sigil then attack boss returned 'no boss is alive' (the generic text says a summoned boss is alive at once) while Moon Lord was still 12 s away",
+ "anchor": {"dx": -1300},
+ "terrain": [
+  {"x1": -40, "y1": -30, "x2": 40, "y2": 2, "clear": true},
+  {"x1": -40, "y1": 1, "x2": 40, "y2": 1, "tile": "Stone"}
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed": {"golem": true, "cultist": true},
+  "god": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [{"name": "Megashark"}, {"name": "Musket Ball", "count": 999}],
+  "boss": "Moon Lord"
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {"method": "attack", "params": {"target": "boss", "weapon": "Megashark"}, "expect_error": "not_visible", "expect_error_contains": ["boss spawning: Moon Lord appears in", "then attack"], "print_reply": true},
+  {"await": "boss_visible", "timeout_s": 30},
+  {"method": "attack", "params": {"target": "boss", "weapon": "Megashark"}, "run_s": 2, "print_reply": false}
+ ],
+ "expect": {"alive": true}
+}
