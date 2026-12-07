@@ -134,7 +134,44 @@ KIT0_POOL = [
     row("K8 K5 with Frozen Turtle Shell (for the Cloud)", REAL_BUFFS, **K | {"wear": TURTLE_SHELL}) | {"terrain": POOL},
     row("K9 K5 + Lifeforce", REAL_BUFFS + [{"name": "Lifeforce", "seconds": 1200}], **K) | {"terrain": POOL},
     row("K10 K7 + Frozen Turtle Shell (for the Cloud)", REAL_BUFFS,
-        **K | {"wear": [w if not w.startswith("Cloud in a Bottle") else "Frozen Turtle Shell@Warding" for w in CHARM]}) | {"terrain": POOL},    row("K11 K7 with Greater Healing only", REAL_BUFFS, **K | {"wear": CHARM, "potions": GREATER}) | {"terrain": POOL},
+        **K | {"wear": [w if not w.startswith("Cloud in a Bottle") else "Frozen Turtle Shell@Warding" for w in CHARM]}) | {"terrain": POOL},
+    row("K11 K7 with Greater Healing only", REAL_BUFFS, **K | {"wear": CHARM, "potions": GREATER}) | {"terrain": POOL},
+]
+
+# No Honey (2026-12-07): instance 0 found no honey. The real arena: one platform row 200 wide, Hallow ground 13 below,
+# the real buffs (no Endurance, no Archery), 19 Super + 53 Healing. docs/bosses/moon-lord.md 'No Honey'.
+NB = [b for b in REAL_BUFFS if b["name"] not in ("Endurance", "Archery")]
+NP = [{"name": "Healing Potion", "count": 53}, {"name": "Super Healing Potion", "count": 19}]
+
+
+def arena(half=100, rows=(0,)):
+    return ([{"x1": -210, "y1": -90, "x2": 210, "y2": 16, "clear": True},
+             {"x1": -210, "y1": 13, "x2": 210, "y2": 15, "tile": "Pearlstone"}] +
+            [{"x1": -half, "y1": -h, "x2": half - 1, "y2": -h, "tile": "Platforms"} for h in rows])
+
+
+def n(label, terrain=None, buffs=NB, wear=BEETLE, **params):
+    return row(label, buffs, NP, wear=wear, **VB, **{"arena": {"x1": -95, "x2": 95}} | params) | {"terrain": terrain or arena()}
+
+
+NOHONEY = [
+    n("N0 real arena 200 wide, real buffs (no Endurance), no Honey"),
+    n("N1 N0 + Charm of Myths (for the Band)", wear=CHARM),
+    n("N2 N0 + Frozen Turtle Shell (for the Cloud)", wear=TURTLE_SHELL),
+    n("N3 N0 + Charm of Myths + Frozen Turtle Shell",
+      wear=[w if not w.startswith("Cloud in a Bottle") else "Frozen Turtle Shell@Warding" for w in CHARM]),
+    n("N4 N0 + Endurance", buffs=NB + [{"name": "Endurance", "seconds": 1200}]),
+    n("N5 N0 on a 400-wide row", arena(200), arena={"x1": -190, "x2": 190}),
+    n("N6 N0 + a second row 8 above", arena(100, (0, 8))),
+    n("N7 N0 kite 20", keep_distance=20),
+    n("N8 N0 kite 28", keep_distance=28),
+    n("N9 N0 kite 32", keep_distance=32),
+    n("N10 N0 head first", target_part="head"),
+    n("N11 N0 flee_and_shoot", strategy="flee_and_shoot"),
+    n("N13 N0 heal_below 0.7", heal_below=0.7),
+    n("N14 N0 heal_below 0.8", heal_below=0.8),
+    # Vanilla spawns nothing within 281 tiles of the Moon Lord's Core: spawns only matter before the summon.
+    n("N12 N0 with natural spawns (Hallow floor, noon)") | {"setup": n("x")["setup"] | {"no_spawns": False}},
 ]
 only = os.environ.get("ML_ONLY")
 if only:
@@ -142,6 +179,7 @@ if only:
     STRATEGY = [v for v in STRATEGY if v["label"] in only.split("|")] or STRATEGY
     KIT0 = [v for v in KIT0 if v["label"] in only.split("|")] or KIT0
     KIT0_POOL = [v for v in KIT0_POOL if v["label"] in only.split("|")] or KIT0_POOL
+    NOHONEY = [v for v in NOHONEY if v["label"].split()[0] in only.split("|")] or NOHONEY
 
 BASE_SETUP = {"clear_hostiles": True, "clear_items": True, "lunar_event": False, "x": 0, "y": -1,
               "clear_inventory": True, "items": GUNS + REAL_POTIONS, "life_max": 500, "life": 500, "clear_buffs": True,
@@ -200,7 +238,9 @@ for name, sc in (("221-moon-lord-real-kit.json", moon), ("221-pillar-fragment-dr
                  ("249-moon-lord-instance0-kit-a.json", kit0("a", KIT0[0::2])),
                  ("249-moon-lord-instance0-kit-b.json", kit0("b", KIT0[1::2])),
                  ("249-moon-lord-instance0-kit-pool.json", kit0("Honey pool", KIT0_POOL[:2])),
-                 ("249-moon-lord-instance0-kit-pool-upgrades.json", kit0("Honey pool, upgrades", KIT0_POOL[2:]))):
+                 ("249-moon-lord-instance0-kit-pool-upgrades.json", kit0("Honey pool, upgrades", KIT0_POOL[2:])),
+                 ("250-moon-lord-no-honey.json", kit0("no Honey", NOHONEY) | {
+                     "name": "Moon Lord, instance-0 kit without Honey, the real 200-wide platform row over Hallow ground"})):
     with open(os.path.join(out, name), "w") as f:
         json.dump(sc, f, indent=1)
         f.write("\n")
