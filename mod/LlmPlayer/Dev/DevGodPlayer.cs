@@ -310,7 +310,11 @@ public sealed class DevGodPlayer : ModPlayer
             var b = Main.projectile[src.SourceProjectileLocalIndex];
             int beamDir = -MathF.Sign((Player.Center.Y - b.Center.Y) * b.ai[0]);
             float headVx = Main.npc.FirstOrDefault(n => n.active && n.type == Terraria.ID.NPCID.MoonLordHead)?.velocity.X ?? 0f;
-            ctx += $" beam{(beamDir > 0 ? "→" : beamDir < 0 ? "←" : "|")} pvx{_prevVel.X:+0;-0} headvx{headVx:+0;-0} dy{(Player.Center.Y - b.Center.Y) / 16f:0}";
+            // cross = how fast the beam's crossing point moves along the player's row (dy·ω/cos²θ, θ off vertical):
+            // a player running the beam's way faster than this overtook it from behind.
+            float bdx = Player.Center.X - b.Center.X, bdy = Player.Center.Y - b.Center.Y;
+            float cross = MathF.Abs(bdy) < 16f ? 99f : MathF.Min(99f, MathF.Abs(b.ai[0]) * (bdx * bdx + bdy * bdy) / MathF.Abs(bdy));
+            ctx += $" beam{(beamDir > 0 ? "→" : beamDir < 0 ? "←" : "|")} pvx{_prevVel.X:+0;-0} headvx{headVx:+0;-0} dy{bdy / 16f:0} dx{bdx / 16f:+0;-0} cross{cross:0}";
         }
         // Golem's fists: punching (ai 2) or going home (ai 0), its heading, and the player's speed (fist-dodge tuning).
         if (src.SourceNPCIndex >= 0 && src.SourceNPCIndex < Main.maxNPCs && Main.npc[src.SourceNPCIndex].type is Terraria.ID.NPCID.GolemFistLeft or Terraria.ID.NPCID.GolemFistRight)

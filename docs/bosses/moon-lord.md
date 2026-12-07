@@ -5,7 +5,8 @@ instance 3 (a throwaway world copy, drawing off, max time scale) with `scripts/e
 a 600-wide stone sky bridge in the open sky, built from scratch, Moon Lord summoned with `dev_setup boss "Moon Lord"`
 (the Celestial Sigil's call, `WorldGen.StartImpendingDoom`: the 12 s countdown, then it appears over the player).
 
-**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12).**
+**Next fight in instance 0: see [Instance-0 kit (2026-12-07)](#instance-0-kit-2026-12-07)** (the character's exact gear
+and buffs). Older: [Real kit (2026-12)](#real-kit-2026-12) (Hallowed Repeater, Chlorophyte, 500 life).
 
 ## TL;DR
 
@@ -23,6 +24,91 @@ a 600-wide stone sky bridge in the open sky, built from scratch, Moon Lord summo
   `core shut`/`CORE OPEN`, True Eyes and `DEATHRAY`.
 - attack: `{"target": "boss", "weapon": "Vortex Beater", "ammo": "Chlorophyte Bullet", "strategy": "kite",
   "keep_distance": 24, "target_part": "hands_first", "heal_below": 0.6, "retreat_below": 0, "arena": {"x1": X1, "x2": X2}}`.
+
+## Instance-0 kit (2026-12-07)
+
+**Verdict:** with the Deathray fix below, the character's gear as it is wins **19 of 20** with a real Honey pool and
+**Super Healing Potions** (K5). Super Healing matters here: with Greater Healing only it is 9 of 20 (K6). **Charm of Myths**
+in place of the Band of Regeneration makes it safer (20 of 20 with Super, 8 of 10 with Greater only); a Frozen Turtle
+Shell in place of the Cloud in a Bottle also won 10 of 10 but takes ~1 min longer. Bring **10 Super Healing Potions**
+(a win used 3-5, at most 7 with the Charm and the Shell): 3 crafts = 12 Greater Healing + 3 of each fragment.
+Measured in test instances 2 and 3 with `gen-moonlord-real-kit.py` → `249-moon-lord-instance0-kit-*.json`, 10 runs a row,
+one life a run, 2026-12-07.
+
+**The kit:** 500 life; Beetle Helmet, Beetle Shell, Beetle Leggings; Harpy Wings (Guarding); Band of Regeneration,
+Hermes Boots, Cross Necklace, Cloud in a Bottle (all Warding); Vortex Beater + Chlorophyte Bullets (~1050 a fight).
+Buffs: Ironskin, Regeneration, Swiftness, Endurance, Archery (does nothing for bullets), Well Fed, Heart Lantern,
+Campfire. No Lifeforce, Wrath or Rage. Reflexes: quick heal 0.6.
+
+**The arena:** a 400-wide row of Wood Platforms (one layer) in the open sky, the Heart Lantern and Campfire in the middle
+(100 wide is as good: f2). **The Honey pool:** 9 wide and 2 deep, sunk under the platform row where the fight starts:
+take out 9 platforms, put stone under them (11 wide, 3 rows down) and on both sides (rows 1-2), fill it with honey. Stand
+in it when you use the Sigil. The kite crosses it now and then; a dip gives Honey only for a short time after leaving the pool.
+
+**The call** (the same as before):
+
+```json
+attack {"target": "boss", "weapon": "Vortex Beater", "ammo": "Chlorophyte Bullet", "strategy": "kite",
+        "keep_distance": 24, "target_part": "hands_first", "heal_below": 0.6, "retreat_below": 0,
+        "arena": {"x1": X1, "x2": X2}}
+wait_for_task {"timeout_s": 420}
+```
+
+| Row | Change from the kit above | Wins | Fight s (median) | Potions (mean, max) | Damage taken / s |
+|---|---|---|---|---|---|
+| K0 | Honey as a 20-minute buff (optimistic), Super Healing | 9/10 | 304 | 3.5, 5 | 6.8 |
+| K2 | K0, 20 Greater Healing instead of Super | 10/10 | 311 | 3.9, 5 | 6.6 |
+| K1 | no Honey at all, Super Healing | 6/10 | 305 | 3.8, 5 | 6.8 |
+| K5 | **the real Honey pool**, Super Healing | 4/10; **19/20 after the fix** | 289; 310 | 3.5, 5; 3.9, 5 | 6.9; 6.3 |
+| K6 | the real Honey pool, Greater Healing | 4/10; 9/20 after the fix | 261; 272 | 3.3, 5; 3.0, 5 | 6.5; 6.5 |
+| **K7** | **K5 + Charm of Myths (for the Band of Regeneration)** | **10/10, again 10/10** | 312 | 4.4, 6 | 6.4 |
+| K3 | K0 + Charm of Myths | 10/10 | 311 | 3.5, 4 | 6.4 |
+| K8 | K5 + Frozen Turtle Shell (for the Cloud in a Bottle) | 10/10 | 366 | 4.9, 6 | 6.4 |
+| K10 | K7 + Frozen Turtle Shell (for the Cloud in a Bottle) | 10/10, again 10/10 | 356 | 5.7, 7 | 6.9 |
+| K11 | K7 with Greater Healing only (after the fix) | 8/10 | 309 | 4.8, 6 | 6.5 |
+| K9 | K5 + Lifeforce | 9/10 | 312 | 3.6, 4 | 6.4 |
+| K4 | K0 + Frozen Turtle Shell (for the Cloud in a Bottle) | 10/10 | 344 | 4.2, 5 | 6.9 |
+
+(Rows without "after the fix" ran before the Deathray fix below; K7 again, K10 again and K11 after it.)
+
+**What the numbers say:**
+
+- **Honey decides the gear-as-is fight:** 9 of 10 with Honey all fight long, 6 without any, 4 with the real pool. The pool
+  gives Honey only for a short time after each dip, so plan for the pool rows (K5, K6), not K0.
+- **Charm of Myths** (Band of Regeneration + Philosopher's Stone at a Tinker's Workshop) is worth the most: potion
+  sickness drops from 60 s to 45 s, so one more potion fits in a fight. 20 of 20 with the pool. The Philosopher's Stone
+  drops from Mimics (Hardmode, ~14%).
+- **Frozen Turtle Shell** (Ice Golem, blizzard in the Snow biome) is the other option: 10 of 10 but ~55 s longer. The
+  Cloud in a Bottle is the slot to give up (the Harpy Wings already fly).
+- **Super vs Greater Healing:** with Honey all fight long no difference (K0 9 vs K2 10), but with the real pool Super
+  Healing wins far more (after the fix: K5 19/20 vs K6 9/20; with the Charm 10/10 vs K11 8/10). Potion sickness allows
+  ~one potion a minute, so each potion's 200 against 150 adds up.
+- **Lifeforce** helps less than the Charm (9 of 10).
+- **Where the damage comes from:** the Deathray ~39%, Phantasmal Spheres ~26%, Phantasmal Eyes ~24%, Bolts ~9%,
+  True Eyes 2% (all rows alike). The deaths came at 235-295 s with the core 5-80% left.
+
+**Fixed: dodging into the Deathray.** A new hit context (`dx` and `cross` in BENCH `[hits while: ...]`: how fast the
+beam's crossing point moves along the player's row) showed that half of the Deathray hits came from the player moving
+into the beam (654 hits over 40 runs: 25% running after a slower beam and catching it, 25% running into it against its
+sweep, 34% the beam caught up, 14% standing). When no move is clear of every threat, the evasion took the move whose
+first contact came latest, whatever it touched: often a Bolt avoided and the Deathray (~50 a hit, often twice) taken.
+Now Deathray points are heavy (`EnemyMotion.Heavy`) and a move that touches one loses to any move that only touches
+something else (`Evasion.HeavyContactCost`; test `NoMoveIsClear_KeepsOutOfTheHeavyBeam_RatherThanTheLatestContact`).
+
+| Row (same build otherwise) | Before: wins | Deathray hits / run | After: wins | Deathray hits / run |
+|---|---|---|---|---|
+| K5 real pool, Super Healing | 4/10 | 16.0 | **19/20** | 15.2 |
+| K6 real pool, Greater Healing | 4/10 | 14.4 | 9/20 | 13.3 |
+| K1 no Honey, Super Healing | 6/10 | 15.9 | 6/10 | 14.5 |
+| all three | 14/30 (47%) | 15.4 | 34/50 (68%) | 14.5 |
+
+Deathray hits fell ~6-9% in every row, and the share from moving into the beam stayed about half (52% after): the beam
+is often in the way of every move. The win gain is clear in K5 only; K6 and K1 moved within noise. Kept: it never chose
+worse in the tests and costs one forecast per maneuver only while a Deathray is on screen.
+
+**What matters, in order:** Beetle armour + Vortex Beater (as before), the Honey pool, 10 Super Healing Potions, then
+Charm of Myths (the margin; it is what makes Greater Healing enough), then a Frozen Turtle Shell. Not needed: Lifeforce,
+Wrath, Rage, a 400-wide arena (100 wide is as good).
 
 ## The boss (Classic, 1.4.4)
 
@@ -230,8 +316,8 @@ wait_for_task {"timeout_s": 300}
 **Fixed on the way:** progress counted a killed eye as an eye left: a dead head or hand stays active at full life
 with `ai[0] = -2`, so it read "2 hand eyes left (27802 life)" with one hand already dead (`MoonLordRules.IsDeadEye`).
 
-**Gaps:** Honey was a 20-minute buff here; a real pool gives it only after a dip (it lasts ~30 s once you leave), so
-the honey share of the gain is optimistic. Minions (Stardust Dragon Staff, 18 Stardust) and the Nurse (town only, a
+**Gaps:** Honey was a 20-minute buff here; a real pool gives it only after a dip, so the honey share of the gain is
+optimistic (measured with a real pool in [Instance-0 kit (2026-12-07)](#instance-0-kit-2026-12-07): 4 of 10 instead of 9). Minions (Stardust Dragon Staff, 18 Stardust) and the Nurse (town only, a
 kite over 100 tiles can't reach her) weren't measured. The first Moon Lord of instance 0 came in town and is not
 in the bench (spawns off here).
 
