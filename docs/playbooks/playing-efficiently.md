@@ -183,6 +183,15 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
   - Before each life: `set_reflexes {auto_defend: true, quick_heal_threshold: 0.6}`, drink Ironskin/Regeneration/
     Swiftness/Archery (+Endurance/Wrath), and arrive at FULL life (a quick-heal on the walk-in leaves Potion Sickness
     for the fight: heal or wait at Regeneration outside the zone; you respawn at 50%).
+  - The long walk there (on_respawn legs): `move_to {x, y, defend:false}` with auto-defend ON and a weapon it may
+    fire: passing fire shoots every hittable hostile on the way without stopping. NEVER put the only ammo of the
+    auto-defend weapon in `reserve_ammo` (instance 0 reserved its Unholy Arrows: 10 min of jungle walking with 0 shots,
+    117 hits, 1500 damage; engine 245, 300-tile jungle walk: 0 kills and 101-257 damage vs 10-11 kills and 35-54
+    unreserved, for ~45 Unholy Arrows = ~16 silver). If get_state shows `autoDefend.noWeapon`, fix it before walking.
+    `defend:true` takes no damage there but is ~1.7x slower (27-31 s vs 15-20 s per 300 tiles).
+  - `attack {target:"pillar"}` from far away (shield up, none of its enemies in range, pillar > 110 tiles) walks toward
+    the pillar by itself (to 90 tiles, shooting in passing), then fights there; while the shield holds it shoots other
+    hostiles (jungle Derplings) only within 12 tiles, as their kills don't count.
   - Walk-in on open, walkable ground: start the attack at the zone edge and let it walk in fighting (engine: no walk
     deaths, the most pillar damage a life): `attack {target:"pillar", weapon:"Hallowed Repeater", ammo:"Unholy Arrow",
     strategy:"auto", heal_below:0.6, retreat_below:0, arena:{x1: <your x>, x2: <pillar x + 30>}}` then

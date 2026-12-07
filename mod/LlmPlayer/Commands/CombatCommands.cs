@@ -255,6 +255,7 @@ public static class CombatCommands
                         : $"used by itself when life falls below {Reflexes.EmergencyBelow:P0} of max (after the quick-heal), or earlier when no quick-heal can help and 2 of the biggest recent hits would kill, once per emergency; teleports are refused while Horrified or with Queen Bee alive; a use cancels the running task and plan",
                 },
                 OnRespawn = PlanRunner.RespawnSteps.Select(x => x.Method).ToArray(),
+                NoWeapon = Reflexes.NoWeaponNote(pl),
                 Note = cfg.PauseWhenIdle && !sp ? "pause_when_idle only works in singleplayer" : null,
             };
         }, isAction: true);

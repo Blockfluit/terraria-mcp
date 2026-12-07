@@ -290,6 +290,56 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
     private bool _pillarDownNoted;
 
+    /// <summary>Shield up and far from the pillar (<see cref="PillarRules.Approach"/>): the walk toward it.</summary>
+    private MoveToTask? _approach;
+    private int _approachFailures;
+    private const int MaxApproachFailures = 3;
+
+    /// <summary>
+    /// target "pillar", shield up, the pillar far and none of its enemies in range (<see cref="PillarRules.Approach"/>):
+    /// walk toward it (its place is on the map) with a pathfinding move_to, shooting the attack's weapon at whatever
+    /// hostile is hittable on the way, until it is <see cref="PillarRules.ApproachStopTiles"/> away or one of its enemies
+    /// is in range; then the fight goes on from there (a given arena the walk left is dropped for the default one around
+    /// the new stand). Null: no walk now.
+    /// </summary>
+    private GameTaskStatus? TickApproach(GameCtx ctx, NPC pn)
+    {
+        var p = ctx.Player;
+        if (_approachFailures >= MaxApproachFailures || PillarRules.PillarOf(pn.type) is not { } kind) return null;
+        bool down = PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar;
+        // The weapon TickBoss picked last tick (none yet on the first tick: the fight starts, the walk the tick after).
+        if ((down && _approach == null) || _weapon is not { } w) return null;
+        float range = Math.Max(LongFireTiles, BossMovement.BossFireTiles(Strategies.Effective(_loadout.Strategy, w.Style), _keep));
+        float dist = CombatKit.Offset(p, pn).Length();
+        if (!PillarRules.Approach(dist, down, PickPillarEnemy(p, range) != null, _approach != null))
+        {
+            if (_approach == null) return null;
+            _approach.OnCancel(ctx);
+            _approach = null;
+            if (_arena is { } a && !a.Contains(StateReader.StandingTile(p).X)) _arena = _fightArena = _wallArena = null;
+            return null;
+        }
+        StopMove(ctx);
+        var (tx, ty) = EntityReader.TileOf(pn);
+        _approach ??= new MoveToTask(new TilePoint(tx, ty), allowDig: false, allowBuild: false,
+            tolerance: (int)PillarRules.ApproachStopTiles - 10, name: Name) { Defend = false };
+        var st = _approach.Tick(ctx);
+        if (st != GameTaskStatus.Running)
+        {
+            if (st == GameTaskStatus.Failed && ++_approachFailures >= MaxApproachFailures)
+                RecentEvents.Add($"attack: can't walk toward the {PillarRules.Name(kind)} ({_approach.Reason}): fighting from here");
+            _approach = null;
+            return null;
+        }
+        var intent = ControlState.Pending;
+        if (!intent.UseItem && intent.CursorTile == null && intent.Interact == null && !intent.Hook && CombatKit.NearestThreat(p, w) is { } t)
+            intent = CombatKit.Aim(intent, p, w, t, _lease.HoldItem(p, w.Item), ref _lastUse, ballistics: Shots);
+        else _lastUse = false;
+        ControlState.Pending = intent;
+        Progress = $"walking toward the {PillarRules.Name(kind)} ({dist:0} tiles; none of its enemies in range)";
+        return GameTaskStatus.Running;
+    }
+
     /// <summary>Visible Selenians that would send a shot back (spinning, or about to before it arrives:
     /// <see cref="PillarRules.SelenianReflects"/>).</summary>
     private List<NPC> Reflectors(Player p, LlmPlayer.Core.Observe.ScreenRect screen) =>
@@ -320,6 +370,10 @@ public sealed class AttackTask : IGameTask<GameCtx>
         or NPCID.NebulaSoldier or NPCID.NebulaBeast or NPCID.StardustSoldier or NPCID.SolarDrakomire or NPCID.SolarDrakomireRider
         or NPCID.StardustJellyfishBig or NPCID.StardustSpiderBig or NPCID.VortexHornetQueen;
 
+    // PillarRules.IsCelestialEnemy's ids (a compile error here if the game's numbering differs).
+    private const int CelestialIdsCheck = 1 / (NPCID.StardustWormHead == 402 && NPCID.VortexSoldier == 429 && NPCID.LunarTowerVortex == PillarRules.Vortex
+        && NPCID.SolarSpearman == 518 && NPCID.SolarGoop == 519 ? 1 : 0);
+
     /// <summary>While a pillar's shield holds: the enemy to shoot (<see cref="PillarRules.PickEnemy"/>), or null.</summary>
     private NPC? PickPillarEnemy(Player p, float range) =>
         PillarRules.PickEnemy(PillarEnemies(p), range) is { } id ? Main.npc[id] : null;
@@ -336,7 +390,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             if (!Visibility.IsEntityVisible(n, screen, p)) continue;
             var o = CombatKit.Offset(p, n);
             list.Add(new PillarRules.Enemy(n.whoAmI, o.Length(), CombatKit.LineOfSight(p, n), n.life, IsCelestialShooter(n.type),
-                n.type == NPCID.SolarSolenian && SelenianReflects(p, n), ReflectorInLine(p, n, reflectors)));
+                n.type == NPCID.SolarSolenian && SelenianReflects(p, n), ReflectorInLine(p, n, reflectors), Stray: !PillarRules.IsCelestialEnemy(n.type)));
         }
         return list;
     }
@@ -364,6 +418,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
 
         TrackSideKills();
         if (_pillar is { } pil && TickPillar(ctx, pil) is { } ps) return ps;
+        if (_pillar is { } pa && TickApproach(ctx, Main.npc[pa.Id]) is { } aps) return aps;
         if (_boss) return TickBoss(ctx);
 
         var npc = Main.npc[_id];
@@ -1933,6 +1988,8 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _climb = null;
         _bypass?.OnCancel(ctx);
         _bypass = null;
+        _approach?.OnCancel(ctx);
+        _approach = null;
         StopMove(ctx);
         ControlState.Pending = default;
         _loadout.Restore(ctx.Player); // ammo swaps are newer than the lease's swap: undo them first

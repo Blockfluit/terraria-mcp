@@ -148,6 +148,7 @@ public static partial class Reflexes
     {
         if (!LlmConfig.Current.AutoDefend)
             return new { Off = true, Note = "auto-defend is OFF: nothing fights back or dodges while you walk or work (set_reflexes {auto_defend: true} turns it on)" };
+        if (NoWeaponNote(Main.LocalPlayer) is { } nw) return new { NoWeapon = true, Note = nw };
         if (_loadout.Watch is not { } w || !(w.Low || w.Out)) return null;
         return new
         {
@@ -160,6 +161,22 @@ public static partial class Reflexes
                 : $"below {w.LowBelow}: restock, or set_reflexes ammo / fallback_weapon",
         };
     }
+    /// <summary>Why auto-defend has no weapon it may use now (then nothing fights back and no walk fires in passing), or
+    /// null. Seen in instance 0: the Hallowed Repeater's only arrows (Unholy) in reserve_ammo: "move_to: attack uptime 0%
+    /// (hittable 15287 ticks, weapon used 0)", 117 hits in 10 min of walking (engine 245, 300-tile jungle walk: 0 kills
+    /// and 101-257 damage vs 10-11 kills and 35-54 with them unreserved).</summary>
+    public static string? NoWeaponNote(Player p)
+    {
+        if (!LlmConfig.Current.AutoDefend) return null;
+        _weapon = _loadout.Tick(p, _threatDefense, applyAmmo: false);
+        if (_weapon != null) return null;
+        var reserved = AmmoReserve.Names.Where(n => p.inventory.Any(i => !i.IsAir && i.Name == n)).ToList();
+        return "auto-defend has NO weapon it may use" + (_loadout.StopReason is { } r ? $" ({r})" : "")
+            + ": nothing fights back and walks never shoot in passing"
+            + (reserved.Count > 0 ? $"; {string.Join(", ", reserved)} is carried but in reserve_ammo: carry cheap ammo that isn't reserved "
+                + "(Wooden Arrows, Musket Balls) or unreserve it" : "");
+    }
+
     private static int _targetId = -1;
     private static bool _lastUse, _lastJump;
     private static readonly Evasion _evasion = new();
