@@ -80,13 +80,22 @@ public static class PillarRules
     /// (<see cref="Approach"/>) until <see cref="ApproachStopTiles"/>.</summary>
     public const float ApproachStartTiles = 110f, ApproachStopTiles = 90f;
 
-    /// <summary>Walk toward the pillar now (a pathfinding walk, firing in passing)? Only while the shield holds and none of
-    /// its enemies is in range: the fight's kite never pathfinds and keeps to ±50 tiles around where the attack started
+    /// <summary>Walk toward the pillar now (a pathfinding walk, firing in passing)? Shield down: while it is beyond
+    /// <see cref="DownApproachStartTiles"/>. Shield up: only while none of its enemies is in range: the fight's kite never pathfinds and keeps to ±50 tiles around where the attack started
     /// (instance 0: an attack 234 tiles from the Nebula Pillar stood at the zone's edge, where few of its enemies came and
     /// the zone flag flickered). Shield down the fight's arena is clipped around the pillar and the kite walks in fighting.
     /// <paramref name="approaching"/>: already walking (stops only within <see cref="ApproachStopTiles"/>).</summary>
-    public static bool Approach(float distTiles, bool shieldDown, bool enemyInRange, bool approaching) =>
-        !shieldDown && !enemyInRange && distTiles > (approaching ? ApproachStopTiles : ApproachStartTiles);
+    public static bool Approach(float distTiles, bool shieldDown, bool enemyInRange, bool approaching) => shieldDown
+        ? distTiles > (approaching ? DownApproachStopTiles : DownApproachStartTiles)
+        : !enemyInRange && distTiles > (approaching ? ApproachStopTiles : ApproachStartTiles);
+
+    /// <summary>Shield down, the pillar farther than this (tiles): walk toward it (whatever enemies are about: they are
+    /// always about) until <see cref="DownApproachStopTiles"/>, in the Repeater's reach. The kite never pathfinds and stood
+    /// "stuck: no progress for 20 s" on real terrain 100+ tiles out (instance 0, Vortex).</summary>
+    public const float DownApproachStartTiles = ApproachStartTiles, DownApproachStopTiles = 45f;
+
+    /// <summary>The walk's move_to tolerance (tiles): short of the stop distance so the walk doesn't end before it.</summary>
+    public static int ApproachTolerance(bool shieldDown) => (int)(shieldDown ? DownApproachStopTiles : ApproachStopTiles) - 10;
 
     /// <summary>A Selenian this close (tiles) to the line from the gun to the target (where it is and where it rolls in
     /// <see cref="ReflectorLeadTicks"/>) catches the shot (engine: bullets,

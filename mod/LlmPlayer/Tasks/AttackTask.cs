@@ -296,7 +296,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
     private const int MaxApproachFailures = 3;
 
     /// <summary>
-    /// target "pillar", shield up, the pillar far and none of its enemies in range (<see cref="PillarRules.Approach"/>):
+    /// target "pillar", the pillar far (shield up: and none of its enemies in range; <see cref="PillarRules.Approach"/>):
     /// walk toward it (its place is on the map) with a pathfinding move_to, shooting the attack's weapon at whatever
     /// hostile is hittable on the way, until it is <see cref="PillarRules.ApproachStopTiles"/> away or one of its enemies
     /// is in range; then the fight goes on from there (a given arena the walk left is dropped for the default one around
@@ -308,7 +308,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         if (_approachFailures >= MaxApproachFailures || PillarRules.PillarOf(pn.type) is not { } kind) return null;
         bool down = PillarRules.StepFor(PillarShield(kind)) == PillarRules.Step.FightPillar;
         // The weapon TickBoss picked last tick (none yet on the first tick: the fight starts, the walk the tick after).
-        if ((down && _approach == null) || _weapon is not { } w) return null;
+        if (_weapon is not { } w) return null;
         float range = Math.Max(LongFireTiles, BossMovement.BossFireTiles(Strategies.Effective(_loadout.Strategy, w.Style), _keep));
         float dist = CombatKit.Offset(p, pn).Length();
         if (!PillarRules.Approach(dist, down, PickPillarEnemy(p, range) != null, _approach != null))
@@ -322,7 +322,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         StopMove(ctx);
         var (tx, ty) = EntityReader.TileOf(pn);
         _approach ??= new MoveToTask(new TilePoint(tx, ty), allowDig: false, allowBuild: false,
-            tolerance: (int)PillarRules.ApproachStopTiles - 10, name: Name) { Defend = false };
+            tolerance: PillarRules.ApproachTolerance(down), name: Name) { Defend = false };
         var st = _approach.Tick(ctx);
         if (st != GameTaskStatus.Running)
         {
@@ -336,7 +336,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             intent = CombatKit.Aim(intent, p, w, t, _lease.HoldItem(p, w.Item), ref _lastUse, ballistics: Shots);
         else _lastUse = false;
         ControlState.Pending = intent;
-        Progress = $"walking toward the {PillarRules.Name(kind)} ({dist:0} tiles; none of its enemies in range)";
+        Progress = $"walking toward the {PillarRules.Name(kind)} ({dist:0} tiles; {(down ? "shield down" : "none of its enemies in range")})";
         return GameTaskStatus.Running;
     }
 

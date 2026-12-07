@@ -507,6 +507,96 @@
      ],
      "x": -20
     }
+   },
+   {
+    "label": "vortex 320 tiles (start outside its zone), shield down",
+    "steps": [
+     {
+      "method": "set_reflexes",
+      "params": {
+       "auto_defend": true,
+       "quick_heal_threshold": 0.6,
+       "emergency_item": ""
+      }
+     },
+     {
+      "method": "attack",
+      "params": {
+       "target": "pillar",
+       "weapon": "Hallowed Repeater",
+       "ammo": "Unholy Arrow",
+       "strategy": "auto",
+       "heal_below": 0.6,
+       "retreat_below": 0
+      },
+      "run_s": 150,
+      "stop_when_done": true
+     }
+    ],
+    "setup": {
+     "spawn": [
+      {
+       "npc": "LunarTowerVortex",
+       "x": 300,
+       "y": -1
+      },
+      {
+       "npc": "Derpling",
+       "x": -40,
+       "y": -1
+      },
+      {
+       "npc": "Derpling",
+       "x": 10,
+       "y": -1
+      },
+      {
+       "npc": "Derpling",
+       "x": -60,
+       "y": -1
+      }
+     ],
+     "pillar_shields": {
+      "vortex": 0
+     },
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ],
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "x": -20
+    }
    }
   ]
  }

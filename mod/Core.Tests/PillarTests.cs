@@ -67,7 +67,11 @@ public class PillarTests
     {
         Assert.True(PillarRules.Approach(234f, shieldDown: false, enemyInRange: false, approaching: false));
         Assert.False(PillarRules.Approach(234f, shieldDown: false, enemyInRange: true, approaching: false));
-        Assert.False(PillarRules.Approach(234f, shieldDown: true, enemyInRange: false, approaching: false));
+        Assert.True(PillarRules.Approach(234f, shieldDown: true, enemyInRange: true, approaching: false));  // shield down: walk in anyway
+        Assert.False(PillarRules.Approach(100f, shieldDown: true, enemyInRange: false, approaching: false));
+        Assert.True(PillarRules.Approach(55f, shieldDown: true, enemyInRange: false, approaching: true));
+        Assert.False(PillarRules.Approach(44f, shieldDown: true, enemyInRange: false, approaching: true));
+        Assert.True(PillarRules.ApproachTolerance(true) < PillarRules.DownApproachStopTiles);
         // Hysteresis: starts beyond 110, keeps going down to 90.
         Assert.False(PillarRules.Approach(100f, false, false, approaching: false));
         Assert.True(PillarRules.Approach(100f, false, false, approaching: true));
