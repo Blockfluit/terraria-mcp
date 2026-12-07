@@ -507,7 +507,7 @@ enemies) are shot only within 12 tiles. Engine `246-pillar-far-shield-up.json` (
 
 Shield down nothing changed (the arena is clipped around the pillar and the kite walks in): 225 Nebula/Solar variants
 (3 runs each, before → after twice) moved within their run-to-run spread (e.g. Solar `move_to defend:true` 0 → 3 kills
-of 3 between two identical after-runs). Regression: Golem 218 (A) killed in 196 s; Moon Lord 223 S0 as before (died, 100%).
+of 3 between two identical after-runs). Regression (1 run each, code paths outside pillar fights unchanged): Golem 218 (A) killed in 196 s; Moon Lord 223 S0 died at 81 s (no before run).
 
 ## Plan for instance 0 (older kit: Beetle armour, Venus Magnum, Megashark)
 
