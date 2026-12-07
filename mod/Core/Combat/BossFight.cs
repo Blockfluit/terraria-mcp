@@ -621,6 +621,9 @@ public sealed class BossMovement
 
     public bool Evading => _evasion.Evading || _jumperDodging;
 
+    /// <summary>The player is Distorted: the dodge forecasts float (<see cref="Evasion.Distorted"/>).</summary>
+    public bool Distorted { set => _evasion.Distorted = value; }
+
     public void Reset()
     {
         _evasion.Reset();

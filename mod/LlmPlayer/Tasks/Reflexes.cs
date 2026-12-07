@@ -1108,6 +1108,7 @@ public static partial class Reflexes
         // The soonest incoming shot stands in for the main threat when no hostile is near (a sickle from afar). The shots
         // go to the forecast as shots: looked at further ahead, and a dodge hop may wait for them (Evasion.Shots).
         var mainMotion = main != null ? CombatKit.Motion(main) : incoming![0];
+        _evasion.Distorted = p.vortexDebuff;
         var dodge = _evasion.Tick(new EvasionInputs(k, mainMotion, _weapon?.Style ?? WeaponStyle.Ranged, 0, false,
             ContactPredictor.FloorBelow(grid, k),
             StepSafety.IsSafe(grid, stand, -1) && RimGuard.DodgeAllowed(-1, rim.Left, rim.Right),
