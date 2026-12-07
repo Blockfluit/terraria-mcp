@@ -73,9 +73,18 @@ public class BucketUseTests
     [Fact]
     public void SummonItems_SayWhyTheyDidNothing()
     {
-        Assert.Contains("Jungle", Combat.BossFacts.SummonConditionHint("Abeemination"));
-        Assert.Contains("night", Combat.BossFacts.SummonConditionHint("Suspicious Looking Eye"));
-        Assert.Null(Combat.BossFacts.SummonConditionHint("Ironskin Potion"));
+        var night = new Combat.SummonFacts(Day: false, HardMode: true, DownedGolem: true, Corrupt: false, Crimson: false,
+            Jungle: false, Snow: false, Hallow: false, Eclipse: false, BloodMoon: false, PumpkinMoon: false, FrostMoon: false,
+            OldOnesArmy: false, Invasion: false, MoonLordCountdown: false, NearCultists: false, Danger: null, SameBossAlive: false);
+        Assert.Contains("Jungle", Combat.SummonConditions.WhyRefused(Combat.SummonConditions.Abeemination, night));
+        Assert.Contains("night", Combat.SummonConditions.WhyRefused(Combat.SummonConditions.SuspiciousLookingEye, night with { Day = true }));
+        Assert.Contains("already alive", Combat.SummonConditions.WhyRefused(Combat.SummonConditions.SuspiciousLookingEye, night with { SameBossAlive = true }));
+        Assert.Null(Combat.SummonConditions.WhyRefused(Combat.SummonConditions.SuspiciousLookingEye, night));
+        Assert.Null(Combat.SummonConditions.WhyRefused(292, night)); // Ironskin Potion
+        // Seen in instance 0: the Sigil refused with two pillars alive, no reason given.
+        Assert.Contains("Nebula Pillar", Combat.SummonConditions.WhyRefused(Combat.SummonConditions.CelestialSigil, night with { Danger = "Nebula Pillar" }));
+        Assert.Contains("Golem", Combat.SummonConditions.WhyRefused(Combat.SummonConditions.CelestialSigil, night with { DownedGolem = false }));
+        Assert.Null(Combat.SummonConditions.WhyRefused(Combat.SummonConditions.CelestialSigil, night with { Day = true }));
     }
 }
 

@@ -75,4 +75,35 @@ public class FishingSpotTests
         var (g, _) = ArrayTileGrid.Parse("~~~~~", "~~~~~", "~~~~~", "#####");
         Assert.Null(FishingSpot.Pick(g, LiquidBody.Measure(g, new TilePoint(2, 1))!, new TilePoint(0, 0)));
     }
+
+    // Seen in instance 0: an aim near the stand got 0 bites in 27 casts, one further out in the same lake 14 catches.
+    // Vanilla counts the bobber row's run of water and the columns below it: the near pocket (x 4..7, joined to the
+    // lake only below a rock shelf) counts 4 wide x 3 deep = 12, the open lake 20 x 6 = 120.
+    private static readonly string[] NeckLake =
+    {
+        "..............................",
+        "..............................",
+        "..............................",
+        "###~~~~####~~~~~~~~~~~~~~~~~~~~#",
+        "###~~~~####~~~~~~~~~~~~~~~~~~~~#",
+        "###~~~~~~~~~~~~~~~~~~~~~~~~~~~~#",
+        "#######~~~~~~~~~~~~~~~~~~~~~~~~#",
+        "#######~~~~~~~~~~~~~~~~~~~~~~~~#",
+        "#######~~~~~~~~~~~~~~~~~~~~~~~~#",
+        "################################",
+    };
+
+    [Fact]
+    public void CountsWaterLikeVanilla_AndAimsWhereItIsEnough()
+    {
+        var (g, _) = ArrayTileGrid.Parse(NeckLake);
+        Assert.Equal(12, FishingSpot.PondCount(g, new TilePoint(5, 3), out bool open));
+        Assert.False(open);
+        Assert.Equal(20 * 6, FishingSpot.PondCount(g, new TilePoint(15, 3)));
+        var pool = LiquidBody.Measure(g, new TilePoint(5, 3), 2000)!;
+        Assert.True(pool.Tiles >= 75); // the connected body is big enough; the near throw is not
+        var (_, aim, water) = FishingSpot.PickCounted(g, pool, from: new TilePoint(0, 2))!.Value;
+        Assert.True(aim.X >= 11, $"aim {aim}");
+        Assert.True(water >= FishingSpot.MinWater, $"water {water}");
+    }
 }

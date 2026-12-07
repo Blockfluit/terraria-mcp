@@ -1,0 +1,29 @@
+{
+ "name": "use_item Celestial Sigil while the Lunar Pillars are up: fails naming the pillar that blocks it",
+ "why": "instance 0 (2026-12-07): use_item Celestial Sigil with two pillars alive failed with only 'conditions not met'; vanilla refuses it while NPC.AnyDanger (a boss, a pillar, an invasion)",
+ "anchor": {"dx": -1300},
+ "terrain": [
+  {"x1": -40, "y1": -30, "x2": 40, "y2": 2, "clear": true},
+  {"x1": -40, "y1": 1, "x2": 40, "y2": 1, "tile": "Stone"}
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "hardmode": true,
+  "downed": {"golem": true, "cultist": true},
+  "lunar_event": true,
+  "god": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [{"name": "Celestial Sigil"}]
+ },
+ "settle_s": 0.5,
+ "print_result": true,
+ "steps": [
+  {"method": "use_item", "params": {"item": "Celestial Sigil"}, "timeout_s": 10}
+ ],
+ "expect": {"alive": true, "task": "failed", "reason_contains": "Pillar is alive"}
+}

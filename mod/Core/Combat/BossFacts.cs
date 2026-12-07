@@ -384,15 +384,5 @@ public static class BossFacts
 
     /// <summary>Why a boss summon item may refuse to work (vanilla's CanUseItem conditions), for use_item's failure
     /// reason; null for other items. Seen in the engine: the Abeemination used in the sky just "didn't use".</summary>
-    public static string? SummonConditionHint(string itemName) => Norm(itemName) switch
-    {
-        "suspiciouslookingeye" => "the Suspicious Looking Eye works only at night, with no Eye of Cthulhu alive",
-        "abeemination" => "the Abeemination works only in the Jungle (get_state biome must say jungle: enough jungle grass / mud around you), with no Queen Bee alive",
-        "wormfood" => "Worm Food works only in the Corruption, with no Eater of Worlds alive",
-        "bloodyspine" => "the Bloody Spine works only in the Crimson, with no Brain of Cthulhu alive",
-        "slimecrown" => "the Slime Crown fails while King Slime is alive",
-        _ => null,
-    };
-
     private static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 }

@@ -1,0 +1,122 @@
+{
+ "name": "fish: a narrow pocket beside the stand joins a big pool only under a rock shelf: casts past the shelf into water vanilla counts as 75+",
+ "anchor": {
+  "dx": 620
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -15,
+    "x2": 40,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 7,
+    "x2": 36,
+    "y2": 9,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 5,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 32,
+    "y1": 0,
+    "x2": 36,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": 3,
+    "x2": 9,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 10,
+    "y1": 0,
+    "x2": 13,
+    "y2": 1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 10,
+    "y1": 3,
+    "x2": 13,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": 0,
+    "x2": 9,
+    "y2": 2,
+    "liquid": "water"
+   },
+   {
+    "x1": 10,
+    "y1": 2,
+    "x2": 13,
+    "y2": 2,
+    "liquid": "water"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 31,
+    "y2": 6,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood Fishing Pole"
+   },
+   {
+    "name": "Master Bait",
+    "count": 30
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 3,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "fish",
+   "params": {
+    "x": 7,
+    "y": 0,
+    "max_seconds": 60,
+    "max_catches": 200
+   },
+   "timeout_s": 120,
+   "print_reply": true
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "result": {
+   "total": ">=1",
+   "poolTiles": ">=75"
+  }
+ },
+ "why": "instance 0 (2026-12-07): fish x=3950 y=1354 aimed into a narrow stretch and got 0 bites in 27 casts; a throw further out caught 14. Vanilla counts only the bobber row's run of water and the columns below it (Projectile.GetFishingPondState)"
+}

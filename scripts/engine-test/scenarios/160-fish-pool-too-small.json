@@ -1,0 +1,107 @@
+{
+ "name": "fish: a big cave pool (130 tiles) open to the air only through a 3-wide neck: vanilla counts ~21 at any throw, refused 'pool too small' instead of casting for nothing",
+ "anchor": {
+  "dx": 620
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -15,
+    "y1": -15,
+    "x2": 40,
+    "y2": 12,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 7,
+    "x2": 36,
+    "y2": 9,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 13,
+    "y2": 1,
+    "tile": "Stone"
+   },
+   {
+    "x1": 17,
+    "y1": 0,
+    "x2": 36,
+    "y2": 1,
+    "tile": "Stone"
+   },
+   {
+    "x1": -12,
+    "y1": 2,
+    "x2": 5,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 32,
+    "y1": 2,
+    "x2": 36,
+    "y2": 6,
+    "tile": "Stone"
+   },
+   {
+    "x1": 6,
+    "y1": 2,
+    "x2": 31,
+    "y2": 6,
+    "liquid": "water"
+   },
+   {
+    "x1": 14,
+    "y1": 0,
+    "x2": 16,
+    "y2": 1,
+    "liquid": "water"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -8,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Wood Fishing Pole"
+   },
+   {
+    "name": "Master Bait",
+    "count": 30
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 3,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "fish",
+   "params": {
+    "x": 15,
+    "y": 0,
+    "max_seconds": 60,
+    "max_catches": 200
+   },
+   "timeout_s": 120,
+   "print_reply": true,
+   "expect_error": "bad_params",
+   "expect_error_contains": [
+    "pool too small"
+   ]
+  }
+ ],
+ "expect": {
+  "alive": true
+ },
+ "why": "instance 0 (2026-12-07): fish x=3950 y=1354 aimed into a narrow stretch and got 0 bites in 27 casts; a throw further out caught 14. Vanilla counts only the bobber row's run of water and the columns below it (Projectile.GetFishingPondState)"
+}
