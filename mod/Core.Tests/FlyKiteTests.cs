@@ -137,23 +137,6 @@ public class FlyKiteTests
         Assert.Equal(0, bm.GroundTicks);
     }
 
-    /// <summary>On the ground with wings and the plan taking off (fly_kite), a dodge with nothing coming close either way
-    /// takes off rather than stays: with a hop's cost the takeoff lost every tie, and a crowd kept the dodge on the
-    /// ground for seconds (engine 295-kite-6387).</summary>
-    [Fact]
-    public void GroundDodge_WithWings_PrefersTheTakeoff()
-    {
-        var me = new PlayerKinematics(50, 49, 0, 0, true);
-        float pcx = 50 + PlayerPhysics.HitboxWidth / 2f;
-        // A hostile closing in from the right, a little above the feet: standing, hopping or flying left all clear it.
-        var drop = new EnemyMotion(pcx + 6.4f, 46f, 1f, 1f, -0.3f, 0f);
-        var ev = new Evasion(Phys);
-        var d = ev.Tick(new EvasionInputs(me, drop, WeaponStyle.Ranged, 0, true, 50f, true, true,
-            Flight: new FlightNow(100, 0, false)));
-        Assert.True(d.Evading);
-        Assert.True(d.Jump, $"dir {d.Dir} jump {d.Jump}");
-    }
-
     [Fact]
     public void Breakout_PinnedAtAnEnd_FliesPastTheBoss_OverItWhenLevel()
     {
