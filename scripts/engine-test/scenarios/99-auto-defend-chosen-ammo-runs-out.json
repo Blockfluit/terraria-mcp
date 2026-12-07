@@ -1,6 +1,6 @@
 {
- "name": "auto-defend with chosen Wooden Arrows: they run out -> the sword, never the Flaming Arrows",
- "why": "real game: Wooden Arrows ran out and auto-defend silently went on with Flaming Arrows (197 -> 40 in one trip)",
+ "name": "auto-defend with chosen Wooden Arrows: they run out -> the sword, never the Flaming Arrows (reserved)",
+ "why": "real game: Wooden Arrows ran out and auto-defend silently went on with Flaming Arrows (197 -> 40 in one trip) (since 2026-12-07 a run-out falls back to other UNRESERVED ammo of the class; Flaming Arrows in reserve_ammo keep the old stop/weapon fallback: 253-moon-lord-ammo-run-out-* cover the ammo fallback)",
  "anchor": {
   "dx": 640
  },
@@ -52,7 +52,9 @@
     "auto_defend": true,
     "weapon": "Platinum Bow",
     "ammo": "Wooden Arrow",
-    "reserve_ammo": []
+    "reserve_ammo": [
+     "Flaming Arrow"
+    ]
    },
    "wait": false
   },
@@ -91,7 +93,8 @@
    "params": {
     "weapon": "auto",
     "ammo": "auto",
-    "fallback_weapon": "auto"
+    "fallback_weapon": "auto",
+    "reserve_ammo": []
    },
    "wait": false
   }

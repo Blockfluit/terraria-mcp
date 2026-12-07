@@ -1,6 +1,6 @@
 {
- "name": "auto-defend chosen ammo runs out with fallback_weapon set: the fallback weapon, not the stronger sword or other arrows",
- "why": "set_reflexes fallback_weapon: the LLM picks what auto-defend fights with once its ammo is gone",
+ "name": "auto-defend chosen ammo runs out with fallback_weapon set: the fallback weapon, not the stronger sword or other arrows (reserved)",
+ "why": "set_reflexes fallback_weapon: the LLM picks what auto-defend fights with once its ammo is gone (since 2026-12-07 a run-out falls back to other UNRESERVED ammo of the class; Flaming Arrows in reserve_ammo keep the old stop/weapon fallback: 253-moon-lord-ammo-run-out-* cover the ammo fallback)",
  "anchor": {
   "dx": 640
  },
@@ -56,7 +56,9 @@
     "weapon": "Platinum Bow",
     "ammo": "Wooden Arrow",
     "fallback_weapon": "Wooden Sword",
-    "reserve_ammo": []
+    "reserve_ammo": [
+     "Flaming Arrow"
+    ]
    },
    "wait": false
   },
@@ -95,7 +97,8 @@
    "params": {
     "weapon": "auto",
     "ammo": "auto",
-    "fallback_weapon": "auto"
+    "fallback_weapon": "auto",
+    "reserve_ammo": []
    },
    "wait": false
   }
