@@ -319,7 +319,7 @@ public static class BossFacts
             + "(can't be hurt) with its own bolts, spheres and a thinner deathray",
         Tips: new[]
         {
-            "attack target \"boss\" (= its core): it shoots the open head eye first (that stops the Deathray), then a hand eye, then the core once it opens; the Deathray is dodged as a sweeping beam. Engine: Beetle armour + Frozen Turtle Shell + Cross Necklace + Charm of Myths, Vortex Beater + Chlorophyte Bullets, kite keep_distance 24, target_part hands_first on a long flat bridge won 3 of 3 (~5 min, ~6 Super Healing Potions); Shroomite died every time. See docs/bosses/moon-lord.md.",
+            "attack target \"boss\" (= its core): it shoots the open head eye first (that stops the Deathray), then a hand eye, then the core once it opens; the Deathray is dodged as a sweeping beam. Engine (no Honey, 2026-12-07): Beetle armour + Vortex Beater + Chlorophyte Bullets, Endurance + Ironskin + Regeneration + Swiftness + Well Fed, Heart Lantern + Campfire, one 200-wide platform row, kite keep_distance 24, target_part \"head\", heal_below 0.6 won 39 of 40 (~5 min, 3-5 Super Healing); without Endurance 11 of 20, with hands_first 4 of 20. Re-drink Endurance ~3.5 min in. See docs/bosses/moon-lord.md \"No Honey\".",
             "Drops Luminite, the Portal Gun and two of ten weapons (S.D.M.G., Celebration Mk2, Terrarian ...).",
         });
 
