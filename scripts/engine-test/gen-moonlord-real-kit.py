@@ -105,10 +105,43 @@ STRATEGY = [
     row("B1 b kite 24 head first", **B, target_part="head"),
     row("B2 b fly_kite 24", **B, strategy="fly_kite"),
 ]
+# Instance-0 kit (2026-12-07): the character's exact gear (Beetle Helmet/Shell/Leggings, Harpy Wings, Band of
+# Regeneration, Hermes Boots, Cross Necklace, Cloud in a Bottle) and only the buffs it can make (no Lifeforce, Wrath,
+# Rage); docs/bosses/moon-lord.md 'Instance-0 kit (2026-12-07)'. Two files so -i 2,3 runs them in parallel.
+REAL_BUFFS = [{"name": b, "seconds": 1200} for b in ("Ironskin", "Regeneration", "Swiftness", "Endurance", "Archery",
+                                                       "Well Fed", "Heart Lamp", "Cozy Fire")]
+K = dict(potions=SUPER, tile="Platforms", wear=BEETLE, **VB)
+CHARM = [w if not w.startswith("Band of Regeneration") else "Charm of Myths@Warding" for w in BEETLE]
+TURTLE_SHELL = [w if not w.startswith("Cloud in a Bottle") else "Frozen Turtle Shell@Warding" for w in BEETLE]
+KIT0 = [
+    row("K0 instance-0 kit + Honey", REAL_BUFFS + HONEY, **K),
+    row("K1 K0 without Honey", REAL_BUFFS, **K),
+    row("K2 K0 with Greater Healing only", REAL_BUFFS + HONEY, **K | {"potions": GREATER}),
+    row("K3 K0 with Charm of Myths (for the Band)", REAL_BUFFS + HONEY, **K | {"wear": CHARM}),
+    row("K4 K0 with Frozen Turtle Shell (for the Cloud)", REAL_BUFFS + HONEY, **K | {"wear": TURTLE_SHELL}),
+]
+# A real Honey pool (9 wide, 2 deep, sunk under the platform row at the start spot) instead of the fight-long buff: the
+# player starts in it (the dip before the Sigil) and gets Honey again only when the kite crosses it.
+POOL = floor("Platforms") + [{"x1": -4, "y1": 0, "x2": 4, "y2": 2, "clear": True},
+                             {"x1": -5, "y1": 3, "x2": 5, "y2": 3, "tile": "Stone"},
+                             {"x1": -5, "y1": 1, "x2": -5, "y2": 2, "tile": "Stone"},
+                             {"x1": 5, "y1": 1, "x2": 5, "y2": 2, "tile": "Stone"},
+                             {"x1": -4, "y1": 1, "x2": 4, "y2": 2, "liquid": "honey"}]
+KIT0_POOL = [
+    row("K5 K0 with a real Honey pool (no buff)", REAL_BUFFS, **K) | {"terrain": POOL},
+    row("K6 K5 with Greater Healing only", REAL_BUFFS, **K | {"potions": GREATER}) | {"terrain": POOL},
+    row("K7 K5 with Charm of Myths (for the Band)", REAL_BUFFS, **K | {"wear": CHARM}) | {"terrain": POOL},
+    row("K8 K5 with Frozen Turtle Shell (for the Cloud)", REAL_BUFFS, **K | {"wear": TURTLE_SHELL}) | {"terrain": POOL},
+    row("K9 K5 + Lifeforce", REAL_BUFFS + [{"name": "Lifeforce", "seconds": 1200}], **K) | {"terrain": POOL},
+    row("K10 K7 + Frozen Turtle Shell (for the Cloud)", REAL_BUFFS,
+        **K | {"wear": [w if not w.startswith("Cloud in a Bottle") else "Frozen Turtle Shell@Warding" for w in CHARM]}) | {"terrain": POOL},
+]
 only = os.environ.get("ML_ONLY")
 if only:
     ROWS = [v for v in ROWS if v["label"] in only.split("|")]
     STRATEGY = [v for v in STRATEGY if v["label"] in only.split("|")] or STRATEGY
+    KIT0 = [v for v in KIT0 if v["label"] in only.split("|")] or KIT0
+    KIT0_POOL = [v for v in KIT0_POOL if v["label"] in only.split("|")] or KIT0_POOL
 
 BASE_SETUP = {"clear_hostiles": True, "clear_items": True, "lunar_event": False, "x": 0, "y": -1,
               "clear_inventory": True, "items": GUNS + REAL_POTIONS, "life_max": 500, "life": 500, "clear_buffs": True,
@@ -156,8 +189,18 @@ strategy = moon | {"name": "Moon Lord, strategy at fixed gear (e3 / b kits), 400
                    "why": "Is it only gear? The attack call varied at a fixed kit; docs/bosses/moon-lord.md "
                           "'Strategy at fixed gear (2026-12)'.",
                    "benchmark": moon["benchmark"] | {"variants": STRATEGY}}
+def kit0(part, variants):
+    return moon | {"name": f"Moon Lord, instance-0 kit 2026-12-07 ({part}), 400-wide platform floor, instance 0's window",
+                   "why": "The real character's exact gear and buffs; docs/bosses/moon-lord.md 'Instance-0 kit (2026-12-07)'.",
+                   "benchmark": moon["benchmark"] | {"variants": variants}}
+
+
 for name, sc in (("221-moon-lord-real-kit.json", moon), ("221-pillar-fragment-drop.json", drop),
-                 ("223-moon-lord-strategy.json", strategy)):
+                 ("223-moon-lord-strategy.json", strategy),
+                 ("249-moon-lord-instance0-kit-a.json", kit0("a", KIT0[0::2])),
+                 ("249-moon-lord-instance0-kit-b.json", kit0("b", KIT0[1::2])),
+                 ("249-moon-lord-instance0-kit-pool.json", kit0("Honey pool", KIT0_POOL[:2])),
+                 ("249-moon-lord-instance0-kit-pool-upgrades.json", kit0("Honey pool, upgrades", KIT0_POOL[2:]))):
     with open(os.path.join(out, name), "w") as f:
         json.dump(sc, f, indent=1)
         f.write("\n")
