@@ -66,9 +66,11 @@ public class ChasmPocketTests(ITestOutputHelper output)
     [InlineData(5652, 742, false)]
     [InlineData(5645, 723, true)]
     [InlineData(5648, 725, true)]
+    [InlineData(5659, 729, false)]
     public void SimWalk(int sx, int sy, bool block)
     {
         var g = Grid();
+        g.Set(28, 19, new TileInfo(TileKind.Water));
         var phys = PlayerPhysics.Vanilla with { Flight = Kit };
         var profile = JumpModel.Apply(new MovementProfile(PickPower: 210, BuildItemCount: 200, BuildPlatformCount: 60), phys);
         var sim = new MiniPhysics(g, P(sx, sy)) { Platforms = 60, Blocks = 200, PickPower = 210, Flight = Kit };
