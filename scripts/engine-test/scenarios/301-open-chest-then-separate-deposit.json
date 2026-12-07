@@ -1,0 +1,141 @@
+{
+ "name": "open_chest, then chest_withdraw / chest_deposit as separate calls: still open after a pause; after the game closed it (player moved out of reach) it is reopened from within reach, and refused with the reason from out of reach",
+ "why": "instance 0 2026-12-07: chest_deposit / chest_withdraw sent as separate calls after a separate open_chest failed 'no chest is open'; only one run_plan move_to+open_chest+deposit+close_chest worked; cause: auto-defend (Ghost, Green Slime) moved the player out of reach between the calls and vanilla closed the chest: chest_deposit/withdraw now reopen open_chest's chest from within reach",
+ "anchor": {
+  "dx": 640
+ },
+ "terrain": [
+  {
+   "x1": -40,
+   "y1": -20,
+   "x2": 30,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -40,
+   "y1": 0,
+   "x2": 30,
+   "y2": 4,
+   "tile": "Stone"
+  },
+  {
+   "x1": 5,
+   "y1": -1,
+   "tile": "Containers",
+   "style": 0
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -22,
+  "y": -1,
+  "clear_inventory": true,
+  "wear": [
+   "Hermes Boots"
+  ],
+  "items": [
+   {
+    "name": "Copper Pickaxe"
+   },
+   {
+    "name": "Wood",
+    "count": 20
+   }
+  ],
+  "life": 200,
+  "time": "noon",
+  "god": true
+ },
+ "settle_s": 1,
+ "steps": [
+  {
+   "method": "open_chest",
+   "params": {
+    "x": 5,
+    "y": -1
+   },
+   "timeout_s": 30
+  },
+  {
+   "method": "chest_withdraw",
+   "params": {
+    "all": true
+   }
+  },
+  {
+   "await": "time",
+   "timeout_s": 3
+  },
+  {
+   "method": "chest_deposit",
+   "params": {
+    "item": "Wood",
+    "count": 5
+   },
+   "expect_reply": {
+    "moved.length": 1
+   }
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "x": -20,
+    "y": -1
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 1
+  },
+  {
+   "method": "chest_deposit",
+   "params": {
+    "item": "Wood",
+    "count": 5
+   },
+   "expect_error": "bad_params",
+   "expect_error_contains": "moved out of reach"
+  },
+  {
+   "method": "dev_setup",
+   "params": {
+    "x": 3,
+    "y": -1
+   },
+   "wait": false
+  },
+  {
+   "await": "time",
+   "timeout_s": 1
+  },
+  {
+   "method": "chest_withdraw",
+   "params": {
+    "item": "Wood"
+   },
+   "expect_reply": {
+    "moved.length": 1
+   }
+  },
+  {
+   "method": "close_chest",
+   "params": {}
+  },
+  {
+   "method": "chest_deposit",
+   "params": {
+    "item": "Wood",
+    "count": 1
+   },
+   "expect_error": "bad_params",
+   "expect_error_contains": "no chest is open"
+  }
+ ],
+ "expect": {
+  "alive": true
+ }
+}
