@@ -542,6 +542,12 @@ Regression (1 run each): Nebula L1 36 shield kills (doc after: 22), Solar L1 18 
 The shaft under the pillar works because Storm Divers fire only within 45° of level and goop needs a clear line: from
 the bottom of a vertical shaft only the pillar (straight up) is in view, and the pillar sees the player (no lightning).
 
+**Shield down, attack started far away:** the kite never pathfinds; instance 0 stood "stuck: no progress for 20 s"
+100+ tiles from the Vortex Pillar. Now with the shield down too the attack walks in (pathfinding move_to, passing fire)
+while the pillar is over 110 tiles away, to 45 (`PillarRules.Approach`, `DownApproachStopTiles`). Engine, 6 lives each:
+start 320 tiles out, shield down: 26% of the pillar a life (15-38%), none stuck; 225 walk-in from 330 tiles (now the
+walk, then the fight): 20% a life (7-30%), as before (20-24%).
+
 ### Walking to a pillar: passing fire, and an attack started far away (2026-12-07)
 
 Real play (Nebula, Hallowed Repeater + Unholy Arrows, ~1300 tiles of Jungle surface from the bed): "move_to: 117 hits
