@@ -43,6 +43,11 @@ public static class ChestAccess
     /// <summary>True if the inventory was closed when we opened the chest (so closing the chest closes it again).</summary>
     private static bool _openedInventory;
 
+    /// <summary>The container <see cref="Open"/> last opened, until <see cref="Close"/> (close_chest, another task, the
+    /// user taking control). Vanilla closing it on its own (the player moved out of reach) leaves it set, so
+    /// <see cref="Reopen"/> can open it again from within reach.</summary>
+    private static ContainerRef? _lastOpened;
+
     public static bool IsOpen(Player p) => p.chest != -1;
 
     /// <summary>The container whose tile is at (x,y), or null if it isn't one vanilla (or a mod) can open.</summary>
@@ -234,7 +239,8 @@ public static class ChestAccess
         if (Refusal(p, c) is { } why) return why;
         if ((c.Kind is ContainerKind.Chest or ContainerKind.Modded) && Chest.IsLocked(c.X, c.Y) && Unlock(p, c) is { } lockWhy)
             return lockWhy;
-        if (IsOpenContainer(p, c)) return null;
+        if (IsOpenContainer(p, c)) { _lastOpened = c; return null; }
+        _lastOpened = c;
         bool invWasOpen = Main.playerInventory || p.chest != -1;
 
         if (c.Kind == ContainerKind.Modded)
@@ -302,6 +308,7 @@ public static class ChestAccess
     /// opened it). Returns false if none was open.</summary>
     public static bool Close(Player p)
     {
+        _lastOpened = null;
         if (p.chest == -1)
         {
             // Vanilla already closed it (walked out of reach): still close the inventory we opened with it.
@@ -315,6 +322,35 @@ public static class ChestAccess
         _openedInventory = false;
         Recipe.FindRecipes();
         return true;
+    }
+
+    /// <summary>
+    /// No container is open but open_chest's still is the last one opened (vanilla closed it: auto-defend or a knockback
+    /// moved the player out of reach between calls; seen in play: chest_deposit sent after a separate open_chest failed
+    /// "no chest is open" while the player stood at the chest again): open it again like a right-click when it is in
+    /// reach now, and return its items. Null with <paramref name="why"/> otherwise.
+    /// </summary>
+    public static Item[]? Reopen(Player p, out string why)
+    {
+        why = "no chest is open (use open_chest first)";
+        if (_lastOpened is not { } c || p.chest != -1) return null;
+        if (Resolve(c.X, c.Y) is not { } now || now.Type != c.Type || now.X != c.X || now.Y != c.Y)
+        {
+            _lastOpened = null;
+            return null;
+        }
+        if (ClickTile(p, c) is not { } click)
+        {
+            why = $"the {NameOf(c)} at ({c.X},{c.Y}) was closed by the game: the player moved out of reach (at " +
+                  $"({(int)(p.Center.X / 16f)},{(int)(p.Center.Y / 16f)})); open_chest again";
+            return null;
+        }
+        if (Open(p, c, click.X, click.Y) is { } error)
+        {
+            why = error;
+            return null;
+        }
+        return OpenItems(p);
     }
 
     /// <summary>The open container's item array (chest or one of the banks), or null.</summary>

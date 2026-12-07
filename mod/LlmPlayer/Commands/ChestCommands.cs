@@ -135,7 +135,7 @@ public static class ChestCommands
     private static object Transfer(JsonElement p, bool deposit)
     {
         var pl = Main.LocalPlayer;
-        var items = ChestAccess.OpenItems(pl) ?? throw new CommandError(ErrorCodes.BadParams, "no chest is open (use open_chest first)");
+        var items = ChestAccess.OpenItems(pl) ?? ChestAccess.Reopen(pl, out string why) ?? throw new CommandError(ErrorCodes.BadParams, why);
         bool all = Params.Bool(p, "all", false), quick = deposit && Params.Bool(p, "quick_stack", false);
         // items: [...]: several items in one call, each a name (all of it) or {name, count} (seen in play: a run_plan
         // step listed them and was refused; depositing a haul took one call per item).

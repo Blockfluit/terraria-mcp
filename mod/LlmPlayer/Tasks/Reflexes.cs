@@ -292,7 +292,9 @@ public static partial class Reflexes
         _lastTask = task;
         bool startWet = headWet && (newTask || task == null);
         bool airAhead;
-        using (Observe.Perf.Measure("reflex.air_ahead")) airAhead = headWet && task != null && !Arbiter.Surfacing && AirAhead(p);
+        // Only while the task really walks its path: paused by a fight it goes nowhere (seen in the engine, 300-hallow-mimic-pit:
+        // explore_caves paused by auto-defend at a pool's floor, its path "reached air", surfacing never fired, drowned to 30 %).
+        using (Observe.Perf.Measure("reflex.air_ahead")) airAhead = headWet && task != null && !Arbiter.Surfacing && !Arbiter.Defending && AirAhead(p);
         BurnDecision burn;
         using (Observe.Perf.Measure("reflex.burn")) burn = BurnDecide(p, task);
         var d = Arbiter.Tick(new ReflexInputs(phase, cfg.AutoDefend, engaged, p.dead ? 0 : p.statLife, p.statLifeMax2,
@@ -300,7 +302,8 @@ public static partial class Reflexes
             low && p.QuickHeal_GetItemToUse() != null, UsingItem: p.itemAnimation > 0 || p.itemTime > 0,
             HeadInLiquid: headWet, Breath: p.breath, BreathMax: p.breathMax, WaterBreathing: CanBreatheInLiquid(p),
             Trapped: trapped, Escaping: _escape != null || _escapeDig != null, StartWet: startWet,
-            Standing: p.velocity.Y == 0f, Burn: burn.Own, Emergency: _emergencyUse != null, UrgentOnly: task is UseItemTask, NoTask: task is null or WaitTask, AirAhead: airAhead)); // waiting in the water: nobody else wants the controls
+            Standing: p.velocity.Y == 0f, Burn: burn.Own, Emergency: _emergencyUse != null, UrgentOnly: task is UseItemTask, NoTask: task is null or WaitTask, AirAhead: airAhead, // NoTask: waiting in the water, nobody else wants the controls
+            HitInLiquid: headWet && CombatKit.TicksSinceContactHurt <= 1));
 
         if (d.QuickHeal) QuickHeal(p);
         else LogHealSkip(p, low, healAt);
@@ -584,7 +587,7 @@ public static partial class Reflexes
         var task = TaskHost.Runner.CurrentTask;
         string what = SiegeWatch.Summary(hits);
         int tx = (int)x, ty = (int)y - 1;
-        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "siege", Hits = hits.Count, Sources = what, X = tx, Y = ty, Paused = task?.Name });
+        BridgeSystem.Emit(EventNames.Reflex, new { Kind = "siege", Hits = hits.Count, Sources = what, X = tx, Y = ty, Paused = task?.Name, SinceLanded = CombatKit.TicksSinceHitNpc });
         string hint = p.ZoneUnderworldHeight
             ? "in the Underworld: at a shaft's end on the cavern roof go down now (explore down hangs a rope through the roof and stops above lava) (shelter {mode: \"box\"} only to heal up: nothing can be shot from inside the rock); elsewhere move where auto-defend can see them (docs: underworld-arrival playbook)"
             : "light the area, fight from where you can see them, or leave this spot";

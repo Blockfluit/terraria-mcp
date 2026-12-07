@@ -35,12 +35,16 @@ public enum TaskPhase { Idle, Defendable, Busy }
 /// <param name="AirAhead">The task's own path reaches air within what the breath left covers
 /// (<see cref="Nav.BreathMath.CoversAhead"/>): surfacing doesn't start (neither at a task start nor trapped nor low), the
 /// task swims on.</param>
+/// <param name="HitInLiquid">The head is in liquid and an NPC hurt the player by contact just now: get out to air at
+/// once, whatever the breath (surfacing fires back on the way). Seen in play (instance 0, 2026-12-07): a Hallowed Mimic
+/// pinned the player in a pool's corner under a rock lip; auto-defend fought on from the bottom (slow, every dodge
+/// still hit) while the breath ran down, surfacing came at 45 % "no way to swim up", and the Mimic killed it.</param>
 public readonly record struct ReflexInputs(
     TaskPhase Task, bool AutoDefend, bool ThreatInReach, int Life, int LifeMax, float HealThreshold, bool PotionSick,
     bool HasHealingPotion, bool UsingItem = false,
     bool HeadInLiquid = false, int Breath = 0, int BreathMax = 0, bool WaterBreathing = false, bool Trapped = false,
     bool Escaping = false, bool StartWet = false, bool Standing = true, bool Burn = false, bool Emergency = false,
-    bool UrgentOnly = false, bool NoTask = false, bool AirAhead = false);
+    bool UrgentOnly = false, bool NoTask = false, bool AirAhead = false, bool HitInLiquid = false);
 
 /// <param name="QuickHeal">Call Player.QuickHeal this tick (uses no controls).</param>
 /// <param name="Defend">Auto-defend owns the controls this tick: the task is not ticked (paused, not cancelled).</param>
@@ -155,8 +159,9 @@ public sealed class ReflexArbiter
         bool relaxed = Relaxed && !i.NoTask;
         float startBelow = urgentOnly ? UrgentBelow : relaxed ? (i.Trapped ? RelaxedTrappedBelow : SurfaceBelow)
             : i.Trapped ? TrappedSurfaceBelow : SurfaceBelow;
-        if (!Surfacing && canDrown && i.HeadInLiquid && !i.AirAhead
-            && ((i.StartWet && !relaxed && !urgentOnly) || i.Breath < startBelow * i.BreathMax))
+        if (!Surfacing && canDrown && i.HeadInLiquid
+            && ((i.HitInLiquid && !urgentOnly)
+                || (!i.AirAhead && ((i.StartWet && !relaxed && !urgentOnly) || i.Breath < startBelow * i.BreathMax))))
         {
             Surfacing = surfaceStarted = true;
             _breathBackTicks = _fullBreathTicks = 0;
