@@ -630,10 +630,22 @@ public sealed class BossMovement
         _wall.Reset();
         _fly.Reset();
         _breakout.Reset();
+        _groundTicks = 0;
         _jumperDodging = false;
         _groundY = float.NaN;
         _recovering = false;
     }
+
+    /// <summary>fly_kite: ticks on the ground in a row (taking off).</summary>
+    public int GroundTicks => _groundTicks;
+    private int _groundTicks;
+
+    /// <summary>fly_kite on the ground longer than this is stuck taking off (seen in instance 0: 300 s of it).</summary>
+    public const int TakeoffStuckTicks = 180, TakeoffRetryTicks = 180, TakeoffTryTicks = 30;
+
+    /// <summary>fly_kite failed to take off for <see cref="TakeoffStuckTicks"/>: it kites on the ground (the plain kite
+    /// with its hops), trying the takeoff again for <see cref="TakeoffTryTicks"/> every <see cref="TakeoffRetryTicks"/>.</summary>
+    public bool TakeoffStuck => _groundTicks > TakeoffStuckTicks && (_groundTicks - TakeoffStuckTicks) % TakeoffRetryTicks >= TakeoffTryTicks;
 
     /// <summary>fly_kite's height plan (for progress).</summary>
     public FlyKite Fly => _fly;
@@ -661,7 +673,11 @@ public sealed class BossMovement
         bool canL = leftOk && (safeL || airFree), canR = rightOk && (safeR || airFree);
         if (i.Wall) return WallTick(i, me, pcx, dist, leftOk, rightOk, safeL, safeR);
         if (flight is { } fl && i.Strategy == AttackStrategy.FlyKite && !JumperDodge.IsJumper(b))
-            return FlyTick(i, me, stand, fl, dx, dist, leftOk, rightOk, safeL, safeR);
+        {
+            _groundTicks = me.OnGround ? _groundTicks + 1 : 0;
+            if (!TakeoffStuck) return FlyTick(i, me, stand, fl, dx, dist, leftOk, rightOk, safeL, safeR);
+        }
+        else _groundTicks = 0;
         bool kites = i.Strategy is AttackStrategy.Kite or AttackStrategy.FleeAndShoot or AttackStrategy.FlyKite
                      || (i.Strategy == AttackStrategy.Auto && i.Style == WeaponStyle.Ranged);
         int kiterDir = kites ? _kiter.Plan(stand.X, i.Arena, b.CX - pcx, canL, canR) : 0;

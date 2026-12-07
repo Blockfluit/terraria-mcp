@@ -1383,6 +1383,7 @@ const TOOLS: ToolDef[] = [
       "strategy: auto (melee closes in, ranged keeps 8-15 tiles), kite (ranged: keep keep_distance tiles, default 12, and keep running along the ground/arena), hit_and_run (melee: step in, swing, back off), hold (stand your ground; " +
       "only dodging moves you), flee_and_shoot (ranged: keep moving away, shooting backwards), fly_kite (ranged + wings, boss fights: kite in the air at keep_distance, hovering 7-13 tiles above the ground, dropping to a floor to refill the wings; " +
       "dodges fly up/down too and anticipate the Twins' dashes; " +
+      "on the ground over 3 s (the takeoff fails) it kites on the ground, retrying the takeoff every 3 s, and progress says STUCK; " +
       "without wings it runs as kite). Dodging predicted contact is always on; " +
       "with wings or rocket boots the dodges also fly. " +
       'Fight hostile enemies: closes in for melee or keeps its distance for ranged/magic (per strategy), and does not trade hits — when an enemy is about to touch you (from its hitbox and velocity) it backs off or jumps, never into a hole or lava, ' +

@@ -518,7 +518,10 @@ public sealed class Evasion
                 var f = Forecast(i, m, horizon);
                 // In the air with flight every vertical choice is free; the plan's is preferred.
                 bool planV = flies && !i.Me.OnGround && (v == 3 ? i.PlanHover : v == 1 ? i.PlanJump && !i.PlanHover : !i.PlanJump && !i.PlanHover);
-                double vCost = flies && !i.Me.OnGround ? (planV ? -0.3 : 0) : v != 0 ? verticalCost : 0;
+                // On the ground with flight and a plan to take off (fly_kite): the takeoff is the plan's choice too; with a
+                // hop's cost it lost every tie to standing, and a crowd kept the dodge on the ground (engine: 2-4 s at a time).
+                bool takeoff = flies && i.Me.OnGround && v == 1 && i.PlanJump && !i.PlanHover;
+                double vCost = flies && !i.Me.OnGround ? (planV ? -0.3 : 0) : takeoff ? -0.3 : v != 0 ? verticalCost : 0;
                 bool lowHop = v == 1 && lowCeiling;
                 if (lowHop) vCost = LowCeilingHopCost;
                 double score = f.Contact
