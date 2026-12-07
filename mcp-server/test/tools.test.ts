@@ -534,7 +534,7 @@ describe("registerTools", () => {
     expect((await call(client, "set_reflexes", { fallback_weapon: 4 })).isError).toBeFalsy();
     expect(conn.calls.map((c) => c.params)).toEqual([{ ammo: "Wooden Arrow", fallback_weapon: "Copper Broadsword" }, { fallback_weapon: 4 }]);
     const tool = (await client.listTools()).tools.find((t) => t.name === "set_reflexes")!;
-    for (const word of ["ONLY ammo it fires", "ran out, using", "ammo_low", "autoDefend"]) expect(tool.description).toContain(word);
+    for (const word of ["only ammo it fires while some is left", "ran out, firing Musket Ball", "ran out, using", "ammo_low", "autoDefend"]) expect(tool.description).toContain(word);
   });
 
   it("dig_shaft forwards ignore_junk and describes the full-inventory pause", async () => {
