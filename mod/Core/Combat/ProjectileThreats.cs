@@ -80,6 +80,12 @@ public static class ProjectileThreats
         var picked = new List<(float T, EnemyMotion M)>();
         foreach (var p in projectiles)
         {
+            // A shot not fired yet (a Storm Diver's charge): it counts once it fires within the horizon.
+            if (p.Lunge is { } lg)
+            {
+                if (lg.At <= HorizonTicks) picked.Add((lg.At, p));
+                continue;
+            }
             float reach = MissTiles + MathF.Max(p.HalfW, p.HalfH);
             var (t, miss) = ClosestApproach(p, playerCx, playerCy, floorBottom);
             if ((t > HorizonTicks || miss > reach) && (playerVx != 0f || playerVy != 0f))

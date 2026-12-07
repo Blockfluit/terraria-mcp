@@ -401,11 +401,31 @@ public static class CombatKit
             // The Evolution Beast's Nebula Sphere homes on the player (AI 107: 5 px/tick, inertia 10): forecast as a straight
             // shot, every sidestep looked clear while it turned after the player.
             float homing = pr.type == ProjectileID.NebulaSphere ? 5f / 16f : 0f;
-            shots.Add(new EnemyMotion(pr.Center.X / 16f, pr.Center.Y / 16f, pr.width / 32f, pr.height / 32f,
+            float cy = pr.Center.Y / 16f;
+            // The Alien Queen's goop falls only after 15 ticks and is aimed with the fall in: forecast its whole arc.
+            if (pr.type == ProjectileID.VortexAcid) (cy, vy, g) = PillarRules.GoopForecast(pr.ai[0], cy, vy);
+            shots.Add(new EnemyMotion(pr.Center.X / 16f, cy, pr.width / 32f, pr.height / 32f,
                 vx, vy, ball || homing > 0f ? (ball ? 0.2f / 16f : 0f) : g, MaxFall: 1f, GroundFriction: ball ? 0.97f : 0f,
                 Growth: homing > 0f ? 1f : growth, Bounce: ball ? 0.9f : 0f, Homing: homing));
         }
+        shots.AddRange(ChargingLasers(p, screen));
         return shots;
+    }
+
+    /// <summary>The volleys visible Storm Divers are charging (<see cref="PillarRules.StormDiverFireIn"/>), as shots that fly
+    /// at the player when they fire (a <see cref="Lunge"/> from the muzzle; half a tile wide: the 4 lasers spread ±5°).
+    /// The charge is the Diver levelling its rifle at the player in a clear line, what the player sees.</summary>
+    public static IEnumerable<EnemyMotion> ChargingLasers(Player p, ScreenRect screen)
+    {
+        foreach (var n in Main.npc)
+        {
+            if (!n.active || n.type != NPCID.VortexRifleman || !Visibility.IsEntityVisible(n, screen, p)) continue;
+            var o = p.Center - n.Center;
+            if (PillarRules.StormDiverFireIn(n.ai[3], o.X, o.Y, Collision.CanHitLine(n.Center, 0, 0, p.Center, 0, 0)) is not { } at) continue;
+            var (mx, my) = PillarRules.StormDiverMuzzle(o.X < 0f ? -1 : 1);
+            yield return new EnemyMotion(n.Center.X / 16f + mx, n.Center.Y / 16f + my, 0.5f, 0.5f, n.velocity.X / 16f, n.velocity.Y / 16f,
+                Lunge: PillarRules.StormDiverLaser(at));
+        }
     }
 
     /// <summary>The player is in a Celestial Pillar's zone (the game's tower-zone flags: its coloured sky).</summary>

@@ -169,4 +169,45 @@ public class PillarTests
         Assert.True(rx < 0f);
         Assert.Equal(-0.2f, ry / MathF.Abs(rx), 3);                // the lob: 0.2 × dx higher
     }
+
+    [Fact]
+    public void GoopForecastMatchesStraightThenFallingPath()
+    {
+        // A goop 5 ticks old (ai[0] = 5): 10 more straight ticks, then 0.1 px/tick² (game order: velocity, then move).
+        float y = 0f, vy = -3f / 16f;
+        var (fy, fvy, g) = PillarRules.GoopForecast(5f, y, vy);
+        for (int t = 1; t <= 60; t++)
+        {
+            if (t > 10) vy += 0.1f / 16f;
+            y += vy;
+            fvy += g;
+            fy += fvy;
+            if (t >= 10) Assert.InRange(fy - y, -0.1f, 0.1f);
+        }
+        // Old enough to fall already: no shift.
+        Assert.Equal((2f, 0.5f, 0.1f / 16f), PillarRules.GoopForecast(15f, 2f, 0.5f));
+    }
+
+    [Fact]
+    public void StormDiverFiresWhenTheChargeEnds()
+    {
+        Assert.Equal(10, PillarRules.StormDiverFireIn(20f, 300f, -100f, true));
+        Assert.Null(PillarRules.StormDiverFireIn(20f, 100f, -300f, true));   // over 45° above: no aim
+        Assert.Null(PillarRules.StormDiverFireIn(20f, 300f, 0f, false));     // no clear line
+        Assert.Null(PillarRules.StormDiverFireIn(20f, 900f, 0f, true));      // beyond 800 px
+        Assert.Null(PillarRules.StormDiverFireIn(-100f, 300f, 0f, true));    // cooling down
+        // The laser flies at the player's centre at 30 px/tick.
+        var (vx, vy) = PillarRules.StormDiverLaser(5).Aim(0f, 0f, 10f, -PlayerPhysics.HitboxHeightPx / 32f);
+        Assert.Equal(30f / 16f, vx, 3);
+        Assert.Equal(0f, vy, 3);
+    }
+
+    [Fact]
+    public void ChargingLaserCountsAsIncomingWithinTheHorizon()
+    {
+        var soon = new EnemyMotion(20f, 0f, 0.5f, 0.5f, 0f, 0f, Lunge: PillarRules.StormDiverLaser(8));
+        var late = soon with { Lunge = PillarRules.StormDiverLaser(ProjectileThreats.HorizonTicks + 1) };
+        Assert.Single(ProjectileThreats.Select(new[] { soon, late }, 0f, 0f));
+    }
 }
+

@@ -1,3 +1,5 @@
+using LlmPlayer.Core.Nav;
+
 namespace LlmPlayer.Core.Combat;
 
 /// <summary>The four Celestial Pillars of the Lunar Events.</summary>
@@ -149,6 +151,34 @@ public static class PillarRules
                                     && (!e.Stray || e.Dist <= StrayTiles)).ToList();
         var shooter = ok.Where(e => e.Shooter).OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
         return shooter ?? ok.OrderBy(e => e.Dist).Select(e => (int?)e.Id).FirstOrDefault();
+    }
+
+    /// <summary>Ticks until a Storm Diver (425) fires its 4 Vortex Lasers, null = not charging. 1.4.4 AI_003: ai[3] counts
+    /// up by 1 a tick while the player is within 800 px (centres), at most 45° above or below it (|dy| ≤ |dx|) and in a
+    /// clear line, down by 1 otherwise (clamped 0..30); at 30 it fires and cools down (ai[3] = -150). So a charging Diver
+    /// fires in 30 - ai[3] ticks if the aim holds: the dodge can start before the lasers (30 px/tick, ~10 ticks from 20
+    /// tiles: too fast to dodge once seen; engine: 60-70% of the damage at the Vortex Pillar).</summary>
+    public static int? StormDiverFireIn(float ai3, float dxPx, float dyPx, bool clearLine) =>
+        ai3 >= 0f && ai3 < 30f && clearLine && MathF.Abs(dyPx) <= MathF.Abs(dxPx) && dxPx * dxPx + dyPx * dyPx < 800f * 800f
+            ? Math.Max(1, (int)MathF.Ceiling(30f - ai3)) : null;
+
+    /// <summary>The lasers' flight: 10 px an update × 3 updates = 30 px/tick at the player's centre (their lead, a quarter
+    /// of the player's speed, is left out).</summary>
+    public static Lunge StormDiverLaser(int at) => new(at, 30f / 16f, -PlayerPhysics.HitboxHeightPx / 32f);
+
+    /// <summary>The muzzle: 30 px in front of the Diver's centre (toward the player), 2 px lower (tiles from its centre).</summary>
+    public static (float DX, float DY) StormDiverMuzzle(int dir) => (dir * 30f / 16f, 2f / 16f);
+
+    /// <summary>Alien Goop (projectile 581, the Alien Queen's shot; 1.4.4 AI_001): flies straight for 15 ticks (ai[0]
+    /// counting), then falls at 0.1 px/tick². The Queen aims it with that drop already in (Utils.FactorAcceleration), so a
+    /// straight forecast passes over the player's head until the fall shows. Forecast from a virtual launch k = 15 - ai[0]
+    /// ticks back that falls from tick 0: same path from tick k on (within 0.5·g·k² ≤ 11 px before). Returns the centre's
+    /// y, the vertical speed and the gravity to forecast with (tiles, tiles/tick, tiles/tick²).</summary>
+    public static (float CY, float VY, float Gravity) GoopForecast(float ai0, float cy, float vy)
+    {
+        const float g = 0.1f / 16f;
+        float k = Math.Clamp(15f - ai0, 0f, 15f);
+        return (cy + 0.5f * g * k * k, vy - g * k, g);
     }
 
     /// <summary>May auto-defend pause a walk (move_to) to fight? Not with defend false, and not inside a pillar's zone
