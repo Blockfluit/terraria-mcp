@@ -168,6 +168,13 @@ NOHONEY = [
     n("N9 N0 kite 32", keep_distance=32),
     n("N10 N0 head first", target_part="head"),
     n("N11 N0 flee_and_shoot", strategy="flee_and_shoot"),
+    n("N15 N1 + Endurance", wear=CHARM, buffs=NB + [{"name": "Endurance", "seconds": 1200}]),
+    n("N16 N2 + Endurance", wear=TURTLE_SHELL, buffs=NB + [{"name": "Endurance", "seconds": 1200}]),
+    n("N17 N1 head first", wear=CHARM, target_part="head"),
+    n("N18 N4 head first", buffs=NB + [{"name": "Endurance", "seconds": 1200}], target_part="head"),
+    n("N19 N18 heal_below 0.7", buffs=NB + [{"name": "Endurance", "seconds": 1200}], target_part="head", heal_below=0.7),
+    # Endurance lasts 4 min: drunk ~15 s before the Sigil's countdown ends, it runs out ~225 s into the fight.
+    n("N20 N18, Endurance runs out at 225 s (not re-drunk)", buffs=NB + [{"name": "Endurance", "seconds": 225}], target_part="head"),
     n("N13 N0 heal_below 0.7", heal_below=0.7),
     n("N14 N0 heal_below 0.8", heal_below=0.8),
     # Vanilla spawns nothing within 281 tiles of the Moon Lord's Core: spawns only matter before the summon.

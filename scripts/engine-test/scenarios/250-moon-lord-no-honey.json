@@ -1442,6 +1442,673 @@
     ]
    },
    {
+    "label": "N15 N1 + Endurance",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 53
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 19
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Charm of Myths@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet",
+     "arena": {
+      "x1": -95,
+      "x2": 95
+     }
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
+    "label": "N16 N2 + Endurance",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 53
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 19
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Frozen Turtle Shell@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet",
+     "arena": {
+      "x1": -95,
+      "x2": 95
+     }
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
+    "label": "N17 N1 head first",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 53
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 19
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Charm of Myths@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet",
+     "arena": {
+      "x1": -95,
+      "x2": 95
+     },
+     "target_part": "head"
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
+    "label": "N18 N4 head first",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 53
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 19
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet",
+     "arena": {
+      "x1": -95,
+      "x2": 95
+     },
+     "target_part": "head"
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
+    "label": "N19 N18 heal_below 0.7",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 53
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 19
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet",
+     "arena": {
+      "x1": -95,
+      "x2": 95
+     },
+     "target_part": "head",
+     "heal_below": 0.7
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
+    "label": "N20 N18, Endurance runs out at 225 s (not re-drunk)",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 225
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 53
+      },
+      {
+       "name": "Super Healing Potion",
+       "count": 19
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Band of Regeneration@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet",
+     "arena": {
+      "x1": -95,
+      "x2": 95
+     },
+     "target_part": "head"
+    },
+    "terrain": [
+     {
+      "x1": -210,
+      "y1": -90,
+      "x2": 210,
+      "y2": 16,
+      "clear": true
+     },
+     {
+      "x1": -210,
+      "y1": 13,
+      "x2": 210,
+      "y2": 15,
+      "tile": "Pearlstone"
+     },
+     {
+      "x1": -100,
+      "y1": 0,
+      "x2": 99,
+      "y2": 0,
+      "tile": "Platforms"
+     }
+    ]
+   },
+   {
     "label": "N13 N0 heal_below 0.7",
     "setup": {
      "buffs": [

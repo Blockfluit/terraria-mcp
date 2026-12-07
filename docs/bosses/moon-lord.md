@@ -5,7 +5,8 @@ instance 3 (a throwaway world copy, drawing off, max time scale) with `scripts/e
 a 600-wide stone sky bridge in the open sky, built from scratch, Moon Lord summoned with `dev_setup boss "Moon Lord"`
 (the Celestial Sigil's call, `WorldGen.StartImpendingDoom`: the 12 s countdown, then it appears over the player).
 
-**Next fight in instance 0: see [Instance-0 kit (2026-12-07)](#instance-0-kit-2026-12-07)** (the character's exact gear
+**Next fight in instance 0: see [No Honey (2026-12-07)](#no-honey-2026-12-07)** (no honey found: Endurance + head
+first, the real 200-wide arena) and [Instance-0 kit (2026-12-07)](#instance-0-kit-2026-12-07) (the character's exact gear
 and buffs). Older: [Real kit (2026-12)](#real-kit-2026-12) (Hallowed Repeater, Chlorophyte, 500 life).
 
 ## TL;DR
@@ -109,6 +110,75 @@ worse in the tests and costs one forecast per maneuver only while a Deathray is 
 **What matters, in order:** Beetle armour + Vortex Beater (as before), the Honey pool, 10 Super Healing Potions, then
 Charm of Myths (the margin; it is what makes Greater Healing enough), then a Frozen Turtle Shell. Not needed: Lifeforce,
 Wrath, Rage, a 400-wide arena (100 wide is as good).
+
+## No Honey (2026-12-07)
+
+Instance 0 found no honey. **Verdict: drink an Endurance Potion and shoot the head first (`target_part "head"`): 39 of 40
+without Honey and without new gear (N18), against 4 of 20 for the old call without Endurance (N0).** A Charm of Myths or
+a Frozen Turtle Shell together with Endurance won 20 of 20 (N15, N16). Without Endurance, the Charm of Myths alone is
+18 of 20 (N1), the Charm + Frozen Turtle Shell 20 of 20 (N3). Endurance lasts 4 minutes, the fight ~5: re-drink it
+(below). Arena: the one 200-wide row as built; wider or a second row didn't help.
+
+**The scene:** the real arena: one platform row 200 wide (`arena` = its ends minus 5), Pearlstone (Hallow) ground 13
+below, Heart Lantern + Campfire buffs. The character's gear (Beetle Helmet/Shell/Leggings, Harpy Wings, Band of
+Regeneration, Hermes Boots, Cross Necklace, Cloud in a Bottle), Vortex Beater + Chlorophyte Bullets, 19 Super + 53
+Healing Potions, buffs Ironskin, Regeneration, Swiftness, Well Fed (no Endurance, no Archery: it does nothing for
+bullets). Quick heal 0.6. 20 runs a row, one life a run, test instances 2 and 3 on feat/v1 e20503c (after the Deathray
+fix); `gen-moonlord-real-kit.py` → `250-moon-lord-no-honey.json` (rows N*).
+
+**The call:**
+
+```json
+attack {"target": "boss", "weapon": "Vortex Beater", "ammo": "Chlorophyte Bullet", "strategy": "kite",
+        "keep_distance": 24, "target_part": "head", "heal_below": 0.6, "retreat_below": 0,
+        "arena": {"x1": X1, "x2": X2}}
+wait_for_task {"timeout_s": 420}
+```
+
+| Row | Change from the kit above (call: kite 24 hands_first unless named) | Wins | Fight / life s (median) | Potions (mean, max) | Damage taken / s | Deathray share |
+|---|---|---|---|---|---|---|
+| N0 | as is, no Endurance | 4/20 | 228 | 3.0, 4 | 7.35 | 42% |
+| N4 | + Endurance | 11/20 | 300 | 3.5, 5 | 6.60 | 39% |
+| N10 | head first | 10/20 | 295 | 3.6, 5 | 6.70 | 35% |
+| **N18** | **+ Endurance, head first** | **19/20, again 20/20** | 300 | 3.6, 5 | 6.0 | 33% |
+| N19 | N18 with heal_below 0.7 | 17/20 | 304 | 4.0, 5 | 6.03 | 34% |
+| N20 | N18, Endurance runs out 225 s into the fight (not re-drunk) | 16/20 | 299 | 3.6, 5 | 6.37 | 34% |
+| N1 | + Charm of Myths (for the Band of Regeneration) | 18/20 | 303 | 5.3, 6 | 7.09 | 40% |
+| N17 | + Charm of Myths, head first | 17/20 | 301 | 4.8, 6 | 6.93 | 35% |
+| N15 | + Charm of Myths + Endurance | 20/20 | 306 | 5.0, 6 | 6.57 | 38% |
+| N2 | + Frozen Turtle Shell (for the Cloud in a Bottle) | 16/20 | 326 | 4.5, 5 | 6.74 | 38% |
+| N16 | + Frozen Turtle Shell + Endurance | 20/20 | 331 | 4.5, 5 | 6.25 | 36% |
+| N3 | + Charm of Myths + Frozen Turtle Shell | 20/20 | 328 | 5.9, 7 | 7.03 | 39% |
+| N5 | a 400-wide row | 7/20 | 277 | 3.5, 5 | 7.22 | 42% |
+| N6 | a second row 8 above | 6/20 | 228 | 3.1, 4 | 7.32 | 44% |
+| N7 / N8 / N9 | kite 20 / 28 / 32 | 4 / 3 / 2 of 20 | 233-255 | 3.0, 5 | 7.3 | 39-43% |
+| N11 | flee_and_shoot | 5/20 | 273 | 3.5, 5 | 7.30 | 43% |
+| N13 / N14 | heal_below 0.7 / 0.8 | 8 / 5 of 20 | 278 / 242 | 3.8, 5 | 7.2 / 7.5 | 42-44% |
+
+**What the numbers say:**
+
+- **Endurance** (10% less damage) is worth the most for its price: 4 → 11 of 20 alone. It is a potion (Bottled Water +
+  Blinkroot + Armored Cavefish at an Alchemy Table / Placed Bottle), lasting 4 minutes: drunk just
+  before the Sigil it runs out ~225 s into a ~300 s fight, and that cost 4 of 20 (N20: 16/20, the losses with the core
+  2-23% left). **Re-drink it ~3.5 minutes into the fight**: `wait_for_task {"timeout_s": 200}`, `use_item` the
+  Endurance Potion, then the same attack call again (a one-second gap; not measured). Bring 2 (better 3).
+- **Head first** (the wiki's advice: the head fires the Deathray and the Phantasmal Bolts) cut the Deathray's share
+  from 42% to 35% and won 10 of 20 alone; with Endurance 39 of 40. With the Charm of Myths it changed nothing (17 vs 18).
+- **Charm of Myths** (Band of Regeneration + Philosopher's Stone from Mimics, ~1 in 7, at a Tinker's Workshop): potion
+  sickness 45 s instead of 60 s, so ~5 potions a fight instead of 3. **Frozen Turtle Shell** (Ice Tortoises in the
+  Hardmode underground Snow, 1 in 50) also works, ~25 s longer fights. Either one with Endurance: 20 of 20.
+- **Healing is limited by Potion Sickness, not the threshold:** most quick heals fire as soon as the sickness ends,
+  already well under 60%; heal_below 0.7/0.8 drank barely more (3.8 vs 3.0) and didn't win more (8 and 5 of 20; with
+  Endurance + head first 17 of 20, N19). Keep 0.6.
+- **The arena:** 200 wide is enough; 400 wide (7/20) and a second row 8 above (6/20) are within noise of N0. Keep the
+  one row.
+- **Natural spawns don't matter during the fight:** vanilla spawns nothing within ~281 tiles of the Moon Lord's Core
+  ([NPC spawning](https://terraria.wiki.gg/wiki/NPC_spawning)); one N12 run with spawns on over Pearlstone saw no
+  Hallow enemy. Clear the Pixies before using the Sigil.
+- **Damage by source (N0):** Deathray 42%, Phantasmal Spheres 25%, Phantasmal Eyes 22%, Bolts 10%, True Eyes 2%. ~90% of
+  the hits land while airborne (the kite flies most of the time). Deaths came with the core 6-100% left.
+- K1 above (6 of 10, no Honey) had Endurance; N4 (11 of 20) is the same within noise. N0's 4 of 20 is the honest
+  number for the character as it is now.
 
 ## The boss (Classic, 1.4.4)
 
