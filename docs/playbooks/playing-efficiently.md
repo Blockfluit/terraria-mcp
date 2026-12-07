@@ -216,6 +216,9 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
     half the hits give Distorted: you float/bob, wings don't lift) stops while you keep hitting the Queen: shoot Queens,
     kill Hornets before they grow into Queens, and keep a clear line to the pillar (out of its sight it drops lightning
     and Hornets on your head). The attack forecasts the volleys, the goop arcs and Distorted; shield-down lives ~40 s.
+    Shield down, the best spot by far: dig a 2-wide shaft ~25 deep right under the pillar's centre and stand at its
+    bottom: `attack {target:"pillar", strategy:"hold", arena:{x1:<shaft x>-3, x2:<shaft x>+4}}` (engine: 62% of the
+    pillar a life, lives ~2 min, vs 15% and ~35 s on open ground). A shaft beside it does nothing (no line to the pillar).
   - After the kill its leftover monsters stay a while: wait them out. Fragments float (no gravity, up to ~25 tiles over
     the ground) and pick_up_items/move_to can't fly to them yet: `build_platforms` a row under them, then pick up.
 - When a move/mine stalls ("path changed at Jump", "stuck"), log it in the issues file WITH a get_map crop (~30x20) around the spot: the devs can only fix what they can rebuild.

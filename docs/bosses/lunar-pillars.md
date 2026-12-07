@@ -530,6 +530,18 @@ Hornets before they grow; keep a clear line to the pillar (out of its sight it d
 Regression (1 run each): Nebula L1 36 shield kills (doc after: 22), Solar L1 18 (doc 26), Golem 218 R4 alive at
 100% left (as before), Moon Lord 223 S0 died at 70% left (before 73-81%).
 
+**Cover at the Vortex Pillar, shield down** (`248-vortex-cover.json`, 4 lives each, strategy hold unless said):
+
+| Spot | Life | Pillar taken a life | What hits |
+|---|---|---|---|
+| Open ground, auto / hold | 21-36 s | 15% / 13% | lasers, goop, Queens, Hornets |
+| **2-wide shaft, 25 deep, right under the pillar's centre** (shooting straight up) | **84-190 s (mean 132)** | **62% (40-87%)** | Storm Divers dropping into the shaft (contact, ~30 hits); lasers and goop almost none |
+| 2-wide shaft 12 tiles beside the pillar | 40-103 s | 0% (no line to the pillar) | Divers' contact, pillar lightning (it drops lightning when it can't see you) |
+| Roof 3 rows over the head, 13 tiles from the pillar | ~38 s | 2% | Hornets and Vortexians walk in under it |
+
+The shaft under the pillar works because Storm Divers fire only within 45° of level and goop needs a clear line: from
+the bottom of a vertical shaft only the pillar (straight up) is in view, and the pillar sees the player (no lightning).
+
 ### Walking to a pillar: passing fire, and an attack started far away (2026-12-07)
 
 Real play (Nebula, Hallowed Repeater + Unholy Arrows, ~1300 tiles of Jungle surface from the bed): "move_to: 117 hits
