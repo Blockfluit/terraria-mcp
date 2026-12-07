@@ -12,11 +12,12 @@ public sealed record CutPlantsResult(int Cut, List<CaughtCritter> Caught, string
 /// <summary>
 /// cut_plants: make bait the vanilla way. Cuts the visible bait plants (<see cref="BaitPlants"/>: grass, jungle plants,
 /// rubble piles; never solid blocks, herbs or mushrooms) in a rectangle a few at a time with <see cref="MineTask"/>
-/// (the best pickaxe, from a stand within vanilla reach), and between batches catches every bait critter in sight with
+/// (the best pickaxe, from a stand within vanilla reach that a walk gets to without digging or building: plants on a
+/// ledge only a dig reaches are skipped), and between batches catches every bait critter in sight with
 /// <see cref="CatchTask"/> (by name, one at a time). Stops at <c>count</c> bait caught, when no plant is left and no
 /// bait critter is in sight, or at <c>max_seconds</c>.
 /// </summary>
-public sealed class CutPlantsTask : IGameTask<GameCtx>
+public sealed class CutPlantsTask : IGameTask<GameCtx>, Inventory.IFullInventoryPolicy
 {
     public const int Batch = 6, CatchSeconds = 15, CritterRadius = 25;
 
@@ -33,6 +34,10 @@ public sealed class CutPlantsTask : IGameTask<GameCtx>
     private string? _stopped;
 
     public string Name => "cut_plants";
+    // Dug junk (Mud, Dirt…) never takes one of the last free slots (seen in play: the pack filled, 30 drops left lying).
+    public bool IgnoreJunk => true;
+    public bool PauseWhenFull => false;
+    public string TaskName => Name;
     public string? Reason { get; private set; }
     public string? Progress { get; private set; }
     public object? Result => new CutPlantsResult(_cut, _caught, _stopped);
@@ -58,10 +63,23 @@ public sealed class CutPlantsTask : IGameTask<GameCtx>
             var t = Main.tile[x, y];
             if (!t.HasTile || BaitPlants.Of(t.TileType, t.TileFrameX, t.TileFrameY) == null) continue;
             var tp = new TilePoint(x, y);
-            if (skip?.Contains(tp) == true || !Visibility.IsTileVisible(x, y)) continue;
+            if (skip?.Contains(tp) == true || !Visibility.IsTileVisible(x, y) || NearHarvest(x, y)) continue;
             list.Add(tp);
         }
         return list.OrderBy(t => Math.Abs(t.X - px) + Math.Abs(t.Y - py)).ToList();
+    }
+
+    /// <summary>A mushroom, spore or herb within <see cref="BaitPlants.HarvestGap"/> tiles: the swing would cut it too.</summary>
+    private static bool NearHarvest(int x, int y)
+    {
+        for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -BaitPlants.HarvestGap; dx <= BaitPlants.HarvestGap; dx++)
+        {
+            if (!WorldGen.InWorld(x + dx, y + dy)) continue;
+            var t = Main.tile[x + dx, y + dy];
+            if (t.HasTile && BaitPlants.IsHarvest(t.TileType, t.TileFrameX)) return true;
+        }
+        return false;
     }
 
     public GameTaskStatus Tick(GameCtx ctx)
@@ -96,7 +114,7 @@ public sealed class CutPlantsTask : IGameTask<GameCtx>
         foreach (var t in plants.Take(Batch)) _tried.Add(t);
         if (batch.Count == 0) return GameTaskStatus.Running; // those were protected / out of reach: try the next ones
         _cut += batch.Count;
-        _sub = new MineTask(batch, Name, dryStands: true);
+        _sub = new MineTask(batch, Name, dryStands: true, walkOnly: true);
         return GameTaskStatus.Running;
     }
 

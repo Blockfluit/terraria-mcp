@@ -77,7 +77,7 @@ public sealed class FishTask : IGameTask<GameCtx>
         {
             case Phase.Cast:
                 if (bobber != null) { press = Click(); _phase = Phase.Reel; break; } // a leftover bobber: reel it in first
-                if (Total >= _maxCatches) return Done(GameTaskStatus.Succeeded, $"caught {_maxCatches}");
+                if (_landed >= _maxCatches) return Done(GameTaskStatus.Succeeded, $"caught {_maxCatches}");
                 if (Main.GameUpdateCount >= _end) return Done(GameTaskStatus.Succeeded, "time is up");
                 if (BaitCount(p) == 0) return Done(Total > 0 ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, "out of bait");
                 if (!FreeSlot(p)) return Done(Total > 0 ? GameTaskStatus.Succeeded : GameTaskStatus.Failed, FullReason(p));
@@ -115,13 +115,24 @@ public sealed class FishTask : IGameTask<GameCtx>
                 if (_hooked != 0 && bobber != null && bobber.ai[0] != 0)
                 {
                     // ItemCheck has handled the click: ai[1] = the item now on the line, else it got away / an enemy came up.
-                    if (bobber.ai[1] > 0) Add(Lang.GetItemNameValue((int)bobber.ai[1]));
+                    if (bobber.ai[1] > 0)
+                    {
+                        Add(Lang.GetItemNameValue((int)bobber.ai[1]));
+                        _landed++; // max_catches counts catches, not the items of a stack
+                        _pendType = (int)bobber.ai[1];
+                        _pendBefore = CountOf(p, _pendType);
+                    }
                     else if (_hooked < 0) Add("enemy: " + Lang.GetNPCNameValue(-_hooked));
                     else _escaped++;
                     _hooked = 0;
                 }
                 if (bobber == null || _ticks > ReturnTicks)
                 {
+                    // Bomb Fish / Frost Daggerfish come in stacks (vanilla scales them with fishing power): count what
+                    // arrived once the bobber is back (seen in play: "1 Bomb Fish" for 7 in the pack).
+                    if (_pendBefore >= 0 && CountOf(p, _pendType) - _pendBefore is int got and > 1)
+                        Add(Lang.GetItemNameValue(_pendType), got - 1);
+                    _pendBefore = -1;
                     if (_hooked != 0) { _escaped++; _hooked = 0; }
                     _phase = Phase.Cast; _ticks = 0;
                 }
@@ -136,7 +147,17 @@ public sealed class FishTask : IGameTask<GameCtx>
 
     private int Total => _catches.Values.Sum();
 
-    private void Add(string name) => _catches[name] = _catches.GetValueOrDefault(name) + 1;
+    private void Add(string name, int n = 1) => _catches[name] = _catches.GetValueOrDefault(name) + n;
+
+    private int _pendType, _pendBefore = -1, _landed;
+
+    private static int CountOf(Player p, int type)
+    {
+        int n = 0;
+        for (int i = 0; i < 58; i++)
+            if (p.inventory[i].type == type) n += p.inventory[i].stack;
+        return n;
+    }
 
     /// <summary>A click is a press after a released tick (vanilla needs releaseUseItem for a new use).</summary>
     private bool Click() => !_pressedLast;

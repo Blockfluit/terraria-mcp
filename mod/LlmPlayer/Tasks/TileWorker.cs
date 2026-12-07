@@ -71,6 +71,11 @@ internal sealed class TileWorker
     /// (dig_column: the body stays in its column; walking there built platforms in the shaft).</summary>
     public bool NoWalk { get; init; }
 
+    /// <summary>Walk to a stand without digging or building (cut_plants: digging stands in a cave dropped the Mud and
+    /// the glowing mushrooms on it into the pack, and building in it bumped ceilings 94 times); a tile with no stand
+    /// reached that way fails.</summary>
+    public bool WalkOnly { get; init; }
+
     /// <summary>Falling-block awareness (<see cref="FallingBlocks"/>): prefer a stand out from under the sand/silt/slush
     /// the tile lets fall. On for every tile task; off for a column dig (the body stays in its column).</summary>
     public bool FallGuard { get; init; } = true;
@@ -300,12 +305,13 @@ internal sealed class TileWorker
             }
             // A burning block with no stand at all (buried): digging up to it ends against it.
             if (stand == null && hotGrid.Get(_target).Hot) return Fail(ctx, HotReason(_target));
+            if (stand == null && WalkOnly) return Fail(ctx, $"no stand within reach of {_target} to walk to");
             // No known spot (e.g. the tile is buried in rock): head for the tile itself and let the pathfinder dig.
             // A stand spot is exact: it can sit at the very edge of reach, and stopping a tile short (tolerance 1)
             // left the tile out of reach while every re-approach "arrived" instantly at the same spot (seen in game:
             // "couldn't get within reach" after 4 approaches from far away).
             _move = stand is { } st
-                ? new MoveToTask(st, allowDig: true, allowBuild: true, tolerance: 0, name: _name) { Torches = Torches, NoBuildZones = NoBuildZones }
+                ? new MoveToTask(st, allowDig: !WalkOnly, allowBuild: !WalkOnly, tolerance: 0, name: _name) { Torches = Torches, NoBuildZones = NoBuildZones }
                 // No spot at all (the tile is out of reach behind rock): dig toward it; the path digs the body out,
                 // usually through the target itself (seen in game: ore 4 tiles into a shaft wall).
                 : new MoveToTask(_target, allowDig: true, allowBuild: true, tolerance: 1, name: _name) { DigToGoal = true, Torches = Torches, NoBuildZones = NoBuildZones };

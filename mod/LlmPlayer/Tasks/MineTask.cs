@@ -84,7 +84,7 @@ public sealed class MineTask : IGameTask<GameCtx>
 
     public MineTask(IReadOnlyList<TilePoint> tiles, string name = "mine", SkipReport? skips = null, bool torches = false,
         bool allowBed = false, IReadOnlyList<TilePoint>? notVisible = null, bool allowStation = false, bool dryStands = false,
-        bool noWalk = false, IReadOnlyList<Core.Nav.TileRect>? noBuildZones = null)
+        bool noWalk = false, IReadOnlyList<Core.Nav.TileRect>? noBuildZones = null, bool walkOnly = false)
     {
         _dryStands = dryStands;
         _skips = skips;
@@ -96,7 +96,7 @@ public sealed class MineTask : IGameTask<GameCtx>
         foreach (var t in tiles)
             if (WorldGen.InWorld(t.X, t.Y) && Main.tile[t.X, t.Y].HasTile) _typeAtStart[t] = Main.tile[t.X, t.Y].TileType;
         Name = name;
-        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true, DryStands = dryStands, NoWalk = noWalk, FallGuard = !noWalk, NoBuildZones = noBuildZones };
+        _worker = new TileWorker(name, HeldItemLease.BestPickaxe, "pickaxe", _lease) { Torches = torches, LavaGuard = true, DryStands = dryStands, NoWalk = noWalk, WalkOnly = walkOnly, FallGuard = !noWalk, NoBuildZones = noBuildZones };
         Progress = $"mined 0/{tiles.Count}";
         if (skips != null)
             for (int i = 0; i < Main.maxItems; i++)

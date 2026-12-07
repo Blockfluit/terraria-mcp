@@ -84,6 +84,45 @@ public class RopeHangTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Plan_FromTheHang_TorchesUnderTheEnd_StillHangsRopeOn()
+    {
+        // Instance 0: a Torch in the cell under the rope's end (and one beside it) stopped every extension.
+        var g = Shaft();
+        var torch = new TileInfo(TileKind.Air, Occupied: true, Torch: true);
+        g.Set(12, 31, torch);
+        g.Set(13, 31, torch);
+        var r = Pathfinder.FindPath(g, new TilePoint(12, 15), new TilePoint(12, 71), Real(ropes: 60), new());
+        Log(r);
+        Assert.True(r.Success, r.FailureReason);
+        Assert.Equal(MoveKind.RopeDown, r.Steps[0].Kind);
+        // A protected one (someone's house) is left alone: no rope through it.
+        g.Set(12, 31, torch with { Protected = true });
+        g.Set(13, 31, torch with { Protected = true });
+        Assert.DoesNotContain(Pathfinder.FindPath(g, new TilePoint(12, 15), new TilePoint(12, 71), Real(ropes: 60), new()).Steps,
+            s => s.Kind == MoveKind.RopeDown);
+    }
+
+    [Fact]
+    public void RopeClimb_StartHanging_BreaksATorchUnderTheEnd()
+    {
+        var g = Shaft(ropeEnd: 30, floor: 50);
+        g.Set(12, 31, new TileInfo(TileKind.Air, Occupied: true, Torch: true));
+        var k = Hang(31);
+        var c = new RopeClimb(12, 31, RopeClimb.GrabRow(k), 31, 49, 49 - 31 + 2, k.X, grabWithUp: true, ReachSpec.Vanilla(0)) { StartHanging = true };
+        var i = default(ControlIntent);
+        Assert.Equal(RopeStatus.Running, c.Tick(k, g, ref i));
+        Assert.True(i.UseItem);
+        Assert.True(c.WantsPickaxe);
+        Assert.Equal(new TilePoint(12, 31), i.CursorTile);
+        // Gone: the rope goes into the cell.
+        g.Set(12, 31, TileInfo.Air);
+        Assert.Equal(RopeStatus.Running, c.Tick(k, g, ref i));
+        Assert.True(i.UseItem);
+        Assert.False(c.WantsPickaxe);
+        Assert.Equal(new TilePoint(12, 31), i.CursorTile);
+    }
+
+    [Fact]
     public void Plan_FromTheHang_TooFewRopes_OrNone_NoRopeStep()
     {
         var g = Shaft();

@@ -855,7 +855,7 @@ const TOOLS: ToolDef[] = [
     shape: {
       x: tileX().optional().describe("A water tile of the pool to fish (default: nearest visible pool of 75+ tiles)"),
       y: tileY().optional(),
-      max_catches: int().min(1).max(200).optional().describe("Stop after this many catches, default 10"),
+      max_catches: int().min(1).max(200).optional().describe("Stop after this many catches (a stacked catch, e.g. Bomb Fish, is one), default 10"),
       max_seconds: z.number().min(1).max(1800).optional().describe("Stop after this many seconds, default 120"),
       bait: z.string().min(1).optional().describe("Bait item to use first (e.g. \"Master Bait\")"),
     },
@@ -888,6 +888,7 @@ const TOOLS: ToolDef[] = [
     description:
       "Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle (find category bait_plant shows where they are) a few at a time with your pickaxe from within reach, and between batches catches every bait critter that pops out with your Bug Net (as catch). " +
       "Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 12000 tiles (e.g. 400 across x 30 down). " +
+      "Walks to each plant without digging or building (a plant only a dig reaches is skipped), skips plants within 3 tiles of a mushroom, spore or herb (the swing would cut it too), and dug junk (Mud, Dirt…) never takes one of the last 5 free slots. " +
       "Chance per cut: Tall Grass 1/50 Grasshopper (+1/200 Worm), Grass 1/100 (+1/400), Jungle Plant 1/80 Grubby, Tall Jungle Plant 1/40, Big Jungle Plant 1/10, small rubble piles underground 1/6 Worm; " +
       "in a Graveyard Worms come out as Maggots. " +
       "Measured: ~100 plants a game-minute. " +

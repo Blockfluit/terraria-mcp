@@ -157,7 +157,8 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 - Make them instead: cutting plants releases bait (vanilla `KillTile_DropBait`). `find {category:"bait_plant"}` lists
   patches ("14 bait plants x 2700-2719 (Tall Grass 10, Grass 4)"; get_map shows them as `"`), then
   `cut_plants {x1, y1, x2, y2, count}` over the patch (a few rows tall, up to 12000 tiles): it cuts only plants (never
-  blocks, herbs, mushrooms) and catches each bait critter that pops out. Don't use mine_area for this: it digs the
+  blocks, herbs, mushrooms; it walks to them without digging or building, so plants in sealed pockets are
+  skipped) and catches each bait critter that pops out. Don't use mine_area for this: it digs the
   ground wherever the terrain steps. Free 2-3 slots first (a full pack stops catch: "inventory full").
   Chances per plant: tall grass 1/50 Grasshopper (bait 10) + 1/200 Worm (25); short grass 1/100 + 1/400; jungle plants
   1/80 (short) / 1/40 (tall) / 1/10 (big bushes) Grubby/Sluggy/Buggy (15-25+); small rubble piles underground 1/6 Worm.

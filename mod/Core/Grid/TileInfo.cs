@@ -53,6 +53,8 @@ public enum TileSlope : byte { None = 0, DownLeft = 1, DownRight = 2, UpLeft = 3
 /// air pocket and swam back and forth between two of them until the player drowned. Vanilla's drown check
 /// (<c>Collision.DrownCollision</c>) counts any liquid in the head's row, so the pathfinder counts a head in it as under
 /// water (<see cref="Nav.Pathfinder"/>, breath).
+/// Torch: a placed torch (Occupied: nothing is placed into it); one pickaxe swing breaks it, so a rope hung down a
+/// column mines it out of the way (instance 0: a Torch under a rope's end stopped every extension of it).
 /// Falling: a solid block that falls when nothing holds it (vanilla <c>TileID.Sets.Falling</c>: Sand and its variants,
 /// Silt, Slush …). A body inside one suffocates (20 life/s, wiki: Suffocation); mining what holds a stack of them drops
 /// the whole stack (<see cref="Gather.FallingBlocks"/>, <see cref="Nav.Unbury"/>).
@@ -76,7 +78,8 @@ public readonly record struct TileInfo(
     bool ThinLiquid = false,
     bool Falling = false,
     bool Thorns = false,
-    BiomeTile Biome = BiomeTile.None)
+    BiomeTile Biome = BiomeTile.None,
+    bool Torch = false)
 {
     public static readonly TileInfo Air = new(TileKind.Air);
     public static readonly TileInfo Unbreakable = new(TileKind.Solid, int.MaxValue);
