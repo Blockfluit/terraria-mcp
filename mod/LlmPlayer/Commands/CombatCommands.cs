@@ -69,6 +69,8 @@ public static class CombatCommands
             NPC? pillar = IsWord(p, "pillar") ? NearestPillar(player) ?? throw new CommandError(ErrorCodes.NotVisible,
                 "no Celestial Pillar is up (they appear when the Lunatic Cultist dies)") : null;
             var npc = pillar ?? (all ? Nearest(player, radius) : ResolveTarget(p, player));
+            // Re-issued without arena (e.g. after a restart): the arena last given for this boss.
+            (arena, bool arenaReused) = AttackTask.Arenas.Resolve(npc.whoAmI, npc.type, EntityReader.IsBoss(npc), arena);
             var weapon = chosen ?? CombatKit.BestWeapon(player, npc.defense, Strategies.RequiredStyle(strategy), ammo?.ammo ?? 0)?.Item
                 ?? throw new CommandError(ErrorCodes.MissingItem, "no usable weapon (need a damaging item with its ammo/mana)");
             var loadout = list != null ? new WeaponLoadout(list, fallback, strategy) : new WeaponLoadout(chosen, ammo, fallback, strategy);
@@ -97,6 +99,7 @@ public static class CombatCommands
                 Pillar = pillar != null && PillarRules.PillarOf(pillar.type) is { } pk
                     ? new { Name = PillarRules.Name(pk), ShieldKillsLeft = AttackTask.PillarShield(pk), X = (int)(pillar.Center.X / 16f), Y = (int)(pillar.Center.Y / 16f) } : null,
                 Arena = arena is { } a ? new { a.X1, a.X2 } : null,
+                ArenaNote = arenaReused ? $"no arena given: reusing the last one given for this {npc.GivenOrTypeName} fight (x{arena!.Value.X1}-{arena.Value.X2}); pass arena to change it" : null,
             };
         }, isAction: true);
 
