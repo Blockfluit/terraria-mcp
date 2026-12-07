@@ -700,6 +700,145 @@
       "liquid": "honey"
      }
     ]
+   },
+   {
+    "label": "K11 K7 with Greater Healing only",
+    "setup": {
+     "buffs": [
+      {
+       "name": "Ironskin",
+       "seconds": 1200
+      },
+      {
+       "name": "Regeneration",
+       "seconds": 1200
+      },
+      {
+       "name": "Swiftness",
+       "seconds": 1200
+      },
+      {
+       "name": "Endurance",
+       "seconds": 1200
+      },
+      {
+       "name": "Archery",
+       "seconds": 1200
+      },
+      {
+       "name": "Well Fed",
+       "seconds": 1200
+      },
+      {
+       "name": "Heart Lamp",
+       "seconds": 1200
+      },
+      {
+       "name": "Cozy Fire",
+       "seconds": 1200
+      }
+     ],
+     "items": [
+      {
+       "name": "Hallowed Repeater"
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Arrow",
+       "count": 999
+      },
+      {
+       "name": "Vortex Beater"
+      },
+      {
+       "name": "Phantasm"
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Chlorophyte Bullet",
+       "count": 999
+      },
+      {
+       "name": "Healing Potion",
+       "count": 80
+      },
+      {
+       "name": "Greater Healing Potion",
+       "count": 20
+      }
+     ],
+     "wear": [
+      "Beetle Helmet",
+      "Beetle Shell",
+      "Beetle Leggings",
+      "Harpy Wings@Guarding",
+      "Charm of Myths@Warding",
+      "Hermes Boots@Warding",
+      "Cross Necklace@Warding",
+      "Cloud in a Bottle@Warding"
+     ]
+    },
+    "params": {
+     "weapon": "Vortex Beater",
+     "ammo": "Chlorophyte Bullet"
+    },
+    "terrain": [
+     {
+      "x1": -200,
+      "y1": -90,
+      "x2": 200,
+      "y2": 6,
+      "clear": true
+     },
+     {
+      "x1": -200,
+      "y1": 0,
+      "x2": 200,
+      "y2": 0,
+      "tile": "Platforms"
+     },
+     {
+      "x1": -4,
+      "y1": 0,
+      "x2": 4,
+      "y2": 2,
+      "clear": true
+     },
+     {
+      "x1": -5,
+      "y1": 3,
+      "x2": 5,
+      "y2": 3,
+      "tile": "Stone"
+     },
+     {
+      "x1": -5,
+      "y1": 1,
+      "x2": -5,
+      "y2": 2,
+      "tile": "Stone"
+     },
+     {
+      "x1": 5,
+      "y1": 1,
+      "x2": 5,
+      "y2": 2,
+      "tile": "Stone"
+     },
+     {
+      "x1": -4,
+      "y1": 1,
+      "x2": 4,
+      "y2": 2,
+      "liquid": "honey"
+     }
+    ]
    }
   ]
  }

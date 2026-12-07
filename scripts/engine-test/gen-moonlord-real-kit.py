@@ -134,7 +134,7 @@ KIT0_POOL = [
     row("K8 K5 with Frozen Turtle Shell (for the Cloud)", REAL_BUFFS, **K | {"wear": TURTLE_SHELL}) | {"terrain": POOL},
     row("K9 K5 + Lifeforce", REAL_BUFFS + [{"name": "Lifeforce", "seconds": 1200}], **K) | {"terrain": POOL},
     row("K10 K7 + Frozen Turtle Shell (for the Cloud)", REAL_BUFFS,
-        **K | {"wear": [w if not w.startswith("Cloud in a Bottle") else "Frozen Turtle Shell@Warding" for w in CHARM]}) | {"terrain": POOL},
+        **K | {"wear": [w if not w.startswith("Cloud in a Bottle") else "Frozen Turtle Shell@Warding" for w in CHARM]}) | {"terrain": POOL},    row("K11 K7 with Greater Healing only", REAL_BUFFS, **K | {"wear": CHARM, "potions": GREATER}) | {"terrain": POOL},
 ]
 only = os.environ.get("ML_ONLY")
 if only:
