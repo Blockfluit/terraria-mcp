@@ -109,9 +109,15 @@ public static class CombatCommands
             if (!PlanRunner.Dispatching && PlanRunner.Active is { Running: true, IsRespawn: true })
                 return new { Started = false, Task = (string?)null, Seconds = seconds,
                     Note = "the on_respawn plan is running: wait left it running (wait_for_task waits for it; cancel_plan stops it)" };
+            // A use (a Sigil, a potion) ends within a second or two: a wait sent right after it cancelled it (instance 0 lost a Sigil use).
+            if (!PlanRunner.Dispatching && TaskHost.Runner.CurrentTask is UseItemTask)
+                return new { Started = false, Task = (string?)null, Seconds = seconds, Cancelled = (string?)null,
+                    Note = "use_item is still running (it ends within a second or two): wait left it running; wait_for_task, then wait again" };
+            string? cancelled = PlanRunner.Dispatching ? null : TaskHost.Runner.CurrentTask?.Name;
             var task = new WaitTask(seconds);
             TaskHost.Start(task);
-            return new { Started = true, Task = task.Name, Seconds = seconds };
+            return new { Started = true, Task = task.Name, Seconds = seconds, Cancelled = cancelled,
+                Note = cancelled != null ? $"this wait cancelled the running {cancelled} task" : null };
         }, isAction: true);
 
         CommandRouter.Register("set_reflexes", p =>

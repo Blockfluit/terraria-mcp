@@ -184,12 +184,20 @@ public static class GatherCommands
             }
             if (pool.Tiles < 75 && !pool.OpenEdge)
                 throw new CommandError(ErrorCodes.BadParams, $"{pool.Describe()}: vanilla needs 75+ water tiles to catch anything (300+ for full power)");
-            var spot = FishingSpot.Pick(grid, pool, near)
+            var spot = FishingSpot.PickCounted(grid, pool, near)
                 ?? throw new CommandError(ErrorCodes.BadParams, $"no dry place to stand beside the {pool.Describe()}");
-            var task = new FishTask(pl, pl.inventory[rodSlot], spot.Stand, spot.Aim, pool.Tiles, maxCatches, maxSeconds);
+            // Vanilla counts only the bobber row's run of water and the columns below it, not the whole body.
+            string? waterNote = spot.Water >= FishingSpot.FullWater ? null
+                : $"vanilla counts ~{spot.Water} water tiles at the aim (the surface run there and the water straight below it): "
+                  + (spot.Water < FishingSpot.MinWater ? $"under {FishingSpot.MinWater} nothing bites" : $"under {FishingSpot.FullWater} fishing power is reduced");
+            FishingSpot.PondCount(grid, spot.Aim, out bool aimOpen);
+            if (spot.Water < FishingSpot.MinWater && !aimOpen)
+                throw new CommandError(ErrorCodes.BadParams, $"pool too small at every throw from a reachable stand: {waterNote} ({pool.Describe()}); pick a wider, deeper stretch of water");
+            var task = new FishTask(pl, pl.inventory[rodSlot], spot.Stand, spot.Aim, spot.Water, maxCatches, maxSeconds);
             TaskHost.Start(task);
             return new { Started = true, Task = task.Name, Rod = pl.inventory[rodSlot].Name, Bait = pl.inventory[baitSlot].Name,
-                Pool = pool.Describe(), Stand = spot.Stand, Aim = spot.Aim, FishingPower = pl.GetFishingConditions().FinalFishingLevel };
+                Pool = pool.Describe(), Stand = spot.Stand, Aim = spot.Aim, AimWater = spot.Water, Note = waterNote,
+                FishingPower = pl.GetFishingConditions().FinalFishingLevel };
         }, isAction: true);
 
         CommandRouter.Register("chop_tree", p =>

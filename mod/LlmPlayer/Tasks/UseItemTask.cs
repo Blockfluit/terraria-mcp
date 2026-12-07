@@ -6,6 +6,8 @@ using LlmPlayer.Core.Nav;
 using LlmPlayer.Core.Tasks;
 using LlmPlayer.Observe;
 using Terraria;
+using Terraria.GameContent.Events;
+using Terraria.ID;
 
 namespace LlmPlayer.Tasks;
 
@@ -136,7 +138,12 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
                 return null;
             }
             var o = Observe(p, u);
-            if (UseOutcome.Happened(o) || ++u.GraceTicks > UseOutcome.GraceTicks) return UseOutcome.Judge(o);
+            if (UseOutcome.Happened(o) || ++u.GraceTicks > UseOutcome.GraceTicks)
+            {
+                var r = UseOutcome.Judge(o);
+                // Bloody Spine / Gelatin Crystal / Deer Thing animate outside their biome but summon nothing.
+                return !r.Ok && SummonWhy(p, u.Item) is { } why ? r with { Detail = $"{r.Detail}: {why}" } : r;
+            }
             return null;
         }
 
@@ -219,7 +226,7 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
         }
 
         if (++u.PressTicks > StartTimeoutTicks)
-            return new UseResult(u.Name, false, BossFacts.SummonConditionHint(u.Name) is { } why
+            return new UseResult(u.Name, false, SummonWhy(p, u.Item) is { } why
                 ? $"the game didn't use {u.Name}: {why}"
                 : $"the game didn't use {u.Name} (on cooldown, conditions not met, or target out of reach/invalid)");
         Progress = tag + "pressing use";
@@ -228,6 +235,18 @@ public sealed class UseItemTask : IGameTask<GameCtx>, IUninterruptibleTask
     }
 
     public void OnCancel(GameCtx ctx) => Cleanup(ctx);
+
+    /// <summary>The vanilla condition blocking a boss/event summon item now (<see cref="SummonConditions"/>), else null.</summary>
+    private static string? SummonWhy(Player p, Item item)
+    {
+        string? danger = null;
+        foreach (var n in Main.npc)
+            if (n.active && (n.boss || NPCID.Sets.DangerThatPreventsOtherDangers[n.type])) { danger = n.FullName; break; }
+        var f = new SummonFacts(Main.IsItDay(), Main.hardMode, NPC.downedGolemBoss, p.ZoneCorrupt, p.ZoneCrimson, p.ZoneJungle,
+            p.ZoneSnow, p.ZoneHallow, Main.eclipse, Main.bloodMoon, Main.pumpkinMoon, Main.snowMoon, DD2Event.Ongoing,
+            Main.invasionType > 0, NPC.MoonLordCountdown > 0, NPC.AnyoneNearCultists(), danger, !p.SummonItemCheck(item));
+        return SummonConditions.WhyRefused(item.type, f);
+    }
 
     private static bool UseBegan(Player p, Use u) =>
         p.itemAnimation > 0 || p.itemTime > 0 || u.Item.stack < u.StackBefore || u.Item.IsAir;

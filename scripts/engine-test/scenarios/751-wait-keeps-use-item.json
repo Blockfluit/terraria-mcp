@@ -1,0 +1,67 @@
+{
+ "name": "wait sent right after use_item leaves the use running (says so) instead of cancelling it",
+ "why": "instance 0 (2026-12-07): a wait right after use_item Celestial Sigil cancelled the use; the Sigil was never used",
+ "anchor": {
+  "dx": -1300
+ },
+ "terrain": [
+  {
+   "x1": -40,
+   "y1": -30,
+   "x2": 40,
+   "y2": 2,
+   "clear": true
+  },
+  {
+   "x1": -40,
+   "y1": 1,
+   "x2": 40,
+   "y2": 1,
+   "tile": "Stone"
+  }
+ ],
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "time": "noon",
+  "god": true,
+  "x": 0,
+  "y": 0,
+  "clear_inventory": true,
+  "clear_buffs": true,
+  "items": [
+   {
+    "name": "Ironskin Potion",
+    "count": 3
+   }
+  ]
+ },
+ "settle_s": 0.5,
+ "print_result": true,
+ "steps": [
+  {
+   "method": "use_item",
+   "params": {
+    "item": "Ironskin Potion"
+   },
+   "wait": false
+  },
+  {
+   "method": "wait",
+   "params": {
+    "seconds": 1
+   },
+   "print_reply": true,
+   "expect_reply": {
+    "started": false
+   },
+   "timeout_s": 10
+  }
+ ],
+ "expect": {
+  "alive": true,
+  "task": "succeeded",
+  "reason_contains": "buff Ironskin"
+ }
+}

@@ -840,6 +840,8 @@ const TOOLS: ToolDef[] = [
       "Pool: the water body holding x,y, else the nearest visible water of 75+ tiles (vanilla catches nothing in less; " +
       "300+ for full fishing power; 1000+ for the Ocean). " +
       "Stand: the one nearest x,y (else nearest you) with a clear throw to open water (not under a ledge or ceiling); the reply shows stand and aim. " +
+      "Vanilla counts only the water along the bobber's row and straight below it (not the whole connected body), so a throw at a narrow neck or over an overhang can count under 75: " +
+      "the stand whose throw counts most (tiers: under 75, 75+, 300+) wins over a nearer one, reply aimWater is that count (note when under 300), and a pool counting under 75 at every throw is refused (pool too small). " +
       "Needs a rod (Wood Fishing Pole: 8 Wood at a Work Bench; " +
       "Reinforced: 8 Iron/Lead Bars at an Anvil; " +
       "Fisher of Souls / Fleshcatcher: 8 Demonite / Crimtane Bars) and bait in the inventory (worms, fireflies need a Bug Net; " +
@@ -849,7 +851,7 @@ const TOOLS: ToolDef[] = [
       "Stops on max_catches, max_seconds, no bait left, or no free main slot (set_reflexes trash_when_full keeps 5 free). " +
       "Auto-defend pauses it for a hostile and it casts again afterwards; in a run_plan use stop_on hostile_near / life_below to stop instead. " +
       "Catches depend on biome and depth: Armored Cavefish (Endurance) underground/caverns, Ebonkoi (Wrath) Corruption, Hemopiranha (Rage) Crimson, Prismite (Lifeforce, Hallow), Variegated Lardfish (Summoning) underground Jungle. " +
-      "Result: {catches: [{name, count}], total, casts, bites, escaped (got away: 1 in 7 without a Fishing Line), baitUsed, baitLeft, fishingPower, poolTiles}." +
+      "Result: {catches: [{name, count}], total, casts, bites, escaped (got away: 1 in 7 without a Fishing Line), baitUsed, baitLeft, fishingPower, poolTiles (vanilla's count at the aim)}." +
       COORDS +
       STARTS_TASK,
     shape: {
@@ -1710,6 +1712,8 @@ const TOOLS: ToolDef[] = [
       "It ends when its time is up even while auto-defend is busy (a turret wait in a bunker). " +
       "report.result is {damageTaken, potionsUsed, life, lifeMax}: if a wait cost life, don't just wait again. " +
       "While the set_reflexes on_respawn plan runs, wait starts nothing and leaves that plan running (use wait_for_task to wait for it). " +
+      "While a use_item task runs, wait starts nothing and leaves it running (note says so: wait_for_task first); " +
+      "any other running task is cancelled and named in cancelled. " +
       "At night in the wild don't wait in the open (flyers such as Eaters of Souls and Demon Eyes keep coming): build a shelter first (shelter) or go home, then wait until morning (dawn = 4:30 AM)." +
       STARTS_TASK,
     shape: { seconds: z.number().positive().max(60) },
