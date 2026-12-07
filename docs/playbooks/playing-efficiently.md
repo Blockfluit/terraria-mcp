@@ -70,7 +70,9 @@ rule below cost time or a life once. Read this before every play session, togeth
 - Lunatic Cultist: the devotees only spawn while nobody is within ~72 tiles of the Dungeon entrance (any time of
   day): wait away from it, not at it. Walk up with `auto_defend` off (it stalls on the harmless devotees), then
   `attack target "all"` (see lunatic-cultist.md "Plan with the real kit"). Never Chlorophyte Arrows there.
-- If a named ammo runs out, the attack ends while the boss lives: start the next attack (e.g. Musket) immediately.
+- If a named ammo runs out, the same weapon goes on with other ammo of its class not in `reserve_ammo` (weapon_switch
+  event "… ran out, firing Musket Ball"); only with none left does the attack end. Check the boss ammo right before a
+  summon: auto-defend with set_reflexes ammo spends it on everything (Vortex Beater ~3.6 bullets/s).
 - `attack` strategy fly_kite: progress should say "flying (N ticks of flight left)" with N going down. "STUCK on the ground" means the
   takeoff fails there (it kites on the ground meanwhile): cancel and start it again under open sky.
 

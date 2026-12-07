@@ -157,7 +157,7 @@ public static partial class Reflexes
             AmmoLow = w.Low ? true : (bool?)null,
             AmmoOut = w.Out ? true : (bool?)null,
             Using = _loadout.Current?.Item.Name,
-            Note = w.Out ? $"{_loadout.AmmoName} ran out: auto-defend fights with {_loadout.Current?.Item.Name ?? "nothing (no usable weapon)"} until you restock; it never fires other ammo by itself"
+            Note = w.Out ? $"{_loadout.AmmoName} ran out: auto-defend fights with {_loadout.Current?.Item.Name ?? "nothing (no usable weapon)"} + {_loadout.AmmoInUse(Main.LocalPlayer) ?? "no ammo"} (other unreserved ammo of the class first, then fallback_weapon) until you restock"
                 : $"below {w.LowBelow}: restock, or set_reflexes ammo / fallback_weapon",
         };
     }
@@ -467,7 +467,7 @@ public static partial class Reflexes
         if (threat != null && _weapon is { } w)
         {
             using var aim = Observe.Perf.Measure("reflex.aim");
-            bool ammoOk = _loadout.ApplyAmmo(p); // false: only other ammo than the chosen one is left: never fire that
+            bool ammoOk = _loadout.ApplyAmmo(p); // false: the chosen ammo is gone and only reserved ammo of its class is left
             bool held = _lease.HoldItem(p, w.Item);
             // A Voodoo Demon over lava keeps its doll out of the lava (it would summon the Wall of Flesh): aim, don't fire.
             bool voodoo = CombatKit.VoodooHold(p, threat, new Observe.GameTileGrid(p));

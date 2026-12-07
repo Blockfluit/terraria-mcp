@@ -189,7 +189,7 @@ const TOOLS: ToolDef[] = [
       "check_biome explains it), housing {homeless?: [names], canMoveIn?: [names]} (town NPCs without a house, and NPCs whose move-in conditions are met: they arrive during the day once a free valid house exists; " +
       "see check_housing / build_house), guideAlive (true/false, only while a Guide Voodoo Doll is in the inventory: whether the Guide lives, as the housing menu shows; " +
       "throw the doll only while true: thrown while he is dead it burns without summoning the Wall of Flesh, and drop_item refuses), autoDefend {off, note} while auto-defend is switched OFF (nothing fights back or dodges: turn it on with set_reflexes unless you mean it), " +
-      "or {ammo, ammoLeft, ammoLow?, ammoOut?, using, note} (only while auto-defend's chosen ammo (set_reflexes ammo) is below 50 or gone: it never fires other ammo by itself; " +
+      "or {ammo, ammoLeft, ammoLow?, ammoOut?, using, note} (only while auto-defend's chosen ammo (set_reflexes ammo) is below 50 or gone: then it fires other unreserved ammo of the class, else the fallback weapon; " +
       "using = the weapon it fights with now), pickupsBlocked (text, only while an Encumbering Stone is in the inventory: vanilla then picks up NO item; " +
       "trash it with drop_item trash:true or put it in a chest), lastDeaths [{text, killer, x, y, time, secondsAgo}] (the last 5 deaths in this world, newest first, never drained: what killed you and where), nearbyDrops [{id, name, stack, value, valueText, " +
       "x, y, distance, fits, route, thrown?}] (up to 8 visible dropped items within 20 tiles, most valuable first: value = what a merchant pays for the stack, in copper; " +
@@ -1381,8 +1381,10 @@ const TOOLS: ToolDef[] = [
       "If the chosen weapon becomes unusable (gone, out of ammo/mana) it falls back to the best alternative and reports it (a weapon_switch event, a recent event and result.switches) and switches back once it works again; " +
       "fallback: false stops the task with the reason instead. " +
       "The chosen ammo is moved to the front of the ammo slots (vanilla fires the first matching stack in ammo slots 54-57, then the inventory) and put back when the task ends; " +
-      "a named ammo is the ONLY ammo fired: when it runs out mid-fight the task stops with \"<ammo> ran out (ammo was named, so attack doesn't switch to other arrow by itself) …\" (it never moves on to other ammo of the class, e.g. " +
-      "your Jester's or Flaming Arrows); pass ammo \"auto\" (or omit it) to fire whatever matching ammo is left in vanilla order. " +
+      "a named ammo is the only ammo fired while some is left; " +
+      "when it runs out mid-fight the same weapon fires the first other ammo of the class not in set_reflexes reserve_ammo (weapon_switch event \"attack: <ammo> ran out, firing <other> …\"; " +
+      "a weapons list moves to its next entry instead), and only with none left the weapon falls back / the task stops; " +
+      "pass ammo \"auto\" (or omit it) to fire whatever matching ammo is left in vanilla order. " +
       "strategy: auto (melee closes in, ranged keeps 8-15 tiles), kite (ranged: keep keep_distance tiles, default 12, and keep running along the ground/arena), hit_and_run (melee: step in, swing, back off), hold (stand your ground; " +
       "only dodging moves you), flee_and_shoot (ranged: keep moving away, shooting backwards), fly_kite (ranged + wings, boss fights: kite in the air at keep_distance, hovering 7-13 tiles above the ground, dropping to a floor to refill the wings; " +
       "dodges fly up/down too and anticipate the Twins' dashes; " +
@@ -1532,7 +1534,7 @@ const TOOLS: ToolDef[] = [
         .min(1)
         .optional()
         .describe("Ammo item name to fire (must fit the weapon's ammoType, e.g. " +
-          "Flaming Arrow for a bow); the only ammo fired: running out stops the task. " +
+          "Flaming Arrow for a bow); the only ammo fired while some is left, then other ammo of the class not in reserve_ammo. " +
           "omitted or \"auto\" = vanilla's ammo slot order"),
       strategy: z
         .enum(["auto", "kite", "hit_and_run", "hold", "flee_and_shoot", "fly_kite"])
@@ -1616,8 +1618,10 @@ const TOOLS: ToolDef[] = [
       "a yoyo counts as melee with ~8 tiles reach, and a hostile out of a melee weapon's reach (a Fire Imp, a Skeleton Archer) gets a ranged weapon; " +
       "idle (no task, wait) with a hostile the weapon can hit that the defence doesn't engage (it can't get at you: across a gap, on a roof), it is shot from where you stand (reflex {kind: \"idle_fire\"}); " +
       "without a chosen ammo auto-defend fires the CHEAPEST ammo of the class first (Wooden before Flaming before Jester's Arrows), so boss ammo isn't burned on zombies; " +
-      "a chosen ammo is the ONLY ammo it fires: when it runs out it never moves on to other ammo of the class (seen: Wooden Arrows ran out and Flaming Arrows went 197 -> 40 in one trip) but fights with fallback_weapon, else your best melee weapon, " +
-      "with a weapon_switch event and a recent event \"auto-defend: Wooden Arrow ran out, using Copper Broadsword\", and goes back to the ammo once you restock (\"… restocked (N), back to …\"); " +
+      "a chosen ammo is the only ammo it fires while some is left; " +
+      "when it runs out the same weapon fires the cheapest other ammo of the class not in reserve_ammo (weapon_switch event \"auto-defend: Chlorophyte Bullet ran out, firing Musket Ball …\"; " +
+      "list boss ammo in reserve_ammo to keep it out), " +
+      "with none left it fights with fallback_weapon, else your best melee weapon (\"auto-defend: Wooden Arrow ran out, using Copper Broadsword\"), and goes back to the ammo once you restock; " +
       "below 50 left a recent event \"auto-defend: only N Wooden Arrow left (below 50) …\" and reflex {kind: \"ammo_low\"} warn early, and while it is low or gone get_state has autoDefend {ammo, ammoLeft, ammoLow?, ammoOut?, using, note}; " +
       "a chosen weapon that becomes unusable falls back to fallback_weapon / the best melee weapon / the best other one, with a weapon_switch event, and comes back once usable), fallback_weapon (what auto-defend fights with when its weapon is unusable, " +
       "e.g. its ammo ran out: item name or slot, \"auto\" = the best melee weapon, the default; " +
@@ -1661,7 +1665,7 @@ const TOOLS: ToolDef[] = [
         .union([z.string().min(1), int().min(0).max(57)])
         .optional()
         .describe('Auto-defend weapon: item name or inventory slot 0-57, or "auto"'),
-      ammo: z.string().min(1).optional().describe('Auto-defend ammo item name (must fit the weapon; the only ammo it fires), or "auto"'),
+      ammo: z.string().min(1).optional().describe('Auto-defend ammo item name (must fit the weapon; the only ammo it fires while some is left), or "auto"'),
       fallback_weapon: z
         .union([z.string().min(1), int().min(0).max(57)])
         .optional()

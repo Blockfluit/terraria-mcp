@@ -92,6 +92,13 @@ public static class AmmoOrder
         return pick;
     }
 
+    /// <summary>The stack to fire once the named ammo <paramref name="chosenType"/> is gone: another unreserved ammo of
+    /// its class (as <see cref="PickSparing"/>), or -1 (some of the named one is left, or nothing else). Real death
+    /// 2026-12-07: Chlorophyte Bullets ran out mid-Moon Lord with 1179 Musket Balls in the pack and auto-defend switched
+    /// to the Nimbus Rod.</summary>
+    public static int RunOutAlternative(IReadOnlyList<AmmoSlot> inv, int ammoClass, int chosenType, IReadOnlyCollection<int> reserved, bool cheapest) =>
+        Count(inv, chosenType) > 0 ? -1 : PickSparing(inv, ammoClass, reserved, cheapest);
+
     /// <summary>How many of <paramref name="itemType"/> there are in all searched slots.</summary>
     public static int Count(IReadOnlyList<AmmoSlot> inv, int itemType)
     {

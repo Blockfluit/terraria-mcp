@@ -12,7 +12,9 @@ namespace LlmPlayer.Tasks;
 /// it is usable again. With fallback off it stops instead (<see cref="StopReason"/>). Without a chosen weapon it picks
 /// the best one (re-chosen every second, the old auto behaviour). A chosen ammo is put first in vanilla's ammo order
 /// (<see cref="AmmoOrder"/>) by swapping stacks; <see cref="Restore"/> swaps them back. A chosen ammo is the only ammo
-/// of its class fired: when it runs out attack stops (<see cref="AmmoWatch.AttackOutReason"/>) and auto-defend fights
+/// of its class fired while some is left; when it runs out the same weapon fires other unreserved ammo of the class
+/// (<see cref="AmmoOrder.RunOutAlternative"/>, announced; attack with a weapon list moves to the next entry instead),
+/// and only with none left does attack stop (<see cref="AmmoWatch.AttackOutReason"/>) and auto-defend fight
 /// with its fallback weapon (<see cref="WeaponFallback.PickDefend"/>: set_reflexes fallback_weapon, else the best
 /// melee weapon) until it is restocked, warning early below <see cref="AmmoWatch.DefaultLowBelow"/>
 /// (<see cref="Watch"/>). Every switch is reported (<see cref="Switches"/>, a <c>weapon_switch</c> event and a recent
@@ -51,8 +53,11 @@ public sealed class WeaponLoadout
     public IReadOnlyList<string> Switches => _switches;
     public bool Auto => _chosen == null;
 
-    /// <summary>A chosen ammo: only it is fired (never another stack of its class).</summary>
-    private bool Strict => _ammoType != 0;
+    /// <summary>The chosen ammo ran out and the weapon fires other unreserved ammo of its class until it is back.</summary>
+    private bool _ammoOut;
+
+    /// <summary>A chosen ammo with some left: only it is fired (never another stack of its class).</summary>
+    private bool Strict => _ammoType != 0 && !_ammoOut;
 
     /// <summary>Auto-defend with a chosen ammo: how much of it is left (low / out), updated every <see cref="Tick"/>.</summary>
     public AmmoWatch? Watch { get; }
@@ -113,6 +118,7 @@ public sealed class WeaponLoadout
         _ammoType = ammo?.type ?? 0;
         _ammoClass = ammo?.ammo ?? 0;
         _ammoName = ammo?.Name;
+        _ammoOut = false;
     }
 
     /// <summary>The weapon list's next entry, when the current one can't go on (<paramref name="why"/>). False = none left.</summary>
@@ -137,8 +143,11 @@ public sealed class WeaponLoadout
     public Weapon? Tick(Player p, int targetDefense, bool applyAmmo = true, float targetTiles = 0f)
     {
         StopReason = null;
-        Refresh(p);
+        _slots = CombatKit.AmmoSlots(p);
+        bool ammoSaid = UpdateAmmoOut(p);
+        if (_defend && Strict) AmmoOrder.StrictSpare(_slots, _ammoClass, _ammoType, AmmoReserve.Types, _strictSpare);
         var ev = Watch?.Update(AmmoOrder.Count(_slots!, _ammoType)) ?? AmmoWatchEvent.None;
+        if (ammoSaid && ev is AmmoWatchEvent.Out or AmmoWatchEvent.Back) ev = AmmoWatchEvent.None;
         var w = _chosen == null ? TickAuto(p, targetDefense, targetTiles) : TickChosen(p, targetDefense);
         if (ev != AmmoWatchEvent.None) Announce(ev, w);
         if (w != null && applyAmmo && !ApplyAmmo(p))
@@ -174,10 +183,26 @@ public sealed class WeaponLoadout
     /// every other item of its class.</summary>
     private IReadOnlyCollection<int>? Spare => !_defend ? null : Strict ? _strictSpare : AmmoReserve.Types;
 
-    private void Refresh(Player p)
+    /// <summary>The chosen ammo ran out with other unreserved ammo of its class left: fire that with the same weapon
+    /// (before any weapon switch); the chosen one picked up again: back to it. True = a switch was announced now.
+    /// Not for a weapon list (each entry's ammo running out moves to the next entry, the LLM's order).</summary>
+    private bool UpdateAmmoOut(Player p)
     {
-        _slots = CombatKit.AmmoSlots(p);
-        if (_defend && Strict) AmmoOrder.StrictSpare(_slots, _ammoClass, _ammoType, AmmoReserve.Types, _strictSpare);
+        if (_ammoType == 0 || _list != null) return false;
+        if (_ammoOut)
+        {
+            if (AmmoOrder.Count(_slots!, _ammoType) == 0) return false;
+            _ammoOut = false;
+            Switch($"{_who}: {_ammoName} restocked, firing it again", "other ammo", _ammoName!);
+            return true;
+        }
+        int alt = AmmoOrder.RunOutAlternative(_slots!, _ammoClass, _ammoType, AmmoReserve.Types, cheapest: _defend);
+        if (alt < 0) return false;
+        _ammoOut = true;
+        _current = null; // re-pick: the weapon may have counted as out of ammo
+        Switch(WeaponFallback.AmmoSwitchMessage(_ammoName!, p.inventory[alt].Name, _who) + " (the same weapon, other ammo of its class; set_reflexes reserve_ammo keeps a stack out of it)",
+            _ammoName!, p.inventory[alt].Name, sticky: true);
+        return true;
     }
 
     /// <summary>Auto-defend's chosen ammo got low / ran out / came back: a recent event (and a reflex or weapon_switch
@@ -205,7 +230,7 @@ public sealed class WeaponLoadout
     private int FallbackSlot(Player p) => _fallbackWeapon is { IsAir: false } f ? CombatKit.Locate(p, f) : -1;
 
     /// <summary>Auto-defend's chosen ammo is gone: the switch is announced by <see cref="Announce"/>.</summary>
-    private bool AmmoOutAnnounced => Watch is { Out: true };
+    private bool AmmoOutAnnounced => Watch is { Out: true } && !_ammoOut;
 
     private Weapon? TickAuto(Player p, int defense, float targetTiles)
     {
@@ -312,7 +337,7 @@ public sealed class WeaponLoadout
     public bool ApplyAmmo(Player p)
     {
         if (_current is not { } w || w.Item.useAmmo <= 0) return true;
-        if (_ammoType == 0 || w.Item.useAmmo != _ammoClass) return ApplySparing(p, w);
+        if (_ammoType == 0 || _ammoOut || w.Item.useAmmo != _ammoClass) return ApplySparing(p, w);
         var slots = CombatKit.AmmoSlots(p);
         var plan = AmmoOrder.Plan(slots, _ammoClass, _ammoType);
         switch (plan.Kind)

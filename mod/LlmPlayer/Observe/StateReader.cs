@@ -102,7 +102,7 @@ public static class StateReader
         // Carrying a Guide Voodoo Doll: whether the Guide lives (the housing menu shows it). Thrown while he is dead the
         // doll burns without summoning the Wall of Flesh (a real doll was lost after a Goblin Army killed him).
         if (p.HasItem(ItemID.GuideVoodooDoll)) state["GuideAlive"] = NPC.AnyNPCs(NPCID.Guide);
-        // Auto-defend's chosen ammo running low / out (it never fires other ammo by itself).
+        // Auto-defend's chosen ammo running low / out (gone: it fires other unreserved ammo of the class, else the fallback weapon).
         if (LlmPlayer.Tasks.Reflexes.StatusView() is { } defend) state["AutoDefend"] = defend;
         // The last save of the world / player / map (autosave after a boss kill, every 10 min, or save_game).
         state["LastSave"] = LlmPlayer.Safety.Autosave.View();

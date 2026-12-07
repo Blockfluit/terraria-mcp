@@ -12,10 +12,11 @@ public enum AmmoWatchEvent
 }
 
 /// <summary>
-/// The ammo the LLM chose for auto-defend (set_reflexes <c>ammo</c>) is the only ammo it fires: seen in game, a Wooden
-/// Arrow loadout ran out and auto-defend quietly went on with Flaming Arrows (197 -> 40 in one trip). The mod never
-/// picks other ammo of the class on its own; it warns early (<see cref="Low"/>), and when the ammo is gone it fights
-/// with the fallback weapon (<see cref="WeaponFallback.PickDefend"/>) until the ammo is back. Pure; fed the total count
+/// The ammo the LLM chose for auto-defend (set_reflexes <c>ammo</c>) is the only ammo it fires while some is left. It
+/// warns early (<see cref="Low"/>); when the ammo is gone the same weapon fires other unreserved ammo of the class
+/// (real death 2026-12-07: Chlorophyte Bullets ran out with 1179 Musket Balls in the pack and auto-defend went to the
+/// Nimbus Rod; set_reflexes reserve_ammo keeps boss ammo out of it), and only with none left the fallback weapon
+/// (<see cref="WeaponFallback.PickDefend"/>) until the ammo is back. Pure; fed the total count
 /// of the chosen ammo item every tick.
 /// </summary>
 public sealed class AmmoWatch
@@ -69,7 +70,7 @@ public sealed class AmmoWatch
     }
 
     public static string LowMessage(string ammo, int left, int below, string who = "auto-defend") =>
-        $"{who}: only {left} {ammo} left (below {below}); it never fires other ammo by itself — restock, or set_reflexes ammo / fallback_weapon";
+        $"{who}: only {left} {ammo} left (below {below}); when it is gone it fires other unreserved ammo of the class, then the fallback weapon — restock, or set_reflexes ammo / reserve_ammo / fallback_weapon";
 
     /// <param name="using">The weapon it fights with now, or null (none usable).</param>
     public static string OutMessage(string ammo, string? @using, string who = "auto-defend") =>
@@ -82,8 +83,8 @@ public sealed class AmmoWatch
 
     /// <summary>attack's stop reason when the ammo it was told to fire runs out mid-fight.</summary>
     public static string AttackOutReason(string ammo, string? ammoClass) =>
-        $"{ammo} ran out (ammo was named, so attack doesn't switch to other {ammoClass ?? "ammo"} by itself): attack again with " +
-        "other ammo or weapon, or ammo: \"auto\" to fire whatever is left";
+        $"{ammo} ran out and no other unreserved {ammoClass ?? "ammo"} is left: attack again with " +
+        "another weapon, or restock";
 }
 
 /// <summary>

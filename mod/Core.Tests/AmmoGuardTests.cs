@@ -5,7 +5,8 @@ using Xunit;
 namespace LlmPlayer.Core.Tests;
 
 /// <summary>Real game: auto-defend's Wooden Arrows ran out and it went on with Flaming Arrows (197 -> 40 in one trip).
-/// A chosen ammo is the only one fired; it warns early, falls back to a weapon, and says so.</summary>
+/// A chosen ammo is the only one fired while some is left; it warns early, then fires other unreserved ammo of the
+/// class, then falls back to a weapon, and says so.</summary>
 public class AmmoGuardTests
 {
     private const int Arrow = 40, Bullet = 97;
@@ -100,8 +101,21 @@ public class AmmoGuardTests
         Assert.StartsWith("auto-defend: only 37 Wooden Arrow left (below 50)", AmmoWatch.LowMessage("Wooden Arrow", 37, 50));
         Assert.Equal("auto-defend: Wooden Arrow restocked (99), back to Wooden Bow", AmmoWatch.BackMessage("Wooden Arrow", 99, "Wooden Bow"));
         string stop = AmmoWatch.AttackOutReason("Jester's Arrow", "arrow");
-        Assert.StartsWith("Jester's Arrow ran out (ammo was named, so attack doesn't switch to other arrow by itself)", stop);
-        Assert.Contains("ammo: \"auto\"", stop);
+        Assert.StartsWith("Jester's Arrow ran out and no other unreserved arrow is left", stop);
+    }
+
+    /// <summary>Real death 2026-12-07: Chlorophyte Bullets ran out mid-Moon Lord with 1179 Musket Balls in the pack.</summary>
+    [Fact]
+    public void RunOutAlternative_OtherUnreservedAmmoOfTheClass_OnlyOnceTheNamedOneIsGone()
+    {
+        const int Chloro = 1179;
+        var reserved = new HashSet<int>();
+        var left = Inv((54, Bullet, Chloro, 5), (20, Bullet, MusketBall, 1179));
+        Assert.Equal(-1, AmmoOrder.RunOutAlternative(left, Bullet, Chloro, reserved, cheapest: false));
+        var gone = Inv((20, Bullet, MusketBall, 1179), (55, Arrow, WoodenArrow, 99));
+        Assert.Equal(20, AmmoOrder.RunOutAlternative(gone, Bullet, Chloro, reserved, cheapest: false));
+        Assert.Equal(-1, AmmoOrder.RunOutAlternative(gone, Bullet, Chloro, new HashSet<int> { MusketBall }, cheapest: false));
+        Assert.Equal(-1, AmmoOrder.RunOutAlternative(Inv((55, Arrow, WoodenArrow, 99)), Bullet, Chloro, reserved, cheapest: true));
     }
 }
 
