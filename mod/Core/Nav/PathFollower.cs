@@ -2156,8 +2156,15 @@ public sealed class PathFollower
     /// <summary>The index of the first of the next <see cref="ValidateWindow"/> standing positions that lost its support or got its
     /// body blocked (later ones are checked as they come closer; the live grid isn't free to read).
     /// Unknown tiles and tiles the path itself will dig/build don't count. -1: none.</summary>
+    /// <summary>Set with NeedsReplan when the step that broke is blocked by sand/silt/slush (<see cref="TileInfo.Falling"/>):
+    /// a stack beside a dug tunnel refilled it. The plan is still right and the stack runs out as it is mined again, so the
+    /// owner replans without counting it as a repeat failure. Seen in play: collect on a Life Crystal behind Ebonsand
+    /// failed "path changed at Dig … (repeatedly)" after 4 refills.</summary>
+    public bool SandRefill { get; private set; }
+
     private int FirstInvalidStep(ITileGrid grid)
     {
+        SandRefill = false;
         int end = Math.Min(_steps.Count, _index + ValidateWindow);
         for (int i = _index; i < end; i++)
         {
@@ -2174,7 +2181,10 @@ public sealed class PathFollower
                     if (by == p.Y && t.IsLowTop) continue;
                     if (t.BlocksBody && !IsPlannedWork(new TilePoint(bx, by), MoveKind.Dig, i)
                         && !(t.IsClosedDoor && IsPlannedDoor(bx, by, i)))
+                    {
+                        SandRefill = t.Falling;
                         return i;
+                    }
                 }
 
             if (s.Kind == MoveKind.HookHang) continue; // hangs on its hook: nothing under it by design

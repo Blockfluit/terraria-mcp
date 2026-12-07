@@ -1,0 +1,127 @@
+{
+  "name": "collect a Life Crystal in a sealed chamber beside a cave, Ebonsand between (corrupt underground desert)",
+  "why": "seen in play: collect on a Life Crystal in a closed chamber failed 'path changed at Dig' repeatedly until dig_shaft from above",
+  "anchor": {
+    "dx": 640
+  },
+  "setup": {
+    "place_tiles": [
+      {
+        "x1": -10,
+        "y1": -30,
+        "x2": 50,
+        "y2": 30,
+        "clear": true
+      },
+      {
+        "x1": -5,
+        "y1": 0,
+        "x2": 45,
+        "y2": 24,
+        "tile": "Sandstone"
+      },
+      {
+        "x1": -5,
+        "y1": 5,
+        "x2": -2,
+        "y2": 20,
+        "tile": "Ebonsand"
+      },
+      {
+        "x1": 10,
+        "y1": 5,
+        "x2": 18,
+        "y2": 20,
+        "tile": "Ebonsand"
+      },
+      {
+        "x1": 27,
+        "y1": 5,
+        "x2": 45,
+        "y2": 20,
+        "tile": "Ebonsand"
+      },
+      {
+        "x1": -1,
+        "y1": 5,
+        "x2": 9,
+        "y2": 12,
+        "tile": "Ebonsand"
+      },
+      {
+        "x1": 19,
+        "y1": 5,
+        "x2": 26,
+        "y2": 12,
+        "tile": "Ebonsand"
+      },
+      {
+        "x1": 0,
+        "y1": 14,
+        "x2": 8,
+        "y2": 17,
+        "clear": true
+      },
+      {
+        "x1": 20,
+        "y1": 14,
+        "x2": 25,
+        "y2": 17,
+        "clear": true
+      },
+      {
+        "x1": 21,
+        "y1": 17,
+        "tile": "Heart"
+      },
+      {
+        "x1": 24,
+        "y1": 17,
+        "tile": "Torches"
+      },
+      {
+        "x1": 1,
+        "y1": 17,
+        "tile": "Torches"
+      }
+    ],
+    "clear_hostiles": true,
+    "clear_items": true,
+    "no_spawns": true,
+    "x": 3,
+    "y": 17,
+    "clear_inventory": true,
+    "items": [
+      {
+        "name": "Iron Pickaxe"
+      },
+      {
+        "name": "Wood Platform",
+        "count": 30
+      },
+      {
+        "name": "Torch",
+        "count": 10
+      }
+    ],
+    "invasion": "none"
+  },
+  "settle_s": 2,
+  "steps": [
+    {
+      "method": "collect",
+      "params": {
+        "x": 21,
+        "y": 17
+      },
+      "timeout_s": 120
+    }
+  ],
+  "expect": {
+    "task": "succeeded",
+    "inventory": {
+      "Life Crystal": ">=1"
+    },
+    "alive": true
+  }
+}

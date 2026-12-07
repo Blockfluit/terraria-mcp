@@ -1,0 +1,23 @@
+{
+  "name": "collect a Life Crystal in a sealed sandstone chamber under Ebonsand (corrupt underground desert) from the surface above",
+  "why": "seen in play: collect on a Life Crystal in a closed chamber failed 'path changed at Dig' repeatedly until dig_shaft from above",
+  "anchor": { "dx": 640 },
+  "setup": {
+    "place_tiles": [
+      { "x1": -10, "y1": -30, "x2": 50, "y2": 30, "clear": true },
+      { "x1": 0, "y1": 0, "x2": 40, "y2": 24, "tile": "Sandstone" },
+      { "x1": 0, "y1": 0, "x2": 40, "y2": 10, "tile": "Ebonsand" },
+      { "x1": 0, "y1": 11, "x2": 40, "y2": 13, "tile": "HardenedSand" },
+      { "x1": 20, "y1": 14, "x2": 25, "y2": 17, "clear": true },
+      { "x1": 21, "y1": 17, "tile": "Heart" },
+      { "x1": 24, "y1": 17, "tile": "Torches" }
+    ],
+    "clear_hostiles": true, "clear_items": true, "no_spawns": true,
+    "x": 4, "y": -1,
+    "clear_inventory": true,
+    "items": [{ "name": "Iron Pickaxe" }, { "name": "Wood Platform", "count": 30 }, { "name": "Torch", "count": 10 }]
+  },
+  "settle_s": 2,
+  "steps": [{ "method": "collect", "params": { "x": 21, "y": 17 }, "timeout_s": 120 }],
+  "expect": { "task": "succeeded", "inventory": { "Life Crystal": ">=1" }, "alive": true }
+}

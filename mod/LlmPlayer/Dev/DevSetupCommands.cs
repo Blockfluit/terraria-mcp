@@ -615,8 +615,8 @@ public static class DevSetupCommands
         int n = 0;
         // Trees and cacti grow upward: each piece needs the one below it, so they are placed bottom-up, and a piece
         // vanilla's PlaceTile refuses (a tree trunk isn't placeable) is set directly (benchmark terrain: explore over
-        // trees and cacti).
-        bool stacked = op.Kind == TileOpKind.Tile && tileType is TileID.Trees or TileID.Cactus;
+        // trees and cacti). Sand/silt/slush too: placed top-down each block fell as the one under it was replaced.
+        bool stacked = op.Kind == TileOpKind.Tile && (tileType is TileID.Trees or TileID.Cactus || TileID.Sets.Falling[tileType]);
         for (int x = op.X1; x <= op.X2; x++)
         for (int yi = op.Y1; yi <= op.Y2; yi++)
         {

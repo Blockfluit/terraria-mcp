@@ -381,6 +381,20 @@ public class PathFollowerTests
     }
 
     [Fact]
+    public void SandRefillOnPath_FlagsSandRefill()
+    {
+        var g = Flat();
+        var f = new PathFollower(WalkTo(1, 6, 4));
+        g.Set(4, 3, new TileInfo(TileKind.Solid, Falling: true)); // sand fell back into the tunnel
+        Assert.Equal(FollowerStatus.NeedsReplan, f.Tick(At(1, 4), g).Status);
+        Assert.True(f.SandRefill);
+        var rock = new PathFollower(WalkTo(1, 6, 4));
+        g.Set(4, 3, new TileInfo(TileKind.Solid));
+        Assert.Equal(FollowerStatus.NeedsReplan, rock.Tick(At(1, 4), g).Status);
+        Assert.False(rock.SandRefill);
+    }
+
+    [Fact]
     public void BodyBlockedOnPath_ReportsNeedsReplan()
     {
         var g = Flat();

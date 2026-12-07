@@ -352,8 +352,8 @@ public static class Crafting
         var stations = MissingStations(p, r);
         if (stations.Count > 0)
             return new CommandError(ErrorCodes.MissingStation,
-                $"{r.createItem.Name} needs: {string.Join(", ", stations)} — stations count within 4 tiles left/right "
-                + $"and 3 up/down of the player's centre{NearestStations(p, stations)}");
+                $"{r.createItem.Name} needs: {string.Join(", ", stations)}" + (r.requiredTile.Any(t => t >= 0 && !p.adjTile[t])
+                    ? $" — stations count within 4 tiles left/right and 3 up/down of the player's centre{NearestStations(p, stations)}" : ""));
         var missing = RecipeMath.Missing(Ingredients(p, r));
         if (missing.Count > 0)
             return new CommandError(ErrorCodes.MissingItem, $"{r.createItem.Name} needs {RecipeMath.Describe(missing)}{PlainOnlyNote(p, r)}");
@@ -404,8 +404,19 @@ public static class Crafting
         foreach (int t in r.requiredTile)
             if (t >= 0 && !p.adjTile[t]) list.Add(StationName(t));
         foreach (var c in r.Conditions)
-            if (!c.IsMet()) list.Add(c.Description.Value);
+            if (!c.IsMet()) list.Add(c.Description.Value + LiquidHint(p, c));
         return list;
+    }
+
+    /// <summary>For an unmet Near Water/Lava/Honey: vanilla's rule and the nearest full enough tile seen (<see cref="NearLiquid"/>).</summary>
+    private static string LiquidHint(Player p, Condition c)
+    {
+        int kind = c == Condition.NearWater ? LiquidID.Water : c == Condition.NearLava ? LiquidID.Lava : c == Condition.NearHoney ? LiquidID.Honey : -1;
+        if (kind < 0) return "";
+        int cx = (int)(p.Center.X / 16f), standRow = (int)((p.position.Y + p.height) / 16f);
+        return NearLiquid.Hint(kind == LiquidID.Water ? "water" : kind == LiquidID.Lava ? "lava" : "honey", cx, standRow, (x, y) =>
+            !WorldGen.InWorld(x, y, 1) || !Visibility.IsTileVisible(x, y) ? null
+            : Main.tile[x, y] is var t && t.LiquidType == kind ? t.LiquidAmount : 0);
     }
 
     /// <summary>Per ingredient: need for one craft, and how many the player has (recipe groups count every member).</summary>

@@ -53,6 +53,18 @@ public static class DigJunk
     public static bool LeaveOnGround(ItemWorth item, bool ignoreJunk, int freeSlots, bool stacksOnto) =>
         ignoreJunk && !stacksOnto && freeSlots <= KeepFree && IsJunk(item.Name) && !FullInventory.IsValuable(item);
 
+    /// <summary>The most of one dug junk item a digging task with ignore_junk lets a stack grow to: Cobweb (Dangersense,
+    /// Silk) <see cref="KeepCobweb"/>, blocks (bridges, glass) <see cref="KeepBlocks"/>. Seen in play: explore_caves in the
+    /// corrupt underground desert grew Ebonsand to ~900 and the player trashed it by hand.</summary>
+    public const int KeepBlocks = 250, KeepCobweb = 100;
+
+    public static int KeepStack(string name) => string.Equals(name, "Cobweb", StringComparison.OrdinalIgnoreCase) ? KeepCobweb : KeepBlocks;
+
+    /// <summary>How many of a junk stack that grew from <paramref name="before"/> to <paramref name="now"/> this tick go to the
+    /// trash: what is past <see cref="KeepStack"/>, never below what was carried before (a stack the player brought along stays).</summary>
+    public static int Excess(ItemWorth item, int before, int now) =>
+        !IsJunk(item.Name) || FullInventory.IsValuable(item) ? 0 : Math.Max(0, now - Math.Max(KeepStack(item.Name), before));
+
     /// <summary>"inventory full: Iron Ore x3 at (x,y) not picked up (paused so it isn't lost); cheapest stacks: …; free a
     /// slot …, pick_up_items it, then dig_shaft again to go on".</summary>
     public static string PauseReason(LeftItem item, IReadOnlyList<string> cheapest, string task)

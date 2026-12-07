@@ -16,10 +16,10 @@ lives in town.
 ## Standing auto-trash list (set it once per session)
 `set_reflexes {trash_when_full: [...]}` with the junk that is never worth a slot: Dirt Block, Mud Block, Silt Block,
 Slush Block, Ash Block, Sand Block (unless making glass), Sandstone Block, Hardened Sand Block, Ebonstone Block, Clay
-Block, Cobweb, Gel (unless you craft torches), Vine, Rotten Chunk (unless a summon needs it), Copper/Tin/Lead/Iron ore
+Block, Gel (unless you craft torches), Vine, Rotten Chunk (unless a summon needs it), Copper/Tin/Lead/Iron ore
 once you have better bars, banners, Tombstones, Wooden Arrow over 999.
 Never list: ores and bars you still craft with (Iron/Lead: chests need 2 bars each), Cobweb (Dangersense), Solar Tablet Fragments (Solar Tablet), Hallowed/Soul items, potions, herbs and seeds, boss summons, Life
-Fruit, the Guide Voodoo Doll. While a task runs, listed junk is trashed (largest stack first) whenever fewer than 5 slots are free, and digging tasks trash freshly dug junk that takes a new slot at 5 free or fewer, so the pack stays at ≥5 free without trashing by hand.
+Fruit, the Guide Voodoo Doll. While a task runs, listed junk is trashed (largest stack first) whenever fewer than 5 slots are free, and digging tasks trash freshly dug junk that takes a new slot at 5 free or fewer and keep dug junk stacks to 250 (Cobweb 100: enough for Dangersense and Silk), so the pack stays at ≥5 free without trashing by hand.
 
 ## When the pack is full anyway
 - The "inventory full, not picked up" note lists each item left with its **value and rarity, most valuable first**, and

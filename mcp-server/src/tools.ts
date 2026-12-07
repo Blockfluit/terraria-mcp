@@ -39,7 +39,7 @@ const FULL_INVENTORY =
   "cheapest stacks: Dirt Block 250 (0 c, slot 12), …\" (plus an inventory_full event per item with value, rarity and the 2 cheapest stacks): if an item is worth more to you, drop_item {trash: true} a cheap stack and pick_up_items again. " +
   "set_reflexes trash_when_full makes room for valuables automatically (and for any drop selling for at least 1 silver and twice the listed stack). " +
   "Digging (move_to, explore_caves, dig_shaft, explore with ignore_junk) trashes dug junk (Dirt/Mud/Stone/Silt/Ash… Block) that takes a new slot right after pickup while only 5 main slots are free (vanilla trash slot; " +
-  "junk stacking onto a stack you carry is kept; " +
+  "junk stacking onto a stack you carry is kept up to 250 (Cobweb 100), the excess trashed, and a bigger stack you brought along doesn't grow; " +
   "a recent event says so once, the reason lists it), and its sweeps leave such junk lying. " +
   "Every task's reason also ends with \"left behind: <item> (<value>) at (x,y) N tiles, …\" for visible drops worth something within 12 tiles that it didn't collect (most valuable first): decide whether they are worth a pick_up_items. " +
   "Inside a run_plan each step gets one short line instead (\"drops left: N within 12 tiles, top <2 most valuable> at (x,y); " +
@@ -286,7 +286,7 @@ const TOOLS: ToolDef[] = [
       "a pickaxe breaks them): harvest one with mine at its x,y; " +
       "or liquid: visible pools by liquid name ('Water', 'Honey', 'Lava', 'Shimmer'; " +
       "one result per visible pool, named with its size, e.g. " +
-      "'Honey (52 tiles)', at its tile nearest you): where to fill an Empty Bucket (use_item at it) or to stand for 'Near honey' / 'Near water' recipes such as Bottled Honey (within 4 tiles beside / 3 above or below). " +
+      "'Honey (52 tiles)', at its tile nearest you): where to fill an Empty Bucket (use_item at it) or to stand for 'Near honey' / 'Near water' recipes such as Bottled Honey (vanilla counts only a tile more than 200/255 full, within 4 tiles left/right of your centre and from 2 rows above to 3 below your feet: a thin trace doesn't count). " +
       "'Larva (breaking it summons Queen Bee)' and \"Plantera's Bulb (breaking it summons Plantera)\" (pink, 2x2, on Jungle Grass in the Underground Jungle once all three mechanical bosses are dead) are valuables too (collect with allow_boss_summon). " +
       "bait_plant: plants that release bait critters when cut (grass, tall grass, jungle plants, big jungle plants, small rubble piles; " +
       "get_map shows them as air), one result per patch 20 tiles across, named with its count and range, e.g. " +
