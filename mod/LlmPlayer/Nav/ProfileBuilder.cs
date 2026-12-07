@@ -32,7 +32,9 @@ public static class ProfileBuilder
     // Per physics (dry with wings / wet without them ...): the winged jump table takes ~40 ms to build.
     private static readonly Dictionary<PlayerPhysics, MovementProfile> _cachedJumps = new();
 
-    public static PlayerPhysics Physics(Player p)
+    /// <param name="flyWet">Keep wings / rocket boots with the body in water (they work there too). Combat only: the
+    /// planner stays pessimistic, as flight from water starts at half speed.</param>
+    public static PlayerPhysics Physics(Player p, bool flyWet = false)
     {
         var vanilla = PlayerPhysics.Vanilla;
         bool special = p.wet || p.mount.Active || p.gravDir != 1f;
@@ -52,8 +54,11 @@ public static class ProfileBuilder
             MaxRunSpeed: Math.Max(p.maxRunSpeed, 0.5f),
             RunAcceleration: Math.Max(p.runAcceleration, 0.01f),
             RunSlowdown: Math.Max(p.runSlowdown, 0.01f),
-            Flight: special ? null : Flight(p));
+            Flight: special && !(flyWet && WetFlier(p)) ? null : Flight(p));
     }
+
+    private static bool WetFlier(Player p) =>
+        p.wet && !p.mount.Active && p.gravDir == 1f && (p.wingTimeMax > 0 && p.wingsLogic > 0 || p.rocketBoots > 0);
 
     /// <summary>
     /// Wings, rocket boots and run boots (<see cref="FlightStats"/>, measured in the engine): wingTimeMax already holds

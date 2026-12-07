@@ -106,6 +106,37 @@ public class FlyKiteTests
         Assert.True(f.Jump); // takes off
     }
 
+    /// <summary>Instance 0: fly_kite stayed "on the ground (taking off)" for 300 s. Past <see cref="BossMovement.TakeoffStuckTicks"/>
+    /// on the ground it kites on the ground (says so through TakeoffStuck), retrying the takeoff every
+    /// <see cref="BossMovement.TakeoffRetryTicks"/>; one tick in the air resets it.</summary>
+    [Fact]
+    public void StuckTakingOff_FallsBackToTheGroundKite_AndRetries()
+    {
+        var g = new GridBuilder(120, 60).Fill(0, 50, 119, 59, '#').Parse().Grid;
+        var ground = new PlayerKinematics(60, 49, 0, 0, true);
+        var boss = new EnemyMotion(70, 35, 2.5f, 2.5f, 0f, 0f);
+        var bm = new BossMovement(Phys);
+        BossMoveDecision Tick(PlayerKinematics me) => bm.Tick(new BossMoveInputs(me, g, new ArenaBounds(5, 115), boss, null,
+            WeaponStyle.Ranged, 20f, true, true, AttackStrategy.FlyKite, 20f, Flight: new FlightNow(100, 0, false)));
+        var flying = new List<bool>(); // the takeoff (jump key) wanted
+        var stuck = new List<bool>();
+        for (int t = 1; t <= BossMovement.TakeoffStuckTicks + 2 * BossMovement.TakeoffRetryTicks; t++)
+        {
+            flying.Add(Tick(ground).Jump);
+            stuck.Add(bm.TakeoffStuck);
+        }
+        Assert.All(flying.Take(BossMovement.TakeoffStuckTicks), Assert.True);
+        int k = BossMovement.TakeoffStuckTicks + BossMovement.TakeoffTryTicks + 5;
+        Assert.False(flying[k]); // ground kite: no takeoff
+        Assert.True(stuck[k]);
+        k = BossMovement.TakeoffStuckTicks + BossMovement.TakeoffRetryTicks + 5;
+        Assert.True(flying[k]); // the retry
+        Assert.False(stuck[k]);
+        Tick(Air(60, 45, 0f, -2f));
+        Assert.False(bm.TakeoffStuck);
+        Assert.Equal(0, bm.GroundTicks);
+    }
+
     [Fact]
     public void Breakout_PinnedAtAnEnd_FliesPastTheBoss_OverItWhenLevel()
     {

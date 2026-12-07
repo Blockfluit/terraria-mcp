@@ -66,6 +66,8 @@ rule below cost time or a life once. Read this before every play session, togeth
   day): wait away from it, not at it. Walk up with `auto_defend` off (it stalls on the harmless devotees), then
   `attack target "all"` (see lunatic-cultist.md "Plan with the real kit"). Never Chlorophyte Arrows there.
 - If a named ammo runs out, the attack ends while the boss lives: start the next attack (e.g. Musket) immediately.
+- `attack` strategy fly_kite: progress should say "flying (N ticks of flight left)" with N going down. "STUCK on the ground" means the
+  takeoff fails there (it kites on the ground meanwhile): cancel and start it again under open sky.
 
 ## Hazards (each one killed the bot once)
 - **Hellstone, Hellstone Brick, Meteorite burn** without an Obsidian Skin Potion or Obsidian Skull (30 life/s):

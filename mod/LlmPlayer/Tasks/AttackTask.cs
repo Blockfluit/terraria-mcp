@@ -227,7 +227,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
         _healBelow = healBelow;
         _potionsAtStart = Reflexes.PotionsUsed;
         _stats = new AttackStats(Main.GameUpdateCount);
-        var phys = ProfileBuilder.Physics(Main.LocalPlayer);
+        // With the feet in water too: started in a pond, fly_kite only hopped for 300 s (instance 0, "on the ground (taking
+        // off)"; engine 295-kite-6387-pond).
+        var phys = ProfileBuilder.Physics(Main.LocalPlayer, flyWet: true);
         _evasion = new Evasion(phys);
         _bossMove = new BossMovement(phys);
         SetTarget(target);
@@ -1131,7 +1133,9 @@ public sealed class AttackTask : IGameTask<GameCtx>
             + (goal is { } gl ? $", heading to ({gl.X:0},{gl.Y:0})" : "")
             + (_type == NPCID.Plantera && PlanteraRules.Enraged(p.ZoneJungle, StateReader.StandingTile(p).Y, Main.worldSurface, Main.UnderworldLayer)
                 ? PlanteraRules.EnragedNote : "")
-            + (strategy == AttackStrategy.FlyKite && flight is { } fl ? (k.OnGround ? ", on the ground (taking off)"
+            + (strategy == AttackStrategy.FlyKite && flight is { } fl ? (k.OnGround ? (_bossMove.TakeoffStuck
+                    ? $", STUCK on the ground {_bossMove.GroundTicks / 60} s (taking off failed): kiting on the ground, retrying the takeoff every {BossMovement.TakeoffRetryTicks / 60} s"
+                    : ", on the ground (taking off)")
                 : $", flying ({fl.WingLeft + (fl.RocketArmed ? fl.RocketLeft : 0):0} ticks of flight left{(_bossMove.Fly.Dropping ? ", dropping to refill" : "")})")
                : strategy == AttackStrategy.FlyKite ? ", NO WINGS: fly_kite runs as kite" : "")
             + (d.Evading ? ", dodging" : "") + (d.Crossing ? ", running under it" : "")
