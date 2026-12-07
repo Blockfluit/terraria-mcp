@@ -189,6 +189,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
     private readonly SwingProgress _swings = new();
     public const int MaxNoWorkTiles = 32;
     private bool _partial, _pathCrossesUnknown;
+    /// <summary>Where a move planned through unseen tiles got stuck (they were rock in the dark, not air): plans near there
+    /// take unseen tiles as rock to dig (<see cref="PathOptions.DigUnknown"/>). Seen in instance 0: in an unlit dug pocket
+    /// in the Hallow the walk planned wing flights through an unseen blob of rock, bumped its ceiling 46 times, failed
+    /// three move_to ("stuck at Jump (2459,475)") and needed a Recall.</summary>
+    private TilePoint? _unknownRockAt;
+    public const int UnknownRockRadius = 30;
     private TilePoint? _resolvedGoal;
     private ProgressGuard _progress = new(maxStalls: 3);
     private TrailLeg? _trail;
@@ -450,7 +456,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
                 learned |= o.Status == FollowerStatus.NeedsReplan && sandRefill && ++_sandReplans <= MaxSandReplans;
                 // Remember the move that failed (the next plans avoid it); failing again and again without getting closer:
                 // stop with what failed instead of alternating between routes until the stall watchdog.
-                if (o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, _lastFailure, Trail.Distance(here, ProgressGoal)))
+                // Stuck on a route through unseen tiles: they are rock (the dark underground), not open air. Once per spot:
+                // the next plans dig through them instead of flying into them again.
+                bool unknownRock = o.Status == FollowerStatus.Stuck && _pathCrossesUnknown && _allowDig && !EscapeBreath && _unknownRockAt == null;
+                if (unknownRock) _unknownRockAt = here;
+                learned |= unknownRock;
+                if (o.Status == FollowerStatus.Stuck && failedMove is { } fm && _failedMoves.Record(fm.From, fm.Move, _lastFailure, Trail.Distance(here, ProgressGoal)) && !unknownRock)
                     return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
                 if (!progressed && !learned && ++_failures >= MaxConsecutiveFailures) return Finish(ctx, GameTaskStatus.Failed, _lastFailure);
                 // The same failure from the same spot over and over (each plan in between walking a step or two, so the
@@ -825,7 +836,7 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
                 EndSubmergedOk: EndSubmergedOk && _goalSet != null,
                 // The walk out of water: unseen tiles are rock to dig (likely: a pit's walls), never open water or air to
                 // sink through toward a stand below (seen in a test: the route swam down through the unseen floor).
-                DigUnknown: EscapeBreath && _allowDig,
+                DigUnknown: (EscapeBreath || NearUnknownRock(here)) && _allowDig,
                 // Out of a deep pit the search holds many states per water cell (breath run, water-jump rise): a wide
                 // flooded pit under a ceiling needed more than the usual 20000 nodes (engine test, dark walls unseen).
                 MaxNodes: EscapeBreath ? EscapeMaxNodes : 20000);
@@ -1296,6 +1307,16 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
         _reserveReleased = true;
         _progress = new ProgressGuard(maxStalls: 3);
         return true;
+    }
+
+    /// <summary>Within <see cref="UnknownRockRadius"/> of where unseen tiles proved rock (<see cref="_unknownRockAt"/>);
+    /// farther on, unseen tiles are open again (the surface's unseen air).</summary>
+    private bool NearUnknownRock(TilePoint here)
+    {
+        if (_unknownRockAt is not { } at) return false;
+        if (Chebyshev(here, at) <= UnknownRockRadius) return true;
+        _unknownRockAt = null;
+        return false;
     }
 
     private static bool CrossesUnknown(ITileGrid g, IReadOnlyList<PathStep> steps)

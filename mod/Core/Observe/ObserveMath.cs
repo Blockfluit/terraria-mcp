@@ -54,6 +54,19 @@ public readonly record struct ScreenRect(int Left, int Top, int Right, int Botto
 /// instances ran at 1920x1080 (zoom 1, ±60 tiles), so every engine test saw the Wall of Flesh 44-60 tiles away while
 /// the real player saw nothing of it there.
 /// </summary>
+/// <summary>
+/// Fair vision by touch: an entity whose hitbox overlaps the player's hitbox grown by one tile (16 px) on every side is
+/// felt even in the dark, the same rule as the tiles touching the body. Seen in instance 0: a Wraith came through the
+/// rock of an unlit dug pocket and hit the waiting player 7 times; it was never "visible", so auto-defend never engaged.
+/// </summary>
+public static class TouchSense
+{
+    public const float MarginPx = 16f;
+
+    public static bool Touches(float px, float py, float pw, float ph, float ex, float ey, float ew, float eh) =>
+        ex < px + pw + MarginPx && ex + ew > px - MarginPx && ey < py + ph + MarginPx && ey + eh > py - MarginPx;
+}
+
 public static class ViewMath
 {
     public const float MaxViewW = 1920f, MaxViewH = 1200f;

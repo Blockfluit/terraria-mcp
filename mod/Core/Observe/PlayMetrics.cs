@@ -788,7 +788,9 @@ public sealed class PlayMetrics
         if (osc >= 1) F(1.5 + osc, $"{kind}: {osc} route oscillation(s) A→B→A ({sw} switches in {V(Metric.Replans)} replans)", Metric.Oscillations);
         else if (sw >= 3) F(sw / 3.0, $"{kind}: {sw} route switches a few tiles in ({V(Metric.Replans)} replans)", Metric.RouteSwitches);
         long walked = V(Metric.WalkedCt), route = V(Metric.RouteCt);
-        if (route >= 3000 && (double)walked / route >= WalkPerRouteFlag)
+        // Not for fights: attack's (and the defence's) dodging and strafing for minutes is no detour (seen in instance 0:
+        // "attack: walked 12.8x the first planned route (3480 vs 272 tiles)" after a 4-minute pillar fight).
+        if (!combatKind && route >= 3000 && (double)walked / route >= WalkPerRouteFlag)
             F((double)walked / route / WalkPerRouteFlag, $"{kind}: walked {(double)walked / route:0.0}x the first planned route ({walked / 100} vs {route / 100} tiles)", Metric.Replans);
         long stuck = V(Metric.StuckCancels);
         if (stuck >= 1) F(1 + stuck, $"{kind}: {stuck} task(s) cancelled as stuck (20 s without progress)", Metric.StuckCancels);

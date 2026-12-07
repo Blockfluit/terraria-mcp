@@ -8,7 +8,8 @@ namespace LlmPlayer.Observe;
 /// Fair vision: the AI sees only what the player could see.
 /// A tile is visible if it's revealed on the map, or it's on screen (+4 tiles) and lit,
 /// or Spelunker shows it (on screen), or Dangersense shows it (on screen).
-/// An entity is visible if it's on screen (+4 tiles) and lit at its center, or (NPCs only) Hunter is active.
+/// An entity is visible if it's on screen (+4 tiles) and lit at its center, or (NPCs only) Hunter is active or it touches
+/// the player's body (<see cref="TouchSense"/>).
 /// </summary>
 public static class Visibility
 {
@@ -97,6 +98,8 @@ public static class Visibility
         int tx = (int)(e.Center.X / 16f), ty = (int)(e.Center.Y / 16f);
         if (!screen.Contains(tx, ty) || !WorldGen.InWorld(tx, ty)) return false;
         if (Lighting.Brightness(tx, ty) > MinBrightness) return true;
+        if (e is NPC && TouchSense.Touches(player.position.X, player.position.Y, player.width, player.height,
+                e.position.X, e.position.Y, e.width, e.height)) return true;
         return e is NPC && player.detectCreature;
     }
 }

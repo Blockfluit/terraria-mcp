@@ -219,7 +219,10 @@ client anyway, which is what a test instance with `render off` is.
   rope move_to should ride (scenarios 86-*). Applied after `forget_map`.
 - `unreveal_map: {x1, y1, x2, y2}`: take that rectangle off the vanilla map again (after `reveal_map`); what the session
   remembers having seen (`SeenTiles`: get_map, find, inspect, explore_caves reports) stays. For "seen before, not in view"
-  targets that never got onto the map (scenarios `112`, `113-loot-chest-seen-before-walled-in`).
+  targets that never got onto the map (scenarios `112`, `113-loot-chest-seen-before-walled-in`). A list of rectangles
+  works too: a fixture crop's `?` cells built as rock but kept off the map (`330-hallow-walk-dug-pocket`: wing flights
+  planned through an unseen blob of rock in the dark; `332-dark-tunnel-wraiths-*`: Wraiths through the rock of an unlit
+  tunnel, felt once they touch the body).
 - `screen: {width, height, zoom?}`: fair vision assumes a window of that size (and zoom setting 1..2) instead of this
   instance's own, e.g. instance 0's `{width: 1363, height: 1360}` (scenario `140-wof-real-bridge-real-screen`); `"window"`
   (the engine runner's default for every scenario) goes back to the instance's window. Only smaller than the real window
