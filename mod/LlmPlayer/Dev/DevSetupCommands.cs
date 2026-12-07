@@ -233,7 +233,9 @@ public static class DevSetupCommands
 
         // Take a rectangle off the vanilla map again (what the session remembers having seen, SeenTiles, stays): a target
         // shown earlier that never got onto the map, for the "seen before, not in view" scenarios. After reveal_map.
-        if (Params.Has(p, "unreveal_map") && p.GetProperty("unreveal_map") is { ValueKind: JsonValueKind.Object } uv)
+        // (Or a list of rectangles: a fixture crop's '?' cells, scenario 330-hallow-walk-dug-pocket.)
+        if (Params.Has(p, "unreveal_map") && p.GetProperty("unreveal_map") is { ValueKind: JsonValueKind.Object or JsonValueKind.Array } uvs)
+        foreach (var uv in uvs.ValueKind == JsonValueKind.Array ? uvs.EnumerateArray().ToArray() : new[] { uvs })
         {
             int ux1 = Params.Int(uv, "x1"), uy1 = Params.Int(uv, "y1"), ux2 = Params.Int(uv, "x2"), uy2 = Params.Int(uv, "y2");
             if ((long)(Math.Abs(ux2 - ux1) + 1) * (Math.Abs(uy2 - uy1) + 1) > 200000)

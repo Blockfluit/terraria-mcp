@@ -319,3 +319,18 @@ public class DeathLogTests
         Assert.Empty(log.View(0));
     }
 }
+
+public class TouchSenseTests
+{
+    [Theory]
+    [InlineData(100f, 100f, true)]   // overlapping the body
+    [InlineData(120f + 15f, 100f, true)]  // 15 px right of the body's right edge
+    [InlineData(120f + 17f, 100f, false)] // more than a tile away
+    [InlineData(100f, 142f + 15f, true)]  // under the feet, in the floor
+    [InlineData(100f, 60f - 17f - 30f, false)] // a tile+ above the head
+    public void Touches_within_one_tile_of_the_hitbox(float ex, float ey, bool expected)
+    {
+        // Player hitbox 20x42 at (100,100); entity 30x30.
+        Assert.Equal(expected, TouchSense.Touches(100f, 100f, 20f, 42f, ex, ey, 30f, 30f));
+    }
+}

@@ -268,6 +268,21 @@ public class PlayMetricsTests
     }
 
     [Fact]
+    public void AFightsMovementIsNoDetour()
+    {
+        var m = new PlayMetrics();
+        _x = 0;
+        Run(m, 1, _ => Walk("attack"));
+        m.NotePlan(Line(0, 40, 0), null);
+        Run(m, 320, _ => Walk("attack", vx: 2f));
+        Run(m, 320, _ => Walk("attack", vx: -2f));
+        Run(m, 320, _ => Walk("attack", vx: 2f));
+        m.NoteFinished("attack", 0);
+        Assert.Equal(120, m.Report().Kinds["attack"]["walked"]);
+        Assert.DoesNotContain(m.Report().Flags, f => f.Contains("first planned route"));
+    }
+
+    [Fact]
     public void WalkedDistanceIsComparedWithTheRouteAtTheEndOfARun()
     {
         var m = new PlayMetrics();

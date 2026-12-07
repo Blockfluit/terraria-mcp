@@ -1,0 +1,146 @@
+{
+ "name": "hallow night move_to with Wraiths, Gastropods, Pixies, a Unicorn (flat)",
+ "why": "instance 0 2026-12-07 ~11:30-11:39 walking home through the Hallow at night (wings, Beetle armour, Vortex Beater, auto_defend on): move_to took 40 hits while not fighting (4 contact, 9 projectile, 567 damage), ~3 Super Healing used. A flat Pearlstone strip in the sky at midnight (no torches), the Hallow night crowd along it, the real kit; move_to end to end. Read hits, damage, kills, uptime and whether the walk arrives.",
+ "anchor": {
+  "dx": -2600
+ },
+ "terrain": [
+  {
+   "x1": -90,
+   "y1": -40,
+   "x2": 90,
+   "y2": 10,
+   "clear": true
+  },
+  {
+   "x1": -85,
+   "y1": 1,
+   "x2": 85,
+   "y2": 6,
+   "tile": "Pearlstone"
+  }
+ ],
+ "report": true,
+ "bench_all_kills": true,
+ "setup": {
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "x": -75,
+  "y": 0,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Vortex Beater"
+   },
+   {
+    "name": "Chlorophyte Bullet",
+    "count": 999
+   },
+   {
+    "name": "Picksaw"
+   },
+   {
+    "name": "Super Healing Potion",
+    "count": 10
+   }
+  ],
+  "life_max": 500,
+  "life": 500,
+  "wear": [
+   "Beetle Helmet",
+   "Beetle Shell",
+   "Beetle Leggings",
+   "Harpy Wings",
+   "Hermes Boots"
+  ],
+  "clear_buffs": true,
+  "time": "midnight",
+  "hardmode": true,
+  "god": false,
+  "invasion": "none",
+  "hook": "none",
+  "spawn": [
+   {
+    "npc": "Wraith",
+    "x": -40,
+    "y": -6
+   },
+   {
+    "npc": "Wraith",
+    "x": -10,
+    "y": -8
+   },
+   {
+    "npc": "Wraith",
+    "x": 25,
+    "y": -5
+   },
+   {
+    "npc": "Gastropod",
+    "x": -30,
+    "y": -10
+   },
+   {
+    "npc": "Gastropod",
+    "x": 30,
+    "y": -12
+   },
+   {
+    "npc": "Pixie",
+    "x": -50,
+    "y": -8
+   },
+   {
+    "npc": "Pixie",
+    "x": 10,
+    "y": -14
+   },
+   {
+    "npc": "Unicorn",
+    "x": 45,
+    "y": 0
+   }
+  ],
+  "forget_map": true,
+  "reveal_map": {
+   "x1": -88,
+   "y1": -30,
+   "x2": 88,
+   "y2": 6
+  }
+ },
+ "settle_s": 0.5,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": true,
+    "weapon": "Vortex Beater"
+   },
+   "timeout_s": 5
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 75,
+    "y": 0
+   },
+   "timeout_s": 120,
+   "may_fail": true
+  }
+ ],
+ "print_metrics": true,
+ "print_result": true,
+ "expect": {
+  "alive": true
+ },
+ "benchmark": {
+  "repeat": 3,
+  "variants": [
+   {
+    "label": "flat"
+   }
+  ]
+ }
+}
