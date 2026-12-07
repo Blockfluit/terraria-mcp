@@ -472,6 +472,12 @@ public sealed class MoveToTask : IGameTask<GameCtx>, IUninterruptibleTask, LlmPl
                     if (failedMove is { } rm) _failedMoves.Record(rm.From, rm.Move, _lastFailure, Trail.Distance(here, ProgressGoal));
                     return Finish(ctx, GameTaskStatus.Failed, _lastFailure + " (repeatedly)");
                 }
+                // The same move "path changed" twice from here: the next plans avoid it (instance 0: Jump (4167,659) from a
+                // 1-deep puddle under a 3-row ceiling hopped back onto the platform it dropped from, repeatedly; walking
+                // and stepping up under the ceiling works). Engine 311-crop-4184-real.
+                if (o.Status == FollowerStatus.NeedsReplan && !learned && failedMove is { } pm && _repeats.Seen(here, _lastFailure) >= 2
+                    && _failedMoves.Record(pm.From, pm.Move, _lastFailure, Trail.Distance(here, ProgressGoal)))
+                    return Finish(ctx, GameTaskStatus.Failed, $"{_lastFailure}: routes keep failing ({_failedMoves.Summary()})");
                 if (progressed) _failures = 0;
                 StartPlan(p, here);
                 return GameTaskStatus.Running;
