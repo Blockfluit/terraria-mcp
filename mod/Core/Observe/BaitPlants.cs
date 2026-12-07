@@ -24,6 +24,14 @@ public static class BaitPlants
         _ => null,
     };
 
+    /// <summary>Glowing Mushroom (71), the surface Mushroom (grass frameX 144), Jungle Spores (jungle plant frameX 144) and
+    /// herbs (82-84): a harvest a swing cuts too. cut_plants keeps <see cref="HarvestGap"/> tiles off them (engine 276:
+    /// swings at jungle plants beside a glowing mushroom patch put the mushrooms in the pack).</summary>
+    public static bool IsHarvest(int type, int frameX) =>
+        type is 71 or 82 or 83 or 84 || (type is Grass or JunglePlant && frameX == 144);
+
+    public const int HarvestGap = 3;
+
     /// <summary>
     /// find bait_plant: bait plants grouped into patches (20 tiles across, 10 down), one candidate per patch at its tile
     /// nearest (ox,oy), named "12 bait plants x 100-119 (Tall Grass 8, Grass 4)": where to send cut_plants.

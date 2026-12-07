@@ -40,4 +40,13 @@ public class BaitPlantsTests
         Assert.Equal(100, p[0].X); // the patch's tile nearest the origin
         Assert.Equal("1 bait plants x 130-130 (Grass 1)", p[1].Name);
     }
+
+    [Theory]
+    [InlineData(71, 0, true)]
+    [InlineData(3, 144, true)]
+    [InlineData(61, 144, true)]
+    [InlineData(82, 0, true)]
+    [InlineData(3, 0, false)]
+    [InlineData(61, 0, false)]
+    public void IsHarvest_MushroomsSporesHerbs(int type, int fx, bool harvest) => Assert.Equal(harvest, BaitPlants.IsHarvest(type, fx));
 }

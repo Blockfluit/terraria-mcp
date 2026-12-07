@@ -321,6 +321,21 @@ public sealed class RopeClimb
             return RopeStatus.Running;
         }
         _darkTicks = 0;
+        // A torch in the rope's column (a walk lit the shaft there): one swing breaks it, then the rope goes on.
+        if (nt is { Torch: true, Protected: false })
+        {
+            if (Reach.FromKinematics(k, next, _reach) && Math.Abs(k.VelY) < 0.12f)
+            {
+                intent.UseItem = true;
+                intent.CursorTile = next;
+                WantsPickaxe = true;
+                Working = true;
+                if (++_torchTicks > StallTicks) return Fail($"couldn't break the torch at {next} under the rope");
+                return RopeStatus.Running;
+            }
+            intent.Down = k.VelY < SlowSlide && k.Y + 1f - PlayerPhysics.HitboxHeightPx / 16f - 0.5f + Math.Max(0f, k.VelY) * 6f < rb + 0.4f;
+            return RopeStatus.Running;
+        }
         if (!FreeForRope(nt))
         {
             // Liquid right under the rope's end: slide on to just above it (the check above then stops over it and
@@ -443,7 +458,7 @@ public sealed class RopeClimb
     public bool PlatformsOk { get; init; }
     /// <summary>The cursor points at a cell to put a platform into (hold a platform).</summary>
     public bool WantsPlatform { get; private set; }
-    private int _stopTicks, _jumpTicks;
+    private int _stopTicks, _jumpTicks, _torchTicks;
     private string? _stopWhy;
 
     /// <summary>Steer the hitbox left edge to <paramref name="target"/> at walking pace (a tile in ~6 ticks).</summary>

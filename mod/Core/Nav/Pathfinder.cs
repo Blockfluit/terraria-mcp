@@ -1651,7 +1651,7 @@ public static class Pathfinder
                         && !InSource(tx, r) && !InSource(tx + 1, r)) ok = false;
                     ushort f = _t.F(col, r);
                     bool free = (f & (TileCache.Block | TileCache.Deadly | TileCache.Liquid | TileCache.Unknown | TileCache.Plat)) == 0
-                                && ((f & TileCache.Occupied) == 0 || _t.Rope(col, r));
+                                && ((f & TileCache.Occupied) == 0 || _t.Rope(col, r) || TorchCell(col, r));
                     if (!free) ok = false;
                 }
                 if (!ok) continue;
@@ -1690,7 +1690,7 @@ public static class Pathfinder
                 for (int r = rb + 1; r <= ly && free; r++)
                 {
                     if (RopeCell(col, r)) continue;
-                    free = (_t.F(col, r) & (TileCache.Plat | TileCache.Occupied)) == 0;
+                    free = (_t.F(col, r) & (TileCache.Plat | TileCache.Occupied)) == 0 || TorchCell(col, r);
                     need++;
                 }
                 if (!free || need > _p.RopeCount) continue;
@@ -1698,6 +1698,10 @@ public static class Pathfinder
                 return;
             }
         }
+
+        /// <summary>A torch in a rope's way: the descent mines it (one swing) and hangs the rope on (<see cref="RopeClimb"/>).
+        /// shortcut: only RopeDown / RopeExtend look past torches, not a Climb's gap fill; extend that if one stalls there.</summary>
+        private bool TorchCell(int x, int y) => _t.Raw(x, y) is { Torch: true, Protected: false };
 
         /// <summary>Rows under the stand a rope in the drop's far column may start at and still be rigged up from.</summary>
         private const int RigFarRows = 4;

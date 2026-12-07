@@ -605,7 +605,7 @@ Fish with real clicks: walks to a dry stand at the pool's edge, holds your best 
 |---|---|---|---|---|---|
 | `x` | `integer` | no |  |  | A water tile of the pool to fish (default: nearest visible pool of 75+ tiles) |
 | `y` | `integer` | no |  |  | Absolute tile y (grows downward) |
-| `max_catches` | `integer` | no | ≥ 1, ≤ 200 |  | Stop after this many catches, default 10 |
+| `max_catches` | `integer` | no | ≥ 1, ≤ 200 |  | Stop after this many catches (a stacked catch, e.g. Bomb Fish, is one), default 10 |
 | `max_seconds` | `number` | no | ≥ 1, ≤ 1800 |  | Stop after this many seconds, default 120 |
 | `bait` | `string` | no | non-empty |  | Bait item to use first (e.g. "Master Bait") |
 
@@ -625,7 +625,7 @@ Catch critters with a Bug Net (any net in the inventory; the Merchant sells the 
 
 Kind: **async task** · annotations: readOnlyHint=false, destructiveHint=false
 
-Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle (find category bait_plant shows where they are) a few at a time with your pickaxe from within reach, and between batches catches every bait critter that pops out with your Bug Net (as catch). Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 12000 tiles (e.g. 400 across x 30 down). Chance per cut: Tall Grass 1/50 Grasshopper (+1/200 Worm), Grass 1/100 (+1/400), Jungle Plant 1/80 Grubby, Tall Jungle Plant 1/40, Big Jungle Plant 1/10, small rubble piles underground 1/6 Worm; in a Graveyard Worms come out as Maggots. Measured: ~100 plants a game-minute. Without a Bug Net it only cuts. Stops at count bait caught, when no bait plant is left and no bait critter is in sight, at max_seconds, or when the pack is full. report.result: {cut, caught: [{name, baitPower}], stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
+Make fishing bait the vanilla way: cuts the visible bait plants in the rectangle (find category bait_plant shows where they are) a few at a time with your pickaxe from within reach, and between batches catches every bait critter that pops out with your Bug Net (as catch). Only cuts plants: never solid blocks, herbs or mushrooms; the rectangle may hold at most 12000 tiles (e.g. 400 across x 30 down). Walks to each plant without digging or building (a plant only a dig reaches is skipped), skips plants within 3 tiles of a mushroom, spore or herb (the swing would cut it too), and dug junk (Mud, Dirt…) never takes one of the last 5 free slots. Chance per cut: Tall Grass 1/50 Grasshopper (+1/200 Worm), Grass 1/100 (+1/400), Jungle Plant 1/80 Grubby, Tall Jungle Plant 1/40, Big Jungle Plant 1/10, small rubble piles underground 1/6 Worm; in a Graveyard Worms come out as Maggots. Measured: ~100 plants a game-minute. Without a Bug Net it only cuts. Stops at count bait caught, when no bait plant is left and no bait critter is in sight, at max_seconds, or when the pack is full. report.result: {cut, caught: [{name, baitPower}], stopped}. Starts an async task and returns immediately: follow with wait_for_task (or get_task). Replaces any running task. Fails with user_has_control unless the user pressed Insert to hand over control.
 
 | Parameter | Type | Required | Range | Default | Description |
 |---|---|---|---|---|---|
@@ -1747,7 +1747,8 @@ caves), Sleeping Angler (ocean shore). Never walk past one; note where it was in
 - Make them instead: cutting plants releases bait (vanilla `KillTile_DropBait`). `find {category:"bait_plant"}` lists
   patches ("14 bait plants x 2700-2719 (Tall Grass 10, Grass 4)"; get_map shows them as `"`), then
   `cut_plants {x1, y1, x2, y2, count}` over the patch (a few rows tall, up to 12000 tiles): it cuts only plants (never
-  blocks, herbs, mushrooms) and catches each bait critter that pops out. Don't use mine_area for this: it digs the
+  blocks, herbs, mushrooms; it walks to them without digging or building, so plants in sealed pockets are
+  skipped) and catches each bait critter that pops out. Don't use mine_area for this: it digs the
   ground wherever the terrain steps. Free 2-3 slots first (a full pack stops catch: "inventory full").
   Chances per plant: tall grass 1/50 Grasshopper (bait 10) + 1/200 Worm (25); short grass 1/100 + 1/400; jungle plants
   1/80 (short) / 1/40 (tall) / 1/10 (big bushes) Grubby/Sluggy/Buggy (15-25+); small rubble piles underground 1/6 Worm.
