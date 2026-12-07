@@ -125,7 +125,7 @@ public static class ContactPredictor
         float minLeft = float.NegativeInfinity, float maxRight = float.PositiveInfinity, FlightNow? flight = null,
         float ceiling = float.NegativeInfinity)
     {
-        if (phys.Flight != null && flight is { } fl)
+        if (phys.Flight != null && flight is { } fl && !phys.Distorted)
             return TraceFlight(me, e, m, floorBottom, phys, horizonTicks, jumpLeft, minLeft, maxRight, fl);
         float px = me.X + HalfW, bottom = me.Y + 1f, vx = me.VelX, vy = me.VelY;
         float accel = phys.RunAcceleration / 16f, max = phys.MaxRunSpeed / 16f, slow = phys.RunSlowdown / 16f;
@@ -153,7 +153,7 @@ public static class ContactPredictor
                 vy = -js;
                 jumpLeft--;
             }
-            vy = Math.Min(vy + g, maxFall);
+            vy = phys.Distorted ? vy * 0.8f + PlayerPhysics.DistortedPull(px) * 0.2f : Math.Min(vy + g, maxFall);
             px += vx;
             if (px - HalfW < minLeft) { px = minLeft + HalfW; vx = 0f; }
             else if (px + HalfW > maxRight) { px = maxRight - HalfW; vx = 0f; }
@@ -414,7 +414,13 @@ public sealed class Evasion
     public const double LowCeilingHopCost = 2.0;
     public const int LowCeilingHopTicks = 12;
 
-    private readonly PlayerPhysics _phys;
+    private readonly PlayerPhysics _phys, _physDistorted;
+
+    /// <summary>The player is Distorted (<see cref="PlayerPhysics.Distorted"/>): forecasts float with its pull and never
+    /// fly (engine, Vortex Pillar: a quarter of the laser and goop hits came while Distorted, forecast as normal flight).</summary>
+    public bool Distorted { get; set; }
+
+    private PlayerPhysics Phys => Distorted ? _physDistorted : _phys;
     private bool _evading;
     private int _clearTicks;
 
@@ -424,6 +430,7 @@ public sealed class Evasion
     public Evasion(PlayerPhysics? phys = null, int rangedHorizon = RangedHorizon)
     {
         _phys = phys ?? PlayerPhysics.Vanilla;
+        _physDistorted = _phys with { Distorted = true, Flight = null };
         _rangedHorizon = rangedHorizon;
     }
 
@@ -542,20 +549,20 @@ public sealed class Evasion
     {
         float floor = m.Drop ? i.DropFloorBottom : i.FloorBottom;
         var fl = Flies(i) ? i.Flight : null;
-        var f = ContactPredictor.Forecast(i.Me, i.Enemy, m, floor, _phys, horizon, _jumpLeft, fl, i.Space);
+        var f = ContactPredictor.Forecast(i.Me, i.Enemy, m, floor, Phys, horizon, _jumpLeft, fl, i.Space);
         int? first = f.FirstContactTick;
         float gap = f.MinGap;
         if (i.Others is { Count: > 0 } others)
             foreach (var o in others)
             {
-                var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon, _jumpLeft, fl, i.Space);
+                var g = ContactPredictor.Forecast(i.Me, o, m, floor, Phys, first ?? horizon, _jumpLeft, fl, i.Space);
                 gap = Math.Min(gap, g.MinGap);
                 if (g.FirstContactTick is { } t && (first == null || t < first)) first = t;
             }
         if (i.Shots is { Count: > 0 } shots)
             foreach (var o in shots)
             {
-                var g = ContactPredictor.Forecast(i.Me, o, m, floor, _phys, first ?? horizon + ShotExtraTicks, _jumpLeft, fl, i.Space);
+                var g = ContactPredictor.Forecast(i.Me, o, m, floor, Phys, first ?? horizon + ShotExtraTicks, _jumpLeft, fl, i.Space);
                 gap = Math.Min(gap, g.MinGap);
                 if (g.FirstContactTick is { } t && (first == null || t < first)) first = t;
             }
@@ -563,7 +570,7 @@ public sealed class Evasion
     }
 
     /// <summary>The flight-aware maneuvers apply: the physics know flight and the caller gave the flight left.</summary>
-    private bool Flies(in EvasionInputs i) => _phys.Flight is { CanFly: true } && i.Flight != null;
+    private bool Flies(in EvasionInputs i) => Phys.Flight is { CanFly: true } && i.Flight != null;
 
     private static int AwayDir(in EvasionInputs i)
     {

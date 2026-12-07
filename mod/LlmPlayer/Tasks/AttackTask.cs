@@ -592,6 +592,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
             planDir = _kiter.Plan(sx, _arena, off.X, safeL && (_arena?.Allows(sx, -1) ?? true), safeR && (_arena?.Allows(sx, 1) ?? true));
         }
         // Everything else nearby too (other segments, a flock, a crowd) and the shots coming in: NearbyThreats.
+        _evasion.Distorted = p.vortexDebuff;
         var dodge = _evasion.Tick(new EvasionInputs(k, wormSegs != null && aimAt != npc ? SegMotion(aimAt) : Motion(npc), w.Style, planDir, false,
             ContactPredictor.FloorBelow(ctx.Grid, k), safeL, safeR, Others: OthersNear(p, aimAt.whoAmI),
             Space: BodySpace.Scan(ctx.Grid, k)));
@@ -926,6 +927,7 @@ public sealed class AttackTask : IGameTask<GameCtx>
         }
         if (_pillar != null && PillarRules.PillarOf(npc.type) is { } pkm)
             moveArena = PillarRules.FightArena(moveArena, npc.Center.X / 16f, PillarRules.StepFor(PillarShield(pkm)) == PillarRules.Step.FightPillar);
+        _bossMove.Distorted = p.vortexDebuff;
         var d = _bossMove.Tick(new BossMoveInputs(k, ctx.Grid, moveArena, bossMotion, others, w.Style, w.Reach, visible, los,
             awaiting ? AttackStrategy.Hold : strategy, keep, backOff, spinning, _keep, Wall: _isWall && !awaiting, Flight: flight, Dashers: dashers, Punchers: punchers, Goal: goal,
             SightLeft: sightL, SightRight: sightR, KeepMoving: _isGolem && GolemHeadInSight(p, screen),

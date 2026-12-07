@@ -209,5 +209,18 @@ public class PillarTests
         var late = soon with { Lunge = PillarRules.StormDiverLaser(ProjectileThreats.HorizonTicks + 1) };
         Assert.Single(ProjectileThreats.Select(new[] { soon, late }, 0f, 0f));
     }
+
+    [Fact]
+    public void DistortedPlayerFloatsWithThePull()
+    {
+        // Centre at 60 px into the 120 px wave: pulled up at 5 px/tick. A shot hangs 3 tiles over the head.
+        var me = new PlayerKinematics(3.75f - PlayerPhysics.HitboxWidth / 2f, 10f, 0f, 0f, false);
+        var shot = new EnemyMotion(3.75f, 11f - PlayerPhysics.HitboxHeightPx / 16f - 3f, 0.25f, 0.25f, 0f, 0f);
+        var distorted = PlayerPhysics.Vanilla with { Distorted = true };
+        Assert.True(ContactPredictor.Forecast(me, shot, new Maneuver(0, false), 40f, distorted, 36).Contact);
+        Assert.False(ContactPredictor.Forecast(me, shot, new Maneuver(0, false), 40f, PlayerPhysics.Vanilla, 36).Contact);
+        Assert.Equal(-5f / 16f, PlayerPhysics.DistortedPull(3.75f), 4);
+        Assert.Equal(5f / 16f, PlayerPhysics.DistortedPull(0f), 4);
+    }
 }
 
