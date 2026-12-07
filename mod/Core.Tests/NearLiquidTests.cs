@@ -47,10 +47,12 @@ public class DigJunkStackCapTests
     public void Excess_CapsGrowthNotWhatWasCarried()
     {
         var sand = new ItemWorth("Ebonsand Block");
-        Assert.Equal(0, DigJunk.Excess(sand, 200, 250));
-        Assert.Equal(3, DigJunk.Excess(sand, 249, 253));       // grew past 250
-        Assert.Equal(5, DigJunk.Excess(sand, 900, 905));       // a stack brought along stays 900
-        Assert.Equal(2, DigJunk.Excess(new ItemWorth("Cobweb"), 100, 102));
-        Assert.Equal(0, DigJunk.Excess(new ItemWorth("Iron Ore"), 999, 1200)); // not junk
+        Assert.Equal(0, DigJunk.Excess(sand, 200, 250, 0));
+        Assert.Equal(3, DigJunk.Excess(sand, 249, 253, 0));    // grew past 250
+        Assert.Equal(5, DigJunk.Excess(sand, 900, 905, 900));  // a stack brought along stays 900
+        Assert.Equal(0, DigJunk.Excess(sand, 100, 101, 755));  // bridging used it down: dug blocks refill the player's stock
+        Assert.Equal(1, DigJunk.Excess(sand, 755, 756, 755));  // back at the start amount: the rest goes
+        Assert.Equal(2, DigJunk.Excess(new ItemWorth("Cobweb"), 100, 102, 0));
+        Assert.Equal(0, DigJunk.Excess(new ItemWorth("Iron Ore"), 999, 1200, 0)); // not junk
     }
 }

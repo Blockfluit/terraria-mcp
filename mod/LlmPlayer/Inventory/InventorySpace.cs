@@ -42,6 +42,7 @@ public static class InventorySpace
     private static bool[]? _emptyBefore; // main slots empty at the last tick (TrashNewJunk)
     private static readonly (int Type, int Stack)[] StackBefore = new (int, int)[FullInventory.MainSlots]; // TrashNewJunk's stack cap
     private static readonly Dictionary<string, int> TrashedJunk = new();
+    private static readonly Dictionary<int, int> CarriedAtStart = new(); // item type -> main-inventory total at the task's first tick
 
     /// <summary>Set when the running digging task should stop because a valuable drop doesn't fit (null otherwise);
     /// cleared when a task starts.</summary>
@@ -230,7 +231,7 @@ public static class InventorySpace
             junk[it.Name] = junk.GetValueOrDefault(it.Name) + it.stack;
         }
         if (DigJunk.IgnoredNote(junk) is { } jn) note = note == null ? jn : note + "; " + jn;
-        if (DigJunk.IgnoredNote(TrashedJunk, head: $"dug junk trashed (ignore_junk: no new slot at {FullInventory.KeepFree} free or fewer, stacks kept to {DigJunk.KeepBlocks}, Cobweb {DigJunk.KeepCobweb}): ") is { } tn) note = note == null ? tn : note + "; " + tn;
+        if (DigJunk.IgnoredNote(TrashedJunk, head: $"dug junk trashed (ignore_junk: no new slot at {FullInventory.KeepFree} free or fewer, stacks kept to {DigJunk.KeepBlocks}, Cobweb {DigJunk.KeepCobweb}, or what was carried at the start): ") is { } tn) note = note == null ? tn : note + "; " + tn;
         BeginTask();
         return note;
     }
@@ -276,13 +277,24 @@ public static class InventorySpace
         _emptyBefore = empty;
         var stackBefore = ((int Type, int Stack)[])StackBefore.Clone();
         for (int i = 0; i < empty.Length; i++) StackBefore[i] = empty[i] ? (0, 0) : (p.inventory[i].type, p.inventory[i].stack);
-        if (before == null || Policy is not { IgnoreJunk: true } pol) return;
+        var totals = new Dictionary<int, int>();
+        for (int i = 0; i < empty.Length; i++)
+            if (!empty[i]) totals[p.inventory[i].type] = totals.GetValueOrDefault(p.inventory[i].type) + p.inventory[i].stack;
+        if (before == null)
+        {
+            CarriedAtStart.Clear();
+            foreach (var kv in totals) CarriedAtStart[kv.Key] = kv.Value;
+            return;
+        }
+        if (Policy is not { IgnoreJunk: true } pol) return;
         for (int i = 0; i < empty.Length; i++)
         {
             var it = p.inventory[i];
-            // A carried junk stack that grew past DigJunk.KeepStack: the excess goes to the trash slot.
+            // What this slot may hold of the stock carried at the start (the rest of it is in other slots).
+            int carried = empty[i] ? 0 : CarriedAtStart.GetValueOrDefault(it.type) - (totals[it.type] - it.stack);
+            // A carried junk stack that grew past DigJunk.KeepStack (and the start amount): the excess goes to the trash slot.
             if (!before[i] && !empty[i] && !it.favorited && stackBefore[i].Type == it.type
-                && DigJunk.Excess(Traits(it), stackBefore[i].Stack, it.stack) is var extra and > 0)
+                && DigJunk.Excess(Traits(it), stackBefore[i].Stack, it.stack, carried) is var extra and > 0)
             {
                 var gone = it.Clone();
                 gone.stack = extra;
@@ -292,7 +304,8 @@ public static class InventorySpace
                 TrashedJunk[it.Name] = TrashedJunk.GetValueOrDefault(it.Name) + extra;
                 continue;
             }
-            if (!before[i] || empty[i] || it.favorited || !DigJunk.LeaveOnGround(Traits(it), true, freeBefore, false)) continue;
+            // A new slot that only refills stock the player carried at the start (bridging used the old slot up) stays.
+            if (!before[i] || empty[i] || it.favorited || carried >= it.stack || !DigJunk.LeaveOnGround(Traits(it), true, freeBefore, false)) continue;
             string name = it.Name;
             TrashedJunk[name] = TrashedJunk.GetValueOrDefault(name) + it.stack;
             p.trashItem = it.Clone();

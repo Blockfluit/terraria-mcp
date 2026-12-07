@@ -437,6 +437,8 @@ public static partial class Reflexes
         // way, never into an unsafe column, never dropping through the floor); aim and use the weapon at the target.
         ControlIntent intent;
         using (Observe.Perf.Measure("reflex.dodge")) intent = Dodge(p, threat, view.Nearby, rim, incoming);
+        // Low life with no heal possible and a hostile on the player: run, still shooting (Retreat.DefendFlee).
+        intent = FleeLowLife(intent, p, threat, view.Nearby, rim, healAt);
         // Off the rim first: walking away from the edge beats any dodge there (a dodge hop on the rim is what the next
         // hit's knockback throws over it).
         // Once per episode (RimBackOffGate): a hit, the attacker on that side or a long walk hands the movement back to
@@ -1131,6 +1133,48 @@ public static partial class Reflexes
         }
         if (dodge.Dir != 0) intent = CombatKit.Step(intent, p, grid, dodge.Dir, wantUp: dodge.Jump, ref _lastJump, hopWhenStopped: false);
         else intent.Jump = JumpPulse.Next(dodge.Jump, k.OnGround, p.velocity.Y, ref _lastJump, p.jump > 0);
+        return intent;
+    }
+
+    private static bool _fleeing, _fleeOver;
+    private static int _fleeDir;
+
+    /// <summary>Auto-defend at low life with no heal possible (<see cref="Retreat.DefendFlee"/>): run away from the
+    /// hostiles on safe columns (never toward a rim the dodges avoid); the aim and the shots stay on the target.</summary>
+    private static ControlIntent FleeLowLife(ControlIntent intent, Player p, NPC? threat, List<NPC>? nearby, RimView rim, float healAt)
+    {
+        var hostiles = new List<(float, float)>();
+        foreach (var n in nearby ?? new List<NPC>())
+            hostiles.Add(((n.Center.X - p.Center.X) / 16f, CombatKit.Offset(p, n).Length()));
+        if (threat != null && nearby?.Contains(threat) != true)
+            hostiles.Add(((threat.Center.X - p.Center.X) / 16f, CombatKit.Offset(p, threat).Length()));
+        var grid = new Observe.GameTileGrid(p);
+        var (sx, sy) = StateReader.StandingTile(p);
+        var stand = new TilePoint(sx, sy);
+        int RoomTo(int d) => RimGuard.DodgeAllowed(d, rim.Left, rim.Right) ? Retreat.RunRoom(grid, stand, d) : 0;
+        bool onGround = p.velocity.Y == 0f;
+        // In the air (a hop or a flight over the pack) the run keeps its way until it lands: no floor under it to measure.
+        var (dir, over) = !onGround && _fleeing && Retreat.ShouldRetreat(p.statLife, p.statLifeMax2, healAt, CanQuickHeal(p))
+            ? (_fleeDir, _fleeOver)
+            : Retreat.DefendFlee(p.statLife, p.statLifeMax2, healAt, CanQuickHeal(p), hostiles, RoomTo(-1), RoomTo(1));
+        _fleeDir = dir;
+        _fleeOver = over;
+        if (dir == 0)
+        {
+            _fleeing = false;
+            return intent;
+        }
+        if (!_fleeing)
+        {
+            _fleeing = true;
+            Report(new { Kind = "low_life_flee", Dir = dir, Over = over, Life = p.statLife, Hostiles = hostiles.Count },
+                $"reflex: low life ({p.statLife}/{p.statLifeMax2}) and no heal possible: running {(dir < 0 ? "left" : "right")}" +
+                $"{(over ? " over the pack (cornered)" : "")} from {hostiles.Count} hostile(s), still shooting");
+        }
+        intent = intent with { Left = dir < 0, Right = dir > 0, Jump = false };
+        // Over the pack: hold the jump while rising (wings climb on); otherwise hop only at a wall.
+        bool wall = StepSafety.WallAhead(grid, stand, dir) && Math.Abs(p.velocity.X) < 0.1f;
+        intent.Jump = JumpPulse.Next(over || wall, onGround, p.velocity.Y, ref _lastJump, sustain: over || p.jump > 0);
         return intent;
     }
 
@@ -2301,6 +2345,7 @@ public static partial class Reflexes
         SurfaceLoop.Reset();
         CombatKit.FutileShots.Clear();
         _lastTask = null;
+        _fleeing = false;
         CancelEscape();
         Rescue.Reset();
         RescueChoice.Reset();

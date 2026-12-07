@@ -1,0 +1,104 @@
+{
+ "name": "move_to bridges a 100-wide gap with the carried Mud, then tunnels through a Mud hill: the dug Mud refills the stock instead of being trashed",
+ "why": "instance 0 (2026-12-07): a move_to from (6048,703) to (6147,704) used 755 of the player's Mud bridging/climbing and trashed 821 dug Mud as 'dug junk' (the 250 cap followed the shrinking stack, so every dug Mud past the last tick's count went to the trash): the whole Mud stock was gone",
+ "anchor": {
+  "dx": 3500
+ },
+ "setup": {
+  "place_tiles": [
+   {
+    "x1": -14,
+    "y1": -40,
+    "x2": 180,
+    "y2": 80,
+    "clear": true
+   },
+   {
+    "x1": -12,
+    "y1": 0,
+    "x2": 4,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 105,
+    "y1": 0,
+    "x2": 178,
+    "y2": 4,
+    "tile": "Stone"
+   },
+   {
+    "x1": 120,
+    "y1": -30,
+    "x2": 178,
+    "y2": -4,
+    "tile": "LihzahrdBrick"
+   },
+   {
+    "x1": 125,
+    "y1": -3,
+    "x2": 154,
+    "y2": -1,
+    "tile": "Mud"
+   }
+  ],
+  "clear_hostiles": true,
+  "clear_items": true,
+  "no_spawns": true,
+  "forget_map": true,
+  "x": 0,
+  "y": -1,
+  "clear_inventory": true,
+  "items": [
+   {
+    "name": "Molten Pickaxe"
+   },
+   {
+    "name": "Mud Block",
+    "count": 300
+   }
+  ],
+  "life": 400,
+  "life_max": 400,
+  "clear_buffs": true,
+  "time": "noon",
+  "god": true,
+  "reveal_map": {
+   "x1": -14,
+   "y1": -40,
+   "x2": 180,
+   "y2": 40
+  },
+  "wear": [],
+  "hook": "none"
+ },
+ "settle_s": 1,
+ "report": true,
+ "steps": [
+  {
+   "method": "set_reflexes",
+   "params": {
+    "auto_defend": false,
+    "trash_when_full": [],
+    "auto_pickup": {
+     "enabled": false
+    }
+   },
+   "wait": false
+  },
+  {
+   "method": "move_to",
+   "params": {
+    "x": 165,
+    "y": -1
+   },
+   "timeout_s": 120
+  }
+ ],
+ "expect": {
+  "task": "succeeded",
+  "inventory": {
+   "Mud Block": ">=290"
+  }
+ }
+}

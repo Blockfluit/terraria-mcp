@@ -315,6 +315,47 @@ public class RetreatTests
         Assert.Equal(expected, Retreat.ShouldRetreat(life, max, threshold, canHeal));
 
     [Fact]
+    public void DefendFlee_LowSickAndCrowded_RunsAway()
+    {
+        var pack = new[] { (2f, 2.5f), (3f, 3.5f), (-4f, 4.5f) };
+        Assert.Equal((-1, false), Retreat.DefendFlee(245, 500, 0.6f, false, pack, 16, 16));
+        Assert.Equal((0, false), Retreat.DefendFlee(245, 500, 0.6f, true, pack, 16, 16));   // a heal is possible: quick heal
+        Assert.Equal((0, false), Retreat.DefendFlee(400, 500, 0.6f, false, pack, 16, 16));  // not low
+        Assert.Equal((0, false), Retreat.DefendFlee(245, 500, 0.6f, false, new[] { (12f, 12f) }, 16, 16)); // nothing close
+        Assert.Equal((1, true), Retreat.DefendFlee(245, 500, 0.6f, false, pack, 3, 16));   // cornered: over the pack
+        Assert.Equal((-1, false), Retreat.DefendFlee(245, 500, 0.6f, false, pack, 3, 2));  // both short: the away side
+        Assert.Equal((0, false), Retreat.DefendFlee(245, 500, 0.6f, false, pack, 0, 0));   // nowhere: fight
+    }
+
+    [Fact]
+    public void RunRoom_StopsAtWallsAndDrops()
+    {
+        var (g, m) = ArrayTileGrid.Parse(
+            "#..........#",
+            "#..........#",
+            "#....S.....#",
+            "############");
+        Assert.Equal(4, Retreat.RunRoom(g, m['S'], -1));
+        Assert.Equal(4, Retreat.RunRoom(g, m['S'], +1));
+        var (g2, m2) = ArrayTileGrid.Parse(
+            "...........",
+            "......#....",
+            ".S...##...#",
+            "#####.#####",
+            "#####.#####",
+            "#####.#####",
+            "#####.#####");
+        Assert.Equal(2, Retreat.RunRoom(g2, m2['S'], +1)); // a pit with no floor in reach ends the run
+        var (g3, m3) = ArrayTileGrid.Parse(
+            "..........#",
+            "..........#",
+            "..........#",
+            ".S...#....#",
+            "##########");
+        Assert.Equal(7, Retreat.RunRoom(g3, m3['S'], +1)); // up the 1-tile step and down again, to the wall
+    }
+
+    [Fact]
     public void Direction_AwayFromNearerThreats()
     {
         Assert.Equal(-1, Retreat.Direction(new[] { 3f }, true, true));

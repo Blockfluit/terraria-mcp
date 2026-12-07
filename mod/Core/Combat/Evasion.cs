@@ -636,6 +636,55 @@ public static class Retreat
         if (away == 0) return safeRight ? 1 : safeLeft ? -1 : 0;
         return Safe(-away) ? -away : 0;
     }
+
+    /// <summary>A hostile within this distance (tiles, centre to centre) makes a low-life defence run instead of standing.</summary>
+    public const float DefendFleeTiles = 6f;
+
+    /// <summary>Less walkable room than this ahead on the way away from the pack is a corner: cross over the pack instead.</summary>
+    public const int FleeRoomTiles = 8;
+
+    /// <summary>Auto-defend's run-away: life under the quick-heal threshold, no heal possible (Potion Sickness, no
+    /// potion) and a hostile within <see cref="DefendFleeTiles"/>: run away from them while still shooting; with less than
+    /// <see cref="FleeRoomTiles"/> of room that way (a cave's dead end) jump / fly over the pack to the roomier side.
+    /// Dir 0: stand and fight. Seen in instance 0: idle at 245/500 right after a Super Healing Potion, four Jungle
+    /// Creepers did 232 in 5 hits; in engine 302 the defence's dodges drifted into the cave's end and died there.</summary>
+    /// <param name="hostiles">(dx, distance) in tiles of each hostile near the player.</param>
+    /// <param name="roomLeft">Walkable columns to the left (<see cref="RunRoom"/>); likewise <paramref name="roomRight"/>.</param>
+    public static (int Dir, bool Jump) DefendFlee(int life, int lifeMax, float healThreshold, bool canHealNow,
+        IEnumerable<(float Dx, float Dist)> hostiles, int roomLeft, int roomRight)
+    {
+        if (!ShouldRetreat(life, lifeMax, healThreshold, canHealNow)) return (0, false);
+        var all = hostiles.ToList();
+        if (!all.Any(h => h.Dist <= DefendFleeTiles)) return (0, false);
+        int Room(int d) => d < 0 ? roomLeft : roomRight;
+        int away = Direction(all.Select(h => h.Dx), true, true);
+        if (Room(away) >= FleeRoomTiles) return (away, false);
+        if (Room(-away) > Room(away) && Room(-away) >= 2) return (-away, true);
+        return Room(away) >= 2 ? (away, false) : (0, false);
+    }
+
+    /// <summary>How many columns a walker can run in <paramref name="dir"/> from <paramref name="stand"/> (feet tile, body
+    /// X..X+1, Y-2..Y), up to <paramref name="max"/>: each next column safe (<see cref="StepSafety.ColumnSafe"/>) with the
+    /// body clear, at the same row or one up / down (a 1-tile step).</summary>
+    public static int RunRoom(ITileGrid g, TilePoint stand, int dir, int max = 16)
+    {
+        if (dir == 0) return 0;
+        int x = dir > 0 ? stand.X + 1 : stand.X, y = stand.Y, n = 0; // x: the body's leading column
+        bool Clear(int cx, int cy) { for (int by = cy - 2; by <= cy; by++) if (g.Get(cx, by).Kind == TileKind.Solid) return false; return true; }
+        bool Floor(int cx, int cy) => g.Get(cx, cy + 1).Kind is TileKind.Solid or TileKind.Platform;
+        while (n < max)
+        {
+            int nx = x + dir;
+            int? ny = null;
+            foreach (int dy in new[] { 0, -1, 1 })
+                if (Clear(nx, y + dy) && (dy != -1 || Clear(nx - dir, y - 1)) && (dy != 1 || Floor(nx, y + 1) || Floor(nx - dir, y + 1)) && StepSafety.ColumnSafe(g, nx, y + dy)) { ny = y + dy; break; }
+            if (ny is not { } yy) break;
+            x = nx;
+            y = yy;
+            n++;
+        }
+        return n;
+    }
 }
 
 /// <summary>The structured outcome attack reports in the task's result. Boss fields only for a boss fight
