@@ -7,7 +7,7 @@ spawned 70 tiles from the player (`dev_setup spawn LunarTower*`), its shield at 
 spawns on** (the pillar's own enemies come in as in the real event). Nothing in the copy's terrain was used; where the
 real pillars stand is only known in instance 0 from their map icons.
 
-**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12). Round 3 (2026-12-07: research, Beetle + Unholy Arrows, the walk-in): see [Round 3](#round-3-2026-12-07-research-the-2026-12-07-kit-selenians-walk-in); Nebula shots and the dodge: [Nebula](#nebula-what-shoots-and-the-dodge-2026-12-07); Solar leaps and rolls: [Solar](#solar-selenian-leaps-sroller-rolls-2026-12-07).**
+**Real 2026-12 kit (Hallowed Repeater, Chlorophyte, 500 life): see [Real kit (2026-12)](#real-kit-2026-12). Round 3 (2026-12-07: research, Beetle + Unholy Arrows, the walk-in): see [Round 3](#round-3-2026-12-07-research-the-2026-12-07-kit-selenians-walk-in); Nebula shots and the dodge: [Nebula](#nebula-what-shoots-and-the-dodge-2026-12-07); Solar leaps and rolls: [Solar](#solar-selenian-leaps-sroller-rolls-2026-12-07); Vortex shots and Distorted: [Vortex](#vortex-what-shoots-distorted-and-the-dodge-2026-12-07).**
 
 ## TL;DR
 
@@ -25,6 +25,9 @@ real pillars stand is only known in instance 0 from their map icons.
 - **Solar (2026-12-07): Selenian leaps and Sroller rolls are forecast** (they leap/roll at 16 px/tick at the head;
   the dodge must start before): Selenian damage a life 444 → 248, the pillar 67% → 86% a life with the shield down,
   walk-ins 43-67% → 75-84%. Crawltipedes (dive only at a player with no ground within 15 tiles below) are the open gap.
+- **Vortex (2026-12-07):** Storm Diver volleys are forecast from their 30-tick charge, Alien Goop on its real arc, a
+  Distorted player floating: shield-down lives 24 → 38 s and 15% → 32% of the pillar a life; shield-up unchanged
+  (~12 kills a life). The Divers' lasers are still ~70% of the damage.
 - **What the research said, and what held up in the engine** (round 2 below):
   - Selenians reflect bullets: real (half the Solar hits). Shooting only when no Selenian is near the line of fire
     halved that.
@@ -473,6 +476,59 @@ leaps hit mostly while the player is in the air (the hop/flight dodges); reflect
 tiles over the floor (the height comes from elsewhere: knockback, jumps), and L2 / walk-ins measured no better.
 Regression: Nebula L1 3 lives 26-37 kills (doc after: 22); Golem 218 R4 alive at 100% left (as before); Moon Lord 223 S0
 died at 73% left (before: 74%).
+
+### Vortex: what shoots, Distorted, and the dodge (2026-12-07)
+
+Real play (Beetle def 91, Hallowed Repeater + Unholy Arrows, wings, 500 life; the attack that walks to a far pillar):
+4 deaths in 4 trips 150-400 tiles from the Vortex Pillar, all to Alien Goop, 3-5 shield kills a trip; one life stood
+~40 s taking a goop every ~3 s.
+
+**What shoots (1.4.4.9 source, `NPC.AI` / `Projectile.AI` / `Player` decompiled; Classic damage from the wiki):**
+
+| Shot | From | Motion | When |
+|---|---|---|---|
+| Alien Goop (581, `VortexAcid`), 120 | Alien Queen (426, fighter AI that fires in the air) | 7 px/tick, straight for 15 ticks, then falls at 0.1 px/tick²; **aimed with the player's velocity led and the fall built in** (`GetChaseResults` + `FactorAcceleration`) at a random point of the hitbox | every 60 ticks while the player is within 700 px (~44 tiles) **with a clear line**; a hit on the Queen resets her timer to 30 ticks (`justHit`), so steady fire on her stops her shots |
+| Vortex Laser (577) ×4, 75 each (wiki 150 on the hit list) | Storm Diver (425) | 10 px/update × 3 updates = **30 px/tick**, ±5° spread, leads only ¼ of the player's speed | charges 30 ticks (ai[3] +1 a tick) while the player is within 800 px, **at most 45° above/below it** (\|dy\| ≤ \|dx\|) and in a clear line (−1 a tick otherwise), then fires and cools down 180 ticks. Divers fly (jetpack) to ~300 px beside the player at its feet' height, so they are almost always level |
+| Vortex Lightning (580), 50 | the pillar itself, through a portal (578) over the player's head | zig-zags down | only while the pillar has **no clear line** to the player (within 3240 px), every 1-3 s; when its 14-enemy cap isn't reached the portal (579) drops 2 Alien Hornets instead |
+
+Growth: Alien Larva (428) → Alien Hornet (427) after 300 ticks, Hornet → **Alien Queen** after ~1200 ticks (faster while
+it moves): Hornets left alive become Queens.
+
+**Distorted (buff 164, Classic: half the goop hits, 6-12 s):** gravity 0, and each tick the vertical speed is pulled a
+fifth of the way to 5 px/tick × cos(2π × (centre x mod 120 px)/120): the player bobs as it runs, and standing still
+floats up or sinks at up to 5 px/tick by where it stands. A jump still pushes; wings barely lift (the pull eats them).
+No gravity flip: the controls stay the same, so nothing in the mod breaks, but every forecast that assumed falling and
+flying was wrong.
+
+**Engine, damage by source a life (`247-vortex-bench.json`, 6 lives a variant, before):** Vortex Laser 365-557
+(4-7.5 hits), Alien Goop 110-185 (2.2-3 hits), Queen contact 40-85, Hornets ~55, lightning 10-35. A quarter of the
+laser and goop hits land while the player is Distorted; most land while it hangs in the air nearly still (horizontal
+speed 0-2 px/tick).
+
+**Changes:** (1) the goop is forecast on its real arc (`PillarRules.GoopForecast`: a virtual launch 15 − ai[0] ticks
+back, so the straight first ticks no longer look like a miss over the head); (2) a charging Storm Diver's volley is
+forecast before it fires (`PillarRules.StormDiverFireIn` from ai[3] and the aim conditions, `StormDiverLaser` = a
+`Lunge` from the muzzle at 30 px/tick; `CombatKit.ChargingLasers`, picked up by every `HostileShots` caller: attack and
+auto-defend); (3) a Distorted player is forecast floating (`PlayerPhysics.Distorted` / `DistortedPull`, `Evasion.Distorted`,
+no flight maneuvers). Engine, 6 lives each (after 1 = (1)+(2), after 2 = all three):
+
+| Variant | Before | After 1 | After 2 |
+|---|---|---|---|
+| L1 (shield up): shield kills a life, life | 12, 52 s | 10, 43 s | 12, 49 s |
+| L2 (shield down): pillar taken a life, life | 15%, 24 s | **31%, 37 s** | **33%, 38 s** |
+| Walk-in, `attack` from the zone edge: pillar a life, life | 20%, 39 s | 20%, 39 s | 24%, 41 s |
+| 320 tiles away, shield up (246-style): shield kills a life, life | 15, 67 s | 12, 54 s | 7, 48 s |
+| Vortex Laser hits a life (L1 / L2 / walk-in / far) | 7.0 / 4.0 / 5.3 / 7.5 | 5.0 / 5.5 / 5.7 / 5.7 | 6.8 / 6.7 / 6.3 / 5.3 |
+| Alien Goop hits a life (same order) | 2.5 / 3.0 / 2.7 / 2.2 | 1.5 / 2.8 / 2.2 / 1.8 | 2.2 / 2.3 / 2.0 / 3.2 |
+
+Verdict: shield-down lives last half as long again and take twice the pillar (both batches); the shot counts per life
+moved inside the run-to-run spread (the far variant's before had two 87-130 s lives), and Distorted hits stayed ~25%.
+The forecasts are source-exact and kept. What still decides a Vortex life: the Divers' level volleys while the bot
+hangs in the air; the next lever is staying out of their 45° cone (fight from the ground under them or well above),
+not a better sidestep. Real play: fight Queens first and keep shooting them (a hit stops her goop for 0.5 s); kill
+Hornets before they grow; keep a clear line to the pillar (out of its sight it drops lightning and Hornets on you).
+Regression (1 run each): Nebula L1 36 shield kills (doc after: 22), Solar L1 18 (doc 26), Golem 218 R4 alive at
+100% left (as before), Moon Lord 223 S0 died at 70% left (before 73-81%).
 
 ### Walking to a pillar: passing fire, and an attack started far away (2026-12-07)
 
